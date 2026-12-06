@@ -645,7 +645,7 @@ PanelWindow {
         active: seam.fiveOn && seam.ownBody
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
-        sourceComponent: BarFiveLayer { front: false }
+        sourceComponent: BarFiveLayer { front: false; paneScreenY: seam.screen ? seam.screen.height - Theme.chromeH : 996; screenW: seam.screen ? seam.screen.width : 1920; screenH: seam.screen ? seam.screen.height : 1080 }
     }
     GlassBody {
         id: glassBase
