@@ -15,6 +15,12 @@ Item {
     property var store: null
     readonly property var s: tx.store
     readonly property bool expanded: tx.s ? tx.s.txExpanded : false
+    // head HF (APP-store): a job refused before it started has no log lines; show no empty log pane
+    readonly property bool hasLog: {
+        var l = tx.s ? tx.s.txLog : null;
+        if (!l) return false;
+        return (l.count !== undefined ? l.count : l.length) > 0;
+    }
     readonly property bool running: tx.s && tx.s.txCur !== null
     readonly property var job: tx.s ? tx.s.txCur : null
     readonly property var pr: tx.s ? tx.s.txProgress : ({})
@@ -33,7 +39,7 @@ Item {
     readonly property color tone: tx.running ? Theme.copper
                                 : (tx.s && tx.s.txState === "failed") ? Theme.danger
                                 : (tx.s && tx.s.txState === "done") ? Theme.ok : Theme.textMuted
-    implicitHeight: head.implicitHeight + 2 * Theme.s5 + (tx.expanded ? logBox.height + Theme.s4 : 0)
+    implicitHeight: head.implicitHeight + 2 * Theme.s5 + (tx.expanded && tx.hasLog ? logBox.height + Theme.s4 : 0)
     Behavior on implicitHeight { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
     SmoothRect {
@@ -255,7 +261,7 @@ Item {
             id: logBox
             Layout.fillWidth: true
             Layout.preferredHeight: 170
-            visible: tx.expanded
+            visible: tx.expanded && tx.hasLog
             SmoothRect {
                 anchors.fill: parent; radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.55)
