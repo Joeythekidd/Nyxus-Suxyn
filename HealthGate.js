@@ -60,7 +60,8 @@ function decide(state, r, now) {
 // already says it. One that names another machine (or no machine) stays. The record is still kept.
 var FLEET_NAMES = ["alienware", "msi", "ideapad", "raspberrypi", "pi", "pi5", "tablet"];  // HF2: every fleet machine
 function isOwnFleetUrgent(appName, summary, body, host) {
-    if (String(appName || "").toLowerCase().replace(/\s+/g, "") !== "homebase") return false;
+    var app = String(appName || "").toLowerCase().replace(/\s+/g, "");
+    if (app !== "homebase" && app !== "fleetmonitor") return false;  // the push helper sends as "FleetMonitor"
     var text = (String(summary || "") + " " + String(body || "")).toLowerCase();
     if (!/fleet\s+urgent/.test(text)) return false;
     var h = String(host || "").trim().toLowerCase();
