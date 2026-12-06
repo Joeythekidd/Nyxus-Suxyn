@@ -45,6 +45,7 @@ Item {
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
                 TextEdit {
+                    renderType: Theme.textCrisp
                     id: edit
                     width: flick.width
                     wrapMode: TextEdit.Wrap
@@ -59,6 +60,7 @@ Item {
                     Component.onCompleted: edit.text = face.host ? face.host.noteText : ""
                     onTextChanged: if (edit.activeFocus && face.host) face.host.noteEdited(edit.text)
                     Text {
+                        renderType: Theme.textCrisp
                         anchors.fill: parent
                         enabled: false
                         visible: edit.text.length === 0 && !edit.activeFocus

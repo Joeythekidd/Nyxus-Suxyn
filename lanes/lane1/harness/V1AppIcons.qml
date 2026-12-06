@@ -22,7 +22,7 @@ Item {
             SetAppIcon { x: 0; y: 0; icon: c.i; name: c.n; mark: c.m || ""; size: Theme.s10 }
             SetAppIcon { x: 4; y: 60; icon: c.i; name: c.n; mark: c.m || ""; size: Theme.s9 }
             SetAppIcon { x: 0; y: 110; icon: c.i; name: c.n; mark: c.m || ""; size: 64 }
-            Text { y: 180; width: 90; text: (c.i || c.m || "-") ; color: Theme.textMuted; font.pixelSize: Theme.typePx(9); elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; y: 180; width: 90; text: (c.i || c.m || "-") ; color: Theme.textMuted; font.pixelSize: Theme.typePx(9); elide: Text.ElideRight }
         } }
     Timer { interval: 2000; running: true; onTriggered: {
         for (var i = 0; i < k.cases.length; i++) console.log("V1APP '" + k.cases[i].i + "' path='" + LookIcons.path(k.cases[i].i) + "'");

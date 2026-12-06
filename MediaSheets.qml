@@ -250,7 +250,7 @@ FocusScope {
                     delegate: RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
-                        Label { Layout.preferredWidth: 96; text: modelData.k }
+                        Label { renderType: Theme.textCrisp; Layout.preferredWidth: 96; text: modelData.k }
                         Text { Layout.fillWidth: true; text: modelData.v; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                 }
@@ -279,21 +279,21 @@ FocusScope {
                     columns: 4
                     columnSpacing: Theme.s4
                     rowSpacing: Theme.s3
-                    Label { text: qsTr("Title") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Title") }
                     SetField { id: fTitle; Layout.columnSpan: 3; Layout.fillWidth: true; FieldMenu { target: fTitle.inputItem } }
-                    Label { text: qsTr("Artist") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Artist") }
                     SetField { id: fArtist; Layout.columnSpan: 3; Layout.fillWidth: true; FieldMenu { target: fArtist.inputItem } }
-                    Label { text: qsTr("Album") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Album") }
                     SetField { id: fAlbum; Layout.columnSpan: 3; Layout.fillWidth: true; FieldMenu { target: fAlbum.inputItem } }
-                    Label { text: qsTr("Album artist") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Album artist") }
                     SetField { id: fAA; Layout.columnSpan: 3; Layout.fillWidth: true; FieldMenu { target: fAA.inputItem } }
-                    Label { text: qsTr("Genre") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Genre") }
                     SetField { id: fGenre; Layout.fillWidth: true; FieldMenu { target: fGenre.inputItem } }
-                    Label { text: qsTr("Year") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Year") }
                     SetField { id: fYear; numeric: true; Layout.preferredWidth: 90 }
-                    Label { text: qsTr("Track") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Track") }
                     SetField { id: fTrack; numeric: true; Layout.preferredWidth: 90 }
-                    Label { text: qsTr("Disc") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Disc") }
                     SetField { id: fDisc; numeric: true; Layout.preferredWidth: 90 }
                 }
                 Text {
@@ -329,7 +329,7 @@ FocusScope {
             Layout.fillWidth: true
             spacing: Theme.s4
             SetField { id: smartName; Layout.fillWidth: true; placeholder: qsTr("Name"); FieldMenu { target: smartName.inputItem } }
-            Label { text: qsTr("Match") }
+            Label { renderType: Theme.textCrisp; text: qsTr("Match") }
             AppSeg {
                 small: true
                 options: [{ value: "all", label: qsTr("All rules") }, { value: "any", label: qsTr("Any rule") }]
@@ -393,9 +393,9 @@ FocusScope {
             spacing: Theme.s4
             AppGhost { compact: true; icon: "plus"; mark: qsTr("Add a rule"); onTapped: sh.addRule() }
             Item { Layout.fillWidth: true }
-            Label { text: qsTr("At most") }
+            Label { renderType: Theme.textCrisp; text: qsTr("At most") }
             SetField { id: smartLimit; numeric: true; Layout.preferredWidth: 70; placeholder: "∞" }
-            Label { text: qsTr("songs, by") }
+            Label { renderType: Theme.textCrisp; text: qsTr("songs, by") }
             AppSeg {
                 small: true
                 options: [{ value: "added", label: qsTr("Newest") }, { value: "plays", label: qsTr("Most played") }, { value: "rating", label: qsTr("Rating") },
@@ -421,11 +421,11 @@ FocusScope {
         visible: sh.which === "station"
         cardW: 560
         title: sh.stationPlay ? qsTr("Play a stream") : qsTr("Add a radio station")
-        Label { text: qsTr("Address") }
+        Label { renderType: Theme.textCrisp; text: qsTr("Address") }
         SetField { id: stUrl; Layout.fillWidth: true; numeric: true; placeholder: "https://…"; invalid: stUrl.text.length > 0 && !sh.urlOk; FieldMenu { target: stUrl.inputItem } }
-        Label { text: sh.stationPlay ? qsTr("Name (fill this in to also save it as a station)") : qsTr("Name") }
+        Label { renderType: Theme.textCrisp; text: sh.stationPlay ? qsTr("Name (fill this in to also save it as a station)") : qsTr("Name") }
         SetField { id: stName; Layout.fillWidth: true; placeholder: qsTr("Station name"); FieldMenu { target: stName.inputItem } }
-        Label { text: qsTr("Genre (optional)") }
+        Label { renderType: Theme.textCrisp; text: qsTr("Genre (optional)") }
         SetField { id: stGenre; Layout.fillWidth: true; placeholder: qsTr("Jazz, News, Lo-fi…"); FieldMenu { target: stGenre.inputItem } }
         Text {
             Layout.fillWidth: true

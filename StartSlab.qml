@@ -216,6 +216,7 @@ Item {
         CutRectFine {
             anchors.fill: parent
             radius: slab.cornerRadius
+            poolThin: Theme.glassPoolSwellA
             gradTop:  Theme.swellGroundTop
             gradMid:  Theme.swellGroundMid
             gradFoot: Theme.swellGroundFoot
@@ -262,6 +263,7 @@ Item {
         visible: slab.seam
         radius: slab.cornerRadius
         color: "transparent"
+        poolPick: Theme.glassSeamPick
         borderWidth: Theme.lookOutlineW
         borderColor: Theme.soften(Theme.lookSeam,
                                   slab.lifted ? 0.85

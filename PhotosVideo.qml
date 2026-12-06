@@ -110,7 +110,7 @@ Item {
         anchors.centerIn: parent
         width: 76; height: 76; radius: 38
         color: Theme.soften(Theme.void_, 0.55)
-        border.width: 1.5
+        border.width: 1
         border.color: Theme.soften(Theme.text, 0.7)
         SetGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 3; name: "play"; size: 30; color: Theme.text }
     }

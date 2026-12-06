@@ -104,7 +104,7 @@ Item {
         Item {
             width: 348; height: m.height
             layer.enabled: true
-            layer.smooth: true
+            layer.smooth: false
             // ── 01 · LOAD ──────────────────────────────────────────────
             SectionLabel { ly: 80; text: qsTr("01 · LOAD") }
             Repeater {
@@ -315,7 +315,7 @@ Item {
         Item {
             width: 348; height: m.height
             layer.enabled: true
-            layer.smooth: true
+            layer.smooth: false
             // ── 05 · COMMS ─────────────────────────────────────────────
             SectionLabel { ly: 548; text: qsTr("05 · COMMS") }
             Repeater {

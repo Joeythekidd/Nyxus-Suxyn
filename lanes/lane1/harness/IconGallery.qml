@@ -17,6 +17,7 @@ PreviewKit {
     readonly property int y0: 40
     Rectangle { x: 0; y: 0; width: kit.sceneW; height: kit.sceneH; color: Theme.surfaceBase }
     Text {
+        renderType: Theme.textCrisp
         x: kit.x0; y: 12; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
         text: "before = the file the surface loads today (tinted Theme.textBase)   |   after = SetGlyph { name; size } at 16, 20 and 32 (disc)"
     }
@@ -40,9 +41,9 @@ PreviewKit {
             SetGlyph { x: 34; y: 13; name: cell.it.n; size: 16 }
             SetGlyph { x: 60; y: 11; name: cell.it.n; size: 20 }
             SetGlyph { x: 90; y: 5; name: cell.it.n; size: 32 }
-            Text { x: 130; y: 6; width: kit.cw - 134; elide: Text.ElideRight
+            Text { renderType: Theme.textCrisp; x: 130; y: 6; width: kit.cw - 134; elide: Text.ElideRight
                 text: cell.it.n; color: Theme.textBase; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
-            Text { x: 130; y: 22; width: kit.cw - 134; elide: Text.ElideRight
+            Text { renderType: Theme.textCrisp; x: 130; y: 22; width: kit.cw - 134; elide: Text.ElideRight
                 textFormat: Text.PlainText
                 text: "-> " + (SetIcons.resolve(cell.it.n).drawn || SetIcons.resolve(cell.it.n).glyph) + "  [" + cell.it.g + "]"
                 color: SetIcons.resolve(cell.it.n).known ? Theme.textMuted : Theme.danger

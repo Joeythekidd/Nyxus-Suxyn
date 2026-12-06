@@ -129,7 +129,7 @@ Item {
                     anchors.fill: parent
                     radius: Theme.r3
                     color: Theme.soften(Theme.accFill, cd.hot ? 0.12 : 0.05)
-                    border.width: 1.5
+                    border.width: 1
                     border.color: Theme.soften(Theme.accFill, cd.hot ? 0.8 : 0.4)
                     Column {
                         anchors.centerIn: parent

@@ -13,8 +13,8 @@ PreviewKit {
     // view a: the glass, the rows, chips; view b: long text, empty list, error states, banners (left column)
     readonly property string view: Quickshell.env("PV_VIEW") === "b" ? "b" : "a"
     StandInWindow {}
-    component H: Text { color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel }
-    component C: Text { color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+    component H: Text { renderType: Theme.textCrisp; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel }
+    component C: Text { renderType: Theme.textCrisp; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
     TestCase { id: tc; name: "kitgallery"; when: false }
 
     // ── left: the glass and the rows ─────────────────────────────────────

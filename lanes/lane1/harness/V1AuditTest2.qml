@@ -14,15 +14,15 @@ PreviewKit {
         ColumnLayout {
             id: colA; x: 0; y: 0; width: 680; spacing: Theme.s4
             SetRow { id: e1; title: "E1 TextEdit (read-only) caption, painted ~1000 px in a 200 px box"
-                lead: TextEdit { y: 2; width: 200; height: 16; readOnly: true; text: kit.longCap + " " + kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption } }
+                lead: TextEdit { renderType: Theme.textCrisp; y: 2; width: 200; height: 16; readOnly: true; text: kit.longCap + " " + kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption } }
             SetRow { id: e2; title: "E2 TextInput (read-only) caption, painted past its box"
-                lead: TextInput { y: 2; width: 200; height: 16; readOnly: true; text: kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption } }
+                lead: TextInput { renderType: Theme.textCrisp; y: 2; width: 200; height: 16; readOnly: true; text: kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption } }
             SetRow { id: e3; title: "E3 Text xScale 16"
-                lead: Text { y: 2; width: 120; text: "a caption"; elide: Text.ElideRight; color: Theme.textMuted; font.pixelSize: Theme.tCaption
+                lead: Text { renderType: Theme.textCrisp; y: 2; width: 120; text: "a caption"; elide: Text.ElideRight; color: Theme.textMuted; font.pixelSize: Theme.tCaption
                     transform: Scale { xScale: 16 } } }
             SetRow { id: e4; title: "E4 Text in a parent scaled x9"
                 lead: Item { y: 2; width: 140; height: 14; transform: Scale { xScale: 9 }
-                    Text { width: 140; text: "caption in a scaled parent"; elide: Text.ElideRight; color: Theme.textMuted; font.pixelSize: Theme.tCaption } } }
+                    Text { renderType: Theme.textCrisp; width: 140; text: "caption in a scaled parent"; elide: Text.ElideRight; color: Theme.textMuted; font.pixelSize: Theme.tCaption } } }
             SetRow { id: e5; title: "E5 a bar scaled x40 from a 24 px box"
                 Rectangle { width: 24; height: 8; color: Theme.accent; transform: Scale { xScale: 40; origin.x: 24 } } }
             SetRow { id: e8; title: "E8 good: a cropped thumbnail (PreserveAspectCrop draws inside its box)"

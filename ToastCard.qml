@@ -310,7 +310,7 @@ Item {
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
                 // the same text, unclamped and unseen: it says whether a click can show more (E3)
-                Text { textFormat: Text.PlainText;
+                Text { renderType: Theme.textCrisp; textFormat: Text.PlainText;
                     id: bodyFull
                     visible: false
                     width: parent.width

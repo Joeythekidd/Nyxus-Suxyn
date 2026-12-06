@@ -79,6 +79,7 @@ Item {
                 }
             }
             TextEdit {
+                renderType: Theme.textCrisp
                 id: edit
                 x: 30
                 // first baseline on row 1 (flick y 16). TextEdit has no

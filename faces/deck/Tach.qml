@@ -28,7 +28,7 @@ Item {
         x: tach.cx - tach.r - 8; y: tach.cy - tach.r - 8
         width: 2 * tach.r + 16; height: 2 * tach.r + 16
         layer.enabled: true
-        layer.smooth: true
+        layer.smooth: false
         Item {
             x: -(tach.cx - tach.r - 8); y: -(tach.cy - tach.r - 8)
             FaceDisc {

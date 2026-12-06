@@ -93,7 +93,7 @@ Item {
             Item {
                 width: 348; height: 400
                 layer.enabled: true
-                layer.smooth: true
+                layer.smooth: false
                 // ── thermal crown: CPU · GPU · RAM · CASE ───────────────
                 Repeater {
                     model: 4
@@ -187,7 +187,7 @@ Item {
             Item {
                 width: 348; height: 400
                 layer.enabled: true
-                layer.smooth: true
+                layer.smooth: false
                 // ── load rings, 270° from 135° ─────────────────────────
                 RxLoadRing { cx: m.cx; cy: m.cy; r: 84; lw: 10; frac: m.sys.cpuPercent / 100; lvl: m.lvCpu }
                 RxLoadRing { visible: m.sys.hasGpu; cx: m.cx; cy: m.cy; r: 70; lw: 8; frac: m.sys.gpuPercent / 100; lvl: FaceKit.lvLoad(m.sys.gpuPercent) }

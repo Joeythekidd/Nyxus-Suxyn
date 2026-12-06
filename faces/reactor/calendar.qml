@@ -70,7 +70,7 @@ Item {
         Item {
             width: 348; height: m.height
             layer.enabled: true
-            layer.smooth: true
+            layer.smooth: false
             FaceDisc {
                 cx: face.cx; cy: face.cy; radius: 110; mid: 0.6
                 c0: FaceKit.a(FaceKit.l0, 0.12); c1: FaceKit.a(FaceKit.l0, 0.036); c2: FaceKit.a(FaceKit.l0, 0)

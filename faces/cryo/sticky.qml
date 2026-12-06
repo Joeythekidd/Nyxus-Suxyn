@@ -115,6 +115,7 @@ Item {
             contentHeight: edit.paintedHeight + 6
 
             TextEdit {
+                renderType: Theme.textCrisp
                 id: edit
                 width: flick.width
                 wrapMode: TextEdit.Wrap
@@ -136,6 +137,7 @@ Item {
                 }
             }
             Text {
+                renderType: Theme.textCrisp
                 enabled: false
                 visible: edit.text.length === 0 && !edit.activeFocus
                 width: flick.width

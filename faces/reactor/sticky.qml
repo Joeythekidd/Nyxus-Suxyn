@@ -89,6 +89,7 @@ Item {
             }
 
             TextEdit {
+                renderType: Theme.textCrisp
                 id: edit
                 x: 0; y: 4
                 width: 300
@@ -106,6 +107,7 @@ Item {
                         face.host.noteEdited(edit.text);
                 }
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.fill: parent
                     enabled: false
                     visible: edit.text.length === 0 && !edit.activeFocus

@@ -34,6 +34,7 @@ StGlassChip {
             font.pixelSize: Theme.tBody
         }
         TextInput {
+            renderType: Theme.textCrisp
             id: search
             Accessible.role: Accessible.EditableText
             Accessible.name: qsTr("Search apps, settings and files")

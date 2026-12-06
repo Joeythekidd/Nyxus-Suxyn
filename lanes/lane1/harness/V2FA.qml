@@ -20,11 +20,11 @@ Item {
                 readonly property string g: SetIcons.faGlyph(ch)
                 width: 172; height: 98
                 Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.textDim, Theme.aRim) }
-                Text { x: 8; y: 8; text: c.ch; color: Theme.textMuted; font.family: c.modelData[1].indexOf("brands") >= 0 ? "Font Awesome 7 Brands" : Theme.fIcon; font.pixelSize: 30 }
+                Text { renderType: Theme.textCrisp; x: 8; y: 8; text: c.ch; color: Theme.textMuted; font.family: c.modelData[1].indexOf("brands") >= 0 ? "Font Awesome 7 Brands" : Theme.fIcon; font.pixelSize: 30 }
                 SetGlyph { x: 60; y: 16; visible: c.g !== ""; name: c.g !== "" ? c.g : "gear"; size: 16 }
                 SetGlyph { x: 90; y: 8; visible: c.g !== ""; name: c.g !== "" ? c.g : "gear"; size: 32 }
-                Text { x: 6; y: 50; width: 160; text: c.modelData[0] + " " + c.modelData[1]; color: Theme.textBase; font.pixelSize: Theme.typePx(11); elide: Text.ElideRight }
-                Text { x: 6; y: 68; width: 160; text: "→ " + (c.g !== "" ? c.g : "(unmapped)"); color: c.g !== "" ? Theme.textMuted : Theme.danger; font.pixelSize: Theme.typePx(11); elide: Text.ElideRight }
+                Text { renderType: Theme.textCrisp; x: 6; y: 50; width: 160; text: c.modelData[0] + " " + c.modelData[1]; color: Theme.textBase; font.pixelSize: Theme.typePx(11); elide: Text.ElideRight }
+                Text { renderType: Theme.textCrisp; x: 6; y: 68; width: 160; text: "→ " + (c.g !== "" ? c.g : "(unmapped)"); color: c.g !== "" ? Theme.textMuted : Theme.danger; font.pixelSize: Theme.typePx(11); elide: Text.ElideRight }
             }
         }
     }

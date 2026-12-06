@@ -29,14 +29,14 @@ Item {
     Column { x: 16; y: 10; spacing: 4
         Repeater { model: k.drafts
             Row { id: dr; required property var modelData; spacing: 14; height: 40
-                Text { width: 150; text: dr.modelData[0]; color: Theme.textMuted; font.pixelSize: Theme.typePx(11); anchors.verticalCenter: parent.verticalCenter }
+                Text { renderType: Theme.textCrisp; width: 150; text: dr.modelData[0]; color: Theme.textMuted; font.pixelSize: Theme.typePx(11); anchors.verticalCenter: parent.verticalCenter }
                 Repeater { model: [16, 20, 28, 32]
                     Image { required property int modelData; anchors.verticalCenter: parent.verticalCenter; width: modelData; height: modelData
                         sourceSize: Qt.size(modelData * 2, modelData * 2); source: k.svg(dr.modelData[1]); smooth: true } } } } }
     Column { x: 800; y: 10; spacing: 4
         Repeater { model: k.refs
             Row { id: rr; required property string modelData; spacing: 14; height: 40
-                Text { width: 150; text: "real: " + rr.modelData; color: Theme.textMuted; font.pixelSize: Theme.typePx(11); anchors.verticalCenter: parent.verticalCenter }
+                Text { renderType: Theme.textCrisp; width: 150; text: "real: " + rr.modelData; color: Theme.textMuted; font.pixelSize: Theme.typePx(11); anchors.verticalCenter: parent.verticalCenter }
                 Repeater { model: [16, 20, 28, 32]
                     SetGlyph { required property int modelData; anchors.verticalCenter: parent.verticalCenter; name: rr.modelData; size: modelData } } } } }
 }

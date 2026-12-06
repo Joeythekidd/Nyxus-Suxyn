@@ -28,7 +28,7 @@ Item {
     ]
     readonly property var fams: half === "a" ? famA : famB
     Rectangle { anchors.fill: parent; color: Theme.surfaceBase }
-    Text { x: 12; y: 6; color: Theme.textMuted; font.pixelSize: Theme.typePx(12)
+    Text { renderType: Theme.textCrisp; x: 12; y: 6; color: Theme.textMuted; font.pixelSize: Theme.typePx(12)
         text: "V2Fam " + k.half + "  look " + (Theme.lookMagma ? "magma" : "ice") + "   each cell: 16 · 20 · 32 | right strip: the family at 16 px, no labels" }
     Column {
         x: 12; y: 28; spacing: 8
@@ -38,7 +38,7 @@ Item {
                 id: fr
                 required property var modelData
                 spacing: 6
-                Text { width: 90; text: fr.modelData[0]; color: Theme.textMuted; font.pixelSize: Theme.typePx(11); wrapMode: Text.WordWrap }
+                Text { renderType: Theme.textCrisp; width: 90; text: fr.modelData[0]; color: Theme.textMuted; font.pixelSize: Theme.typePx(11); wrapMode: Text.WordWrap }
                 Repeater {
                     model: fr.modelData[1]
                     Item {
@@ -48,7 +48,7 @@ Item {
                         SetGlyph { x: 8; y: 20; name: parent.modelData; size: 16 }
                         SetGlyph { x: 32; y: 18; name: parent.modelData; size: 20 }
                         SetGlyph { x: 62; y: 12; name: parent.modelData; size: 32 }
-                        Text { x: 4; y: 62; width: 120; height: 54; wrapMode: Text.WrapAnywhere; text: parent.modelData; color: Theme.textDim; font.pixelSize: Theme.typePx(10) }
+                        Text { renderType: Theme.textCrisp; x: 4; y: 62; width: 120; height: 54; wrapMode: Text.WrapAnywhere; text: parent.modelData; color: Theme.textDim; font.pixelSize: Theme.typePx(10) }
                     }
                 }
                 Item { width: 24; height: 1 }

@@ -29,7 +29,7 @@ PreviewKit {
     Rectangle { x: 0; y: 0; width: kit.sceneW; height: kit.sceneH; color: Theme.surfaceBase }
     Column {
         x: 16; y: 12; spacing: 6
-        Text { color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+        Text { renderType: Theme.textCrisp; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             text: "each cell: BEFORE 16 · 20 · 32   |   AFTER 16 · 20 · 32     (fXXX = a Font Awesome code point a page passes as glyph:)" }
         Repeater {
             model: kit.rows
@@ -54,7 +54,7 @@ PreviewKit {
                                 SetGlyph { name: nm; size: 16; anchors.verticalCenter: parent.verticalCenter }
                                 SetGlyph { name: nm; size: 20; anchors.verticalCenter: parent.verticalCenter }
                                 SetGlyph { name: nm; size: 32; anchors.verticalCenter: parent.verticalCenter } }
-                            Text { x: 6; y: 48; width: 180; elide: Text.ElideRight; color: Theme.textBase; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            Text { renderType: Theme.textCrisp; x: 6; y: 48; width: 180; elide: Text.ElideRight; color: Theme.textBase; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 text: modelData + (nm !== modelData ? " " + om + " → " + nm : "") }
                         }
                     }

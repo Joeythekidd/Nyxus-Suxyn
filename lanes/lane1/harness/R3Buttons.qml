@@ -7,7 +7,7 @@ PreviewKit {
     id: kit
     name: "R3Buttons - the 13 buttons that drew no icon, as their pages declare them now"
     StandInWindow {}
-    component H: Text { color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel }
+    component H: Text { renderType: Theme.textCrisp; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel }
     StartSlab { x: 16; y: 8; width: 1000; height: 560; cornerRadius: Theme.r3; level: 1; floorOn: true; ground: Theme.surface }
     Column {
         x: 32; y: 20; spacing: Theme.s4

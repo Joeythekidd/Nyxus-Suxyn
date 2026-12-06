@@ -1766,7 +1766,7 @@ PanelWindow {
                 owner = "";
             }
 
-            x: Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2))
+            x: Math.round(Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2)))
             y: caption.baseY - caption.lift - height
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption

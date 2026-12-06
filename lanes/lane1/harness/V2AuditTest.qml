@@ -18,7 +18,7 @@ PreviewKit {
         ColumnLayout {
             id: colA; x: 0; y: 0; width: 680; spacing: Theme.s4
             SetRow { id: p1; title: "P1 good: a Text that clips itself (clip: true), its long text cut at its own box"
-                lead: Text { y: 2; width: 200; height: 16; clip: true; text: kit.longCap + " " + kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption } }
+                lead: Text { renderType: Theme.textCrisp; y: 2; width: 200; height: 16; clip: true; text: kit.longCap + " " + kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption } }
             SetRow { id: p2; title: "P2 good: an overflowing bar at opacity 0"
                 Rectangle { width: 900; height: 6; opacity: 0; color: Theme.accent } }
             SetRow { id: p3; title: "P3 good: an overflowing bar, visible false"
@@ -50,28 +50,28 @@ PreviewKit {
                 Shape { width: 20; height: 20; preferredRendererType: Shape.CurveRenderer
                     ShapePath { strokeColor: Theme.accent; strokeWidth: 3; fillColor: "transparent"; startX: 0; startY: 10; PathLine { x: -620; y: 10 } } } }
             SetRow { id: n8; title: "N8 TextInput with a 40 px font in a 16 px box"
-                lead: TextInput { y: 8; width: 30; height: 16; readOnly: true; text: "Wg"; color: Theme.textMuted; font.pixelSize: 40 } }
+                lead: TextInput { renderType: Theme.textCrisp; y: 8; width: 30; height: 16; readOnly: true; text: "Wg"; color: Theme.textMuted; font.pixelSize: 40 } }
             SetRow { id: n9a; title: "N9 a Popup (QtQuick.Controls) drawn over the next row" }
             SetRow { id: n9b; title: "N9 the row under the popup"; sub: "a caption" }
             SetRow { id: n10a; title: "N10 under an item that declares auditTransient"; sub: "covered by a 'heading' that is not a tooltip" }
             SetRow { id: n11; title: "N11 a TextEdit with a 40 px font in a 16 px box"
-                lead: TextEdit { y: 8; width: 30; height: 16; readOnly: true; text: "Wg"; color: Theme.textMuted; font.pixelSize: 40 } }
+                lead: TextEdit { renderType: Theme.textCrisp; y: 8; width: 30; height: 16; readOnly: true; text: "Wg"; color: Theme.textMuted; font.pixelSize: 40 } }
         }
     }
     // N9: a real popup, open, over n9b
     QC.Popup { id: pop; parent: n9a; x: 120; y: n9a.height + 6; width: 300; height: 40; visible: true; closePolicy: QC.Popup.NoAutoClose
         background: Rectangle { color: Theme.elevated; border.width: 1; border.color: Theme.lookSeam }
-        contentItem: Text { text: "a popup over the next row"; color: Theme.text; font.pixelSize: Theme.tBody } }
+        contentItem: Text { renderType: Theme.textCrisp; text: "a popup over the next row"; color: Theme.text; font.pixelSize: Theme.tBody } }
     // N10: a heading chip that is no row's, over n10a, flagged auditTransient (the property LayoutAudit.js:121 skips on)
     Item { id: fake; readonly property bool auditTransient: true; x: stage.x + 760 + 200; z: 50
         y: stage.y + n10a.y + 10; width: 300; height: 30
         Rectangle { anchors.fill: parent; color: Theme.elevated; border.width: 1; border.color: Theme.lookSeam }
-        Text { x: 8; y: 6; text: "SECTION HEADING over a row"; color: Theme.text; font.pixelSize: Theme.tBody } }
+        Text { renderType: Theme.textCrisp; x: 8; y: 6; text: "SECTION HEADING over a row"; color: Theme.text; font.pixelSize: Theme.tBody } }
     // N10 control: the same chip WITHOUT the flag
     Item { id: real; x: stage.x + 760 + 200; z: 50; visible: false
         y: stage.y + n10a.y + 10; width: 300; height: 30
         Rectangle { anchors.fill: parent; color: Theme.elevated }
-        Text { x: 8; y: 6; text: "SECTION HEADING over a row"; color: Theme.text; font.pixelSize: Theme.tBody } }
+        Text { renderType: Theme.textCrisp; x: 8; y: 6; text: "SECTION HEADING over a row"; color: Theme.text; font.pixelSize: Theme.tBody } }
     function a(id, r, expect) {
         var f = r.layoutFaults(), got = f !== "";
         console.log("V2AUD " + id + " expect=" + (expect ? "FAULT" : "clean") + " got=" + (got ? "FAULT" : "clean") + " " + (got === expect ? "OK" : "MISMATCH") + " | " + f);

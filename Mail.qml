@@ -1851,7 +1851,7 @@ AppWindow {
                                 renderType: Theme.textCrisp
                                 elide: Text.ElideRight
                             }
-                            Label { text: win.syncing ? qsTr("Checking…") : win.unreadHere && !win.virtualFolder ? qsTr("%1 unread").arg(win.unreadHere) : "" }
+                            Label { renderType: Theme.textCrisp; text: win.syncing ? qsTr("Checking…") : win.unreadHere && !win.virtualFolder ? qsTr("%1 unread").arg(win.unreadHere) : "" }
                         }
                         AppSeg {
                             Layout.fillWidth: true
@@ -2079,7 +2079,7 @@ AppWindow {
                                 }
                             }
                         }
-                        Label { Layout.fillWidth: true; visible: win.selRows.length > 1; text: qsTr("%1 selected — drag them onto a folder, or use the toolbar").arg(win.selRows.length); color: Theme.accInk }
+                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; visible: win.selRows.length > 1; text: qsTr("%1 selected — drag them onto a folder, or use the toolbar").arg(win.selRows.length); color: Theme.accInk }
                     }
                 }
 
@@ -2133,8 +2133,8 @@ AppWindow {
                         anchors.margins: Theme.s6
                         spacing: Theme.s3
                         Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 22; renderType: Theme.textCrisp }
-                        Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt * 1000)) : "" ; color: Theme.accInk }
-                        Label { Layout.fillWidth: true; visible: !!readBox.sched && !!readBox.sched.error; wrapMode: Text.WordWrap; color: Theme.warn; text: readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
+                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt * 1000)) : "" ; color: Theme.accInk }
+                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; visible: !!readBox.sched && !!readBox.sched.error; wrapMode: Text.WordWrap; color: Theme.warn; text: readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
                         RowLayout {
                             spacing: Theme.s2
                             Tool { icon: "next"; mark: qsTr("Send now"); onTapped: win.sendScheduledNow(readBox.sched) }
@@ -2152,7 +2152,7 @@ AppWindow {
                         spacing: Theme.s3
                         NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "bell"; size: 36; color: Theme.accInk }
                         Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("“%1” to %2").arg(readBox.rem.subject).arg(readBox.rem.to || "") : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                        Label { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("Mail reminds you %1 if nobody has answered by then, and lets it go by itself when someone does.").arg(win.whenWords(readBox.rem.until * 1000)) : "" }
+                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("Mail reminds you %1 if nobody has answered by then, and lets it go by itself when someone does.").arg(win.whenWords(readBox.rem.until * 1000)) : "" }
                         Tool { Layout.alignment: Qt.AlignHCenter; icon: "check"; mark: qsTr("Remove the reminder"); onTapped: win.dropReminder(readBox.rem) }
                     }
                     Text { textFormat: Text.PlainText;
@@ -2212,10 +2212,10 @@ AppWindow {
                                         Layout.fillWidth: true
                                         Text { textFormat: Text.PlainText; Layout.maximumWidth: Theme.px(readCol.width * 0.45); text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         NyxIcon { visible: !!win.body && !!win.body.from && !!win.vipSet[String(win.body.from.email).toLowerCase()]; name: "heart"; size: 12; color: Theme.weave }
-                                        Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: win.body && win.body.from ? "<" + win.body.from.email + ">" : "" }
-                                        Label { textFormat: Text.PlainText; text: win.body ? win.fmtStamp(win.body.date || (win.curMsg ? win.curMsg.date : 0), "ddd d MMM yyyy, hh:mm") : "" }
+                                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: win.body && win.body.from ? "<" + win.body.from.email + ">" : "" }
+                                        Label { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: win.body ? win.fmtStamp(win.body.date || (win.curMsg ? win.curMsg.date : 0), "ddd d MMM yyyy, hh:mm") : "" }
                                     }
-                                    Label { Layout.fillWidth: true; textFormat: Text.PlainText; text: win.body ? qsTr("To: %1").arg(win.whoList(win.body.to)) + (win.body.cc.length ? "   " + qsTr("Cc: %1").arg(win.whoList(win.body.cc)) : "") : "" }
+                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: win.body ? qsTr("To: %1").arg(win.whoList(win.body.to)) + (win.body.cc.length ? "   " + qsTr("Cc: %1").arg(win.whoList(win.body.cc)) : "") : "" }
                                 }
                             }
                             RowLayout {
@@ -2251,7 +2251,7 @@ AppWindow {
                                     anchors.leftMargin: Theme.s3
                                     anchors.rightMargin: Theme.s2
                                     NyxIcon { name: "shield"; size: 16; color: Theme.accInk }
-                                    Label { Layout.fillWidth: true; color: Theme.text; textFormat: Text.PlainText; text: win.body ? (win.body.blocked === 1 ? qsTr("1 picture from the internet was blocked so the sender can't see you opened this.") : qsTr("%1 pictures from the internet were blocked so the sender can't see you opened this.").arg(win.body.blocked)) : "" }
+                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; color: Theme.text; textFormat: Text.PlainText; text: win.body ? (win.body.blocked === 1 ? qsTr("1 picture from the internet was blocked so the sender can't see you opened this.") : qsTr("%1 pictures from the internet were blocked so the sender can't see you opened this.").arg(win.body.blocked)) : "" }
                                     Tool { mark: qsTr("Show pictures"); onTapped: { win.showRemote = true; if (win.curMsg) win.loadBody(win.curMsg); } }
                                 }
                             }
@@ -2270,7 +2270,7 @@ AppWindow {
                                     anchors.leftMargin: Theme.s3
                                     anchors.rightMargin: Theme.s2
                                     NyxIcon { name: "list"; size: 16; color: Theme.textMuted }
-                                    Label { Layout.fillWidth: true; color: Theme.text; textFormat: Text.PlainText; text: win.body ? qsTr("From the mailing list %1").arg(win.body.listName || win.who(win.body.from)) : "" }
+                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; color: Theme.text; textFormat: Text.PlainText; text: win.body ? qsTr("From the mailing list %1").arg(win.body.listName || win.who(win.body.from)) : "" }
                                     Tool { icon: "x"; mark: qsTr("Unsubscribe"); onTapped: win.showUnsub() }
                                 }
                             }
@@ -2329,7 +2329,7 @@ AppWindow {
                                             ColumnLayout {
                                                 spacing: 0
                                                 Text { textFormat: Text.PlainText; Layout.maximumWidth: 150; text: chip.modelData.name; elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
-                                                Label { text: win.fmtSize(chip.modelData.size) + (chip.modelData.risky ? "  ·  " + qsTr("can run programs") : "") }
+                                                Label { renderType: Theme.textCrisp; text: win.fmtSize(chip.modelData.size) + (chip.modelData.risky ? "  ·  " + qsTr("can run programs") : "") }
                                             }
                                             Tool { icon: "eye"; tip: qsTr("Open"); onTapped: win.openAttachment(chip.modelData, false) }
                                             Tool { icon: "dl"; tip: qsTr("Save…"); onTapped: win.openAttachment(chip.modelData, true) }
@@ -2423,7 +2423,7 @@ AppWindow {
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
-            Label { visible: win.pushOn && win.accounts.length > 0; text: { var on = 0, off = 0; for (var k in win.conn) { if (win.conn[k].state === "online") on++; else if (win.conn[k].state === "offline") off++; } return off ? qsTr("%1 offline — retrying").arg(off) : on ? qsTr("Push on") : qsTr("Connecting…"); } color: Theme.textDim }
+            Label { renderType: Theme.textCrisp; visible: win.pushOn && win.accounts.length > 0; text: { var on = 0, off = 0; for (var k in win.conn) { if (win.conn[k].state === "online") on++; else if (win.conn[k].state === "offline") off++; } return off ? qsTr("%1 offline — retrying").arg(off) : on ? qsTr("Push on") : qsTr("Connecting…"); } color: Theme.textDim }
         }
     }
 

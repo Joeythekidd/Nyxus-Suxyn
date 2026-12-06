@@ -23,13 +23,13 @@ PreviewKit {
             SetRow { id: b3; title: "B3 chip 1 px low"; sub: "inside tolerance"; SetChip { text: "Ok"; tone: "ok"; transform: Translate { y: 1 } } }
             // C1 caption painted past its card: a read-only TextEdit (no elide), its box 220 wide
             SetRow { id: c1; title: "C1 TextEdit caption"
-                lead: TextEdit { y: 30; width: 220; readOnly: true; text: kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption + 1 } }
+                lead: TextEdit { renderType: Theme.textCrisp; y: 30; width: 220; readOnly: true; text: kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption + 1 } }
             // C2 caption painted past its card by scale (item box small, drawn 3x)
             SetRow { id: c2; title: "C2 scaled caption"
-                lead: Text { y: 30; width: 200; text: "short caption here"; elide: Text.ElideRight; color: Theme.textMuted; scale: 3; transformOrigin: Item.TopLeft; font.pixelSize: Theme.tCaption + 1 } }
+                lead: Text { renderType: Theme.textCrisp; y: 30; width: 200; text: "short caption here"; elide: Text.ElideRight; color: Theme.textMuted; scale: 3; transformOrigin: Item.TopLeft; font.pixelSize: Theme.tCaption + 1 } }
             // C3 a caption with 4 wrapped lines in a 16 px box (painted below the card)
             SetRow { id: c3; title: "C3 wrapped caption"
-                lead: Text { y: 30; width: 160; height: 16; wrapMode: Text.Wrap; text: kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption + 1 } }
+                lead: Text { renderType: Theme.textCrisp; y: 30; width: 160; height: 16; wrapMode: Text.Wrap; text: kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption + 1 } }
             // Z1 a row whose height resolves to 0 (layout max 0) while it still draws
             SetRow { id: z1; title: "Z1 zero height"; sub: "still drawn"; chip: "On"; chipTone: "ok"; Layout.maximumHeight: 0; Layout.preferredHeight: 0 }
             // Z2 a row whose height token is undefined (what a lost Theme token does)

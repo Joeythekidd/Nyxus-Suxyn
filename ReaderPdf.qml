@@ -655,6 +655,7 @@ Item {
                 }
                 // text
                 TextInput {
+                    renderType: Theme.textCrisp
                     id: inp
                     visible: ff.f.type === "text"
                     anchors.fill: parent
@@ -705,6 +706,7 @@ Item {
                         renderType: Theme.textCrisp
                     }
                     Text {
+                        renderType: Theme.textCrisp
                         visible: ff.live
                         anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter
                         text: "\u25BE"

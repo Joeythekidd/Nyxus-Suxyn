@@ -162,7 +162,7 @@ Item {
                 visible: ch.hoverIdx >= 0 && win.hasNum(dot.v) && !!ch.g
                 width: 7; height: 7; radius: 3.5
                 color: dot.modelData.color
-                border.width: 1.5
+                border.width: 1
                 border.color: Theme.void_
                 x: ch.g && ch.hoverIdx >= 0 ? (win.hist.t[ch.hoverIdx] - ch.g.t0) / ch.spanMs * plot.width - 3.5 : 0
                 y: ch.g && win.hasNum(dot.v) ? plot.height - Math.max(0, Math.min(1, dot.v / ch.g.max)) * (plot.height - 1) - 4 : 0

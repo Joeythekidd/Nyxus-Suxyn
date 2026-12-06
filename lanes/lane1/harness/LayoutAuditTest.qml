@@ -27,7 +27,7 @@ PreviewKit {
             SetRow { id: victim; title: "Updates"; sub: "Up to date" }
             // 3 a caption that runs past its card (a lead text that does not elide)
             SetRow { id: capOver; title: "Protection"
-                lead: Text { y: 30; text: kit.longCap + " " + kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption + 1 } }
+                lead: Text { renderType: Theme.textCrisp; y: 30; text: kit.longCap + " " + kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption + 1 } }
             // 4 a meter wider than its row (the bar drawn from a small slot box)
             SetRow { id: meterOver; title: "Storage bar"; sub: "the bar is wider than the row"
                 Item { width: 120; height: 8; Rectangle { x: -420; width: 1000; height: 4; radius: 2; color: Theme.soften(Theme.accent, 0.95) } } }

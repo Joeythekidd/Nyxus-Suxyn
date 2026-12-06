@@ -19,7 +19,7 @@ Item {
                 Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.textDim, Theme.aWash) }
                 SetGlyph { x: 8; y: 10; name: c.modelData; size: 16 }
                 SetGlyph { x: 34; y: 2; name: c.modelData; size: 32 }
-                Text { x: 72; y: 4; width: 82; height: 44; wrapMode: Text.WrapAnywhere; text: c.index + " " + c.modelData; color: Theme.textDim; font.pixelSize: Theme.typePx(9); maximumLineCount: 4; elide: Text.ElideRight }
+                Text { renderType: Theme.textCrisp; x: 72; y: 4; width: 82; height: 44; wrapMode: Text.WrapAnywhere; text: c.index + " " + c.modelData; color: Theme.textDim; font.pixelSize: Theme.typePx(9); maximumLineCount: 4; elide: Text.ElideRight }
             }
         }
     }

@@ -16,7 +16,7 @@ PreviewKit {
         ColumnLayout {
             id: colA; x: 0; y: 0; width: 360; spacing: 64
             SetRow { id: p1; title: "P1 Text clip:true"
-                lead: Text { y: 2; width: 30; height: 16; clip: true; text: kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption } }
+                lead: Text { renderType: Theme.textCrisp; y: 2; width: 30; height: 16; clip: true; text: kit.longCap; color: Theme.textMuted; font.pixelSize: Theme.tCaption } }
             SetRow { id: p2; title: "P2 opacity 0"
                 Rectangle { width: 300; height: 6; opacity: 0; color: Theme.accent } }
             SetRow { id: p6; title: "P6 transparent Rectangle"
@@ -31,7 +31,7 @@ PreviewKit {
                 Shape { width: 20; height: 20
                     ShapePath { strokeColor: Theme.accent; strokeWidth: 3; fillColor: "transparent"; startX: 10; startY: 10; PathLine { x: 320; y: 10 } } } }
             SetRow { id: n12; title: "N12 Canvas-free: Text with a Translate" 
-                lead: Text { y: 2; text: "caption"; color: Theme.textMuted; font.pixelSize: Theme.tCaption; transform: Translate { x: 400 } } }
+                lead: Text { renderType: Theme.textCrisp; y: 2; text: "caption"; color: Theme.textMuted; font.pixelSize: Theme.tCaption; transform: Translate { x: 400 } } }
         }
         ColumnLayout {
             id: colB; x: 800; y: 0; width: 360; spacing: 64
@@ -40,15 +40,15 @@ PreviewKit {
             SetRow { id: n2; title: "N2 opacity 0.3 overflow"
                 Item { width: 40; height: 6; Rectangle { width: 340; height: 6; opacity: 0.3; color: Theme.accent } } }
             SetRow { id: n13; title: "N13 a Text at opacity 0.004 parent 0.5"
-                Item { width: 40; height: 14; opacity: 0.5; Text { text: kit.longCap; color: Theme.text; font.pixelSize: Theme.tCaption } } }
+                Item { width: 40; height: 14; opacity: 0.5; Text { renderType: Theme.textCrisp; text: kit.longCap; color: Theme.text; font.pixelSize: Theme.tCaption } } }
         }
     }
     Item { id: fake; readonly property bool auditTransient: true; x: stage.x + 800 + 120; z: 50; y: stage.y + n10a.y + 10; width: 200; height: 30
         Rectangle { anchors.fill: parent; color: Theme.elevated; border.width: 1; border.color: Theme.lookSeam }
-        Text { x: 8; y: 6; text: "SECTION HEADING"; color: Theme.text; font.pixelSize: Theme.tBody } }
+        Text { renderType: Theme.textCrisp; x: 8; y: 6; text: "SECTION HEADING"; color: Theme.text; font.pixelSize: Theme.tBody } }
     Item { id: real; x: stage.x + 800 + 120; z: 50; y: stage.y + n10b.y + 10; width: 200; height: 30
         Rectangle { anchors.fill: parent; color: Theme.elevated; border.width: 1; border.color: Theme.lookSeam }
-        Text { x: 8; y: 6; text: "SECTION HEADING"; color: Theme.text; font.pixelSize: Theme.tBody } }
+        Text { renderType: Theme.textCrisp; x: 8; y: 6; text: "SECTION HEADING"; color: Theme.text; font.pixelSize: Theme.tBody } }
     function a(id, r, expect) {
         var f = r.layoutFaults(), got = f !== "";
         console.log("V2AUDB " + id + " expect=" + (expect ? "FAULT" : "clean") + " got=" + (got ? "FAULT" : "clean") + " " + (got === expect ? "OK" : "MISMATCH") + " | " + f);

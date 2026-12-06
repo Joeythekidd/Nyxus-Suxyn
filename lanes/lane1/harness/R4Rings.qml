@@ -11,7 +11,7 @@ Item {
         "sleep", "logout", "battery", "picker", "screen", "record", "app", "paste", "drive", "keyboard", "headphones",
         "speaker", "display", "gear", "home", "folder", "brush", "shield"]
     Rectangle { anchors.fill: parent; color: Theme.surfaceBase }
-    Text { x: 12; y: 6; color: Theme.textMuted; font.pixelSize: Theme.typePx(12)
+    Text { renderType: Theme.textCrisp; x: 12; y: 6; color: Theme.textMuted; font.pixelSize: Theme.typePx(12)
         text: "R4Rings  look " + (Theme.lookMagma ? "magma" : "ice") + "   each cell: BEFORE a0ce901 28 · 32  |  AFTER 28 · 32 (one optical size)" }
     Grid {
         x: 12; y: 26; columns: 8; columnSpacing: 6; rowSpacing: 6
@@ -23,10 +23,10 @@ Item {
                 Rectangle { x: 92; y: 6; width: 1; height: 50; color: Theme.soften(Theme.textDim, Theme.aRim) }
                 SetGlyph { x: 102; y: 14; name: c.modelData; size: 28 }
                 SetGlyph { x: 136; y: 12; name: c.modelData; size: 32 }
-                Text { x: 6; y: 62; width: 178; text: c.modelData; color: Theme.textMuted; font.pixelSize: Theme.typePx(11); elide: Text.ElideRight } } } }
+                Text { renderType: Theme.textCrisp; x: 6; y: 62; width: 178; text: c.modelData; color: Theme.textMuted; font.pixelSize: Theme.typePx(11); elide: Text.ElideRight } } } }
     Column { x: 12; y: 26 + 5 * 98 + 10; spacing: 8
-        Text { text: "BEFORE, 28 px, in a line"; color: Theme.textMuted; font.pixelSize: Theme.typePx(11) }
+        Text { renderType: Theme.textCrisp; text: "BEFORE, 28 px, in a line"; color: Theme.textMuted; font.pixelSize: Theme.typePx(11) }
         Row { spacing: 8; Repeater { model: k.names; R4BaseGlyph { required property string modelData; name: modelData; size: 28 } } }
-        Text { text: "AFTER, 28 px, in a line"; color: Theme.textMuted; font.pixelSize: Theme.typePx(11) }
+        Text { renderType: Theme.textCrisp; text: "AFTER, 28 px, in a line"; color: Theme.textMuted; font.pixelSize: Theme.typePx(11) }
         Row { spacing: 8; Repeater { model: k.names; SetGlyph { required property string modelData; name: modelData; size: 28 } } } }
 }

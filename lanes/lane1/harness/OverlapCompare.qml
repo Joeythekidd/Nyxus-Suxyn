@@ -9,7 +9,7 @@ import QtQuick
 PreviewKit {
     id: kit
     name: "OverlapCompare - Lane 1 (left of each pair) | 4f0b95b parallel pieces (right)"
-    component H: Text { color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel }
+    component H: Text { renderType: Theme.textCrisp; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel }
     // their flyout's name table (FlyCard.qml @ 4f0b95b glyphMap), for the state names
     readonly property var theirMap: ({ "wifi-0": "wifi", "wifi-2": "wifi", "wifi-off": "wifi", "bt-off": "bt", "dnd": "bell",
         "vol-muted": "sound", "vol-low": "sound", "mic": "sound", "mic-off": "sound", "headphones": "sound", "speaker": "sound",

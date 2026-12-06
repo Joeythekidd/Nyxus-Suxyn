@@ -175,7 +175,7 @@ Item {
                     x: parent.width - width / 2 - 4; y: -height / 2 + 4
                     width: Math.max(22, cnt.implicitWidth + 10); height: 22; radius: 11
                     color: Theme.accInk
-                    border.width: 1.5
+                    border.width: 1
                     border.color: Theme.void_
                     Text {
                         id: cnt

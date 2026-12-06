@@ -3010,6 +3010,19 @@ Singleton {
     // vector3d, NOT color: a QColor keeps 16-bit channels (0.969 -> 0.968994), which moved the shader input and
     // flipped the glass dither by one level on every glass panel (verifier lane1 round 2, R2). Floats keep
     // the shader input exactly what the literal vectors gave it.
+    // ── POOL DEPTH TINT (owner 2026-12-06: "make the plum/teal corner pools more visible") ──────────────
+    // Peak alpha of the two corner pools GlassEdgeFine's bleed.frag draws (plum = poolA, teal = poolB). Were literals .100 / .070.
+    readonly property real glassPoolPlumA:   0.48
+    readonly property real glassPoolTealA:   0.34
+    // The third (bottom, plum-body) pool keeps its old alpha.
+    readonly property real glassPoolBodyA:   0.085
+    // Pool radii multiplier (1.0 = the old reach): +18 %. Shared by bleed.frag and swell.frag (they must agree).
+    readonly property real glassPoolReach:   1.18
+    // The swell (ground ramp, .84/.89/.93 alpha) thins to this alpha over the pools only; the body keeps its own.
+    readonly property real glassPoolSwellA:  0.70
+    // The seam (1 px outline) takes the pool colour near the pools: how far (0..1) and its alpha at full pick-up.
+    readonly property real glassSeamPick:    1.0
+    readonly property real glassSeamPickA:   0.65
     readonly property vector3d glassPoolA: lookMagma ? Qt.vector3d(0.969, 0.659, 0.231) : Qt.vector3d(0.753, 0.376, 0.910)
     readonly property vector3d glassPoolB: lookMagma ? Qt.vector3d(lookSeam.r, lookSeam.g, lookSeam.b) : Qt.vector3d(0.251, 0.839, 0.969)
     readonly property vector3d glassPoolC: lookMagma ? Qt.vector3d(0.020, 0.008, 0.012) : Qt.vector3d(0.541, 0.227, 0.784)

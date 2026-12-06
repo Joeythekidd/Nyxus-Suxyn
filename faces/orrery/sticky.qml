@@ -84,6 +84,7 @@ Item {
                 }
             }
             TextEdit {
+                renderType: Theme.textCrisp
                 id: edit
                 x: 14; y: 4
                 width: flick.width - 14
@@ -97,6 +98,7 @@ Item {
                 Component.onCompleted: edit.text = face.host ? face.host.noteText : ""
                 onTextChanged: if (edit.activeFocus && face.host) face.host.noteEdited(edit.text)
                 Text {
+                    renderType: Theme.textCrisp
                     anchors.fill: parent
                     enabled: false
                     visible: edit.text.length === 0 && !edit.activeFocus

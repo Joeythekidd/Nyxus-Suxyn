@@ -740,7 +740,7 @@ Flickable {
                 spacing: Theme.s4
                 Item {
                     width: parent.width; height: Theme.lhLabel
-                    Label { text: qsTr("Clock") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Clock") }
                     T { anchors.right: parent.right; visible: cf.hasNew; text: col.h("clockZoneName", ""); mono: true
                         font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: Theme.lhLabel }
                 }
@@ -875,7 +875,7 @@ Flickable {
                 Item {
                     visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0
                     width: parent.width; height: Theme.lhLabel
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("World clock") }
+                    Label { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: qsTr("World clock") }
                     T { visible: col.h("clockZonesMore", 0) > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         text: qsTr("+%1 more in Clock").arg(col.h("clockZonesMore", 0)); font.pixelSize: Theme.tCaption
                         color: Theme.textDim; lineHeight: Theme.lhLabel }
@@ -916,7 +916,7 @@ Flickable {
                 Item {
                     visible: cf.hasNew && (cf.sz > 0 || cf.ringing.length > 0)
                     width: parent.width; height: Theme.lhLabel
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Next") }
+                    Label { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Next") }
                     T { visible: col.h("clockAgendaMore", 0) > 0; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         text: qsTr("+%1 more in Clock").arg(col.h("clockAgendaMore", 0)); font.pixelSize: Theme.tCaption
                         color: Theme.textDim; lineHeight: Theme.lhLabel }
@@ -1124,7 +1124,7 @@ Flickable {
                 spacing: Theme.s3   // D2: Vitals has fourteen sections, so it takes the tighter rung
                 Item {
                     width: parent.width; height: Theme.lhLabel
-                    Label { text: qsTr("Vitals") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Vitals") }
                     // the state light (the Alienware card's rule): green while nothing measured is hot
                     Row {
                         anchors.right: parent.right
@@ -1238,7 +1238,7 @@ Flickable {
                 Item {
                     visible: vf.sec
                     width: parent.width; height: Theme.lhLabel
-                    Label { text: qsTr("Live") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Live") }
                     T { anchors.right: parent.right; text: qsTr("last 72 s"); color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }
                 }
                 // D8: the chart is 24 px and the cores strip 14 (they were 36 and 20); the title/legend strip
@@ -1279,7 +1279,7 @@ Flickable {
                             }
                             Row {
                                 x: 0; y: 0; height: gd.headH; spacing: Theme.s4
-                                Label { id: gdTitle; textFormat: Text.PlainText; text: gd.g ? gd.g.title : ""; anchors.verticalCenter: parent.verticalCenter }
+                                Label { renderType: Theme.textCrisp; id: gdTitle; textFormat: Text.PlainText; text: gd.g ? gd.g.title : ""; anchors.verticalCenter: parent.verticalCenter }
                                 // a long network name gives way to the readings, it never runs under them
                                 T { visible: !!(gd.g && gd.g.note) && width >= 24; text: gd.g && gd.g.note ? gd.g.note : ""; color: Theme.textDim
                                     elide: Text.ElideRight; width: Math.max(0, Math.min(Math.ceil(implicitWidth), gd.width - gdTitle.width - gdLegend.width - 2 * Theme.s4))
@@ -1351,7 +1351,7 @@ Flickable {
                         GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, Theme.rose ? 0.70 : 0.42) } } }
-                Label { visible: vf.sec; text: qsTr("Top consumers") }
+                Label { renderType: Theme.textCrisp; visible: vf.sec; text: qsTr("Top consumers") }
                 Row {
                     visible: vf.sec
                     width: parent.width
@@ -1397,7 +1397,7 @@ Flickable {
                         GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
                         GradientStop { position: 1; color: Theme.soften(Theme.copper, Theme.rose ? 0.70 : 0.42) } } }
-                Label { visible: vf.sec && vf.rowsList.length > 0; text: qsTr("Machine") }
+                Label { renderType: Theme.textCrisp; visible: vf.sec && vf.rowsList.length > 0; text: qsTr("Machine") }
                 Grid {
                     visible: vf.sec && vf.rowsList.length > 0
                     width: parent.width
@@ -1444,7 +1444,7 @@ Flickable {
                 Item {
                     visible: vf.sec && vf.statsList.length > 0
                     width: parent.width; height: Theme.lhLabel
-                    Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("System") }
+                    Label { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: qsTr("System") }
                     Link { visible: vf.statsList.length > 6; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         text: vf.statsAll ? qsTr("Fewer") : qsTr("+%1 more").arg(vf.statsList.length - 6)
                         onTapped: vf.statsAll = !vf.statsAll }
@@ -1471,7 +1471,7 @@ Flickable {
                 }
 
                 // ── the old card, for a host with no `vitView` ──
-                Label { visible: !vf.hasView; text: qsTr("Machine") }
+                Label { renderType: Theme.textCrisp; visible: !vf.hasView; text: qsTr("Machine") }
                 Column {
                     visible: !vf.hasView
                     width: parent.width
@@ -1486,7 +1486,7 @@ Flickable {
                         }
                     }
                 }
-                Label { visible: !vf.hasView; text: col.h("vitTraceLabel", "") }
+                Label { renderType: Theme.textCrisp; visible: !vf.hasView; text: col.h("vitTraceLabel", "") }
                 Canvas {
                     id: trace
                     visible: !vf.hasView
@@ -1690,7 +1690,7 @@ Flickable {
                 return e;
             }
 
-            Label { id: titleLbl; x: Theme.s6; y: Theme.s6; text: qsTr("Sticky") }
+            Label { renderType: Theme.textCrisp; id: titleLbl; x: Theme.s6; y: Theme.s6; text: qsTr("Sticky") }
             // beside the label: how far along the boxes are
             T {
                 anchors { left: titleLbl.right; leftMargin: Theme.s4 }
@@ -1958,6 +1958,7 @@ Flickable {
                     }
                     // a heading: the section label, and its own boxes counted
                     Label {
+                        renderType: Theme.textCrisp
                         visible: nr.head && !nr.editing
                         x: 0; y: Theme.s9 - 4 - height
                         width: nr.width - (nr.hot ? acts.width + Theme.s2 : cntH.width + Theme.s2)
@@ -2147,7 +2148,7 @@ Flickable {
                 spacing: Theme.s3   // D2: the calendar is the other long card
                 Item {
                     width: parent.width; height: Theme.lhLabel
-                    Label { id: calLbl; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Calendar") }
+                    Label { renderType: Theme.textCrisp; id: calLbl; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Calendar") }
                     Link { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         visible: col.h("calSelDay", -1) > 0; text: qsTr("Back to today"); onTapped: col.call("calBackToToday") }
                 }
@@ -2274,7 +2275,7 @@ Flickable {
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.08); RoseRule {} }
                     Item {
                         width: parent.width; height: Theme.lhLabel
-                        Label { anchors.verticalCenter: parent.verticalCenter
+                        Label { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter
                             text: !cf.ag ? "" : cf.ag.focusIsToday ? qsTr("Today") : Qt.formatDate(new Date(cf.ag.focusIso + "T00:00:00"), "ddd d MMM") }
                     }
                     // D3: "Next ·" and the over-cap count were two lines of their own; they share one now
@@ -2336,7 +2337,7 @@ Flickable {
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.08); RoseRule {} }
                     Item {
                         width: parent.width; height: Theme.lhLabel
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Coming up") }
+                        Label { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Coming up") }
                         Link { visible: cf.upHidden > 0 || cf.upAll; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             text: cf.upAll ? qsTr("Fewer") : qsTr("+%1 more").arg(cf.upHidden)
                             onTapped: cf.upAll = !cf.upAll }
@@ -2427,7 +2428,7 @@ Flickable {
                 y: col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2)
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
             }
-            Label { visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard; text: qsTr("Weather") }
+            Label { renderType: Theme.textCrisp; visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard; text: qsTr("Weather") }
             T { id: wxWait; visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard + Theme.lhLabel + Theme.s4
                 text: col.h("wxNote", qsTr("Waiting for weather.")); color: Theme.textDim }
             Column {
@@ -2440,7 +2441,7 @@ Flickable {
                 // the label, and how old the copy on show is
                 Item {
                     width: parent.width; height: Theme.lhLabel
-                    Label { id: wxLbl; text: qsTr("Weather") }
+                    Label { renderType: Theme.textCrisp; id: wxLbl; text: qsTr("Weather") }
                     IconKey { visible: Theme.rose && cityFlow.visible && !cityFlow.plusFits; anchors { left: wxLbl.right; leftMargin: Theme.s2 } y: col.mid(parent.height, height)
                         name: "plus"; tip: qsTr("Add a city"); tipEnd: false; onTapped: col.call("openApp", "weather") }
                     T { visible: wf.rich && wf.v.updated !== ""; anchors.right: parent.right; y: col.mid(parent.height, height)
@@ -2611,7 +2612,7 @@ Flickable {
                     // `wf.v` is null until forecast.json has been read, and this binding runs before then:
                     // the unguarded wf.v.days.length threw "Cannot read property 'length' of undefined" on
                     // every start with the ten-day face remembered (seen in live d18d114 too, line 1495)
-                    Label { text: wf.week ? qsTr("%1-day forecast").arg(wf.rich ? wf.v.days.length : 10) : qsTr("Next 24 hours") }
+                    Label { renderType: Theme.textCrisp; text: wf.week ? qsTr("%1-day forecast").arg(wf.rich ? wf.v.days.length : 10) : qsTr("Next 24 hours") }
                     Link { anchors.right: parent.right; y: col.mid(parent.height, height)
                         text: wf.week ? qsTr("Today") : qsTr("%1 days").arg(wf.rich ? wf.v.days.length : 10)
                         onTapped: col.call("wxToggleWeek") }
@@ -2819,7 +2820,7 @@ Flickable {
                     spacing: Theme.s2
                     Item {
                         width: parent.width; height: Theme.lhLabel
-                        Label { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: wf.rich ? wf.v.detail.title : "" }
+                        Label { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: wf.rich ? wf.v.detail.title : "" }
                         Row {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             spacing: Theme.s4
@@ -2939,7 +2940,7 @@ Flickable {
                 // source (which player), and whether it is playing
                 Item {
                     width: parent.width; height: Theme.lhLabel
-                    Label { width: parent.width - stateRow.width - Theme.s4; elide: Text.ElideRight
+                    Label { renderType: Theme.textCrisp; width: parent.width - stateRow.width - Theme.s4; elide: Text.ElideRight
                         text: col.h("mpSource", "") !== "" ? col.h("mpSource", "") : qsTr("Now playing") }
                     Row {
                         id: stateRow
@@ -2948,7 +2949,7 @@ Flickable {
                         spacing: Theme.s3
                         Rectangle { width: Theme.s3; height: Theme.s3; radius: width / 2; anchors.verticalCenter: parent.verticalCenter
                             color: np.playing ? col.hot : Theme.textDim }
-                        Label { text: np.playing ? qsTr("Playing") : qsTr("Paused"); color: np.playing ? col.hot : Theme.textDim }
+                        Label { renderType: Theme.textCrisp; text: np.playing ? qsTr("Playing") : qsTr("Paused"); color: np.playing ? col.hot : Theme.textDim }
                     }
                 }
 
@@ -3076,7 +3077,7 @@ Flickable {
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.07); RoseRule {} }
                     Item {
                         width: parent.width; height: Theme.lhLabel
-                        Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Up next") }
+                        Label { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Up next") }
                         T { visible: col.h("mpQueueKnown", false); anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
                             text: qsTr("%1 of %2").arg(col.h("mpQueuePos", 0)).arg(col.h("mpQueueCount", 0)) }
@@ -3105,7 +3106,7 @@ Flickable {
                     width: parent.width
                     spacing: Theme.s2
                     Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.07); RoseRule {} }
-                    Item { width: parent.width; height: Theme.lhLabel; Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Also open") } }
+                    Item { width: parent.width; height: Theme.lhLabel; Label { renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Also open") } }
                     Repeater {
                         model: np.others
                         delegate: Item {

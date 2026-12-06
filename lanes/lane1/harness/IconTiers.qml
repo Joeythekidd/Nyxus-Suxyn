@@ -12,13 +12,13 @@ import QtQuick.Layouts
 PreviewKit {
     id: kit
     name: "IconTiers - SetGlyph (small, disc) and SetAppIcon (app) on the approved glass"
-    component Label: Text { color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel }
-    component Cap: Text { color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+    component Label: Text { renderType: Theme.textCrisp; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel }
+    component Cap: Text { renderType: Theme.textCrisp; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
     StartSlab {
         x: 40; y: 30; width: 1520; height: 930; cornerRadius: Theme.r3; level: 1; floorOn: true; ground: Theme.elevated
         Column {
             x: Theme.s8; y: Theme.s8; spacing: Theme.s6
-            Label { text: "SMALL TIER  ·  SetGlyph size 16  ·  ink Theme.textBase" }
+            Label { renderType: Theme.textCrisp; text: "SMALL TIER  ·  SetGlyph size 16  ·  ink Theme.textBase" }
             Row { spacing: Theme.s6
                 Repeater { model: ["wifi", "wifi-2", "wifi-0", "wifi-off", "bt", "bt-off", "bell", "dnd", "night", "vol-high", "vol-low", "vol-muted",
                                    "mic", "mic-off", "airplane", "vpn", "bright", "awake", "play", "pause", "prev", "next", "record", "stop",
@@ -33,7 +33,7 @@ PreviewKit {
                                    "weather-showers-symbolic", "weather-snow-symbolic", "weather-storm-symbolic", "weather-windy-symbolic",
                                    "weather-severe-alert-symbolic", "profile-power-saver", "profile-balanced", "profile-performance", "eject", "check"]
                     SetGlyph { required property string modelData; name: modelData; size: 16 } } }
-            Label { text: "SMALL TIER  ·  inks: textMuted · textDim · accent · tealGlow · ok · warn · danger   (two-tone drawn glyphs go one colour)" }
+            Label { renderType: Theme.textCrisp; text: "SMALL TIER  ·  inks: textMuted · textDim · accent · tealGlow · ok · warn · danger   (two-tone drawn glyphs go one colour)" }
             Row { spacing: Theme.s8
                 Repeater { model: [Theme.textMuted, Theme.textDim, Theme.accent, Theme.tealGlow, Theme.ok, Theme.warn, Theme.danger]
                     Row { required property color modelData; spacing: Theme.s4
@@ -41,11 +41,11 @@ PreviewKit {
                         SetGlyph { name: "document-open-with-symbolic"; size: 16; color: modelData }
                         SetGlyph { name: "bell"; size: 16; color: modelData }
                         SetGlyph { name: "trash"; size: 16; color: modelData } } } }
-            Label { text: "SMALL TIER  ·  size 20 (the largest ring-less size)" }
+            Label { renderType: Theme.textCrisp; text: "SMALL TIER  ·  size 20 (the largest ring-less size)" }
             Row { spacing: Theme.s6
                 Repeater { model: ["go-home", "applications-all", "folder", "user-home-symbolic", "wifi", "bt", "gear", "search", "power", "mic", "sound", "img"]
                     SetGlyph { required property string modelData; name: modelData; size: 20 } } }
-            Label { text: "DISC TIER  ·  size 22 (Settings index) and 32 (Settings rows): ground, the look's ring, the outline glyph" }
+            Label { renderType: Theme.textCrisp; text: "DISC TIER  ·  size 22 (Settings index) and 32 (Settings rows): ground, the look's ring, the outline glyph" }
             Row { spacing: Theme.s6
                 Repeater { model: ["go-home", "preferences-system", "preferences-system-bluetooth", "nyxus-netusage", "preferences-desktop-theme", "applications-all",
                                    "user-info", "preferences-desktop-locale", "accessibility", "security-high", "system-software-update", "help-about"]
@@ -54,7 +54,7 @@ PreviewKit {
                 Repeater { model: ["go-home", "computer-laptop", "security-high", "drive-harddisk", "system-software-update", "network-wireless",
                                    "preferences-system-bluetooth", "mic", "headphones", "folder-documents-symbolic", "weather-storm-symbolic", "flake", "logout", "gauge", "film", "picker"]
                     SetGlyph { required property string modelData; name: modelData; size: 32 } } }
-            Label { text: "APP TIER  ·  SetAppIcon 40 and 32: house icon (by look) · outside logo on the drawn plate · no icon (letter plate) · a file mark" }
+            Label { renderType: Theme.textCrisp; text: "APP TIER  ·  SetAppIcon 40 and 32: house icon (by look) · outside logo on the drawn plate · no icon (letter plate) · a file mark" }
             Row { spacing: Theme.s8
                 Repeater { model: [["nyxus-files", "Files"], ["nyxus-settings", "Settings"], ["nyxus-calendar", "Calendar"], ["nyxus-calculator", "Calculator"],
                                    ["chromium", "Chromium"], ["audacious", "Audacious"], ["google-chrome", "Chrome"], ["", "Nothing Here"], ["no-such-icon-xyz", "Broken Link"]]
