@@ -189,6 +189,11 @@ Singleton {
         });
     }
     property bool _recheckBusy: false
+    // perf2 12-06: a window TITLE change (terminal spinners, media tabs: several a second) only needs the list
+    // refreshed eventually, not a two-socket sync each time. Coalesced to one sync per 400 ms; focus,
+    // open/close, move and workspace events still use the 25 ms path.
+    Timer { id: syncTitle; interval: 400; onTriggered: ctl.touch() }
+    function touchTitle() { if (!syncTitle.running) syncTitle.start(); }
 
     function _ingestMons(arr) {
         if (!arr || !arr.length) return;
@@ -314,12 +319,14 @@ Singleton {
                 if (mp.length >= 2 && mp[1].trim() === "1") ctl.minimise(mp[0]);
                 break;
             }
+            case "windowtitlev2":
+                ctl.touchTitle();
+                break;
             case "closewindow":
             case "movewindowv2":
             case "fullscreen":
             case "pin":
             case "changefloatingmode":
-            case "windowtitlev2":
             case "workspacev2":
             case "focusedmonv2":
             case "monitoraddedv2":
