@@ -98,8 +98,8 @@ for (const n of ["Robin phone  \u00b7  trusted", "Robin phone \u2022 trusted", "
     eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "D3 status word " + JSON.stringify(n));
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Robin phone 2" }, T), "", "a number after the name is not a copy");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Robin phones" }, T), "", "still no false positive");
-eq(ctx.trustKind({ fingerprint: "cc", alias: "Josephine" }, { fps: ["j"], names: { j: "Joseph" } }), "", "Josephine is not Joseph");
-eq(ctx.trustKind({ fingerprint: "cc", alias: "Josef" }, { fps: ["j"], names: { j: "Joseph" } }), "", "Josef is not Joseph");
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Mariana" }, { fps: ["j"], names: { j: "Maria" } }), "", "Mariana is not Maria");
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Marian" }, { fps: ["j"], names: { j: "Maria" } }), "", "Marian is not Maria");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, T), "", "a different name is fine");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, null), "", "no trusted list");
 eq(ctx.menuWord({ fingerprint: "aa11", alias: "Robin phone", protocol: "https", verified: false }, T), "trusted · not verified", "trusted, proof pending");
