@@ -3739,3 +3739,15 @@ What swiping on the touchpad does. These come from the desktop's configuration a
 Wired IP settings	Ajustes de IP por cable
 exit %1	salida %1
 The language of the desktop's own menus, settings and labels. Español, Français, English.	El idioma de los menús, ajustes y etiquetas del escritorio. Español, Français, English.
+“%1” is read-only: you can open and copy from it, but not change it.	«%1» es de solo lectura: puedes abrirlo y copiar desde él, pero no cambiarlo.
+Add bookmark	Añadir marcador
+A name cannot contain “/”.	Un nombre no puede contener «/».
+Drop to bookmark	Suelta para añadir marcador
+New file	Archivo nuevo
+New folder or file	Carpeta o archivo nuevo
+Read-only	Solo lectura
+Reset column widths	Restablecer anchos de columna
+Resize column	Cambiar tamaño de columna
+That bookmark cannot move further.	Ese marcador no puede moverse más.
+That name cannot be used.	Ese nombre no se puede usar.
+Up one folder	Subir una carpeta

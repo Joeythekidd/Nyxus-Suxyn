@@ -3739,3 +3739,15 @@ What swiping on the touchpad does. These come from the desktop's configuration a
 Wired IP settings	Paramètres IP filaires
 exit %1	code de sortie %1
 The language of the desktop's own menus, settings and labels. Español, Français, English.	La langue des menus, réglages et libellés du bureau. Español, Français, English.
+“%1” is read-only: you can open and copy from it, but not change it.	« %1 » est en lecture seule : vous pouvez l’ouvrir et en copier, mais pas le modifier.
+Add bookmark	Ajouter un signet
+A name cannot contain “/”.	Un nom ne peut pas contenir « / ».
+Drop to bookmark	Déposer pour ajouter un signet
+New file	Nouveau fichier
+New folder or file	Nouveau dossier ou fichier
+Read-only	Lecture seule
+Reset column widths	Réinitialiser la largeur des colonnes
+Resize column	Redimensionner la colonne
+That bookmark cannot move further.	Ce signet ne peut pas aller plus loin.
+That name cannot be used.	Ce nom ne peut pas être utilisé.
+Up one folder	Dossier parent

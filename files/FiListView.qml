@@ -55,6 +55,7 @@ ListView {
         property bool banding: false
         property var base: ({})
         onPressed: function (mouse) {
+            pn.endEdit();
             win.focusPane(pn);
             body.forceActiveFocus();
             if (mouse.button === Qt.BackButton) { pn.back(); return; }
@@ -101,6 +102,7 @@ ListView {
         readonly property string thumbSrc: win.thumbFor(rowItem.modelData)
         readonly property bool compact: pn.viewMode === "columns"
         opacity: win.isCut(rowItem.modelData.path) ? 0.5 : 1
+        z: pn.editPath === rowItem.modelData.path ? 5 : 0          // the name box and its "why not" line sit above the next rows
         Accessible.role: Accessible.ListItem
         Accessible.name: rowItem.modelData.name + ((rowItem.modelData.dir) ? ", " + qsTr("folder") : "")
         Accessible.selectable: true
@@ -163,6 +165,14 @@ ListView {
                 font.weight: rowItem.chosen ? Font.Medium : Font.Normal
                 elide: Text.ElideMiddle
                 renderType: Theme.textCrisp
+                FiNameEdit {
+                    win: listView.win
+                    pn: listView.pn
+                    path: rowItem.modelData.path
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: -Theme.s2
+                    width: parent.width + Theme.s2
+                }
             }
             SetGlyph {
                 visible: !!rowItem.modelData.starred
@@ -196,7 +206,7 @@ ListView {
             }
             Text {
                 visible: !rowItem.compact && pn.showSize
-                Layout.preferredWidth: 84
+                Layout.preferredWidth: win.colW.size
                 horizontalAlignment: Text.AlignRight
                 text: rowItem.modelData.sizeText || ""
                 color: Theme.textDim
@@ -206,8 +216,8 @@ ListView {
                 renderType: Theme.textCrisp
             }
             Text {
-                visible: pn.wide && !rowItem.compact
-                Layout.preferredWidth: 112
+                visible: pn.showKind && !rowItem.compact
+                Layout.preferredWidth: win.colW.kind
                 Layout.leftMargin: Theme.s5
                 text: win.kindText(rowItem.modelData)
                 color: Theme.textDim
@@ -218,7 +228,7 @@ ListView {
             }
             Text {
                 visible: !rowItem.compact && pn.showDate
-                Layout.preferredWidth: 128
+                Layout.preferredWidth: win.colW.date
                 horizontalAlignment: Text.AlignRight
                 text: rowItem.modelData.mtimeText || ""
                 color: Theme.textDim
@@ -239,6 +249,7 @@ ListView {
         MouseArea {
             id: rowMouse
             anchors.fill: parent
+            enabled: pn.editPath !== rowItem.modelData.path
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
             drag.target: pn.inTrash ? null : paneDrag
             drag.threshold: 10
@@ -247,6 +258,7 @@ ListView {
                 rowItem.thumbSrc.length ? "file://" + rowItem.thumbSrc
                     : Quickshell.iconPath(rowItem.modelData.dir ? "folder" : "text-x-generic", true))
             onPressed: function (mouse) {
+                pn.endEdit();
                 win.focusPane(pn);
                 body.forceActiveFocus();
                 if (mouse.button === Qt.BackButton) { pn.back(); return; }

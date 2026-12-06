@@ -2359,10 +2359,62 @@ def _bm_uri(path: str) -> str:
     return "file://" + urllib.parse.quote(path)
 
 
+def _bm_move(path: str, delta: int) -> dict:
+    """Move one bookmark up (delta -1) or down (+1) in every bookmarks file that has it. Only the
+    `file://` lines take part in the order; any other line stays exactly where it was."""
+    changed = 0
+    for f in _bm_files():
+        if not f.exists():
+            continue
+        lines = f.read_text(encoding="utf-8", errors="replace").splitlines()
+        idx = [i for i, l in enumerate(lines) if l.startswith("file://")]
+        at = [k for k, i in enumerate(idx)
+              if os.path.normpath(urllib.parse.unquote(urllib.parse.urlparse(lines[i].partition(" ")[0]).path)) == path]
+        if not at:
+            continue
+        k = at[0]; j = k + delta
+        if j < 0 or j >= len(idx):
+            continue
+        a, b = idx[k], idx[j]
+        lines[a], lines[b] = lines[b], lines[a]
+        _bm_backup(f)
+        tmp = f.with_name(f.name + ".tmp")
+        tmp.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        os.replace(tmp, f)
+        changed += 1
+    return {"ok": bool(changed), "changed": changed,
+            "message": ("Bookmark moved " + ("up" if delta < 0 else "down")) if changed else "That bookmark cannot move further.",
+            "error": "" if changed else "That bookmark cannot move further."}
+
+
+def cmd_samedev(dest_raw: str, paths: list) -> None:
+    """Is every source on the same drive as the destination? A plain drag MOVES on one drive and COPIES
+    to another one (Explorer / Finder / Nautilus), so a file dragged onto a USB stick is never taken off
+    the computer by surprise."""
+    try:
+        dev = os.stat(os.path.expanduser(dest_raw)).st_dev
+    except OSError as e:
+        out({"ok": False, "same": False, "error": plain(e, os.path.basename(dest_raw) or dest_raw, "open")})
+        return
+    same = True
+    for p in paths:
+        try:
+            if os.lstat(p).st_dev != dev:
+                same = False
+                break
+        except OSError:
+            same = False
+            break
+    out({"ok": True, "same": same})
+
+
 def cmd_bookmark(action: str, path: str, label: str = "") -> None:
     path = os.path.normpath(path) if path else ""
     files = _bm_files()
     changed = 0
+    if action in ("up", "down"):
+        out(_bm_move(path, -1 if action == "up" else 1))
+        return
     if action == "add":
         if not os.path.isdir(path):
             out({"ok": False, "error": "Only folders can go in the sidebar."})
@@ -4264,10 +4316,34 @@ _PREF_KEYS = {"viewMode": ("list", "grid", "columns"), "sortKey": ("name", "date
               "previewPane": (True, False), "foldersFirst": (True, False)}
 
 
+_COL_KEYS = ("size", "kind", "date")
+
+
+def _cols_ok(v) -> dict | None:
+    """The list view's column layout: {size|kind|date: width 56..360, hide: [size|kind|date…]}. Anything
+    else is dropped (a hand-edited prefs file can never give a column a silly width)."""
+    if not isinstance(v, dict):
+        return None
+    c = {}
+    for k in _COL_KEYS:
+        x = v.get(k)
+        if isinstance(x, int) and not isinstance(x, bool) and 56 <= x <= 360:
+            c[k] = x
+    h = v.get("hide")
+    c["hide"] = sorted({k for k in h if k in _COL_KEYS}) if isinstance(h, list) else []
+    return c
+
+
 def _prefs_load() -> dict:
     try:
         j = json.loads(PREFS.read_text(encoding="utf-8"))
-        return {k: v for k, v in j.items() if k in _PREF_KEYS and v in _PREF_KEYS[k]} if isinstance(j, dict) else {}
+        if not isinstance(j, dict):
+            return {}
+        cur = {k: v for k, v in j.items() if k in _PREF_KEYS and v in _PREF_KEYS[k]}
+        c = _cols_ok(j.get("cols"))
+        if c is not None:
+            cur["cols"] = c
+        return cur
     except (OSError, ValueError):
         return {}
 
@@ -4282,6 +4358,8 @@ def cmd_prefs(action: str, raw: str) -> None:
         for k, v in (j.items() if isinstance(j, dict) else []):
             if k in _PREF_KEYS and v in _PREF_KEYS[k]:
                 cur[k] = v
+            elif k == "cols" and _cols_ok(v) is not None:
+                cur[k] = _cols_ok(v)
         try:
             PREFS.parent.mkdir(parents=True, exist_ok=True)
             tmp = PREFS.with_name(PREFS.name + f".{os.getpid()}.tmp")
@@ -4362,6 +4440,8 @@ def main() -> None:
             cmd_complete(arg, a[2] if len(a) > 2 else "")
         elif op == "prefs":
             cmd_prefs(arg or "get", a[2] if len(a) > 2 else "")
+        elif op == "samedev":
+            cmd_samedev(arg, a[2:])
         elif op == "bookmark":
             cmd_bookmark(arg, a[2] if len(a) > 2 else "", a[3] if len(a) > 3 else "")
         elif op == "mount":
