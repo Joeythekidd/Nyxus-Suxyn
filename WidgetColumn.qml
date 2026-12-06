@@ -590,7 +590,6 @@ Flickable {
         property bool pressed: false
         cornerRadius: Theme.r2
         seam: true
-        rimBand: 12   // vibrancy preview 2026-12-06
         lifted: gl.hovered || gl.pressed
     }
 
