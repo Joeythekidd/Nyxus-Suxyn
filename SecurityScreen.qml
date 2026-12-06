@@ -332,7 +332,7 @@ PanelWindow {
                     Accessible.focusable: !row.off
                     Accessible.onPressAction: if (!row.off) sec.act(row.modelData.id)
                     RoseFace {
-                        asRow: true; hot: !row.off && (rh.hovered || row.kb); edgeInk: row.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
+                        asRow: true; pressed: rfTap1.pressed; hot: !row.off && (rh.hovered || row.kb); edgeInk: row.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent
                         radius: Theme.r2
                         color: !row.off && (rh.hovered || row.kb) ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
@@ -381,7 +381,7 @@ PanelWindow {
                     }
                     HoverHandler { id: rh; enabled: !row.off; cursorShape: Qt.PointingHandCursor
                         onHoveredChanged: if (hovered) { sec.kbId = row.modelData.id; sec.powerOpen = false; } }
-                    TapHandler { enabled: !row.off; onTapped: sec.act(row.modelData.id) }
+                    TapHandler { id: rfTap1; enabled: !row.off; onTapped: sec.act(row.modelData.id) }
                     HoverHandler { id: offHov; enabled: row.off }
                     SetTooltip { visible: row.off && offHov.hovered; side: "right"; x: row.width + 10; y: (row.height - height) / 2; z: 100
                         text: qsTr("The login screen holds one session at a time") }
@@ -495,7 +495,7 @@ PanelWindow {
         Accessible.description: qsTr("Sleep, restart or shut down")
         Accessible.onPressAction: sec.act("power")
         RoseFace {
-            roseRadius: height / 2; small: true; hot: ph.hovered || powerBtn.kb || sec.powerOpen; heat: true; edgeInk: powerBtn.kb || sec.powerOpen ? Theme.weave : "transparent"; edgeInkW: powerBtn.kb ? Theme.focusW : 1
+            roseRadius: height / 2; small: true; pressed: rfTap2.pressed; hot: ph.hovered || powerBtn.kb || sec.powerOpen; heat: true; edgeInk: powerBtn.kb || sec.powerOpen ? Theme.weave : "transparent"; edgeInkW: powerBtn.kb ? Theme.focusW : 1
             anchors.fill: parent
             radius: width / 2
             color: ph.hovered || powerBtn.kb || sec.powerOpen ? Theme.soften(Theme.litState[0], 0.14) : Theme.soften(Theme.litState[0], 0.05)
@@ -504,7 +504,7 @@ PanelWindow {
         }
         SetGlyph { anchors.centerIn: parent; name: "power"; size: Theme.iconRow; color: Theme.text }
         HoverHandler { id: ph; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "power" }
-        TapHandler { onTapped: sec.act("power") }
+        TapHandler { id: rfTap2; onTapped: sec.act("power") }
     }
     Item {
         id: powerList
@@ -532,7 +532,7 @@ PanelWindow {
                     Accessible.name: pr.modelData.label
                     Accessible.onPressAction: sec.act(pr.modelData.id)
                     RoseFace {
-                        asRow: true; hot: prh.hovered || pr.kb; edgeInk: pr.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
+                        asRow: true; pressed: rfTap3.pressed; hot: prh.hovered || pr.kb; edgeInk: pr.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent
                         radius: Theme.r1
                         color: prh.hovered || pr.kb ? Theme.soften(Theme.litState[0], 0.12) : "transparent"
@@ -547,7 +547,7 @@ PanelWindow {
                         Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: pr.modelData.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: prh; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.powerKb = pr.index }
-                    TapHandler { onTapped: sec.act(pr.modelData.id) }
+                    TapHandler { id: rfTap3; onTapped: sec.act(pr.modelData.id) }
                 }
             }
         }

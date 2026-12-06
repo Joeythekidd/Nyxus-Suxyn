@@ -344,7 +344,7 @@ Flickable {
                     activeFocusOnTab: true
                     Keys.onReturnPressed: home.s.browse("collection", cc.modelData.id, cc.modelData.name)
                     RoseFace {
-                        roseRadius: Theme.rPlate; hot: ccHov.hovered
+                        roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: ccHov.hovered || cc.activeFocus; edgeInk: cc.activeFocus ? Theme.ringInk : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, ccHov.hovered ? 0.50 : 0.34)
                         border.width: Theme.hair
@@ -393,7 +393,7 @@ Flickable {
                         }
                     }
                     HoverHandler { id: ccHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: home.s.browse("collection", cc.modelData.id, cc.modelData.name) }
+                    TapHandler { id: rfTap1; onTapped: home.s.browse("collection", cc.modelData.id, cc.modelData.name) }
                 }
             }
         }
@@ -421,7 +421,7 @@ Flickable {
                     Keys.onReturnPressed: home.s.openDetail(rc.modelData)
                     Keys.onMenuPressed: home.s.appMenu(rc.modelData, "home")
                     RoseFace {
-                        roseRadius: Theme.rPlate; hot: rcHov.hovered
+                        roseRadius: Theme.rPlate; pressed: rfTap2.pressed; hot: rcHov.hovered || rc.activeFocus; edgeInk: rc.activeFocus ? Theme.ringInk : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, rcHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
@@ -457,7 +457,7 @@ Flickable {
                         StoreAction { store: home.s; app: rc.modelData }
                     }
                     HoverHandler { id: rcHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: home.s.openDetail(rc.modelData) }
+                    TapHandler { id: rfTap2; onTapped: home.s.openDetail(rc.modelData) }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: home.s.appMenu(rc.modelData, "home") }
                 }
             }
@@ -480,7 +480,7 @@ Flickable {
                     activeFocusOnTab: true
                     Keys.onReturnPressed: home.s.browse("category", ct.modelData.id, ct.modelData.name)
                     RoseFace {
-                        roseRadius: Theme.rPlate; hot: ctHov.hovered
+                        roseRadius: Theme.rPlate; pressed: rfTap3.pressed; hot: ctHov.hovered || ct.activeFocus; edgeInk: ct.activeFocus ? Theme.ringInk : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, ctHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
@@ -507,7 +507,7 @@ Flickable {
                         }
                     }
                     HoverHandler { id: ctHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: home.s.browse("category", ct.modelData.id, ct.modelData.name) }
+                    TapHandler { id: rfTap3; onTapped: home.s.browse("category", ct.modelData.id, ct.modelData.name) }
                 }
             }
         }
@@ -539,7 +539,7 @@ Flickable {
                     Layout.preferredHeight: 112
                     Layout.preferredWidth: 1
                     RoseFace {
-                        roseRadius: Theme.rPlate; hot: nwHov.hovered
+                        roseRadius: Theme.rPlate; pressed: rfTap4.pressed; hot: nwHov.hovered; edgeInk: nw.manual ? Theme.soften(Theme.warn, 0.6) : "transparent"
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, nwHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
@@ -579,7 +579,7 @@ Flickable {
                         }
                     }
                     HoverHandler { id: nwHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: home.s.openUrl(nw.modelData.link) }
+                    TapHandler { id: rfTap4; onTapped: home.s.openUrl(nw.modelData.link) }
                 }
             }
         }

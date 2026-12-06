@@ -2949,6 +2949,9 @@ Singleton {
     readonly property color weaveGlow:  copperGlow                 // the same as ink, or a lit end
     readonly property color weaveDeep:  copperDeep                // the cool start of a fill
     readonly property color seamInk:    rose ? (highContrast ? "#B9B2FF" : "#6C63D9") : lookSeam                   // a hairline inside a surface (soften() it)
+    // the small status lamp, for call sites outside the lock screen (StatusPip itself is shared with it): "live" is lavender
+    // in rose, so it stays apart from the amber "waiting" and the warm "armed"
+    function pipInk(kind) { return kind === "magma" ? paintLayers.magma[5] : kind === "amber" ? goldGlow : rose ? accInk : tokenAccentInteractive; }
     readonly property color ringInk:    rose ? copperGlow : tokenAccentInteractive     // keyboard focus
     readonly property color sheetInk:   rose && !highContrast ? roseInk : elevated    // the opaque ground of a sheet or a popover
     readonly property color washInk:    rose ? roseLavender : text                    // a quiet ground that used to be a grey wash of text

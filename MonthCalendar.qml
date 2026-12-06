@@ -173,7 +173,7 @@ Item {
                 y: Math.round(title.y + title.baselineOffset - todayLink.baselineOffset)
                 text: qsTr("TODAY")
                 color: todayTap.pressed ? Theme.text
-                     : (todayHov.hovered ? calRoot.icePeak : Theme.lookHot)
+                     : (todayHov.hovered ? calRoot.icePeak : Theme.rose ? Theme.weaveGlow : Theme.lookHot)
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.weight: Theme.wStrong

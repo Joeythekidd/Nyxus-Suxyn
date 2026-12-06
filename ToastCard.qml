@@ -359,8 +359,13 @@ Item {
                     Rectangle {
                         id: progSweep
                         visible: card.progress < 0 && card.progress > -1.5
-                        height: parent.height; radius: 2; width: parent.width * 0.3
+                        height: parent.height; radius: 2; width: Math.round(parent.width * 0.3)
                         color: Theme.weave
+                        gradient: Theme.rose ? sweepRamp : null
+                        Gradient { id: sweepRamp; orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: Theme.roseCobalt }
+                            GradientStop { position: 0.55; color: Theme.roseViolet }
+                            GradientStop { position: 1.0; color: Theme.copperGlow } }
                         SequentialAnimation on x {
                             running: progSweep.visible && !card.still
                             loops: Animation.Infinite
@@ -393,7 +398,7 @@ Item {
                     y: Theme.s2
                     spacing: Theme.s3
                     RoseFace {
-                        carved: true; small: true; sink: false; spillA: 0; rimFloor: 0.34; litHover: 0; hot: replyInput.activeFocus
+                        carved: true; small: true; sink: false; spillA: 0; rimFloor: 0.34; litHover: 0; hot: replyInput.activeFocus; edgeInk: replyInput.activeFocus ? Theme.ringInk : "transparent"
                         width: textCol.width - sendPill.width - Theme.s3; height: Theme.instBtnHSm
                         radius: Theme.r1
                         color: Theme.soften(Theme.void_, 0.6)
@@ -423,7 +428,7 @@ Item {
                         color: Theme.soften(Theme.accFill, replyInput.text.trim().length ? 0.55 : 0.15)
                         border.width: 1
                         border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
-                        Text { textFormat: Text.PlainText; id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.rose && !replyInput.text.trim().length ? Theme.textDim : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                         MouseArea { id: sendMa; hoverEnabled: Theme.rose; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                             onClicked: if (replyInput.text.trim().length) card.replySent(replyInput.text.trim()) }
                     }

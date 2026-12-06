@@ -24,10 +24,10 @@ Item {
     signal menu()
     height: ll.head ? 30 : (ll.sub.length ? 40 : 28)
     HoverHandler { id: llHov }
-    TapHandler { onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
+    TapHandler { id: rfTap1; onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: ll.menu() }
     RoseFace {
-        plain: true; asRow: true; on: ll.selected; hot: llHov.hovered
+        plain: true; asRow: true; on: ll.selected; pressed: rfTap1.pressed; hot: llHov.hovered; rowLit: ll.ListView.view && ll.ListView.view.activeFocus ? 0.5 : 0.28
         anchors.fill: parent
         anchors.topMargin: 1
         anchors.bottomMargin: 1

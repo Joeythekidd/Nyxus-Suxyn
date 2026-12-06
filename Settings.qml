@@ -986,7 +986,7 @@ FloatingWindow {
                     }
 
                     RoseFace {
-                        hot: closeHov.hovered
+                        pressed: rfTap1.pressed; hot: closeHov.hovered
                         id: closeBtn
                         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
                         width: 32; height: 32; radius: Theme.r2
@@ -1004,7 +1004,7 @@ FloatingWindow {
                         }
                         HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
                         KitTip { hovered: closeHov.hovered; text: qsTr("Close Settings"); kbd: "Esc"; alignEnd: true }
-                        TapHandler { onTapped: Bus.settingsOpen = false }
+                        TapHandler { id: rfTap1; onTapped: Bus.settingsOpen = false }
                     }
                 }
 
@@ -1182,7 +1182,7 @@ FloatingWindow {
                         implicitHeight: 46
 
                         RoseFace {
-                            plain: true; asRow: true; on: hit.on; hot: hitHov.hovered
+                            plain: true; asRow: true; on: hit.on; pressed: rfTap2.pressed; hot: hitHov.hovered
                             anchors.fill: parent
                             radius: Theme.r1
                             visible: hit.on || hitHov.hovered
@@ -1238,7 +1238,7 @@ FloatingWindow {
                             }
                         }
                         HoverHandler { id: hitHov; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.openResult(hit.index) }
+                        TapHandler { id: rfTap2; onTapped: win.openResult(hit.index) }
                     }
                 }
 

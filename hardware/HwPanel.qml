@@ -37,6 +37,7 @@ Item {
             visible: panel.kicker.length > 0
             spacing: Theme.s3
             StatusPip {
+                color: Theme.pipInk(kind)
                 visible: panel.pipKind.length > 0
                 kind: panel.pipKind
                 pulse: panel.live

@@ -2309,7 +2309,7 @@ AppWindow {
                                 Repeater {
                                     model: win.body ? win.body.attachments : []
                                     delegate: RoseFace {
-                                        plain: true; hot: chipHov.hovered
+                                        plain: true; pressed: attMouse.pressed; hot: chipHov.hovered; edgeInk: chip.modelData.risky ? Theme.warn : "transparent"
                                         id: chip
                                         required property var modelData
                                         readonly property string staged: win.attPath(chip.modelData)

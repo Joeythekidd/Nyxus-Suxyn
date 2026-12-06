@@ -605,7 +605,7 @@ Item {
                         Repeater {
                             model: cmp.hits
                             delegate: RoseFace {
-                                plain: true; asRow: true; on: hr.index === cmp.hitIdx; hot: hrHov.hovered
+                                plain: true; asRow: true; on: hr.index === cmp.hitIdx; pressed: rfTap1.pressed; hot: hrHov.hovered
                                 id: hr
                                 required property var modelData
                                 required property int index
@@ -619,7 +619,7 @@ Item {
                                     NyxIcon { visible: !!hr.modelData.sent; name: "next"; size: 12; color: Theme.textDim }
                                 }
                                 HoverHandler { id: hrHov }
-                                TapHandler { onTapped: cmp.pick(hr.modelData) }
+                                TapHandler { id: rfTap1; onTapped: cmp.pick(hr.modelData) }
                             }
                         }
                     }
@@ -633,7 +633,7 @@ Item {
                 Repeater {
                     model: cmp.files
                     delegate: RoseFace {
-                        plain: true; hot: acHov.hovered
+                        plain: true; hot: acHov.hovered; edgeInk: ac.modelData.ok === false ? Theme.warn : "transparent"
                         id: ac
                         required property var modelData
                         width: Math.min(300, acRow.implicitWidth + Theme.s4 * 2); height: 32; radius: Theme.r1

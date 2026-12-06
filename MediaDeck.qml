@@ -28,7 +28,7 @@ Item {
         signal tapped()
         implicitWidth: 34; implicitHeight: 34
         RoseFace {
-            plain: true; asRow: true; hot: bHov.hovered; roseRadius: 16
+            plain: true; asRow: true; pressed: rfTap1.pressed; hot: bHov.hovered; roseRadius: 16
             anchors.centerIn: parent
             width: 32; height: 32; radius: 16
             color: bHov.hovered ? Theme.soften(Theme.washInk, 0.08) : "transparent"
@@ -36,7 +36,7 @@ Item {
         MediaGlyph { anchors.centerIn: parent; name: b.glyph; size: b.gsize; color: b.lit ? Theme.tealInk : (bHov.hovered ? Theme.text : Theme.textMuted) }
         Rectangle { visible: b.lit; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; width: 4; height: 4; radius: 2; color: Theme.tealInk }
         HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: b.tapped() }
+        TapHandler { id: rfTap1; onTapped: b.tapped() }
         SetTooltip { visible: bHov.hovered && b.tip.length > 0; side: "above"; text: b.tip; y: -height - 6; z: 100 }
     }
 
@@ -125,7 +125,7 @@ Item {
             Item {
                 implicitWidth: 42; implicitHeight: 42
                 RoseFace {
-                    plain: true; roseRadius: height / 2; small: true; on: true; hot: playHov.hovered
+                    plain: true; roseRadius: height / 2; small: true; on: true; pressed: rfTap2.pressed; hot: playHov.hovered
                     anchors.fill: parent; radius: width / 2
                     color: playHov.hovered ? Theme.tealInk : Theme.soften(Theme.icePrime, deck.a.isPlaying ? 0.95 : 0.85)
                     border.width: 1; border.color: Theme.soften(Theme.text, 0.25)
@@ -133,7 +133,7 @@ Item {
                 }
                 MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: deck.a.isPlaying ? 0 : 1; name: deck.a.isPlaying ? "pause" : "play"; size: 18; color: Theme.rose ? Theme.roseWhite : Theme.void_ }
                 HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: deck.a.toggle() }
+                TapHandler { id: rfTap2; onTapped: deck.a.toggle() }
             }
             Btn { glyph: "next"; tip: qsTr("Next (Ctrl+→)"); onTapped: deck.a.next() }
             Btn {

@@ -73,13 +73,16 @@ Item {
                 anchors.centerIn: parent
                 spacing: Theme.s2
                 Repeater {
-                    model: [{ g: "pen", k: "a" }, { g: "copy", k: "c" }, { g: "x", k: "x" }]
+                    model: [{ g: "pen", k: "a", t: qsTr("Annotate") }, { g: "copy", k: "c", t: qsTr("Copy") }, { g: "x", k: "x", t: qsTr("Unpin") }]
                     delegate: Item {
                         id: bt
                         required property var modelData
                         width: 22; height: 22
+                        Accessible.role: Accessible.Button
+                        Accessible.name: bt.modelData.t
+                        KitTip { hovered: Theme.rose && btHov.hovered; text: bt.modelData.t; alignEnd: true }
                         RoseFace {
-                            asRow: true; hot: btHov.hovered
+                            asRow: true; hot: btHov.hovered; pressed: btTap.pressed
                             anchors.fill: parent
                             radius: Theme.r1 - 2
                             color: Theme.soften(Theme.textDim, btHov.hovered ? Theme.aRim : 0)
@@ -87,6 +90,7 @@ Item {
                         SetGlyph { anchors.centerIn: parent; name: bt.modelData.g; size: 16; color: btHov.hovered ? Theme.text : Theme.textMuted }
                         HoverHandler { id: btHov; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
+                            id: btTap
                             onTapped: {
                                 if (bt.modelData.k === "x") pin.unpinned();
                                 else if (bt.modelData.k === "a") pin.annotate(pin.path);

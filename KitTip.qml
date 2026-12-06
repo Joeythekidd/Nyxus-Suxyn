@@ -29,6 +29,7 @@ Item {
         active: kt.hovered && kt._done && kt.text.length > 0
         sourceComponent: SetTooltip {
             side: kt.side
+            alignEnd: kt.alignEnd
             text: kt.text
             kbd: kt.kbd
             x: kt.alignEnd ? kt.width - width : Math.round(kt.width / 2 - 16)

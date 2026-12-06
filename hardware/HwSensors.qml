@@ -98,10 +98,10 @@ ColumnLayout {
                 width: sensList.width - Theme.s4
                 height: modelData.head ? 32 : ((modelData.ch && (modelData.ch.note || (modelData.ch.raw && modelData.ch.raw !== modelData.ch.label))) ? 36 : 28)
                 HoverHandler { id: srHov }
-                TapHandler { onTapped: { sensList.forceActiveFocus(); win.sensSel = sr.modelData.key; } }
+                TapHandler { id: rfTap1; onTapped: { sensList.forceActiveFocus(); win.sensSel = sr.modelData.key; } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.sensSel = sr.modelData.key; win.sensMenu(sr.modelData); } }
                 RoseFace {
-                    plain: true; asRow: true; on: win.sensSel === sr.modelData.key; hot: srHov.hovered
+                    plain: true; asRow: true; on: win.sensSel === sr.modelData.key; pressed: rfTap1.pressed; hot: srHov.hovered; rowLit: sensList.activeFocus ? 0.5 : 0.28
                     anchors.fill: parent
                     anchors.topMargin: 1
                     anchors.bottomMargin: 1

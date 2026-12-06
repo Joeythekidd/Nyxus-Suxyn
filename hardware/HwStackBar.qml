@@ -24,9 +24,15 @@ Item {
         Repeater {
             model: sbar.segments
             Rectangle {
+                id: part
                 required property var modelData
+                required property int index
+                // ROSE: whole pixels, and the ends follow the rounded outline
+                topLeftRadius: Theme.rose && part.index === 0 ? 4 : 0; bottomLeftRadius: topLeftRadius
+                topRightRadius: Theme.rose && part.index === sbar.segments.length - 1 && part.x + part.width >= sbarRow.width - 2 ? 4 : 0; bottomRightRadius: topRightRadius
                 height: sbarRow.height
-                width: sbarRow.width * Math.max(0, Math.min(1, Number(modelData.frac) || 0))
+                readonly property real want: sbarRow.width * Math.max(0, Math.min(1, Number(modelData.frac) || 0))
+                width: Theme.rose ? Math.round(want) : want
                 color: modelData.color
                 Behavior on width {
                     NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }

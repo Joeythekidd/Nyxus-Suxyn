@@ -160,7 +160,7 @@ Item {
             Repeater {
                 model: pi.info.albums || []
                 delegate: RoseFace {
-                    plain: true; roseRadius: height / 2; small: true; hot: chipH.hovered
+                    plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: chipH.hovered
                     id: chip
                     required property var modelData
                     width: chipRow.implicitWidth + 2 * Theme.s3
@@ -174,11 +174,11 @@ Item {
                         Text { textFormat: Text.PlainText; text: chip.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: chipH; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: pi.openAlbum(chip.modelData.id, chip.modelData.name) }
+                    TapHandler { id: rfTap1; onTapped: pi.openAlbum(chip.modelData.id, chip.modelData.name) }
                 }
             }
             RoseFace {
-                plain: true; roseRadius: height / 2; small: true; hot: addH.hovered
+                plain: true; roseRadius: height / 2; small: true; pressed: rfTap2.pressed; hot: addH.hovered
                 id: addChip
                 width: addRow.implicitWidth + 2 * Theme.s3
                 height: 26; radius: 13
@@ -193,7 +193,7 @@ Item {
                     Text { text: qsTr("Add to album"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                 }
                 HoverHandler { id: addH; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: pi.addToAlbum(addChip) }
+                TapHandler { id: rfTap2; onTapped: pi.addToAlbum(addChip) }
             }
         }
 

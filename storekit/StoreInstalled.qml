@@ -203,7 +203,7 @@ ColumnLayout {
             height: 52
 
             RoseFace {
-                roseRadius: Theme.rPlate; hot: rh.hovered || row.picked; litHover: row.picked ? 0.5 : 0.18; rimRest: 0.28
+                roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: rh.hovered || row.picked; litHover: row.picked ? 0.5 : 0.18; rimRest: 0.28
                 anchors.fill: parent; radius: Theme.r2
                 color: row.picked ? Theme.soften(Theme.accFill, 0.18) : Theme.soften(Theme.void_, rh.hovered ? 0.44 : 0.24)
                 border.width: Theme.hair
@@ -214,7 +214,7 @@ ColumnLayout {
                 anchors.fill: parent; radius: Theme.r2; color: "transparent"; visible: row.cur
                 border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus)
             }
-            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.picked }
+            HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.picked }
 
             RowLayout {
                 anchors.fill: parent
@@ -300,6 +300,7 @@ ColumnLayout {
             }
             HoverHandler { id: rh }
             TapHandler {
+                id: rfTap1
                 acceptedButtons: Qt.LeftButton
                 onTapped: function (ev) { lv.forceActiveFocus(); ip.pick(row.index, ev.modifiers); }
                 onDoubleTapped: { if (row.modelData.desktop) ip.s.launch(row.modelData); else ip.s.openDetail(row.modelData); }

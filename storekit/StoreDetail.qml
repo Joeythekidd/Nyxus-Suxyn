@@ -580,11 +580,11 @@ Flickable {
                             required property string modelData
                             readonly property string pkg: dep.modelData.split(/[<>=:]/)[0]
                             width: dl.implicitWidth + Theme.s5; height: 20
-                            RoseFace { roseRadius: height / 2; small: true; hot: dh.hovered; anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.textDim, dh.hovered ? 0.22 : 0.10) }
+                            RoseFace { roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: dh.hovered; anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.textDim, dh.hovered ? 0.22 : 0.10) }
                             Text { id: dl; anchors.centerIn: parent; renderType: Theme.textCrisp; text: dep.modelData
                                    color: dt.s.installedIndex[dep.pkg] ? Theme.text : Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
                             HoverHandler { id: dh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: dt.s.openDetail({ id: dep.pkg, name: dep.pkg, pkgs: [dep.pkg], source: "pacman", summary: "" }) }
+                            TapHandler { id: rfTap1; onTapped: dt.s.openDetail({ id: dep.pkg, name: dep.pkg, pkgs: [dep.pkg], source: "pacman", summary: "" }) }
                         }
                     }
                 }

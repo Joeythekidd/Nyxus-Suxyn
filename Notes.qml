@@ -2086,7 +2086,7 @@ AppWindow {
             }
 
             RoseFace {
-                hot: scopeHov.hovered
+                pressed: rfTap1.pressed; hot: scopeHov.hovered
                 id: scopeChip
                 visible: win.query.trim() === "" && (win.scope === "folder" || win.scope === "tag" || win.scope === "pinned")
                 Layout.fillWidth: true
@@ -2118,7 +2118,7 @@ AppWindow {
                     SetGlyph { name: "x"; size: 12; color: Theme.textMuted }
                 }
                 HoverHandler { id: scopeHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: win.scope = "all" }
+                TapHandler { id: rfTap1; onTapped: win.scope = "all" }
             }
 
             RowLayout {
@@ -3048,7 +3048,7 @@ AppWindow {
                         Repeater {
                             model: win.backlinks
                             delegate: RoseFace {
-                                small: true; hot: blHov.hovered
+                                small: true; pressed: rfTap2.pressed; hot: blHov.hovered
                                 id: bl
                                 required property var modelData
                                 Layout.alignment: Qt.AlignVCenter
@@ -3072,7 +3072,7 @@ AppWindow {
                                     elide: Text.ElideRight
                                 }
                                 HoverHandler { id: blHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: win.select(bl.modelData.path) }
+                                TapHandler { id: rfTap2; onTapped: win.select(bl.modelData.path) }
                             }
                         }
                         AppDiv { visible: win.backlinks.length > 0 && win.outLinks.length > 0 }
@@ -3139,7 +3139,7 @@ AppWindow {
                 }
                 // Undo for a removed picture / attachment (10 s; Ctrl+Z in the editor works too)
                 RoseFace {
-                    plain: true; roseRadius: height / 2; small: true; hot: undoHov.hovered; edgeInk: undoBtn.activeFocus ? Theme.ringInk : Theme.weaveGlow; edgeInkW: undoBtn.activeFocus ? Theme.focusW : 1
+                    plain: true; roseRadius: height / 2; small: true; pressed: rfTap3.pressed; hot: undoHov.hovered; edgeInk: undoBtn.activeFocus ? Theme.ringInk : Theme.weaveGlow; edgeInkW: undoBtn.activeFocus ? Theme.focusW : 1
                     id: undoBtn
                     visible: win.undoRemove !== null && win.flash.length > 0
                     implicitWidth: undoT.implicitWidth + Theme.s5
@@ -3158,7 +3158,7 @@ AppWindow {
                     Text { id: undoT; anchors.centerIn: parent; text: qsTr("Undo"); textFormat: Text.PlainText; color: Theme.text
                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     HoverHandler { id: undoHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: win.undoLastRemove() }
+                    TapHandler { id: rfTap3; onTapped: win.undoLastRemove() }
                 }
                 Text {
                     renderType: Theme.textCrisp
@@ -3231,7 +3231,7 @@ AppWindow {
                 model: [{ k: "prev", t: "‹", tip: qsTr("Previous picture") }, { k: "open", t: qsTr("Open in viewer"), tip: qsTr("Open in viewer") },
                         { k: "next", t: "›", tip: qsTr("Next picture") }, { k: "close", t: qsTr("Close"), tip: qsTr("Close (Esc)") }]
                 delegate: RoseFace {
-                    plain: true; roseRadius: height / 2; small: true; hot: lbHov.hovered; edgeInk: lbHov.hovered ? Theme.weaveGlow : "transparent"
+                    plain: true; roseRadius: height / 2; small: true; pressed: rfTap4.pressed; hot: lbHov.hovered; edgeInk: lbHov.hovered ? Theme.weaveGlow : "transparent"
                     id: lbb
                     required property var modelData
                     visible: (lbb.modelData.k !== "prev" && lbb.modelData.k !== "next") || win.notePictures().length > 1
@@ -3243,7 +3243,7 @@ AppWindow {
                     Text { id: lbt; anchors.centerIn: parent; text: lbb.modelData.t; textFormat: Text.PlainText; color: Theme.text
                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 2; renderType: Theme.textCrisp }
                     HoverHandler { id: lbHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: {
+                    TapHandler { id: rfTap4; onTapped: {
                         if (lbb.modelData.k === "close") win.closePicture();
                         else if (lbb.modelData.k === "open") Quickshell.execDetached(NyxOpen.open(win.viewing));
                         else win.stepPicture(lbb.modelData.k === "next" ? 1 : -1);

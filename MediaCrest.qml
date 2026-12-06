@@ -852,7 +852,7 @@ PanelWindow {
                 // "playing" does.
                 RoseFace {
                     id: lyricPill
-                    plain: true; small: true; roseRadius: 12; on: root.lyricsOpen; hot: lyricHov.hovered
+                    plain: true; small: true; roseRadius: 12; on: root.lyricsOpen; pressed: rfTap1.pressed; hot: lyricHov.hovered
                     Layout.preferredHeight: 24
                     Layout.preferredWidth: lyricWord.implicitWidth + Theme.s6
                     radius: 12
@@ -885,7 +885,7 @@ PanelWindow {
                     // carries the ruling and the tape chip beside this one
                     // already obeys it.
                     HoverHandler { id: lyricHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.lyricsOpen = !root.lyricsOpen }
+                    TapHandler { id: rfTap1; onTapped: root.lyricsOpen = !root.lyricsOpen }
                 }
             }
         }

@@ -16,10 +16,10 @@ Item {
     Layout.fillWidth: true
     implicitHeight: Math.max(22, flVal.implicitHeight + 4)
     HoverHandler { id: flHov; cursorShape: fl.go.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    TapHandler { onTapped: { if (fl.cat.length) win.showDevices(fl.cat); else if (fl.go.length) { win.query = ""; win.tab = fl.go; } } }
+    TapHandler { id: rfTap1; onTapped: { if (fl.cat.length) win.showDevices(fl.cat); else if (fl.go.length) { win.query = ""; win.tab = fl.go; } } }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(fl.label, fl.value) }
     RoseFace {
-        plain: true; asRow: true; hot: flHov.hovered
+        plain: true; asRow: true; pressed: rfTap1.pressed; hot: flHov.hovered
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2

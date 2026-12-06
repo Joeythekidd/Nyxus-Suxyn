@@ -72,7 +72,7 @@ Flickable {
                             color: colRowDrop.containsDrag ? Theme.soften(Theme.accFill, 0.30)
                                    : (colRowItem.onPath ? Theme.soften(Theme.accFill, 0.16) : "transparent")
                         }
-                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: colRowHov.hovered && !colRowItem.onPath }
+                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: colRowHov.hovered && !colRowItem.onPath }
                         SetGlyph {
                             id: colGlyph
                             x: Theme.s3

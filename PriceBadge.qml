@@ -69,7 +69,7 @@ Rectangle {
                     textFormat: Text.PlainText
                     text: badge.note
                     color: CardsTheme.neonAmber
-                    font.pixelSize: 8
+                    font.pixelSize: Theme.typePx(8)
                     font.letterSpacing: 0.4
                     elide: Text.ElideRight
                     Layout.fillWidth: true

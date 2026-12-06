@@ -1469,7 +1469,7 @@ AppWindow {
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: brow.picked ? Theme.soften(Theme.weave, 0.10) : "transparent"
-                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
                             }
                             Rectangle {
                                 visible: !Theme.rose && (brow.picked)
@@ -2110,7 +2110,7 @@ AppWindow {
                                     color: card.picked ? Theme.soften(Theme.accFill, Theme.aHover) : Theme.soften(Theme.washInk, Theme.aFaint)
                                     border.width: win.faceBorder
                                     border.color: card.picked ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
-                                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
+                                    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
                                 }
                                 Rectangle {
                                     visible: !Theme.rose && (card.picked)

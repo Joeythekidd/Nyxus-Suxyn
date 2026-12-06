@@ -686,7 +686,7 @@ Item {
                     height: 44
                     readonly property bool on: pr.index === br.cur
                     RoseFace {
-                        plain: true; asRow: true; on: pr.on; hot: pHov.hovered; rowLit: listView.activeFocus ? 0.5 : 0.28
+                        plain: true; asRow: true; on: pr.on; pressed: rfTap1.pressed; hot: pHov.hovered; rowLit: listView.activeFocus ? 0.5 : 0.28
                         anchors.fill: parent
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
@@ -714,6 +714,7 @@ Item {
                     }
                     HoverHandler { id: pHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
+                        id: rfTap1
                         onTapped: { br.cur = pr.index; listView.forceActiveFocus(); }
                         onDoubleTapped: { br.cur = pr.index; br.openPoint(pr.modelData); }
                     }
@@ -1032,7 +1033,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: optCol.implicitHeight + 2 * Theme.s3
                     readonly property bool on: br.sheetMode === opt.modelData.v
-                    RoseFace { plain: true; asRow: true; on: opt.on; hot: oHov.hovered; anchors.fill: parent; radius: Theme.r1
+                    RoseFace { plain: true; asRow: true; on: opt.on; pressed: rfTap2.pressed; hot: oHov.hovered; anchors.fill: parent; radius: Theme.r1
                                 color: opt.on ? Theme.soften(Theme.weave, 0.16) : (oHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
                                 border.width: opt.on ? 1 : 0; border.color: Theme.soften(Theme.weaveGlow, 0.5) }
                     Rectangle { x: Theme.s4; y: Theme.s4; width: 14; height: 14; radius: Theme.rFull; color: "transparent"
@@ -1050,7 +1051,7 @@ Item {
                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
                     }
                     HoverHandler { id: oHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { br.sheetMode = opt.modelData.v; sheet.forceActiveFocus(); } }
+                    TapHandler { id: rfTap2; onTapped: { br.sheetMode = opt.modelData.v; sheet.forceActiveFocus(); } }
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: opt.modelData.t
                     Accessible.checked: opt.on

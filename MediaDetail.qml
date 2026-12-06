@@ -305,7 +305,7 @@ Item {
             Repeater {
                 model: det.kind === "genre" && det.coll ? (det.coll.artists || []).slice(0, 18) : []
                 delegate: RoseFace {
-                    plain: true; roseRadius: height / 2; small: true; hot: acHov.hovered
+                    plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: acHov.hovered
                     id: ac
                     required property var modelData
                     height: 28; radius: 14
@@ -314,7 +314,7 @@ Item {
                     border.width: 1; border.color: Theme.soften(Theme.seamInk, 0.6)
                     Text { id: acT; anchors.centerIn: parent; text: ac.modelData; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     HoverHandler { id: acHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: det.a.openArtist(ac.modelData) }
+                    TapHandler { id: rfTap1; onTapped: det.a.openArtist(ac.modelData) }
                 }
             }
         }

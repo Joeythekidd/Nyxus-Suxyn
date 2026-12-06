@@ -67,6 +67,7 @@ Item {
     }
 
     StatusPip {
+        color: Theme.pipInk(kind)
         id: pip
         anchors.centerIn: parent
         kind: mark.kind

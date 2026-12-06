@@ -216,7 +216,7 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 4
                         spacing: Theme.s3
-                        StatusPip { kind: al.modelData.sev === "hot" ? "magma" : al.modelData.sev === "ok" ? "ice" : "amber" }
+                        StatusPip { color: Theme.pipInk(kind); kind: al.modelData.sev === "hot" ? "magma" : al.modelData.sev === "ok" ? "ice" : "amber" }
                         SmCellText { Layout.preferredWidth: 54; text: win.clockText(al.modelData.t); dim: true; mono: true }
                         SmCellText { Layout.fillWidth: true; text: al.modelData.label; color: al.modelData.kind === "clear" ? FaceKit.instMuted : Theme.text }
                     }

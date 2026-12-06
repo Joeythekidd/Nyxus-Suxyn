@@ -66,7 +66,7 @@ Item {
                 anchors { right: parent.right; top: parent.top; margins: Theme.s3 }
                 height: 18; width: onT.implicitWidth + 2 * Theme.s4; radius: 9
                 color: Theme.soften(Theme.weave, 0.28)
-                Text { id: onT; anchors.centerIn: parent; text: qsTr("ON DESKTOP"); font.pixelSize: 9; font.letterSpacing: 1.2
+                Text { id: onT; anchors.centerIn: parent; text: qsTr("ON DESKTOP"); font.pixelSize: Theme.tMicro; font.letterSpacing: 1.2
                        font.family: FaceKit.fNum; color: Theme.weaveGlow; renderType: Theme.textCrisp }
             }
         }
@@ -104,7 +104,7 @@ Item {
     }
 
     // ══ the sketches ══
-    component Dim: Text { color: Theme.textDim; font.pixelSize: 9; font.family: FaceKit.fNum; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
+    component Dim: Text { color: Theme.textDim; font.pixelSize: Theme.tMicro; font.family: FaceKit.fNum; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
 
     Component {
         id: pvClock
@@ -113,7 +113,7 @@ Item {
             Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -6; text: "10:42"; color: Theme.text; font.pixelSize: 40
                    font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
             Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 }
-                   text: qsTr("TUESDAY 2 DECEMBER"); color: Theme.textMuted; font.pixelSize: 10; font.letterSpacing: 1.4; renderType: Theme.textCrisp }
+                   text: qsTr("TUESDAY 2 DECEMBER"); color: Theme.textMuted; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.4; renderType: Theme.textCrisp }
             Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 3; radius: 1.5; color: Theme.soften(Theme.washInk, 0.10)
                 Rectangle { width: parent.width * 0.44; height: parent.height; radius: 1.5; color: Theme.weave } }
         }
@@ -181,7 +181,7 @@ Item {
                 NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: "sun"; size: 30; color: Theme.goldGlow }
             }
             Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
-                   text: qsTr("Clear  ·  feels 19°  ·  H 24 L 12"); color: Theme.textMuted; font.pixelSize: 10; renderType: Theme.textCrisp }
+                   text: qsTr("Clear  ·  feels 19°  ·  H 24 L 12"); color: Theme.textMuted; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
         }
     }
     Component {
@@ -197,10 +197,10 @@ Item {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter; spacing: 5
                     Text { text: qsTr("Midnight Drive"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                    Text { text: qsTr("Neon Harbor"); color: Theme.textMuted; font.pixelSize: 10; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Neon Harbor"); color: Theme.textMuted; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     Row { spacing: Theme.s5
                         NyxIcon { name: "prev"; size: 12; color: Theme.textMuted }
-                        NyxIcon { name: "play"; size: 12; color: Theme.lookHot }
+                        NyxIcon { name: "play"; size: 12; color: Theme.rose ? Theme.weaveGlow : Theme.lookHot }
                         NyxIcon { name: "next"; size: 12; color: Theme.textMuted } }
                 }
             }

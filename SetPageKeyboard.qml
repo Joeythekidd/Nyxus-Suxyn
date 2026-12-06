@@ -225,7 +225,7 @@ SetPage {
                     color: "transparent"
                     border.width: Theme.hair
                     border.color: tester.activeFocus
-                                  ? Theme.litLook[0]
+                                  ? (Theme.rose ? Theme.ringInk : Theme.litLook[0])
                                   : Theme.soften(Theme.washInk, Theme.gVeil)
                     Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
                 }

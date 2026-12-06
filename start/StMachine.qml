@@ -120,7 +120,7 @@ SetSlab {
             Repeater {
                 model: root.places
                 delegate: RoseFace {
-                    plain: true; asRow: true; hot: placeHover.hovered
+                    plain: true; asRow: true; pressed: rfTap1.pressed; hot: placeHover.hovered
                     id: place
                     required property var modelData
                     Layout.fillWidth: true
@@ -155,7 +155,7 @@ SetSlab {
                         }
                     }
                     HoverHandler { id: placeHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.openPath(place.modelData.path) }
+                    TapHandler { id: rfTap1; onTapped: root.openPath(place.modelData.path) }
                 }
             }
         }
@@ -209,7 +209,7 @@ SetSlab {
         Repeater {
             model: root.recentFiles
             delegate: RoseFace {
-                plain: true; asRow: true; hot: recHover.hovered
+                plain: true; asRow: true; pressed: rfTap2.pressed; hot: recHover.hovered
                 id: rec
                 required property var modelData
                 Layout.fillWidth: true
@@ -248,7 +248,7 @@ SetSlab {
                     }
                 }
                 HoverHandler { id: recHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.openPath(rec.modelData.path) }
+                TapHandler { id: rfTap2; onTapped: root.openPath(rec.modelData.path) }
             }
         }
 

@@ -309,7 +309,7 @@ FocusScope {
                                     readonly property bool on: ed.app.weekdayOn(wd.day)
                                     width: 30; height: 30
                                     RoseFace {
-                                        plain: true; roseRadius: height / 2; small: true; on: wd.on; hot: wdHov.hovered
+                                        plain: true; roseRadius: height / 2; small: true; on: wd.on; pressed: rfTap1.pressed; hot: wdHov.hovered
                                         anchors.fill: parent; radius: 15
                                         color: wd.on ? Theme.soften(Theme.accFill, Theme.aFocus) : (wdHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : Theme.soften(Theme.washInk, Theme.aFaint))
                                         border.width: Theme.hair
@@ -324,7 +324,7 @@ FocusScope {
                                         font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                                     }
                                     HoverHandler { id: wdHov; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: ed.app.toggleWeekday(wd.day) }
+                                    TapHandler { id: rfTap1; onTapped: ed.app.toggleWeekday(wd.day) }
                                 }
                             }
                         }

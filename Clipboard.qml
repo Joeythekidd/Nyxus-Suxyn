@@ -492,7 +492,7 @@ AppWindow {
                                 width: list.width
                                 height: 58
                                 RoseFace {
-                                    asRow: true; on: row.chosen
+                                    asRow: true; on: row.chosen; edgeInk: row.isCur && body.activeFocus && !row.chosen ? Theme.ringInk : "transparent"
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     radius: Theme.r1
@@ -509,7 +509,7 @@ AppWindow {
                                     border.width: Theme.hair
                                     border.color: Theme.soften(Theme.danger, 0.8)
                                 }
-                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !row.chosen }
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: rowHov.hovered && !row.chosen }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.s4

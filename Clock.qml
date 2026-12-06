@@ -292,7 +292,7 @@ PanelWindow {
     readonly property color iceSeam:     Theme.seamInk
     readonly property color icePeak:     Theme.lookPeak
     readonly property color iceHover:    Theme.paleInk
-    readonly property color iceFocus:    Theme.lookHot
+    readonly property color iceFocus:    Theme.rose ? Theme.litState[0] : Theme.lookHot
 
     Pane {
         id: pane
@@ -547,23 +547,13 @@ PanelWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Snooze 5")
-                            color: snoozeHov.hovered ? root.iceHover : root.iceFocus
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            HoverHandler { id: snoozeHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: Reminders.snooze(upWrap.modelData.id, 5) }
+                        RoseAct {
+                            text: qsTr("Snooze 5"); ink: root.iceFocus; inkHover: root.iceHover; family: Theme.fUi; px: Theme.tMicro
+                            onTapped: Reminders.snooze(upWrap.modelData.id, 5)
                         }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Snooze 10")
-                            color: snooze10Hov.hovered ? root.iceHover : root.iceFocus
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            HoverHandler { id: snooze10Hov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: Reminders.snooze(upWrap.modelData.id, 10) }
+                        RoseAct {
+                            text: qsTr("Snooze 10"); ink: root.iceFocus; inkHover: root.iceHover; family: Theme.fUi; px: Theme.tMicro
+                            onTapped: Reminders.snooze(upWrap.modelData.id, 10)
                         }
                         Item { Layout.fillWidth: true }
                     }
@@ -573,8 +563,14 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s4
+                AppSeg {
+                    visible: Theme.rose; small: true; tight: true
+                    options: [{ value: "agenda", label: qsTr("Agenda") }, { value: "timer", label: qsTr("Timer") }, { value: "world", label: qsTr("World") }, { value: "alarm", label: qsTr("Alarm") }]
+                    value: root.clockPane
+                    onSelected: function (v) { root.clockPane = v; }
+                }
                 Repeater {
-                    model: [
+                    model: Theme.rose ? [] : [
                         { id: "agenda", label: qsTr("Agenda") },
                         { id: "timer", label: qsTr("Timer") },
                         { id: "world", label: qsTr("World") },
@@ -610,37 +606,21 @@ PanelWindow {
                 }
                 RowLayout {
                     spacing: Theme.s3
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: root.timerRun ? qsTr("Pause") : qsTr("Start")
-                        color: root.iceFocus
-                        font.pixelSize: Theme.tCaption
-                        TapHandler {
-                            onTapped: root.timerToggle()
-                        }
+                    RoseAct {
+                        text: root.timerRun ? qsTr("Pause") : qsTr("Start"); ink: root.iceFocus; hand: false; px: Theme.tCaption
+                        onTapped: root.timerToggle()
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("Reset")
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.tCaption
-                        TapHandler {
-                            onTapped: root.timerReset()
-                        }
+                    RoseAct {
+                        text: qsTr("Reset"); ink: Theme.textMuted; hand: false; px: Theme.tCaption
+                        onTapped: root.timerReset()
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "+1"
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.tCaption
-                        TapHandler { onTapped: { root.timerSet += 60; if (!root.timerRun) root.timerRemain = root.timerSet; } }
+                    RoseAct {
+                        text: "+1"; ink: Theme.textMuted; hand: false; px: Theme.tCaption
+                        onTapped: { root.timerSet += 60; if (!root.timerRun) root.timerRemain = root.timerSet; }
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "+5"
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.tCaption
-                        TapHandler { onTapped: { root.timerSet += 300; if (!root.timerRun) root.timerRemain = root.timerSet; } }
+                    RoseAct {
+                        text: "+5"; ink: Theme.textMuted; hand: false; px: Theme.tCaption
+                        onTapped: { root.timerSet += 300; if (!root.timerRun) root.timerRemain = root.timerSet; }
                     }
                 }
             }
@@ -682,68 +662,38 @@ PanelWindow {
                 }
                 RowLayout {
                     spacing: Theme.s3
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "−h"
-                        color: root.iceFocus
-                        TapHandler { onTapped: root.alarmH = (root.alarmH + 23) % 24 }
+                    RoseAct {
+                        text: "−h"; ink: root.iceFocus; hand: false
+                        onTapped: root.alarmH = (root.alarmH + 23) % 24
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "+h"
-                        color: root.iceFocus
-                        TapHandler { onTapped: root.alarmH = (root.alarmH + 1) % 24 }
+                    RoseAct {
+                        text: "+h"; ink: root.iceFocus; hand: false
+                        onTapped: root.alarmH = (root.alarmH + 1) % 24
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "−m"
-                        color: root.iceFocus
-                        TapHandler { onTapped: root.alarmM = (root.alarmM + 55) % 60 }
+                    RoseAct {
+                        text: "−m"; ink: root.iceFocus; hand: false
+                        onTapped: root.alarmM = (root.alarmM + 55) % 60
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "+m"
-                        color: root.iceFocus
-                        TapHandler { onTapped: root.alarmM = (root.alarmM + 5) % 60 }
+                    RoseAct {
+                        text: "+m"; ink: root.iceFocus; hand: false
+                        onTapped: root.alarmM = (root.alarmM + 5) % 60
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: root.alarmRecur === "none" ? qsTr("Once")
-                            : (root.alarmRecur === "daily" ? qsTr("Daily") : qsTr("Weekly"))
-                        color: root.iceHover
-                        TapHandler {
-                            onTapped: root.alarmRecur = root.alarmRecur === "none" ? "daily"
-                                      : (root.alarmRecur === "daily" ? "weekly" : "none")
-                        }
+                    RoseAct {
+                        text: root.alarmRecur === "none" ? qsTr("Once") : (root.alarmRecur === "daily" ? qsTr("Daily") : qsTr("Weekly")); ink: root.iceHover; hand: false
+                        onTapped: root.alarmRecur = root.alarmRecur === "none" ? "daily" : (root.alarmRecur === "daily" ? "weekly" : "none")
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("Set")
-                        color: root.iceFocus
-                        font.weight: Font.Medium
-                        TapHandler { onTapped: root.addAlarm() }
+                    RoseAct {
+                        text: qsTr("Set"); ink: root.iceFocus; hand: false; weight: Font.Medium
+                        onTapped: root.addAlarm()
                     }
                 }
             }
 
             Item { Layout.fillHeight: true }
 
-            Text {
-                renderType: Theme.textCrisp
-                text: qsTr("Time settings  ›")
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                color: settingsHov.hovered ? root.iceHover : root.iceFocus
-                HoverHandler { id: settingsHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: {
-                        Bus.clockOpen = false;
-                        // QML Settings, never PATH `nyxus-settings` (that
-                        // name is NYXUS Panel on this host). datetime is
-                        // still a pending page in the catalog.
-                        Bus.openSettings("datetime");
-                    }
-                }
+            RoseAct {
+                text: qsTr("Time settings  ›"); ink: root.iceFocus; inkHover: root.iceHover; family: Theme.fUi; px: Theme.tCaption
+                onTapped: { Bus.clockOpen = false; Bus.openSettings("datetime"); }
             }
         }
     }

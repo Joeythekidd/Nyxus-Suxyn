@@ -93,6 +93,8 @@ PanelWindow {
             border.width: 1
             border.color: Theme.soften(Theme.seamInk, 0.45)
         }
+        // ROSE: the whole HUD is the Stop key, so the light on it is the warm one
+        RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.r2; heat: true; body: false; spill: 0; hot: stopHov.hovered; pressed: stopTap.pressed }
 
         RowLayout {
             anchors.fill: parent
@@ -127,6 +129,7 @@ PanelWindow {
         }
         HoverHandler { id: stopHov; cursorShape: Qt.PointingHandCursor }
         TapHandler {
+            id: stopTap
             onTapped: RecordWatch.stop()
         }
     }

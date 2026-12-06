@@ -1154,7 +1154,7 @@ AppWindow {
                                         required property var modelData
                                         required property int index
                                         width: sugCol.width; height: 34
-                                        RoseFace { plain: true; asRow: true; on: win.sugSel === sg.index; hot: sgHov.hovered; anchors.fill: parent; radius: Theme.r1; color: win.sugSel === sg.index || sgHov.hovered ? Theme.soften(Theme.accFill, 0.18) : "transparent" }
+                                        RoseFace { plain: true; asRow: true; on: win.sugSel === sg.index; pressed: rfTap1.pressed; hot: sgHov.hovered; anchors.fill: parent; radius: Theme.r1; color: win.sugSel === sg.index || sgHov.hovered ? Theme.soften(Theme.accFill, 0.18) : "transparent" }
                                         Text {
                                             renderType: Theme.textCrisp
                                             x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
@@ -1163,7 +1163,7 @@ AppWindow {
                                             color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                         }
                                         HoverHandler { id: sgHov; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler { onTapped: win.addZone(sg.modelData.zone) }
+                                        TapHandler { id: rfTap1; onTapped: win.addZone(sg.modelData.zone) }
                                     }
                                 }
                             }

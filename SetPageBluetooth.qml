@@ -372,6 +372,7 @@ SetPage {
                         spacing: Theme.s4
 
                         StatusPip {
+                            color: Theme.pipInk(kind)
                             Layout.alignment: Qt.AlignVCenter
                             kind: page.actDev === pd.modelData
                                   ? (btActMark.failed ? "amber" : (btActMark.pending ? "ice" : "off"))

@@ -117,6 +117,7 @@ Item {
     }
 
     StatusPip {
+        color: Theme.pipInk(kind)
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.rightMargin: -2

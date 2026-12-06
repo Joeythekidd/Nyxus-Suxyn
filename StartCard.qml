@@ -371,7 +371,7 @@ Item {
         opacity: tl.dragging ? Theme.aFocus : 1
         transform: Translate { x: tl.dragX; y: tl.dragY }
         Wash { anchors.fill: parent; lit: tl.hot || tl.dragging }
-        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r2
             hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
         AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
             x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
@@ -432,7 +432,7 @@ Item {
         readonly property int iconSize: ar.rh >= start.gramRowRoomy ? Theme.s10 : Theme.s9
         width: body.colW; height: rh
         Wash { anchors.fill: parent; lit: ar.hot }
-        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r2
             hovered: arHov.hovered && !ar.dragging; pressed: arTap.pressed }
         AppIcon {
             visible: ar.sysGlyph === "" && !ar.isFile
@@ -733,7 +733,7 @@ Item {
                                         required property int index
                                         width: (body.colW - Theme.s6) / 2; height: start.gramRowCompact
                                         Wash { anchors.fill: parent; lit: launcher.kbIs("recent", rc.index) }
-                                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered; pressed: rcTap.pressed }
+                                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r2; hovered: rcHov.hovered; pressed: rcTap.pressed }
                                         // GRAMMAR 9c2: a recent FILE is a system item, so it is a glyph in a row - no tile
                                         FileMark { name: rc.modelData.name; anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4 - Theme.s2; anchors.verticalCenter: parent.verticalCenter
@@ -772,7 +772,7 @@ Item {
                                         required property int index
                                         width: ((body.colW - Theme.s6) / 2 - Theme.s2) / 2; height: start.gramRowCompact
                                         Wash { anchors.fill: parent; lit: launcher.kbIs("places", pl.index) }
-                                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered; pressed: plTap.pressed }
+                                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r2; hovered: plHov.hovered; pressed: plTap.pressed }
                                         // GRAMMAR 9c2: tiles/plates are for APPS. A folder is a glyph in a row and follows the look
                                         LookGlyph { name: start.placeGlyph(pl.modelData.name); anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4; anchors.verticalCenter: parent.verticalCenter
@@ -983,7 +983,7 @@ Item {
                     width: Theme.s10 + Theme.s4 + Math.max(nameText.implicitWidth, hostText.implicitWidth) + Theme.s4
                     height: parent.height
                     Wash { anchors.fill: parent; anchors.margins: -Theme.s2; lit: launcher.kbIs("foot", 0) }
-                    HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.rose ? Theme.rPlate : Theme.r2
                         hovered: acctHov.hovered; pressed: acctTap.pressed }
                     CutRectFine { id: av; width: Theme.s10; height: Theme.s10; radius: Theme.s10 / 2; anchors.verticalCenter: parent.verticalCenter
                         gradTop: Theme.rose ? Theme.inkTop : Theme.violetBody; gradMid: Theme.rose ? Theme.inkTop : Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder)); gradFoot: Theme.rose ? Theme.roseIndigo : Theme.violetDeep

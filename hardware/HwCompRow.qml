@@ -16,7 +16,7 @@ Item {
     implicitHeight: 26
     visible: cr.n > 0
     HoverHandler { id: crHov; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: win.showDevices(cr.cat.id) }
+    TapHandler { id: rfTap1; onTapped: win.showDevices(cr.cat.id) }
     TapHandler {
         acceptedButtons: Qt.RightButton
         onTapped: Menu.openAtPointer([
@@ -29,7 +29,7 @@ Item {
         ], null, cr.cat.label, 0, 0)
     }
     RoseFace {
-        plain: true; asRow: true; hot: crHov.hovered
+        plain: true; asRow: true; pressed: rfTap1.pressed; hot: crHov.hovered
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2

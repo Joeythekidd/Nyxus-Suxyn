@@ -328,13 +328,13 @@ ColumnLayout {
                 visible: !row.isG
                 anchors.fill: parent
                 RoseFace {
-                    roseRadius: Theme.rPlate; hot: rh.hovered || row.cur; litHover: row.cur ? 0.4 : 0.18; rimRest: 0.28
+                    roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: rh.hovered || row.cur || row.open_; litHover: row.cur ? 0.4 : 0.18; rimRest: 0.28
                     anchors.fill: parent; radius: Theme.r2
                     color: row.cur ? Theme.soften(Theme.accFill, 0.14) : Theme.soften(Theme.void_, rh.hovered || row.open_ ? 0.44 : 0.24)
                     border.width: Theme.hair
                     border.color: row.cur || row.open_ ? Theme.soften(Theme.seamInk, 0.8) : Theme.soften(Theme.washInk, Theme.aWash)
                 }
-                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
+                HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
                 RowLayout {
                     id: head
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -442,7 +442,7 @@ ColumnLayout {
                     }
                 }
                 HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; up.toggle(row.u); } }
+                TapHandler { id: rfTap1; onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; up.toggle(row.u); } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { lv.currentIndex = row.index; up.s.appMenu(row.u, "updates"); } }
             }
         }

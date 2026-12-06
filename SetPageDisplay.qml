@@ -1234,7 +1234,7 @@ SetPage {
                     id: tile
                     required property var modelData
                     readonly property bool picked: String(modelData.name || "") === page.arrangePicked
-                    plain: true; sink: false; on: picked; hot: tile.activeFocus
+                    plain: true; sink: false; on: picked; pressed: rfTap1.pressed; hot: tile.activeFocus
 
                     x: page.canvasX(modelData, arrangeCanvas)
                     y: page.canvasY(modelData, arrangeCanvas)
@@ -1289,6 +1289,7 @@ SetPage {
                     }
 
                     MouseArea {
+                        id: rfTap1
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor

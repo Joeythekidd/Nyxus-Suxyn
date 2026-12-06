@@ -51,14 +51,14 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             x: arrow.modelData.x === 0 ? Theme.s6 : lb.width - width - Theme.s6
             RoseFace {
-                roseRadius: height / 2; small: true; hot: ah.hovered
+                roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: ah.hovered
                 anchors.fill: parent; radius: Theme.rFull
                 color: Theme.soften(Theme.elevated, ah.hovered ? 0.95 : 0.75)
                 border.width: Theme.hair; border.color: Theme.soften(Theme.seamInk, ah.hovered ? Theme.aFocus : 0.5)
             }
             SetGlyph { anchors.centerIn: parent; name: "chev"; size: 18; color: Theme.text; rotation: arrow.modelData.d < 0 ? 180 : 0 }
             HoverHandler { id: ah; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: lb.step(arrow.modelData.d) }
+            TapHandler { id: rfTap1; onTapped: lb.step(arrow.modelData.d) }
         }
     }
     AppGhost {

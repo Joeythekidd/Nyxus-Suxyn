@@ -149,7 +149,7 @@ ColumnLayout {
         Repeater {
             model: root.categories
             delegate: RoseFace {
-                plain: true; roseRadius: height / 2; small: true; hot: chipHover.hovered
+                plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: chipHover.hovered
                 id: chip
                 required property var modelData
                 on: root.activeCat === chip.modelData.key
@@ -183,6 +183,7 @@ ColumnLayout {
                 }
                 HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
+                    id: rfTap1
                     onTapped: {
                         root.activeCat = chip.modelData.key;
                         root.query = "";

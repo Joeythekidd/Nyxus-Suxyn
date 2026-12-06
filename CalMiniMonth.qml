@@ -97,7 +97,7 @@ Item {
                     required property var modelData
                     width: 22; height: 22
                     RoseFace {
-                        plain: true; asRow: true; hot: arrHov.hovered
+                        plain: true; asRow: true; pressed: rfTap1.pressed; hot: arrHov.hovered
                         anchors.fill: parent; radius: 6
                         color: arrHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent"
                     }
@@ -108,7 +108,7 @@ Item {
                         color: arrHov.hovered ? Theme.text : Theme.textMuted
                     }
                     HoverHandler { id: arrHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: mm.step(arr.modelData) }
+                    TapHandler { id: rfTap1; onTapped: mm.step(arr.modelData) }
                 }
             }
         }
@@ -202,7 +202,7 @@ Item {
                 }
                 RoseFace {
                     plain: true; small: true; roseRadius: width / 2; spillA: c.today ? 0.6 : 0; rimRest: 0
-                    inkBody: c.today || c.sel || cHov.hovered; on: c.today; hot: cHov.hovered || c.sel
+                    inkBody: c.today || c.sel || cHov.hovered; on: c.today; pressed: rfTap2.pressed; hot: cHov.hovered || c.sel
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) - 4; height: width; radius: width / 2
                     color: c.today ? Theme.accInk : (cHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
@@ -235,6 +235,7 @@ Item {
                 }
                 HoverHandler { id: cHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
+                    id: rfTap2
                     onTapped: mm.picked(c.dt.getFullYear(), c.dt.getMonth(), c.dt.getDate())
                     onDoubleTapped: mm.doublePicked(c.dt.getFullYear(), c.dt.getMonth(), c.dt.getDate())
                 }

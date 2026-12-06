@@ -314,7 +314,7 @@ Item {
                     Repeater {
                         model: map.lib.countries
                         delegate: RoseFace {
-                            plain: true; roseRadius: height / 2; small: true; hot: chipH.hovered
+                            plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: chipH.hovered
                             id: chip
                             required property var modelData
                             width: chipT.implicitWidth + 2 * Theme.s3
@@ -331,7 +331,7 @@ Item {
                                 renderType: Theme.textCrisp
                             }
                             HoverHandler { id: chipH; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: map.countryPicked(chip.modelData.country) }
+                            TapHandler { id: rfTap1; onTapped: map.countryPicked(chip.modelData.country) }
                         }
                     }
                 }

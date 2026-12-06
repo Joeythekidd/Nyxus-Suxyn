@@ -142,7 +142,7 @@ Item {
                 }
                 // ▶ on hover
                 RoseFace {
-                    plain: true; roseRadius: height / 2; small: true; on: true; hot: playHov.hovered
+                    plain: true; roseRadius: height / 2; small: true; on: true; pressed: rfTap1.pressed; hot: playHov.hovered
                     id: playBtn
                     visible: tileHov.hovered || dropArea.containsDrag
                     width: 40; height: 40; radius: 20
@@ -152,7 +152,7 @@ Item {
                     border.width: 1; border.color: Theme.soften(Theme.text, 0.35)
                     MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "play"; size: 16; color: Theme.rose ? Theme.roseWhite : Theme.void_ }
                     HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: grid.app.playCollection(cell.k, cell.it, false) }
+                    TapHandler { id: rfTap1; onTapped: grid.app.playCollection(cell.k, cell.it, false) }
                 }
                 Rectangle {
                     anchors.fill: parent

@@ -623,7 +623,7 @@ SetPage {
                             radius: Theme.r2
                             color: "transparent"
                             border.width: 2
-                            border.color: Theme.iceInk
+                            border.color: Theme.rose ? Theme.ringInk : Theme.iceInk
                             visible: tile.activeFocus
                         }
                         Rectangle {
@@ -659,6 +659,7 @@ SetPage {
                             renderType: Theme.textCrisp
                         }
                         StatusPip {
+                            color: Theme.pipInk(kind)
                             anchors.right: parent.right
                             anchors.top: parent.top
                             anchors.margins: Theme.s3

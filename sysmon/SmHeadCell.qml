@@ -21,7 +21,7 @@ Item {
     readonly property bool sorted: hc.sortKey === hc.col.id
     implicitHeight: 26
     RoseFace {
-        plain: true; asRow: true; hot: hcHov.hovered
+        plain: true; asRow: true; pressed: rfTap1.pressed; hot: hcHov.hovered
         anchors.fill: parent
         radius: Theme.r1 - 2
         color: hcHov.hovered ? Theme.soften(Theme.washInk, Theme.aFaint) : "transparent"
@@ -42,7 +42,7 @@ Item {
         renderType: Theme.textCrisp
     }
     HoverHandler { id: hcHov; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: hc.sortTapped() }
+    TapHandler { id: rfTap1; onTapped: hc.sortTapped() }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: hc.menuWanted() }
     SmToolTipLite { text: hc.col.tip || ""; shown: hcHov.hovered && (hc.col.tip || "").length > 0 }
     Rectangle {

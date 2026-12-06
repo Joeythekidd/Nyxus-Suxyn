@@ -52,7 +52,7 @@ CalSheet {
         model: zs.view
         boundsBehavior: Flickable.StopAtBounds
         delegate: RoseFace {
-            plain: true; asRow: true; on: row.index === zs.cur; hot: rh.hovered
+            plain: true; asRow: true; on: row.index === zs.cur; pressed: rfTap1.pressed; hot: rh.hovered
             id: row
             required property var modelData
             required property int index
@@ -88,7 +88,7 @@ CalSheet {
                 }
             }
             HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: zs.pick(row.modelData) }
+            TapHandler { id: rfTap1; onTapped: zs.pick(row.modelData) }
         }
         ScrollRail { flick: list }
     }

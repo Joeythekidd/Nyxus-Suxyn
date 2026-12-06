@@ -409,7 +409,7 @@ ColumnLayout {
             Repeater {
                 model: sh.kind === "when" ? ML.nextDays(Date.now(), 14) : []
                 delegate: RoseFace {
-                    plain: true; hot: dcHov.hovered
+                    plain: true; pressed: rfTap1.pressed; hot: dcHov.hovered
                     id: dc
                     required property var modelData
                     on: dc.modelData.ms === sh.whenDay
@@ -424,7 +424,7 @@ ColumnLayout {
                         Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().monthName(dc.modelData.month, Locale.ShortFormat); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: dcHov }
-                    TapHandler { onTapped: sh.whenDay = dc.modelData.ms }
+                    TapHandler { id: rfTap1; onTapped: sh.whenDay = dc.modelData.ms }
                 }
             }
         }

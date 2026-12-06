@@ -26,7 +26,7 @@ Item {
     implicitHeight: 118
     readonly property bool hot: tlHov.hovered
     RoseFace {
-        roseRadius: Theme.rPlate; hot: tl.hot; heat: tl.level > 0
+        roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: tl.hot; heat: tl.level > 0
         anchors.fill: parent
         radius: Theme.r2
         color: Theme.soften(Theme.text, tl.hot ? Theme.aWash : Theme.aFaint)
@@ -35,7 +35,7 @@ Item {
                     : Theme.soften(tl.hot ? win.accentFocus : Theme.text, tl.hot ? 0.5 : Theme.aWash)
     }
     HoverHandler { id: tlHov; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: if (tl.tid.length) win.tab = tl.tid }
+    TapHandler { id: rfTap1; onTapped: if (tl.tid.length) win.tab = tl.tid }
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.s4

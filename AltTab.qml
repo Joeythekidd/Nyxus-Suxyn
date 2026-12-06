@@ -477,7 +477,7 @@ Scope {
                         height: cardSlot.cell.h
 
                         RoseFace {
-                            plain: true; roseRadius: Theme.rPlate; on: false; hot: cardHov.hovered || cardSlot.picked; litHover: cardSlot.picked ? 0.55 : 0.18
+                            plain: true; roseRadius: Theme.rPlate; on: false; pressed: rfTap1.pressed; hot: cardHov.hovered || cardSlot.picked; litHover: cardSlot.picked ? 0.55 : 0.18
                             edgeInk: cardSlot.picked ? Theme.soften(Theme.weave, 0.92) : "transparent"; edgeInkW: 2
                             id: card
                             anchors.fill: parent
@@ -529,11 +529,15 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 20; height: 20; radius: 10
                                     visible: cardHov.hovered || cardSlot.picked
-                                    color: closeHov.hovered ? Theme.soften(Theme.danger, 0.55) : Theme.soften(Theme.void_, 0.55)
+                                    color: Theme.rose && closeHov.hovered ? Theme.soften(Theme.danger, closeTap.pressed ? 0.30 : 0.18)
+                                         : closeHov.hovered ? Theme.soften(Theme.danger, 0.55) : Theme.soften(Theme.void_, 0.55)
+                                    border.width: Theme.rose && closeHov.hovered ? 1 : 0
+                                    border.color: Theme.soften(Theme.danger, 0.56)
                                     NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.text }
                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
                                     KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                     TapHandler {
+                                        id: closeTap
                                         onTapped: { root.sel = cardSlot.index; root.closeSel(); }
                                     }
                                 }
@@ -612,6 +616,7 @@ Scope {
                                 onPointChanged: if (hovered && root.ptrArmed && root.sel !== cardSlot.index) root.sel = cardSlot.index
                             }
                             TapHandler {
+                                id: rfTap1
                                 acceptedButtons: Qt.LeftButton
                                 onTapped: { root.sel = cardSlot.index; root.commit("click"); }
                             }

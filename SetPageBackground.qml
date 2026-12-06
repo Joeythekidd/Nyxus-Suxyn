@@ -411,6 +411,7 @@ SetPage {
                  : (page.currentSlug !== "" ? page.currentSlug : qsTr("Nothing applied yet"))
 
             StatusPip {
+                color: Theme.pipInk(kind)
                 Layout.alignment: Qt.AlignVCenter
                 kind: applyMark.failed ? "amber" : (applyMark.pending ? "ice" : "off")
                 pulse: applyMark.pending || applyMark.failed
@@ -470,7 +471,7 @@ SetPage {
                         radius: Theme.r2
                         color: "transparent"
                         border.width: 2
-                        border.color: Theme.iceInk
+                        border.color: Theme.rose ? Theme.ringInk : Theme.iceInk
                         visible: card.activeFocus
                     }
 
@@ -603,6 +604,7 @@ SetPage {
                     }
 
                     StatusPip {
+                        color: Theme.pipInk(kind)
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.rightMargin: Theme.s3

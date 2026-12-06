@@ -262,7 +262,7 @@ Item {
         implicitWidth: lab.implicitWidth + Theme.s4
         implicitHeight: 20
         RoseFace {
-            plain: true; small: true; on: mini.on; hot: mh.hovered; visible: !Theme.rose || mini.on || mh.hovered; roseRadius: 4; spillA: 0
+            plain: true; small: true; on: mini.on; pressed: rfTap1.pressed; hot: mh.hovered; visible: !Theme.rose || mini.on || mh.hovered; roseRadius: 4; spillA: 0
             anchors.fill: parent
             radius: 4
             color: mini.on ? Theme.soften(Theme.icePrime, 0.22) : (mh.hovered ? Theme.soften(Theme.washInk, 0.10) : "transparent")
@@ -282,7 +282,7 @@ Item {
             font.letterSpacing: Theme.trackMicro
         }
         HoverHandler { id: mh }
-        TapHandler { onTapped: mini.clicked() }
+        TapHandler { id: rfTap1; onTapped: mini.clicked() }
     }
 
     function _ago(ts) {
@@ -677,7 +677,7 @@ Item {
                                 readonly property bool cur: sf.modelData.path === pathField.text
                                 readonly property bool kb: scratchList.activeFocus && scratchList.currentIndex === sf.index
                                 RoseFace {
-                                    plain: true; asRow: true; on: sf.cur; hot: sfh.hovered || sf.kb; rowLit: 0.35; edgeInk: sf.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
+                                    plain: true; asRow: true; on: sf.cur; pressed: rfTap2.pressed; hot: sfh.hovered || sf.kb; rowLit: 0.35; edgeInk: sf.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
                                     anchors.fill: parent
                                     radius: 4
                                     color: sf.cur ? Theme.soften(Theme.icePrime, 0.16) : (sfh.hovered || sf.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent")
@@ -707,7 +707,7 @@ Item {
                                     }
                                 }
                                 HoverHandler { id: sfh; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: { scratchList.currentIndex = sf.index; if (g.host) g.host.openScratch(sf.modelData.path); } }
+                                TapHandler { id: rfTap2; onTapped: { scratchList.currentIndex = sf.index; if (g.host) g.host.openScratch(sf.modelData.path); } }
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { scratchList.currentIndex = sf.index; g.scratchMenu(sf.modelData); } }
                             }
                             Text {
@@ -989,7 +989,7 @@ Item {
                         width: fileList.width
                         height: 38
                         RoseFace {
-                            plain: true; asRow: true; hot: frh.hovered || fr.kb; edgeInk: fr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
+                            plain: true; asRow: true; pressed: frMouse.pressed; hot: frh.hovered || fr.kb; edgeInk: fr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
                             anchors.fill: parent
                             radius: 4
                             color: frh.hovered || fr.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent"
@@ -1114,7 +1114,7 @@ Item {
                         width: clipList.width
                         height: 36
                         RoseFace {
-                            plain: true; asRow: true; on: cr.flash; hot: crh.hovered || cr.kb; edgeInk: cr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
+                            plain: true; asRow: true; on: cr.flash; pressed: rfTap3.pressed; hot: crh.hovered || cr.kb; edgeInk: cr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
                             anchors.fill: parent
                             radius: 4
                             color: cr.flash ? Theme.soften(Theme.icePrime, 0.28) : (crh.hovered || cr.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent")
@@ -1136,6 +1136,7 @@ Item {
                         }
                         HoverHandler { id: crh; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
+                            id: rfTap3
                             onTapped: { clipList.currentIndex = cr.index; if (g.host) g.host.clipCopy(cr.modelData); cr.blink(); }
                         }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: { clipList.currentIndex = cr.index; g.clipMenu(cr.modelData); } }
@@ -1258,7 +1259,7 @@ Item {
                             visible: nr.modelData.kind === "row"
                             anchors.fill: parent
                             RoseFace {
-                                plain: true; asRow: true; hot: nrh.hovered || nr.kb || nr.opened; edgeInk: nr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
+                                plain: true; asRow: true; pressed: rfTap4.pressed; hot: nrh.hovered || nr.kb || nr.opened; edgeInk: nr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
                                 anchors.fill: parent
                                 radius: 4
                                 color: nrh.hovered || nr.kb || nr.opened ? Theme.soften(Theme.washInk, 0.06) : "transparent"
@@ -1308,7 +1309,7 @@ Item {
                                 color: Theme.textDim
                             }
                             HoverHandler { id: nrh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: { noteList.currentIndex = nr.index; g.toggleNotice(nr.modelData); } }
+                            TapHandler { id: rfTap4; onTapped: { noteList.currentIndex = nr.index; g.toggleNotice(nr.modelData); } }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { noteList.currentIndex = nr.index; g.noticeMenu(nr.modelData); } }
                         }
                         Text {

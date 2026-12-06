@@ -409,7 +409,7 @@ AppWindow {
                                 width: cardList.width - Theme.s4
                                 height: 44
                                 HoverHandler { id: rowHov }
-                                TapHandler { onTapped: { cardList.forceActiveFocus(); win.sel = row.index; } onDoubleTapped: if (row.modelData.src.length) win.openUrl(row.modelData.src[0]) }
+                                TapHandler { id: rfTap1; onTapped: { cardList.forceActiveFocus(); win.sel = row.index; } onDoubleTapped: if (row.modelData.src.length) win.openUrl(row.modelData.src[0]) }
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.sel = row.index; win.cardMenu(row.modelData); } }
                                 // drag a card's line out as text (into Notes, a message, a spreadsheet)
                                 DragHandler { target: null; onActiveChanged: row.Drag.active = active }
@@ -417,7 +417,7 @@ AppWindow {
                                 Drag.supportedActions: Qt.CopyAction
                                 Drag.mimeData: ({ "text/plain": win.cardLine(row.modelData) })
                                 RoseFace {
-                                    plain: true; asRow: true; on: win.sel === row.index; hot: rowHov.hovered
+                                    plain: true; asRow: true; on: win.sel === row.index; pressed: rfTap1.pressed; hot: rowHov.hovered; rowLit: cardList.activeFocus ? 0.5 : 0.28
                                     anchors.fill: parent
                                     anchors.topMargin: 1
                                     anchors.bottomMargin: 1

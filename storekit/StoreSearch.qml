@@ -174,14 +174,14 @@ ColumnLayout {
                 visible: !row.isCap
                 anchors.fill: parent
                 RoseFace {
-                    roseRadius: Theme.rPlate; hot: rh.hovered || row.cur; litHover: row.cur ? 0.45 : 0.18; rimRest: 0.28
+                    roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: rh.hovered || row.cur; litHover: row.cur ? 0.45 : 0.18; rimRest: 0.28
                     anchors.fill: parent; radius: Theme.r2
                     color: row.cur ? Theme.soften(Theme.accFill, 0.16) : Theme.soften(Theme.void_, rh.hovered ? 0.46 : 0.26)
                     border.width: Theme.hair
                     border.color: row.cur ? Theme.soften(Theme.seamInk, 0.8) : Theme.soften(Theme.washInk, Theme.aWash)
                 }
                 Rectangle { visible: row.cur; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accInk }
-                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
+                HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s5
@@ -242,7 +242,7 @@ ColumnLayout {
                     }
                 }
                 HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; sp.s.openDetail(row.a); } }
+                TapHandler { id: rfTap1; onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; sp.s.openDetail(row.a); } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; sp.s.appMenu(row.a, "search"); } }
             }
         }

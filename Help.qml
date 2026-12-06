@@ -906,10 +906,10 @@ AppWindow {
                                 width: keyList.width - Theme.s4
                                 height: krow.modelData.head ? 34 : Math.round(30 * win.zoom)
                                 HoverHandler { id: kHov }
-                                TapHandler { enabled: !krow.modelData.head; onTapped: { win.keySel = krow.index; keyHost.forceActiveFocus(); } onDoubleTapped: { win.copy(krow.modelData.keys); win.note = qsTr("Shortcut copied"); } }
+                                TapHandler { id: rfTap1; enabled: !krow.modelData.head; onTapped: { win.keySel = krow.index; keyHost.forceActiveFocus(); } onDoubleTapped: { win.copy(krow.modelData.keys); win.note = qsTr("Shortcut copied"); } }
                                 TapHandler { enabled: !krow.modelData.head; acceptedButtons: Qt.RightButton; onTapped: { win.keySel = krow.index; win.keyMenu(krow.modelData); } }
                                 RoseFace {
-                                    plain: true; asRow: true; on: win.keySel === krow.index; hot: kHov.hovered
+                                    plain: true; asRow: true; on: win.keySel === krow.index; pressed: rfTap1.pressed; hot: kHov.hovered
                                     visible: !krow.modelData.head
                                     anchors.fill: parent
                                     anchors.topMargin: 1

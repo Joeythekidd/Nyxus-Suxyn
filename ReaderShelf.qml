@@ -285,7 +285,7 @@ Item {
                     width: list.width - Theme.s5
                     height: 64
                     RoseFace {
-                        plain: true; asRow: true; on: lr.index === sh.current; hot: lHov.hovered
+                        plain: true; asRow: true; on: lr.index === sh.current; pressed: rfTap1.pressed; hot: lHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: lr.index === sh.current ? Theme.soften(Theme.accFill, 0.2)
@@ -377,6 +377,7 @@ Item {
                     }
                     HoverHandler { id: lHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
+                        id: rfTap1
                         onTapped: { sh.focusWanted(); sh.picked(lr.index); }
                         onDoubleTapped: sh.open(lr.modelData)
                     }

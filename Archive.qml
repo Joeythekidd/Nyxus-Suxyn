@@ -1240,7 +1240,7 @@ AppWindow {
                     Layout.rightMargin: Theme.s4
                     implicitHeight: 28
                     RoseFace {
-                        plain: true; asRow: true; on: node.here; hot: nodeHov.hovered
+                        plain: true; asRow: true; on: node.here; pressed: rfTap1.pressed; hot: nodeHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: node.here ? FaceKit.instWashHot : nodeHov.hovered ? FaceKit.instWash : "transparent"
@@ -1284,7 +1284,7 @@ AppWindow {
                         }
                     }
                     HoverHandler { id: nodeHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { win.go(node.modelData.p); win.takeKeys(); } onDoubleTapped: win.toggleNode(node.modelData.p) }
+                    TapHandler { id: rfTap1; onTapped: { win.go(node.modelData.p); win.takeKeys(); } onDoubleTapped: win.toggleNode(node.modelData.p) }
                     // a file dragged onto a folder of the tree is added there
                     DropArea {
                         anchors.fill: parent
@@ -1360,7 +1360,7 @@ AppWindow {
                                 spacing: Theme.s1
                                 NyxIcon { visible: crumb.index > 0; anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 10; color: FaceKit.instMuted }
                                 RoseFace {
-                                    plain: true; asRow: true; hot: crumbHov.hovered && !last
+                                    plain: true; asRow: true; pressed: rfTap2.pressed; hot: crumbHov.hovered && !last
                                     anchors.verticalCenter: parent.verticalCenter
                                     height: 24
                                     width: (crumbText.visible ? crumbText.implicitWidth : 14) + 2 * Theme.s3
@@ -1386,7 +1386,7 @@ AppWindow {
                                         font.weight: parent.last ? Font.DemiBold : Font.Normal
                                     }
                                     HoverHandler { id: crumbHov; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: { win.go(crumb.modelData.p); win.takeKeys(); } }
+                                    TapHandler { id: rfTap2; onTapped: { win.go(crumb.modelData.p); win.takeKeys(); } }
                                 }
                             }
                         }
@@ -1528,7 +1528,7 @@ AppWindow {
                                     width: fl.width
                                     height: win.rowH
                                     RoseFace {
-                                        plain: true; asRow: true; on: row.chosen; hot: rowMouse.containsMouse
+                                        plain: true; asRow: true; on: row.chosen; pressed: rowMouse.pressed; hot: rowMouse.containsMouse
                                         anchors.fill: parent
                                         color: row.chosen ? FaceKit.instWashHot : rowMouse.containsMouse ? FaceKit.instWash : "transparent"
                                     }

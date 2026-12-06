@@ -1074,7 +1074,7 @@ AppWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22; height: 22
                         RoseFace {
-                            asRow: true; hot: xHov.hovered; roseRadius: 11
+                            asRow: true; pressed: rfTap1.pressed; hot: xHov.hovered; roseRadius: 11
                             anchors.fill: parent
                             radius: 11
                             color: xHov.hovered ? Theme.soften(Theme.washInk, Theme.aHover) : Theme.soften(Theme.washInk, Theme.aWash)
@@ -1082,7 +1082,7 @@ AppWindow {
                         NyxIcon { anchors.centerIn: parent; name: "x"; size: 12; color: Theme.textMuted }
                         HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
                         KitTip { hovered: xHov.hovered; text: qsTr("Remove place"); alignEnd: true }
-                        TapHandler { onTapped: win.removePlace(pr.modelData.name) }
+                        TapHandler { id: rfTap1; onTapped: win.removePlace(pr.modelData.name) }
                     }
                 }
             }
@@ -1666,7 +1666,7 @@ AppWindow {
                                     Layout.preferredHeight: 44
                                     readonly property bool sel: dr.index === win.selDay
                                     RoseFace {
-                                        asRow: true; on: dr.sel; hot: drHov.hovered; rowLit: 0.4
+                                        asRow: true; on: dr.sel; pressed: rfTap2.pressed; hot: drHov.hovered; rowLit: 0.4
                                         anchors.fill: parent
                                         radius: Theme.r1
                                         color: dr.sel ? Theme.soften(Theme.accFill, 0.20) : (drHov.hovered ? Theme.soften(Theme.washInk, Theme.aFaint) : "transparent")
@@ -1695,7 +1695,7 @@ AppWindow {
                                         RangeBar { Layout.fillWidth: true; lo: dr.modelData.lo; hi: dr.modelData.hi }
                                         Text { Layout.preferredWidth: 34; text: win.deg(dr.modelData.hi); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
                                     }
-                                    TapHandler { onTapped: win.selDay = dr.index }
+                                    TapHandler { id: rfTap2; onTapped: win.selDay = dr.index }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win._menuTaken = true; win.dayMenu(dr.modelData, dr.index); } }
                                     HoverHandler { id: drHov; cursorShape: Qt.PointingHandCursor }
                                 }

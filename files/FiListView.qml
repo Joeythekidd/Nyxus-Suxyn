@@ -123,12 +123,12 @@ ListView {
             anchors.fill: parent
             anchors.topMargin: 1
             anchors.bottomMargin: 1
-            radius: Theme.r1
+            radius: Theme.rose ? Theme.rIn : Theme.r1
             color: "transparent"
             border.width: Theme.hair
             border.color: Theme.soften(Theme.ringInk, Theme.aFocus)
         }
-        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !rowItem.chosen }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: rowHov.hovered && !rowItem.chosen }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s4

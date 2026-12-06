@@ -191,7 +191,7 @@ Item {
                             visible: lastRow.last !== null
                             x: Theme.s5; y: nowTop.y + 104 + Theme.s4
                             width: parent.width - 2 * Theme.s5; height: 30
-                            RoseFace { plain: true; asRow: true; hot: lastHov.hovered; anchors.fill: parent; radius: Theme.r1; color: lastHov.hovered ? Theme.soften(Theme.washInk, 0.06) : "transparent" }
+                            RoseFace { plain: true; asRow: true; pressed: rfTap1.pressed; hot: lastHov.hovered; anchors.fill: parent; radius: Theme.r1; color: lastHov.hovered ? Theme.soften(Theme.washInk, 0.06) : "transparent" }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
@@ -200,7 +200,7 @@ Item {
                                 color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
                             }
                             HoverHandler { id: lastHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: home.a.playRows(home.a.historyRows, 0, qsTr("Recently played")) }
+                            TapHandler { id: rfTap1; onTapped: home.a.playRows(home.a.historyRows, 0, qsTr("Recently played")) }
                         }
                         // progress
                         Rectangle {

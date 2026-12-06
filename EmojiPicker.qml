@@ -493,7 +493,7 @@ PanelWindow {
                         Repeater {
                             model: ["all", "recent"].concat(EmojiData.groups)
                             delegate: RoseFace {
-                                plain: true; roseRadius: height / 2; small: true; hot: chipHov.hovered
+                                plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: chipHov.hovered
                                 id: chip
                                 required property string modelData
                                 on: root.tab === chip.modelData && !root.searching
@@ -513,7 +513,7 @@ PanelWindow {
                                     font.pixelSize: Theme.tCaption
                                 }
                                 HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: { root.tab = chip.modelData; root.cursor = 0; grid.positionViewAtBeginning(); } }
+                                TapHandler { id: rfTap1; onTapped: { root.tab = chip.modelData; root.cursor = 0; grid.positionViewAtBeginning(); } }
                             }
                         }
                     }
@@ -531,7 +531,14 @@ PanelWindow {
                             color: sw.modelData
                             border.width: root.tone === sw.index ? 2 : 1
                             border.color: root.tone === sw.index ? Theme.text : Theme.soften(Theme.seamInk, 0.5)
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            readonly property string toneName: [qsTr("Default skin tone"), qsTr("Light skin tone"), qsTr("Medium-light skin tone"), qsTr("Medium skin tone"), qsTr("Medium-dark skin tone"), qsTr("Dark skin tone")][sw.index]
+                            scale: Theme.rose && toneHov.hovered ? 1.125 : 1
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: sw.toneName
+                            Accessible.checked: root.tone === sw.index
+                            Accessible.onPressAction: root.setTone(sw.index)
+                            KitTip { hovered: Theme.rose && toneHov.hovered; text: sw.toneName; alignEnd: true }
+                            HoverHandler { id: toneHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: root.setTone(sw.index) }
                         }
                     }
@@ -570,6 +577,8 @@ PanelWindow {
                 boundsBehavior: Flickable.StopAtBounds
 
                 ScrollRail { flick: grid }
+                SetEmpty { visible: Theme.rose && root.searching && grid.count === 0; anchors.centerIn: parent; width: parent.width - 2 * Theme.s6
+                    icon: "search"; title: qsTr("Nothing matches “%1”").arg(root.query) }
 
                 delegate: Item {
                     id: cell
@@ -579,7 +588,7 @@ PanelWindow {
                     height: grid.cellHeight
 
                     RoseFace {
-                        plain: true; asRow: true; on: cell.index === root.cursor; hot: cellHov.hovered
+                        plain: true; asRow: true; on: cell.index === root.cursor; pressed: rfTap2.pressed; hot: cellHov.hovered
                         anchors.fill: parent
                         anchors.margins: 2
                         radius: Theme.r1
@@ -610,6 +619,7 @@ PanelWindow {
                     }
                     HoverHandler { id: cellHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
+                        id: rfTap2
                         // Ctrl/Shift+click copies and keeps the picker open (Phase 10)
                         onTapped: function (ep) {
                             if (ep.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) { root.cursor = cell.index; root.pickKeep(cell.modelData.e); }

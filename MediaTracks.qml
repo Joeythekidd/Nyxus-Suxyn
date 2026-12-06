@@ -274,8 +274,8 @@ Item {
                 border.width: row.chosen ? 1 : 0
                 border.color: Theme.soften(Theme.icePrime, 0.35)
             }
-            HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; radius: Theme.r1; hovered: rowHov.hovered && !row.chosen; pressed: rowMouse.pressed }
-            FocusRing { anchors.fill: parent; radius: Theme.r1; active: lv.activeFocus && tbl.cursor === row.index }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: rowHov.hovered && !row.chosen; pressed: rowMouse.pressed }
+            FocusRing { anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; active: lv.activeFocus && tbl.cursor === row.index }
             Rectangle {
                 visible: lv.dropAt === row.index || (lv.dropAt === tbl.rows.length && row.index === tbl.rows.length - 1)
                 width: parent.width - 8; x: 4; height: 2; radius: 1

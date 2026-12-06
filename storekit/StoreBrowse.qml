@@ -184,7 +184,7 @@ ColumnLayout {
                         Layout.preferredWidth: 1
                         Layout.preferredHeight: 52
                         RoseFace {
-                            roseRadius: Theme.rPlate; hot: mh.hovered
+                            roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: mh.hovered
                             anchors.fill: parent; radius: Theme.r2
                             color: Theme.soften(Theme.void_, mh.hovered ? 0.44 : 0.24)
                             border.width: Theme.hair
@@ -210,7 +210,7 @@ ColumnLayout {
                             StoreAction { store: br.s; app: mr.modelData; useOverride: true; installedOverride: mr.modelData.installed === true }
                         }
                         HoverHandler { id: mh; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: br.s.openDetail(mr.modelData) }
+                        TapHandler { id: rfTap1; onTapped: br.s.openDetail(mr.modelData) }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: br.s.appMenu(mr.modelData, "browse") }
                     }
                 }

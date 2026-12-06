@@ -43,7 +43,7 @@ Item {
             Repeater {
                 model: sd.tabs
                 delegate: RoseFace {
-                    small: true; hot: tbHov.hovered
+                    small: true; pressed: rfTap1.pressed; hot: tbHov.hovered
                     id: tb
                     required property var modelData
                     on: tb.modelData.value === sd.tab
@@ -71,7 +71,7 @@ Item {
                         }
                     }
                     HoverHandler { id: tbHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: sd.tabPicked(tb.modelData.value) }
+                    TapHandler { id: rfTap1; onTapped: sd.tabPicked(tb.modelData.value) }
                 }
             }
         }
@@ -307,7 +307,7 @@ Item {
                     width: noteList.width - Theme.s5
                     height: nCol.implicitHeight + Theme.s4 * 2
                     RoseFace {
-                        plain: true; asRow: true; hot: nHov.hovered
+                        plain: true; asRow: true; pressed: rfTap2.pressed; hot: nHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: nHov.hovered ? Theme.soften(Theme.washDim, Theme.aRim) : Theme.soften(Theme.washDim, 0.05)
@@ -362,7 +362,7 @@ Item {
                         }
                     }
                     HoverHandler { id: nHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: sd.rd.goHighlight(nr.modelData) }
+                    TapHandler { id: rfTap2; onTapped: sd.rd.goHighlight(nr.modelData) }
                     TapHandler {
                         acceptedButtons: Qt.RightButton
                         onTapped: function (ep) {
@@ -451,7 +451,7 @@ Item {
         signal context(real gx, real gy)
         height: row.tall || row.sub.length ? Math.max(48, rCol.implicitHeight + Theme.s4 * 2) : 34
         RoseFace {
-            plain: true; asRow: true; on: row.current; hot: rHov.hovered
+            plain: true; asRow: true; on: row.current; pressed: rfTap3.pressed; hot: rHov.hovered
             anchors.fill: parent
             radius: Theme.r1
             color: row.current ? Theme.soften(Theme.accFill, 0.20)
@@ -519,7 +519,7 @@ Item {
             renderType: Theme.textCrisp
         }
         HoverHandler { id: rHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: row.tapped() }
+        TapHandler { id: rfTap3; onTapped: row.tapped() }
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: function (ep) {

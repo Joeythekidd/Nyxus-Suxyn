@@ -67,7 +67,7 @@ AppWindow {
     implicitHeight: 720
     minimumSize: Qt.size(720, 560)
 
-    readonly property color iceInteractive: Theme.lookHot
+    readonly property color iceInteractive: Theme.rose ? Theme.litState[0] : Theme.lookHot
     readonly property color icePrimary: Theme.paleInk
     readonly property color iceHairline: Theme.seamInk
     readonly property color iceFocus: Theme.ringInk
@@ -381,6 +381,7 @@ AppWindow {
                 visible: panel.kicker.length > 0
                 spacing: Theme.s3
                 StatusPip {
+                    color: Theme.pipInk(kind)
                     visible: panel.pipKind.length > 0
                     kind: panel.pipKind
                     pulse: panel.live
@@ -512,10 +513,10 @@ AppWindow {
         signal menu()
         height: ll.head ? 30 : (ll.sub.length ? 40 : 28)
         HoverHandler { id: llHov }
-        TapHandler { onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
+        TapHandler { id: rfTap1; onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: ll.menu() }
         RoseFace {
-            plain: true; asRow: true; on: ll.selected; hot: llHov.hovered
+            plain: true; asRow: true; on: ll.selected; pressed: rfTap1.pressed; hot: llHov.hovered; rowLit: ll.ListView.view && ll.ListView.view.activeFocus ? 0.5 : 0.28
             anchors.fill: parent
             anchors.topMargin: 1
             anchors.bottomMargin: 1
@@ -1199,9 +1200,9 @@ AppWindow {
                                     width: histList.width - Theme.s3
                                     height: hrCol.implicitHeight + Theme.s2
                                     HoverHandler { id: hrHov }
-                                    TapHandler { onTapped: histList.open = hr.expanded ? "" : hr.modelData.when }
+                                    TapHandler { id: rfTap2; onTapped: histList.open = hr.expanded ? "" : hr.modelData.when }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([{ label: qsTr("Copy this change"), icon: "clip", action: function () { win.copyText(win.txText(hr.modelData)); } }], null, win.when(hr.modelData.when), 0, 0) }
-                                    RoseFace { plain: true; asRow: true; on: hr.expanded; hot: hrHov.hovered; rowLit: 0.2; anchors.fill: parent; radius: 5; color: hr.expanded ? FaceKit.instWashHot : (hrHov.hovered ? FaceKit.instWash : "transparent") }
+                                    RoseFace { plain: true; asRow: true; on: hr.expanded; pressed: rfTap2.pressed; hot: hrHov.hovered; rowLit: 0.2; anchors.fill: parent; radius: 5; color: hr.expanded ? FaceKit.instWashHot : (hrHov.hovered ? FaceKit.instWash : "transparent") }
                                     ColumnLayout {
                                         id: hrCol
                                         anchors.left: parent.left
@@ -1300,10 +1301,10 @@ AppWindow {
                             width: healthList.width - Theme.s3
                             height: hcCol.implicitHeight + Theme.s4
                             HoverHandler { id: hcHov }
-                            TapHandler { onTapped: { healthList.forceActiveFocus(); healthList.sel = hcr.index; } }
+                            TapHandler { id: rfTap3; onTapped: { healthList.forceActiveFocus(); healthList.sel = hcr.index; } }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { healthList.sel = hcr.index; win.checkMenu(hcr.modelData); } }
                             RoseFace {
-                                plain: true; asRow: true; on: healthList.sel === hcr.index; hot: hcHov.hovered
+                                plain: true; asRow: true; on: healthList.sel === hcr.index; pressed: rfTap3.pressed; hot: hcHov.hovered; rowLit: healthList.activeFocus ? 0.5 : 0.28
                                 anchors.fill: parent
                                 anchors.topMargin: 1
                                 anchors.bottomMargin: 1
@@ -1785,7 +1786,7 @@ AppWindow {
                                     width: Math.max(18, (chart.width - 4 * (chart.days.length - 1)) / Math.max(1, chart.days.length))
                                     height: chart.height
                                     HoverHandler { id: dayHov }
-                                    TapHandler { onTapped: { win.relDay = dayCol.picked ? "" : dayCol.modelData.day; evList.forceActiveFocus(); } }
+                                    TapHandler { id: rfTap4; onTapped: { win.relDay = dayCol.picked ? "" : dayCol.modelData.day; evList.forceActiveFocus(); } }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([
                                         { label: qsTr("Show only this day"), icon: "log", action: function () { win.relDay = dayCol.modelData.day; } },
                                         { label: qsTr("Error log for this day"), icon: "info", action: function () { win.showJournal(dayCol.modelData.day); } },
@@ -1793,7 +1794,7 @@ AppWindow {
                                     ], null, dayCol.modelData.day, 0, 0) }
                                     SetTooltip { visible: dayHov.hovered; side: "above"; text: win.dayText(dayCol.modelData); y: -height - 6; z: 100 }
                                     RoseFace {
-                                        plain: true; asRow: true; on: dayCol.picked; hot: dayHov.hovered; rowLit: 0.25
+                                        plain: true; asRow: true; on: dayCol.picked; pressed: rfTap4.pressed; hot: dayHov.hovered; rowLit: 0.25
                                         anchors.fill: parent
                                         radius: 4
                                         color: dayCol.picked ? FaceKit.instWashHot : (dayHov.hovered ? FaceKit.instWash : "transparent")
@@ -1992,10 +1993,10 @@ AppWindow {
                                 width: secList.width - Theme.s3
                                 height: srCol.implicitHeight + Theme.s4
                                 HoverHandler { id: srHov }
-                                TapHandler { onTapped: { secList.forceActiveFocus(); secList.sel = srow.index; } onDoubleTapped: if (srow.modelData.settings) win.settings(srow.modelData.settings) }
+                                TapHandler { id: rfTap5; onTapped: { secList.forceActiveFocus(); secList.sel = srow.index; } onDoubleTapped: if (srow.modelData.settings) win.settings(srow.modelData.settings) }
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { secList.sel = srow.index; win.secMenu(srow.modelData); } }
                                 RoseFace {
-                                    plain: true; asRow: true; on: secList.sel === srow.index; hot: srHov.hovered
+                                    plain: true; asRow: true; on: secList.sel === srow.index; pressed: rfTap5.pressed; hot: srHov.hovered; rowLit: secList.activeFocus ? 0.5 : 0.28
                                     anchors.fill: parent
                                     anchors.topMargin: 1
                                     anchors.bottomMargin: 1

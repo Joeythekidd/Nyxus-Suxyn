@@ -432,7 +432,7 @@ Item {
                                     model: r.editable ? [{ k: "small", t: qsTr("S"), tip: qsTr("Small") }, { k: "medium", t: qsTr("M"), tip: qsTr("Medium") },
                                                          { k: "full", t: qsTr("Full"), tip: qsTr("Full width") }] : []
                                     delegate: RoseFace {
-                                        plain: true; roseRadius: height / 2; small: true; hot: szHov.hovered; edgeInk: szb.on ? Theme.weaveGlow : "transparent"
+                                        plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: szHov.hovered; edgeInk: szb.on ? Theme.weaveGlow : "transparent"
                                         id: szb
                                         required property var modelData
                                         on: pic.size === szb.modelData.k
@@ -445,11 +445,11 @@ Item {
                                         Text { id: szt; anchors.centerIn: parent; text: szb.modelData.t; textFormat: Text.PlainText
                                                color: szb.on && !Theme.rose ? Theme.void_ : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         HoverHandler { id: szHov; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler { onTapped: r.imageSize(blk.b.line, szb.modelData.k) }
+                                        TapHandler { id: rfTap1; onTapped: r.imageSize(blk.b.line, szb.modelData.k) }
                                     }
                                 }
                                 RoseFace {
-                                    plain: true; roseRadius: height / 2; small: true; hot: moreHov.hovered
+                                    plain: true; roseRadius: height / 2; small: true; pressed: rfTap2.pressed; hot: moreHov.hovered
                                     width: 26; height: 26; radius: 13
                                     color: Theme.soften(Theme.void_, moreHov.hovered ? 0.92 : 0.80)
                                     border.width: Theme.hair; border.color: Theme.soften(Theme.text, moreHov.hovered ? Theme.aHover : Theme.aWash)
@@ -457,7 +457,7 @@ Item {
                                     Accessible.name: qsTr("Picture menu")
                                     Text { anchors.centerIn: parent; text: "⋯"; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
                                     HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: r.imageMenu(blk.b.line, blk.b.src) }
+                                    TapHandler { id: rfTap2; onTapped: r.imageMenu(blk.b.line, blk.b.src) }
                                 }
                             }
                         }
@@ -494,7 +494,7 @@ Item {
                             return m ? m[1].toUpperCase() : qsTr("FILE");
                         }
                         RoseFace {
-                            plain: true; hot: chipHov.hovered; edgeInk: chip.activeFocus ? Theme.ringInk : Theme.soften(Theme.weave, chipHov.hovered ? Theme.aBorder : Theme.aRim); edgeInkW: chip.activeFocus ? Theme.focusW : 1
+                            plain: true; pressed: rfTap3.pressed; hot: chipHov.hovered; edgeInk: chip.activeFocus ? Theme.ringInk : Theme.soften(Theme.weave, chipHov.hovered ? Theme.aBorder : Theme.aRim); edgeInkW: chip.activeFocus ? Theme.focusW : 1
                             id: chip
                             width: Math.min(chipRow.width, 380)
                             height: 48
@@ -551,7 +551,7 @@ Item {
                                 }
                             }
                             HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { chip.forceActiveFocus(); r.fileOpen(blk.b.src); } }
+                            TapHandler { id: rfTap3; acceptedButtons: Qt.LeftButton; onTapped: { chip.forceActiveFocus(); r.fileOpen(blk.b.src); } }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { chip.forceActiveFocus(); r.fileMenu(blk.b.line, blk.b.src); } }
                         }
                     }

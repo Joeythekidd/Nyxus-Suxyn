@@ -181,52 +181,25 @@ PanelWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        Text {
-                            renderType: Theme.textCrisp
+                        RoseAct {
                             text: row.modelData.mount !== "" ? qsTr("Open") : qsTr("Mount")
-                            color: Theme.litLook[0]
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                onTapped: {
-                                    if (row.modelData.mount !== "")
-                                        Quickshell.execDetached(NyxOpen.open(row.modelData.mount));
-                                    else
-                                        UsbWatch.mount(row.modelData.path);
-                                }
+                            ink: Theme.litLook[0]; family: Theme.fUi; px: Theme.tCaption
+                            onTapped: {
+                                if (row.modelData.mount !== "")
+                                    Quickshell.execDetached(NyxOpen.open(row.modelData.mount));
+                                else
+                                    UsbWatch.mount(row.modelData.path);
                             }
                         }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Eject")
-                            color: Theme.danger
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                onTapped: UsbWatch.eject(row.modelData.path)
-                            }
-                        }
+                        RoseAct { text: qsTr("Eject"); ink: Theme.danger; family: Theme.fUi; px: Theme.tCaption
+                            onTapped: UsbWatch.eject(row.modelData.path) }
                         Item { Layout.fillWidth: true }
                     }
                 }
             }
 
-            Text {
-                renderType: Theme.textCrisp
-                text: qsTr("USB settings")
-                color: Theme.litLook[0]
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: {
-                        Bus.usbDockOpen = false;
-                        Bus.openSettings("usb");
-                    }
-                }
-            }
+            RoseAct { text: qsTr("USB settings"); ink: Theme.litLook[0]; family: Theme.fUi; px: Theme.tCaption
+                onTapped: { Bus.usbDockOpen = false; Bus.openSettings("usb"); } }
         }
     }
 }

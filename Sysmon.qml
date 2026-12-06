@@ -1693,7 +1693,7 @@ AppWindow {
             Repeater {
                 model: win.affSel.length
                 RoseFace {
-                    plain: true; small: true; hot: acHov.hovered
+                    plain: true; small: true; pressed: rfTap1.pressed; hot: acHov.hovered
                     id: ac
                     required property int index
                     on: !!win.affSel[ac.index]
@@ -1711,7 +1711,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                     }
                     HoverHandler { id: acHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { var a = win.affSel.slice(); a[ac.index] = !a[ac.index]; win.affSel = a; } }
+                    TapHandler { id: rfTap1; onTapped: { var a = win.affSel.slice(); a[ac.index] = !a[ac.index]; win.affSel = a; } }
                 }
             }
         }

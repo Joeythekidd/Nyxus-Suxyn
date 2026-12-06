@@ -250,7 +250,7 @@ PanelWindow {
                             id: cell
                             required property var modelData
                             required property int index
-                            hot: cellHov.hovered
+                            pressed: rfTap1.pressed; hot: cellHov.hovered
                                 || (root.keyMode && root.kLay === tile.index && root.kCell === cell.index)
                             readonly property int pad: 4
                             readonly property int g: Theme.rose ? 4 : 3          // ROSE: whole pixels
@@ -277,7 +277,7 @@ PanelWindow {
                                     }
                                 }
                             }
-                            TapHandler { onTapped: root.pick(tile.index, cell.index) }
+                            TapHandler { id: rfTap1; onTapped: root.pick(tile.index, cell.index) }
                         }
                     }
                 }

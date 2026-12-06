@@ -92,6 +92,7 @@ Item {
         }
 
         StatusPip {
+            color: Theme.pipInk(kind)
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             // TRK-4144 — the pip was floating in space beside the icon.

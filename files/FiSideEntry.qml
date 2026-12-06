@@ -41,7 +41,7 @@ Item {
         width: 4; height: 20; radius: 2
         color: Theme.accInk
     }
-    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: se.hot; pressed: seTap.pressed && !se.current }
+    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r2; hovered: se.hot; pressed: seTap.pressed && !se.current }
     RowLayout {
         id: seRow
         anchors.left: parent.left

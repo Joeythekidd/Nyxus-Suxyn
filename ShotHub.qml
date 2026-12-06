@@ -417,7 +417,7 @@ AppWindow {
         Layout.preferredHeight: Theme.instBtnH
         opacity: hub.busy ? 0.5 : 1
         RoseFace {
-            hot: mnHov.hovered
+            pressed: rfTap1.pressed; hot: mnHov.hovered
             id: mface
             anchors.fill: parent
             radius: Theme.r1
@@ -442,7 +442,7 @@ AppWindow {
             }
         }
         HoverHandler { id: mnHov; enabled: !hub.busy; cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: !hub.busy; onTapped: hub.shoot(mn.mode) }
+        TapHandler { id: rfTap1; enabled: !hub.busy; onTapped: hub.shoot(mn.mode) }
     }
 
     component Cell: Item {

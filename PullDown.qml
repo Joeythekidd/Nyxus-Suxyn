@@ -249,6 +249,9 @@ Scope {
             color: (gb.strong || gbHov.hovered) ? Theme.text : Theme.textMuted
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
+        Accessible.role: Accessible.Button
+        Accessible.name: gb.hint
+        KitTip { hovered: Theme.rose && gbHov.hovered; text: gb.hint }
         HoverHandler { id: gbHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: gbTap; enabled: gb.enabled; onTapped: gb.activated() }
     }
@@ -568,12 +571,14 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                         }
                         GlyphButton {
                             id: bPrev
+                            hint: qsTr("Previous")
                             glyph: ""
                             enabled: Sys.playerCanGoPrevious === true
                             onActivated: Sys.playerPrevious()
                         }
                         GlyphButton {
                             id: bPlay
+                            hint: Sys.playerPlaying ? qsTr("Pause") : qsTr("Play")
                             glyph: Sys.playerPlaying ? "" : ""
                             px: Theme.tBody + 2
                             strong: true
@@ -582,6 +587,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                         }
                         GlyphButton {
                             id: bNext
+                            hint: qsTr("Next")
                             glyph: ""
                             enabled: Sys.playerCanGoNext === true
                             onActivated: Sys.playerNext()

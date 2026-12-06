@@ -562,6 +562,7 @@ RosePearl 1.0 RosePearl.qml
 RoseWell 1.0 RoseWell.qml
 RoseFace 1.0 RoseFace.qml
 RoseRing 1.0 RoseRing.qml
+RoseAct 1.0 RoseAct.qml
 RoseNow 1.0 RoseNow.qml
 RoseEmpty 1.0 RoseEmpty.qml
 IconChip 1.0 IconChip.qml

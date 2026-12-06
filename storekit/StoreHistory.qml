@@ -141,7 +141,7 @@ ColumnLayout {
                 visible: !row.modelData.cap
                 anchors.fill: parent
                 RoseFace {
-                    asRow: true; on: row.cur; hot: rh.hovered
+                    asRow: true; on: row.cur; pressed: rfTap1.pressed; hot: rh.hovered
                     anchors.fill: parent; radius: Theme.r1
                     color: row.cur ? Theme.soften(Theme.accFill, 0.14) : (rh.hovered ? Theme.soften(Theme.void_, 0.40) : "transparent")
                 }
@@ -171,7 +171,7 @@ ColumnLayout {
                                 tone: row.modelData.cap ? Theme.accInk : (row.modelData.e.source === "flatpak" ? Qt.color(Theme.litIce[5]) : Theme.accInk) }
                 }
                 HoverHandler { id: rh }
-                TapHandler { onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; } }
+                TapHandler { id: rfTap1; onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { lv.currentIndex = row.index; hp.rowMenu(row.modelData.e); } }
             }
         }

@@ -69,8 +69,8 @@ ColumnLayout {
                         implicitWidth: catChip.implicitWidth + Theme.s6 + 14
                         implicitHeight: 26
                         HoverHandler { id: ccHov; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.devCat = "" }
-                        RoseFace { plain: true; roseRadius: height / 2; small: true; hot: ccHov.hovered; anchors.fill: parent; radius: 13; color: ccHov.hovered ? FaceKit.instWashHot : FaceKit.instWash; border.width: 1; border.color: FaceKit.instLine }
+                        TapHandler { id: rfTap1; onTapped: win.devCat = "" }
+                        RoseFace { plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: ccHov.hovered; anchors.fill: parent; radius: 13; color: ccHov.hovered ? FaceKit.instWashHot : FaceKit.instWash; border.width: 1; border.color: FaceKit.instLine }
                         Row {
                             anchors.centerIn: parent
                             spacing: Theme.s2

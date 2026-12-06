@@ -98,6 +98,7 @@ GridView {
         Accessible.focusable: true
         RoseFace {
             asRow: true; on: cell.chosen || cellDrop.containsDrag; roseRadius: Theme.rPlate; rowLit: pn.isActive ? 0.5 : 0.25
+            edgeInk: pn.isActive && cell.index === pn.cursorIdx && body.activeFocus && !cell.chosen ? Theme.ringInk : "transparent"
             anchors.fill: parent
             anchors.margins: 4
             radius: Theme.r2
@@ -106,7 +107,7 @@ GridView {
             border.color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.seamInk, 0.8)
                           : Theme.soften(Theme.ringInk, Theme.aFocus)
         }
-        HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.margins: 4; radius: Theme.r2; hovered: cellHov.hovered && !cell.chosen }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.margins: 4; radius: Theme.rose ? Theme.rPlate : Theme.r2; hovered: cellHov.hovered && !cell.chosen }
         Item {
             id: tileBox
             width: cell.tile

@@ -10,6 +10,7 @@ Item {
     property string text: ""
     property string kbd: ""
     property string side: "above"
+    property bool alignEnd: false          // the tip is right-aligned with its control: the pointer goes with it
     implicitWidth: Theme.up4(row.implicitWidth + 2 * Theme.s5)
     implicitHeight: Theme.instTipH
 
@@ -26,7 +27,7 @@ Item {
         id: ptr
         readonly property bool horiz: tp.side === "right"
         width: horiz ? 4 : 8; height: horiz ? 8 : 4
-        x: horiz ? -4 : 12
+        x: horiz ? -4 : tp.alignEnd && Theme.rose ? tp.width - 20 : 12
         y: horiz ? 10 : tp.side === "below" ? -4 : tp.height
         property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {

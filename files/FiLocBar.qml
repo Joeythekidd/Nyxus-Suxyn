@@ -16,7 +16,7 @@ Item {
     Layout.fillWidth: true
     Layout.preferredHeight: 36
     RoseFace {
-        asField: true; edgeInk: pn.pathEdit ? Theme.ringInk : "transparent"
+        asField: true; edgeInk: pn.pathEdit ? Theme.ringInk : pn.isActive && win.split ? Theme.soften(Theme.copper, 0.75) : "transparent"
         anchors.left: parent.left
         anchors.right: filterField.left
         anchors.rightMargin: Theme.s3
