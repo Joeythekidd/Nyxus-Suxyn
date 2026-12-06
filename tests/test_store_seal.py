@@ -556,7 +556,8 @@ class Aliases(SealBase):
         self.mark(self.home / "w")                          # beneath the kit's fake HOME: still a fine work folder
         m, w = self.bind(self.t, "alias-k")
         sio_sub, hypr, lbin, tools, home_w = self.problems(
-            [m], [w + "/sio/sub", w + "/home/.config/hypr", w + "/home/.local/bin", w + "/tools", w + "/home/w"])
+            [m], [os.path.join(w, *rel) for rel in (("sio", "sub"), ("home", ".config", "hypr"), ("home", ".local", "bin"),
+                                                     ("tools",), ("home", "w"))])
         self.assertIn("lies in store-io's own folder", sio_sub)
         self.assertIn("which programs outside the seal run or reload", hypr)
         self.assertIn("under another name", hypr)
