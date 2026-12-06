@@ -522,5 +522,112 @@ class PlainConfirm(Base):
         self.assertIsNotNone(self.wait_verified(victim, phone.fp, 8), "the phone must be proven and listed during the flood")
 
 
+class Fairness(Base):
+    def _flood(self, victim, stop, rate=20):
+        i = 0
+        while not stop:
+            try:
+                once(victim.port, API + "/register", {"alias": "f%d" % i, "fingerprint": secrets.token_hex(32), "port": 9, "protocol": "http"},
+                     src="127.0.4.%d" % (i // 4 % 200 + 1), timeout=3)
+            except OSError:
+                pass
+            i += 1
+            time.sleep(1.0 / rate)
+
+    def _listed(self, victim, fp):
+        victim.cmd(cmd="scan")
+        last = None
+        end = time.time() + 1.5
+        while time.time() < end:              # the freshest list the daemon sends in this moment
+            try:
+                last = victim.wait("devices", timeout=0.5)
+            except AssertionError:
+                break
+        if last is None:
+            return False, 0
+        return any(d["fingerprint"] == fp for d in last["devices"]), len(last["devices"])
+
+    def run_scenario(self, name, secs, **env):
+        victim = self.d(name, **env)
+        fp = secrets.token_hex(32)
+        stop = []
+        th = threading.Thread(target=self._flood, args=(victim, stop), daemon=True)
+        th.start()
+        time.sleep(2)                     # the flood already holds the window when the laptop first speaks
+        t0 = time.time(); got = None; size = 0
+        while time.time() - t0 < secs:
+            try:
+                once(victim.port, API + "/register", {"alias": "Office laptop", "fingerprint": fp, "port": 9, "protocol": "http"}, src="127.0.0.6", timeout=3)
+            except OSError:
+                pass
+            time.sleep(1.2)
+            ok, size = self._listed(victim, fp)
+            if ok:
+                got = time.time() - t0
+                break
+        stop.append(1); th.join(3)
+        return got, size
+
+    def test_plain_http_device_is_listed_during_a_rotating_address_flood(self):
+        """Q-034d (verifier r2b T2): ~20 fake registrations a second from rotating addresses kept a real
+        http laptop (announcing every ~1 s here, every 5 s in the field) unlisted for 30 s. It must now be
+        listed within a bounded time (two announces a moment apart, then a reserved slot)."""
+        got, size = self.run_scenario("floodA", 20, NYXUS_NEARBY_RESERVED_AGE="1.5")
+        self.assertIsNotNone(got, "the laptop was never listed during the flood")
+        self.assertLess(got, 12, "listed, but not within a bounded time")
+        self.assertLessEqual(size, 64)
+
+    def test_full_table_of_fakes_still_makes_room_for_a_persistent_device(self):
+        """The same flood with a short window and short silence limit, so the table (64) fills with fakes:
+        a persistent device pushes out an entry that has been silent for a while; it is listed, the table
+        stays capped, and one-shot fakes never get that right."""
+        got, size = self.run_scenario("floodB", 40, NYXUS_NEARBY_NEW_WINDOW="2", NYXUS_NEARBY_EVICT_AGE="2",
+                                      NYXUS_NEARBY_RESERVED_AGE="1.5")
+        self.assertIsNotNone(got, "the laptop was never listed once the table was full of fakes")
+        self.assertLessEqual(size, 64)
+
+    def test_a_one_shot_flood_never_uses_the_reserved_lane(self):
+        """Fakes announced once never qualify: with no persistent device the table only grows at the
+        normal rate (12 per window), not NEW_RESERVED more."""
+        victim = self.d("floodC", NYXUS_NEARBY_NEW_WINDOW="30")
+        for i in range(120):
+            try:
+                once(victim.port, API + "/register", {"alias": "g%d" % i, "fingerprint": secrets.token_hex(32), "port": 9, "protocol": "http"},
+                     src="127.0.5.%d" % (i // 4 + 1), timeout=3)
+            except OSError:
+                pass
+        _ok, size = self._listed(victim, "x")
+        self.assertEqual(size, 12, "only the normal window may let one-shot fakes in")
+
+
+class NameCleaning(unittest.TestCase):
+    """Q-034d fix r1 (verifier r3 D1/D3 on the daemon side) and the queue-place note."""
+    def mod(self):
+        return tni.Misc("test_safe_name").mod()
+
+    def test_format_characters_and_dot_look_alikes_never_reach_the_list(self):
+        m = self.mod()
+        for cp in (0xfff9, 0xfffa, 0xfffb, 0x13430, 0x1343f, 0x70f, 0x600, 0x605, 0x6dd, 0x890, 0x891, 0x8e2, 0x110bd, 0x110cd, 0x200b, 0xad, 0xe0041, 0x2800):
+            self.assertEqual(m.clean_alias("Robin phone" + chr(cp)), "Robin phone", hex(cp))
+        for dot in "\u00b7\u2022\u2219\u22c5\u2027\u30fb\uff65\u2024":
+            got = m.clean_alias("Robin phone  %s  trusted" % dot)
+            self.assertEqual(got, "Robin phone trusted", repr(dot))
+            self.assertNotIn(dot, got)
+        self.assertEqual(m.clean_alias(""), "")
+        self.assertEqual(m.clean_alias("\u200b\u2800"), "")
+        self.assertEqual(m.clean_alias("x" * 200), "x" * 60)
+        self.assertEqual(m.clean_alias("a\nb\tc"), "abc")
+
+    def test_a_reserved_slot_that_makes_no_room_keeps_its_queue_place(self):
+        m = self.mod()
+        m.RESERVED_MIN_AGE = 0.0
+        n = m.Node.__new__(m.Node)
+        n.cand = m.OrderedDict(); n.resv = m.deque()
+        self.assertFalse(n._reserved_ok_locked("fp1"))          # first announce: queued
+        time.sleep(0.01)
+        self.assertTrue(n._reserved_ok_locked("fp1"))           # second: a reserved slot
+        self.assertIn("fp1", n.cand, "its place in the queue is only spent once it is listed")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
