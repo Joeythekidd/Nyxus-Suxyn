@@ -77,14 +77,14 @@ Item {
         Qt.callLater(function () { if (field._away && !input.activeFocus) { field._away = false; input.cursorPosition = 0; } })
 
     // focus ring: a 2-hair gap and a 2-hair ring OUTSIDE the cut (mockup .field:focus)
-    SmoothRect {
+    FlatInset {
         anchors.fill: parent
         radius: Theme.r1
-        color: Theme.soften(Theme.void_, Theme.aBorder)
-        border.width: input.activeFocus || field.invalid ? 2 : 1
-        border.color: field.invalid ? Theme.danger
-                    : input.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                    : Theme.soften(Theme.lookSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
+        // flat material (decision #96): a field is a flat inset; focus / invalid keep their edge colours
+        hot: hh.hovered
+        edge: field.invalid ? Theme.danger
+            : input.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : "transparent"
+        edgeWidth: input.activeFocus || field.invalid ? 2 : 1
     }
     // the built-in right-click menu, unless the caller brought one
     property bool _ownMenu: false

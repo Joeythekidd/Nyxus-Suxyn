@@ -12,7 +12,6 @@
 // No per-frame work: static nodes only (one shadow shader, one Shape plate, one rule).
 // `hot` lights the plate's edge in `tone`; `pressed` dims the plate a step. Both are bindings, no animation clock.
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import "SetIcons.js" as SetIcons
 
@@ -47,34 +46,13 @@ Item {
     width: size; height: size
     implicitWidth: width; implicitHeight: height
 
-    // contact shadow: a soft pool under the plate, in the deepest ground
-    RectangularShadow {
-        anchors.centerIn: parent; anchors.verticalCenterOffset: Theme.s1
-        width: chip.plateW; height: chip.plateH
-        radius: Theme.rPlate
-        blur: Theme.s2
-        color: Theme.void_
-    }
-    Item {
-        visible: chip.plateOn
+    // the plate is THE flat material (FlatInset): shadow + gradient plate + edge + top rule. `plateOn: false`
+    // (art that carries its own plate) keeps the shadow only, as before.
+    FlatInset {
         anchors.centerIn: parent; width: chip.plateW; height: chip.plateH
-        opacity: chip.pressed ? Theme.aLogo : 1
-        CutRectFine {
-            anchors.fill: parent; radius: Theme.rPlate
-            gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
-            borderWidth: 1; borderColor: chip.hot ? Theme.soften(chip.tone, Theme.aBorder) : Theme.plateEdge
-        }
-        // the fine top highlight: a 1 px rule a hair inside the top edge, fading out at both ends
-        Rectangle {
-            id: rule
-            x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(chip.tone, 0) }
-                GradientStop { position: 0.5; color: Theme.soften(chip.tone, Theme.aFocus) }
-                GradientStop { position: 1.0; color: Theme.soften(chip.tone, 0) }
-            }
-        }
+        radius: Theme.rPlate
+        plate: chip.plateOn
+        hot: chip.hot; pressed: chip.pressed; litColor: chip.tone
     }
     Image {
         visible: chip.glyph !== "" && chip.source === ""

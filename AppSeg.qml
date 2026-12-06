@@ -65,7 +65,7 @@ FocusScope {
 
         Repeater {
             model: seg.options
-            delegate: SmoothRect {
+            delegate: FlatInset {
                 id: chip
                 required property var modelData
                 readonly property bool on: chip.modelData.value === seg.value
@@ -74,11 +74,10 @@ FocusScope {
                                       + (seg.tight ? 8 : seg.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
                 height: row.height
                 radius: Theme.r1
-                color: chip.on ? Theme.soften(Theme.accent, 0.30)
-                               : Theme.soften(Theme.textDim, chip.lit ? Theme.aRim : 0.08)
-                border.width: 1
-                border.color: chip.on ? Theme.soften(Theme.copper, 0.8)     // copper weave: the chosen segment's edge
-                                      : Theme.soften(Theme.lookSeam, chip.lit ? Theme.aFocus : 0.6)
+                // flat material (decision #96): the chosen segment = accent tint + copper edge
+                hot: chip.lit
+                tint: chip.on ? Theme.soften(Theme.accent, 0.30) : "transparent"
+                edge: chip.on ? Theme.soften(Theme.copper, 0.8) : "transparent"
                 Text {
                     id: chipText
                     anchors.centerIn: parent

@@ -637,8 +637,8 @@ Item {
                     // treatment, fading in over Theme.durQuick. Start opens with the caret in the field
                     // (Launcher.searchFocusSoon), so the opened card shows the ring.
                     readonly property color wellEdge: Theme.soften(Theme.lookSeam, Theme.aBorder)
-                    // [startglass-1206] nested glass = the recipe (WidgetColumn nests StartSlab r2 seam, no floor)
-                    StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; seam: true }
+                    // [flat1-1206] decision #96: a field is FLAT (the icon-chip plate), not nested glass
+                    FlatInset { anchors.fill: parent; radius: Theme.r2 }
                     FocusRing { anchors.fill: parent; radius: Theme.r2; active: dSearch.activeFocus }
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter

@@ -2,16 +2,15 @@
 // search field, "Setting" / "Page" on a search result.
 import QtQuick
 
-Rectangle {
+FlatInset {
     id: pill
     property string text: ""
     property bool mono: true
     implicitWidth: label.implicitWidth + 12
     implicitHeight: 18
     radius: 4
-    color: Theme.soften(Theme.text, 0.05)
-    border.width: 1
-    border.color: Theme.soften(Theme.lookSeam, 0.4)
+    shadow: false     // flat material (decision #96): a keycap / tag pill sits inside a row
+    rule: false
     Text {
         renderType: Theme.textCrisp
         id: label

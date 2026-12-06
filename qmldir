@@ -555,6 +555,7 @@ NoteRender      1.0 NoteRender.qml
 NotesTasks      1.0 NotesTasks.qml
 singleton BarGeo 1.0 BarGeo.qml
 BarInlay 1.0 BarInlay.qml
+FlatInset 1.0 FlatInset.qml
 IconChip 1.0 IconChip.qml
 InlayTile 1.0 InlayTile.qml
 TileFall 1.0 TileFall.qml

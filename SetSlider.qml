@@ -145,12 +145,11 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height
 
-        SmoothRect {
+        FlatInset {
             id: rail
             anchors.verticalCenter: parent.verticalCenter
             x: 8; width: parent.width - 16; height: 8; radius: 4
-            color: Theme.soften(Theme.void_, 0.9)
-            border.width: 1; border.color: Theme.soften(Theme.text, Theme.aFaint)
+            shadow: false     // flat material (decision #96): the rail is a flat inset; 8 px high, so no shadow
             Rectangle {
                 x: 1; y: 1; antialiasing: true
                 width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)); height: parent.height - 2
