@@ -123,7 +123,7 @@ Item {
                             }
                         }
                     }
-                    Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aRule) }
+                    Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.seamInk, Theme.aRule) }
                 }
                 // kind badge for smart / mix
                 Rectangle {
@@ -131,12 +131,12 @@ Item {
                     x: Theme.s3; y: Theme.s3
                     width: badgeRow.implicitWidth + 2 * Theme.s3; height: 22; radius: 11
                     color: Theme.soften(Theme.void_, 0.72)
-                    border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                    border.width: 1; border.color: Theme.soften(Theme.seamInk, Theme.aRule)
                     Row {
                         id: badgeRow
                         anchors.centerIn: parent
                         spacing: Theme.s2
-                        SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: cell.k === "smart" ? "filter" : "layers"; size: 12; color: Theme.tealGlow }
+                        SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: cell.k === "smart" ? "filter" : "layers"; size: 12; color: Theme.tealInk }
                         Text { text: cell.k === "smart" ? qsTr("Smart") : qsTr("Mix"); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     }
                 }
@@ -147,7 +147,7 @@ Item {
                     width: 40; height: 40; radius: 20
                     anchors.right: parent.right; anchors.bottom: parent.bottom
                     anchors.margins: cell.round ? grid.tile * 0.12 : Theme.s4
-                    color: playHov.hovered ? Theme.tealGlow : Theme.soften(Theme.tokenAccentPrimary, 0.92)
+                    color: playHov.hovered ? Theme.tealInk : Theme.soften(Theme.icePrime, 0.92)
                     border.width: 1; border.color: Theme.soften(Theme.text, 0.35)
                     MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "play"; size: 16; color: Theme.void_ }
                     HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
@@ -158,7 +158,7 @@ Item {
                     radius: cell.round ? width / 2 : Theme.r2
                     color: "transparent"
                     border.width: dropArea.containsDrag ? 2 : (grid.cursor === cell.index && gv.activeFocus ? 2 : 0)
-                    border.color: dropArea.containsDrag ? Theme.copperGlow : Theme.tokenAccentInteractive
+                    border.color: dropArea.containsDrag ? Theme.weaveGlow : Theme.iceInk
                 }
             }
             Text {
@@ -236,7 +236,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.s8, 420)
         spacing: Theme.s3
-        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
+        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.icePrime, 0.7) }
         Text {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: grid.emptyTitle

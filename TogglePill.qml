@@ -54,11 +54,11 @@ Item {
     Layout.preferredHeight: 56
     opacity: pill.enabled ? 1.0 : 0.4
 
-    readonly property color markOn: Theme.stateLayer[5]
-    readonly property color markFocus: Theme.stateLayer[0]
+    readonly property color markOn: Theme.litState[5]
+    readonly property color markFocus: Theme.litState[0]
     // TRK-3045 — 4 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
-    readonly property color swirlPeak: Theme.mix(Theme.tokenAccentPeak, Theme.tealGlow, 0.30)
+    readonly property color swirlPeak: Theme.mix(Theme.icePeak, Theme.tealInk, 0.30)
 
     Pool {
         anchors.bottom: parent.bottom

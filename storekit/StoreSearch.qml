@@ -108,11 +108,11 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 40
         visible: sp.fresh && sp.r.flathubCatalog === false
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Qt.color(Theme.iceLayer[5]), 0.08); border.width: Theme.hair; border.color: Theme.soften(Qt.color(Theme.iceLayer[5]), 0.45) }
+        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Qt.color(Theme.litIce[5]), 0.08); border.width: Theme.hair; border.color: Theme.soften(Qt.color(Theme.litIce[5]), 0.45) }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s4
             spacing: Theme.s4
-            SetGlyph { name: "layers"; size: 14; color: Qt.color(Theme.iceLayer[5]) }
+            SetGlyph { name: "layers"; size: 14; color: Qt.color(Theme.litIce[5]) }
             Text { renderType: Theme.textCrisp; Layout.fillWidth: true
                    text: qsTr("Flathub results show package names only until Flathub's app catalog is downloaded.")
                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
@@ -175,12 +175,12 @@ ColumnLayout {
                 anchors.fill: parent
                 SmoothRect {
                     anchors.fill: parent; radius: Theme.r2
-                    color: row.cur ? Theme.soften(Theme.accent, 0.16) : Theme.soften(Theme.void_, rh.hovered ? 0.46 : 0.26)
+                    color: row.cur ? Theme.soften(Theme.accFill, 0.16) : Theme.soften(Theme.void_, rh.hovered ? 0.46 : 0.26)
                     border.width: Theme.hair
-                    border.color: row.cur ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.text, Theme.aWash)
+                    border.color: row.cur ? Theme.soften(Theme.seamInk, 0.8) : Theme.soften(Theme.washInk, Theme.aWash)
                 }
-                Rectangle { visible: row.cur; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accent }
-                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
+                Rectangle { visible: row.cur; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accInk }
+                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s5
@@ -232,7 +232,7 @@ ColumnLayout {
                         text: row.isCap ? "" : qsTr("%1 votes").arg(row.a.votes)
                         color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                     }
-                    StoreChip { text: row.isCap || !row.st ? "" : row.st.srcLabel(row.a); tone: row.isCap || !row.st ? Theme.accent : row.st.srcColor(row.a) }
+                    StoreChip { text: row.isCap || !row.st ? "" : row.st.srcLabel(row.a); tone: row.isCap || !row.st ? Theme.accInk : row.st.srcColor(row.a) }
                     StoreAction {
                         store: row.st
                         app: row.isCap ? null : row.a

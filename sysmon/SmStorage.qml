@@ -102,7 +102,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 6
                             radius: 3
-                            color: Theme.soften(Theme.text, 0.08)
+                            color: Theme.soften(Theme.washInk, 0.08)
                             Rectangle {
                                 width: parent.width * Math.min(1, Number(fr.modelData.pct) / 100)
                                 height: parent.height; radius: 3

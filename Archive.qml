@@ -97,7 +97,7 @@ AppWindow {
                                                      : String(win.arch.readOnlyWhy || "")
     readonly property bool hasPacked: win.hasArch && ["tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst"].indexOf(win.arch.kind) < 0
     readonly property real peekMax: 24 * 1024 * 1024
-    readonly property color warm: Theme.copper !== undefined ? Theme.copper : Theme.gold
+    readonly property color warm: Theme.weave !== undefined ? Theme.weave : Theme.gold
     readonly property bool wide: win.width >= 760
     readonly property bool roomy: win.width >= 900 || (!win.previewOn && win.width >= 760)
 
@@ -1248,7 +1248,7 @@ AppWindow {
                         visible: node.here
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         width: 2; height: parent.height - 10; radius: 1
-                        color: Theme.accent
+                        color: Theme.accInk
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -1426,7 +1426,7 @@ AppWindow {
                         radius: Theme.r2
                         color: Theme.soften(Theme.void_, 0.34)
                         border.width: Theme.hair
-                        border.color: Theme.soften(Theme.text, Theme.aWash)
+                        border.color: Theme.soften(Theme.washInk, Theme.aWash)
                     }
 
                     // column heads: tap to sort, tap again to reverse
@@ -1508,8 +1508,8 @@ AppWindow {
                             x: Math.min(listBg.ax, listBg.bx); y: Math.min(listBg.ay, listBg.by)
                             width: Math.abs(listBg.bx - listBg.ax); height: Math.abs(listBg.by - listBg.ay)
                             radius: Theme.r1
-                            color: Theme.soften(Theme.accent, 0.14)
-                            border.width: 1; border.color: Theme.soften(Theme.accent, 0.7)
+                            color: Theme.soften(Theme.accFill, 0.14)
+                            border.width: 1; border.color: Theme.soften(Theme.accFill, 0.7)
                         }
                         Column {
                             width: fl.width
@@ -1532,7 +1532,7 @@ AppWindow {
                                         visible: row.chosen || row.isCur
                                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                                         width: 2; height: parent.height - 8; radius: 1
-                                        color: row.chosen ? Theme.accent : Theme.soften(Theme.accent, 0.45)
+                                        color: row.chosen ? Theme.accInk : Theme.soften(Theme.accFill, 0.45)
                                     }
                                     Rectangle {
                                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
@@ -1594,7 +1594,7 @@ AppWindow {
                                             NyxIcon {
                                                 name: win.iconFor(row.modelData)
                                                 size: 16
-                                                color: row.modelData.d ? (row.chosen ? FaceKit.instLit : Theme.soften(Theme.accent, 0.85)) : (row.chosen ? FaceKit.instLit : FaceKit.instMuted)
+                                                color: row.modelData.d ? (row.chosen ? FaceKit.instLit : Theme.soften(Theme.accFill, 0.85)) : (row.chosen ? FaceKit.instLit : FaceKit.instMuted)
                                             }
                                             Text {
                                                 id: nameText
@@ -1708,7 +1708,7 @@ AppWindow {
                                 radius: Theme.r3
                                 color: Theme.soften(Theme.void_, 0.30)
                                 border.width: 1
-                                border.color: win.dropOver ? Theme.accent : Theme.soften(Theme.accent, 0.28)
+                                border.color: win.dropOver ? Theme.accInk : Theme.soften(Theme.accFill, 0.28)
                             }
                             ColumnLayout {
                                 anchors.centerIn: parent
@@ -1832,9 +1832,9 @@ AppWindow {
                         anchors.fill: parent
                         visible: win.dropOver && win.hasArch
                         radius: Theme.r2
-                        color: Theme.soften(Theme.accent, 0.08)
+                        color: Theme.soften(Theme.accFill, 0.08)
                         border.width: 1
-                        border.color: Theme.soften(Theme.accent, 0.8)
+                        border.color: Theme.soften(Theme.accFill, 0.8)
                         Rectangle {
                             anchors.centerIn: parent
                             width: dropRow.implicitWidth + 2 * Theme.s6
@@ -1842,7 +1842,7 @@ AppWindow {
                             radius: height / 2
                             color: Theme.soften(Theme.void_, 0.92)
                             border.width: 1
-                            border.color: Theme.soften(Theme.accent, 0.8)
+                            border.color: Theme.soften(Theme.accFill, 0.8)
                         }
                         Row {
                             id: dropRow
@@ -1908,7 +1908,7 @@ AppWindow {
                     Item {
                         Layout.fillWidth: true
                         implicitHeight: 4
-                        Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.text, 0.08) }
+                        Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.washInk, 0.08) }
                         Rectangle {
                             id: bar
                             height: parent.height; radius: 2
@@ -2041,7 +2041,7 @@ AppWindow {
             radius: height / 2
             color: Theme.soften(Theme.void_, 0.92)
             border.width: 1
-            border.color: Theme.soften(Theme.accent, 0.6)
+            border.color: Theme.soften(Theme.accFill, 0.6)
             Row {
                 id: loadRow
                 anchors.centerIn: parent

@@ -38,7 +38,7 @@ Item {
     // track title: it keeps every track of one album on one colour.
     property string seed: ""
     property int radius: Theme.r2
-    property color hairline: Theme.soften(Theme.lookSeam, 0.45)
+    property color hairline: Theme.soften(Theme.seamInk, 0.45)
     // Off for the small shelf tiles, on for the hero. A blur pass per
     // tile across a Flow of eight is not worth what it buys at 168 px.
     property bool glow: false

@@ -68,9 +68,9 @@ AppWindow {
     minimumSize: Qt.size(720, 560)
 
     readonly property color iceInteractive: Theme.lookHot
-    readonly property color icePrimary: Theme.lookPale
-    readonly property color iceHairline: Theme.lookSeam
-    readonly property color iceFocus: Theme.tokenAccentInteractive
+    readonly property color icePrimary: Theme.paleInk
+    readonly property color iceHairline: Theme.seamInk
+    readonly property color iceFocus: Theme.ringInk
     readonly property color heat: Theme.copper
     readonly property color heatGlow: Theme.copperGlow
 
@@ -1066,7 +1066,7 @@ AppWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.s3
-                            Text { renderType: Theme.textCrisp; text: qsTr("WHAT CHANGED"); color: Theme.copperGlow; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: 1.2 }
+                            Text { renderType: Theme.textCrisp; text: qsTr("WHAT CHANGED"); color: Theme.weaveGlow; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: 1.2 }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
                                 textFormat: Text.PlainText
                                 text: UpdateReport.has ? UpdateReport.title(UpdateReport.report) + " · " + win.when(UpdateReport.report.when) : ""

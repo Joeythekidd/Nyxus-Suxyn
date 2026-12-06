@@ -609,7 +609,7 @@ Scope {
                             id: ring
                             anchors.fill: parent
                             property real frac: se.countdownSecs > 0 && se.inhib.length === 0 ? se.countLeft / se.countdownSecs : 1
-                            property color trackC: Theme.soften(Theme.lookSeam, 0.55)
+                            property color trackC: Theme.soften(Theme.seamInk, 0.55)
                             property color fillC: se.inhib.length > 0 ? Theme.warn : Theme.copper
                             onFracChanged: requestPaint()
                             onFillCChanged: requestPaint()
@@ -695,9 +695,9 @@ Scope {
                                 SmoothRect {
                                     anchors.fill: parent
                                     radius: height / 2
-                                    color: Theme.soften(Theme.stateLayer[0], 0.06)
+                                    color: Theme.soften(Theme.litState[0], 0.06)
                                     border.width: 1
-                                    border.color: chip.modelData.hold ? Theme.soften(Theme.warn, 0.55) : Theme.soften(Theme.lookSeam, 0.45)
+                                    border.color: chip.modelData.hold ? Theme.soften(Theme.warn, 0.55) : Theme.soften(Theme.seamInk, 0.45)
                                 }
                                 Row {
                                     id: chipRow
@@ -955,7 +955,7 @@ Scope {
                     Layout.preferredHeight: 2
                     visible: se.phase === "closing" || se.phase === "quitting"
                     radius: 1
-                    color: Theme.soften(Theme.lookSeam, 0.35)
+                    color: Theme.soften(Theme.seamInk, 0.35)
                     Rectangle {
                         width: parent.width * (se.phase === "quitting" ? 1 : se.waitFrac)
                         height: parent.height
@@ -986,7 +986,7 @@ Scope {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: rowHov.hovered || row.activeFocus ? Theme.soften(Theme.stateLayer[0], 0.10) : "transparent"
+                                color: rowHov.hovered || row.activeFocus ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
                                 border.width: row.activeFocus ? Theme.focusW : 1
                                 border.color: row.activeFocus ? Theme.copper : Theme.soften(Theme.lookSeam, rowHov.hovered ? 0.6 : 0.25)
                             }

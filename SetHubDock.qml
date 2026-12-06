@@ -376,7 +376,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 17
-                            color: Theme.soften(Theme.paintLayers.glacier[0], 0.24)
+                            color: Theme.soften(Theme.litLook[0], 0.24)
 
                             Text {
                                 renderType: Theme.textCrisp
@@ -409,7 +409,7 @@ Item {
                             radius: 17
                             color: "transparent"
                             border.width: 1
-                            border.color: Theme.lookSeam
+                            border.color: Theme.seamInk
                         }
                     }
 
@@ -629,14 +629,14 @@ Item {
                             Layout.fillHeight: true
                             radius: Theme.r1
                             color: appCell.modelData.running
-                                   ? Theme.soften(Theme.paintLayers.glacier[0], 0.20)
+                                   ? Theme.soften(Theme.litLook[0], 0.20)
                                    : (appHov.hovered
-                                      ? Theme.soften(Theme.paintLayers.glacier[0], 0.12)
+                                      ? Theme.soften(Theme.litLook[0], 0.12)
                                       : "transparent")
                             border.width: 1
                             border.color: appCell.modelData.focused
-                                          ? Theme.paintLayers.glacier[5]
-                                          : Theme.soften(Theme.lookSeam,
+                                          ? Theme.litLook[5]
+                                          : Theme.soften(Theme.seamInk,
                                                          appHov.hovered ? 0.9 : 0.4)
 
                             // [iconchip-1206] the dock cell's app icon is the flat IconChip (decision #95)
@@ -658,7 +658,7 @@ Item {
                                 height: 10
                                 radius: 2
                                 visible: appCell.modelData.running
-                                color: Theme.paintLayers.glacier[5]
+                                color: Theme.litLook[5]
                             }
 
                             HoverHandler {
@@ -698,7 +698,7 @@ Item {
                             text: dock.secureCount >= 3 ? "\uf023" : "\uf3ed"
                             font.family: Theme.fIcon
                             font.pixelSize: 22
-                            color: Theme.paintLayers.glacier[5]
+                            color: Theme.litLook[5]
                         }
 
                         ColumnLayout {
@@ -798,7 +798,7 @@ Item {
                                 text: "\uf0a0"
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tCaption
-                                color: Theme.paintLayers.glacier[5]
+                                color: Theme.litLook[5]
                             }
 
                             ColumnLayout {
@@ -1022,7 +1022,7 @@ Item {
             Layout.preferredHeight: 3
             radius: 2
             visible: fact.good
-            color: Theme.paintLayers.glacier[5]
+            color: Theme.litLook[5]
         }
         Item {
             Layout.preferredWidth: 3

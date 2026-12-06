@@ -201,7 +201,7 @@ PanelWindow {
                             anchors.fill: parent
                             radius: Theme.r2
                             borderWidth: 1
-                            borderColor: Theme.soften(Theme.lookSeam, slot.active ? Theme.aBorder : Theme.aHover)
+                            borderColor: Theme.soften(Theme.seamInk, slot.active ? Theme.aBorder : Theme.aHover)
                         }
                         // the window you are in: two short copper ends on the plate's foot
                         Repeater {
@@ -211,7 +211,7 @@ PanelWindow {
                                 width: 18; height: 1
                                 x: index === 0 ? Theme.r2 + 2 : plate.width - Theme.r2 - 2 - width
                                 y: plate.height - 1
-                                color: Theme.soften(Theme.copper, Theme.aFocus)
+                                color: Theme.soften(Theme.weave, Theme.aFocus)
                                 opacity: slot.active ? 1 : 0
                                 Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
                             }
@@ -317,7 +317,7 @@ PanelWindow {
                                 anchors.rightMargin: Theme.s3
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 6; height: 6; radius: 3
-                                color: Theme.copper
+                                color: Theme.weave
                             }
 
                             // ── minimise / maximise / close: the app windows' etched buttons, one size down ──

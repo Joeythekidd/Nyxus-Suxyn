@@ -264,8 +264,8 @@ AppWindow {
         return false;
     }
 
-    readonly property color ice: Theme.tokenAccentPrimary
-    readonly property color iceHair: Theme.tokenAccentHairline
+    readonly property color ice: Theme.icePrime
+    readonly property color iceHair: Theme.litLook[4]
     readonly property color magma: Theme.paintLayers.magma[5]
     // What the sidebar draws: Home + Shortcuts, the bookmarks, then category headers + topics — or search hits.
     readonly property var rows: {
@@ -552,7 +552,7 @@ AppWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s3
-                GlyphIcon { name: tile.icon; size: 16; color: tile.hot ? Theme.copper : win.ice }
+                GlyphIcon { name: tile.icon; size: 16; color: tile.hot ? Theme.weave : win.ice }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
@@ -763,7 +763,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: win.findText.length === 0 ? "" : (win.findHits.length ? qsTr("%1 of %2").arg(win.findAt + 1).arg(win.findHits.length) : qsTr("not on this page"))
-                    color: win.findText.length && !win.findHits.length ? Theme.copperGlow : FaceKit.instMuted
+                    color: win.findText.length && !win.findHits.length ? Theme.weaveGlow : FaceKit.instMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                 }
@@ -1006,7 +1006,7 @@ AppWindow {
                             persistentSelection: true
                             text: win.shownBody   // plaintext-ok: bundled help pages (nyxus_help_content.py), never outside text
                             color: FaceKit.text
-                            selectionColor: Theme.soften(Theme.accent, 0.40)
+                            selectionColor: Theme.soften(Theme.accFill, 0.40)
                             selectedTextColor: Theme.text
                             font.family: Theme.fUi
                             font.pixelSize: Math.round(Theme.instTBody * win.zoom)

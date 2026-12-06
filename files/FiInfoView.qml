@@ -35,7 +35,7 @@ Item {
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.40)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                    border.color: Theme.soften(Theme.seamInk, Theme.aRule)
                 }
                 Image {
                     id: ivImg
@@ -83,7 +83,7 @@ Item {
                         name: iv.d && iv.d.loading ? "clock"
                               : (iv.multi ? "layers" : (iv.d && iv.d.virtual ? "list" : win.glyphName({ "dir": iv.d ? iv.d.dir : false, "kind": iv.d ? iv.d.kind : "" })))
                         size: 48
-                        color: Theme.accent
+                        color: Theme.accInk
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -213,12 +213,12 @@ Item {
                 Item {
                     width: ivCol.width
                     height: 4
-                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
+                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.washDim, 0.18) }
                     Rectangle {
                         width: Math.max(2, Math.round(parent.width * Math.min(1, iv.d ? (iv.d.usedFrac || 0) : 0)))
                         height: parent.height
                         radius: 2
-                        color: (iv.d && iv.d.usedFrac > 0.9) ? Theme.danger : Theme.accent
+                        color: (iv.d && iv.d.usedFrac > 0.9) ? Theme.danger : Theme.accInk
                     }
                 }
                 Text {

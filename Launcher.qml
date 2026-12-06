@@ -78,9 +78,9 @@ PanelWindow {
 
     // 2026-08-19 · owner palette map: ice rest/hover/Settings;
     // magma = power. Violet is notifications (Toasts / flyout), not here.
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary:     Theme.stateLayer[5]
-    readonly property color iceHairline:    Theme.lookSeam
+    readonly property color iceInteractive: Theme.litState[0]
+    readonly property color icePrimary:     Theme.litState[5]
+    readonly property color iceHairline:    Theme.seamInk
     readonly property color magmaInteractive: Theme.paintLayers.magma[0]
 
     // ── the apps ─────────────────────────────────────────────────────────
@@ -477,28 +477,28 @@ PanelWindow {
         var s = String(exec || "");
         if (s.indexOf("notes") >= 0) return Theme.plumGlow;
         if (s.indexOf("calculator") >= 0) return Theme.plum;
-        if (s.indexOf("@media") >= 0 || s.indexOf("nyxus-media") >= 0) return Theme.tealGlow;
-        if (s.indexOf("nyxus-mix") >= 0 || s.indexOf("mixxx") >= 0) return Theme.tealGlow;
+        if (s.indexOf("@media") >= 0 || s.indexOf("nyxus-media") >= 0) return Theme.tealInk;
+        if (s.indexOf("nyxus-mix") >= 0 || s.indexOf("mixxx") >= 0) return Theme.tealInk;
         if (s.indexOf("hydrogen") >= 0 || s.indexOf("nyxus-bass") >= 0 || s.indexOf("ardour") >= 0)
             return Theme.plumGlow;
         if (s.indexOf("weather") >= 0) return Theme.azureGlow;
-        if (s.indexOf("store") >= 0) return Theme.tokenAccentPrimary;
+        if (s.indexOf("store") >= 0) return Theme.icePrime;
         if (s.indexOf("brain") >= 0) return Theme.plum;
         if (s.indexOf("files") >= 0) return Theme.goldGlow;
-        if (s.indexOf("calendar") >= 0) return Theme.tokenAccentPrimary;
+        if (s.indexOf("calendar") >= 0) return Theme.icePrime;
         if (s.indexOf("settings") >= 0) return Theme.azureGlow;
         if (s.indexOf("chromium") >= 0) return Theme.azure;
         if (s.indexOf("thunderbird") >= 0 || s.indexOf("nyxus-mail") >= 0 || s === "@mail") return Theme.plumGlow;
-        if (s.indexOf("ghostty") >= 0) return Theme.tokenAccentHairline;
+        if (s.indexOf("ghostty") >= 0) return Theme.litLook[4];
         if (s.indexOf("helm") >= 0) return Theme.plum;
         if (s.indexOf("nyxus-cards") >= 0) return Theme.goldGlow;
         if (s.indexOf("gen-studio") >= 0) return Theme.plumGlow;
         if (s.indexOf("hardware") >= 0 || s.indexOf("control") >= 0)
             return Theme.goldGlow;
-        if (s.indexOf("sysmon") >= 0) return Theme.tokenAccentPrimary;
-        if (s.indexOf("clock") >= 0) return Theme.tokenAccentPeak;
+        if (s.indexOf("sysmon") >= 0) return Theme.icePrime;
+        if (s.indexOf("clock") >= 0) return Theme.icePeak;
         if (s.indexOf("viewer") >= 0) return Theme.azureGlow;
-        if (s.indexOf("video") >= 0 || s.indexOf("mpv") >= 0) return Theme.tealGlow;
+        if (s.indexOf("video") >= 0 || s.indexOf("mpv") >= 0) return Theme.tealInk;
         return Theme.plumGlow;
     }
     function tilePip(exec) {

@@ -53,7 +53,7 @@ Item {
             anchors.fill: parent
             color: "transparent"
             border.width: Theme.hair
-            border.color: pinHov.hovered ? Theme.soften(Theme.copper, 0.9) : Theme.soften(Theme.accent, Theme.aFocus)   // copper weave: warm hover edge
+            border.color: pinHov.hovered ? Theme.soften(Theme.weave, 0.9) : Theme.soften(Theme.accFill, Theme.aFocus)   // copper weave: warm hover edge
         }
 
         // the hover bar
@@ -67,7 +67,7 @@ Item {
             radius: Theme.r1
             color: Theme.soften(Theme.void_, 0.82)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+            border.color: Theme.soften(Theme.seamInk, Theme.aFocus)
             Row {
                 id: bar
                 anchors.centerIn: parent

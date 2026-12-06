@@ -37,7 +37,7 @@ Flickable {
                     anchors.right: parent.right
                     width: Theme.hair
                     height: parent.height
-                    color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                    color: Theme.soften(Theme.seamInk, Theme.aRule)
                 }
                 Text {
                     visible: colItem.modelData.entries === null
@@ -69,17 +69,17 @@ Flickable {
                         SmoothRect {
                             anchors.fill: parent
                             radius: Theme.r1
-                            color: colRowDrop.containsDrag ? Theme.soften(Theme.accent, 0.30)
-                                   : (colRowItem.onPath ? Theme.soften(Theme.accent, 0.16) : "transparent")
+                            color: colRowDrop.containsDrag ? Theme.soften(Theme.accFill, 0.30)
+                                   : (colRowItem.onPath ? Theme.soften(Theme.accFill, 0.16) : "transparent")
                         }
-                        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: colRowHov.hovered && !colRowItem.onPath }
+                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: colRowHov.hovered && !colRowItem.onPath }
                         SetGlyph {
                             id: colGlyph
                             x: Theme.s3
                             anchors.verticalCenter: parent.verticalCenter
                             name: win.glyphName(colRowItem.modelData)
                             size: 14
-                            color: colRowItem.modelData.dir ? Theme.accent : Theme.textMuted
+                            color: colRowItem.modelData.dir ? Theme.accInk : Theme.textMuted
                         }
                         Text {
                             anchors.left: colGlyph.right

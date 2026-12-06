@@ -642,9 +642,9 @@ SetPage {
                         radius: Theme.r1
                         color: "transparent"
                         border.width: thumb.activeFocus ? 2 : Theme.hair
-                        border.color: thumb.activeFocus ? Theme.tokenAccentInteractive
-                                      : (thumbHov.hovered ? Theme.accent
-                                                          : Theme.soften(Theme.text, Theme.gVeil))
+                        border.color: thumb.activeFocus ? Theme.ringInk
+                                      : (thumbHov.hovered ? Theme.accInk
+                                                          : Theme.soften(Theme.washInk, Theme.gVeil))
                     }
                     Image {
                         anchors.fill: parent

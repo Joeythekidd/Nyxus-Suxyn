@@ -106,7 +106,7 @@ Item {
                 radius: height / 2
                 color: Theme.soften(Theme.void_, 0.9)
                 border.width: 1
-                border.color: Theme.soften(Theme.text, 0.07)
+                border.color: Theme.soften(Theme.washInk, 0.07)
             }
             Rectangle {
                 x: 1
@@ -118,8 +118,8 @@ Item {
                 antialiasing: true
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: card.silenced ? Theme.soften(card.markHot, Theme.aRule) : Theme.lookLayer[3] }
-                    GradientStop { position: 1; color: card.silenced ? card.markHot : Theme.copperGlow }   // copper weave: the lit end of the meter
+                    GradientStop { position: 0; color: card.silenced ? Theme.soften(card.markHot, Theme.aRule) : Theme.litLook[3] }
+                    GradientStop { position: 1; color: card.silenced ? card.markHot : Theme.weaveGlow }   // copper weave: the lit end of the meter
                 }
                 Behavior on width { NumberAnimation { duration: card.ms(Theme.durBase); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
             }

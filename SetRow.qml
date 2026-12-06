@@ -198,9 +198,9 @@ Item {
                 width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
                 readonly property bool hot: row.meterWarm && row.meter > 0.6
                 gradient: Gradient { orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.soften(Theme.accent, 0.95) }
-                    GradientStop { position: rowMeterFill.hot ? 0.6 / Math.max(0.6, row.meter) : 1; color: Theme.soften(Theme.accent, 0.95) }
-                    GradientStop { position: 1; color: rowMeterFill.hot ? Theme.copperGlow : Theme.soften(Theme.accent, 0.95) } } } }
+                    GradientStop { position: 0; color: Theme.soften(Theme.accFill, 0.95) }
+                    GradientStop { position: rowMeterFill.hot ? 0.6 / Math.max(0.6, row.meter) : 1; color: Theme.soften(Theme.accFill, 0.95) }
+                    GradientStop { position: 1; color: rowMeterFill.hot ? Theme.weaveGlow : Theme.soften(Theme.accFill, 0.95) } } } }
     }
     Row {
         id: tail

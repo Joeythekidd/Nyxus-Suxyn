@@ -98,8 +98,8 @@ Item {
     readonly property int closeSize: Theme.s8       // 24: the close mark's hit area
     readonly property real swipeAt: Math.round(card.width * 0.35)   // past this a release dismisses
     readonly property int edgeSign: card.atLeft ? -1 : 1            // +1: the stack hugs the right edge
-    readonly property color iceMark: Theme.stateLayer[0]
-    readonly property color iceSoft: Theme.stateLayer[5]
+    readonly property color iceMark: Theme.litState[0]
+    readonly property color iceSoft: Theme.litState[5]
     // The critical mark is `magmaEmber` (#ff7847), the colour the approved render draws and the 08-20
     // ruling named. The old card read `paintLayers.magma[5]`, which the 09-15 planet ladder moved to
     // #d84e22, so the live mark had drifted darker than the ruling; this puts it back.
@@ -246,7 +246,7 @@ Item {
             height: card.lit ? card.height - 2 * Theme.s5 : Math.max(Theme.s5, title.implicitHeight - Theme.s2)
             radius: width / 2
             antialiasing: true
-            color: card.lit ? card.markCritical : Theme.copper     // copper weave: the routine tick is the warm 'new' mark
+            color: card.lit ? card.markCritical : Theme.weave     // copper weave: the routine tick is the warm 'new' mark
         }
 
         // ── the dwell hairline: along the foot, draining from the right ───────────────────
@@ -259,7 +259,7 @@ Item {
             antialiasing: true
             visible: card.showDwell && !card.lit
             width: Math.max(0, (parent.width - Theme.s6 * 2) * card._dwell)
-            color: Theme.soften(Theme.copper, card._hold ? 0.85 : 0.45)     // copper weave: the dwell timer is warm
+            color: Theme.soften(Theme.weave, card._hold ? 0.85 : 0.45)     // copper weave: the dwell timer is warm
             Behavior on color { ColorAnimation { duration: card.ms(Theme.durQuick) } }
         }
 
@@ -323,7 +323,7 @@ Item {
                 id: moreLink
                 visible: bodyFull.lineCount > 3
                 text: card.expanded ? qsTr("Show less") : qsTr("Show more")
-                color: Theme.accent
+                color: Theme.accInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
@@ -344,20 +344,20 @@ Item {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width; height: 4; radius: 2
-                    color: Theme.soften(Theme.textDim, Theme.aWash)
+                    color: Theme.soften(Theme.washDim, Theme.aWash)
                     Rectangle {
                         id: progFill
                         height: parent.height; radius: 2
                         visible: card.progress >= 0
                         width: parent.width * Math.max(0.02, Math.min(1, card.progress))
-                        color: card.progress >= 1 ? Theme.ok : Theme.copper
+                        color: card.progress >= 1 ? Theme.ok : Theme.weave
                         Behavior on width { NumberAnimation { duration: card.ms(Theme.durQuick) } }
                     }
                     Rectangle {
                         id: progSweep
                         visible: card.progress < 0 && card.progress > -1.5
                         height: parent.height; radius: 2; width: parent.width * 0.3
-                        color: Theme.copper
+                        color: Theme.weave
                         SequentialAnimation on x {
                             running: progSweep.visible && !card.still
                             loops: Animation.Infinite
@@ -377,9 +377,9 @@ Item {
                     y: Theme.s2
                     width: replyLbl.implicitWidth + Theme.s5 * 2; height: Theme.instBtnHSm
                     radius: Theme.r1
-                    color: Theme.soften(Theme.textDim, Theme.aWash)
+                    color: Theme.soften(Theme.washDim, Theme.aWash)
                     border.width: 1
-                    border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                     Text { textFormat: Text.PlainText; id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                         onClicked: { card.replyOpen = true; Qt.callLater(function () { replyInput.forceActiveFocus(); }); } }
@@ -393,7 +393,7 @@ Item {
                         radius: Theme.r1
                         color: Theme.soften(Theme.void_, 0.6)
                         border.width: 1
-                        border.color: Theme.soften(replyInput.activeFocus ? Theme.accent : Theme.lookSeam, replyInput.activeFocus ? 0.85 : 0.5)
+                        border.color: Theme.soften(replyInput.activeFocus ? Theme.accInk : Theme.seamInk, replyInput.activeFocus ? 0.85 : 0.5)
                         TextInput {
                             id: replyInput
                             anchors.fill: parent
@@ -414,9 +414,9 @@ Item {
                         id: sendPill
                         width: sendLbl.implicitWidth + Theme.s5 * 2; height: Theme.instBtnHSm
                         radius: Theme.r1
-                        color: Theme.soften(Theme.accent, replyInput.text.trim().length ? 0.55 : 0.15)
+                        color: Theme.soften(Theme.accFill, replyInput.text.trim().length ? 0.55 : 0.15)
                         border.width: 1
-                        border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                        border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                         Text { textFormat: Text.PlainText; id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                             onClicked: if (replyInput.text.trim().length) card.replySent(replyInput.text.trim()) }
@@ -451,12 +451,13 @@ Item {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: Theme.soften(Theme.textDim, Theme.aWash)
+                                color: Theme.soften(Theme.washDim, Theme.aWash)
                                 border.width: 1
-                                border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                                border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                             }
                             // hover = soft wash + fine sheen over Theme.durHover; press dims (the shared HoverWash)
                             HoverWash {
+                                rose: Theme.rose
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 hovered: btnArea.containsMouse

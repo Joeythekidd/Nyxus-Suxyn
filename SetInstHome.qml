@@ -122,7 +122,7 @@ ColumnLayout {
                             radius: 8
                             color: FaceKit.a(FaceKit.l5, (lh.hovered || li.activeFocus) ? 0.09 : 0)
                             border.width: li.activeFocus ? 2 : 0
-                            border.color: Theme.tokenAccentInteractive
+                            border.color: Theme.iceInk
                         }
                         Rectangle {
                             id: dot

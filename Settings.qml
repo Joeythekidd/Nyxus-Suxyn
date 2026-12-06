@@ -202,12 +202,12 @@ FloatingWindow {
     // rungs the kit uses for interactive / on (index 0 and 5); mid (4) is
     // the 1 px seam, never a fill. tokenAccent* is now glacier too
     // (owner 2026-08-19 ~20:42). Hub LAYOUT is unchanged.
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary:     Theme.stateLayer[5]
-    readonly property color iceHairline:    Theme.lookSeam
-    readonly property color icePeak:        Theme.tokenAccentPeak
+    readonly property color iceInteractive: Theme.litState[0]
+    readonly property color icePrimary:     Theme.litState[5]
+    readonly property color iceHairline:    Theme.seamInk
+    readonly property color icePeak:        Theme.icePeak
     readonly property color magmaMark:      Theme.paintLayers.magma[5]
-    readonly property color glacierText:    Theme.paintLayers.glacier[5]
+    readonly property color glacierText:    Theme.litLook[5]
 
     // How many notifications are actually waiting. `Sys.notifications` is the
     // tracked model of the NotificationServer this shell IS; there is no
@@ -745,7 +745,7 @@ FloatingWindow {
                 Rectangle {
                     x: parent.width - 1; y: Theme.s6
                     width: 1; height: parent.height - 2 * Theme.s6
-                    color: Theme.soften(Theme.lookSeam, Theme.aHover)
+                    color: Theme.soften(Theme.seamInk, Theme.aHover)
                 }
 
                 Item {
@@ -812,8 +812,8 @@ FloatingWindow {
                         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
                         width: 2 * Math.ceil((kcText.implicitWidth + Theme.s4 * 2) / 2); height: 22
                         radius: Theme.r1
-                        color: Theme.soften(Theme.textDim, Theme.aWash)
-                        border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                        color: Theme.soften(Theme.washDim, Theme.aWash)
+                        border.width: 1; border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                         Text {
                             id: kcText
                             anchors.centerIn: parent
@@ -943,7 +943,7 @@ FloatingWindow {
                         anchors.left: parent.left; anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         height: 1
-                        color: Theme.soften(Theme.lookSeam, Theme.aHover)
+                        color: Theme.soften(Theme.seamInk, Theme.aHover)
                     }
 
                     Row {
@@ -986,7 +986,7 @@ FloatingWindow {
                         width: 32; height: 32; radius: Theme.r2
                         color: Theme.soften(Theme.textDim, closeHov.hovered ? Theme.aRim : Theme.aWash)
                         border.width: 1
-                        border.color: Theme.soften(closeHov.hovered ? Theme.danger : Theme.lookSeam, Theme.aBorder)
+                        border.color: Theme.soften(closeHov.hovered ? Theme.danger : Theme.seamInk, Theme.aBorder)
                         activeFocusOnTab: true
                         Keys.onReturnPressed: Bus.settingsOpen = false
                         Keys.onSpacePressed: Bus.settingsOpen = false
@@ -1179,9 +1179,9 @@ FloatingWindow {
                             anchors.fill: parent
                             radius: Theme.r1
                             visible: hit.on || hitHov.hovered
-                            color: Theme.soften(Theme.paintLayers.glacier[3], hit.on ? 0.35 : 0.2)
+                            color: Theme.soften(Theme.litLook[3], hit.on ? 0.35 : 0.2)
                             border.width: hit.on ? 1 : 0
-                            border.color: Theme.soften(Theme.tokenAccentInteractive, 0.5)
+                            border.color: Theme.soften(Theme.iceInk, 0.5)
                         }
                         RowLayout {
                             anchors.fill: parent

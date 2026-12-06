@@ -187,7 +187,7 @@ ColumnLayout {
     component Box: Rectangle {
         id: box
         default property alias inner: boxCol.data
-        property color edge: Theme.lookSeam
+        property color edge: Theme.seamInk
         Layout.fillWidth: true
         Layout.preferredHeight: boxCol.implicitHeight + Theme.s4 * 2
         radius: Theme.r1
@@ -228,7 +228,7 @@ ColumnLayout {
             visible: su.step === "address"
             Layout.fillWidth: true
             spacing: Theme.s2
-            NyxIcon { name: "shield"; size: 14; color: Theme.accent; Layout.alignment: Qt.AlignTop }
+            NyxIcon { name: "shield"; size: 14; color: Theme.accInk; Layout.alignment: Qt.AlignTop }
             Lbl { color: Theme.textDim; text: qsTr("For iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail and Proton nothing is looked up. For any other address Mail asks about that address's domain only: its DNS mail records, Mozilla's public list of providers and the domain's own setup file.") }
         }
         RowLayout {
@@ -238,7 +238,7 @@ ColumnLayout {
             AppGhost { visible: su.app.accounts.length > 0; mark: qsTr("Cancel"); onTapped: su.app.closeSheet() }
             AppGhost { mark: qsTr("Pick the provider myself"); onTapped: { su.step = "provider"; su.err = ""; } }
             Item { Layout.fillWidth: true }
-            Text { textFormat: Text.PlainText; visible: su.busy; text: su.looking; color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.maximumWidth: 260 }
+            Text { textFormat: Text.PlainText; visible: su.busy; text: su.looking; color: Theme.accInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.maximumWidth: 260 }
             SetButton { text: su.busy ? qsTr("Looking…") : qsTr("Continue"); primary: true; enabled: !su.busy; onClicked: su.next() }
         }
         // provider grid
@@ -288,7 +288,7 @@ ColumnLayout {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s2
-                    NyxIcon { name: su.isOauth ? "globe" : "key"; size: 16; color: Theme.accent; Layout.alignment: Qt.AlignTop }
+                    NyxIcon { name: su.isOauth ? "globe" : "key"; size: 16; color: Theme.accInk; Layout.alignment: Qt.AlignTop }
                     Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.preset ? su.preset.help : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeight: 1.15; renderType: Theme.textCrisp }
                 }
                 RowLayout {
@@ -311,12 +311,12 @@ ColumnLayout {
             // Microsoft: the code to type on microsoft.com/link
             Box {
                 visible: !!su.oauth
-                edge: Theme.tokenAccentHairline
+                edge: Theme.litLook[4]
                 Lbl { color: Theme.text; text: qsTr("Open %1 in the browser, type this code and approve Nyxus Mail. This box finishes by itself.").arg(su.oauth ? su.oauth.verification_uri : "") }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s4
-                    Text { textFormat: Text.PlainText; text: su.oauth ? su.oauth.user_code : ""; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: 28; font.letterSpacing: 2; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; text: su.oauth ? su.oauth.user_code : ""; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: 28; font.letterSpacing: 2; renderType: Theme.textCrisp }
                     AppGhost { icon: "clip"; mark: qsTr("Copy code"); onTapped: { su.app.copyText(su.oauth.user_code); su.app.say(qsTr("Code copied")); } }
                     AppGhost { icon: "globe"; mark: qsTr("Open the page"); onTapped: su.app.openWeb(su.oauth.verification_uri) }
                     Item { Layout.fillWidth: true }
@@ -363,7 +363,7 @@ ColumnLayout {
                 spacing: Theme.s2
                 AppGhost { icon: "prev"; mark: qsTr("Back"); onTapped: { su.step = "address"; su.err = ""; su.oauth = null; } }
                 Item { Layout.fillWidth: true }
-                Text { textFormat: Text.PlainText; visible: su.busy; text: qsTr("Checking both servers…"); color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                Text { textFormat: Text.PlainText; visible: su.busy; text: qsTr("Checking both servers…"); color: Theme.accInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 SetButton {
                     primary: true
                     enabled: !su.busy && !su.oauth
@@ -411,7 +411,7 @@ ColumnLayout {
                         width: 26; height: 26; radius: 13
                         color: Theme.soften(su.app.toneAt(sw.index), sw.index === su.colour ? Theme.gSwatchOn : Theme.gSwatch)
                         border.width: sw.index === su.colour ? 2 : Theme.hair
-                        border.color: sw.index === su.colour ? Theme.text : swHov.hovered ? Theme.tokenAccentHairline : Theme.lookSeam
+                        border.color: sw.index === su.colour ? Theme.text : swHov.hovered ? Theme.litLook[4] : Theme.seamInk
                         HoverHandler { id: swHov }
                         TapHandler { onTapped: su.colour = sw.index }
                     }
@@ -427,8 +427,8 @@ ColumnLayout {
             radius: Theme.r1
             color: Theme.surface
             border.width: Theme.hair
-            border.color: aSig.activeFocus ? Theme.tokenAccentHairline : Theme.lookSeam
-            TextEdit { id: aSig; renderType: Theme.textCrisp; anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectByMouse: true; selectionColor: Theme.soften(Theme.accent, 0.35) }
+            border.color: aSig.activeFocus ? Theme.litLook[4] : Theme.seamInk
+            TextEdit { id: aSig; renderType: Theme.textCrisp; anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectByMouse: true; selectionColor: Theme.soften(Theme.accFill, 0.35) }
         }
         AppSeg { small: true; options: [{ value: false, label: qsTr("Signature under the quoted text") }, { value: true, label: qsTr("Above the quoted text") }]; value: su.sigAbove; onSelected: function (v) { su.sigAbove = v; } }
 
@@ -451,7 +451,7 @@ ColumnLayout {
                 radius: Theme.r1
                 color: Theme.surface
                 border.width: Theme.hair
-                border.color: Theme.lookSeam
+                border.color: Theme.seamInk
                 GridLayout {
                     id: idCol
                     anchors.fill: parent
@@ -509,7 +509,7 @@ ColumnLayout {
             AppGhost { icon: "up"; tip: qsTr("Move up in the list"); visible: su.app.accounts.length > 1; onTapped: su.app.moveAccount(su.acct.id, -1) }
             AppGhost { icon: "down"; tip: qsTr("Move down in the list"); visible: su.app.accounts.length > 1; onTapped: su.app.moveAccount(su.acct.id, 1) }
             Item { Layout.fillWidth: true }
-            Text { textFormat: Text.PlainText; visible: su.busy; text: qsTr("Checking…"); color: Theme.accent; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; visible: su.busy; text: qsTr("Checking…"); color: Theme.accInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             AppGhost { mark: qsTr("Cancel"); onTapped: su.app.closeSheet() }
             SetButton { text: qsTr("Save"); primary: true; enabled: !su.busy; onClicked: su.saveAcct() }
         }

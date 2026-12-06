@@ -78,7 +78,7 @@ Item {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: mm.names[mm.viewMonth] + (mm.titleBig ? "" : "  " + mm.viewYear)
-            color: ttlHov.hovered ? Theme.accent : Theme.text
+            color: ttlHov.hovered ? Theme.accInk : Theme.text
             font.family: Theme.fUi
             font.pixelSize: mm.titleBig ? Theme.tBody + 1 : Theme.tLabel + 1
             font.weight: Font.DemiBold
@@ -98,7 +98,7 @@ Item {
                     width: 22; height: 22
                     Rectangle {
                         anchors.fill: parent; radius: 6
-                        color: arrHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent"
+                        color: arrHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent"
                     }
                     SetGlyph {
                         anchors.centerIn: parent
@@ -187,7 +187,7 @@ Item {
                     visible: c.inRange
                     anchors.fill: parent
                     anchors.topMargin: 2; anchors.bottomMargin: 2
-                    color: Theme.soften(Theme.accent, 0.12)
+                    color: Theme.soften(Theme.accFill, 0.12)
                     radius: (c.iso === mm.rangeA || c.iso === mm.rangeB) ? 7 : 0
                 }
                 // the year view's heat
@@ -197,14 +197,14 @@ Item {
                     width: Math.min(parent.width, parent.height) - 2; height: width; radius: 6
                     // how busy a day is = heat: the copper ramp (deep -> lit), never a cool tone
                     readonly property real t: Math.min(1, c.h / Math.max(1, mm.heatMax))
-                    color: Theme.soften(Qt.tint(Theme.copperDeep, Theme.soften(Theme.copperGlow, t)), 0.30 + 0.45 * t)
+                    color: Theme.soften(Qt.tint(Theme.weaveDeep, Theme.soften(Theme.weaveGlow, t)), 0.30 + 0.45 * t)
                 }
                 Rectangle {
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) - 4; height: width; radius: width / 2
-                    color: c.today ? Theme.accent : (cHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
+                    color: c.today ? Theme.accInk : (cHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
                     border.width: c.sel && !c.today ? Theme.hair * 2 : 0
-                    border.color: Theme.soften(Theme.accent, Theme.aFocus)
+                    border.color: Theme.soften(Theme.accFill, Theme.aFocus)
                 }
                 Text {
                     anchors.centerIn: parent
@@ -227,7 +227,7 @@ Item {
                     spacing: 2
                     Repeater {
                         model: Math.min(2, c.n)
-                        Rectangle { width: 3; height: 3; radius: 1.5; color: c.today ? Theme.void_ : Theme.tokenAccentPrimary }
+                        Rectangle { width: 3; height: 3; radius: 1.5; color: c.today ? Theme.void_ : Theme.icePrime }
                     }
                 }
                 HoverHandler { id: cHov; cursorShape: Qt.PointingHandCursor }

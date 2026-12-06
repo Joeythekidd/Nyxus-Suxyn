@@ -89,7 +89,7 @@ AppWindow {
     // for the scripting doors and the harness: the editor, so a test can type into it
     readonly property var editorRef: editor
 
-    readonly property color iceFocus: Theme.stateLayer[0]
+    readonly property color iceFocus: Theme.litState[0]
     readonly property color magma: Theme.paintLayers.magma[5]
     readonly property string lockMark: "NYXUS-NOTE-LOCK-v1\n"
 
@@ -1947,9 +1947,9 @@ AppWindow {
     Rectangle {
         anchors.fill: parent; anchors.margins: Theme.s2; z: 80
         visible: dropZone.containsDrag
-        color: Theme.soften(Theme.copper, Theme.aFaint)
+        color: Theme.soften(Theme.weave, Theme.aFaint)
         radius: Theme.r2
-        border.width: 2; border.color: Theme.soften(Theme.copper, Theme.aFocus)
+        border.width: 2; border.color: Theme.soften(Theme.weave, Theme.aFocus)
         Text {
             anchors.centerIn: parent
             text: win.canPicture ? qsTr("Drop to add to this note — pictures show inline, other files attach") : qsTr("Drop a text file to make it a note")
@@ -2091,9 +2091,9 @@ AppWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 28
                 radius: Theme.r1
-                color: Theme.soften(Theme.accent, scopeHov.hovered ? 0.24 : 0.14)
+                color: Theme.soften(Theme.accFill, scopeHov.hovered ? 0.24 : 0.14)
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.lookSeam, 0.6)
+                border.color: Theme.soften(Theme.seamInk, 0.6)
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s5
@@ -2158,7 +2158,7 @@ AppWindow {
                 Rectangle {
                     anchors.fill: parent; z: 9; color: "transparent"; radius: Theme.r1
                     visible: lv.activeFocus
-                    border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                    border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus)
                 }
 
                 delegate: Item {
@@ -2193,17 +2193,18 @@ AppWindow {
                         SmoothRect {
                             anchors.fill: parent
                             radius: Theme.r2
-                            color: row.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
+                            color: row.current ? Theme.soften(Theme.accFill, 0.20) : "transparent"
                             border.width: row.current ? Theme.hair : 0
-                            border.color: Theme.soften(Theme.copper, 0.7)
+                            border.color: Theme.soften(Theme.weave, 0.7)
                         }
                         Rectangle {
                             visible: row.current
                             anchors.verticalCenter: parent.verticalCenter
                             width: 4; height: 20; radius: 2
-                            color: Theme.copper
+                            color: Theme.weave
                         }
                         HoverWash {
+                            rose: Theme.rose
                             anchors.fill: parent
                             radius: Theme.r2
                             hovered: rowHov.hovered && !row.current
@@ -2223,7 +2224,7 @@ AppWindow {
                                 spacing: Theme.s3
                                 SetGlyph {
                                     visible: row.n !== undefined && row.n.pinned === true
-                                    name: "star"; size: 12; color: Theme.copperGlow
+                                    name: "star"; size: 12; color: Theme.weaveGlow
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                                 SetGlyph {
@@ -2425,7 +2426,7 @@ AppWindow {
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.34)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.washInk, Theme.aWash)
                 }
 
                 ColumnLayout {
@@ -2556,7 +2557,7 @@ AppWindow {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             height: Theme.hair
-                            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                            color: Theme.soften(Theme.seamInk, Theme.aRule)
                         }
                     }
 
@@ -2620,7 +2621,7 @@ AppWindow {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             height: Theme.hair
-                            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                            color: Theme.soften(Theme.seamInk, Theme.aRule)
                         }
                     }
 
@@ -2781,7 +2782,7 @@ AppWindow {
                             visible: win.mode === "split"
                             Layout.preferredWidth: Theme.hair
                             Layout.fillHeight: true
-                            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                            color: Theme.soften(Theme.seamInk, Theme.aRule)
                         }
                         Flickable {
                             id: previewFlick
@@ -2838,9 +2839,9 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 96
                     radius: Theme.r1
-                    color: Theme.soften(Theme.text, Theme.aFaint)
+                    color: Theme.soften(Theme.washInk, Theme.aFaint)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.copper, Theme.aRim)
+                    border.color: Theme.soften(Theme.weave, Theme.aRim)
                     RowLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.s3
@@ -2880,10 +2881,10 @@ AppWindow {
                                 height: shelfList.height
                                 radius: Theme.r1
                                 activeFocusOnTab: true
-                                color: siHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : Theme.soften(Theme.void_, 0.5)
+                                color: siHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : Theme.soften(Theme.void_, 0.5)
                                 border.width: si.activeFocus ? Theme.focusW : Theme.hair
-                                border.color: si.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
-                                            : Theme.soften(si.isPic ? Theme.text : Theme.copper, siHov.hovered ? Theme.aHover : Theme.aRim)
+                                border.color: si.activeFocus ? Theme.soften(Theme.ringInk, Theme.focusA)
+                                            : Theme.soften(si.isPic ? Theme.text : Theme.weave, siHov.hovered ? Theme.aHover : Theme.aRim)
                                 Accessible.role: Accessible.Button
                                 Accessible.name: si.isPic ? qsTr("Picture: %1").arg(si.modelData.alt || qsTr("picture")) : qsTr("Attachment: %1").arg(si.modelData.name)
                                 Accessible.onPressAction: si.activate()
@@ -2910,7 +2911,7 @@ AppWindow {
                                     visible: !si.isPic
                                     x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
                                     width: Math.max(34, sibT.implicitWidth + Theme.s3); height: 28; radius: Theme.r1 - 2
-                                    color: Theme.soften(Theme.copper, Theme.aStrong)
+                                    color: Theme.soften(Theme.weave, Theme.aStrong)
                                     Text { id: sibT; anchors.centerIn: parent; textFormat: Text.PlainText; color: Theme.void_
                                            text: { var m = String(si.modelData.src).match(/\.([A-Za-z0-9]{1,6})$/); return m ? m[1].toUpperCase() : qsTr("FILE"); }
                                            font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.Bold; renderType: Theme.textCrisp }
@@ -3049,9 +3050,9 @@ AppWindow {
                                 Layout.preferredWidth: Math.min(180, blText.implicitWidth + Theme.s6 * 2)
                                 Layout.preferredHeight: 24
                                 radius: Theme.r1
-                                color: Theme.soften(Theme.accent, blHov.hovered ? 0.24 : 0.12)
+                                color: Theme.soften(Theme.accFill, blHov.hovered ? 0.24 : 0.12)
                                 border.width: Theme.hair
-                                border.color: Theme.soften(Theme.lookSeam, 0.6)
+                                border.color: Theme.soften(Theme.seamInk, 0.6)
                                 Text {
                                     id: blText
                                     anchors.centerIn: parent
@@ -3084,9 +3085,9 @@ AppWindow {
                                 Layout.preferredWidth: Math.min(180, olText.implicitWidth + Theme.s6 * 2)
                                 Layout.preferredHeight: 24
                                 radius: Theme.r1
-                                color: ol.modelData.note ? Theme.soften(Theme.accent, olHov.hovered ? 0.24 : 0.12) : "transparent"
+                                color: ol.modelData.note ? Theme.soften(Theme.accFill, olHov.hovered ? 0.24 : 0.12) : "transparent"
                                 border.width: Theme.hair
-                                border.color: ol.modelData.note ? Theme.soften(Theme.lookSeam, 0.6) : Theme.soften(Theme.warn, 0.55)
+                                border.color: ol.modelData.note ? Theme.soften(Theme.seamInk, 0.6) : Theme.soften(Theme.warn, 0.55)
                                 Text {
                                     id: olText
                                     anchors.centerIn: parent
@@ -3138,9 +3139,9 @@ AppWindow {
                     implicitHeight: 24
                     radius: 12
                     activeFocusOnTab: true
-                    color: undoHov.hovered ? Theme.soften(Theme.copper, Theme.aStrong) : Theme.soften(Theme.copper, Theme.aRim)
+                    color: undoHov.hovered ? Theme.soften(Theme.weave, Theme.aStrong) : Theme.soften(Theme.weave, Theme.aRim)
                     border.width: undoBtn.activeFocus ? Theme.focusW : Theme.hair
-                    border.color: undoBtn.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) : Theme.copperGlow
+                    border.color: undoBtn.activeFocus ? Theme.soften(Theme.ringInk, Theme.focusA) : Theme.weaveGlow
                     Accessible.role: Accessible.Button
                     Accessible.name: qsTr("Undo remove")
                     Accessible.onPressAction: win.undoLastRemove()
@@ -3227,8 +3228,8 @@ AppWindow {
                     required property var modelData
                     visible: (lbb.modelData.k !== "prev" && lbb.modelData.k !== "next") || win.notePictures().length > 1
                     implicitWidth: Math.max(36, lbt.implicitWidth + Theme.s5); implicitHeight: 32; radius: 16
-                    color: lbHov.hovered ? Theme.soften(Theme.copper, Theme.aStrong) : Theme.soften(Theme.elevated, 0.88)
-                    border.width: Theme.hair; border.color: lbHov.hovered ? Theme.copperGlow : Theme.soften(Theme.text, Theme.aRim)
+                    color: lbHov.hovered ? Theme.soften(Theme.weave, Theme.aStrong) : Theme.soften(Theme.elevated, 0.88)
+                    border.width: Theme.hair; border.color: lbHov.hovered ? Theme.weaveGlow : Theme.soften(Theme.washInk, Theme.aRim)
                     Accessible.role: Accessible.Button
                     Accessible.name: lbb.modelData.tip
                     Text { id: lbt; anchors.centerIn: parent; text: lbb.modelData.t; textFormat: Text.PlainText; color: Theme.text

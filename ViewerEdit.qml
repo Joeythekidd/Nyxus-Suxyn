@@ -185,7 +185,7 @@ Item {
                             radius: Theme.r2
                             color: "transparent"
                             border.width: sw.on ? 2 : 1
-                            border.color: sw.on ? Theme.accent : Theme.soften(Theme.text, Theme.aWash)
+                            border.color: sw.on ? Theme.accInk : Theme.soften(Theme.washInk, Theme.aWash)
                         }
                         Text {
                             anchors.bottom: parent.bottom

@@ -40,7 +40,7 @@ Item {
     property bool ap: false
     property int openHour: 7
     property real hourH: 48
-    property var colourOf: function (ev) { return Theme.accent }
+    property var colourOf: function (ev) { return Theme.accInk }
     property var canMove: function (ev) { return false }
     property var canMoveDay: function (ev) { return false }      // all-day / multi-day bars: whole-day moves
     property var notesOf: function (iso) { return [] }           // holidays / days of note, per day
@@ -145,9 +145,9 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 14
-                            color: hd.today ? Theme.soften(Theme.accent, Theme.aFocus) : "transparent"
+                            color: hd.today ? Theme.soften(Theme.accFill, Theme.aFocus) : "transparent"
                             border.width: hd.sel && !hd.today ? Theme.hair * 2 : 0
-                            border.color: Theme.soften(Theme.accent, Theme.aFocus)
+                            border.color: Theme.soften(Theme.accFill, Theme.aFocus)
                         }
                         Text {
                             anchors.centerIn: parent
@@ -168,7 +168,7 @@ Item {
                         renderType: Theme.textCrisp
                         textFormat: Text.PlainText
                         text: hd.notes.join(" · ")
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.icePrime
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -192,7 +192,7 @@ Item {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: tg.weekLabel
-            color: Theme.tokenAccentPrimary
+            color: Theme.icePrime
             font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
         }
         Row {
@@ -205,7 +205,7 @@ Item {
     }
     Rectangle {
         x: 0; y: tg.headH - Theme.hair; width: tg.width; height: Theme.hair
-        color: Theme.soften(Theme.lookSeam, Theme.aRule)
+        color: Theme.soften(Theme.seamInk, Theme.aRule)
     }
 
     // ── the all-day band ─────────────────────────────────────────────────
@@ -277,7 +277,7 @@ Item {
                             HoverHandler { cursorShape: tg.canMoveDay(pill.ev) ? Qt.OpenHandCursor : Qt.PointingHandCursor }
                             TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(pill.ev); onDoubleTapped: tg.eventOpened(pill.ev) }
                             Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; visible: tg.chosenKey === pill.ev.id + "|" + (pill.ev.occ || pill.ev.iso)
-                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
+                                        border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(pill.ev) }
                             // drag a bar sideways onto another day (whole days; the times and the length stay)
                             DragHandler {
@@ -315,7 +315,7 @@ Item {
         }
         Rectangle {
             y: tg.bandH - Theme.hair; width: tg.width; height: Theme.hair
-            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            color: Theme.soften(Theme.seamInk, Theme.aRule)
         }
     }
 
@@ -352,13 +352,13 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        color: col.today ? Theme.soften(Theme.accent, 0.06)
-                             : tg.dropIdx === col.index ? Theme.soften(Theme.accent, 0.10) : "transparent"
+                        color: col.today ? Theme.soften(Theme.accFill, 0.06)
+                             : tg.dropIdx === col.index ? Theme.soften(Theme.accFill, 0.10) : "transparent"
                     }
                     Rectangle {
                         visible: col.index > 0
                         x: 0; width: Theme.hair; height: parent.height
-                        color: Theme.soften(Theme.text, Theme.aFaint)
+                        color: Theme.soften(Theme.washInk, Theme.aFaint)
                     }
 
                     // tap / double-tap / drag-to-create on the empty slots
@@ -393,9 +393,9 @@ Item {
                         y: Math.round(createDh.s * tg.hourH / 60)
                         height: Math.round((createDh.e - createDh.s) * tg.hourH / 60)
                         radius: Theme.r1
-                        color: Theme.soften(Theme.accent, 0.20)
+                        color: Theme.soften(Theme.accFill, 0.20)
                         border.width: Theme.hair * 2
-                        border.color: Theme.soften(Theme.accent, Theme.aFocus)
+                        border.color: Theme.soften(Theme.accFill, Theme.aFocus)
                         Text {
                             x: Theme.s3; y: Theme.s2
                             renderType: Theme.textCrisp
@@ -447,12 +447,12 @@ Item {
                     Rectangle {
                         x: tg.gutterW - Theme.s3; width: content.width - tg.gutterW + Theme.s3; height: Theme.hair
                         visible: hr.index > 0
-                        color: Theme.soften(Theme.text, 0.12)
+                        color: Theme.soften(Theme.washInk, 0.12)
                     }
                     Rectangle {
                         x: tg.gutterW; width: content.width - tg.gutterW
                         y: Math.round(tg.hourH / 2); height: Theme.hair
-                        color: Theme.soften(Theme.text, Theme.aFaint)
+                        color: Theme.soften(Theme.washInk, Theme.aFaint)
                     }
                 }
             }
@@ -502,7 +502,7 @@ Item {
                                 border.width: Theme.hair
                                 border.color: Theme.soften(blk.c, blk.busy ? Theme.aFocus : Theme.aBorder)
                             }
-                            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: bh.hovered && !blk.busy; pressed: false }
+                            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: bh.hovered && !blk.busy; pressed: false }
                             Rectangle {
                                 x: Theme.s3; y: Theme.s3; width: 3; height: Math.max(0, blk.height - 2 * Theme.s3)
                                 radius: 1.5
@@ -557,7 +557,7 @@ Item {
                             HoverHandler { id: bh; cursorShape: blk.movable ? Qt.OpenHandCursor : Qt.PointingHandCursor }
                             TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(blk.ev); onDoubleTapped: tg.eventOpened(blk.ev) }
                             Rectangle { anchors.fill: parent; radius: 6; color: "transparent"; visible: tg.chosenKey === blk.ev.id + "|" + (blk.ev.occ || blk.ev.iso)
-                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
+                                        border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(blk.ev) }
 
                             // the move zone: the whole block but its bottom edge, which is the resize grip. Two handlers on
@@ -635,18 +635,18 @@ Item {
                 // NOW is the one live, moving thing on the grid: copper (warm/active), the system's accent for it
                 Rectangle {
                     x: 0; y: -1; width: parent.width; height: 2
-                    color: Theme.copper
+                    color: Theme.weave
                 }
                 Rectangle {
                     x: -4; y: -4; width: 8; height: 8; radius: 4
-                    color: Theme.copperGlow
+                    color: Theme.weaveGlow
                 }
                 // the time, in the gutter, on the line
                 Rectangle {
                     x: -tg.colW * Math.max(0, tg.todayIdx) - tg.gutterW + Theme.s2
                     y: -9
                     width: tg.gutterW - Theme.s4 - Theme.s2 + 2; height: 18; radius: 5
-                    color: Theme.copper
+                    color: Theme.weave
                     Text {
                         anchors.centerIn: parent
                         renderType: Theme.textCrisp
@@ -668,7 +668,7 @@ Item {
             x: body.width - 5; width: 3; radius: 1.5
             y: Math.round(tg.maxScroll > 0 ? tg.scrollY / tg.contentH * body.height : 0)
             height: Math.max(24, Math.round(body.height * body.height / tg.contentH))
-            color: Theme.soften(Theme.text, 0.22)
+            color: Theme.soften(Theme.washInk, 0.22)
         }
     }
 }

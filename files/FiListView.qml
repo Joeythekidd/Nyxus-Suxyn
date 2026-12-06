@@ -87,9 +87,9 @@ ListView {
         y: Math.min(listBg.ay, listBg.by)
         width: Math.abs(listBg.bx - listBg.ax)
         height: Math.abs(listBg.by - listBg.ay)
-        color: Theme.soften(Theme.accent, 0.16)
+        color: Theme.soften(Theme.accFill, 0.16)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.accent, 0.85)
+        border.color: Theme.soften(Theme.accFill, 0.85)
     }
 
     delegate: Item {
@@ -113,9 +113,9 @@ ListView {
             anchors.topMargin: 1
             anchors.bottomMargin: 1
             radius: Theme.r1
-            color: rowItem.chosen || rowDrop.containsDrag ? Theme.soften(Theme.accent, pn.isActive ? 0.22 : 0.12) : "transparent"
+            color: rowItem.chosen || rowDrop.containsDrag ? Theme.soften(Theme.accFill, pn.isActive ? 0.22 : 0.12) : "transparent"
             border.width: rowItem.chosen || rowDrop.containsDrag ? Theme.hair : 0
-            border.color: Theme.soften(rowDrop.containsDrag ? Theme.accent : Theme.lookSeam, 0.8)
+            border.color: Theme.soften(rowDrop.containsDrag ? Theme.accInk : Theme.seamInk, 0.8)
         }
         SmoothRect {
             visible: pn.isActive && rowItem.index === pn.cursorIdx && !rowItem.chosen && body.activeFocus
@@ -125,9 +125,9 @@ ListView {
             radius: Theme.r1
             color: "transparent"
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+            border.color: Theme.soften(Theme.ringInk, Theme.aFocus)
         }
-        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !rowItem.chosen }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !rowItem.chosen }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s4
@@ -141,7 +141,7 @@ ListView {
                     visible: !rowThumb.visible
                     name: win.glyphName(rowItem.modelData)
                     size: pn.rowH >= 44 ? 20 : 16
-                    color: rowItem.modelData.dir ? Theme.accent : (rowItem.modelData.hidden ? Theme.textDim : Theme.textMuted)
+                    color: rowItem.modelData.dir ? Theme.accInk : (rowItem.modelData.hidden ? Theme.textDim : Theme.textMuted)
                 }
                 Image {
                     id: rowThumb
@@ -179,7 +179,7 @@ ListView {
                 visible: !!rowItem.modelData.starred
                 name: "star"
                 size: 12
-                color: Theme.accent
+                color: Theme.accInk
             }
             SetGlyph {
                 visible: !!rowItem.modelData.link && !rowItem.compact
@@ -190,7 +190,7 @@ ListView {
             Text {
                 visible: rowItem.modelData.via === "contents" && !rowItem.compact
                 text: qsTr("text match")
-                color: Theme.accent
+                color: Theme.accInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp

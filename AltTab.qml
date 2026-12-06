@@ -440,7 +440,7 @@ Scope {
                 color: "transparent"
                 antialiasing: true
                 border.width: 1
-                border.color: Theme.soften(Theme.lookSeam, 0.45)
+                border.color: Theme.soften(Theme.seamInk, 0.45)
             }
             // copper weave: one thin hairline under the top edge, fading out at both ends
             Rectangle {
@@ -450,9 +450,9 @@ Scope {
                 height: 1
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Theme.soften(Theme.copper, 0.0) }
-                    GradientStop { position: 0.5; color: Theme.soften(Theme.copper, 0.75) }
-                    GradientStop { position: 1.0; color: Theme.soften(Theme.copper, 0.0) }
+                    GradientStop { position: 0.0; color: Theme.soften(Theme.weave, 0.0) }
+                    GradientStop { position: 0.5; color: Theme.soften(Theme.weave, 0.75) }
+                    GradientStop { position: 1.0; color: Theme.soften(Theme.weave, 0.0) }
                 }
             }
 
@@ -485,10 +485,10 @@ Scope {
                                 : (cardSlot.modelData.onCur ? cardSlot.modelData.app : qsTr("Desktop %1").arg(cardSlot.modelData.wsId))
                             radius: Theme.r2
                             antialiasing: true
-                            color: Theme.soften(Theme.stateLayer[5], cardSlot.picked ? 0.16 : (cardHov.hovered ? 0.11 : 0.06))
+                            color: Theme.soften(Theme.litState[5], cardSlot.picked ? 0.16 : (cardHov.hovered ? 0.11 : 0.06))
                             border.width: cardSlot.picked ? 2 : 1
-                            border.color: cardSlot.picked ? Theme.soften(Theme.copper, 0.92)      // copper weave: the selected window
-                                                          : Theme.soften(Theme.lookSeam, 0.7)
+                            border.color: cardSlot.picked ? Theme.soften(Theme.weave, 0.92)      // copper weave: the selected window
+                                                          : Theme.soften(Theme.seamInk, 0.7)
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
 
                             // header: icon, title, close
@@ -553,7 +553,7 @@ Scope {
                                     radius: 8
                                     color: Theme.soften(Theme.void_, 0.45)
                                     border.width: 1
-                                    border.color: Theme.soften(Theme.lookSeam, 0.35)
+                                    border.color: Theme.soften(Theme.seamInk, 0.35)
                                 }
                                 // [iconchip-1206] the no-thumbnail app icon is the flat IconChip (decision #95)
                                 SetAppIcon {
@@ -588,7 +588,7 @@ Scope {
                                     radius: 9
                                     color: Theme.soften(Theme.void_, 0.72)
                                     border.width: 1
-                                    border.color: Theme.soften(Theme.copper, 0.5)
+                                    border.color: Theme.soften(Theme.weave, 0.5)
                                     Text {
                                         id: where
                                         anchors.centerIn: parent

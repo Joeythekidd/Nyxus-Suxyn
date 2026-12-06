@@ -107,12 +107,12 @@ Item {
                         Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 4
-                            Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
+                            Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.washDim, 0.18) }
                             Rectangle {
                                 width: parent.width * Math.max(0.01, sh.hero ? sh.hero.progress : 0)
                                 height: parent.height
                                 radius: 2
-                                color: Theme.tokenAccentPrimary
+                                color: Theme.icePrime
                             }
                         }
                         Text {
@@ -192,7 +192,7 @@ Item {
                         radius: 6
                         color: "transparent"
                         border.width: 2
-                        border.color: Theme.tokenAccentPrimary
+                        border.color: Theme.icePrime
                         visible: tile.sel
                     }
                     // progress along the foot of the cover
@@ -202,7 +202,7 @@ Item {
                         anchors.bottom: parent.bottom
                         width: parent.width * tile.modelData.progress
                         height: 3
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.icePrime
                     }
                 }
                 Text {
@@ -287,8 +287,8 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r1
-                        color: lr.index === sh.current ? Theme.soften(Theme.accent, 0.2)
-                             : lHov.hovered ? Theme.soften(Theme.textDim, Theme.aRim) : "transparent"
+                        color: lr.index === sh.current ? Theme.soften(Theme.accFill, 0.2)
+                             : lHov.hovered ? Theme.soften(Theme.washDim, Theme.aRim) : "transparent"
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -352,8 +352,8 @@ Item {
                             Item {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 3
-                                Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.textDim, 0.18) }
-                                Rectangle { width: parent.width * lr.modelData.progress; height: 3; radius: 1.5; color: Theme.tokenAccentPrimary }
+                                Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.washDim, 0.18) }
+                                Rectangle { width: parent.width * lr.modelData.progress; height: 3; radius: 1.5; color: Theme.icePrime }
                             }
                         }
                         Text {

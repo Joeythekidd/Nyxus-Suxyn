@@ -476,9 +476,9 @@ SetPage {
                 anchors.fill: parent
                 anchors.margins: Theme.s4
                 radius: Theme.r1
-                color: Theme.soften(Qt.color(Theme.paintLayers.glacier[3]), Theme.aWash)
+                color: Theme.soften(Qt.color(Theme.litLook[3]), Theme.aWash)
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aRule)  // 6c: 0.45 IS the rule rung - zero visual change
+                border.color: Theme.soften(Theme.iceInk, Theme.aRule)  // 6c: 0.45 IS the rule rung - zero visual change
             }
 
             GridLayout {
@@ -642,7 +642,7 @@ SetPage {
                     visible: page.edConflict === "" && page.edProblem === ""
                     text: qsTr("%1  →  %2").arg(page.chordText(page.edMods, page.edKey))
                                             .arg(page.actionText(page.edAction, page.edArg.trim()))
-                    color: Theme.tokenAccentInteractive
+                    color: Theme.iceInk
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }

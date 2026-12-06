@@ -240,7 +240,7 @@ Item {
                 radius: height / 2
                 color: Theme.soften(Theme.elevated, 0.90)
                 border.width: 1
-                border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
+                border.color: Theme.soften(Theme.seamInk, Theme.aBorder)
                 Text {
                     id: pillText
                     anchors.centerIn: parent

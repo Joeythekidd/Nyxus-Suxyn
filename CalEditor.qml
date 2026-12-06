@@ -123,7 +123,7 @@ FocusScope {
     component DotChip: Item {
         id: dc
         property string text: ""
-        property color dot: Theme.accent
+        property color dot: Theme.accInk
         property bool on: false
         signal tapped()
         implicitWidth: dcBtn.implicitWidth; implicitHeight: 32
@@ -257,7 +257,7 @@ FocusScope {
                                 renderType: Theme.textCrisp
                                 textFormat: Text.PlainText
                                 text: ed.app.edTzNote
-                                color: Theme.copper
+                                color: Theme.weave
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 elide: Text.ElideRight
@@ -310,9 +310,9 @@ FocusScope {
                                     width: 30; height: 30
                                     Rectangle {
                                         anchors.fill: parent; radius: 15
-                                        color: wd.on ? Theme.soften(Theme.accent, Theme.aFocus) : (wdHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : Theme.soften(Theme.text, Theme.aFaint))
+                                        color: wd.on ? Theme.soften(Theme.accFill, Theme.aFocus) : (wdHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : Theme.soften(Theme.washInk, Theme.aFaint))
                                         border.width: Theme.hair
-                                        border.color: wd.on ? Theme.accent : Theme.soften(Theme.text, Theme.aWash)
+                                        border.color: wd.on ? Theme.accInk : Theme.soften(Theme.washInk, Theme.aWash)
                                     }
                                     Text {
                                         anchors.centerIn: parent
@@ -372,7 +372,7 @@ FocusScope {
                             renderType: Theme.textCrisp
                             textFormat: Text.PlainText
                             text: "↻  " + ed.app.edRuleText()
-                            color: Theme.tokenAccentPrimary
+                            color: Theme.icePrime
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
@@ -417,9 +417,9 @@ FocusScope {
                                     width: chipT.implicitWidth + 2 * Theme.s4
                                     height: 22
                                     radius: 11
-                                    color: Theme.soften(modelData.mail ? Theme.accent : Theme.text, modelData.mail ? 0.18 : 0.08)
+                                    color: Theme.soften(modelData.mail ? Theme.accInk : Theme.text, modelData.mail ? 0.18 : 0.08)
                                     border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                                    border.color: Theme.soften(Theme.washInk, Theme.aWash)
                                     Text {
                                         id: chipT
                                         anchors.centerIn: parent
@@ -563,7 +563,7 @@ FocusScope {
                 radius: Theme.r2
                 color: Theme.elevated
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.accent, Theme.aBorder)
+                border.color: Theme.soften(Theme.accFill, Theme.aBorder)
             }
             MouseArea { anchors.fill: parent }
             CalMiniMonth {

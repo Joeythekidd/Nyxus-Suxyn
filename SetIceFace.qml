@@ -105,6 +105,6 @@ SetRow {
         z: 6
         visible: face.selected && face.interactive && !Theme.rose
         x: 0; y: Theme.s5; width: 3; height: parent.height - 2 * Theme.s5; radius: 1.5
-        color: Theme.accent
+        color: Theme.accInk
     }
 }

@@ -164,7 +164,7 @@ ColumnLayout {
                      : (chipHover.hovered ? Theme.elevated : "transparent")
                 border.width: 1
                 border.color: chip.on ? root.icePrimary
-                                      : Theme.soften(Theme.text, 0.09)
+                                      : Theme.soften(Theme.washInk, 0.09)
                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                 Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
 

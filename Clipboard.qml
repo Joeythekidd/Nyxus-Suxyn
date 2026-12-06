@@ -466,7 +466,7 @@ AppWindow {
                             radius: Theme.r2
                             color: Theme.soften(Theme.void_, 0.34)
                             border.width: Theme.hair
-                            border.color: Theme.soften(Theme.text, Theme.aWash)
+                            border.color: Theme.soften(Theme.washInk, Theme.aWash)
                         }
                         ListView {
                             id: list
@@ -494,9 +494,9 @@ AppWindow {
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     radius: Theme.r1
-                                    color: row.chosen ? Theme.soften(Theme.accent, 0.22) : "transparent"
+                                    color: row.chosen ? Theme.soften(Theme.accFill, 0.22) : "transparent"
                                     border.width: row.chosen || (row.isCur && body.activeFocus) ? Theme.hair : 0
-                                    border.color: row.chosen ? Theme.soften(Theme.copper, 0.7) : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                                    border.color: row.chosen ? Theme.soften(Theme.weave, 0.7) : Theme.soften(Theme.ringInk, Theme.aFocus)
                                 }
                                 SmoothRect {
                                     visible: win.armRef.length > 0 && win.armRef.split("|").indexOf(row.modelData.ref) >= 0
@@ -507,7 +507,7 @@ AppWindow {
                                     border.width: Theme.hair
                                     border.color: Theme.soften(Theme.danger, 0.8)
                                 }
-                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !row.chosen }
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !row.chosen }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.s4
@@ -519,9 +519,9 @@ AppWindow {
                                         SmoothRect {
                                             anchors.fill: parent
                                             radius: Theme.r1
-                                            color: row.modelData.kind === "color" ? row.modelData.color : Theme.soften(Theme.textDim, 0.08)
+                                            color: row.modelData.kind === "color" ? row.modelData.color : Theme.soften(Theme.washDim, 0.08)
                                             border.width: Theme.hair
-                                            border.color: Theme.soften(Theme.lookSeam, 0.6)
+                                            border.color: Theme.soften(Theme.seamInk, 0.6)
                                         }
                                         Image {
                                             anchors.fill: parent
@@ -538,7 +538,7 @@ AppWindow {
                                             visible: row.modelData.kind !== "image" && row.modelData.kind !== "color"
                                             name: win.kindGlyph(row.modelData.kind)
                                             size: 18
-                                            color: row.modelData.kind === "text" ? Theme.textMuted : Theme.accent
+                                            color: row.modelData.kind === "text" ? Theme.textMuted : Theme.accInk
                                         }
                                     }
                                     ColumnLayout {
@@ -567,7 +567,7 @@ AppWindow {
                                             renderType: Theme.textCrisp
                                         }
                                     }
-                                    SetGlyph { visible: row.modelData.pinned; name: "star"; size: 14; color: Theme.copperGlow }
+                                    SetGlyph { visible: row.modelData.pinned; name: "star"; size: 14; color: Theme.weaveGlow }
                                     Text {
                                         visible: row.index < 9
                                         text: String(row.index + 1)
@@ -628,7 +628,7 @@ AppWindow {
                             radius: Theme.r2
                             color: Theme.soften(Theme.void_, 0.26)
                             border.width: Theme.hair
-                            border.color: Theme.soften(Theme.text, Theme.aWash)
+                            border.color: Theme.soften(Theme.washInk, Theme.aWash)
                         }
                         ColumnLayout {
                             anchors.fill: parent
@@ -638,7 +638,7 @@ AppWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.s3
-                                SetGlyph { name: win.curEntry ? win.kindGlyph(win.curEntry.kind) : "clip"; size: 16; color: Theme.accent }
+                                SetGlyph { name: win.curEntry ? win.kindGlyph(win.curEntry.kind) : "clip"; size: 16; color: Theme.accInk }
                                 Text {
                                     Layout.fillWidth: true
                                     text: win.curEntry ? win.kindLabel(win.curEntry.kind) + (win.curEntry.pinned ? "  ·  " + qsTr("pinned") : "") : ""
@@ -665,7 +665,7 @@ AppWindow {
                                     radius: Theme.r1
                                     color: win.curEntry && win.curEntry.kind === "color" ? win.curEntry.color : Theme.soften(Theme.void_, 0.4)
                                     border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                                    border.color: Theme.soften(Theme.seamInk, Theme.aRule)
                                 }
                                 Image {
                                     anchors.fill: parent
@@ -692,7 +692,7 @@ AppWindow {
                                         width: textFlick.width
                                         text: win.editText
                                         color: Theme.text
-                                        selectionColor: Theme.soften(Theme.accent, 0.45)
+                                        selectionColor: Theme.soften(Theme.accFill, 0.45)
                                         selectedTextColor: Theme.text
                                         font.family: win.curEntry && win.curEntry.kind === "code" ? Theme.fNum : Theme.fUi
                                         font.pixelSize: Theme.tCaption
@@ -729,7 +729,7 @@ AppWindow {
                                 text: !win.curEntry ? "" : win.curEntry.kind === "image" ? (win.curEntry.dims || "") + "  ·  " + qsTr("Drag it into any app, or Save as a file")
                                       : (win.full.chars !== undefined ? qsTr("%1 characters · %2 words · %3").arg(win.full.chars).arg(win.full.words).arg(win.full.lines === 1 ? qsTr("1 line") : qsTr("%1 lines").arg(win.full.lines))
                                          + (win.edited ? "  ·  " + qsTr("edited — Copy takes your version") : "") : qsTr("Reading…"))
-                                color: win.edited ? Theme.accent : Theme.textDim
+                                color: win.edited ? Theme.accInk : Theme.textDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
@@ -754,7 +754,7 @@ AppWindow {
                             anchors.margins: Theme.s5
                             spacing: Theme.s4
                             visible: win.selRefs.length > 1
-                            SetGlyph { name: "layers"; size: 40; color: Theme.accent }
+                            SetGlyph { name: "layers"; size: 40; color: Theme.accInk }
                             Text {
                                 text: qsTr("%1 entries selected").arg(win.selRefs.length)
                                 color: Theme.text

@@ -27,7 +27,7 @@ PanelWindow {
     implicitHeight: 44
 
     readonly property color magmaHot: Theme.paintLayers.magma[5]
-    readonly property color icePeak: Theme.stateLayer[6]
+    readonly property color icePeak: Theme.litState[6]
 
     Pane {
         id: chip
@@ -91,7 +91,7 @@ PanelWindow {
             color: "transparent"
             antialiasing: true
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
+            border.color: Theme.soften(Theme.seamInk, 0.45)
         }
 
         RowLayout {

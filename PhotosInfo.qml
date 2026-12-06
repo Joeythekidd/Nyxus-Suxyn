@@ -88,7 +88,7 @@ Item {
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.6)
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                border.color: Theme.soften(Theme.seamInk, Theme.aRule)
             }
             Item {
                 id: mini
@@ -104,8 +104,8 @@ Item {
                     anchors.fill: parent
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
-                        fillColor: Theme.soften(Theme.accent, 0.18)
-                        strokeColor: Theme.soften(Theme.accent, 0.45)
+                        fillColor: Theme.soften(Theme.accFill, 0.18)
+                        strokeColor: Theme.soften(Theme.accFill, 0.45)
                         strokeWidth: 0.8
                         fillRule: ShapePath.WindingFill
                         PathSvg { path: World.LAND }
@@ -115,7 +115,7 @@ Item {
             Rectangle {
                 anchors.centerIn: parent
                 width: 14; height: 14; radius: 7
-                color: Theme.accent
+                color: Theme.accInk
                 border.width: 2
                 border.color: Theme.text
             }
@@ -124,7 +124,7 @@ Item {
                 width: 34; height: 34; radius: 17
                 color: "transparent"
                 border.width: 1
-                border.color: Theme.soften(Theme.accent, 0.5)
+                border.color: Theme.soften(Theme.accFill, 0.5)
             }
             TapHandler { onTapped: pi.lib.open("place", { place: pi.info.place, country: pi.info.country }) }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -163,7 +163,7 @@ Item {
                     required property var modelData
                     width: chipRow.implicitWidth + 2 * Theme.s3
                     height: 26; radius: 13
-                    color: chipH.hovered ? Theme.soften(Theme.accent, 0.22) : Theme.soften(Theme.text, 0.07)
+                    color: chipH.hovered ? Theme.soften(Theme.accFill, 0.22) : Theme.soften(Theme.washInk, 0.07)
                     Row {
                         id: chipRow
                         anchors.centerIn: parent
@@ -181,12 +181,12 @@ Item {
                 height: 26; radius: 13
                 color: "transparent"
                 border.width: 1
-                border.color: Theme.soften(Theme.accent, addH.hovered ? 0.9 : 0.45)
+                border.color: Theme.soften(Theme.accFill, addH.hovered ? 0.9 : 0.45)
                 Row {
                     id: addRow
                     anchors.centerIn: parent
                     spacing: Theme.s2
-                    SetGlyph { name: "plus"; size: 12; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                    SetGlyph { name: "plus"; size: 12; color: Theme.accInk; anchors.verticalCenter: parent.verticalCenter }
                     Text { text: qsTr("Add to album"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                 }
                 HoverHandler { id: addH; cursorShape: Qt.PointingHandCursor }
@@ -223,6 +223,6 @@ Item {
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp
         }
-        Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.s2; height: 1; color: Theme.soften(Theme.lookSeam, Theme.aRule) }
+        Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.s2; height: 1; color: Theme.soften(Theme.seamInk, Theme.aRule) }
     }
 }

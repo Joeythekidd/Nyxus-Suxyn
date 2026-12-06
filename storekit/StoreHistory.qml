@@ -58,7 +58,7 @@ ColumnLayout {
         }
         return t;
     }
-    function tone(k) { return k === "installed" || k === "reinstalled" ? Theme.ok : k === "removed" ? Theme.danger : k === "downgraded" ? Theme.warn : Theme.accent; }
+    function tone(k) { return k === "installed" || k === "reinstalled" ? Theme.ok : k === "removed" ? Theme.danger : k === "downgraded" ? Theme.warn : Theme.accInk; }
     function glyph(k) { return k === "installed" || k === "reinstalled" ? "plus" : k === "removed" ? "minus" : k === "downgraded" ? "down" : "up"; }
     function word(k) { return k === "installed" ? qsTr("Installed") : k === "reinstalled" ? qsTr("Reinstalled") : k === "removed" ? qsTr("Uninstalled") : k === "downgraded" ? qsTr("Downgraded") : qsTr("Updated"); }
     function rowMenu(e) {
@@ -142,7 +142,7 @@ ColumnLayout {
                 anchors.fill: parent
                 SmoothRect {
                     anchors.fill: parent; radius: Theme.r1
-                    color: row.cur ? Theme.soften(Theme.accent, 0.14) : (rh.hovered ? Theme.soften(Theme.void_, 0.40) : "transparent")
+                    color: row.cur ? Theme.soften(Theme.accFill, 0.14) : (rh.hovered ? Theme.soften(Theme.void_, 0.40) : "transparent")
                 }
                 RowLayout {
                     anchors.fill: parent
@@ -167,7 +167,7 @@ ColumnLayout {
                         color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
                     }
                     StoreChip { text: row.modelData.cap ? "" : (row.modelData.e.source === "flatpak" ? qsTr("Flathub") : qsTr("pacman"))
-                                tone: row.modelData.cap ? Theme.accent : (row.modelData.e.source === "flatpak" ? Qt.color(Theme.iceLayer[5]) : Theme.accent) }
+                                tone: row.modelData.cap ? Theme.accInk : (row.modelData.e.source === "flatpak" ? Qt.color(Theme.litIce[5]) : Theme.accInk) }
                 }
                 HoverHandler { id: rh }
                 TapHandler { onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; } }

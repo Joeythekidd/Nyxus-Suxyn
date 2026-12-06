@@ -46,6 +46,6 @@ Item {
         radius: height / 2
         color: "transparent"
         border.width: 1
-        border.color: Theme.soften(Theme.lookSeam, 0.4)
+        border.color: Theme.soften(Theme.seamInk, 0.4)
     }
 }

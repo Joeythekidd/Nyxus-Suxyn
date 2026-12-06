@@ -634,7 +634,7 @@ Item {
         x: 0
         width: Theme.hair
         height: parent.height
-        color: Theme.soften(Theme.lookSeam, Theme.aRule)
+        color: Theme.soften(Theme.seamInk, Theme.aRule)
     }
     TapHandler {
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -663,16 +663,16 @@ Item {
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.34)
                 border.width: Theme.hair
-                border.color: Theme.soften(pn.isActive && win.split ? Theme.accent : Theme.text, pn.isActive && win.split ? 0.45 : Theme.aWash)
+                border.color: Theme.soften(pn.isActive && win.split ? Theme.accInk : Theme.text, pn.isActive && win.split ? 0.45 : Theme.aWash)
             }
             // a drag is over this pane and letting go would put the files in the folder shown: the well lights up
             SmoothRect {
                 anchors.fill: parent
                 radius: Theme.r2
                 visible: areaDrop.hot
-                color: Theme.soften(Theme.accent, 0.08)
+                color: Theme.soften(Theme.accFill, 0.08)
                 border.width: 2
-                border.color: Theme.soften(Theme.accent, 0.85)
+                border.color: Theme.soften(Theme.accFill, 0.85)
             }
             RowLayout {
                 anchors.fill: parent

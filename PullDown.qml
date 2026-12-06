@@ -141,7 +141,7 @@ Scope {
             height: 2
             radius: 1
             // rest / under the pointer / pressed
-            color: edgeTap.pressed ? Theme.copperGlow : (edgeHover.hovered ? Theme.copper : Theme.soften(Theme.lookSeam, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
+            color: edgeTap.pressed ? Theme.weaveGlow : (edgeHover.hovered ? Theme.weave : Theme.soften(Theme.seamInk, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
     }
@@ -387,7 +387,7 @@ Scope {
                     radius: Theme.r3
                     color: "transparent"
                     borderWidth: Theme.lookOutlineW
-                    borderColor: Theme.soften(Theme.lookSeam, Theme.lookMagma ? 0.62 : 0.45)
+                    borderColor: Theme.soften(Theme.seamInk, Theme.lookMagma ? 0.62 : 0.45)
                 }
             }
 
@@ -500,7 +500,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 renderType: Theme.textCrisp
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: ""
-                                color: moreHov.hovered ? Theme.copperGlow : Theme.textMuted     // copper accent (aud-J1): the arrow lights
+                                color: moreHov.hovered ? Theme.weaveGlow : Theme.textMuted     // copper accent (aud-J1): the arrow lights
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tMicro
                             }
@@ -700,7 +700,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                 radius: Theme.r1 + 3
                 color: "transparent"
                 border.width: 2
-                border.color: Theme.soften(Theme.copper, 0.9)     // copper accent (aud-J1): the keyboard ring, as SetButton's
+                border.color: Theme.soften(Theme.weave, 0.9)     // copper accent (aud-J1): the keyboard ring, as SetButton's
             }
 
             // the grip the sheet hangs by
@@ -710,7 +710,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                 width: pd.gripW
                 height: 2
                 radius: 1
-                color: Theme.soften(Theme.lookSeam, 0.72)
+                color: Theme.soften(Theme.seamInk, 0.72)
             }
         }
     }

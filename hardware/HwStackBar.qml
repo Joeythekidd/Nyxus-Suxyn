@@ -16,7 +16,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: 4
-        color: Theme.soften(Theme.tokenAccentPrimary, 0.10)
+        color: Theme.soften(Theme.icePrime, 0.10)
     }
     Row {
         id: sbarRow

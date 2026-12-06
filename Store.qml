@@ -268,9 +268,9 @@ AppWindow {
     function srcColor(a) {
         var k = win.srcKind(a);
         if (k === "aur") return Theme.warn;
-        if (k === "flatpak") return Qt.color(Theme.iceLayer[5]);
+        if (k === "flatpak") return Qt.color(Theme.litIce[5]);
         if (k === "nyxus") return Theme.plum;
-        return Theme.accent;
+        return Theme.accInk;
     }
     function fmtBytes(n) {
         n = Number(n || 0);

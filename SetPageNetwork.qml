@@ -2144,7 +2144,7 @@ SetPage {
         radius: Theme.r1
         color: Theme.surface
         border.width: Theme.hair
-        border.color: inp.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
+        border.color: inp.activeFocus ? Theme.litState[0] : Theme.seamInk
         TextInput {
             renderType: Theme.textCrisp
             id: inp

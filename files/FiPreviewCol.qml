@@ -19,7 +19,7 @@ Item {
         anchors.left: parent.left
         width: Theme.hair
         height: parent.height
-        color: Theme.soften(Theme.lookSeam, Theme.aRule)
+        color: Theme.soften(Theme.seamInk, Theme.aRule)
     }
     FiInfoView { win: pn.win;
         anchors.fill: parent

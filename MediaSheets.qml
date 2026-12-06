@@ -263,7 +263,7 @@ FocusScope {
                             required property int index
                             width: 20; height: 20
                             readonly property int cur: sh.infoTrack ? sh.a.ratingOf(sh.infoTrack) : 0
-                            MediaGlyph { anchors.centerIn: parent; name: is.cur > is.index ? "star-fill" : "star"; size: 16; color: is.cur > is.index ? Theme.copperGlow : Theme.textDim }
+                            MediaGlyph { anchors.centerIn: parent; name: is.cur > is.index ? "star-fill" : "star"; size: 16; color: is.cur > is.index ? Theme.weaveGlow : Theme.textDim }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: sh.a.rate([sh.infoPath], is.cur === is.index + 1 ? 0 : is.index + 1) }
                         }
@@ -408,7 +408,7 @@ FocusScope {
             Layout.fillWidth: true
             Text {
                 text: sh.draftCount === 1 ? qsTr("1 song matches right now") : qsTr("%1 songs match right now").arg(sh.draftCount)
-                color: sh.draftCount ? Theme.tealGlow : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp
+                color: sh.draftCount ? Theme.tealInk : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp
             }
             Item { Layout.fillWidth: true }
             AppGhost { mark: qsTr("Cancel"); onTapped: sh.close() }
@@ -477,7 +477,7 @@ FocusScope {
                         id: kbd
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(44, kt.implicitWidth + 2 * Theme.s3); height: 22; radius: 5
-                        color: Theme.soften(Theme.textDim, 0.12); border.width: 1; border.color: Theme.soften(Theme.lookSeam, 0.7)
+                        color: Theme.soften(Theme.washDim, 0.12); border.width: 1; border.color: Theme.soften(Theme.seamInk, 0.7)
                         Text { id: kt; anchors.centerIn: parent; text: kr.modelData[0]; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     }
                     Text {

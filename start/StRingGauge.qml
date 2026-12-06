@@ -31,7 +31,7 @@ ColumnLayout {
             antialiasing: true
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: Theme.soften(Theme.text, 0.08)
+                strokeColor: Theme.soften(Theme.washInk, 0.08)
                 strokeWidth: 4
                 fillColor: "transparent"
                 PathAngleArc { centerX: 27; centerY: 27; radiusX: 23; radiusY: 23; startAngle: 0; sweepAngle: 360 }

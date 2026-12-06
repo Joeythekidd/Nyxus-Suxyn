@@ -18,9 +18,9 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: 18; height: 18
         radius: Theme.r1
-        color: ck.checked ? Theme.soften(Theme.accent, 0.85) : "transparent"
+        color: ck.checked ? Theme.soften(Theme.accFill, 0.85) : "transparent"
         border.width: 1
-        border.color: Theme.soften(ck.checked ? Theme.accent : Theme.lookSeam, 0.9)
+        border.color: Theme.soften(ck.checked ? Theme.accInk : Theme.seamInk, 0.9)
         SetGlyph { anchors.centerIn: parent; visible: ck.checked; name: "check"; size: 12; color: Theme.void_ }
     }
     Text {

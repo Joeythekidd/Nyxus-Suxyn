@@ -119,7 +119,7 @@ Item {
                 color: Theme.soften(Theme.text, index === 0 ? 0.06 : 0.045)
             }
         }
-        Rectangle { width: plot.width; height: 1; y: plot.height - 1; color: Theme.soften(Theme.text, 0.10) }
+        Rectangle { width: plot.width; height: 1; y: plot.height - 1; color: Theme.soften(Theme.washInk, 0.10) }
         Shape {
             anchors.fill: parent
             preferredRendererType: Shape.CurveRenderer
@@ -225,7 +225,7 @@ Item {
         radius: Theme.r1
         color: Theme.soften(Theme.void_, 0.92)
         border.width: 1
-        border.color: Theme.soften(Theme.text, 0.16)
+        border.color: Theme.soften(Theme.washInk, 0.16)
         Column {
             id: tipCol
             x: 8; y: 5

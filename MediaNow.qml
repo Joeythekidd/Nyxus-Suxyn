@@ -72,7 +72,7 @@ Item {
                     visible: np.viz === "bars" && np.hasSong
                     mode: "bars"
                     barCount: 48
-                    tint: Theme.tokenAccentPrimary
+                    tint: Theme.icePrime
                 }
             }
             RowLayout {
@@ -104,7 +104,7 @@ Item {
                         anchors.centerIn: parent
                         name: np.t && np.a.lovedOf(np.t) ? "heart-fill" : "heart"
                         size: 20
-                        color: np.t && np.a.lovedOf(np.t) ? Theme.copper : Theme.textMuted
+                        color: np.t && np.a.lovedOf(np.t) ? Theme.weave : Theme.textMuted
                     }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: np.a.love([np.t.path], !np.a.lovedOf(np.t)) }
@@ -123,7 +123,7 @@ Item {
                             required property int index
                             width: 18; height: 18
                             readonly property bool lit: np.t && np.a.ratingOf(np.t) > st.index
-                            MediaGlyph { anchors.centerIn: parent; name: st.lit ? "star-fill" : "star"; size: 15; color: st.lit ? Theme.copperGlow : Theme.soften(Theme.textDim, 0.6) }
+                            MediaGlyph { anchors.centerIn: parent; name: st.lit ? "star-fill" : "star"; size: 15; color: st.lit ? Theme.weaveGlow : Theme.soften(Theme.textDim, 0.6) }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: np.a.rate([np.t.path], np.a.ratingOf(np.t) === st.index + 1 ? 0 : st.index + 1) }
                         }
@@ -228,7 +228,7 @@ Item {
                                 visible: line.cur
                                 x: -Theme.s4; width: 3; radius: 1.5
                                 height: parent.height
-                                color: Theme.copperGlow
+                                color: Theme.weaveGlow
                             }
                         }
                         MouseArea { id: lyrMouse; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
@@ -238,7 +238,7 @@ Item {
                         anchors.centerIn: parent
                         width: Math.min(parent.width, 440)
                         spacing: Theme.s4
-                        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "lyrics"; size: 40; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
+                        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "lyrics"; size: 40; color: Theme.soften(Theme.icePrime, 0.7) }
                         Text {
                             width: parent.width; horizontalAlignment: Text.AlignHCenter
                             text: !np.hasSong ? qsTr("Play something to see its words") : qsTr("No lyrics for this song")

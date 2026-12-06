@@ -225,8 +225,8 @@ SetPage {
                     color: "transparent"
                     border.width: Theme.hair
                     border.color: tester.activeFocus
-                                  ? Theme.paintLayers.glacier[0]
-                                  : Theme.soften(Theme.text, Theme.gVeil)
+                                  ? Theme.litLook[0]
+                                  : Theme.soften(Theme.washInk, Theme.gVeil)
                     Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
                 }
 

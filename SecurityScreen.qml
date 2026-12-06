@@ -186,9 +186,9 @@ PanelWindow {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.00; color: "transparent" }
-            GradientStop { position: 0.30; color: Theme.soften(Theme.lookSeam, 0.6) }
-            GradientStop { position: 0.50; color: Theme.soften(Theme.copper, 0.55) }
-            GradientStop { position: 0.70; color: Theme.soften(Theme.lookSeam, 0.6) }
+            GradientStop { position: 0.30; color: Theme.soften(Theme.seamInk, 0.6) }
+            GradientStop { position: 0.50; color: Theme.soften(Theme.weave, 0.55) }
+            GradientStop { position: 0.70; color: Theme.soften(Theme.seamInk, 0.6) }
             GradientStop { position: 1.00; color: "transparent" }
         }
     }
@@ -240,9 +240,9 @@ PanelWindow {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: Theme.soften(Theme.stateLayer[0], 0.10)
+                color: Theme.soften(Theme.litState[0], 0.10)
                 border.width: 1
-                border.color: Theme.soften(Theme.copper, 0.7)
+                border.color: Theme.soften(Theme.weave, 0.7)
                 Text {
                     anchors.centerIn: parent
                     visible: face.status !== Image.Ready
@@ -334,9 +334,9 @@ PanelWindow {
                     SmoothRect {
                         anchors.fill: parent
                         radius: Theme.r2
-                        color: !row.off && (rh.hovered || row.kb) ? Theme.soften(Theme.stateLayer[0], 0.10) : "transparent"
+                        color: !row.off && (rh.hovered || row.kb) ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
                         border.width: row.kb ? Theme.focusW : 1
-                        border.color: row.kb ? Theme.copper : Theme.soften(Theme.lookSeam, !row.off && rh.hovered ? 0.6 : 0.0)
+                        border.color: row.kb ? Theme.weave : Theme.soften(Theme.seamInk, !row.off && rh.hovered ? 0.6 : 0.0)
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -461,9 +461,9 @@ PanelWindow {
         SmoothRect {
             anchors.fill: parent
             radius: height / 2
-            color: ch.hovered || cancelBtn.kb ? Theme.soften(Theme.stateLayer[0], 0.12) : Theme.soften(Theme.stateLayer[0], 0.05)
+            color: ch.hovered || cancelBtn.kb ? Theme.soften(Theme.litState[0], 0.12) : Theme.soften(Theme.litState[0], 0.05)
             border.width: cancelBtn.kb ? Theme.focusW : 1
-            border.color: cancelBtn.kb ? Theme.copper : Theme.soften(Theme.lookSeam, 0.6)
+            border.color: cancelBtn.kb ? Theme.weave : Theme.soften(Theme.seamInk, 0.6)
         }
         Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium; renderType: Theme.textCrisp }
         HoverHandler { id: ch; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "cancel" }
@@ -495,9 +495,9 @@ PanelWindow {
         SmoothRect {
             anchors.fill: parent
             radius: width / 2
-            color: ph.hovered || powerBtn.kb || sec.powerOpen ? Theme.soften(Theme.stateLayer[0], 0.14) : Theme.soften(Theme.stateLayer[0], 0.05)
+            color: ph.hovered || powerBtn.kb || sec.powerOpen ? Theme.soften(Theme.litState[0], 0.14) : Theme.soften(Theme.litState[0], 0.05)
             border.width: powerBtn.kb ? Theme.focusW : 1
-            border.color: powerBtn.kb || sec.powerOpen ? Theme.copper : Theme.soften(Theme.lookSeam, 0.6)
+            border.color: powerBtn.kb || sec.powerOpen ? Theme.weave : Theme.soften(Theme.seamInk, 0.6)
         }
         SetGlyph { anchors.centerIn: parent; name: "power"; size: Theme.iconRow; color: Theme.text }
         HoverHandler { id: ph; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "power" }
@@ -531,9 +531,9 @@ PanelWindow {
                     SmoothRect {
                         anchors.fill: parent
                         radius: Theme.r1
-                        color: prh.hovered || pr.kb ? Theme.soften(Theme.stateLayer[0], 0.12) : "transparent"
+                        color: prh.hovered || pr.kb ? Theme.soften(Theme.litState[0], 0.12) : "transparent"
                         border.width: pr.kb ? Theme.focusW : 0
-                        border.color: Theme.copper
+                        border.color: Theme.weave
                     }
                     Row {
                         anchors.verticalCenter: parent.verticalCenter

@@ -340,7 +340,7 @@ Item {
                                 radius: Theme.r1
                                 color: Theme.soften(Theme.void_, 0.55)
                                 border.width: 1
-                                border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                                border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                             }
                             Item {
                                 id: paperBox
@@ -360,7 +360,7 @@ Item {
                                     asynchronous: true
                                     opacity: sh.previewBusy ? 0.55 : 1.0
                                 }
-                                Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.lookSeam, 0.5) }
+                                Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.seamInk, 0.5) }
                             }
                             Text {
                                 renderType: Theme.textCrisp

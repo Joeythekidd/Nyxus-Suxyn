@@ -377,10 +377,10 @@ AppWindow {
             id: face
             anchors.fill: parent
             radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint)
+            color: Theme.soften(Theme.washInk, Theme.aFaint)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.text, Theme.aWash)
-            HoverWash { anchors.fill: parent; radius: face.radius; hovered: mtHov.hovered; pressed: mtTap.pressed }
+            border.color: Theme.soften(Theme.washInk, Theme.aWash)
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: face.radius; hovered: mtHov.hovered; pressed: mtTap.pressed }
         }
         Column {
             x: Math.round((parent.width - width) / 2)
@@ -421,7 +421,7 @@ AppWindow {
             radius: Theme.r1
             color: Theme.soften(Theme.textDim, mnHov.hovered ? Theme.aRim : 0.08)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.lookSeam, mnHov.hovered ? Theme.aFocus : 0.6)
+            border.color: Theme.soften(Theme.seamInk, mnHov.hovered ? Theme.aFocus : 0.6)
         }
         Row {
             x: Math.round((parent.width - width) / 2)
@@ -458,7 +458,7 @@ AppWindow {
             radius: Theme.r1
             color: Theme.void_
             border.width: cell.on ? 2 : Theme.hair
-            border.color: cell.on ? Theme.copper : Theme.soften(Theme.text, Theme.aWash)   // copper weave: the chosen capture's edge
+            border.color: cell.on ? Theme.weave : Theme.soften(Theme.washInk, Theme.aWash)   // copper weave: the chosen capture's edge
             clip: true
             Image {
                 anchors.fill: parent
@@ -470,7 +470,7 @@ AppWindow {
                 asynchronous: true
                 smooth: true
             }
-            HoverWash { anchors.fill: parent; radius: tface.radius; hovered: cHov.hovered; pressed: cTap.pressed }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: tface.radius; hovered: cHov.hovered; pressed: cTap.pressed }
         }
         Text {
             x: 0
@@ -562,7 +562,7 @@ AppWindow {
                                     radius: Theme.r1
                                     color: Theme.void_
                                     border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                                    border.color: Theme.soften(Theme.washInk, Theme.aWash)
                                     clip: true
                                     Image {
                                         anchors.fill: parent

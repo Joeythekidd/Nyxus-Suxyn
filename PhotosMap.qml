@@ -100,7 +100,7 @@ Item {
             radius: Theme.r3
             color: Theme.soften(Theme.void_, 0.62)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            border.color: Theme.soften(Theme.seamInk, Theme.aRule)
         }
         Item {
             id: world
@@ -111,18 +111,18 @@ Item {
             // the graticule: every 30 degrees
             Repeater {
                 model: 11
-                delegate: Rectangle { required property int index; x: (index + 1) * 300; y: 0; width: 1.2 / map.zoom; height: World.H; color: Theme.soften(Theme.lookSeam, 0.10) }
+                delegate: Rectangle { required property int index; x: (index + 1) * 300; y: 0; width: 1.2 / map.zoom; height: World.H; color: Theme.soften(Theme.seamInk, 0.10) }
             }
             Repeater {
                 model: 5
-                delegate: Rectangle { required property int index; x: 0; y: (index + 1) * 300; width: World.W; height: 1.2 / map.zoom; color: Theme.soften(Theme.lookSeam, 0.10) }
+                delegate: Rectangle { required property int index; x: 0; y: (index + 1) * 300; width: World.W; height: 1.2 / map.zoom; color: Theme.soften(Theme.seamInk, 0.10) }
             }
             Shape {
                 anchors.fill: parent
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
-                    fillColor: Theme.soften(Theme.accent, 0.16)
-                    strokeColor: Theme.soften(Theme.accent, 0.42)
+                    fillColor: Theme.soften(Theme.accFill, 0.16)
+                    strokeColor: Theme.soften(Theme.accFill, 0.42)
                     strokeWidth: map.strokeW
                     joinStyle: ShapePath.RoundJoin
                     fillRule: ShapePath.WindingFill
@@ -155,12 +155,12 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height - 5
                     width: 10; height: 10; rotation: 45
-                    color: pin.focused ? Theme.accent : Theme.text
+                    color: pin.focused ? Theme.accInk : Theme.text
                 }
                 SmoothRect {
                     anchors.fill: parent
                     radius: Theme.r2 + 2
-                    color: pin.focused ? Theme.accent : Theme.text
+                    color: pin.focused ? Theme.accInk : Theme.text
                 }
                 PhotosTile {
                     anchors.fill: parent
@@ -173,7 +173,7 @@ Item {
                 Rectangle {
                     x: parent.width - width / 2 - 4; y: -height / 2 + 4
                     width: Math.max(22, cnt.implicitWidth + 10); height: 22; radius: 11
-                    color: Theme.accent
+                    color: Theme.accInk
                     border.width: 1.5
                     border.color: Theme.void_
                     Text {
@@ -318,7 +318,7 @@ Item {
                             width: chipT.implicitWidth + 2 * Theme.s3
                             height: 26
                             radius: 13
-                            color: chipH.hovered ? Theme.soften(Theme.accent, 0.22) : Theme.soften(Theme.text, 0.06)
+                            color: chipH.hovered ? Theme.soften(Theme.accFill, 0.22) : Theme.soften(Theme.washInk, 0.06)
                             Text {
                                 id: chipT
                                 anchors.centerIn: parent
@@ -342,12 +342,12 @@ Item {
                 height: 52
                 readonly property string th: (prow.modelData.cover && map.lib.thumbs[prow.modelData.cover]) || prow.modelData.th || ""
                 Component.onCompleted: if (!prow.th.length && prow.modelData.cover) map.lib.need(prow.modelData.cover)
-                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: prowH.hovered }
+                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: prowH.hovered }
                 SmoothRect {
                     anchors.fill: parent
                     visible: map.focusPlace === prow.modelData.place + "|" + prow.modelData.country
                     radius: Theme.r2
-                    color: Theme.soften(Theme.accent, 0.18)
+                    color: Theme.soften(Theme.accFill, 0.18)
                 }
                 PhotosTile {
                     x: Theme.s2; y: 6

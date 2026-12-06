@@ -34,10 +34,10 @@ Item {
     }
 
     readonly property color iceElevated: Theme.elevated
-    readonly property color iceSeam:     Theme.lookSeam
-    readonly property color icePeak: Theme.stateLayer[6]
-    readonly property color iceHover: Theme.stateLayer[5]
-    readonly property color iceFocus: Theme.stateLayer[0]
+    readonly property color iceSeam:     Theme.seamInk
+    readonly property color icePeak: Theme.litState[6]
+    readonly property color iceHover: Theme.litState[5]
+    readonly property color iceFocus: Theme.litState[0]
     readonly property color magmaMark:   Theme.paintLayers.magma[5]
 
     readonly property bool lit: face.activeFocus

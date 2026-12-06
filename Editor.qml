@@ -743,7 +743,7 @@ AppWindow {
                                 color: tabItem.current ? Theme.elevated : Theme.text
                                 opacity: tabItem.current ? 0.92 : (tabHov.hovered ? Theme.aHover : 0)
                                 border.width: tabItem.current ? Theme.hair : 0
-                                border.color: Theme.lookSeam
+                                border.color: Theme.seamInk
                             }
                             Rectangle {     // the lit top edge of the tab in front
                                 visible: tabItem.current
@@ -751,7 +751,7 @@ AppWindow {
                                 anchors.leftMargin: Theme.s2; anchors.rightMargin: Theme.s2
                                 height: 2
                                 radius: 1
-                                color: Theme.accent
+                                color: Theme.accInk
                             }
                             NyxIcon {
                                 id: tabGlyph
@@ -760,7 +760,7 @@ AppWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: tabItem.ro ? "lock" : "note"
                                 size: 14
-                                color: tabItem.current ? Theme.accent : Theme.textMuted
+                                color: tabItem.current ? Theme.accInk : Theme.textMuted
                             }
                             Text { textFormat: Text.PlainText;
                                 id: tabLabel
@@ -788,7 +788,7 @@ AppWindow {
                                     visible: tabItem.dirty && !tabHov.hovered
                                     anchors.centerIn: parent
                                     width: 8; height: 8; radius: 4
-                                    color: Theme.copper
+                                    color: Theme.weave
                                 }
                                 Rectangle {
                                     visible: tabHov.hovered || (tabItem.current && !tabItem.dirty)
@@ -947,7 +947,7 @@ AppWindow {
                     anchors.centerIn: parent
                     width: Math.min(560, parent.width - Theme.s8 * 2)
                     spacing: Theme.s4
-                    NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "note"; size: 40; color: Theme.accent }
+                    NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "note"; size: 40; color: Theme.accInk }
                     Text { textFormat: Text.PlainText;
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
@@ -1640,14 +1640,14 @@ AppWindow {
                 radius: Theme.r1
                 color: Theme.elevated
                 border.width: Theme.hair
-                border.color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warn : Theme.lookSeam
+                border.color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warn : Theme.seamInk
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s4
                     anchors.rightMargin: Theme.s2
                     spacing: Theme.s3
                     NyxIcon { name: pane.banner === "readonly" ? "lock" : pane.banner === "large" || pane.banner === "latin" || pane.banner === "mixed" ? "info" : "warn"; size: 16
-                              color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warn : Theme.accent }
+                              color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warn : Theme.accInk }
                     Text { textFormat: Text.PlainText;
                         Layout.fillWidth: true
                         elide: Text.ElideRight
@@ -1683,7 +1683,7 @@ AppWindow {
                     radius: Theme.r2
                     color: Theme.surface
                     border.width: Theme.hair
-                    border.color: edit.activeFocus ? Theme.tokenAccentHairline : Theme.lookSeam
+                    border.color: edit.activeFocus ? Theme.litLook[4] : Theme.seamInk
                     clip: true
 
                     // line numbers
@@ -1694,7 +1694,7 @@ AppWindow {
                         width: pane.gutterW
                         height: parent.height
                         clip: true
-                        Rectangle { anchors.right: parent.right; width: Theme.hair; height: parent.height; color: Theme.lookSeam }
+                        Rectangle { anchors.right: parent.right; width: Theme.hair; height: parent.height; color: Theme.seamInk }
                         Repeater {
                             model: pane.rows.length
                             delegate: Text { textFormat: Text.PlainText;
@@ -1763,7 +1763,7 @@ AppWindow {
                                 // the current match is the selection too: a copper ring, so the word stays readable
                                 color: modelData.cur ? "transparent" : Qt.rgba(Theme.gold.r, Theme.gold.g, Theme.gold.b, 0.26)
                                 border.width: modelData.cur ? Math.max(1, Theme.hair) : 0
-                                border.color: Theme.copper
+                                border.color: Theme.weave
                             }
                         }
                         // matching brackets
@@ -1776,7 +1776,7 @@ AppWindow {
                                 radius: 2
                                 color: "transparent"
                                 border.width: 1
-                                border.color: modelData.bad ? Theme.danger : Theme.accent
+                                border.color: modelData.bad ? Theme.danger : Theme.accInk
                             }
                         }
                         // the coloured copy of the visible lines, exactly under the text being edited
@@ -1824,10 +1824,10 @@ AppWindow {
                             tabStopDistance: pane.charW * win.prefs.tabWidth
                             color: pane.highlighting ? "transparent" : Theme.text
                             selectedTextColor: pane.highlighting ? "transparent" : Theme.text
-                            selectionColor: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.30)
+                            selectionColor: Qt.rgba(Theme.accInk.r, Theme.accInk.g, Theme.accInk.b, 0.30)
                             cursorDelegate: Rectangle {
                                 width: 2
-                                color: Theme.accent
+                                color: Theme.accInk
                                 visible: edit.activeFocus
                                 SequentialAnimation on opacity {
                                     running: edit.activeFocus && !pane.loading
@@ -1874,7 +1874,7 @@ AppWindow {
                     radius: Theme.r2
                     color: Theme.elevated
                     border.width: Theme.hair
-                    border.color: Theme.lookSeam
+                    border.color: Theme.seamInk
                     clip: true
                     Flickable {
                         id: prevFlick
@@ -1890,7 +1890,7 @@ AppWindow {
                             wrapMode: Text.WordWrap
                             text: parent.parent.visible ? Syn.safeMarkdown(edit.text) : ""   // plaintext-ok: Syn.safeMarkdown turns raw HTML and pictures into text/links (Q-039f D1)
                             color: Theme.text
-                            linkColor: Theme.accent
+                            linkColor: Theme.accInk
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody + 1
                             renderType: Theme.textCrisp
@@ -1921,7 +1921,7 @@ AppWindow {
             radius: Theme.r3
             color: Theme.elevated
             border.width: Theme.hair
-            border.color: Theme.lookSeam
+            border.color: Theme.seamInk
             TapHandler { }   // a click on the card does not close it
             Flickable {
                 id: keysFlick
@@ -1954,7 +1954,7 @@ AppWindow {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: Theme.s3
-                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 170; text: modelData[0]; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                                Text { textFormat: Text.PlainText; Layout.preferredWidth: 170; text: modelData[0]; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                                 Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: modelData[1]; color: Theme.text; elide: Text.ElideRight; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                             }
                         }

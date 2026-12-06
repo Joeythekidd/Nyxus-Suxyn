@@ -220,7 +220,7 @@ SetPage {
                 visible: page.lookSet !== "magma"
                 renderType: Theme.textCrisp
                 text: qsTr("GLACIER")
-                color: Theme.accent
+                color: Theme.accInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.instTCap
                 font.weight: Font.DemiBold

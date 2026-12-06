@@ -23,7 +23,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.r1 - 2
-        color: hcHov.hovered ? Theme.soften(Theme.text, Theme.aFaint) : "transparent"
+        color: hcHov.hovered ? Theme.soften(Theme.washInk, Theme.aFaint) : "transparent"
     }
     Text {
         anchors.fill: parent

@@ -27,7 +27,7 @@ Item {
         radius: Theme.r2
         color: Theme.soften(Theme.void_, 0.34)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.text, Theme.aWash)
+        border.color: Theme.soften(Theme.washInk, Theme.aWash)
     }
 
     ColumnLayout {
@@ -102,7 +102,7 @@ Item {
                     wrapMode: TextEdit.WrapAnywhere
                     text: pv.kind === "text" ? String(pv.peek.text || "") + (pv.peek.truncated ? "\n…" : "") : ""
                     color: FaceKit.text
-                    selectionColor: Theme.soften(Theme.accent, 0.45)
+                    selectionColor: Theme.soften(Theme.accFill, 0.45)
                     selectedTextColor: Theme.text
                     font.family: FaceKit.fNum
                     font.pixelSize: Theme.instTCap

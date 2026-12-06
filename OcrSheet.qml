@@ -131,7 +131,7 @@ FocusScope {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s4
-                SetGlyph { name: "shot-ocr"; size: 18; color: Theme.copper }
+                SetGlyph { name: "shot-ocr"; size: 18; color: Theme.weave }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
@@ -153,7 +153,7 @@ FocusScope {
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.5)
                 border.width: 1
-                border.color: ed.activeFocus ? Theme.copper : Theme.soften(Theme.text, Theme.aWash)
+                border.color: ed.activeFocus ? Theme.weave : Theme.soften(Theme.washInk, Theme.aWash)
                 clip: true
 
                 Flickable {
@@ -176,7 +176,7 @@ FocusScope {
                         selectByMouse: true
                         persistentSelection: true
                         readOnly: sh.busy
-                        selectionColor: Theme.soften(Theme.copper, 0.35)
+                        selectionColor: Theme.soften(Theme.weave, 0.35)
                         Accessible.role: Accessible.EditableText
                         Accessible.name: qsTr("Recognised text")
                         onCursorRectangleChanged: {

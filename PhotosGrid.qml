@@ -451,7 +451,7 @@ Item {
                                     return true;
                                 }
                                 text: all ? qsTr("Deselect") : qsTr("Select")
-                                color: Theme.accent
+                                color: Theme.accInk
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.DemiBold
@@ -793,9 +793,9 @@ Item {
         y: Math.min(g.bandY0, g.bandY1) - list.contentY
         width: Math.abs(g.bandX1 - g.bandX0)
         height: Math.abs(g.bandY1 - g.bandY0)
-        color: Theme.soften(Theme.accent, 0.14)
+        color: Theme.soften(Theme.accFill, 0.14)
         border.width: 1
-        border.color: Theme.soften(Theme.accent, 0.8)
+        border.color: Theme.soften(Theme.accFill, 0.8)
         radius: 2
     }
 
@@ -814,7 +814,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top; anchors.bottom: parent.bottom
             width: 1
-            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            color: Theme.soften(Theme.seamInk, Theme.aRule)
         }
         Repeater {
             model: scrub.marks
@@ -839,7 +839,7 @@ Item {
             y: scrub.thumbF * scrub.height
             width: 6; height: scrub.thumbH
             radius: 3
-            color: Theme.soften(Theme.accent, scrubMa.containsMouse || scrubMa.pressed ? 0.85 : 0.45)
+            color: Theme.soften(Theme.accFill, scrubMa.containsMouse || scrubMa.pressed ? 0.85 : 0.45)
         }
         // the month under the pointer, while hovering or dragging
         Rectangle {
@@ -851,7 +851,7 @@ Item {
             radius: Theme.r1
             color: Theme.soften(Theme.void_, 0.88)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.lookSeam, 0.7)
+            border.color: Theme.soften(Theme.seamInk, 0.7)
             Text {
                 id: tipText
                 anchors.centerIn: parent

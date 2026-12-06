@@ -46,11 +46,11 @@ Flickable {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
-                        SetGlyph { name: modelData.name === "nyxus" ? "shieldok" : "box"; size: 16; color: modelData.name === "nyxus" ? Theme.plum : Theme.accent }
+                        SetGlyph { name: modelData.name === "nyxus" ? "shieldok" : "box"; size: 16; color: modelData.name === "nyxus" ? Theme.plum : Theme.accInk }
                         ColumnLayout {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
@@ -76,7 +76,7 @@ Flickable {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 52
-                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                     spacing: Theme.s5
@@ -105,11 +105,11 @@ Flickable {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
-                        SetGlyph { name: "layers"; size: 16; color: Qt.color(Theme.iceLayer[5]) }
+                        SetGlyph { name: "layers"; size: 16; color: Qt.color(Theme.litIce[5]) }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
@@ -190,7 +190,7 @@ Flickable {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: upCol.implicitHeight + 2 * Theme.s5
-                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                 ColumnLayout {
                     id: upCol
                     anchors.fill: parent; anchors.margins: Theme.s5
@@ -227,7 +227,7 @@ Flickable {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: auCol.implicitHeight + 2 * Theme.s5
-                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                 ColumnLayout {
                     id: auCol
                     anchors.fill: parent; anchors.margins: Theme.s5

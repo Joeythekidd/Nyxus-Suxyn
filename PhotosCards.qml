@@ -127,13 +127,13 @@ Item {
                     visible: cd.isNew
                     anchors.fill: parent
                     radius: Theme.r3
-                    color: Theme.soften(Theme.accent, cd.hot ? 0.12 : 0.05)
+                    color: Theme.soften(Theme.accFill, cd.hot ? 0.12 : 0.05)
                     border.width: 1.5
-                    border.color: Theme.soften(Theme.accent, cd.hot ? 0.8 : 0.4)
+                    border.color: Theme.soften(Theme.accFill, cd.hot ? 0.8 : 0.4)
                     Column {
                         anchors.centerIn: parent
                         spacing: Theme.s3
-                        SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "plus"; size: 32; color: Theme.accent }
+                        SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "plus"; size: 32; color: Theme.accInk }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: qsTr("New album")
@@ -148,10 +148,10 @@ Item {
                     visible: cd.isSmart
                     anchors.fill: parent
                     radius: Theme.r3
-                    color: Theme.soften(Theme.accent, cd.hot ? 0.14 : 0.07)
+                    color: Theme.soften(Theme.accFill, cd.hot ? 0.14 : 0.07)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.accent, cd.hot ? 0.7 : 0.35)
-                    SetGlyph { anchors.centerIn: parent; name: cd.modelData.glyph || "layers"; size: 40; color: Theme.accent }
+                    border.color: Theme.soften(Theme.accFill, cd.hot ? 0.7 : 0.35)
+                    SetGlyph { anchors.centerIn: parent; name: cd.modelData.glyph || "layers"; size: 40; color: Theme.accInk }
                     Text {
                         anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: Theme.s4
                         text: qsTr("Smart album")
@@ -165,9 +165,9 @@ Item {
                     visible: !cards.people && !cd.isNew && !cd.isSmart && cd.pths.length === 0
                     anchors.fill: parent
                     radius: Theme.r3
-                    color: Theme.soften(Theme.text, 0.05)
+                    color: Theme.soften(Theme.washInk, 0.05)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.text, 0.08)
+                    border.color: Theme.soften(Theme.washInk, 0.08)
                     SetGlyph { anchors.centerIn: parent; name: "layers"; size: 32; color: Theme.textDim }
                 }
                 SmoothRect {
@@ -176,7 +176,7 @@ Item {
                     radius: Theme.r3
                     color: "transparent"
                     border.width: 2
-                    border.color: Theme.accent
+                    border.color: Theme.accInk
                 }
             }
             // ── name and count ──

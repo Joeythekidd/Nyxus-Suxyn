@@ -21,7 +21,7 @@ SetCard {
                     required property var modelData
                     width: 14; height: 24; radius: Theme.s2
                     color: Qt.color(modelData)
-                    border.width: 1; border.color: Theme.soften(Theme.text, Theme.gVeil)
+                    border.width: 1; border.color: Theme.soften(Theme.washInk, Theme.gVeil)
                 }
             }
         }

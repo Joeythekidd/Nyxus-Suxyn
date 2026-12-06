@@ -53,7 +53,7 @@ Item {
             SmoothRect {
                 anchors.fill: parent; radius: Theme.rFull
                 color: Theme.soften(Theme.elevated, ah.hovered ? 0.95 : 0.75)
-                border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, ah.hovered ? Theme.aFocus : 0.5)
+                border.width: Theme.hair; border.color: Theme.soften(Theme.seamInk, ah.hovered ? Theme.aFocus : 0.5)
             }
             SetGlyph { anchors.centerIn: parent; name: "chev"; size: 18; color: Theme.text; rotation: arrow.modelData.d < 0 ? 180 : 0 }
             HoverHandler { id: ah; cursorShape: Qt.PointingHandCursor }

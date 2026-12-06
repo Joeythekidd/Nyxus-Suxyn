@@ -1146,19 +1146,20 @@ AppWindow {
             anchors.fill: parent
             radius: key.rad
             visible: !key.flat
-            color: key.cu && key.on ? Theme.soften(Theme.copper, 0.14)
-                 : key.prize || key.on ? Theme.soften(Theme.accent, 0.30)
-                 : key.soft ? Theme.soften(Theme.text, Theme.aFaint)
-                 : key.role === "chip" ? Theme.soften(Theme.textDim, 0.08)
-                 : Theme.soften(Theme.textDim, Theme.aWash)
+            color: key.cu && key.on ? Theme.soften(Theme.weave, 0.14)
+                 : key.prize || key.on ? Theme.soften(Theme.accFill, 0.30)
+                 : key.soft ? Theme.soften(Theme.washInk, Theme.aFaint)
+                 : key.role === "chip" ? Theme.soften(Theme.washDim, 0.08)
+                 : Theme.soften(Theme.washDim, Theme.aWash)
             border.width: key.bw
-            border.color: key.cu && key.on ? Theme.copper
-                        : key.prize || key.on ? Theme.soften(Theme.accent, 0.9)
-                        : key.soft ? Theme.soften(Theme.lookSeam, key.hot ? Theme.aFocus : Theme.aRule)
-                        : Theme.soften(Theme.lookSeam, key.hot ? Theme.aFocus : Theme.aStrong)
+            border.color: key.cu && key.on ? Theme.weave
+                        : key.prize || key.on ? Theme.soften(Theme.accFill, 0.9)
+                        : key.soft ? Theme.soften(Theme.seamInk, key.hot ? Theme.aFocus : Theme.aRule)
+                        : Theme.soften(Theme.seamInk, key.hot ? Theme.aFocus : Theme.aStrong)
             opacity: key.dim ? 0.4 : 1
         }
         HoverWash {
+            rose: Theme.rose
             anchors.fill: parent
             radius: key.rad
             hovered: keyHov.hovered && !key.dim
@@ -1168,8 +1169,8 @@ AppWindow {
             anchors.centerIn: parent
             textFormat: Text.PlainText
             text: key.caption
-            color: key.cu && key.on ? Theme.copperGlow
-                 : key.role === "op" ? Theme.accent
+            color: key.cu && key.on ? Theme.weaveGlow
+                 : key.role === "op" ? Theme.accInk
                  : key.flat ? (key.dim ? Theme.textDim : Theme.textMuted)
                  : key.role === "aux" ? Theme.textMuted
                  : Theme.text
@@ -1255,12 +1256,12 @@ AppWindow {
         SmoothRect {
             anchors.fill: parent
             radius: Theme.r1
-            color: chip.on ? Theme.soften(Theme.accent, 0.30) : chip.quiet ? "transparent" : Theme.soften(Theme.textDim, 0.08)
+            color: chip.on ? Theme.soften(Theme.accFill, 0.30) : chip.quiet ? "transparent" : Theme.soften(Theme.washDim, 0.08)
             border.width: chip.bw
-            border.color: chip.on ? Theme.soften(Theme.accent, 0.9)
-                        : chip.quiet ? "transparent" : Theme.soften(Theme.lookSeam, chipHov.hovered ? Theme.aFocus : 0.6)
+            border.color: chip.on ? Theme.soften(Theme.accFill, 0.9)
+                        : chip.quiet ? "transparent" : Theme.soften(Theme.seamInk, chipHov.hovered ? Theme.aFocus : 0.6)
         }
-        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed }
         Text {
             id: label
             anchors.centerIn: parent
@@ -1464,8 +1465,8 @@ AppWindow {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: brow.picked ? Theme.soften(Theme.copper, 0.10) : "transparent"
-                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
+                                color: brow.picked ? Theme.soften(Theme.weave, 0.10) : "transparent"
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
                             }
                             Rectangle {
                                 visible: brow.picked
@@ -1474,7 +1475,7 @@ AppWindow {
                                 width: 3
                                 height: parent.height - 8
                                 radius: 1.5
-                                color: Theme.copper
+                                color: Theme.weave
                             }
                             Text {
                                 x: Theme.s5
@@ -1482,7 +1483,7 @@ AppWindow {
                                 height: parent.height
                                 textFormat: Text.PlainText
                                 text: brow.modelData.name
-                                color: brow.picked ? Theme.copperGlow : Theme.textMuted
+                                color: brow.picked ? Theme.weaveGlow : Theme.textMuted
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 font.weight: brow.picked ? Font.DemiBold : Font.Medium
@@ -1853,10 +1854,10 @@ AppWindow {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: Theme.soften(Theme.text, Theme.aFaint)
+                                color: Theme.soften(Theme.washInk, Theme.aFaint)
                                 border.width: win.faceBorder
-                                border.color: Theme.soften(Theme.text, Theme.aWash)
-                                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: trowHov.hovered; pressed: trowTap.pressed }
+                                border.color: Theme.soften(Theme.washInk, Theme.aWash)
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: trowHov.hovered; pressed: trowTap.pressed }
                             }
                             Text {
                                 x: Theme.s5
@@ -1897,7 +1898,7 @@ AppWindow {
                                 y: parent.height - height - Theme.s4 - 2
                                 textFormat: Text.PlainText
                                 text: trow.modelData.pg ? Pg.baseName(trow.modelData.pg.base) + " \u00B7 " + Pg.wordName(trow.modelData.pg.word) : ""
-                                color: Theme.copper
+                                color: Theme.weave
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tCaption
                                 font.letterSpacing: Theme.trackLabel * 0.5
@@ -1968,10 +1969,10 @@ AppWindow {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: Theme.soften(Theme.text, Theme.aFaint)
+                                color: Theme.soften(Theme.washInk, Theme.aFaint)
                                 border.width: win.faceBorder
-                                border.color: Theme.soften(Theme.text, Theme.aWash)
-                                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: mrowHov.hovered; pressed: mrowTap.pressed }
+                                border.color: Theme.soften(Theme.washInk, Theme.aWash)
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: mrowHov.hovered; pressed: mrowTap.pressed }
                             }
                             Text {
                                 x: Theme.s5
@@ -2100,10 +2101,10 @@ AppWindow {
                                 SmoothRect {
                                     anchors.fill: parent
                                     radius: Theme.r2
-                                    color: card.picked ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint)
+                                    color: card.picked ? Theme.soften(Theme.accFill, Theme.aHover) : Theme.soften(Theme.washInk, Theme.aFaint)
                                     border.width: win.faceBorder
-                                    border.color: card.picked ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
-                                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
+                                    border.color: card.picked ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
+                                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
                                 }
                                 Rectangle {
                                     visible: card.picked
@@ -2112,7 +2113,7 @@ AppWindow {
                                     width: 4
                                     height: parent.height - 2 * Theme.r2
                                     radius: 2
-                                    color: Theme.accent
+                                    color: Theme.accInk
                                 }
                                 AppCap {
                                     x: Theme.s6
@@ -2166,7 +2167,7 @@ AppWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         textFormat: Text.PlainText
                                         text: win.unitName(card.isFrom ? win.cvFrom : win.cvTo)
-                                        color: Theme.accent
+                                        color: Theme.accInk
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tBody
                                         font.weight: Font.DemiBold
@@ -2223,7 +2224,7 @@ AppWindow {
                             anchors.right: parent.right; anchors.rightMargin: Theme.s5
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Refresh")
-                            color: rlHov.hovered ? Theme.text : Theme.accent
+                            color: rlHov.hovered ? Theme.text : Theme.accInk
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Font.DemiBold
@@ -2280,8 +2281,8 @@ AppWindow {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: urow.isFrom || urow.isTo ? Theme.soften(Theme.accent, 0.14) : "transparent"
-                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: urowHov.hovered; pressed: urowTap.pressed }
+                                color: urow.isFrom || urow.isTo ? Theme.soften(Theme.accFill, 0.14) : "transparent"
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: urowHov.hovered; pressed: urowTap.pressed }
                             }
                             Rectangle {
                                 visible: urow.isFrom || urow.isTo
@@ -2290,7 +2291,7 @@ AppWindow {
                                 width: 3
                                 height: parent.height - 12
                                 radius: 1.5
-                                color: Theme.accent
+                                color: Theme.accInk
                             }
                             Text {
                                 x: Theme.s5
@@ -2366,9 +2367,9 @@ AppWindow {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: Theme.soften(Theme.text, Theme.aFaint)
+                                color: Theme.soften(Theme.washInk, Theme.aFaint)
                                 border.width: win.faceBorder
-                                border.color: Theme.soften(Theme.text, Theme.aWash)
+                                border.color: Theme.soften(Theme.washInk, Theme.aWash)
                             }
                             Column {
                                 id: noFeedBody

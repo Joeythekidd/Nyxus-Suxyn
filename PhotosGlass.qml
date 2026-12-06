@@ -17,7 +17,7 @@ Item {
         radius: gl.radius
         color: Theme.soften(Theme.void_, gl.strength)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.lookSeam, 0.75)
+        border.color: Theme.soften(Theme.seamInk, 0.75)
     }
     // top sheen
     Rectangle {
@@ -26,7 +26,7 @@ Item {
         height: Math.min(parent.height / 2, 22)
         radius: gl.radius
         gradient: Gradient {
-            GradientStop { position: 0; color: Theme.soften(Theme.text, 0.07) }
+            GradientStop { position: 0; color: Theme.soften(Theme.washInk, 0.07) }
             GradientStop { position: 1; color: "transparent" }
         }
     }

@@ -37,7 +37,7 @@ ColumnLayout {
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.35)
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                border.color: Theme.soften(Theme.seamInk, Theme.aRule)
             }
             RowLayout {
                 anchors.fill: parent
@@ -64,7 +64,7 @@ ColumnLayout {
                 Text {
                     visible: cmpRow.modelData[2]
                     text: qsTr("newer")
-                    color: Theme.accent
+                    color: Theme.accInk
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Font.DemiBold

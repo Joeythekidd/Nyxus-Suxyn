@@ -96,7 +96,7 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true
         Layout.preferredHeight: auCol.implicitHeight + 2 * Theme.s5
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
         RowLayout {
             id: auCol
             anchors.fill: parent
@@ -107,7 +107,7 @@ ColumnLayout {
                 spacing: Theme.s2
                 RowLayout {
                     spacing: Theme.s3
-                    SetGlyph { name: "clock"; size: 14; color: up.au && up.au.enabled === "enabled" ? Theme.accent : Theme.textDim }
+                    SetGlyph { name: "clock"; size: 14; color: up.au && up.au.enabled === "enabled" ? Theme.accInk : Theme.textDim }
                     Text {
                         renderType: Theme.textCrisp
                         text: up.au && up.au.unknown ? qsTr("Could not read the automatic-update timer (systemctl gave no answer).")
@@ -118,7 +118,7 @@ ColumnLayout {
                                 : qsTr("Automatic updates are switched off.")
                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                     }
-                    StoreChip { visible: up.au && up.au.running === true; text: qsTr("Running now"); tone: Theme.copper; strong: true }
+                    StoreChip { visible: up.au && up.au.running === true; text: qsTr("Running now"); tone: Theme.weave; strong: true }
                 }
                 Repeater {
                     model: up.runs.slice(0, 3)
@@ -174,7 +174,7 @@ ColumnLayout {
         visible: up.lu && up.lu.ok !== undefined
         Layout.preferredHeight: luCol.implicitHeight + 2 * Theme.s5
         SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
-                     border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : Theme.soften(Theme.text, Theme.aWash) }
+                     border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : Theme.soften(Theme.washInk, Theme.aWash) }
         ColumnLayout {
             id: luCol
             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -183,7 +183,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s5
-                SetGlyph { name: "refresh"; size: 14; color: up.lu.found ? Theme.copper : Theme.textDim; Layout.alignment: Qt.AlignTop }
+                SetGlyph { name: "refresh"; size: 14; color: up.lu.found ? Theme.weave : Theme.textDim; Layout.alignment: Qt.AlignTop }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s1
@@ -329,11 +329,11 @@ ColumnLayout {
                 anchors.fill: parent
                 SmoothRect {
                     anchors.fill: parent; radius: Theme.r2
-                    color: row.cur ? Theme.soften(Theme.accent, 0.14) : Theme.soften(Theme.void_, rh.hovered || row.open_ ? 0.44 : 0.24)
+                    color: row.cur ? Theme.soften(Theme.accFill, 0.14) : Theme.soften(Theme.void_, rh.hovered || row.open_ ? 0.44 : 0.24)
                     border.width: Theme.hair
-                    border.color: row.cur || row.open_ ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.text, Theme.aWash)
+                    border.color: row.cur || row.open_ ? Theme.soften(Theme.seamInk, 0.8) : Theme.soften(Theme.washInk, Theme.aWash)
                 }
-                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
+                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
                 RowLayout {
                     id: head
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -353,7 +353,7 @@ ColumnLayout {
                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 240 }
                             Text { renderType: Theme.textCrisp; visible: !row.isG && !!row.u.label && row.u.label !== row.u.name; textFormat: Text.PlainText; text: row.isG ? "" : row.u.name
                                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.maximumWidth: 200 }
-                            StoreChip { visible: !row.isG && row.u.restart === true; text: qsTr("Restart"); tone: Theme.copper }
+                            StoreChip { visible: !row.isG && row.u.restart === true; text: qsTr("Restart"); tone: Theme.weave }
                             StoreChip { visible: !row.isG && row.u.nyxus === true; text: qsTr("Nyxus"); tone: Theme.plum }
                         }
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: row.isG ? "" : (row.u.desc || "")
@@ -376,7 +376,7 @@ ColumnLayout {
                         Layout.preferredWidth: 96
                         Layout.preferredHeight: 20
                         StoreChip { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                    text: row.isG ? "" : up.s.srcLabel(row.u); tone: row.isG ? Theme.accent : up.s.srcColor(row.u) }
+                                    text: row.isG ? "" : up.s.srcLabel(row.u); tone: row.isG ? Theme.accInk : up.s.srcColor(row.u) }
                     }
                     SetButton {
                         visible: !row.isG && up.s.jobState(row.u) === ""
@@ -451,7 +451,7 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: up.flat.length === 0
             spacing: Theme.s4
-            SetGlyph { Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : (up.s && up.s.updError ? "warn" : "check"); size: 32; color: up.s && up.s.updChecking ? Theme.accent : (up.s && up.s.updError ? Theme.warn : Theme.ok) }
+            SetGlyph { Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : (up.s && up.s.updError ? "warn" : "check"); size: 32; color: up.s && up.s.updChecking ? Theme.accInk : (up.s && up.s.updError ? Theme.warn : Theme.ok) }
             Text {
                 renderType: Theme.textCrisp
                 Layout.alignment: Qt.AlignHCenter

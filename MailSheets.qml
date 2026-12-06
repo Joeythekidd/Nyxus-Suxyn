@@ -97,14 +97,14 @@ ColumnLayout {
                 radius: Theme.r1
                 color: Theme.surface
                 border.width: Theme.hair
-                border.color: qr.activeFocus ? Theme.tokenAccentHairline : Theme.lookSeam
+                border.color: qr.activeFocus ? Theme.litLook[4] : Theme.seamInk
                 TextEdit {
                     id: qr
                     renderType: Theme.textCrisp
                     anchors.fill: parent; anchors.margins: Theme.s3
                     text: (sh.app.prefs.quickReplies || []).join("\n")
                     color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; selectByMouse: true; wrapMode: TextEdit.Wrap
-                    selectionColor: Theme.soften(Theme.accent, 0.35)
+                    selectionColor: Theme.soften(Theme.accFill, 0.35)
                     onActiveFocusChanged: if (!activeFocus) sh.app.setPref("quickReplies", qr.text.split("\n").map(function (x) { return x.trim(); }).filter(function (x) { return x.length; }).slice(0, 8))
                 }
             }
@@ -276,12 +276,12 @@ ColumnLayout {
                 Lbl { text: qsTr("Text") }
                 Rectangle {
                     Layout.fillWidth: true; Layout.preferredHeight: 140; radius: Theme.r1; color: Theme.surface; border.width: Theme.hair
-                    border.color: tplText.activeFocus ? Theme.tokenAccentHairline : Theme.lookSeam
+                    border.color: tplText.activeFocus ? Theme.litLook[4] : Theme.seamInk
                     TextEdit {
                         id: tplText
                         renderType: Theme.textCrisp
                         anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; selectByMouse: true
-                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectionColor: Theme.soften(Theme.accent, 0.35)
+                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectionColor: Theme.soften(Theme.accFill, 0.35)
                         text: sh.tplIdx >= 0 ? (sh.tpls[sh.tplIdx].text || "") : ""
                         onTextChanged: if (activeFocus) sh.setTpl("text", tplText.text)
                     }
@@ -353,7 +353,7 @@ ColumnLayout {
                     Layout.fillWidth: kc.index % 2 === 1
                     Layout.preferredWidth: kc.index % 2 === 0 ? 150 : -1
                     text: kc.row[kc.index % 2]
-                    color: kc.index % 2 === 0 ? Theme.accent : Theme.text
+                    color: kc.index % 2 === 0 ? Theme.accInk : Theme.text
                     font.family: kc.index % 2 === 0 ? Theme.fNum : Theme.fUi
                     font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight
@@ -411,9 +411,9 @@ ColumnLayout {
                     required property var modelData
                     readonly property bool on: dc.modelData.ms === sh.whenDay
                     width: 74; height: 58; radius: Theme.r1
-                    color: dc.on ? Theme.soften(Theme.accent, Theme.aRim) : dcHov.hovered ? Theme.soften(Theme.accent, Theme.aWash) : Theme.surface
+                    color: dc.on ? Theme.soften(Theme.accFill, Theme.aRim) : dcHov.hovered ? Theme.soften(Theme.accFill, Theme.aWash) : Theme.surface
                     border.width: Theme.hair
-                    border.color: dc.on ? Theme.soften(Theme.accent, Theme.aFocus) : Theme.lookSeam
+                    border.color: dc.on ? Theme.soften(Theme.accFill, Theme.aFocus) : Theme.seamInk
                     Column {
                         anchors.centerIn: parent
                         Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: dc.modelData.rel === 0 ? qsTr("Today") : dc.modelData.rel === 1 ? qsTr("Tomorrow") : Qt.locale().dayName(dc.modelData.dow, Locale.ShortFormat); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
@@ -472,7 +472,7 @@ ColumnLayout {
                 : sh.unsub.how === "mailto" ? qsTr("This list unsubscribes by email. Mail sends one short message to %1 from your account (no copy is kept in Sent).").arg(String(sh.unsub.mailto).replace(/^mailto:/i, "").split("?")[0])
                 : qsTr("This list unsubscribes on its web page, which opens in the browser:")
         }
-        Text { textFormat: Text.PlainText; visible: !!sh.unsub && sh.unsub.how === "web"; Layout.fillWidth: true; text: sh.unsub ? sh.unsub.url : ""; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
+        Text { textFormat: Text.PlainText; visible: !!sh.unsub && sh.unsub.how === "web"; Layout.fillWidth: true; text: sh.unsub ? sh.unsub.url : ""; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
         Lbl { visible: sh.unsubDone.length > 0; color: Theme.ok; text: sh.unsubDone }
         RowLayout {
             Layout.fillWidth: true

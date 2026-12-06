@@ -72,7 +72,7 @@ Item {
         property string k: chip.it && chip.it._kind ? chip.it._kind : "playlist"
         implicitWidth: 220; implicitHeight: 56
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; ground: Theme.elevated }
-        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: chipHov.hovered; pressed: chipTap.pressed }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: chipHov.hovered; pressed: chipTap.pressed }
         Row {
             anchors.fill: parent; anchors.margins: Theme.s3
             spacing: Theme.s4
@@ -164,7 +164,7 @@ Item {
                                     text: home.a.viaIpc ? (home.a.isPlaying ? qsTr("NOW PLAYING") : qsTr("PAUSED"))
                                         : home.a.otherSource ? qsTr("PLAYING IN %1").arg(MediaSource.sourceLabel.toUpperCase())
                                         : home.a.hasSession ? qsTr("PICK UP WHERE YOU LEFT OFF") : qsTr("READY WHEN YOU ARE")
-                                    color: home.a.isPlaying ? Theme.copperGlow : Theme.textDim
+                                    color: home.a.isPlaying ? Theme.weaveGlow : Theme.textDim
                                     font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold; font.letterSpacing: 1.2
                                     width: parent.width; elide: Text.ElideRight
                                     renderType: Theme.textCrisp
@@ -191,7 +191,7 @@ Item {
                             visible: lastRow.last !== null
                             x: Theme.s5; y: nowTop.y + 104 + Theme.s4
                             width: parent.width - 2 * Theme.s5; height: 30
-                            Rectangle { anchors.fill: parent; radius: Theme.r1; color: lastHov.hovered ? Theme.soften(Theme.text, 0.06) : "transparent" }
+                            Rectangle { anchors.fill: parent; radius: Theme.r1; color: lastHov.hovered ? Theme.soften(Theme.washInk, 0.06) : "transparent" }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
@@ -208,7 +208,7 @@ Item {
                             x: Theme.s5; y: nowTop.y + 104 + Theme.s4
                             width: parent.width - 2 * Theme.s5; height: 3; radius: 1.5
                             color: Theme.shelfDeep
-                            Rectangle { width: parent.width * home.a.progress; height: parent.height; radius: 1.5; color: Theme.tokenAccentPrimary }
+                            Rectangle { width: parent.width * home.a.progress; height: parent.height; radius: 1.5; color: Theme.icePrime }
                         }
                         Row {
                             x: Theme.s5
@@ -249,7 +249,7 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 58
                                     StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; ground: Theme.elevated }
-                                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: figHov.hovered }
+                                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: figHov.hovered }
                                     Column {
                                         anchors.left: parent.left; anchors.leftMargin: Theme.s4
                                         anchors.verticalCenter: parent.verticalCenter
@@ -295,7 +295,7 @@ Item {
                         Text {
                             text: qsTr("See all")
                             visible: home.a.historyRows.length > 0
-                            color: seeHov.hovered ? Theme.text : Theme.tealGlow; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                            color: seeHov.hovered ? Theme.text : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                             HoverHandler { id: seeHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: home.a.go("history") }
                         }
@@ -316,7 +316,7 @@ Item {
                         Item { Layout.fillWidth: true }
                         Text {
                             text: qsTr("See all")
-                            color: seeHov2.hovered ? Theme.text : Theme.tealGlow; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                            color: seeHov2.hovered ? Theme.text : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                             HoverHandler { id: seeHov2; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: home.a.go("recent") }
                         }
@@ -386,7 +386,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 120
                     StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; ground: Theme.elevated }
-                    HoverWash { anchors.fill: parent; radius: Theme.r3; hovered: bestHov.hovered }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r3; hovered: bestHov.hovered }
                     Row {
                         anchors.fill: parent; anchors.margins: Theme.s4
                         spacing: Theme.s5

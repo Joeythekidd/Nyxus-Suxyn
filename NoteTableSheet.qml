@@ -73,7 +73,7 @@ FocusScope {
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.5)
                     border.width: 1
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.washInk, Theme.aWash)
                 }
                 Grid {
                     anchors.fill: parent
@@ -88,7 +88,7 @@ FocusScope {
                             width: (parent.width - (sh.cols - 1) * 2) / sh.cols
                             height: (parent.height - (Math.min(sh.rows, 6) - 1) * 2) / Math.min(sh.rows, 6)
                             radius: 2
-                            color: head ? Theme.soften(Theme.accent, 0.30) : Theme.soften(Theme.text, 0.07)
+                            color: head ? Theme.soften(Theme.accFill, 0.30) : Theme.soften(Theme.washInk, 0.07)
                         }
                     }
                 }

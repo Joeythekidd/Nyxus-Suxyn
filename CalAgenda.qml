@@ -21,7 +21,7 @@ Item {
     property var events: []
     property string todayIso: ""
     property bool ap: false
-    property var colourOf: function (ev) { return Theme.accent }
+    property var colourOf: function (ev) { return Theme.accInk }
     property string emptyTitle: qsTr("Nothing here.")
     property string emptyHint: ""
     property string tomorrowIso: ""
@@ -97,7 +97,7 @@ Item {
                             AppCap {
                                 visible: grp.today || grp.modelData.iso === ag.tomorrowIso
                                 label: grp.today ? qsTr("Today") : qsTr("Tomorrow")
-                                color: Theme.accent
+                                color: Theme.accInk
                             }
                         }
                         Text {
@@ -132,11 +132,11 @@ Item {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: row.note ? "transparent" : Theme.soften(Theme.text, Theme.aFaint)
+                                color: row.note ? "transparent" : Theme.soften(Theme.washInk, Theme.aFaint)
                                 border.width: Theme.hair
-                                border.color: row.note ? Theme.soften(Theme.tokenAccentPrimary, 0.30) : Theme.soften(Theme.text, Theme.aWash)
+                                border.color: row.note ? Theme.soften(Theme.icePrime, 0.30) : Theme.soften(Theme.washInk, Theme.aWash)
                             }
-                            HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered; pressed: rt.pressed }
+                            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered; pressed: rt.pressed }
                             Rectangle {
                                 x: Theme.s4; width: 4; height: parent.height - 2 * Theme.s4
                                 anchors.verticalCenter: parent.verticalCenter
@@ -167,7 +167,7 @@ Item {
                                     renderType: Theme.textCrisp
                                     textFormat: Text.PlainText
                                     text: (row.note ? "★  " : (row.modelData.source === "reminders" ? "⏰  " : "")) + row.modelData.title
-                                    color: row.note ? Theme.tokenAccentPrimary : (row.done ? Theme.textDim : Theme.text)
+                                    color: row.note ? Theme.icePrime : (row.done ? Theme.textDim : Theme.text)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.strikeout: row.done
@@ -221,7 +221,7 @@ Item {
                             TapHandler { id: rt; onTapped: row.note ? ag.dayTapped(row.modelData.iso) : ag.eventTapped(row.modelData)
                                          onDoubleTapped: if (!row.note) ag.eventOpened(row.modelData) }
                             Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; visible: !row.note && ag.chosenKey === row.modelData.id + "|" + (row.modelData.occ || row.modelData.iso)
-                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
+                                        border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (!row.note) ag.eventMenu(row.modelData) }
                         }
                     }

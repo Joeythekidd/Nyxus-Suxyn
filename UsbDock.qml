@@ -111,7 +111,7 @@ PanelWindow {
             color: "transparent"
             antialiasing: true
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
+            border.color: Theme.soften(Theme.seamInk, 0.45)
         }
 
         ColumnLayout {
@@ -184,7 +184,7 @@ PanelWindow {
                         Text {
                             renderType: Theme.textCrisp
                             text: row.modelData.mount !== "" ? qsTr("Open") : qsTr("Mount")
-                            color: Theme.paintLayers.glacier[0]
+                            color: Theme.litLook[0]
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -216,7 +216,7 @@ PanelWindow {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("USB settings")
-                color: Theme.paintLayers.glacier[0]
+                color: Theme.litLook[0]
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 HoverHandler { cursorShape: Qt.PointingHandCursor }

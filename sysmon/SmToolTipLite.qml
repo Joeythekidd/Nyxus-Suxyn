@@ -20,7 +20,7 @@ Rectangle {
     radius: Theme.r1
     color: Theme.soften(Theme.void_, 0.94)
     border.width: 1
-    border.color: Theme.soften(Theme.text, 0.16)
+    border.color: Theme.soften(Theme.washInk, 0.16)
     Text {
         id: ttText
         x: 8; y: 5

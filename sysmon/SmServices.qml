@@ -50,7 +50,7 @@ ColumnLayout {
             radius: Theme.r2
             color: Theme.soften(Theme.text, Theme.aFaint * 0.7)
             border.width: 1
-            border.color: Theme.soften(Theme.text, Theme.aWash)
+            border.color: Theme.soften(Theme.washInk, Theme.aWash)
         }
         ColumnLayout {
             anchors.fill: parent
@@ -73,7 +73,7 @@ ColumnLayout {
                     }
                 }
             }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.text, 0.08) }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.washInk, 0.08) }
             ListView {
                 id: svcList
                 Layout.fillWidth: true

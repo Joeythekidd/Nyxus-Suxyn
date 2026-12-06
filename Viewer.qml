@@ -208,8 +208,8 @@ AppWindow {
     readonly property int cmpIndex: win.cmpPath.length ? win.files.indexOf(win.cmpPath) : -1
     readonly property string cmpName: win.baseName(win.cmpPath)
 
-    readonly property color ice: Theme.tokenAccentPrimary
-    readonly property color iceHair: Theme.tokenAccentHairline
+    readonly property color ice: Theme.icePrime
+    readonly property color iceHair: Theme.litLook[4]
     readonly property color magma: Theme.paintLayers.magma[5]
     readonly property string current: (win.files.length && win.index >= 0 && win.index < win.files.length)
                                       ? String(win.files[win.index]) : ""
@@ -1569,7 +1569,7 @@ AppWindow {
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.94)      // the immersive well: near-black, content colour
                     border.width: win.fullscreen ? 0 : Theme.hair
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.washInk, Theme.aWash)
                 }
                 HoverHandler { id: stageHover; onPointChanged: win.poke() }
                 Flickable {
@@ -1878,7 +1878,7 @@ AppWindow {
                             id: aRow
                             anchors.centerIn: parent
                             spacing: Theme.s3
-                            Text { text: "A"; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                            Text { text: "A"; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                             Text { textFormat: Text.PlainText; text: win.currentName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                         }
                     }
@@ -1953,7 +1953,7 @@ AppWindow {
                         id: aRow2
                         anchors.centerIn: parent
                         spacing: Theme.s3
-                        Text { text: "A"; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                        Text { text: "A"; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                         Text { textFormat: Text.PlainText; text: win.currentName + (win.imgW ? "  ·  " + win.imgW + "×" + win.imgH : ""); width: Math.min(implicitWidth, stage.width - 100); elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                     }
                 }
@@ -2182,7 +2182,7 @@ AppWindow {
                                     radius: Theme.r1 + 4
                                     color: "transparent"
                                     border.width: 2
-                                    border.color: Theme.accent
+                                    border.color: Theme.accInk
                                 }
                                 Rectangle {
                                     visible: win.comparing && (stripItem.current || stripItem.isB)
@@ -2190,11 +2190,11 @@ AppWindow {
                                     width: 16; height: 16; radius: 8
                                     color: Theme.soften(Theme.void_, 0.85)
                                     border.width: Theme.hair
-                                    border.color: Theme.accent
+                                    border.color: Theme.accInk
                                     Text {
                                         anchors.centerIn: parent
                                         text: stripItem.current ? "A" : "B"
-                                        color: Theme.accent
+                                        color: Theme.accInk
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tMicro + 1
                                         font.weight: Font.DemiBold
@@ -2205,7 +2205,7 @@ AppWindow {
                                     visible: stripItem.picked
                                     x: parent.width - 19; y: 3
                                     width: 16; height: 16; radius: 8
-                                    color: Theme.accent
+                                    color: Theme.accInk
                                     SetGlyph { anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
                                 }
                                 HoverHandler { id: stripTileHov; cursorShape: Qt.PointingHandCursor }

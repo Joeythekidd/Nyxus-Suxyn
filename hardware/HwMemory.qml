@@ -90,8 +90,8 @@ ColumnLayout {
                 Layout.topMargin: Theme.s2
                 implicitHeight: 20
                 segments: win.mem.total ? [
-                    { frac: win.frac(win.mem.used, win.mem.total), color: Theme.tokenAccentPrimary },
-                    { frac: win.frac(Math.min(win.mem.cached || 0, win.mem.available || 0), win.mem.total), color: Theme.soften(Theme.tokenAccentPrimary, 0.45) }
+                    { frac: win.frac(win.mem.used, win.mem.total), color: Theme.icePrime },
+                    { frac: win.frac(Math.min(win.mem.cached || 0, win.mem.available || 0), win.mem.total), color: Theme.soften(Theme.icePrime, 0.45) }
                 ] : []
             }
             RowLayout {
@@ -100,17 +100,17 @@ ColumnLayout {
                 spacing: Theme.s4
                 RowLayout {
                     spacing: Theme.s2
-                    Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.tokenAccentPrimary; Layout.alignment: Qt.AlignVCenter }
+                    Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.icePrime; Layout.alignment: Qt.AlignVCenter }
                     Text { renderType: Theme.textCrisp; text: qsTr("In use"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
                 }
                 RowLayout {
                     spacing: Theme.s2
-                    Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.soften(Theme.tokenAccentPrimary, 0.45); Layout.alignment: Qt.AlignVCenter }
+                    Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.soften(Theme.icePrime, 0.45); Layout.alignment: Qt.AlignVCenter }
                     Text { renderType: Theme.textCrisp; text: qsTr("Cache"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
                 }
                 RowLayout {
                     spacing: Theme.s2
-                    Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.soften(Theme.tokenAccentPrimary, 0.10); border.width: 1; border.color: Theme.soften(win.iceHairline, 0.45); Layout.alignment: Qt.AlignVCenter }
+                    Rectangle { implicitWidth: 10; implicitHeight: 10; radius: 2; color: Theme.soften(Theme.icePrime, 0.10); border.width: 1; border.color: Theme.soften(win.iceHairline, 0.45); Layout.alignment: Qt.AlignVCenter }
                     Text { renderType: Theme.textCrisp; text: qsTr("Free"); color: FaceKit.instDim; font.family: Theme.fUi; font.pixelSize: Theme.tMicro }
                 }
                 Item { Layout.fillWidth: true }

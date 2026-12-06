@@ -409,7 +409,7 @@ Item {
         radius: Theme.r3
         color: Theme.elevated
         border.width: Theme.hair
-        border.color: Theme.lookSeam
+        border.color: Theme.seamInk
         Keys.onPressed: function (ev) { ev.accepted = cmp.onKey(ev); }
         ColumnLayout {
             anchors.fill: parent
@@ -516,7 +516,7 @@ Item {
                 radius: Theme.r2
                 color: Theme.surface
                 border.width: Theme.hair
-                border.color: body.activeFocus ? Theme.tokenAccentHairline : Theme.lookSeam
+                border.color: body.activeFocus ? Theme.litLook[4] : Theme.seamInk
                 DropArea {
                     anchors.fill: parent
                     keys: ["text/uri-list"]
@@ -543,7 +543,7 @@ Item {
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.RichText
                         color: Theme.text
-                        selectionColor: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.35)
+                        selectionColor: Qt.rgba(Theme.accInk.r, Theme.accInk.g, Theme.accInk.b, 0.35)
                         selectedTextColor: Theme.text
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody + 1
@@ -574,7 +574,7 @@ Item {
                                 onPaint: {
                                     var c = getContext("2d");
                                     c.reset();
-                                    c.strokeStyle = Theme.copper;
+                                    c.strokeStyle = Theme.weave;
                                     c.lineWidth = 1.2;   // pixel-lint: vector — canvas curve stroke: the width is a weight, not geometry
                                     c.beginPath();
                                     for (var i = 0; i <= wave.width; i += 2) { if (i === 0) c.moveTo(i, 1); else c.lineTo(i, (i / 2) % 2 ? 3 : 1); }
@@ -594,7 +594,7 @@ Item {
                     radius: Theme.r1
                     color: Theme.elevated
                     border.width: Theme.hair
-                    border.color: Theme.tokenAccentHairline
+                    border.color: Theme.litLook[4]
                     z: 5
                     Column {
                         id: hitCol
@@ -607,7 +607,7 @@ Item {
                                 required property var modelData
                                 required property int index
                                 width: hitCol.width; height: 34; radius: Theme.r1
-                                color: hr.index === cmp.hitIdx || hrHov.hovered ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, Theme.aWash) : "transparent"
+                                color: hr.index === cmp.hitIdx || hrHov.hovered ? Qt.rgba(Theme.accInk.r, Theme.accInk.g, Theme.accInk.b, Theme.aWash) : "transparent"
                                 RowLayout {
                                     anchors.fill: parent; anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
                                     spacing: Theme.s3
@@ -633,12 +633,12 @@ Item {
                         id: ac
                         required property var modelData
                         width: Math.min(300, acRow.implicitWidth + Theme.s4 * 2); height: 32; radius: Theme.r1
-                        color: Theme.surface; border.width: Theme.hair; border.color: ac.modelData.ok === false ? Theme.warn : acHov.hovered ? Theme.tokenAccentHairline : Theme.lookSeam
+                        color: Theme.surface; border.width: Theme.hair; border.color: ac.modelData.ok === false ? Theme.warn : acHov.hovered ? Theme.litLook[4] : Theme.seamInk
                         RowLayout {
                             id: acRow
                             anchors.fill: parent; anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s3
                             spacing: Theme.s2
-                            NyxIcon { name: ac.modelData.image ? "img" : "clip"; size: 14; color: Theme.accent }
+                            NyxIcon { name: ac.modelData.image ? "img" : "clip"; size: 14; color: Theme.accInk }
                             Text { textFormat: Text.PlainText; Layout.fillWidth: true; Layout.maximumWidth: 180; text: String(ac.modelData.path).split("/").pop(); elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                             Lbl { text: ac.modelData.size ? ML.size(ac.modelData.size) : "" }
                             NyxIcon { name: "x"; size: 12; color: xHov.hovered ? Theme.text : Theme.textMuted; HoverHandler { id: xHov } TapHandler { onTapped: cmp.dropFile(ac.modelData.path) } }

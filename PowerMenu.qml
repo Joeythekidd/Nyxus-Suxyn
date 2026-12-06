@@ -272,9 +272,9 @@ PanelWindow {
     // action (Log out / Restart / Shut down asked once) is Theme.danger - the
     // menus' danger colour - in both looks; it used to be magma (an inviting
     // primary, and a Magma colour on Glacier). Bar swirls stay the user's pick.
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary:     Theme.stateLayer[5]
-    readonly property color iceHairline:    Theme.lookSeam
+    readonly property color iceInteractive: Theme.litState[0]
+    readonly property color icePrimary:     Theme.litState[5]
+    readonly property color iceHairline:    Theme.seamInk
 
     // One press on the action `id`. A danger action arms on its first press and runs on a
     // second, SEPARATE press (MenuModel.confirmStep); anything else runs at once.
@@ -474,7 +474,7 @@ PanelWindow {
                 // MAGMA forces the colour branch there too, rather than
                 // depending on `Prefs.swirlMode` staying "paint".
                 paintMode: matchBar ? "shadow-bar" : (Theme.lookMagma ? "paint" : Prefs.swirlMode)
-                contourColor: Theme.tokenAccentPrimary
+                contourColor: Theme.icePrime
                 contourTintAmount: 0.85
                 intensity: Prefs.swirlIntensity
                 cornerRadius: Theme.r0
@@ -667,7 +667,7 @@ PanelWindow {
                         radius: Theme.r2
                         // Qt.color: paintLayers holds hex STRINGS and soften() reads .r/.g/.b (GAPS D-1), so the
                         // hover wash was a black 10 % instead of the pale glacier one it was written to be.
-                        color: Theme.soften(Qt.color(Theme.paintLayers.glacier[5]), 0.10)
+                        color: Theme.soften(Qt.color(Theme.litLook[5]), 0.10)
                         visible: (hov.hovered || tap.pressed) && !act.armed
                     }
                     // armed: the tile is washed in the danger colour (a warning, not an invitation)

@@ -38,16 +38,16 @@ Item {
                         ? SettingsStore.value(choice.key, choice.defaultValue)
                         : choice.defaultValue
 
-    readonly property color iceHairline: Theme.lookSeam
+    readonly property color iceHairline: Theme.seamInk
     // Typed wrappers — paintLayers rungs are hex strings; Theme.soften
     // reads .r/.g/.b. Passing a string is the PQ 08-21 NaN-black cut.
-    readonly property color markWash: Theme.paintLayers.glacier[3]
+    readonly property color markWash: Theme.litLook[3]
     // TRK-3060 — 5 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
-    readonly property color swirlPeak: Theme.mix(Theme.tokenAccentPeak, Theme.tealGlow, 0.30)
+    readonly property color swirlPeak: Theme.mix(Theme.icePeak, Theme.tealInk, 0.30)
 
     property real tone: 0.35
-    readonly property color markFocus: Theme.stateLayer[0]
+    readonly property color markFocus: Theme.litState[0]
     // Kept so SetPage* callers (`tone: page.tone`) do not break. Paint is
     // StateEdge — never sweepAt(tone).
 
@@ -241,11 +241,11 @@ Item {
                 width: 2 * Math.ceil((segText.implicitWidth + (choice.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
                 height: segRow.height
                 radius: Theme.r1
-                color: seg.on ? Theme.soften(Theme.accent, 0.30)
+                color: seg.on ? Theme.soften(Theme.accFill, 0.30)
                               : Theme.soften(Theme.textDim, seg.lit ? Theme.aRim : 0.08)
                 border.width: 1
-                border.color: seg.on ? Theme.soften(Theme.copper, 0.8)     // copper weave
-                                     : Theme.soften(Theme.lookSeam, seg.lit ? Theme.aFocus : 0.6)
+                border.color: seg.on ? Theme.soften(Theme.weave, 0.8)     // copper weave
+                                     : Theme.soften(Theme.seamInk, seg.lit ? Theme.aFocus : 0.6)
                 Text {
                     renderType: Theme.textCrisp
                     id: segText
@@ -275,7 +275,7 @@ Item {
         shown: choice.activeFocus && choice.segmented
         anchors.fill: segRow
         gap: 3; ringRadius: Theme.r1 + 3
-        today: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
+        today: Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 
     // ── MENU BUTTON ─────────────────────────────────────────────────────
@@ -307,9 +307,9 @@ Item {
         color: choice._opts.length === 0 ? "transparent"
              : Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
         border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? Theme.focusW : 1)
-        border.color: choice.activeFocus ? Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
-                    : (btnHov.hovered || menu.open) ? Theme.soften(Theme.copper, 0.5)
-                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
+        border.color: choice.activeFocus ? Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
+                    : (btnHov.hovered || menu.open) ? Theme.soften(Theme.weave, 0.5)
+                    : Theme.soften(Theme.seamInk, Theme.aStrong)
 
         Text {
             renderType: Theme.textCrisp

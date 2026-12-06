@@ -193,14 +193,14 @@ Item {
                     visible: hh.hovered && tbl.sortable && hc.sk.length > 0
                     anchors.bottom: parent.bottom
                     width: parent.width; height: 1
-                    color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+                    color: Theme.soften(Theme.seamInk, Theme.aFocus)
                 }
             }
         }
         Rectangle {
             anchors.bottom: parent.bottom
             width: parent.width; height: 1
-            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            color: Theme.soften(Theme.seamInk, Theme.aRule)
         }
     }
 
@@ -268,18 +268,18 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: 2; anchors.rightMargin: 2
                 radius: Theme.r1
-                color: row.chosen ? Theme.soften(Theme.tokenAccentPrimary, 0.16)
-                     : (row.index % 2 ? Theme.soften(Theme.text, 0.025) : "transparent")
+                color: row.chosen ? Theme.soften(Theme.icePrime, 0.16)
+                     : (row.index % 2 ? Theme.soften(Theme.washInk, 0.025) : "transparent")
                 border.width: row.chosen ? 1 : 0
-                border.color: Theme.soften(Theme.tokenAccentPrimary, 0.35)
+                border.color: Theme.soften(Theme.icePrime, 0.35)
             }
-            HoverWash { anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; radius: Theme.r1; hovered: rowHov.hovered && !row.chosen; pressed: rowMouse.pressed }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; radius: Theme.r1; hovered: rowHov.hovered && !row.chosen; pressed: rowMouse.pressed }
             FocusRing { anchors.fill: parent; radius: Theme.r1; active: lv.activeFocus && tbl.cursor === row.index }
             Rectangle {
                 visible: lv.dropAt === row.index || (lv.dropAt === tbl.rows.length && row.index === tbl.rows.length - 1)
                 width: parent.width - 8; x: 4; height: 2; radius: 1
                 y: lv.dropAt === row.index ? -1 : parent.height - 1
-                color: Theme.copperGlow
+                color: Theme.weaveGlow
                 z: 5
             }
 
@@ -344,7 +344,7 @@ Item {
                             required property int index
                             y: 14 - height
                             width: 3; radius: 1
-                            color: Theme.copperGlow
+                            color: Theme.weaveGlow
                             height: 4
                             SequentialAnimation on height {
                                 running: row.playing && tbl.app.isPlaying && tbl.visible
@@ -360,7 +360,7 @@ Item {
                     visible: rowHov.hovered
                     name: row.playing && tbl.app.isPlaying ? "pause" : "play"
                     size: 14
-                    color: playHit.hovered ? Theme.tealGlow : Theme.text
+                    color: playHit.hovered ? Theme.tealInk : Theme.text
                 }
                 HoverHandler { id: playHit; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
@@ -379,7 +379,7 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize: Qt.size(64, 64)
-                Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aRule); radius: 3 }
+                Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.seamInk, Theme.aRule); radius: 3 }
             }
 
             Text {
@@ -388,7 +388,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: row.t.title + (row.t.edited ? "  ·" : "")
-                color: row.playing ? Theme.tealGlow : Theme.text
+                color: row.playing ? Theme.tealInk : Theme.text
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.weight: row.playing ? Font.DemiBold : Font.Medium
@@ -491,7 +491,7 @@ Item {
                             anchors.centerIn: parent
                             name: star.lit ? "star-fill" : "star"
                             size: 13
-                            color: star.lit ? Theme.copperGlow : Theme.soften(Theme.textDim, rowHov.hovered ? 0.9 : 0.35)
+                            color: star.lit ? Theme.weaveGlow : Theme.soften(Theme.textDim, rowHov.hovered ? 0.9 : 0.35)
                         }
                         TapHandler { onTapped: tbl.app.rate([row.t.path], row.rating === star.index + 1 ? 0 : star.index + 1) }
                     }
@@ -505,7 +505,7 @@ Item {
                     visible: row.loved || rowHov.hovered
                     name: row.loved ? "heart-fill" : "heart"
                     size: 15
-                    color: row.loved ? Theme.copper : (loveHov.hovered ? Theme.text : Theme.textDim)
+                    color: row.loved ? Theme.weave : (loveHov.hovered ? Theme.text : Theme.textDim)
                 }
                 HoverHandler { id: loveHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: tbl.app.love([row.t.path], !row.loved) }
@@ -567,7 +567,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.s8, 420)
         spacing: Theme.s4
-        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 40; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
+        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 40; color: Theme.soften(Theme.icePrime, 0.7) }
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter

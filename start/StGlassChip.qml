@@ -41,7 +41,7 @@ Pane {
         radius: gchip.radius
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.lookSeam, gchip.seamA)
+        borderColor: Theme.soften(Theme.seamInk, gchip.seamA)
         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
     }
 }

@@ -172,7 +172,7 @@ AppWindow {
 
     // ── palette: one look (ice / Nyxus-Alien), copper only for heat/warm ──
     readonly property color cTeal: Theme.teal
-    readonly property color cIce: Theme.tokenAccentPrimary
+    readonly property color cIce: Theme.icePrime
     readonly property color cPlum: Theme.plum
     readonly property color cLav: Theme.plumGlow
     readonly property color cWarm: Theme.copper
@@ -180,8 +180,8 @@ AppWindow {
     readonly property color cWarmDeep: Theme.copperDeep
     readonly property color cHot: Theme.danger
     readonly property color cOk: Theme.ok
-    readonly property color accentHair: Theme.tokenAccentHairline
-    readonly property color accentFocus: Theme.tokenAccentInteractive
+    readonly property color accentHair: Theme.litLook[4]
+    readonly property color accentFocus: Theme.ringInk
     // kept for the meters and the per-state colours
     readonly property color calm: win.cTeal
     readonly property color busyTone: win.cWarmGlow
@@ -1699,7 +1699,7 @@ AppWindow {
                     radius: Theme.r1
                     color: ac.on ? Theme.soften(win.cTeal, 0.22) : Theme.soften(Theme.text, acHov.hovered ? Theme.aWash : Theme.aFaint)
                     border.width: 1
-                    border.color: ac.on ? Theme.soften(win.cTeal, 0.7) : Theme.soften(Theme.text, Theme.aWash)
+                    border.color: ac.on ? Theme.soften(win.cTeal, 0.7) : Theme.soften(Theme.washInk, Theme.aWash)
                     Text {
                         anchors.centerIn: parent
                         text: (ac.on ? "✓ " : "") + qsTr("CPU %1").arg(ac.index)

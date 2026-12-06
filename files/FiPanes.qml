@@ -29,7 +29,7 @@ RowLayout {
             radius: Theme.r2
             color: Theme.soften(Theme.void_, 0.26)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.text, Theme.aWash)
+            border.color: Theme.soften(Theme.washInk, Theme.aWash)
         }
         FiInfoView { win: body.win;
             anchors.fill: parent

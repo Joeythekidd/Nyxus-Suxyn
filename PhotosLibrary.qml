@@ -573,9 +573,9 @@ Item {
                         visible: false
                         anchors.fill: parent
                         radius: Theme.r3
-                        color: Theme.soften(Theme.accent, 0.08)
+                        color: Theme.soften(Theme.accFill, 0.08)
                         border.width: 2
-                        border.color: Theme.soften(Theme.accent, 0.7)
+                        border.color: Theme.soften(Theme.accFill, 0.7)
                         Text {
                             anchors.centerIn: parent
                             text: qsTr("Drop to import into the library")
@@ -653,7 +653,7 @@ Item {
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 7; height: 7; radius: 3.5
-                        color: lv.lib.scanPaused ? Theme.textDim : Theme.accent
+                        color: lv.lib.scanPaused ? Theme.textDim : Theme.accInk
                         SequentialAnimation on opacity {
                             running: workPill.visible && !lv.lib.scanPaused
                             loops: Animation.Infinite
@@ -680,7 +680,7 @@ Item {
                     anchors.leftMargin: workPill.height / 2; anchors.bottomMargin: 4
                     width: (parent.width - workPill.height) * workPill.frac
                     height: 2; radius: 1
-                    color: Theme.soften(Theme.accent, 0.7)
+                    color: Theme.soften(Theme.accFill, 0.7)
                 }
             }
         }

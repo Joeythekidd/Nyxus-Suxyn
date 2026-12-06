@@ -19,14 +19,15 @@ Item {
     implicitHeight: b.size
     width: implicitWidth
     height: implicitHeight
-    readonly property color ink: b.primary ? Theme.void_ : (b.on ? (b.warm ? Theme.copperGlow : Theme.accent) : Theme.text)
+    readonly property color ink: b.primary ? Theme.void_ : (b.on ? (b.warm ? Theme.weaveGlow : Theme.accInk) : Theme.text)
 
     SmoothRect {
         anchors.fill: parent
         radius: height / 2
-        color: b.primary ? Theme.accent : (b.on ? Theme.soften(b.warm ? Theme.copper : Theme.accent, 0.2) : "transparent")
+        color: b.primary ? Theme.accInk : (b.on ? Theme.soften(b.warm ? Theme.weave : Theme.accInk, 0.2) : "transparent")
     }
     HoverWash {
+        rose: Theme.rose
         anchors.fill: parent
         radius: height / 2
         hovered: hh.hovered
@@ -73,7 +74,7 @@ Item {
         z: 50
         color: Theme.soften(Theme.void_, 0.92)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.lookSeam, 0.7)
+        border.color: Theme.soften(Theme.seamInk, 0.7)
         Text {
             id: tipLabel
             anchors.centerIn: parent

@@ -1285,7 +1285,7 @@ SetPage {
             radius: Theme.r2
             color: Theme.elevated
             border.width: Theme.hair
-            border.color: Theme.lookSeam
+            border.color: Theme.seamInk
 
             ListView {
                 ScrollRail { flick: logView }

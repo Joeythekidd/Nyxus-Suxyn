@@ -45,10 +45,10 @@ Item {
                 ctx.scale(1 / d, 1 / d);
                 ctx.lineWidth = w;
                 ctx.lineCap = "round";
-                ctx.strokeStyle = Theme.soften(Theme.textDim, Theme.aRim);
+                ctx.strokeStyle = Theme.soften(Theme.washDim, Theme.aRim);
                 ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - w, 0, Math.PI * 2, false); ctx.stroke();
                 if (cd.frac > 0.001) {
-                    ctx.strokeStyle = Theme.copperGlow;     // copper weave: the live countdown ring
+                    ctx.strokeStyle = Theme.weaveGlow;     // copper weave: the live countdown ring
                     ctx.beginPath();
                     ctx.arc(S / 2, S / 2, S / 2 - w, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cd.frac, false);
                     ctx.stroke();

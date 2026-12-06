@@ -690,17 +690,17 @@ Item {
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
                         radius: Theme.r1
-                        color: pr.on ? Theme.soften(Theme.copper, listView.activeFocus ? 0.20 : 0.12)
-                             : (pHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
+                        color: pr.on ? Theme.soften(Theme.weave, listView.activeFocus ? 0.20 : 0.12)
+                             : (pHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
                         border.width: pr.on && listView.activeFocus ? 1 : 0
-                        border.color: Theme.soften(Theme.copperGlow, 0.55)
+                        border.color: Theme.soften(Theme.weaveGlow, 0.55)
                     }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
-                        SetGlyph { name: br.kindGlyph(pr.modelData); size: 14; color: pr.on ? Theme.copperGlow : Theme.textMuted }
+                        SetGlyph { name: br.kindGlyph(pr.modelData); size: 14; color: pr.on ? Theme.weaveGlow : Theme.textMuted }
                         Text { renderType: Theme.textCrisp; text: br.whenText(pr.modelData); color: Theme.text
                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                Layout.preferredWidth: 190; elide: Text.ElideRight }
@@ -831,11 +831,11 @@ Item {
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
                         radius: Theme.r1
-                        color: fr.marked ? Theme.soften(Theme.copper, 0.22)
-                             : fr.on ? Theme.soften(Theme.copper, filesView.activeFocus ? 0.14 : 0.08)
-                             : (fHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
+                        color: fr.marked ? Theme.soften(Theme.weave, 0.22)
+                             : fr.on ? Theme.soften(Theme.weave, filesView.activeFocus ? 0.14 : 0.08)
+                             : (fHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
                         border.width: fr.on && filesView.activeFocus ? 1 : 0
-                        border.color: Theme.soften(Theme.copperGlow, 0.55)
+                        border.color: Theme.soften(Theme.weaveGlow, 0.55)
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -844,8 +844,8 @@ Item {
                         spacing: Theme.s4
                         Rectangle {
                             Layout.preferredWidth: 14; Layout.preferredHeight: 14; radius: Theme.rTick
-                            color: fr.marked ? Theme.copper : "transparent"
-                            border.width: 1; border.color: fr.marked ? Theme.copperGlow : Theme.soften(Theme.text, 0.35)
+                            color: fr.marked ? Theme.weave : "transparent"
+                            border.width: 1; border.color: fr.marked ? Theme.weaveGlow : Theme.soften(Theme.text, 0.35)
                             SetGlyph { anchors.centerIn: parent; visible: fr.marked; name: "check"; size: 10; color: Theme.void_ }
                             TapHandler { onTapped: { br.fcur = fr.index; br.toggleMark(fr.modelData.name); filesView.forceActiveFocus(); } }
                             Accessible.role: Accessible.CheckBox
@@ -853,7 +853,7 @@ Item {
                             Accessible.checked: fr.marked
                         }
                         SetGlyph { name: fr.modelData.kind === "dir" ? "folder" : "file"; size: 14
-                                   color: fr.modelData.readable ? (fr.modelData.kind === "dir" ? Theme.copperGlow : Theme.textMuted) : Theme.textDim }
+                                   color: fr.modelData.readable ? (fr.modelData.kind === "dir" ? Theme.weaveGlow : Theme.textMuted) : Theme.textDim }
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideMiddle
                                textFormat: Text.PlainText
                                text: fr.modelData.name + (fr.modelData.kind === "link" ? "  →  " + fr.modelData.target : "")
@@ -1002,7 +1002,7 @@ Item {
             else if (ev.key === Qt.Key_O && (ev.modifiers & Qt.ControlModifier)) { br.sheetMode = "to-folder"; br.pickFolder(); ev.accepted = true; }
         }
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
-        Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.copperGlow, 0.35) }
+        Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.weaveGlow, 0.35) }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; Accessible.ignored: true }   // a click on the sheet does not close it
         ColumnLayout {
             id: sheetCol
@@ -1032,11 +1032,11 @@ Item {
                     implicitHeight: optCol.implicitHeight + 2 * Theme.s3
                     readonly property bool on: br.sheetMode === opt.modelData.v
                     Rectangle { anchors.fill: parent; radius: Theme.r1
-                                color: opt.on ? Theme.soften(Theme.copper, 0.16) : (oHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
-                                border.width: opt.on ? 1 : 0; border.color: Theme.soften(Theme.copperGlow, 0.5) }
+                                color: opt.on ? Theme.soften(Theme.weave, 0.16) : (oHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
+                                border.width: opt.on ? 1 : 0; border.color: Theme.soften(Theme.weaveGlow, 0.5) }
                     Rectangle { x: Theme.s4; y: Theme.s4; width: 14; height: 14; radius: Theme.rFull; color: "transparent"
-                                border.width: 1; border.color: opt.on ? Theme.copperGlow : Theme.soften(Theme.text, 0.4)
-                                Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: Theme.rFull; color: Theme.copperGlow; visible: opt.on } }
+                                border.width: 1; border.color: opt.on ? Theme.weaveGlow : Theme.soften(Theme.text, 0.4)
+                                Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: Theme.rFull; color: Theme.weaveGlow; visible: opt.on } }
                     ColumnLayout {
                         id: optCol
                         x: Theme.s4 + 14 + Theme.s4

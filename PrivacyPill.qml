@@ -110,14 +110,14 @@ PanelWindow {
             color: "transparent"
             antialiasing: true
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
+            border.color: Theme.soften(Theme.seamInk, 0.45)
         }
     }
 
     // an app switched off in App permissions still holds the mic but hears silence: dimmed, not lit
-    readonly property color micTone: PrivacyWatch.micLive ? Theme.copper : Theme.textMuted
+    readonly property color micTone: PrivacyWatch.micLive ? Theme.weave : Theme.textMuted
     readonly property color camTone: Theme.ok
-    readonly property color screenTone: Theme.stateLayer[6]
+    readonly property color screenTone: Theme.litState[6]
 
     Item {
         id: frame
@@ -290,7 +290,7 @@ PanelWindow {
                     }
                 }
 
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.lookSeam, 0.45) }
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.seamInk, 0.45) }
 
                 RowLayout {
                     Layout.fillWidth: true

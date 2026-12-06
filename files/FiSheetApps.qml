@@ -28,7 +28,7 @@ Column {
             required property var modelData
             width: sheetCol.width
             height: 40
-            HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: appHov.hovered }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: appHov.hovered }
             Image {
                 id: appIcon
                 anchors.left: parent.left

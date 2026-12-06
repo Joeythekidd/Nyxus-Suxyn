@@ -49,7 +49,7 @@ Item {
         anchors.margins: t.inset
         radius: t.radius
         visible: !t.ready
-        color: Theme.soften(Theme.text, 0.05)
+        color: Theme.soften(Theme.washInk, 0.05)
     }
     Image {
         id: img
@@ -86,7 +86,7 @@ Item {
     // hover sheen: a neutral lift, never a hue on the picture
     Component {
         id: sheenC
-        SmoothRect { radius: t.radius; color: Theme.soften(Theme.text, 0.07) }
+        SmoothRect { radius: t.radius; color: Theme.soften(Theme.washInk, 0.07) }
     }
     // marks along the foot: video length, favourite
     Component {
@@ -157,12 +157,12 @@ Item {
                 radius: t.radius + 3
                 color: "transparent"
                 border.width: 2
-                border.color: Theme.accent
+                border.color: Theme.accInk
             }
             Rectangle {
                 x: parent.width - width - Theme.s3; y: Theme.s3
                 width: 20; height: 20; radius: 10
-                color: t.selected ? Theme.accent : Theme.soften(Theme.void_, 0.35)
+                color: t.selected ? Theme.accInk : Theme.soften(Theme.void_, 0.35)
                 border.width: t.selected ? 0 : 1.5
                 border.color: Theme.soften(Theme.text, 0.9)
                 SetGlyph { visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
@@ -176,7 +176,7 @@ Item {
             radius: t.radius + 3
             color: "transparent"
             border.width: Theme.focusRingW
-            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+            border.color: Theme.soften(Theme.ringInk, Theme.aFocus)
         }
     }
 }

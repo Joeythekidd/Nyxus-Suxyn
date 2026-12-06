@@ -34,10 +34,10 @@ AppWindow {
     property string draft: ""
     property bool busy: false
     property string status: qsTr("Ask this machine.")
-    readonly property color ice: Theme.tokenAccentPrimary
-    readonly property color iceHair: Theme.tokenAccentHairline
+    readonly property color ice: Theme.icePrime
+    readonly property color iceHair: Theme.litLook[4]
     readonly property color magma: Theme.paintLayers.magma[5]
-    readonly property color coral: Theme.copperGlow     // was a literal "#e07a5f" (Theme-token rule)
+    readonly property color coral: Theme.weaveGlow     // was a literal "#e07a5f" (Theme-token rule)
 
     // ── conversations ──────────────────────────────────────────────────────
     property var chats: []
@@ -435,7 +435,7 @@ AppWindow {
                                     readOnly: true
                                     selectByMouse: true
                                     color: FaceKit.text
-                                    selectionColor: Theme.soften(Theme.accent, 0.40)
+                                    selectionColor: Theme.soften(Theme.accFill, 0.40)
                                     selectedTextColor: Theme.text
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.instTBody

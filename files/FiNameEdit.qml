@@ -18,7 +18,7 @@ SmoothRect {
     radius: Theme.r1
     color: Theme.soften(Theme.void_, 0.92)
     border.width: Theme.hair
-    border.color: pn.editErr.length ? Theme.soften(Theme.danger, 0.9) : Theme.soften(Theme.accent, Theme.aFocus)
+    border.color: pn.editErr.length ? Theme.soften(Theme.danger, 0.9) : Theme.soften(Theme.accFill, Theme.aFocus)
     Accessible.role: Accessible.EditableText
     Accessible.name: qsTr("New name")
     onOnChanged: if (ne.on) Qt.callLater(ne.begin)
@@ -43,7 +43,7 @@ SmoothRect {
         verticalAlignment: TextInput.AlignVCenter
         horizontalAlignment: ne.centred ? TextInput.AlignHCenter : TextInput.AlignLeft
         color: Theme.text
-        selectionColor: Theme.soften(Theme.accent, 0.45)
+        selectionColor: Theme.soften(Theme.accFill, 0.45)
         selectedTextColor: Theme.text
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody

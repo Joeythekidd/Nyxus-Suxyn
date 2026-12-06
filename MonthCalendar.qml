@@ -58,10 +58,10 @@ Item {
     // Ice day stone — same rungs as SetIceFace. Today was Theme.sweep0→sweep2
     // (`#0aa2d6` fill, banned). Magma none. Hover glacier[5], focus glacier[0].
     readonly property color iceElevated: Theme.elevated                 // #071318
-    readonly property color iceSeam:     Theme.lookSeam   // #4f7fa6
-    readonly property color icePeak: Theme.stateLayer[6]   // #eefcff
-    readonly property color iceHover: Theme.stateLayer[5]   // #b7e6f2
-    readonly property color iceFocus: Theme.stateLayer[0]   // #7fe8ff
+    readonly property color iceSeam:     Theme.seamInk   // #4f7fa6
+    readonly property color icePeak: Theme.litState[6]   // #eefcff
+    readonly property color iceHover: Theme.litState[5]   // #b7e6f2
+    readonly property color iceFocus: Theme.litState[0]   // #7fe8ff
 
     // Emitted when a day is tapped. The calendar does not own what happens
     // next — a month grid is the wrong place to host an editor — so it reports
@@ -121,12 +121,12 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: Theme.s2
-            color: Theme.soften(Theme.stateLayer[5], arrowTap.pressed ? 0.26 : (arrowHov.hovered ? 0.16 : 0))
+            color: Theme.soften(Theme.litState[5], arrowTap.pressed ? 0.26 : (arrowHov.hovered ? 0.16 : 0))
         }
         ChipGlyph {
             x: 4; y: 4
             name: arrow.glyphName
-            color: arrowTap.pressed ? Theme.stateLayer[0]
+            color: arrowTap.pressed ? Theme.litState[0]
                  : (arrowHov.hovered ? Theme.text : Theme.textMuted)
         }
         HoverHandler { id: arrowHov; cursorShape: Qt.PointingHandCursor }
@@ -274,7 +274,7 @@ Item {
                              : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.14)
                              : (cellHov.hovered ? Theme.soften(calRoot.iceHover, 0.18) : "transparent")))
                         border.width: (cell.isToday || cell.isSelected || cellHov.hovered) ? 1 : 0
-                        border.color: cell.isToday ? Theme.soften(Theme.copper, 0.85)     // copper weave: today's edge
+                        border.color: cell.isToday ? Theme.soften(Theme.weave, 0.85)     // copper weave: today's edge
                                     : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.70) : calRoot.iceHover)
 
                         Rectangle {
@@ -296,7 +296,7 @@ Item {
                             font.weight: cell.isToday ? Font.DemiBold
                                        : (cell.isHoliday ? Font.Medium : Font.Normal)
                             color: cell.isToday ? Theme.teal
-                                 : (cell.isHoliday ? Theme.tealGlow : Theme.textMuted)
+                                 : (cell.isHoliday ? Theme.tealInk : Theme.textMuted)
                         }
                     }
 

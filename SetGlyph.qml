@@ -34,7 +34,7 @@ Item {
     // danger row's glyph does in the menus)
     property color color: Theme.textBase
     // the accent stroke of a two-tone drawn glyph (the cyan square of "Open with…") when `color` is the ink
-    property color accent: Theme.tealGlow
+    property color accent: Theme.tealInk
     implicitWidth: size
     implicitHeight: size
     width: size
@@ -45,7 +45,7 @@ Item {
     readonly property bool mono: !Qt.colorEqual(g.color, Theme.textBase)
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
-                                            Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
+                                            Theme.tealInk, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
                                             Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
                                             Theme.iconPaletteDot4, Theme.aGlyphFaint, Theme.lookMagma)
     readonly property string src: {

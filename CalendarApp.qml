@@ -131,7 +131,7 @@ AppWindow {
         case "plum":   return Theme.calBirthday;
         case "indigo": return Theme.calTravel;
         case "gold":   return Theme.goldGlow;
-        case "accent": return Theme.accent;
+        case "accent": return Theme.accInk;
         default:       return Theme.calGeneral;
         }
     }
@@ -142,9 +142,9 @@ AppWindow {
         for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].id === id) return win.calendars[i];
         return win.calendars.length ? win.calendars[0] : null;
     }
-    readonly property color ice: Theme.tokenAccentPrimary
-    readonly property color iceHair: Theme.tokenAccentHairline
-    readonly property color iceFocus: Theme.stateLayer[0]
+    readonly property color ice: Theme.icePrime
+    readonly property color iceHair: Theme.litLook[4]
+    readonly property color iceFocus: Theme.litState[0]
     readonly property color magma: Theme.paintLayers.magma[5]
     readonly property var monthNames: ["January", "February", "March", "April",
                                        "May", "June", "July", "August",
@@ -157,7 +157,7 @@ AppWindow {
     // file that has only ever had one calendar keeps the category colours it always showed
     readonly property bool byCalendar: win.prefs.colourBy === "calendar" || (win.prefs.colourBy !== "category" && win.calendars.length > 1)
     function colourOf(ev) {
-        if (ev && ev.source === "holiday") return Theme.tokenAccentPrimary;
+        if (ev && ev.source === "holiday") return Theme.icePrime;
         if (!ev || ev.source === "reminders") return Theme.calGeneral;
         return win.byCalendar ? win.slotColour(ev.calColour) : Theme.calCategoryColor(ev.category);
     }
@@ -2113,7 +2113,7 @@ AppWindow {
         readonly property bool on: !!cr.modelData.visible
         Layout.fillWidth: true
         implicitHeight: 30
-        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: crHov.hovered; pressed: crTap.pressed }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: crHov.hovered; pressed: crTap.pressed }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s5
@@ -2191,9 +2191,9 @@ AppWindow {
         SmoothRect {
             anchors.fill: parent
             radius: 13
-            color: kr.on ? Theme.soften(kr.c, krHov.hovered ? 0.22 : 0.14) : (krHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
+            color: kr.on ? Theme.soften(kr.c, krHov.hovered ? 0.22 : 0.14) : (krHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
             border.width: Theme.hair
-            border.color: kr.on ? Theme.soften(kr.c, Theme.aBorder) : Theme.soften(Theme.text, Theme.aWash)
+            border.color: kr.on ? Theme.soften(kr.c, Theme.aBorder) : Theme.soften(Theme.washInk, Theme.aWash)
         }
         Row {
             id: krRow
@@ -2290,7 +2290,7 @@ AppWindow {
             radius: Theme.r2
             color: Theme.soften(Theme.text, rowHov.hovered ? Theme.aWash : Theme.aFaint)
             border.width: Theme.hair
-            border.color: win.evCur === evRow.index && !evRow.compact ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+            border.color: win.evCur === evRow.index && !evRow.compact ? Theme.soften(Theme.ringInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
         }
         Rectangle {
             width: 3; height: parent.height - 2 * Theme.s3
@@ -2460,15 +2460,15 @@ AppWindow {
                 visible: win.view === "month"
                 Layout.alignment: Qt.AlignVCenter
                 implicitWidth: wkTxt.implicitWidth + 2 * Theme.s3; implicitHeight: 22; radius: 11
-                color: Theme.soften(Theme.tokenAccentPrimary, 0.12)
-                border.width: Theme.hair; border.color: Theme.soften(Theme.tokenAccentPrimary, Theme.aBorder)
+                color: Theme.soften(Theme.icePrime, 0.12)
+                border.width: Theme.hair; border.color: Theme.soften(Theme.icePrime, Theme.aBorder)
                 Text {
                     id: wkTxt
                     anchors.centerIn: parent
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: qsTr("W%1").arg(win.isoWeek(win.selYear, win.selMonth, win.selDay))
-                    color: Theme.tokenAccentPrimary
+                    color: Theme.icePrime
                     font.family: Theme.fNum; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold
                     font.features: ({ "tnum": 1 })
                 }
@@ -2591,7 +2591,7 @@ AppWindow {
                                     renderType: Theme.textCrisp
                                     textFormat: Text.PlainText
                                     text: win.isoWeek(wkn.d0.getFullYear(), wkn.d0.getMonth(), wkn.d0.getDate())
-                                    color: wknHov.hovered ? Theme.accent : Theme.textDim
+                                    color: wknHov.hovered ? Theme.accInk : Theme.textDim
                                     font.family: Theme.fNum
                                     font.pixelSize: Theme.tCaption
                                     font.features: ({ "tnum": 1 })
@@ -2676,23 +2676,23 @@ AppWindow {
                                     SmoothRect {
                                         anchors.fill: parent
                                         radius: Theme.r2
-                                        color: cell.dropHere ? Theme.soften(Theme.accent, 0.22)
-                                              : cell.isToday ? Theme.soften(Theme.accent, Theme.aHover)
-                                              : cell.isSel ? Theme.soften(Theme.accent, 0.12)
-                                              : cellHov.hovered ? Theme.soften(Theme.text, Theme.aWash)
+                                        color: cell.dropHere ? Theme.soften(Theme.accFill, 0.22)
+                                              : cell.isToday ? Theme.soften(Theme.accFill, Theme.aHover)
+                                              : cell.isSel ? Theme.soften(Theme.accFill, 0.12)
+                                              : cellHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash)
                                               : Theme.soften(Theme.text, cell.inMonth ? Theme.aFaint : Theme.aFaint * 0.5)
                                         border.width: cell.dropHere ? Theme.hair * 2 : Theme.hair
-                                        border.color: cell.dropHere ? Theme.soften(Theme.accent, 0.85)
-                                              : cell.isToday ? Theme.soften(Theme.accent, Theme.aFocus)
-                                              : cell.isSel ? Theme.soften(Theme.lookSeam, Theme.aFocus)
-                                              : Theme.soften(Theme.text, Theme.aWash)
+                                        border.color: cell.dropHere ? Theme.soften(Theme.accFill, 0.85)
+                                              : cell.isToday ? Theme.soften(Theme.accFill, Theme.aFocus)
+                                              : cell.isSel ? Theme.soften(Theme.seamInk, Theme.aFocus)
+                                              : Theme.soften(Theme.washInk, Theme.aWash)
                                     }
                                     Rectangle {
                                         visible: cell.isToday
                                         x: 0
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 4; height: 20; radius: 2
-                                        color: Theme.accent
+                                        color: Theme.accInk
                                     }
                                     Text {
                                         id: dnum
@@ -2719,7 +2719,7 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         textFormat: Text.PlainText
                                         text: cell.notes.length ? cell.notes[0] : ""
-                                        color: Theme.tokenAccentPrimary
+                                        color: Theme.icePrime
                                         opacity: cell.inMonth ? 0.9 : 0.5
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tCaption
@@ -2806,7 +2806,7 @@ AppWindow {
                                                              onTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.chooseEvent(pill.ev); }
                                                              onDoubleTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openEdit(pill.ev); } }
                                                 Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; visible: win.chosenKey === pill.ev.id + "|" + (pill.ev.occ || pill.ev.iso)
-                                                            border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
+                                                            border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus) }
                                                 TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: win.openEventMenu(pill.ev) }
                                                 DragHandler {
                                                     id: pillDrag
@@ -2827,7 +2827,7 @@ AppWindow {
                                             renderType: Theme.textCrisp
                                             textFormat: Text.PlainText
                                             text: qsTr("+%1 more").arg(cell.dayEv.length - cell.nShow)
-                                            color: moreHov.hovered ? Theme.accent : Theme.textMuted
+                                            color: moreHov.hovered ? Theme.accInk : Theme.textMuted
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                             font.weight: Font.DemiBold
@@ -3011,7 +3011,7 @@ AppWindow {
                             visible: win.isToday(win.selYear, win.selMonth, win.selDay)
                             renderType: Theme.textCrisp
                             text: qsTr("Today")
-                            color: Theme.accent
+                            color: Theme.accInk
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold
                         }
                     }
@@ -3022,7 +3022,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         textFormat: Text.PlainText
                         text: win.notesOn(win.selYear, win.selMonth, win.selDay).join("  ·  ")
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.icePrime
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         elide: Text.ElideRight
@@ -3044,7 +3044,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         textFormat: Text.PlainText
                         text: (win.quickOk ? "→  " : "") + win.quickPreview
-                        color: win.quickOk ? Theme.tokenAccentPrimary : Theme.warn
+                        color: win.quickOk ? Theme.icePrime : Theme.warn
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         wrapMode: Text.WordWrap
@@ -3100,7 +3100,7 @@ AppWindow {
         width: Math.min(220, ghostTxt.implicitWidth + 24); height: 22
         SmoothRect {
             anchors.fill: parent; radius: 6
-            color: Theme.soften(win.dragEv ? win.colourOf(win.dragEv) : Theme.accent, 0.55)
+            color: Theme.soften(win.dragEv ? win.colourOf(win.dragEv) : Theme.accInk, 0.55)
             border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aBorder)
         }
         Text {
@@ -3133,7 +3133,7 @@ AppWindow {
             radius: 22
             color: Theme.elevated
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.accent, Theme.aBorder)
+            border.color: Theme.soften(Theme.accFill, Theme.aBorder)
         }
         RowLayout {
             id: undoRow
@@ -3780,7 +3780,7 @@ AppWindow {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
-            SetGlyph { visible: win.quickPreview.length > 0; name: win.quickOk ? "cal" : "info"; size: 14; color: win.quickOk ? Theme.tokenAccentPrimary : Theme.warn }
+            SetGlyph { visible: win.quickPreview.length > 0; name: win.quickOk ? "cal" : "info"; size: 14; color: win.quickOk ? Theme.icePrime : Theme.warn }
             Text {
                 Layout.fillWidth: true
                 renderType: Theme.textCrisp
@@ -3833,8 +3833,8 @@ AppWindow {
                     Rectangle {
                         Layout.preferredWidth: 96
                         implicitHeight: 24; radius: 6
-                        color: Theme.soften(Theme.text, Theme.aFaint)
-                        border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash)
+                        color: Theme.soften(Theme.washInk, Theme.aFaint)
+                        border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash)
                         Text { anchors.centerIn: parent; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData[0]; color: Theme.text
                                font.family: Theme.fNum; font.pixelSize: Theme.tCaption + 1 }
                     }

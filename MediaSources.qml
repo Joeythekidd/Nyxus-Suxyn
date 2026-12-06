@@ -77,18 +77,18 @@ Item {
                 height: 60
                 readonly property bool on: src.a.curPath === st.modelData.url
                 StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; ground: Theme.elevated }
-                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: stHov.hovered }
+                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: stHov.hovered }
                 Rectangle {
                     x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
                     width: 40; height: 40; radius: 20
-                    color: st.on ? Theme.soften(Theme.copper, 0.35) : Theme.soften(Theme.tokenAccentPrimary, 0.18)
-                    SetGlyph { anchors.centerIn: parent; name: "broadcast"; size: 18; color: st.on ? Theme.copperGlow : Theme.tealGlow }
+                    color: st.on ? Theme.soften(Theme.weave, 0.35) : Theme.soften(Theme.icePrime, 0.18)
+                    SetGlyph { anchors.centerIn: parent; name: "broadcast"; size: 18; color: st.on ? Theme.weaveGlow : Theme.tealInk }
                 }
                 Column {
                     x: Theme.s4 + 40 + Theme.s4
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - x - 200
-                    Text { width: parent.width; textFormat: Text.PlainText; text: st.modelData.name; color: st.on ? Theme.tealGlow : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                    Text { width: parent.width; textFormat: Text.PlainText; text: st.modelData.name; color: st.on ? Theme.tealInk : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     Text { width: parent.width; textFormat: Text.PlainText; text: (st.modelData.genre ? st.modelData.genre + "  ·  " : "") + st.modelData.url + (st.on && src.a.ipc.title ? "  ·  ♪ " + src.a.ipc.title : "")
                            color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                 }
@@ -121,7 +121,7 @@ Item {
                 anchors.centerIn: parent
                 width: Math.min(parent.width, 460)
                 spacing: Theme.s4
-                SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "broadcast"; size: 40; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
+                SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "broadcast"; size: 40; color: Theme.soften(Theme.icePrime, 0.7) }
                 Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: qsTr("No stations yet"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
@@ -160,8 +160,8 @@ Item {
                         return n;
                     }
                     readonly property bool exists: (src.a.lib.folders || []).indexOf(fo.modelData) >= 0
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: foHov.hovered }
-                    SetGlyph { x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; name: "folder"; size: 18; color: fo.exists ? Theme.tealGlow : Theme.danger }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: foHov.hovered }
+                    SetGlyph { x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; name: "folder"; size: 18; color: fo.exists ? Theme.tealInk : Theme.danger }
                     Column {
                         x: Theme.s3 + 30
                         anchors.verticalCenter: parent.verticalCenter
@@ -190,7 +190,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 visible: typeof TapeState !== "undefined"
-                SetGlyph { name: "record"; size: 16; color: TapeState.armed ? Theme.copperGlow : Theme.textDim }
+                SetGlyph { name: "record"; size: 16; color: TapeState.armed ? Theme.weaveGlow : Theme.textDim }
                 Text {
                     Layout.fillWidth: true
                     text: TapeState.armed ? qsTr("Tape is on — it keeps the next song into “NYXUS Keeps”") : qsTr("Tape is off. Songs it keeps land in Kept from Tape.")
@@ -221,21 +221,21 @@ Item {
                     height: 64
                     readonly property var p: pl.modelData
                     readonly property bool ours: pl.p && pl.p.identity === "Media"
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered }
                     Image {
                         id: plArt
                         x: Theme.s2; anchors.verticalCenter: parent.verticalCenter
                         width: 44; height: 44
                         source: pl.p && pl.p.trackArtUrl ? pl.p.trackArtUrl : ""
                         fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(88, 88)
-                        Rectangle { anchors.fill: parent; visible: plArt.status !== Image.Ready; radius: Theme.r1; color: Theme.soften(Theme.tokenAccentPrimary, 0.15)
+                        Rectangle { anchors.fill: parent; visible: plArt.status !== Image.Ready; radius: Theme.r1; color: Theme.soften(Theme.icePrime, 0.15)
                                     SetGlyph { anchors.centerIn: parent; name: "music"; size: 18; color: Theme.textMuted } }
                     }
                     Column {
                         x: Theme.s2 + 44 + Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x - 120
-                        Text { width: parent.width; textFormat: Text.PlainText; text: (pl.p ? (pl.p.identity || pl.p.dbusName) : "") + (pl.ours ? qsTr(" (this app)") : ""); color: pl.p && pl.p.isPlaying ? Theme.tealGlow : Theme.text
+                        Text { width: parent.width; textFormat: Text.PlainText; text: (pl.p ? (pl.p.identity || pl.p.dbusName) : "") + (pl.ours ? qsTr(" (this app)") : ""); color: pl.p && pl.p.isPlaying ? Theme.tealInk : Theme.text
                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
                         Text { width: parent.width; textFormat: Text.PlainText; text: pl.p ? ([pl.p.trackTitle, pl.p.trackArtist].filter(function (x) { return !!x; }).join(" — ") || qsTr("No track details")) : ""
                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
@@ -319,7 +319,7 @@ Item {
                         anchors.left: parent.left; anchors.leftMargin: Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
                         Text { text: tile.modelData.k; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.capitalization: Font.AllUppercase; font.letterSpacing: 1; renderType: Theme.textCrisp }
-                        Text { text: tile.modelData.v; color: tile.modelData.warn ? Theme.copperGlow : Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                        Text { text: tile.modelData.v; color: tile.modelData.warn ? Theme.weaveGlow : Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     }
                 }
             }
@@ -341,7 +341,7 @@ Item {
                         required property int index
                         height: 10
                         width: fmBar.width * (parent.parent.fm[modelData] || 0) / parent.parent.total
-                        color: [Theme.tealGlow, Theme.plum, Theme.copper, Theme.tokenAccentPrimary, Theme.textMuted][index % 5]
+                        color: [Theme.tealInk, Theme.plum, Theme.weave, Theme.icePrime, Theme.textMuted][index % 5]
                     }
                 }
             }
@@ -354,7 +354,7 @@ Item {
                         required property string modelData
                         required property int index
                         text: "■ " + String(modelData).toUpperCase() + "  " + (parent.parent.fm[modelData] || 0)
-                        color: [Theme.tealGlow, Theme.plum, Theme.copper, Theme.tokenAccentPrimary, Theme.textMuted][index % 5]
+                        color: [Theme.tealInk, Theme.plum, Theme.weave, Theme.icePrime, Theme.textMuted][index % 5]
                         font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                     }
                 }
@@ -392,7 +392,7 @@ Item {
                             width: ListView.view.width
                             height: 40
                             readonly property bool dup: col.modelData.kind === "dups"
-                            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: crHov.hovered }
+                            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: crHov.hovered }
                             Column {
                                 x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 2 * Theme.s3

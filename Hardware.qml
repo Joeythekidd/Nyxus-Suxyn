@@ -73,8 +73,8 @@ AppWindow {
     property var writeQ: []
     property bool landed: false
 
-    readonly property color iceHairline: Theme.tokenAccentHairline
-    readonly property color iceFocus: Theme.tokenAccentInteractive
+    readonly property color iceHairline: Theme.litLook[4]
+    readonly property color iceFocus: Theme.ringInk
     readonly property color magma: Theme.copper   // heat / warn accent (copper on the ice look)
 
     readonly property string tempUnit: SettingsStore.stringValue("app_hw_temp_unit", "Celsius")
@@ -619,9 +619,9 @@ AppWindow {
     }
     function swatchColor(name) {
         if (name === "Ice")
-            return Theme.tokenAccentInteractive;
+            return Theme.iceInk;
         if (name === "Glacier")
-            return Theme.tealGlow;
+            return Theme.tealInk;
         if (name === "Magma")
             return Theme.paintLayers.magma[5];   // the LED colour itself (content, see RGB_PALETTE)
         if (name === "Red")
@@ -638,7 +638,7 @@ AppWindow {
             return Theme.plumGlow;
         if (name === "White")
             return Theme.accentInk;
-        return Theme.tokenAccentPrimary;
+        return Theme.icePrime;
     }
     readonly property var rgbNames: ["Ice", "Glacier", "Magma", "Red", "Gold", "Green", "Azure", "Violet", "Plum", "White"]
 

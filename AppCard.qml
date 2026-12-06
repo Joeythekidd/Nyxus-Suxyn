@@ -22,7 +22,7 @@ Item {
     implicitWidth: 220
     clip: true
 
-    readonly property color iceHair: Theme.lookSeam
+    readonly property color iceHair: Theme.seamInk
     readonly property bool hot: cardHov.hovered || card.selected
 
     HoverHandler { id: cardHov; cursorShape: Qt.PointingHandCursor }

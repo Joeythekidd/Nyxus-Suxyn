@@ -46,7 +46,7 @@ Item {
     }
 
     readonly property var blocks: NM.blocksOf(r.text)
-    readonly property var pal: ({ due: String(Theme.warn), link: String(Theme.accent), code: String(Theme.text),
+    readonly property var pal: ({ due: String(Theme.warn), link: String(Theme.accInk), code: String(Theme.text),
                                   codeBg: String(Theme.elevated), mono: Theme.fNum })
 
     implicitHeight: col.implicitHeight
@@ -92,7 +92,7 @@ Item {
                         textFormat: Text.RichText
                         wrapMode: Text.Wrap
                         color: Theme.text
-                        linkColor: Theme.accent
+                        linkColor: Theme.accInk
                         font.family: Theme.fUiTitle
                         font.weight: Font.DemiBold
                         font.pixelSize: lv === 1 ? Math.round(r.fontSize * 1.9)
@@ -112,7 +112,7 @@ Item {
                         wrapMode: Text.Wrap
                         lineHeight: 1.3
                         color: Theme.text
-                        linkColor: Theme.accent
+                        linkColor: Theme.accInk
                         font.family: Theme.fUi
                         font.pixelSize: r.fontSize
                         renderType: Theme.textCrisp
@@ -147,7 +147,7 @@ Item {
                             wrapMode: Text.Wrap
                             lineHeight: 1.25
                             color: Theme.text
-                            linkColor: Theme.accent
+                            linkColor: Theme.accInk
                             font.family: Theme.fUi
                             font.pixelSize: r.fontSize
                             renderType: Theme.textCrisp
@@ -175,9 +175,9 @@ Item {
                             y: Math.round((Theme.s8 - height) / 2)
                             width: 16; height: 16
                             radius: 5
-                            color: tk.done ? Theme.accent : Theme.soften(Theme.text, boxHov.hovered ? Theme.aWash : Theme.aFaint)
+                            color: tk.done ? Theme.accInk : Theme.soften(Theme.text, boxHov.hovered ? Theme.aWash : Theme.aFaint)
                             border.width: Theme.hair
-                            border.color: tk.done ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aRim + 0.2)
+                            border.color: tk.done ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.text, Theme.aRim + 0.2)
                             SetGlyph {
                                 anchors.centerIn: parent
                                 visible: tk.done
@@ -205,7 +205,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: "star"
                                 size: 12
-                                color: Theme.accent
+                                color: Theme.accInk
                             }
                             SmoothRect {
                                 visible: blk.b.due !== "" && !tk.done
@@ -240,7 +240,7 @@ Item {
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
                             color: tk.done ? Theme.textDim : Theme.text
-                            linkColor: tk.done ? Theme.textDim : Theme.accent
+                            linkColor: tk.done ? Theme.textDim : Theme.accInk
                             font.family: Theme.fUi
                             font.pixelSize: r.fontSize
                             font.strikeout: tk.done
@@ -260,7 +260,7 @@ Item {
                             width: 3
                             height: parent.height
                             radius: 1
-                            color: Theme.soften(Theme.accent, Theme.aStrong)
+                            color: Theme.soften(Theme.accFill, Theme.aStrong)
                         }
                         Text {
                             id: qt
@@ -272,7 +272,7 @@ Item {
                             wrapMode: Text.Wrap
                             lineHeight: 1.25
                             color: Theme.textMuted
-                            linkColor: Theme.accent
+                            linkColor: Theme.accInk
                             font.family: Theme.fUi
                             font.italic: true
                             font.pixelSize: r.fontSize
@@ -290,9 +290,9 @@ Item {
                         SmoothRect {
                             anchors.fill: parent
                             radius: Theme.r1
-                            color: Theme.soften(Theme.text, Theme.aFaint)
+                            color: Theme.soften(Theme.washInk, Theme.aFaint)
                             border.width: Theme.hair
-                            border.color: Theme.soften(Theme.text, Theme.aWash)
+                            border.color: Theme.soften(Theme.washInk, Theme.aWash)
                         }
                         Text {
                             id: cd
@@ -331,8 +331,8 @@ Item {
                                     SmoothRect {
                                         anchors.fill: parent
                                         radius: Theme.r1
-                                        color: tr.index === 0 ? Theme.soften(Theme.accent, 0.12)
-                                             : (tr.index % 2 === 0 ? Theme.soften(Theme.text, Theme.aFaint) : "transparent")
+                                        color: tr.index === 0 ? Theme.soften(Theme.accFill, 0.12)
+                                             : (tr.index % 2 === 0 ? Theme.soften(Theme.washInk, Theme.aFaint) : "transparent")
                                     }
                                     Row {
                                         anchors.fill: parent
@@ -351,7 +351,7 @@ Item {
                                                 textFormat: Text.RichText
                                                 elide: Text.ElideRight
                                                 color: Theme.text
-                                                linkColor: Theme.accent
+                                                linkColor: Theme.accInk
                                                 font.family: Theme.fUi
                                                 font.weight: tr.index === 0 ? Font.DemiBold : Font.Normal
                                                 font.pixelSize: r.fontSize - 1
@@ -416,7 +416,7 @@ Item {
                                 anchors.fill: parent; anchors.margins: pic.activeFocus ? -Theme.focusW - 1 : 0
                                 color: "transparent"; radius: Theme.r1
                                 border.width: pic.activeFocus ? Theme.focusW : Theme.hair
-                                border.color: pic.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) : Theme.soften(Theme.text, Theme.aWash)
+                                border.color: pic.activeFocus ? Theme.soften(Theme.ringInk, Theme.focusA) : Theme.soften(Theme.washInk, Theme.aWash)
                             }
                             TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { pic.forceActiveFocus(); r.imageOpen(pic.full); } }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { pic.forceActiveFocus(); r.imageMenu(blk.b.line, blk.b.src); } }
@@ -434,9 +434,9 @@ Item {
                                         required property var modelData
                                         readonly property bool on: pic.size === szb.modelData.k
                                         width: Math.max(26, szt.implicitWidth + Theme.s4); height: 26; radius: 13
-                                        color: szb.on ? Theme.soften(Theme.copper, 0.88) : Theme.soften(Theme.void_, szHov.hovered ? 0.92 : 0.80)
+                                        color: szb.on ? Theme.soften(Theme.weave, 0.88) : Theme.soften(Theme.void_, szHov.hovered ? 0.92 : 0.80)
                                         border.width: Theme.hair
-                                        border.color: szb.on ? Theme.copperGlow : Theme.soften(Theme.text, szHov.hovered ? Theme.aHover : Theme.aWash)
+                                        border.color: szb.on ? Theme.weaveGlow : Theme.soften(Theme.text, szHov.hovered ? Theme.aHover : Theme.aWash)
                                         Accessible.role: Accessible.Button
                                         Accessible.name: szb.modelData.tip
                                         Text { id: szt; anchors.centerIn: parent; text: szb.modelData.t; textFormat: Text.PlainText
@@ -468,7 +468,7 @@ Item {
                             wrapMode: Text.Wrap
                             renderType: Theme.textCrisp
                             Rectangle { anchors.fill: parent; anchors.margins: -Theme.s1; visible: pic.activeFocus; color: "transparent"; radius: Theme.r1
-                                        border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+                                        border.width: Theme.focusW; border.color: Theme.soften(Theme.ringInk, Theme.focusA) }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: r.imageMenu(blk.b.line, blk.b.src) }
                         }
                     }
@@ -495,10 +495,10 @@ Item {
                             height: 48
                             radius: Theme.r1
                             activeFocusOnTab: true
-                            color: chipHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : Theme.soften(Theme.text, Theme.aFaint)
+                            color: chipHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : Theme.soften(Theme.washInk, Theme.aFaint)
                             border.width: chip.activeFocus ? Theme.focusW : Theme.hair
-                            border.color: chip.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
-                                        : Theme.soften(Theme.copper, chipHov.hovered ? Theme.aBorder : Theme.aRim)
+                            border.color: chip.activeFocus ? Theme.soften(Theme.ringInk, Theme.focusA)
+                                        : Theme.soften(Theme.weave, chipHov.hovered ? Theme.aBorder : Theme.aRim)
                             Accessible.role: Accessible.Button
                             Accessible.name: qsTr("Attachment: %1").arg(blk.b.name)
                             Accessible.description: qsTr("Enter to open, Menu for more, Delete to remove")
@@ -515,7 +515,7 @@ Item {
                                 id: badge
                                 x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
                                 width: Math.max(36, badgeT.implicitWidth + Theme.s3); height: 30; radius: Theme.r1 - 2
-                                color: Theme.soften(Theme.copper, chipRow.missing ? Theme.aRim : Theme.aStrong)
+                                color: Theme.soften(Theme.weave, chipRow.missing ? Theme.aRim : Theme.aStrong)
                                 Text { id: badgeT; anchors.centerIn: parent; text: chipRow.ext; textFormat: Text.PlainText
                                        color: Theme.void_; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.Bold; renderType: Theme.textCrisp }
                             }
@@ -561,7 +561,7 @@ Item {
                             y: Math.round((parent.height - height) / 2)
                             width: parent.width
                             height: Theme.hair
-                            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                            color: Theme.soften(Theme.seamInk, Theme.aRule)
                         }
                     }
                 }

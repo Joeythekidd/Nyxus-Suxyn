@@ -205,7 +205,7 @@ PanelWindow {
             color: "transparent"
             antialiasing: true
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
+            border.color: Theme.soften(Theme.seamInk, 0.45)
         }
 
         Text {
@@ -238,8 +238,8 @@ PanelWindow {
                         radius: 8
                         color: Theme.soften(Theme.void_, 0.35)
                         border.width: 1
-                        border.color: (root.keyMode && root.kLay === tile.index) ? Theme.soften(Theme.lookPale, 0.6)
-                                                                                 : Theme.soften(Theme.lookSeam, 0.5)
+                        border.color: (root.keyMode && root.kLay === tile.index) ? Theme.soften(Theme.paleInk, 0.6)
+                                                                                 : Theme.soften(Theme.seamInk, 0.5)
                     }
                     Repeater {
                         model: tile.modelData
@@ -259,9 +259,9 @@ PanelWindow {
                                     - (cell.modelData[1] > 0 ? cell.g / 2 : 0) - (cell.modelData[1] + cell.modelData[3] < 0.99 ? cell.g / 2 : 0)
                             radius: 5
                             antialiasing: true
-                            color: cell.hot ? Theme.soften(Theme.copper, 0.30) : Theme.soften(Theme.lookPale, 0.16)     // copper weave: the cell you are on
+                            color: cell.hot ? Theme.soften(Theme.weave, 0.30) : Theme.soften(Theme.paleInk, 0.16)     // copper weave: the cell you are on
                             border.width: 1
-                            border.color: cell.hot ? Theme.soften(Theme.copper, 0.95) : Theme.soften(Theme.lookPale, 0.42)
+                            border.color: cell.hot ? Theme.soften(Theme.weave, 0.95) : Theme.soften(Theme.paleInk, 0.42)
                             Behavior on color { ColorAnimation { duration: 90 } }
                             HoverHandler {
                                 id: cellHov

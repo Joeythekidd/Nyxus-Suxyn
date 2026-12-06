@@ -49,9 +49,9 @@ Item {
                     width: tb.on ? tabRow.openW : tabRow.iconW
                     height: tabRow.height
                     radius: Theme.r1
-                    color: tb.on ? Theme.soften(Theme.accent, 0.30) : Theme.soften(Theme.textDim, tbHov.hovered ? Theme.aRim : 0.08)
+                    color: tb.on ? Theme.soften(Theme.accFill, 0.30) : Theme.soften(Theme.textDim, tbHov.hovered ? Theme.aRim : 0.08)
                     border.width: 1
-                    border.color: tb.on ? Theme.soften(Theme.accent, 0.9) : Theme.soften(Theme.lookSeam, tbHov.hovered ? Theme.aFocus : 0.6)
+                    border.color: tb.on ? Theme.soften(Theme.accFill, 0.9) : Theme.soften(Theme.seamInk, tbHov.hovered ? Theme.aFocus : 0.6)
                     Behavior on width { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                     Row {
                         anchors.centerIn: parent
@@ -151,7 +151,7 @@ Item {
                     height: thumbs.thumbW * thumbs.ratio
                     color: Pal.pagePaper.none
                     border.width: th.cur ? 2 : 1
-                    border.color: th.cur ? Theme.tokenAccentPrimary : Theme.soften(Theme.lookSeam, thHov.hovered ? Theme.aFocus : 0.7)
+                    border.color: th.cur ? Theme.icePrime : Theme.soften(Theme.seamInk, thHov.hovered ? Theme.aFocus : 0.7)
                     Image {
                         anchors.fill: parent
                         anchors.margins: frame.border.width
@@ -168,7 +168,7 @@ Item {
                         anchors.margins: 4
                         name: "star"
                         size: 14
-                        color: Theme.copper
+                        color: Theme.weave
                     }
                 }
                 Text {
@@ -226,7 +226,7 @@ Item {
                     required property int index
                     width: markList.width - Theme.s5
                     icon: "star"
-                    iconColor: Theme.copper
+                    iconColor: Theme.weave
                     title: modelData.label
                     sub: modelData.snip || ""
                     trail: modelData.where || ""
@@ -276,7 +276,7 @@ Item {
                         color: dot.modelData === "" ? Theme.soften(Theme.textDim, dot.on ? 0.3 : 0.08) : Pal.marks[dot.modelData].fill
                         opacity: dot.modelData === "" || dot.on || sd.noteFilter === "" ? 1 : 0.45
                         border.width: dot.on ? 2 : 1
-                        border.color: dot.on ? Theme.text : Theme.soften(Theme.lookSeam, 0.7)
+                        border.color: dot.on ? Theme.text : Theme.soften(Theme.seamInk, 0.7)
                         Text {
                             id: allT
                             visible: dot.modelData === ""
@@ -308,7 +308,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r1
-                        color: nHov.hovered ? Theme.soften(Theme.textDim, Theme.aRim) : Theme.soften(Theme.textDim, 0.05)
+                        color: nHov.hovered ? Theme.soften(Theme.washDim, Theme.aRim) : Theme.soften(Theme.washDim, 0.05)
                     }
                     Rectangle {
                         x: 0; y: Theme.s3
@@ -339,7 +339,7 @@ Item {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: nr.modelData.note || ""
-                            color: Theme.tokenAccentPrimary
+                            color: Theme.icePrime
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.italic: true
@@ -451,15 +451,15 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: Theme.r1
-            color: row.current ? Theme.soften(Theme.accent, 0.20)
-                 : rHov.hovered ? Theme.soften(Theme.textDim, Theme.aRim) : "transparent"
+            color: row.current ? Theme.soften(Theme.accFill, 0.20)
+                 : rHov.hovered ? Theme.soften(Theme.washDim, Theme.aRim) : "transparent"
         }
         Rectangle {
             visible: row.current
             x: 0; y: Theme.s3
             width: 2; height: parent.height - 2 * Theme.s3
             radius: 1
-            color: Theme.tokenAccentPrimary
+            color: Theme.icePrime
         }
         NyxIcon {
             id: rIcon

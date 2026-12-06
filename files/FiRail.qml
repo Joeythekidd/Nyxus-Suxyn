@@ -66,9 +66,9 @@ AppRail {
             anchors.fill: parent
             radius: Theme.r2
             visible: bmDrop.containsDrag
-            color: Theme.soften(Theme.accent, 0.30)
+            color: Theme.soften(Theme.accFill, 0.30)
             border.width: 1
-            border.color: Theme.soften(Theme.accent, 0.8)
+            border.color: Theme.soften(Theme.accFill, 0.8)
         }
     }
     AppNav { cap: qsTr("Devices") }

@@ -53,7 +53,7 @@ SetPage {
     property bool wsAll: false
     property bool dropHot: false
 
-    readonly property color iceFocus: Theme.stateLayer[0]
+    readonly property color iceFocus: Theme.litState[0]
     readonly property color copper: Theme.instHotRung   // burnt copper, the "this is only a preview" mark
 
     readonly property string skyMode: SettingsStore.stringValue("sky_mode", "headliner")
@@ -358,7 +358,7 @@ SetPage {
                 radius: Theme.r2
                 color: Theme.void_
                 border.width: page.previewing ? 2 : Theme.hair
-                border.color: page.previewing ? page.copper : Theme.lookSeam
+                border.color: page.previewing ? page.copper : Theme.seamInk
                 clip: true
 
                 Image {
@@ -623,7 +623,7 @@ SetPage {
                             radius: Theme.r2
                             color: "transparent"
                             border.width: 2
-                            border.color: Theme.tokenAccentInteractive
+                            border.color: Theme.iceInk
                             visible: tile.activeFocus
                         }
                         Rectangle {

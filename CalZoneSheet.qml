@@ -58,7 +58,7 @@ CalSheet {
             width: list.width
             height: 34
             radius: Theme.r1
-            color: row.index === zs.cur ? Theme.soften(Theme.accent, 0.20) : (rh.hovered ? Theme.soften(Theme.text, Theme.aFaint) : "transparent")
+            color: row.index === zs.cur ? Theme.soften(Theme.accFill, 0.20) : (rh.hovered ? Theme.soften(Theme.washInk, Theme.aFaint) : "transparent")
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 x: Theme.s4

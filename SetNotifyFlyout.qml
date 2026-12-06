@@ -169,7 +169,7 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 1
-                        color: Theme.soften(Theme.lookSeam, 0.55)
+                        color: Theme.soften(Theme.seamInk, 0.55)
                     }
 
                     SwitchLine {
@@ -228,7 +228,7 @@ Item {
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: entryHov.hovered
-                                       ? Theme.soften(Theme.paintLayers.glacier[0], 0.10)
+                                       ? Theme.soften(Theme.litLook[0], 0.10)
                                        : "transparent"
                             }
 

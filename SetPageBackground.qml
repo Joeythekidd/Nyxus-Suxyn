@@ -31,7 +31,7 @@ SetPage {
     title: qsTr("Background")
     blurb: qsTr("Starlight, or pick a numbered still.")
 
-    readonly property color iceFocus: Theme.stateLayer[0]
+    readonly property color iceFocus: Theme.litState[0]
     // TRK-4214 removed `iceHover` with the resting tile outline it painted.
     // Hover is a rung now, not a line — see the tile face below.
 
@@ -470,7 +470,7 @@ SetPage {
                         radius: Theme.r2
                         color: "transparent"
                         border.width: 2
-                        border.color: Theme.tokenAccentInteractive
+                        border.color: Theme.iceInk
                         visible: card.activeFocus
                     }
 

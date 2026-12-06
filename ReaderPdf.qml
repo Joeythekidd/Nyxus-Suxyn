@@ -542,7 +542,7 @@ Item {
                 readonly property var d: pv.disp(modelData)
                 x: d[0] * pg.width - 1; y: d[1] * pg.height - 1
                 width: d[2] * pg.width + 2; height: d[3] * pg.height + 2
-                color: Theme.tokenAccentPrimary
+                color: Theme.icePrime
                 opacity: 0.32
             }
         }
@@ -649,9 +649,9 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: 2
-                    color: Qt.tint(pv.paperColor, Qt.alpha(Theme.tokenAccentPrimary, inp.activeFocus ? 0.28 : 0.16))
+                    color: Qt.tint(pv.paperColor, Qt.alpha(Theme.icePrime, inp.activeFocus ? 0.28 : 0.16))
                     border.width: ff.live ? 1 : 0
-                    border.color: inp.activeFocus ? Theme.tokenAccentPrimary : Qt.alpha(Theme.tokenAccentPrimary, 0.6)
+                    border.color: inp.activeFocus ? Theme.icePrime : Qt.alpha(Theme.icePrime, 0.6)
                 }
                 // text
                 TextInput {
@@ -666,7 +666,7 @@ Item {
                     echoMode: ff.f.password ? TextInput.Password : TextInput.Normal
                     maximumLength: ff.f.maxlen > 0 ? ff.f.maxlen : 32767
                     color: pv.tone === "night" ? Pal.formInk.dark : Pal.formInk.light
-                    selectionColor: Theme.tokenAccentPrimary
+                    selectionColor: Theme.icePrime
                     font.family: Theme.fUi
                     font.pixelSize: Math.max(8, Math.min(ff.height * 0.62, 28))
                     clip: true
@@ -683,7 +683,7 @@ Item {
                         width: ff.f.type === "radio" ? Math.min(parent.width, parent.height) * 0.5 : Math.min(parent.width, parent.height) * 0.7
                         height: width
                         radius: ff.f.type === "radio" ? width / 2 : 2
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.icePrime
                     }
                     TapHandler {
                         enabled: ff.live
@@ -708,7 +708,7 @@ Item {
                         visible: ff.live
                         anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter
                         text: "\u25BE"
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.icePrime
                         font.pixelSize: Math.max(8, ff.height * 0.5)
                     }
                     TapHandler { enabled: ff.live; onTapped: ff.open = !ff.open }
@@ -722,7 +722,7 @@ Item {
                     radius: 4
                     color: Theme.tokenAccentDeep
                     border.width: 1
-                    border.color: Theme.tokenAccentPrimary
+                    border.color: Theme.icePrime
                     Column {
                         id: ch
                         x: 4; y: 4; width: parent.width - 8
@@ -732,7 +732,7 @@ Item {
                                 id: opt
                                 required property string modelData
                                 width: ch.width; height: 24; radius: 3
-                                color: oh.hovered ? Qt.alpha(Theme.tokenAccentPrimary, 0.25) : "transparent"
+                                color: oh.hovered ? Qt.alpha(Theme.icePrime, 0.25) : "transparent"
                                 Text {
                                     x: 6; anchors.verticalCenter: parent.verticalCenter
                                     text: opt.modelData

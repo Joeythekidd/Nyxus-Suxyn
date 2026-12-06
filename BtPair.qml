@@ -337,7 +337,7 @@ PanelWindow {
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
                         font.letterSpacing: Theme.trackMicro * 2
-                        color: Theme.copper
+                        color: Theme.weave
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -369,7 +369,7 @@ PanelWindow {
                 radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.45)
                 border.width: 1
-                border.color: Theme.soften(Theme.lookSeam, 0.35)
+                border.color: Theme.soften(Theme.seamInk, 0.35)
                 visible: bp.cur !== null
                 RowLayout {
                     anchors.fill: parent
@@ -425,10 +425,10 @@ PanelWindow {
                             width: 54
                             height: 64
                             radius: Theme.r1
-                            color: done ? Theme.soften(Theme.copper, 0.22) : Theme.soften(Theme.void_, Theme.aBorder)
+                            color: done ? Theme.soften(Theme.weave, 0.22) : Theme.soften(Theme.void_, Theme.aBorder)
                             border.width: caret ? 2 : 1
-                            border.color: caret ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                                        : done ? Theme.copper : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                            border.color: caret ? Theme.soften(Theme.ringInk, Theme.aFocus)
+                                        : done ? Theme.weave : Theme.soften(Theme.seamInk, Theme.aStrong)
                             Text {
                                 anchors.centerIn: parent
                                 renderType: Theme.textCrisp
@@ -436,7 +436,7 @@ PanelWindow {
                                 font.family: Theme.fNum
                                 font.pixelSize: 32
                                 font.weight: Font.Light
-                                color: cell.done ? Theme.copper : Theme.text
+                                color: cell.done ? Theme.weave : Theme.text
                             }
                         }
                     }
@@ -468,8 +468,8 @@ PanelWindow {
                     color: Theme.soften(Theme.void_, Theme.aBorder)
                     border.width: entry.activeFocus ? 2 : 1
                     border.color: bp.entryError !== "" ? Theme.danger
-                                : entry.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                                : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                                : entry.activeFocus ? Theme.soften(Theme.ringInk, Theme.aFocus)
+                                : Theme.soften(Theme.seamInk, Theme.aStrong)
                 }
                 Text {
                     renderType: Theme.textCrisp
@@ -493,7 +493,7 @@ PanelWindow {
                     validator: RegularExpressionValidator { regularExpression: bp.kind === "passkey" ? /[0-9]*/ : /.*/ }
                     opacity: bp.kind === "pin" ? 1 : 0
                     color: Theme.text
-                    selectionColor: Theme.soften(Theme.tokenAccentInteractive, 0.45)
+                    selectionColor: Theme.soften(Theme.iceInk, 0.45)
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tBody
                     font.letterSpacing: 2
@@ -533,12 +533,12 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 3
                     radius: 1.5
-                    color: Theme.soften(Theme.lookSeam, 0.25)
+                    color: Theme.soften(Theme.seamInk, 0.25)
                     Rectangle {
                         height: parent.height
                         radius: 1.5
                         width: parent.width * bp.frac
-                        color: bp.secsLeft <= 10 ? Theme.warn : Theme.copper
+                        color: bp.secsLeft <= 10 ? Theme.warn : Theme.weave
                     }
                 }
                 Text {

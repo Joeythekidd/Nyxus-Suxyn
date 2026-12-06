@@ -289,9 +289,9 @@ PanelWindow {
     // a swell as a dark box; WIP-265 moved density under the paint.
     // Magma none here. No sweep0 `#0aa2d6` fill. `#891955` never a fill.
     readonly property color iceElevated: Theme.elevated                 // #071318 — retired fill
-    readonly property color iceSeam:     Theme.lookSeam
+    readonly property color iceSeam:     Theme.seamInk
     readonly property color icePeak:     Theme.lookPeak
-    readonly property color iceHover:    Theme.lookPale
+    readonly property color iceHover:    Theme.paleInk
     readonly property color iceFocus:    Theme.lookHot
 
     Pane {
@@ -423,7 +423,7 @@ PanelWindow {
                 Rectangle {
                     Layout.alignment: Qt.AlignVCenter
                     width: 5; height: 5; radius: 2.5
-                    color: Theme.copper
+                    color: Theme.weave
                     antialiasing: true
                 }
                 Item { Layout.fillWidth: true }

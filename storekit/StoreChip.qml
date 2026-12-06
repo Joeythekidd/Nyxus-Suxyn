@@ -7,7 +7,7 @@ import QtQuick
 Item {
     id: chip
     property string text: ""
-    property color tone: Theme.accent
+    property color tone: Theme.accInk
     property bool strong: false
     implicitWidth: row.implicitWidth + 2 * Theme.s4
     implicitHeight: 20

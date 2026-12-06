@@ -1209,21 +1209,21 @@ SetPage {
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, Theme.gSunk)
                 border.width: Theme.hair
-                border.color: Theme.lookSeam
+                border.color: Theme.seamInk
             }
 
             Rectangle {
                 anchors.centerIn: parent
                 width: Math.max(1, parent.width - 2 * Theme.s6)
                 height: Theme.hair
-                color: Theme.soften(Theme.lookSeam, Theme.aRule)  // GRAMMAR 6c
+                color: Theme.soften(Theme.seamInk, Theme.aRule)  // GRAMMAR 6c
             }
 
             Rectangle {
                 anchors.centerIn: parent
                 width: Theme.hair
                 height: Math.max(1, parent.height - 2 * Theme.s6)
-                color: Theme.soften(Theme.lookSeam, Theme.gWell)
+                color: Theme.soften(Theme.seamInk, Theme.gWell)
             }
 
             Repeater {
@@ -1243,8 +1243,8 @@ SetPage {
                     color: picked ? Theme.soften(Theme.tokenAccentGround, Theme.gSwatchOn)
                                   : Theme.soften(Theme.void_, Theme.gSwatch)
                     border.width: (picked || tile.activeFocus) ? 2 * Theme.hair : Theme.hair
-                    border.color: (picked || tile.activeFocus) ? Theme.tokenAccentInteractive
-                                         : Theme.lookSeam
+                    border.color: (picked || tile.activeFocus) ? Theme.ringInk
+                                         : Theme.seamInk
                     antialiasing: true
 
                     // Keyboard: Tab reaches each screen, the arrow keys move it

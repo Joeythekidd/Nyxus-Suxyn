@@ -29,18 +29,18 @@ Item {
     SmoothRect {
         anchors.fill: parent
         radius: Theme.r2
-        color: seDrop.containsDrag ? Theme.soften(Theme.accent, 0.30) : (se.current ? Theme.soften(Theme.accent, 0.20) : "transparent")
+        color: seDrop.containsDrag ? Theme.soften(Theme.accFill, 0.30) : (se.current ? Theme.soften(Theme.accFill, 0.20) : "transparent")
         border.width: se.current || seDrop.containsDrag ? 1 : 0
-        border.color: Theme.soften(seDrop.containsDrag ? Theme.accent : Theme.lookSeam, 0.8)
+        border.color: Theme.soften(seDrop.containsDrag ? Theme.accInk : Theme.seamInk, 0.8)
     }
     Rectangle {
         visible: se.current
         x: 0
         anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2
-        color: Theme.accent
+        color: Theme.accInk
     }
-    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: se.hot; pressed: seTap.pressed && !se.current }
+    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: se.hot; pressed: seTap.pressed && !se.current }
     RowLayout {
         id: seRow
         anchors.left: parent.left
@@ -53,13 +53,13 @@ Item {
         SetGlyph {
             name: se.icon
             size: 16
-            color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
+            color: se.current ? Theme.text : (se.action ? Theme.accInk : Theme.textMuted)
         }
         Text {
             Layout.fillWidth: true
             textFormat: Text.PlainText
             text: se.label
-            color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
+            color: se.current ? Theme.text : (se.action ? Theme.accInk : Theme.textMuted)
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             font.weight: se.current ? Font.DemiBold : Font.Normal
@@ -78,7 +78,7 @@ Item {
             visible: se.ejectable
             Layout.preferredWidth: 26
             Layout.preferredHeight: 26
-            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: ejHov.hovered }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: ejHov.hovered }
             SetGlyph {
                 anchors.centerIn: parent
                 name: "eject"
@@ -99,12 +99,12 @@ Item {
         anchors.rightMargin: Theme.s5
         anchors.bottomMargin: Theme.s3
         height: 3
-        Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.textDim, 0.18) }
+        Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.washDim, 0.18) }
         Rectangle {
             width: Math.max(2, Math.round(parent.width * Math.min(1, se.meter)))
             height: parent.height
             radius: 1.5
-            color: se.meter > 0.9 ? Theme.danger : (se.meter > 0.75 ? Theme.warn : Theme.accent)
+            color: se.meter > 0.9 ? Theme.danger : (se.meter > 0.75 ? Theme.warn : Theme.accInk)
         }
     }
     HoverHandler { id: seHov; cursorShape: Qt.PointingHandCursor }

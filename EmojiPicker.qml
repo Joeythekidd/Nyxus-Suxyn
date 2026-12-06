@@ -107,8 +107,8 @@ PanelWindow {
     // Ice chrome (TRK-968 / WIP-704). Sweep0 `#0aa2d6` is banned as a fill.
     // Same rungs as SetIceFace / MonthCalendar today-stone.
     readonly property color iceElevated: Theme.elevated                 // #071318
-    readonly property color iceHover: Theme.stateLayer[5]   // #b7e6f2
-    readonly property color iceFocus: Theme.stateLayer[0]   // #7fe8ff
+    readonly property color iceHover: Theme.litState[5]   // #b7e6f2
+    readonly property color iceFocus: Theme.litState[0]   // #7fe8ff
 
     // ── recents ──────────────────────────────────────────────────────────
     // Stored as an array of GLYPHS, resolved back to table entries on read.
@@ -347,7 +347,7 @@ PanelWindow {
             color: "transparent"
             antialiasing: true
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
+            border.color: Theme.soften(Theme.seamInk, 0.45)
         }
 
         ColumnLayout {
@@ -491,7 +491,7 @@ PanelWindow {
                                 radius: height / 2
                                 color: chip.on ? Theme.soften(root.iceFocus, 0.22) : (chipHov.hovered ? Theme.soften(root.iceHover, 0.14) : "transparent")
                                 border.width: 1
-                                border.color: chip.on ? root.iceFocus : Theme.soften(Theme.lookSeam, 0.35)
+                                border.color: chip.on ? root.iceFocus : Theme.soften(Theme.seamInk, 0.35)
                                 Text {
                                     id: chipText
                                     anchors.centerIn: parent
@@ -519,7 +519,7 @@ PanelWindow {
                             width: 16; height: 16; radius: 8
                             color: sw.modelData
                             border.width: root.tone === sw.index ? 2 : 1
-                            border.color: root.tone === sw.index ? Theme.text : Theme.soften(Theme.lookSeam, 0.5)
+                            border.color: root.tone === sw.index ? Theme.text : Theme.soften(Theme.seamInk, 0.5)
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: root.setTone(sw.index) }
                         }
@@ -575,7 +575,7 @@ PanelWindow {
                             ? root.iceElevated
                             : (cellHov.hovered ? Theme.soften(root.iceHover, 0.18) : "transparent")
                         border.width: (cell.index === root.cursor || cellHov.hovered) ? 1 : 0
-                        border.color: cell.index === root.cursor ? Theme.soften(Theme.copper, 0.85) : root.iceHover     // copper weave: keyboard cursor edge
+                        border.color: cell.index === root.cursor ? Theme.soften(Theme.weave, 0.85) : root.iceHover     // copper weave: keyboard cursor edge
                     }
                     Text {
                         renderType: Theme.textCrisp

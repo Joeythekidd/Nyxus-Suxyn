@@ -36,7 +36,7 @@ PanelWindow {
             anchors.verticalCenter: parent.verticalCenter
             x: Theme.s6
             spacing: Theme.s4
-            SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: "shot-scroll"; size: 20; color: Theme.copper }
+            SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: "shot-scroll"; size: 20; color: Theme.weave }
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2

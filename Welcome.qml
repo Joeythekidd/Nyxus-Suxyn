@@ -222,7 +222,7 @@ PanelWindow {
             radius: Theme.r3
             color: Theme.soften(Theme.surface, 0.94)
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.55)
+            border.color: Theme.soften(Theme.seamInk, 0.55)
             opacity: root.shown ? 1 : 0
             scale: root.shown ? 1 : 0.97
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
@@ -235,7 +235,7 @@ PanelWindow {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 0.5; color: Theme.soften(Theme.copper, 0.9) }
+                    GradientStop { position: 0.5; color: Theme.soften(Theme.weave, 0.9) }
                     GradientStop { position: 1; color: "transparent" }
                 }
             }
@@ -251,7 +251,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("%1 · STEP %2 OF %3").arg(root.steps[root.step].eyebrow).arg(root.step + 1).arg(root.steps.length)
-                        color: Theme.copper
+                        color: Theme.weave
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption
                         font.letterSpacing: 1.6
@@ -306,7 +306,7 @@ PanelWindow {
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: dot.cur ? 18 : 8; height: 8; radius: 4
-                                    color: dot.cur ? Theme.copper : (dot.index < root.step ? Theme.soften(Theme.accent, 0.75) : Theme.soften(Theme.textDim, 0.35))
+                                    color: dot.cur ? Theme.weave : (dot.index < root.step ? Theme.soften(Theme.accFill, 0.75) : Theme.soften(Theme.textDim, 0.35))
                                     Behavior on width { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                                 }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.go(dot.index) }
@@ -360,7 +360,7 @@ PanelWindow {
                         Layout.fillWidth: true; Layout.topMargin: Theme.s2
                         renderType: Theme.textCrisp
                         text: "WELCOME TO"
-                        color: Theme.copper
+                        color: Theme.weave
                         font.family: root.wordmarkFont; font.pixelSize: Theme.tLabel; font.letterSpacing: 5
                     }
                     Text {
@@ -370,7 +370,7 @@ PanelWindow {
                         color: Theme.text
                         font.family: root.wordmarkFont; font.pixelSize: Math.round(Theme.tDisplay * 1.5); font.letterSpacing: 7
                     }
-                    Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.copper, 0.8) }
+                    Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.weave, 0.8) }
                     Repeater {
                         model: Bus.manifestoParas
                         Text {
@@ -385,7 +385,7 @@ PanelWindow {
                         Layout.fillWidth: true; Layout.topMargin: Theme.s3; Layout.bottomMargin: Theme.s4
                         wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
                         text: Bus.manifestoSign.toUpperCase()
-                        color: Theme.accent
+                        color: Theme.accInk
                         font.family: root.wordmarkFont; font.pixelSize: Theme.tCaption + 1; font.letterSpacing: 2.6
                     }
                 }
@@ -493,9 +493,9 @@ PanelWindow {
                                 id: pt
                                 required property string modelData
                                 width: 64; height: 64; radius: 32
-                                color: Theme.soften(Theme.textDim, 0.15)
+                                color: Theme.soften(Theme.washDim, 0.15)
                                 border.width: pm.containsMouse || activeFocus ? 2 : 1
-                                border.color: pm.containsMouse || activeFocus ? Theme.copper : Theme.soften(Theme.lookSeam, 0.5)
+                                border.color: pm.containsMouse || activeFocus ? Theme.weave : Theme.soften(Theme.seamInk, 0.5)
                                 activeFocusOnTab: true
                                 Keys.onReturnPressed: root.setFace(pt.modelData)
                                 Keys.onSpacePressed: root.setFace(pt.modelData)
@@ -629,10 +629,10 @@ PanelWindow {
                             Layout.fillHeight: true
                             Layout.preferredHeight: 100
                             radius: Theme.r1
-                            color: Theme.soften(Theme.textDim, 0.12)
+                            color: Theme.soften(Theme.washDim, 0.12)
                             readonly property bool on: root.wallCurrent === wt.modelData.path
                             border.width: wt.on || wm.containsMouse || activeFocus ? 2 : 1
-                            border.color: wt.on ? Theme.copper : (wm.containsMouse || activeFocus ? Theme.soften(Theme.copper, 0.6) : Theme.soften(Theme.lookSeam, 0.5))
+                            border.color: wt.on ? Theme.weave : (wm.containsMouse || activeFocus ? Theme.soften(Theme.weave, 0.6) : Theme.soften(Theme.seamInk, 0.5))
                             activeFocusOnTab: true
                             Keys.onReturnPressed: root.applyWall(wt.modelData)
                             Keys.onSpacePressed: root.applyWall(wt.modelData)
@@ -646,7 +646,7 @@ PanelWindow {
                                 visible: wt.on
                                 anchors { right: parent.right; bottom: parent.bottom; margins: Theme.s3 }
                                 width: ck.implicitWidth + Theme.s5; height: 20; radius: 10
-                                color: Theme.soften(Theme.void_, 0.82); border.width: 1; border.color: Theme.copper
+                                color: Theme.soften(Theme.void_, 0.82); border.width: 1; border.color: Theme.weave
                                 Text {
                                     id: ck; anchors.centerIn: parent; renderType: Theme.textCrisp
                                     text: qsTr("In use"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
@@ -733,8 +733,8 @@ PanelWindow {
                                     id: kc
                                     required property string modelData
                                     height: 30; width: Math.max(34, kt.implicitWidth + Theme.s6); radius: Theme.r1
-                                    color: Theme.soften(Theme.text, 0.06)
-                                    border.width: 1; border.color: Theme.soften(Theme.copper, 0.7)
+                                    color: Theme.soften(Theme.washInk, 0.06)
+                                    border.width: 1; border.color: Theme.soften(Theme.weave, 0.7)
                                     Text {
                                         id: kt; anchors.centerIn: parent; renderType: Theme.textCrisp
                                         text: kc.modelData; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel

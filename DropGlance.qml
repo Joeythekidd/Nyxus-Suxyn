@@ -247,9 +247,9 @@ Item {
     // a recessed well the lists and the editor sit in
     component Well: Rectangle {
         radius: Theme.r1
-        color: Theme.soften(Theme.text, 0.035)
+        color: Theme.soften(Theme.washInk, 0.035)
         border.width: 1
-        border.color: Theme.soften(Theme.lookSeam, Theme.lookMagma ? 0.5 : 0.38)
+        border.color: Theme.soften(Theme.seamInk, Theme.lookMagma ? 0.5 : 0.38)
     }
 
     // a quiet text button (PIN, COPY …) — tracked micro caps that lights on hover
@@ -263,9 +263,9 @@ Item {
         Rectangle {
             anchors.fill: parent
             radius: 4
-            color: mini.on ? Theme.soften(Theme.tokenAccentPrimary, 0.22) : (mh.hovered ? Theme.soften(Theme.text, 0.10) : "transparent")
+            color: mini.on ? Theme.soften(Theme.icePrime, 0.22) : (mh.hovered ? Theme.soften(Theme.washInk, 0.10) : "transparent")
             border.width: mini.on ? 1 : 0
-            border.color: Theme.soften(Theme.tokenAccentPrimary, 0.6)
+            border.color: Theme.soften(Theme.icePrime, 0.6)
         }
         Text {
             id: lab
@@ -397,7 +397,7 @@ Item {
                     cloud(cx, cy - h * 0.08, w * 0.19); ctx.strokeStyle = wm.sub;
                     for (var i = 0; i < 3; i++) { var yy = cy + h * 0.18 + i * h * 0.12; ctx.beginPath(); ctx.moveTo(cx - w * 0.22, yy); ctx.lineTo(cx + w * 0.22, yy); ctx.stroke(); }
                 }
-                else if (k === "rain" || k === "heavyrain" || k === "drizzle" || k === "sleet") { cloud(cx, cy - h * 0.1, w * 0.18); drops(cx, cy + h * 0.24, k === "drizzle" ? 2 : 4, Theme.soften(Theme.tokenAccentPrimary, 0.9)); }
+                else if (k === "rain" || k === "heavyrain" || k === "drizzle" || k === "sleet") { cloud(cx, cy - h * 0.1, w * 0.18); drops(cx, cy + h * 0.24, k === "drizzle" ? 2 : 4, Theme.soften(Theme.icePrime, 0.9)); }
                 else if (k === "snow") {
                     cloud(cx, cy - h * 0.1, w * 0.18); ctx.fillStyle = wm.sub;
                     for (var i = 0; i < 3; i++) { var x = cx - w * 0.16 + i * w * 0.16; ctx.beginPath(); ctx.arc(x, cy + h * 0.26, w * 0.03, 0, Math.PI * 2); ctx.fill(); }
@@ -418,13 +418,13 @@ Item {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width; height: 3; radius: 1.5
-            color: Theme.soften(Theme.text, 0.1)
+            color: Theme.soften(Theme.washInk, 0.1)
         }
         Rectangle {
             visible: pr.frac >= 0
             anchors.verticalCenter: parent.verticalCenter
             width: Math.round(parent.width * Math.max(0, Math.min(1, pr.frac))); height: 3; radius: 1.5
-            color: Theme.tokenAccentPrimary
+            color: Theme.icePrime
         }
     }
 
@@ -463,7 +463,7 @@ Item {
             radius: Theme.r3
             color: "transparent"
             borderWidth: Theme.lookOutlineW
-            borderColor: Theme.soften(Theme.lookSeam, Theme.lookMagma ? 0.62 : 0.45)
+            borderColor: Theme.soften(Theme.seamInk, Theme.lookMagma ? 0.62 : 0.45)
         }
     }
 
@@ -504,7 +504,7 @@ Item {
                 color: Theme.textMuted
             }
         }
-        Rectangle { visible: g.host && (g.host.wxHas || g.host.mpHas); Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.lookSeam, 0.5) }
+        Rectangle { visible: g.host && (g.host.wxHas || g.host.mpHas); Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.seamInk, 0.5) }
 
         // weather
         RowLayout {
@@ -527,7 +527,7 @@ Item {
                 color: Theme.textMuted
             }
         }
-        Rectangle { visible: g.host && g.host.wxHas; Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.lookSeam, 0.5) }
+        Rectangle { visible: g.host && g.host.wxHas; Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.seamInk, 0.5) }
 
         // now playing
         RowLayout {
@@ -536,7 +536,7 @@ Item {
             Layout.maximumWidth: 420
             Rectangle {
                 Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5
-                color: g.host && g.host.mpPlaying ? Theme.tokenAccentPrimary : Theme.textDim
+                color: g.host && g.host.mpPlaying ? Theme.icePrime : Theme.textDim
             }
             Text {
                 renderType: Theme.textCrisp
@@ -589,7 +589,7 @@ Item {
                 text: qsTr("SCRATCH & SCRIPTS"); tone: 0.1
                 tail: g.host && g.host.runBusy ? qsTr("RUNNING…")
                       : (g.host && g.host.saveStatus ? g.host.saveStatus.toUpperCase() : (g.dirty ? qsTr("UNSAVED") : ""))
-                tailColor: g.host && g.host.runBusy ? Theme.tokenAccentPrimary : Theme.textMuted
+                tailColor: g.host && g.host.runBusy ? Theme.icePrime : Theme.textMuted
             }
 
             // toolbar: path · language · New · Save · Run
@@ -676,9 +676,9 @@ Item {
                                 Rectangle {
                                     anchors.fill: parent
                                     radius: 4
-                                    color: sf.cur ? Theme.soften(Theme.tokenAccentPrimary, 0.16) : (sfh.hovered || sf.kb ? Theme.soften(Theme.text, 0.08) : "transparent")
+                                    color: sf.cur ? Theme.soften(Theme.icePrime, 0.16) : (sfh.hovered || sf.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent")
                                     border.width: sf.kb ? 1 : 0
-                                    border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
+                                    border.color: Theme.soften(Theme.weave, 0.7)     // copper weave: keyboard row edge
                                 }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -746,7 +746,7 @@ Item {
                             id: gutter
                             x: 1; y: 1
                             width: 34; height: parent.height - 2
-                            color: Theme.soften(Theme.text, 0.04)
+                            color: Theme.soften(Theme.washInk, 0.04)
                             Item {
                                 x: 0; y: Theme.s3 - edFlick.contentY
                                 width: parent.width
@@ -801,14 +801,14 @@ Item {
                                 font.pixelSize: g.monoPx
                                 font.kerning: false
                                 color: "transparent"
-                                selectionColor: Theme.soften(Theme.tokenAccentPrimary, 0.34)
+                                selectionColor: Theme.soften(Theme.icePrime, 0.34)
                                 selectedTextColor: "transparent"
                                 selectByMouse: true
                                 persistentSelection: true
                                 tabStopDistance: tm.advanceWidth * 4
                                 cursorDelegate: Rectangle {
                                     width: 2
-                                    color: Theme.tokenAccentPrimary
+                                    color: Theme.icePrime
                                     visible: ed.activeFocus
                                 }
                                 TextMetrics { id: tm; font: ed.font; text: "M" }
@@ -987,9 +987,9 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 4
-                            color: frh.hovered || fr.kb ? Theme.soften(Theme.text, 0.08) : "transparent"
+                            color: frh.hovered || fr.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent"
                             border.width: fr.kb ? 1 : 0
-                            border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
+                            border.color: Theme.soften(Theme.weave, 0.7)     // copper weave: keyboard row edge
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
@@ -1111,9 +1111,9 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 4
-                            color: cr.flash ? Theme.soften(Theme.tokenAccentPrimary, 0.28) : (crh.hovered || cr.kb ? Theme.soften(Theme.text, 0.08) : "transparent")
+                            color: cr.flash ? Theme.soften(Theme.icePrime, 0.28) : (crh.hovered || cr.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent")
                             border.width: cr.kb ? 1 : 0
-                            border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
+                            border.color: Theme.soften(Theme.weave, 0.7)     // copper weave: keyboard row edge
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Text {
@@ -1254,13 +1254,13 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 4
-                                color: nrh.hovered || nr.kb || nr.opened ? Theme.soften(Theme.text, 0.06) : "transparent"
+                                color: nrh.hovered || nr.kb || nr.opened ? Theme.soften(Theme.washInk, 0.06) : "transparent"
                                 border.width: nr.kb ? 1 : 0
-                                border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
+                                border.color: Theme.soften(Theme.weave, 0.7)     // copper weave: keyboard row edge
                             }
                             Rectangle {
                                 x: Theme.s2; y: 8; width: 3; height: parent.height - 16; radius: 1.5
-                                color: nr.modelData.urgent ? Theme.danger : Theme.soften(Theme.tokenAccentPrimary, 0.5)
+                                color: nr.modelData.urgent ? Theme.danger : Theme.soften(Theme.icePrime, 0.5)
                             }
                             Column {
                                 x: Theme.s5

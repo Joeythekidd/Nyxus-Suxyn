@@ -263,7 +263,7 @@ Item {
                 radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.34)
                 border.width: 1
-                border.color: Theme.soften(Theme.text, Theme.aWash)
+                border.color: Theme.soften(Theme.washInk, Theme.aWash)
                 clip: true
                 Flickable {
                     id: codeFlick
@@ -281,7 +281,7 @@ Item {
                         id: codeLit
                         width: codeFlick.width
                         visible: sh.codeLine > 0
-                        color: Theme.soften(Theme.accent, 0.18)
+                        color: Theme.soften(Theme.accFill, 0.18)
                     }
                     TextEdit {
                         id: codeEdit
@@ -294,7 +294,7 @@ Item {
                         wrapMode: TextEdit.WrapAnywhere
                         text: sh.code
                         color: Theme.text
-                        selectionColor: Theme.soften(Theme.accent, 0.45)
+                        selectionColor: Theme.soften(Theme.accFill, 0.45)
                         selectedTextColor: Theme.text
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption

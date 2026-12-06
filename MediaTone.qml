@@ -67,7 +67,7 @@ Item {
                 Text { text: tone.a.eqEnabled ? qsTr("On") : qsTr("Off — music plays untouched"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                 Item { Layout.fillWidth: true }
                 Text { text: qsTr("Preset"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
-                Text { text: tone.a.eqPreset; color: Theme.tealGlow; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                Text { text: tone.a.eqPreset; color: Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 AppGhost { compact: true; icon: "restart"; mark: qsTr("Flat"); onTapped: tone.a.applyPreset("Flat") }
             }
 
@@ -116,8 +116,8 @@ Item {
                         var dbs = [12, 6, 0, -6, -12];
                         for (var i = 0; i < dbs.length; i++) {
                             var y = Math.round(curve.yOf(dbs[i])) + 0.5;
-                            c.strokeStyle = dbs[i] === 0 ? Qt.rgba(Theme.lookSeam.r, Theme.lookSeam.g, Theme.lookSeam.b, 0.9)
-                                                         : Qt.rgba(Theme.lookSeam.r, Theme.lookSeam.g, Theme.lookSeam.b, 0.35);
+                            c.strokeStyle = dbs[i] === 0 ? Qt.rgba(Theme.seamInk.r, Theme.seamInk.g, Theme.seamInk.b, 0.9)
+                                                         : Qt.rgba(Theme.seamInk.r, Theme.seamInk.g, Theme.seamInk.b, 0.35);
                             c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke();
                         }
                         // curve
@@ -128,8 +128,8 @@ Item {
                         }
                         var zero = curve.yOf(0);
                         var grad = c.createLinearGradient(0, curve.yOf(12), 0, curve.yOf(-12));
-                        grad.addColorStop(0, Qt.rgba(Theme.tealGlow.r, Theme.tealGlow.g, Theme.tealGlow.b, 0.34));
-                        grad.addColorStop(0.5, Qt.rgba(Theme.tokenAccentPrimary.r, Theme.tokenAccentPrimary.g, Theme.tokenAccentPrimary.b, 0.06));
+                        grad.addColorStop(0, Qt.rgba(Theme.tealInk.r, Theme.tealInk.g, Theme.tealInk.b, 0.34));
+                        grad.addColorStop(0.5, Qt.rgba(Theme.icePrime.r, Theme.icePrime.g, Theme.icePrime.b, 0.06));
                         grad.addColorStop(1, Qt.rgba(Theme.plum.r, Theme.plum.g, Theme.plum.b, 0.30));
                         c.beginPath();
                         c.moveTo(pts[0][0], zero);
@@ -141,7 +141,7 @@ Item {
                         c.beginPath();
                         for (var m = 0; m < pts.length; m++) { if (m === 0) c.moveTo(pts[m][0], pts[m][1]); else c.lineTo(pts[m][0], pts[m][1]); }
                         c.lineWidth = 2.2;
-                        c.strokeStyle = Theme.tealGlow;
+                        c.strokeStyle = Theme.tealInk;
                         c.stroke();
                     }
                 }
@@ -166,16 +166,16 @@ Item {
                         width: 28; height: curve.height
                         Rectangle {
                             x: 13.5; y: 8; width: 1; height: curve.ph
-                            color: Theme.soften(Theme.lookSeam, hHov.hovered || hMouse.pressed ? 0.8 : 0.25)
+                            color: Theme.soften(Theme.seamInk, hHov.hovered || hMouse.pressed ? 0.8 : 0.25)
                         }
                         Rectangle {
                             id: knob
                             x: 14 - width / 2
                             y: curve.yOf(h.db) - height / 2
                             width: hMouse.pressed || hHov.hovered ? 18 : 14; height: width; radius: width / 2
-                            color: hMouse.pressed ? Theme.copperGlow : Theme.text
+                            color: hMouse.pressed ? Theme.weaveGlow : Theme.text
                             border.width: 2
-                            border.color: h.db > 0.25 ? Theme.tealGlow : (h.db < -0.25 ? Theme.plum : Theme.lookSeam)
+                            border.color: h.db > 0.25 ? Theme.tealInk : (h.db < -0.25 ? Theme.plum : Theme.seamInk)
                             Behavior on width { NumberAnimation { duration: Theme.durHover } }
                         }
                         Text {
@@ -340,13 +340,13 @@ Item {
                         width: ListView.view.width
                         height: 40
                         readonly property bool active: tone.a.eeActive === pr.modelData.name
-                        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: prHov.hovered }
-                        SetGlyph { x: Theme.s2; anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.locked ? "lock" : (pr.modelData.ours ? "sound" : "doc"); size: 14; color: pr.modelData.locked ? Theme.copperGlow : Theme.textMuted }
+                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: prHov.hovered }
+                        SetGlyph { x: Theme.s2; anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.locked ? "lock" : (pr.modelData.ours ? "sound" : "doc"); size: 14; color: pr.modelData.locked ? Theme.weaveGlow : Theme.textMuted }
                         Column {
                             x: Theme.s2 + 22
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x - loadBtn.width - Theme.s3
-                            Text { width: parent.width; textFormat: Text.PlainText; text: pr.modelData.name; color: pr.active ? Theme.tealGlow : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                            Text { width: parent.width; textFormat: Text.PlainText; text: pr.modelData.name; color: pr.active ? Theme.tealInk : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
                             Text {
                                 visible: text.length > 0
                                 text: pr.modelData.locked ? qsTr("Your approved Deep Bass · locked, Media never edits it")

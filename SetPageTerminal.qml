@@ -262,9 +262,9 @@ SetPage {
                 radius: Theme.r2
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Theme.copperDeep }
-                    GradientStop { position: 0.5; color: Theme.tealGlow }
-                    GradientStop { position: 1.0; color: Theme.copper }
+                    GradientStop { position: 0.0; color: Theme.weaveDeep }
+                    GradientStop { position: 0.5; color: Theme.tealInk }
+                    GradientStop { position: 1.0; color: Theme.weave }
                 }
             }
             Rectangle {
@@ -274,7 +274,7 @@ SetPage {
                 color: Theme.voidBase
                 opacity: page.vOpacity / 100
                 border.width: 1
-                border.color: Theme.lookSeam
+                border.color: Theme.seamInk
             }
             Column {
                 anchors.fill: parent
@@ -294,7 +294,7 @@ SetPage {
                     renderType: Theme.textCrisp
                     font.family: page.fontShown
                     font.pixelSize: Math.round(page.vSize * 96 / 72)
-                    color: Theme.tealGlow
+                    color: Theme.tealInk
                     elide: Text.ElideRight
                     width: parent.width
                     text: "drwxr-xr-x  docs   notes.md   build.sh"
@@ -306,7 +306,7 @@ SetPage {
                         renderType: Theme.textCrisp
                         font.family: page.fontShown
                         font.pixelSize: Math.round(page.vSize * 96 / 72)
-                        color: Theme.copper
+                        color: Theme.weave
                         text: "❯ "
                     }
                     Rectangle {      // the cursor, in the chosen shape
@@ -314,9 +314,9 @@ SetPage {
                         height: page.vCursor === "underline" ? 2 : Math.round(page.vSize * 96 / 72 * 1.25)
                         anchors.verticalCenter: undefined
                         y: page.vCursor === "underline" ? Math.round(page.vSize * 96 / 72 * 1.1) : 0
-                        color: page.vCursor === "block_hollow" ? "transparent" : Theme.tealGlow
+                        color: page.vCursor === "block_hollow" ? "transparent" : Theme.tealInk
                         border.width: page.vCursor === "block_hollow" ? 1 : 0
-                        border.color: Theme.tealGlow
+                        border.color: Theme.tealInk
                     }
                 }
             }

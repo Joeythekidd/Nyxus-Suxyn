@@ -275,7 +275,7 @@ SetPage {
                     color: "transparent"
                     radius: Theme.r2
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                 }
             }
         }

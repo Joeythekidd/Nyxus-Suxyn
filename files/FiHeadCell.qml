@@ -40,7 +40,7 @@ Item {
         anchors.right: hc.alignRight ? parent.right : undefined
         name: hc.pane && hc.pane.sortDesc ? "chevd" : "up"
         size: 12
-        color: Theme.accent
+        color: Theme.accInk
     }
     HoverHandler { enabled: hc.key.length > 0; cursorShape: Qt.PointingHandCursor }
     TapHandler { enabled: hc.key.length > 0; onTapped: hc.pane.headerSort(hc.key) }

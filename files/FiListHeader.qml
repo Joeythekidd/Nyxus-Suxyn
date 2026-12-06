@@ -19,7 +19,7 @@ Item {
         anchors.bottom: parent.bottom
         width: parent.width
         height: Theme.hair
-        color: Theme.soften(Theme.lookSeam, Theme.aRule)
+        color: Theme.soften(Theme.seamInk, Theme.aRule)
     }
     // right-click anywhere on the header: the column menu
     MouseArea {

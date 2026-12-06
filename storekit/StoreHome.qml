@@ -76,7 +76,7 @@ Flickable {
                     radius: Theme.r3
                     color: Theme.soften(Theme.void_, 0.55)
                     border.width: Theme.hair
-                    border.color: heroHov.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                    border.color: heroHov.hovered ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                 }
                 Item {
                     id: shotClip
@@ -157,7 +157,7 @@ Flickable {
                     }
                     RowLayout {
                         spacing: Theme.s3
-                        StoreChip { text: home.hero ? home.s.srcLabel(home.hero) : ""; tone: home.hero ? home.s.srcColor(home.hero) : Theme.accent }
+                        StoreChip { text: home.hero ? home.s.srcLabel(home.hero) : ""; tone: home.hero ? home.s.srcColor(home.hero) : Theme.accInk }
                         StoreChip { visible: home.hero && home.hero.category; text: home.hero ? (home.hero.category || "") : ""; tone: Theme.textMuted }
                         Text {
                             renderType: Theme.textCrisp
@@ -179,7 +179,7 @@ Flickable {
                     radius: Theme.rFull
                     color: Theme.soften(Theme.void_, 0.72)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.lookSeam, 0.5)
+                    border.color: Theme.soften(Theme.seamInk, 0.5)
                 }
                 Row {
                     id: dots
@@ -193,7 +193,7 @@ Flickable {
                             id: dot
                             required property int index
                             width: dot.index === home.heroAt ? 18 : 6; height: 6; radius: 3
-                            color: dot.index === home.heroAt ? Theme.accent : Theme.soften(Theme.text, 0.35)
+                            color: dot.index === home.heroAt ? Theme.accInk : Theme.soften(Theme.text, 0.35)
                             Behavior on width { NumberAnimation { duration: Theme.durQuick } }
                             TapHandler { onTapped: home.heroAt = dot.index }
                         }
@@ -213,7 +213,7 @@ Flickable {
                         width: 32; height: 32
                         y: (heroBox.height - height) / 2
                         x: ha.modelData < 0 ? heroBox.width * 0.5 - 16 : heroBox.width - width - Theme.s4
-                        SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.85); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
+                        SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.85); border.width: Theme.hair; border.color: Theme.soften(Theme.seamInk, 0.6) }
                         SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: ha.modelData < 0 ? 180 : 0 }
                         TapHandler { onTapped: { var n = home.s.featured.length; home.heroAt = (home.heroAt + ha.modelData + n) % n; } }
                     }
@@ -229,7 +229,7 @@ Flickable {
                     radius: Theme.r3
                     color: Theme.soften(Theme.void_, 0.34)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.washInk, Theme.aWash)
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -240,7 +240,7 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: Theme.s4
                         SetGlyph { name: home.s && home.s.shownUpdates.length ? "refresh" : "check"; size: 16
-                                   color: home.s && home.s.shownUpdates.length ? Theme.accent : Theme.ok }
+                                   color: home.s && home.s.shownUpdates.length ? Theme.accInk : Theme.ok }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
@@ -271,7 +271,7 @@ Flickable {
                         SetButton { small: true; ghost: true; icon: "refresh"; text: qsTr("Check now"); enabled: home.s && !home.s.updChecking
                                     onClicked: home.s.loadUpdates(true) }
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.lookSeam, Theme.aRule) }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.seamInk, Theme.aRule) }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s4
@@ -344,9 +344,9 @@ Flickable {
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, ccHov.hovered ? 0.50 : 0.34)
                         border.width: Theme.hair
-                        border.color: ccHov.hovered || cc.activeFocus ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: ccHov.hovered || cc.activeFocus ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                     }
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: ccHov.hovered }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: ccHov.hovered }
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.s5
@@ -420,9 +420,9 @@ Flickable {
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, rcHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
-                        border.color: rcHov.hovered || rc.activeFocus ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: rcHov.hovered || rc.activeFocus ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                     }
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
@@ -478,14 +478,14 @@ Flickable {
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, ctHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
-                        border.color: ctHov.hovered || ct.activeFocus ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: ctHov.hovered || ct.activeFocus ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                     }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s4
-                        SetGlyph { name: ct.modelData.icon || "apps"; size: 16; color: Theme.accent }
+                        SetGlyph { name: ct.modelData.icon || "apps"; size: 16; color: Theme.accInk }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
@@ -536,7 +536,7 @@ Flickable {
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, nwHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
-                        border.color: nw.manual ? Theme.soften(Theme.warn, 0.6) : nwHov.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: nw.manual ? Theme.soften(Theme.warn, 0.6) : nwHov.hovered ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                     }
                     ColumnLayout {
                         anchors.fill: parent
@@ -550,7 +550,7 @@ Flickable {
                                 color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                             }
                             StoreChip { visible: nw.manual; text: qsTr("Action needed"); tone: Theme.warn }
-                            StoreChip { visible: nw.sinceUpdate && !nw.manual; text: qsTr("New"); tone: Theme.accent }
+                            StoreChip { visible: nw.sinceUpdate && !nw.manual; text: qsTr("New"); tone: Theme.accInk }
                         }
                         Text {
                             renderType: Theme.textCrisp

@@ -476,7 +476,7 @@ PanelWindow {
             bottomRightRadius: Theme.r0
             bottomLeftRadius: Theme.r0
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
+            border.color: Theme.soften(Theme.seamInk, 0.45)
         }
 
         // Swallow clicks so the dismiss MouseArea behind does not close us
@@ -624,7 +624,7 @@ PanelWindow {
                                                 color: Theme.soften(root.iceHover, wcHov.hovered ? 0.14 : 0.07)
                                                 border.width: (colItem.kbHere && root.kbRow === slot.index) ? 2 : 1
                                                 border.color: (colItem.kbHere && root.kbRow === slot.index)
-                                                              ? Theme.soften(Theme.copper, 0.9) : Theme.soften(Theme.lookSeam, 0.8)     // copper weave: the keyboard-focused window card
+                                                              ? Theme.soften(Theme.weave, 0.9) : Theme.soften(Theme.seamInk, 0.8)     // copper weave: the keyboard-focused window card
                                                 clip: true
 
                                                 Drag.active: wcDrag.active
@@ -788,8 +788,8 @@ PanelWindow {
     }
 
     readonly property int tvCardH: 132
-    readonly property color iceFocus: Theme.stateLayer[0]
-    readonly property color iceHover: Theme.stateLayer[5]
+    readonly property color iceFocus: Theme.litState[0]
+    readonly property color iceHover: Theme.litState[5]
     readonly property color magmaPrimary: Theme.paintLayers.magma[5]
 
     // Digit keys jump; Escape closes (FocusGrab also clears on outside click).

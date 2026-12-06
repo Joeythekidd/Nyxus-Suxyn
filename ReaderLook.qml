@@ -69,7 +69,7 @@ Item {
                         width: 42; height: 42; radius: 21
                         color: sw.t.bg
                         border.width: sw.on ? 2 : 1
-                        border.color: sw.on ? Theme.tokenAccentPrimary : Theme.soften(Theme.lookSeam, swHov.hovered ? Theme.aFocus : 0.8)
+                        border.color: sw.on ? Theme.icePrime : Theme.soften(Theme.seamInk, swHov.hovered ? Theme.aFocus : 0.8)
                         Text {
                             renderType: Theme.textCrisp
                             anchors.centerIn: parent

@@ -35,11 +35,11 @@ ColumnLayout {
                                       ? (Theme.lookMagma
                                          ? Qt.color(Theme.paintLayers.magma[6])
                                          : Qt.color(Theme.paintLayers.magma[0]))
-                                      : Theme.paintLayers.glacier[5]
+                                      : Theme.litLook[5]
     // Catch-light and the readout. magma stops are hex STRINGS. Qt.color()
     // before .r (PQ 08-21); Theme.soften(markPeak) reads channels.
     readonly property color markPeak: (!meter.hot && !meter.warn)
-                                      ? Theme.paintLayers.glacier[6]
+                                      ? Theme.litLook[6]
                                       : Theme.lookMagma
                                         ? (meter.hot ? Theme.goldGlow
                                                      : Qt.color(Theme.paintLayers.magma[6]))
@@ -78,7 +78,7 @@ ColumnLayout {
         y: Math.round(meterLabel.y + meterLabel.baselineOffset - baselineOffset)
         textFormat: Text.PlainText
         text: meter.readout
-        color: (meter.hot || meter.warn) ? meter.markPeak : Theme.tokenAccentPrimary
+        color: (meter.hot || meter.warn) ? meter.markPeak : Theme.icePrime
         font.family: Theme.fNum
         font.pixelSize: Theme.tMicro
     }

@@ -708,10 +708,10 @@ AppWindow {
         height: implicitHeight
         radius: Theme.r1
         opacity: tb.off ? 0.4 : 1
-        color: tb.on ? Theme.soften(Theme.accent, 0.30)
+        color: tb.on ? Theme.soften(Theme.accFill, 0.30)
              : Theme.soften(Theme.textDim, tbTap.pressed ? Theme.aFocus : tbHov.hovered ? Theme.aRim : 0)
         border.width: Theme.hair
-        border.color: tb.on ? Theme.soften(Theme.accent, 0.9) : "transparent"
+        border.color: tb.on ? Theme.soften(Theme.accFill, 0.9) : "transparent"
         SetGlyph {
             anchors.centerIn: parent
             name: tb.glyph
@@ -749,7 +749,7 @@ AppWindow {
             width: 22; height: 22; radius: 11
             color: "transparent"
             border.width: sw.on ? 2 : Theme.hair
-            border.color: sw.on ? Theme.accent : Theme.soften(Theme.text, 0.5)
+            border.color: sw.on ? Theme.accInk : Theme.soften(Theme.text, 0.5)
         }
         HoverHandler { id: swHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: sw.picked() }
@@ -1029,7 +1029,7 @@ AppWindow {
                 radius: Theme.r2
                 color: Theme.void_
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                border.color: Theme.soften(Theme.seamInk, Theme.aRule)
                 clip: true
 
                 Flickable {
@@ -1057,7 +1057,7 @@ AppWindow {
                                 anchors.margins: -Theme.hair
                                 color: "transparent"
                                 border.width: Theme.hair
-                                border.color: Theme.soften(Theme.text, 0.18)
+                                border.color: Theme.soften(Theme.washInk, 0.18)
                             }
 
                             Item {
@@ -1153,7 +1153,7 @@ AppWindow {
                                             anchors.margins: -2 * ed.px1
                                             color: "transparent"
                                             border.width: ed.px1
-                                            border.color: Theme.accent
+                                            border.color: Theme.accInk
                                         }
                                     }
                                     Repeater {
@@ -1166,7 +1166,7 @@ AppWindow {
                                             y: modelData.y - height / 2
                                             color: Theme.text
                                             border.width: ed.px1
-                                            border.color: Theme.accent
+                                            border.color: Theme.accInk
                                         }
                                     }
 
@@ -1209,7 +1209,7 @@ AppWindow {
                                                 y: cropUi.d.y + cropUi.d.h * modelData[1] - height / 2
                                                 color: Theme.text
                                                 border.width: ed.px1
-                                                border.color: Theme.accent
+                                                border.color: Theme.accInk
                                             }
                                         }
                                     }
@@ -1219,9 +1219,9 @@ AppWindow {
                                         visible: ed.ocrDraft !== null
                                         x: ed.ocrDraft ? ed.ocrDraft.x : 0; y: ed.ocrDraft ? ed.ocrDraft.y : 0
                                         width: ed.ocrDraft ? ed.ocrDraft.w : 0; height: ed.ocrDraft ? ed.ocrDraft.h : 0
-                                        color: Theme.soften(Theme.copper, 0.14)
+                                        color: Theme.soften(Theme.weave, 0.14)
                                         border.width: 2 * ed.px1
-                                        border.color: Theme.copper
+                                        border.color: Theme.weave
                                     }
 
                                     // caret box + editor
@@ -1236,7 +1236,7 @@ AppWindow {
                                         radius: ed.editBg ? ed.editSize * 0.28 : 0
                                         color: ed.editBg ? ed.editColor : "transparent"
                                         border.width: ed.px1
-                                        border.color: Theme.accent
+                                        border.color: Theme.accInk
                                         TextEdit {
                                             id: tedit
                                             x: parent.tpadX
@@ -1246,7 +1246,7 @@ AppWindow {
                                             font.weight: Font.Medium
                                             font.pixelSize: ed.editSize
                                             color: ed.editBg ? Doc.contrast(ed.editColor) : ed.editColor
-                                            selectionColor: Theme.accent
+                                            selectionColor: Theme.accInk
                                             renderType: Text.QtRendering
                                             wrapMode: TextEdit.NoWrap
                                             Keys.onPressed: function (ev) {

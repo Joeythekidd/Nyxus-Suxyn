@@ -2919,15 +2919,23 @@ Singleton {
     readonly property color accFill:    rose ? roseViolet : accent                    // a fill or an edge that means "lit" (soften() it)
     readonly property color accInk:     rose ? "#B7A4FF" : accent                     // the accent as a glyph, a word, a thin line
     readonly property color iceInk:     rose ? "#A9B6FF" : tokenAccentInteractive     // the ice accent as ink
-    readonly property color icePrime:   rose ? "#8FA9FF" : tokenAccentPrimary         // the ice accent as a bar, a value, a series
-    readonly property color icePeak:    rose ? "#DCE2FF" : tokenAccentPeak            // the brightest rung
+    readonly property color icePrime:   rose ? "#CBA0FF" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
+    readonly property color icePeak:    rose ? "#F3F0FF" : tokenAccentPeak            // the brightest rung
+    readonly property color tealInk:    rose ? "#8FA9FF" : tealGlow                   // teal that meant "playing / on / this one"
+    readonly property color waterInk:   rose ? roseAzureText : tealGlow               // teal that means water (rain, snow, humidity)
+    readonly property color paleInk:    rose ? "#CBA0FF" : lookPale
     readonly property color weave:      rose ? rosePink : copper                      // the warm mark of what is chosen, new or "now"
     readonly property color weaveGlow:  rose ? roseBlush : copperGlow                 // the same as ink, or a lit end
     readonly property color weaveDeep:  rose ? roseIndigo : copperDeep                // the cool start of a fill
-    readonly property color seamInk:    rose ? "#6C63D9" : lookSeam                   // a hairline inside a surface (soften() it)
+    readonly property color seamInk:    rose ? (highContrast ? "#B9B2FF" : "#6C63D9") : lookSeam                   // a hairline inside a surface (soften() it)
     readonly property color ringInk:    rose ? roseBlush : tokenAccentInteractive     // keyboard focus
     readonly property color washInk:    rose ? roseLavender : text                    // a quiet ground that used to be a grey wash of text
     readonly property color washDim:    rose ? roseLavender : textDim                 // the same, of textDim
+    // the seven-rung ladder (bright, dark x3, hairline, pale, peak) for the surfaces that index a layer: same slots, rose light
+    readonly property var   roseLadder: [Qt.color("#A9B6FF"), Qt.color("#141038"), Qt.color("#24126A"), Qt.color("#9B4DFF"), Qt.color("#6C63D9"), Qt.color("#CBA0FF"), Qt.color("#F3F0FF")]
+    readonly property var   litState:   rose ? roseLadder : stateLayer
+    readonly property var   litLook:    rose ? roseLadder : lookLayer
+    readonly property var   litIce:     rose ? roseLadder : iceLayer
 
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating

@@ -76,9 +76,9 @@ GridView {
         y: Math.min(gridBg.ay, gridBg.by)
         width: Math.abs(gridBg.bx - gridBg.ax)
         height: Math.abs(gridBg.by - gridBg.ay)
-        color: Theme.soften(Theme.accent, 0.16)
+        color: Theme.soften(Theme.accFill, 0.16)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.accent, 0.85)
+        border.color: Theme.soften(Theme.accFill, 0.85)
     }
     delegate: Item {
         id: cell
@@ -100,12 +100,12 @@ GridView {
             anchors.fill: parent
             anchors.margins: 4
             radius: Theme.r2
-            color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.accent, pn.isActive ? 0.22 : 0.12) : "transparent"
+            color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.accFill, pn.isActive ? 0.22 : 0.12) : "transparent"
             border.width: cell.chosen || cellDrop.containsDrag || (pn.isActive && cell.index === pn.cursorIdx && body.activeFocus) ? Theme.hair : 0
-            border.color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.lookSeam, 0.8)
-                          : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+            border.color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.seamInk, 0.8)
+                          : Theme.soften(Theme.ringInk, Theme.aFocus)
         }
-        HoverWash { anchors.fill: parent; anchors.margins: 4; radius: Theme.r2; hovered: cellHov.hovered && !cell.chosen }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.margins: 4; radius: Theme.r2; hovered: cellHov.hovered && !cell.chosen }
         Item {
             id: tileBox
             width: cell.tile
@@ -117,7 +117,7 @@ GridView {
                 visible: !cellThumb.visible
                 name: win.glyphName(cell.modelData)
                 size: Math.round(cell.tile * 0.62)
-                color: cell.modelData.dir ? Theme.accent : Theme.textMuted
+                color: cell.modelData.dir ? Theme.accInk : Theme.textMuted
             }
             Image {
                 id: cellThumb
@@ -137,7 +137,7 @@ GridView {
                 anchors.top: parent.top
                 name: "star"
                 size: 12
-                color: Theme.accent
+                color: Theme.accInk
             }
         }
         Text {

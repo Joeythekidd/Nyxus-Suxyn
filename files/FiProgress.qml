@@ -17,14 +17,14 @@ Item {
         radius: Theme.r2
         color: Theme.soften(Theme.elevated, 0.92)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.lookSeam, 0.7)
+        border.color: Theme.soften(Theme.seamInk, 0.7)
     }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.s5
         anchors.rightMargin: Theme.s4
         spacing: Theme.s5
-        SetGlyph { name: win.xferOp === "move" ? "swap" : win.xferOp === "undo" ? "undo" : win.xferOp === "redo" ? "redo" : "copy"; size: 20; color: Theme.accent }
+        SetGlyph { name: win.xferOp === "move" ? "swap" : win.xferOp === "undo" ? "undo" : win.xferOp === "redo" ? "redo" : "copy"; size: 20; color: Theme.accInk }
         ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.s2
@@ -53,12 +53,12 @@ Item {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 4
-                Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
+                Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.washDim, 0.18) }
                 Rectangle {
                     width: Math.max(4, Math.round(parent.width * Math.min(1, win.xferProgress)))
                     height: parent.height
                     radius: 2
-                    color: win.xferPhase === "verify" ? Theme.ok : Theme.accent
+                    color: win.xferPhase === "verify" ? Theme.ok : Theme.accInk
                     Behavior on width { NumberAnimation { duration: 140 } }
                 }
             }

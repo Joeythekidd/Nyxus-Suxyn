@@ -53,7 +53,7 @@ Item {
                              "batch": "pen", "keys": "kb", "confirm": "trash", "prompt": win.sheetAction === "mkdir" ? "folder"
                              : (win.sheetAction === "connect" ? "globe" : "pen") })[win.sheet] || "info"
                     size: 32
-                    color: win.sheet === "confirm" ? Theme.danger : Theme.accent
+                    color: win.sheet === "confirm" ? Theme.danger : Theme.accInk
                 }
                 Text {
                     Layout.fillWidth: true
@@ -76,7 +76,7 @@ Item {
                 color: Theme.soften(Theme.void_, 0.6)
                 border.width: Theme.hair
                 border.color: win.sheetErr.length ? Theme.soften(Theme.danger, 0.9)
-                              : Theme.soften(promptInput.activeFocus ? Theme.accent : Theme.lookSeam, promptInput.activeFocus ? 0.85 : 0.5)
+                              : Theme.soften(promptInput.activeFocus ? Theme.accInk : Theme.seamInk, promptInput.activeFocus ? 0.85 : 0.5)
                 TextInput {
                     id: promptInput
                     onTextEdited: win.sheetErr = ""
@@ -85,7 +85,7 @@ Item {
                     anchors.rightMargin: Theme.s5
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.text
-                    selectionColor: Theme.soften(Theme.accent, 0.45)
+                    selectionColor: Theme.soften(Theme.accFill, 0.45)
                     selectedTextColor: Theme.text
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody

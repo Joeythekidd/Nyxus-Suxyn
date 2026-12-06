@@ -204,16 +204,16 @@ ColumnLayout {
 
             SmoothRect {
                 anchors.fill: parent; radius: Theme.r2
-                color: row.picked ? Theme.soften(Theme.accent, 0.18) : Theme.soften(Theme.void_, rh.hovered ? 0.44 : 0.24)
+                color: row.picked ? Theme.soften(Theme.accFill, 0.18) : Theme.soften(Theme.void_, rh.hovered ? 0.44 : 0.24)
                 border.width: Theme.hair
-                border.color: row.picked || row.cur ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.text, Theme.aWash)
+                border.color: row.picked || row.cur ? Theme.soften(Theme.seamInk, 0.8) : Theme.soften(Theme.washInk, Theme.aWash)
             }
-            Rectangle { visible: row.picked; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accent }
+            Rectangle { visible: row.picked; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accInk }
             Rectangle {
                 anchors.fill: parent; radius: Theme.r2; color: "transparent"; visible: row.cur
-                border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus)
             }
-            HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.picked }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.picked }
 
             RowLayout {
                 anchors.fill: parent
@@ -248,7 +248,7 @@ ColumnLayout {
                             Layout.minimumWidth: 0
                             Layout.preferredWidth: 1
                         }
-                        StoreChip { visible: ip.s.updateIndex[row.modelData.id] !== undefined; text: qsTr("Update"); tone: Theme.copper }
+                        StoreChip { visible: ip.s.updateIndex[row.modelData.id] !== undefined; text: qsTr("Update"); tone: Theme.weave }
                         StoreChip { visible: row.modelData.orphan === true; text: qsTr("Unneeded"); tone: Theme.warn }
                     }
                     Text {

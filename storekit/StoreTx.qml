@@ -29,7 +29,7 @@ Item {
         if (tx.pr.pct !== undefined && tx.pr.pct !== null) return Math.max(0, Math.min(1, tx.pr.pct / 100));
         return -1;
     }
-    readonly property color tone: tx.running ? Theme.copper
+    readonly property color tone: tx.running ? Theme.weave
                                 : (tx.s && tx.s.txState === "failed") ? Theme.danger
                                 : (tx.s && tx.s.txState === "done") ? Theme.ok : Theme.textMuted
     implicitHeight: head.implicitHeight + 2 * Theme.s5 + (tx.expanded ? logBox.height + Theme.s4 : 0)
@@ -51,7 +51,7 @@ Item {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.5; color: Theme.soften(Theme.copperGlow, 0.9) }
+            GradientStop { position: 0.5; color: Theme.soften(Theme.weaveGlow, 0.9) }
             GradientStop { position: 1.0; color: "transparent" }
         }
     }
@@ -93,7 +93,7 @@ Item {
                         renderType: Theme.textCrisp
                         visible: tx.running && tx.frac >= 0
                         text: Math.round(tx.frac * 100) + "%"
-                        color: Theme.copperGlow
+                        color: Theme.weaveGlow
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
                         font.features: ({ "tnum": 1 })
@@ -113,16 +113,16 @@ Item {
                     Layout.preferredHeight: 4
                     visible: tx.running
                     clip: true
-                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
+                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.washDim, 0.18) }
                     Rectangle {
                         visible: tx.frac >= 0
                         height: parent.height; radius: 2
                         width: parent.width * Math.max(0.02, tx.frac)
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: Theme.copperDeep }
-                            GradientStop { position: 0.8; color: Theme.copper }
-                            GradientStop { position: 1.0; color: Theme.copperGlow }
+                            GradientStop { position: 0.0; color: Theme.weaveDeep }
+                            GradientStop { position: 0.8; color: Theme.weave }
+                            GradientStop { position: 1.0; color: Theme.weaveGlow }
                         }
                         Behavior on width { NumberAnimation { duration: 260 } }
                     }
@@ -131,7 +131,7 @@ Item {
                         visible: tx.frac < 0
                         height: parent.height; radius: 2
                         width: parent.width * 0.28
-                        color: Theme.soften(Theme.copper, 0.85)
+                        color: Theme.soften(Theme.weave, 0.85)
                         NumberAnimation on x {
                             running: sheen.visible && tx.visible
                             from: -sheen.width; to: sheen.parent.width
@@ -209,8 +209,8 @@ Item {
                     height: 26
                     SmoothRect {
                         anchors.fill: parent; radius: Theme.rFull
-                        color: Theme.soften(Theme.textDim, 0.10)
-                        border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6)
+                        color: Theme.soften(Theme.washDim, 0.10)
+                        border.width: Theme.hair; border.color: Theme.soften(Theme.seamInk, 0.6)
                     }
                     Row {
                         id: qrow
@@ -243,7 +243,7 @@ Item {
             SmoothRect {
                 anchors.fill: parent; radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.55)
-                border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash)
+                border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash)
             }
             ListView {
                 id: lv

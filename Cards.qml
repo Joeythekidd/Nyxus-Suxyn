@@ -34,7 +34,7 @@ AppWindow {
     implicitHeight: 820
     minimumSize: Qt.size(920, 600)
 
-    readonly property color ice: Theme.tokenAccentPrimary
+    readonly property color ice: Theme.icePrime
     readonly property color heat: Theme.copper
 
     property var cards: []
@@ -423,7 +423,7 @@ AppWindow {
                                     radius: 5
                                     color: win.sel === row.index ? FaceKit.instWashHot : (rowHov.hovered ? FaceKit.instWash : "transparent")
                                     border.width: win.sel === row.index && cardList.activeFocus ? 1 : 0
-                                    border.color: Theme.tokenAccentInteractive
+                                    border.color: Theme.iceInk
                                 }
                                 RowLayout {
                                     anchors.fill: parent
@@ -554,7 +554,7 @@ AppWindow {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     text: win.card ? (win.card.statusText || (win.card.status === "ok" ? qsTr("Verified") : qsTr("Needs checking"))) : ""
-                                    color: win.card && win.card.status === "ok" ? FaceKit.instMuted : Theme.copperGlow
+                                    color: win.card && win.card.status === "ok" ? FaceKit.instMuted : Theme.weaveGlow
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     wrapMode: Text.WordWrap

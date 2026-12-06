@@ -139,11 +139,12 @@ Item {
                                     SmoothRect {
                                         anchors.fill: parent
                                         radius: Theme.r2
-                                        color: Theme.soften(Theme.text, Theme.aFaint)
+                                        color: Theme.soften(Theme.washInk, Theme.aFaint)
                                         border.width: Theme.hair
-                                        border.color: Theme.soften(Theme.text, Theme.aWash)
+                                        border.color: Theme.soften(Theme.washInk, Theme.aWash)
                                     }
                                     HoverWash {
+                                        rose: Theme.rose
                                         anchors.fill: parent
                                         radius: Theme.r2
                                         hovered: rowHov.hovered
@@ -157,9 +158,9 @@ Item {
                                         y: Math.round((parent.height - height) / 2)
                                         width: 18; height: 18
                                         radius: 6
-                                        color: row.t.done ? Theme.accent : Theme.soften(Theme.text, boxHov.hovered ? Theme.aWash : Theme.aFaint)
+                                        color: row.t.done ? Theme.accInk : Theme.soften(Theme.text, boxHov.hovered ? Theme.aWash : Theme.aFaint)
                                         border.width: Theme.hair
-                                        border.color: row.t.done ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aRim + 0.2)
+                                        border.color: row.t.done ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.text, Theme.aRim + 0.2)
                                         SetGlyph {
                                             anchors.centerIn: parent
                                             visible: row.t.done
@@ -190,7 +191,7 @@ Item {
                                                 anchors.centerIn: parent
                                                 name: "star"
                                                 size: 14
-                                                color: row.t.pin ? Theme.accent : Theme.textDim
+                                                color: row.t.pin ? Theme.accInk : Theme.textDim
                                             }
                                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                                             TapHandler { onTapped: tb.pinToggled(row.note.path, row.t.line, row.t.raw, !row.t.pin) }
@@ -203,7 +204,7 @@ Item {
                                             radius: Theme.r1
                                             color: row.t.due !== "" ? Theme.soften(row.chipInk, 0.14) : "transparent"
                                             border.width: Theme.hair
-                                            border.color: row.t.due !== "" ? Theme.soften(row.chipInk, 0.5) : Theme.soften(Theme.text, Theme.aWash)
+                                            border.color: row.t.due !== "" ? Theme.soften(row.chipInk, 0.5) : Theme.soften(Theme.washInk, Theme.aWash)
                                             Text {
                                                 id: dueText
                                                 anchors.centerIn: parent

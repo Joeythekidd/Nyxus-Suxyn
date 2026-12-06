@@ -36,10 +36,10 @@ Item {
         radius: Theme.r2
         color: Theme.soften(Theme.void_, tile.hot ? 0.50 : 0.34)
         border.width: Theme.hair
-        border.color: tile.hot ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+        border.color: tile.hot ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
         Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
     }
-    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: hov.hovered; pressed: tap.pressed }
+    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: hov.hovered; pressed: tap.pressed }
     Rectangle {
         anchors.fill: parent
         anchors.margins: -2
@@ -47,7 +47,7 @@ Item {
         color: "transparent"
         visible: tile.activeFocus
         border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.color: Theme.soften(Theme.ringInk, Theme.aFocus)
     }
 
     ColumnLayout {
@@ -99,12 +99,12 @@ Item {
             spacing: Theme.s3
             StoreChip {
                 text: tile.store ? tile.store.srcLabel(tile.app) : ""
-                tone: tile.store ? tile.store.srcColor(tile.app) : Theme.accent
+                tone: tile.store ? tile.store.srcColor(tile.app) : Theme.accInk
             }
             StoreChip {
                 visible: tile.upd !== null
                 text: qsTr("Update")
-                tone: Theme.copper
+                tone: Theme.weave
             }
             Text {
                 renderType: Theme.textCrisp

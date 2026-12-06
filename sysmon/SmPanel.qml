@@ -21,9 +21,9 @@ Item {
     SmoothRect {
         anchors.fill: parent
         radius: Theme.r2
-        color: Theme.soften(Theme.text, Theme.aFaint)
+        color: Theme.soften(Theme.washInk, Theme.aFaint)
         border.width: 1
-        border.color: Theme.soften(Theme.text, Theme.aWash)
+        border.color: Theme.soften(Theme.washInk, Theme.aWash)
     }
     RowLayout {
         id: head

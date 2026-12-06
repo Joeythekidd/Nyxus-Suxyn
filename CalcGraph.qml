@@ -274,7 +274,7 @@ Item {
                 // a focus ring that is a hairline, not a halo
                 Rectangle {
                     anchors.fill: parent; radius: Theme.r2 - 2; color: "transparent"
-                    border.width: 1; border.color: Theme.accent; opacity: plot.activeFocus ? 0.55 : 0
+                    border.width: 1; border.color: Theme.accInk; opacity: plot.activeFocus ? 0.55 : 0
                 }
 
                 MouseArea {
@@ -454,13 +454,13 @@ Item {
             if (fx < -6 || fx > w + 6 || fy < -6 || fy > h + 6) continue;
             ctx.beginPath(); ctx.arc(fx, fy, f.b < 0 ? 4 : 4.5, 0, Math.PI * 2);
             ctx.fillStyle = g.rgba(Theme.surface, 0.85); ctx.fill();
-            ctx.lineWidth = 1.6; ctx.strokeStyle = f.b < 0 ? g.palette[g.fns[f.a].ci % g.palette.length] : Theme.copper; ctx.stroke();
+            ctx.lineWidth = 1.6; ctx.strokeStyle = f.b < 0 ? g.palette[g.fns[f.a].ci % g.palette.length] : Theme.weave; ctx.stroke();
         }
 
         // the trace
         if (g.traceOn && g.usable(g.traceI)) {
             var txp = g.toX(g.traceX), yv = g.valueAt(g.traceI, g.traceX);
-            ctx.beginPath(); ctx.strokeStyle = g.rgba(Theme.copperGlow, 0.5); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.strokeStyle = g.rgba(Theme.weaveGlow, 0.5); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
             ctx.moveTo(Math.round(txp) + 0.5, 0); ctx.lineTo(Math.round(txp) + 0.5, h);
             if (!isNaN(yv)) { var typ = g.toY(yv); ctx.moveTo(0, Math.round(typ) + 0.5); ctx.lineTo(w, Math.round(typ) + 0.5); }
             ctx.stroke(); ctx.setLineDash([]);
@@ -468,14 +468,14 @@ Item {
                 var dy = g.toY(yv);
                 ctx.beginPath(); ctx.arc(txp, dy, 5.5, 0, Math.PI * 2);
                 ctx.fillStyle = g.palette[g.fns[g.traceI].ci % g.palette.length]; ctx.fill();
-                ctx.lineWidth = 2; ctx.strokeStyle = Theme.copperGlow; ctx.stroke();
+                ctx.lineWidth = 2; ctx.strokeStyle = Theme.weaveGlow; ctx.stroke();
                 // a small tag beside the dot
                 var tag = "(" + G.fmtVal(g.traceX) + ", " + G.fmtVal(yv) + ")";
                 ctx.font = font; var tw = ctx.measureText(tag).width + 12;
                 var bx = txp + 10 + tw > w - 4 ? txp - 10 - tw : txp + 10, by = Math.max(4, Math.min(h - 24, dy - 26));
                 ctx.fillStyle = g.rgba(Theme.surface, 0.82);
                 ctx.fillRect(bx, by, tw, 18);
-                ctx.strokeStyle = g.rgba(Theme.copper, 0.7); ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 17);
+                ctx.strokeStyle = g.rgba(Theme.weave, 0.7); ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 17);
                 ctx.fillStyle = Theme.text; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(tag, bx + 6, by + 9);
             }
         }

@@ -160,8 +160,8 @@ Item {
                     width: parent.width
                     height: scrMa.containsMouse || scrMa.pressed ? 6 : 4
                     radius: 3
-                    color: Theme.soften(Theme.text, 0.16)
-                    Rectangle { width: parent.width * scr.f; height: parent.height; radius: 3; color: Theme.accent }
+                    color: Theme.soften(Theme.washInk, 0.16)
+                    Rectangle { width: parent.width * scr.f; height: parent.height; radius: 3; color: Theme.accInk }
                 }
                 Rectangle {
                     visible: scrMa.containsMouse || scrMa.pressed
@@ -234,7 +234,7 @@ Item {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width; height: 4; radius: 2
-                    color: Theme.soften(Theme.text, 0.16)
+                    color: Theme.soften(Theme.washInk, 0.16)
                     Rectangle { width: parent.width * (v.muted ? 0 : v.volume); height: parent.height; radius: 2; color: Theme.text }
                 }
                 MouseArea {

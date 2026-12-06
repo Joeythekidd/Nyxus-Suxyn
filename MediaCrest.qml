@@ -67,11 +67,11 @@ PanelWindow {
     implicitHeight: card.height + 12 + Theme.bloomPad
     implicitWidth: 580 + Theme.bloomPad * 2
 
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary: Theme.stateLayer[5]
-    readonly property color iceHairline: Theme.lookSeam
-    readonly property color iceOn: Theme.paintLayers.glacier[3]
-    readonly property color icePeak: Theme.stateLayer[6]
+    readonly property color iceInteractive: Theme.litState[0]
+    readonly property color icePrimary: Theme.litState[5]
+    readonly property color iceHairline: Theme.seamInk
+    readonly property color iceOn: Theme.litLook[3]
+    readonly property color icePeak: Theme.litState[6]
 
     // ══ THE LYRICS BUTTON ═══════════════════════════════════ TRK-3979 ══
     //
@@ -303,7 +303,7 @@ PanelWindow {
             color: "transparent"
             antialiasing: true
             border.width: Theme.lookOutlineW
-            border.color: Theme.soften(Theme.lookSeam, 0.55)
+            border.color: Theme.soften(Theme.seamInk, 0.55)
         }
 
         // Ice hairline on the floor of the card — a player, not a notice.
@@ -411,7 +411,7 @@ PanelWindow {
                     anchors.margins: 6
                     height: 3
                     radius: 1
-                    color: Theme.soften(Theme.text, 0.16)
+                    color: Theme.soften(Theme.washInk, 0.16)
                     Rectangle {
                         width: parent.width * root.frac
                         height: parent.height
@@ -697,7 +697,7 @@ PanelWindow {
                         width: parent.width
                         height: 4
                         radius: 2
-                        color: Theme.soften(Theme.text, 0.14)
+                        color: Theme.soften(Theme.washInk, 0.14)
                         Rectangle {
                             width: parent.width * root.frac
                             height: parent.height

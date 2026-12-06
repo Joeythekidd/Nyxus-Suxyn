@@ -127,7 +127,7 @@ Item {
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, 0.55)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.washInk, Theme.aWash)
                 }
                 Canvas {
                     id: cv
@@ -175,7 +175,7 @@ Item {
                         // the three channels, each a translucent fill so where they overlap it reads as a mix
                         cv.draw(ctx, h.r, m, Theme.soften(Theme.danger, 0.30), Theme.soften(Theme.danger, 0.75));
                         cv.draw(ctx, h.g, m, Theme.soften(Theme.ok, 0.30), Theme.soften(Theme.ok, 0.75));
-                        cv.draw(ctx, h.b, m, Theme.soften(Theme.tealGlow, 0.30), Theme.soften(Theme.tealGlow, 0.75));
+                        cv.draw(ctx, h.b, m, Theme.soften(Theme.tealInk, 0.30), Theme.soften(Theme.tealInk, 0.75));
                     }
                 }
                 Text {

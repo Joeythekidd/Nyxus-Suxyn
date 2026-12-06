@@ -271,7 +271,7 @@ PanelWindow {
             Rectangle { x: 0; y: 0; width: parent.width; height: nw.headH + Theme.r2; radius: Theme.r2; color: Theme.soften(nw.tint, 0.30) }
         }
         Rectangle { x: nw.pad; y: nw.headH - Theme.hair; width: parent.width - 2 * nw.pad; height: Theme.hair
-            color: nw.tinted ? Theme.soften(nw.tint, 0.55) : Theme.soften(Theme.text, 0.12) }
+            color: nw.tinted ? Theme.soften(nw.tint, 0.55) : Theme.soften(Theme.washInk, 0.12) }
 
         // right-click on the paper: the note's menu
         MouseArea {
@@ -313,7 +313,7 @@ PanelWindow {
             verticalAlignment: TextInput.AlignVCenter
             color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
             renderType: Theme.textCrisp; selectByMouse: true; maximumLength: 24; clip: true
-            selectionColor: Theme.soften(Theme.accent, 0.45)
+            selectionColor: Theme.soften(Theme.accFill, 0.45)
             onAccepted: nw.endRename(true)
             Keys.onEscapePressed: nw.endRename(false)
             Keys.onPressed: function (ev) { nw.fieldKey(ev); }
@@ -327,7 +327,7 @@ PanelWindow {
             // the colour: a dot of the paper; press for the colours
             Item {
                 width: 24; height: 24
-                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: dotArea.containsMouse; pressed: dotArea.pressed }
+                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: dotArea.containsMouse; pressed: dotArea.pressed }
                 Rectangle {
                     anchors.centerIn: parent; width: 12; height: 12; radius: 6
                     color: nw.tinted ? nw.tint : "transparent"
@@ -391,7 +391,7 @@ PanelWindow {
                     width: flick.width - 2 * nw.pad; height: nw.rowH
                     HoverHandler { id: nrHov }
                     Rectangle { x: 0; y: nr.height - Theme.hair; width: nr.width; height: Theme.hair
-                        color: nw.tinted ? Theme.soften(nw.tint, 0.22) : Theme.soften(Theme.text, 0.08) }
+                        color: nw.tinted ? Theme.soften(nw.tint, 0.22) : Theme.soften(Theme.washInk, 0.08) }
                     MouseArea {
                         id: rowArea
                         anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -419,9 +419,9 @@ PanelWindow {
                         visible: !nr.head && nr.modelData.task === true
                         x: 0; y: Math.round((nr.height - 16) / 2)
                         width: 16; height: 16; radius: Theme.s2; antialiasing: true
-                        color: nr.modelData.done ? Theme.soften(nw.tinted ? nw.tint : Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.text, 0.10) : "transparent")
+                        color: nr.modelData.done ? Theme.soften(nw.tinted ? nw.tint : Theme.accInk, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.washInk, 0.10) : "transparent")
                         border.width: Theme.hair
-                        border.color: nr.modelData.done ? Theme.lookSeam : Theme.soften(Theme.text, boxArea.containsMouse ? 0.60 : 0.35)
+                        border.color: nr.modelData.done ? Theme.seamInk : Theme.soften(Theme.text, boxArea.containsMouse ? 0.60 : 0.35)
                         NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.text }
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
@@ -480,7 +480,7 @@ PanelWindow {
                 verticalAlignment: TextInput.AlignVCenter
                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; clip: true
-                selectionColor: Theme.soften(Theme.accent, 0.45)
+                selectionColor: Theme.soften(Theme.accFill, 0.45)
                 // Enter keeps the edit and goes to the next free line (a new line); Tab / Down the next line,
                 // Shift+Tab / Up the one before; Escape leaves the line as it was
                 onAccepted: nw.focusAdd()                      // (the caret leaving the line keeps the edit)
@@ -504,7 +504,7 @@ PanelWindow {
                 renderType: Theme.textCrisp; selectByMouse: true; activeFocusOnPress: true
                 enabled: nw.addLive
                 clip: addField.text.length > 0
-                selectionColor: Theme.soften(Theme.accent, 0.45)
+                selectionColor: Theme.soften(Theme.accFill, 0.45)
                 onAccepted: { nw.commitDraft(); flick.reveal(addField.y); }
                 Keys.onEscapePressed: { addField.text = ""; addField.focus = false; }
                 // Shift+Tab / Up from the free line: the last line of the note (Tab stays here: it is the last stop)
@@ -534,13 +534,13 @@ PanelWindow {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 6; height: 6; radius: 3
-                color: nw.dirty ? Theme.copperGlow : Theme.ok
+                color: nw.dirty ? Theme.weaveGlow : Theme.ok
             }
             WidgetColumn.T {
                 height: nw.footH; lineHeight: nw.footH
                 text: nw.dirty ? qsTr("Not saved yet")
                       : (nw.host && nw.host.noteSavedAt !== "" ? qsTr("Saved %1").arg(nw.host.noteSavedAt) : qsTr("Saved"))
-                color: nw.dirty ? Theme.copperGlow : Theme.textDim
+                color: nw.dirty ? Theme.weaveGlow : Theme.textDim
                 font.pixelSize: Theme.tCaption
             }
         }

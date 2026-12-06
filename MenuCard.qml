@@ -448,7 +448,7 @@ Item {
         y: card.padE + card.headH + card.gap
         width: card.width - 2 * card.padE - 2 * Theme.s4
         height: 1
-        color: Theme.soften(Theme.lookSeam, card.aMenuRule)
+        color: Theme.soften(Theme.seamInk, card.aMenuRule)
     }
 
     // ══ rows ════════════════════════════════════════════════════════════════
@@ -491,7 +491,7 @@ Item {
                     Rectangle {
                         visible: row.sep
                         x: Theme.s4; width: row.width - 2 * Theme.s4; height: 1
-                        color: Theme.soften(Theme.lookSeam, card.aMenuRule)
+                        color: Theme.soften(Theme.seamInk, card.aMenuRule)
                     }
 
                     // the hover / keyboard tint
@@ -500,9 +500,9 @@ Item {
                         anchors.fill: parent
                         radius: Theme.r2
                         antialiasing: true
-                        color: row.hot ? Theme.soften(row.danger ? Theme.danger : Theme.accent, card.aRowTint) : "transparent"
+                        color: row.hot ? Theme.soften(row.danger ? Theme.danger : Theme.accInk, card.aRowTint) : "transparent"
                         border.width: row.hot ? 1 : 0
-                        border.color: row.danger ? Theme.soften(Theme.lookSeam, Theme.aBorder) : Theme.soften(Theme.copper, 0.65)     // copper weave: hovered / keyboard row edge (danger stays red)
+                        border.color: row.danger ? Theme.soften(Theme.seamInk, Theme.aBorder) : Theme.soften(Theme.weave, 0.65)     // copper weave: hovered / keyboard row edge (danger stays red)
                         Behavior on color {
                             ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove }
                         }
@@ -526,7 +526,7 @@ Item {
                             // 2026-11-28: no literal icon colour); a danger row draws it all in its ink
                             source: !lead.drawn ? ""
                                   : row.danger ? SetIcons.smArtUrl(lead.name, row.ink, row.ink, row.ink, row.ink, row.ink)
-                                  : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn)
+                                  : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealInk, Theme.ok, Theme.danger, Theme.warn)
                             sourceSize: Qt.size(card.glyphPx, card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true

@@ -129,10 +129,10 @@ Flickable {
                 RowLayout {
                     spacing: Theme.s3
                     Layout.topMargin: Theme.s2
-                    StoreChip { text: dt.view ? dt.s.srcLabel(dt.view) : ""; tone: dt.view ? dt.s.srcColor(dt.view) : Theme.accent }
+                    StoreChip { text: dt.view ? dt.s.srcLabel(dt.view) : ""; tone: dt.view ? dt.s.srcColor(dt.view) : Theme.accInk }
                     StoreChip { visible: dt.inst; text: qsTr("Installed %1").arg(dt.info.installedVersion || ""); tone: Theme.ok }
-                    StoreChip { visible: dt.upd !== null; text: dt.upd ? qsTr("Update to %1").arg(dt.upd.to) : ""; tone: Theme.copper; strong: true }
-                    StoreChip { visible: dt.upd !== null && dt.upd.restart === true; text: qsTr("Needs a restart"); tone: Theme.copper }
+                    StoreChip { visible: dt.upd !== null; text: dt.upd ? qsTr("Update to %1").arg(dt.upd.to) : ""; tone: Theme.weave; strong: true }
+                    StoreChip { visible: dt.upd !== null && dt.upd.restart === true; text: qsTr("Needs a restart"); tone: Theme.weave }
                     StoreChip { visible: dt.info.outOfDate === true; text: qsTr("Flagged out of date"); tone: Theme.warn }
                     StoreChip { visible: dt.a && !!dt.a.category; text: dt.a ? (dt.a.category || "") : ""; tone: Theme.textMuted }
                     Text {
@@ -193,7 +193,7 @@ Flickable {
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, 0.5)
                         border.width: Theme.hair
-                        border.color: shh.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: shh.hovered ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                     }
                     Component.onCompleted: if (dt.s && !sh.modelData.path) dt.s.fetchShot(sh.index)
                     Image {
@@ -240,7 +240,7 @@ Flickable {
                     width: 32; height: 32
                     y: (shots.height - height) / 2
                     x: sa.modelData < 0 ? Theme.s3 : shots.width - width - Theme.s3
-                    SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
+                    SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.seamInk, 0.6) }
                     SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: sa.modelData < 0 ? 180 : 0 }
                     TapHandler { onTapped: shots.contentX = Math.max(0, Math.min(shots.contentWidth - shots.width, shots.contentX + sa.modelData * shots.width * 0.8)) }
                 }
@@ -307,7 +307,7 @@ Flickable {
                             Repeater {
                                 model: 5
                                 delegate: SetGlyph { required property int index; name: "star"; size: 16
-                                                     color: rr.hasStars && rr.rt.avg >= index + 0.5 ? Theme.copper : Theme.textDim }
+                                                     color: rr.hasStars && rr.rt.avg >= index + 0.5 ? Theme.weave : Theme.textDim }
                             }
                         }
                         Text { renderType: Theme.textCrisp; text: qsTr("%1 ratings in the catalog").arg(rr.rt.count || 0)
@@ -342,7 +342,7 @@ Flickable {
                         spacing: Theme.s3
                         visible: !(dt.s && dt.s.detailInfoLoading)
                         StoreChip { visible: rr.rt.ageHas === true; text: rr.ageText(); tone: (rr.rt.ageLevel || 0) >= 2 ? Theme.warn : Theme.ok }
-                        StoreChip { visible: rr.rt.verified === true; text: rr.rt.verifiedBy ? qsTr("Verified · %1").arg(rr.rt.verifiedBy) : qsTr("Verified developer"); tone: Theme.accent }
+                        StoreChip { visible: rr.rt.verified === true; text: rr.rt.verifiedBy ? qsTr("Verified · %1").arg(rr.rt.verifiedBy) : qsTr("Verified developer"); tone: Theme.accInk }
                         StoreChip { visible: (rr.rt.releaseCount || 0) > 0; text: rr.rt.releaseCount === 1 ? qsTr("1 release listed") : qsTr("%1 releases listed").arg(rr.rt.releaseCount); tone: Theme.textMuted }
                         StoreChip { visible: !!dt.as_.license; text: dt.as_.license || ""; tone: Theme.textMuted }
                     }
@@ -383,7 +383,7 @@ Flickable {
                                 text: dt.s.fmtDate(rel.modelData.ts)
                                 color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                             }
-                            StoreChip { visible: rel.index === 0 && dt.upd !== null; text: qsTr("New"); tone: Theme.copper }
+                            StoreChip { visible: rel.index === 0 && dt.upd !== null; text: qsTr("New"); tone: Theme.weave }
                             StoreChip { visible: rel.modelData.type && rel.modelData.type !== "stable"; text: rel.modelData.type || ""; tone: Theme.warn }
                         }
                         Repeater {
@@ -507,7 +507,7 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: planCol.implicitHeight + 2 * Theme.s5
                     visible: dt.src !== "aur" || dt.inst
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                     ColumnLayout {
                         id: planCol
                         anchors.fill: parent; anchors.margins: Theme.s5
@@ -556,7 +556,7 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true
                             text: modelData.value
-                            color: modelData.link ? Theme.accent : Theme.text
+                            color: modelData.link ? Theme.accInk : Theme.text
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             font.underline: modelData.link && lh.hovered
                             elide: Text.ElideRight

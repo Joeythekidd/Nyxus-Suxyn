@@ -1050,7 +1050,7 @@ AppWindow {
             radius: Theme.r2
             color: "transparent"
             border.width: reDrop.containsDrag ? 2 : 0
-            border.color: Theme.copperGlow
+            border.color: Theme.weaveGlow
         }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { var g = re.mapToItem(null, ep.position.x, ep.position.y); re.menu(g.x, g.y); } }
         DropArea {
@@ -1201,7 +1201,7 @@ AppWindow {
                     visible: !win.shown
                     anchors.centerIn: parent
                     spacing: Theme.s4
-                    MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
+                    MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.icePrime, 0.7) }
                     Text { text: qsTr("Reading your music library…"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
                 }
             }
@@ -1238,7 +1238,7 @@ AppWindow {
         radius: 20
         color: Theme.soften(Theme.elevated, 0.96)
         border.width: 1
-        border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+        border.color: Theme.soften(Theme.seamInk, Theme.aFocus)
         Row {
             id: toastRow
             anchors.centerIn: parent
@@ -1248,7 +1248,7 @@ AppWindow {
                 visible: win.noteUndo !== null
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Undo")
-                color: Theme.tealGlow
+                color: Theme.tealInk
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                 renderType: Theme.textCrisp
                 TapHandler { onTapped: { var u = win.noteUndo; win.note = ""; win.noteUndo = null; if (u) u(); } }

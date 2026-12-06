@@ -28,7 +28,7 @@ Item {
         radius: Theme.r2
         color: Theme.soften(Theme.text, tile.on ? 0.06 : 0.035)
         border.width: Theme.hair
-        border.color: tile.on ? Theme.soften(Theme.copper, 0.55) : Theme.soften(Theme.text, 0.12)
+        border.color: tile.on ? Theme.soften(Theme.weave, 0.55) : Theme.soften(Theme.washInk, 0.12)
         antialiasing: true
     }
 
@@ -45,7 +45,7 @@ Item {
             radius: Theme.r1
             color: Theme.soften(Theme.void_, 0.55)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.lookSeam, 0.35)
+            border.color: Theme.soften(Theme.seamInk, 0.35)
             clip: true
             opacity: tile.on ? 1 : 0.62
             antialiasing: true
@@ -64,9 +64,9 @@ Item {
                 visible: tile.on
                 anchors { right: parent.right; top: parent.top; margins: Theme.s3 }
                 height: 18; width: onT.implicitWidth + 2 * Theme.s4; radius: 9
-                color: Theme.soften(Theme.copper, 0.28)
+                color: Theme.soften(Theme.weave, 0.28)
                 Text { id: onT; anchors.centerIn: parent; text: qsTr("ON DESKTOP"); font.pixelSize: 9; font.letterSpacing: 1.2
-                       font.family: FaceKit.fNum; color: Theme.copperGlow; renderType: Theme.textCrisp }
+                       font.family: FaceKit.fNum; color: Theme.weaveGlow; renderType: Theme.textCrisp }
             }
         }
 
@@ -113,8 +113,8 @@ Item {
                    font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
             Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 }
                    text: qsTr("TUESDAY 2 DECEMBER"); color: Theme.textMuted; font.pixelSize: 10; font.letterSpacing: 1.4; renderType: Theme.textCrisp }
-            Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 3; radius: 1.5; color: Theme.soften(Theme.text, 0.10)
-                Rectangle { width: parent.width * 0.44; height: parent.height; radius: 1.5; color: Theme.copper } }
+            Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 3; radius: 1.5; color: Theme.soften(Theme.washInk, 0.10)
+                Rectangle { width: parent.width * 0.44; height: parent.height; radius: 1.5; color: Theme.weave } }
         }
     }
     Component {
@@ -140,8 +140,8 @@ Item {
                     delegate: Row {
                         required property var modelData
                         spacing: Theme.s4
-                        Rectangle { width: 11; height: 11; radius: 3; color: modelData.d ? Theme.copper : "transparent"
-                            border.width: Theme.hair; border.color: modelData.d ? Theme.copper : Theme.textDim }
+                        Rectangle { width: 11; height: 11; radius: 3; color: modelData.d ? Theme.weave : "transparent"
+                            border.width: Theme.hair; border.color: modelData.d ? Theme.weave : Theme.textDim }
                         Text { text: modelData.t; color: modelData.d ? Theme.textDim : Theme.text; font.pixelSize: 11
                                font.strikeout: modelData.d; renderType: Theme.textCrisp }
                     }
@@ -161,8 +161,8 @@ Item {
                     delegate: Rectangle {
                         required property int index
                         width: 14; height: 14; radius: 7
-                        color: index === 8 ? Theme.copper : "transparent"
-                        border.width: index === 8 ? 0 : Theme.hair; border.color: Theme.soften(Theme.text, 0.14)
+                        color: index === 8 ? Theme.weave : "transparent"
+                        border.width: index === 8 ? 0 : Theme.hair; border.color: Theme.soften(Theme.washInk, 0.14)
                         Rectangle { visible: index === 3 || index === 12 || index === 16; width: 3; height: 3; radius: 1.5
                             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 1 } color: Theme.teal }
                     }
@@ -191,8 +191,8 @@ Item {
                 anchors { left: parent.left; verticalCenter: parent.verticalCenter; verticalCenterOffset: 8 }
                 spacing: Theme.s5
                 Rectangle { width: 54; height: 54; radius: 6; gradient: Gradient {
-                    GradientStop { position: 0; color: Theme.soften(Theme.copper, 0.75) }
-                    GradientStop { position: 1; color: Theme.soften(Theme.lookSeam, 0.55) } } }
+                    GradientStop { position: 0; color: Theme.soften(Theme.weave, 0.75) }
+                    GradientStop { position: 1; color: Theme.soften(Theme.seamInk, 0.55) } } }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter; spacing: 5
                     Text { text: qsTr("Midnight Drive"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; renderType: Theme.textCrisp }

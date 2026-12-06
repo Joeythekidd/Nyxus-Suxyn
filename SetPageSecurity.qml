@@ -37,8 +37,8 @@ SetPage {
     title: qsTr("Security")
     blurb: qsTr("Lock the screen, see what the firmware reports and what may reach this computer.")
 
-    readonly property color iceOn: Theme.stateLayer[5]
-    readonly property color iceHair: Theme.lookSeam
+    readonly property color iceOn: Theme.litState[5]
+    readonly property color iceHair: Theme.seamInk
 
     property var posture: ({})
     property var hemera: ({})

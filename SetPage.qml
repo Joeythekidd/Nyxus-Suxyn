@@ -42,7 +42,7 @@ Item {
     // Kept so every card on the page can still inherit a category stop. The
     // page chrome itself is uncoloured.
     property real tone: 0.35
-    readonly property color iceHairline: Theme.lookSeam
+    readonly property color iceHairline: Theme.seamInk
 
     // Reading width of the column. Matches the window's header gutter.
     property int colMax: Theme.wColumn   // GRAMMAR s3

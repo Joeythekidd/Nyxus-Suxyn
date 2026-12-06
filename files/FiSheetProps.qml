@@ -117,7 +117,7 @@ ColumnLayout {
             Layout.fillWidth: true
             text: (win.sheetData.mode || "") + "   " + ((win.sheetData.perm || 0) | 0).toString(8).padStart(3, "0")
                   + (win.sheetData.perm !== win.sheetData.permOrig ? "   " + qsTr("(not applied yet)") : "")
-            color: win.sheetData.perm !== win.sheetData.permOrig ? Theme.accent : Theme.textDim
+            color: win.sheetData.perm !== win.sheetData.permOrig ? Theme.accInk : Theme.textDim
             font.family: Theme.fNum
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp
@@ -145,7 +145,7 @@ ColumnLayout {
             selectByMouse: true
             text: win.sheetData.summing ? qsTr("Reading the whole file…") : (win.sheetData.sum || "")
             color: Theme.textMuted
-            selectionColor: Theme.soften(Theme.accent, 0.45)
+            selectionColor: Theme.soften(Theme.accFill, 0.45)
             font.family: Theme.fNum
             font.pixelSize: Theme.tMicro
             wrapMode: TextEdit.WrapAnywhere

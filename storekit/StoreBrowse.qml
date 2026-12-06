@@ -187,7 +187,7 @@ ColumnLayout {
                             anchors.fill: parent; radius: Theme.r2
                             color: Theme.soften(Theme.void_, mh.hovered ? 0.44 : 0.24)
                             border.width: Theme.hair
-                            border.color: mh.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                            border.color: mh.hovered ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                         }
                         RowLayout {
                             anchors.fill: parent
@@ -233,7 +233,7 @@ ColumnLayout {
                     anchors.fill: parent; anchors.margins: -2; radius: Theme.r2 + 2
                     color: "transparent"
                     visible: grid.activeFocus && grid.currentIndex === cell.index
-                    border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                    border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus)
                 }
             }
         }

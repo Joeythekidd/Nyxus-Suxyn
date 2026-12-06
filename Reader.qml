@@ -1586,7 +1586,7 @@ AppWindow {
                 visible: side.visible
                 Layout.preferredWidth: 1
                 Layout.fillHeight: true
-                color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                color: Theme.soften(Theme.seamInk, Theme.aRule)
             }
 
             Item {
@@ -1830,9 +1830,9 @@ AppWindow {
                     anchors.fill: parent
                     z: 40
                     radius: Theme.r2
-                    color: Theme.soften(Theme.tokenAccentPrimary, 0.10)
+                    color: Theme.soften(Theme.icePrime, 0.10)
                     border.width: 2
-                    border.color: Theme.tokenAccentPrimary
+                    border.color: Theme.icePrime
                     Text {
                         anchors.centerIn: parent
                         text: qsTr("Drop to open")
@@ -1967,7 +1967,7 @@ AppWindow {
                     visible: win.sheet === "note"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 132
-                    SetEtch { anchors.fill: parent; cut: Theme.instChamferSm; fill: Theme.soften(Theme.void_, 0.5); edge: noteEdit.activeFocus ? Theme.tokenAccentPrimary : Theme.soften(Theme.lookSeam, 0.8) }
+                    SetEtch { anchors.fill: parent; cut: Theme.instChamferSm; fill: Theme.soften(Theme.void_, 0.5); edge: noteEdit.activeFocus ? Theme.icePrime : Theme.soften(Theme.seamInk, 0.8) }
                     Flickable {
                         id: noteFlick
                         anchors.fill: parent
@@ -1981,7 +1981,7 @@ AppWindow {
                             text: win.sheetText
                             wrapMode: TextEdit.Wrap
                             color: Theme.text
-                            selectionColor: Theme.soften(Theme.tokenAccentPrimary, 0.4)
+                            selectionColor: Theme.soften(Theme.icePrime, 0.4)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             onCursorRectangleChanged: if (cursorRectangle.y + cursorRectangle.height > noteFlick.contentY + noteFlick.height) noteFlick.contentY = cursorRectangle.y + cursorRectangle.height - noteFlick.height

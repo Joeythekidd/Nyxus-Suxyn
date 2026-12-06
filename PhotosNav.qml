@@ -57,8 +57,8 @@ AppNav {
         anchors.fill: parent
         visible: pn.dropOk && navDrop.containsDrag
         radius: Theme.r2
-        color: Theme.soften(Theme.accent, 0.16)
+        color: Theme.soften(Theme.accFill, 0.16)
         border.width: 1
-        border.color: Theme.accent
+        border.color: Theme.accInk
     }
 }

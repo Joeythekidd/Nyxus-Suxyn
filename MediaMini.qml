@@ -66,14 +66,14 @@ AppWindow {
                 }
                 Item {
                     implicitWidth: 30; implicitHeight: 30
-                    MediaGlyph { anchors.centerIn: parent; name: mini.a.muted ? "mute" : "vol"; size: 16; color: mini.a.muted ? Theme.copperGlow : Theme.textMuted }
+                    MediaGlyph { anchors.centerIn: parent; name: mini.a.muted ? "mute" : "vol"; size: 16; color: mini.a.muted ? Theme.weaveGlow : Theme.textMuted }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: mini.a.toggleMute() }
                     WheelHandler { onWheel: function (w) { mini.a.setVolume(mini.a.volume + (w.angleDelta.y > 0 ? 5 : -5)); } }
                 }
                 Item {
                     implicitWidth: 30; implicitHeight: 30
-                    MediaGlyph { anchors.centerIn: parent; name: "expand"; size: 16; color: exHov.hovered ? Theme.tealGlow : Theme.textMuted }
+                    MediaGlyph { anchors.centerIn: parent; name: "expand"; size: 16; color: exHov.hovered ? Theme.tealInk : Theme.textMuted }
                     HoverHandler { id: exHov; cursorShape: Qt.PointingHandCursor }
                     SetTooltip { visible: exHov.hovered; side: "above"; text: qsTr("Back to the full window (Esc)"); y: -height - 6; z: 100 }
                     TapHandler { onTapped: mini.a.setMini(false) }

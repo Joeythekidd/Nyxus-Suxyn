@@ -62,7 +62,7 @@ Item {
         radius: Theme.r2
         color: Theme.soften(Theme.void_, 0.55)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.text, Theme.aWash)
+        border.color: Theme.soften(Theme.washInk, Theme.aWash)
     }
     Flickable {
         id: flick
@@ -142,7 +142,7 @@ Item {
             spacing: Theme.s3
             Text {
                 text: pane.tag
-                color: Theme.accent
+                color: Theme.accInk
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 font.weight: Font.DemiBold

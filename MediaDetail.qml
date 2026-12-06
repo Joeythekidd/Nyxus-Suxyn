@@ -309,8 +309,8 @@ Item {
                     required property var modelData
                     height: 28; radius: 14
                     width: acT.implicitWidth + 2 * Theme.s5
-                    color: acHov.hovered ? Theme.soften(Theme.tokenAccentPrimary, 0.22) : Theme.soften(Theme.textDim, 0.08)
-                    border.width: 1; border.color: Theme.soften(Theme.lookSeam, 0.6)
+                    color: acHov.hovered ? Theme.soften(Theme.icePrime, 0.22) : Theme.soften(Theme.washDim, 0.08)
+                    border.width: 1; border.color: Theme.soften(Theme.seamInk, 0.6)
                     Text { id: acT; anchors.centerIn: parent; text: ac.modelData; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     HoverHandler { id: acHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: det.a.openArtist(ac.modelData) }
@@ -386,7 +386,7 @@ Item {
                     required property var modelData
                     width: ListView.view.width
                     height: 64
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: mbHov.hovered }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: mbHov.hovered }
                     MediaArt {
                         id: mbArt
                         x: Theme.s2; anchors.verticalCenter: parent.verticalCenter
@@ -409,7 +409,7 @@ Item {
             }
             Text {
                 text: qsTr("Go to artist")
-                color: goArtHov.hovered ? Theme.text : Theme.tealGlow; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                color: goArtHov.hovered ? Theme.text : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 HoverHandler { id: goArtHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: det.a.openArtist(det.coll.artist) }
             }

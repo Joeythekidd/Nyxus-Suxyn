@@ -174,7 +174,7 @@ ColumnLayout {
                         height: parent.height - 6
                         anchors.verticalCenter: parent.verticalCenter
                         radius: 1
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.icePrime
                         opacity: Math.max(0.15, Math.min(1, Number(prow.modelData.cpu || 0) / 40))
                     }
                     RowLayout {

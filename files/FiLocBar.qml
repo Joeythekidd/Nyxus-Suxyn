@@ -23,7 +23,7 @@ Item {
         radius: Theme.r2
         color: pn.pathEdit ? Theme.soften(Theme.void_, 0.55) : Theme.soften(Theme.void_, 0.30)
         border.width: Theme.hair
-        border.color: Theme.soften(pn.isActive && win.split ? Theme.accent : Theme.lookSeam,
+        border.color: Theme.soften(pn.isActive && win.split ? Theme.accInk : Theme.seamInk,
                                    pn.pathEdit || (pn.isActive && win.split) ? 0.85 : Theme.aRule)
     }
     // empty crumb space: click to type a path
@@ -79,12 +79,12 @@ Item {
                         SmoothRect {
                             anchors.fill: parent
                             radius: Theme.r1
-                            color: crumbDrop.containsDrag ? Theme.soften(Theme.accent, 0.30)
-                                   : (crumbItem.last ? Theme.soften(Theme.accent, 0.12) : "transparent")
+                            color: crumbDrop.containsDrag ? Theme.soften(Theme.accFill, 0.30)
+                                   : (crumbItem.last ? Theme.soften(Theme.accFill, 0.12) : "transparent")
                             border.width: crumbDrop.containsDrag ? Theme.hair : 0
-                            border.color: Theme.soften(Theme.accent, 0.9)
+                            border.color: Theme.soften(Theme.accFill, 0.9)
                         }
-                        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: crumbHov.hovered && !crumbItem.last }
+                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: crumbHov.hovered && !crumbItem.last }
                         SetGlyph {
                             id: crumbIcon
                             visible: !!crumbItem.modelData.icon
@@ -135,7 +135,7 @@ Item {
                 leftPadding: Theme.s3
                 verticalAlignment: Text.AlignVCenter
                 text: qsTr("· search")
-                color: Theme.accent
+                color: Theme.accInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 renderType: Theme.textCrisp
@@ -152,7 +152,7 @@ Item {
         height: parent.height
         verticalAlignment: TextInput.AlignVCenter
         color: Theme.text
-        selectionColor: Theme.soften(Theme.accent, 0.45)
+        selectionColor: Theme.soften(Theme.accFill, 0.45)
         selectedTextColor: Theme.text
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
@@ -199,7 +199,7 @@ Item {
         radius: Theme.r2
         color: Theme.elevated
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.lookSeam, 0.8)
+        border.color: Theme.soften(Theme.seamInk, 0.8)
         Column {
             id: compCol
             x: Theme.s2; y: Theme.s2
@@ -211,7 +211,7 @@ Item {
                     required property var modelData
                     width: compCol.width
                     height: 28
-                    HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: compHov.hovered }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: compHov.hovered }
                     Text {
                         x: Theme.s3
                         anchors.verticalCenter: parent.verticalCenter

@@ -578,7 +578,7 @@ SetPage {
             Text {
                 Layout.fillWidth: true; Layout.topMargin: Theme.s4; renderType: Theme.textCrisp
                 text: "WELCOME TO"
-                color: Theme.copper
+                color: Theme.weave
                 font.family: page.wordmarkFont; font.pixelSize: Theme.tLabel; font.letterSpacing: 5
             }
             Text {
@@ -587,7 +587,7 @@ SetPage {
                 color: Theme.text
                 font.family: page.wordmarkFont; font.pixelSize: Math.round(Theme.tDisplay * 1.5); font.letterSpacing: 7
             }
-            Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.copper, 0.8) }
+            Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.weave, 0.8) }
             Repeater {
                 model: Bus.manifestoParas
                 Text {
@@ -602,7 +602,7 @@ SetPage {
                 Layout.fillWidth: true; Layout.maximumWidth: 600; Layout.topMargin: Theme.s3
                 wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
                 text: Bus.manifestoSign.toUpperCase()
-                color: Theme.accent
+                color: Theme.accInk
                 font.family: page.wordmarkFont; font.pixelSize: Theme.tCaption + 1; font.letterSpacing: 2.6
             }
         }

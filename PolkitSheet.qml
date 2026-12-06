@@ -417,7 +417,7 @@ PanelWindow {
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
                         font.letterSpacing: Theme.trackMicro * 2
-                        color: Theme.copper
+                        color: Theme.weave
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -450,7 +450,7 @@ PanelWindow {
                 radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.45)
                 border.width: 1
-                border.color: Theme.soften(Theme.lookSeam, 0.35)
+                border.color: Theme.soften(Theme.seamInk, 0.35)
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s4
@@ -540,8 +540,8 @@ PanelWindow {
                     color: Theme.soften(Theme.void_, Theme.aBorder)
                     border.width: pass.activeFocus || pk.attempts > 0 ? 2 : 1
                     border.color: pk.attempts > 0 && pass.text === "" ? Theme.danger
-                                : pass.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                                : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                                : pass.activeFocus ? Theme.soften(Theme.ringInk, Theme.aFocus)
+                                : Theme.soften(Theme.seamInk, Theme.aStrong)
                 }
                 Text {
                     renderType: Theme.textCrisp
@@ -566,7 +566,7 @@ PanelWindow {
                     enabled: !pk.busy
                     activeFocusOnTab: true
                     color: Theme.text
-                    selectionColor: Theme.soften(Theme.tokenAccentInteractive, 0.45)
+                    selectionColor: Theme.soften(Theme.iceInk, 0.45)
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     font.letterSpacing: echoMode === TextInput.Password ? 2 : 0
@@ -707,7 +707,7 @@ PanelWindow {
                         radius: Theme.r1
                         color: "transparent"
                         border.width: detTog.activeFocus ? Theme.focusW : 0
-                        border.color: Theme.copper
+                        border.color: Theme.weave
                     }
                     RowLayout {
                         id: detRow

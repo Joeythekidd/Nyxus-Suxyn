@@ -58,9 +58,9 @@ PanelWindow {
             anchors.fill: parent
             radius: Theme.r3
             antialiasing: true
-            color: Theme.soften(Theme.lookPale, 0.16)
+            color: Theme.soften(Theme.paleInk, 0.16)
             border.width: 1
-            border.color: Theme.soften(Theme.lookPale, 0.78)
+            border.color: Theme.soften(Theme.paleInk, 0.78)
         }
         Rectangle {
             anchors.fill: parent
@@ -69,7 +69,7 @@ PanelWindow {
             antialiasing: true
             color: "transparent"
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.55)
+            border.color: Theme.soften(Theme.seamInk, 0.55)
         }
         // copper weave: four thin corner marks
         Repeater {
@@ -86,12 +86,12 @@ PanelWindow {
                 Rectangle {
                     width: corner.arm; height: 1
                     y: corner.atBottom ? corner.arm - 1 : 0
-                    color: Theme.soften(Theme.copper, 0.9)
+                    color: Theme.soften(Theme.weave, 0.9)
                 }
                 Rectangle {
                     width: 1; height: corner.arm
                     x: corner.atRight ? corner.arm - 1 : 0
-                    color: Theme.soften(Theme.copper, 0.9)
+                    color: Theme.soften(Theme.weave, 0.9)
                 }
             }
         }
