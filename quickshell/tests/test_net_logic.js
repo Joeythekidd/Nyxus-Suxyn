@@ -68,6 +68,38 @@ eq(ctx.menuWord(clone, T).indexOf("NOT trusted"), 0, "menu: clone warning first"
 eq(ctx.menuIcon(clone, T), "warn", "menu: clone icon");
 for (const n of ["robin  PHONE", "Robin\u200bphone", "R\u043ebin ph\u043ene", "Robin phone\u202e", "Ｒｏｂｉｎ ｐｈｏｎｅ", "Robin-phone", "R0bin phone"])
     eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "look-alike name " + JSON.stringify(n));
+// Q-034d: the verifier's round-2 look-alikes: invisible code points and rarer look-alike letters
+for (const n of ["Robin phone\u2800", "Robin\u2800phone", "Robin phone\u{E0020}", "R\u{E0041}obin phone", "Robin phone\u3164", "Robin phone\u115f",
+                 "Robin phone\u034f", "Robin\u2060phone", "Robin phone\u180e", "R\u00adobin phone".replace("R\u00ado", "Ro"),
+                 "R\u0585bin ph\u0585ne", "Robin p\u029cone", "\u0280obin phone", "Robin phone\ufe0f", "Robin\u3000phone", "Robin\u2009phone",
+                 "\ud835\udc11obin phone", "Rob\u0131n phone", "Robin  ph\u00f3ne", "Robin phone\u0301"])
+    eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "Q-034d look-alike " + JSON.stringify(n));
+const R2 = { fps: ["aa"], names: { aa: "Jobin phone" } };
+for (const n of ["Jobin phone\u2800", "Jobin phone\u{E0020}", "Jobin ph\u0585ne", "Jobin p\u029cone", "\u0237obin phone", "Jobin pho\u2800ne",
+                 "Jobin p\u04bbone", "Jobin phone\u200b", "Jobin phone\u2062"])
+    eq(ctx.trustKind({ fingerprint: "bb", alias: n }, R2), "lookalike", "Q-034d verifier list " + JSON.stringify(n));
+eq(ctx.trustKind({ fingerprint: "bb", alias: "Josef phone" }, R2), "", "a near name is not a copy");
+eq(ctx.trustKind({ fingerprint: "bb", alias: "Jobin phones" }, R2), "", "an extra letter is not a copy");
+eq(ctx.trustKind({ fingerprint: "bb", alias: "\u2800\u200b" }, R2), "", "an all-invisible name matches nothing");
+eq(ctx.nameKey("\u2800"), "", "braille blank folds to empty");
+// Q-034d fix round 1 (verifier r3): D1 every Unicode Format character is dropped
+for (const cp of [0xfff9, 0xfffa, 0xfffb, 0x13430, 0x1343f, 0x70f, 0x600, 0x605, 0x6dd, 0x890, 0x891, 0x8e2, 0x110bd, 0x110cd, 0xad, 0x200b, 0xe0001])
+    eq(ctx.trustKind({ fingerprint: "cc", alias: "Robin phone" + String.fromCodePoint(cp) }, T), "lookalike", "D1 Cf U+" + cp.toString(16));
+eq(ctx.nameKey("a\ufffbb"), "ab", "D1 interlinear annotation dropped");
+// D2 case is folded BEFORE the confusables step too (capital I must not turn into l first)
+for (const n of ["ROBIN PHONE", "RobIn phone", "robin PHONE"])
+    eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "D2 case " + n);
+const T3 = { fps: ["a1", "a2", "a3", "a4", "a5"], names: { a1: "Office laptop", a2: "Kim laptop", a3: "iris phone", a4: "Mia iPad", a5: "Iris phone" } };
+for (const n of ["OFFICE LAPTOP", "KIM LAPTOP", "Iris phone", "MIA IPAD", "mia ipad"])
+    eq(ctx.trustKind({ fingerprint: "zz", alias: n }, T3), "lookalike", "D2 case " + n);
+// D3 a name that carries the trust word, or a look-alike dot, is a copy
+for (const n of ["Robin phone  \u00b7  trusted", "Robin phone \u2022 trusted", "Robin phone \u2219 trusted", "Robin phone \u22c5 trusted", "Robin phone \u2027 trusted",
+                 "Robin phone \u30fb trusted", "Robin phone - trusted", "Robin phone (trusted)", "Robin phone verified", "Trusted Robin phone", "Robin phone \u00b7 trusted \u00b7 verified"])
+    eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "D3 status word " + JSON.stringify(n));
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Robin phone 2" }, T), "", "a number after the name is not a copy");
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Robin phones" }, T), "", "still no false positive");
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Mariana" }, { fps: ["j"], names: { j: "Maria" } }), "", "Mariana is not Maria");
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Marian" }, { fps: ["j"], names: { j: "Maria" } }), "", "Marian is not Maria");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, T), "", "a different name is fine");
 eq(ctx.trustKind({ fingerprint: "cc", alias: "Office laptop" }, null), "", "no trusted list");
 eq(ctx.menuWord({ fingerprint: "aa11", alias: "Robin phone", protocol: "https", verified: false }, T), "trusted · not verified", "trusted, proof pending");
@@ -75,7 +107,9 @@ eq(ctx.menuWord({ fingerprint: "aa11", alias: "Robin phone", protocol: "http" },
 eq(ctx.menuWord({ fingerprint: "bb22", alias: "Robin phone", protocol: "http" }, T), "NOT trusted · copies a trusted name · unencrypted", "clone over http");
 eq(ctx.offerOrigin({ ip: "10.0.0.3", alias: "Robin phone", fingerprint: "bb22" }, T), "Uses the name of a device you trust, but is NOT that device · from 10.0.0.3", "offer from a clone");
 eq(ctx.offerOrigin({ ip: "10.0.0.3", alias: "Robin phone", fingerprint: "aa11", trusted_label: true }, T), "Says it is a device you trust · can't be verified · from 10.0.0.3", "offer claiming the trusted id");
-eq(ctx.deviceTrustSub(real, T), "Phone · " + "  ·  marked trusted", "settings sub, trusted");
+eq(ctx.deviceTrustSub(real, T), "Phone · ", "settings sub carries no trust word (the chip does)");
+eq([ctx.menuHint(real, T), ctx.menuHint(clone, T), ctx.trustTone(real, T), ctx.trustTone(clone, T)], ["trusted", "NOT trusted", "ok", "hot"], "Q-034d D3: own-element word and tone");
+eq(ctx.menuHint({ fingerprint: "zz", alias: "x", type: "mobile", protocol: "http" }, T), "unencrypted", "hint: unencrypted");
 eq(ctx.sortDevices([{ alias: "zeta", type: "desktop" }, { alias: "Alpha", type: "desktop" }, { alias: "Pixel", type: "mobile" }]).map(d => d.alias), ["Pixel", "Alpha", "zeta"], "phones first");
 eq(ctx.validAddress("192.168.1.20"), { ip: "192.168.1.20", port: 53317 }, "addr");
 eq(ctx.validAddress("10.0.0.2:8080"), { ip: "10.0.0.2", port: 8080 }, "addr port");
@@ -110,3 +144,8 @@ eq([/[<>]/.test(JSON.stringify([ev.from.alias, ev.files[0].name, ev.text, ev.dev
 
 if (fails) { console.error(fails + " failure(s)"); process.exit(1); }
 console.log("net-logic: all passed");
+// head HF1 (Q-034d r2): separators ":" "/" and check marks after a trusted name
+for (const n of ["Robin phone: trusted", "Robin phone/trusted", "Robin phone ✓", "Robin phone✔", "Robin phone, safe!"])
+    eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "HF1 look-alike " + JSON.stringify(n));
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Kitchen speaker" }, T), "", "HF1: an unrelated name stays plain");
+if (fails) { console.error(fails + " failed (HF1)"); process.exit(1); }

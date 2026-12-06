@@ -39,6 +39,7 @@ SetPage {
     ListModel { id: devModel }
     function devRole(d) {
         return { fp: String(d.fingerprint), name: String(d.alias), sub: L.deviceTrustSub(d, NearbyShare.trustCtx),
+                 word: (L.trustKind(d, NearbyShare.trustCtx) !== "" || L.deviceMark(d) !== "") ? L.menuHint(d, NearbyShare.trustCtx) : "", tone: L.trustTone(d, NearbyShare.trustCtx),
                  kind: String(d.type || ""), http: String(d.protocol) === "http", marked: NearbyShare.isTrusted(String(d.fingerprint)) };
     }
     function syncDevices() {
@@ -334,6 +335,8 @@ SetPage {
                 required property string fp
                 required property string name
                 required property string sub
+                required property string word
+                required property string tone
                 required property string kind
                 required property bool http
                 required property bool marked
@@ -343,6 +346,8 @@ SetPage {
                     icon: drow.kind === "mobile" ? "phone" : "screen"
                     title: drow.name
                     sub: drow.sub
+                    chip: drow.word
+                    chipTone: drow.tone
                     navigates: true
                     chevron: false
                     onActivated: page.openDev = page.openDev === drow.fp ? "" : drow.fp
