@@ -3115,7 +3115,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
-                    textFormat: Text.PlainText
+                    textFormat: Text.PlainText          // file names in messages are never markup
                     text: {
                         if (win.flash.length) return win.flash;
                         var n = win.currentNote;
@@ -3124,7 +3124,6 @@ AppWindow {
                         var name = String(n.name || n.path || "");
                         return book.length ? (book + " · " + name) : name;
                     }
-                    textFormat: Text.PlainText          // file names in messages are never markup
                     color: win.flash.length ? Theme.text : Theme.textMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
