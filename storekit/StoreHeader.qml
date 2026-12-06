@@ -38,7 +38,7 @@ AppBar {
             renderType: Theme.textCrisp
             text: hd.where
             color: Theme.text
-            font.family: Theme.fUiTitle
+            font.family: Theme.fUi
             font.pixelSize: Theme.tTitle
             font.weight: Font.DemiBold
             elide: Text.ElideRight

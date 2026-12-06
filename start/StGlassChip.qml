@@ -11,7 +11,7 @@ import Quickshell.Hyprland
 
 // Inline chip = WidgetChip's face (Widgets.qml): panelMid + swellGround
 // + GlassEdge body 0 / wash 0 + glacier[4] 1 px seam. No extra crown.
-// Density is the swell, never GlassEdge.body.
+// Density is the swell, never GlassEdge.body (WIP-259).
 Pane {
     id: gchip
     elevation: 1
@@ -34,14 +34,14 @@ Pane {
         radiusBR: gchip.radius; radiusBL: gchip.radius
         body: 0
         wash: 0
-        edging: Theme.edgeG(gchip.edging)
+        edging: gchip.edging
     }
     CutRect {
         anchors.fill: parent
         radius: gchip.radius
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.seamC(gchip.seamA)
+        borderColor: Theme.soften(Theme.lookSeam, gchip.seamA)
         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
     }
 }

@@ -66,11 +66,6 @@ Item {
                     id: cHead
                     Text {
                         readonly property int lv: blk.b.level
-                        // one named size read by both the family and the size binding: reading
-                        // font.pixelSize from font.family is a binding loop (same `font` property)
-                        readonly property int headPx: lv === 1 ? Math.round(r.fontSize * 1.9)
-                                                    : lv === 2 ? Math.round(r.fontSize * 1.45)
-                                                    : lv === 3 ? Math.round(r.fontSize * 1.2) : r.fontSize
                         width: blk.width
                         topPadding: blk.b.title ? 0 : Theme.s4
                         text: NM.inlineHtml(blk.b.text, r.pal)
@@ -78,9 +73,11 @@ Item {
                         wrapMode: Text.Wrap
                         color: Theme.text
                         linkColor: Theme.accent
-                        font.family: Theme.uiFont(headPx)
+                        font.family: Theme.fUiTitle
                         font.weight: Font.DemiBold
-                        font.pixelSize: headPx
+                        font.pixelSize: lv === 1 ? Math.round(r.fontSize * 1.9)
+                                      : lv === 2 ? Math.round(r.fontSize * 1.45)
+                                      : lv === 3 ? Math.round(r.fontSize * 1.2) : r.fontSize
                         renderType: Theme.textCrisp
                         onLinkActivated: function (h) { r.linkActivated(h); }
                     }
@@ -96,7 +93,7 @@ Item {
                         lineHeight: 1.3
                         color: Theme.text
                         linkColor: Theme.accent
-                        font.family: Theme.uiFont(r.fontSize)
+                        font.family: Theme.fUi
                         font.pixelSize: r.fontSize
                         renderType: Theme.textCrisp
                         onLinkActivated: function (h) { r.linkActivated(h); }
@@ -117,7 +114,7 @@ Item {
                             verticalAlignment: Text.AlignVCenter
                             text: blk.b.ordered ? blk.b.num + "." : "•"
                             color: Theme.textMuted
-                            font.family: Theme.uiFont(r.fontSize)
+                            font.family: Theme.fUi
                             font.pixelSize: r.fontSize
                             renderType: Theme.textCrisp
                         }
@@ -131,7 +128,7 @@ Item {
                             lineHeight: 1.25
                             color: Theme.text
                             linkColor: Theme.accent
-                            font.family: Theme.uiFont(r.fontSize)
+                            font.family: Theme.fUi
                             font.pixelSize: r.fontSize
                             renderType: Theme.textCrisp
                             verticalAlignment: Text.AlignVCenter
@@ -216,15 +213,14 @@ Item {
                             x: tk.pad + 16 + Theme.s4
                             width: Math.max(40, tail.x - x - Theme.s4)
                             y: 0
-                            // a task that wraps grows its row (a fixed 32 px box centred the extra lines onto the row above)
-                            height: Math.max(Theme.s8, implicitHeight)
+                            height: Theme.s8
                             verticalAlignment: Text.AlignVCenter
                             text: NM.inlineHtml(blk.b.text, r.pal)
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
                             color: tk.done ? Theme.textDim : Theme.text
                             linkColor: tk.done ? Theme.textDim : Theme.accent
-                            font.family: Theme.uiFont(r.fontSize)
+                            font.family: Theme.fUi
                             font.pixelSize: r.fontSize
                             font.strikeout: tk.done
                             renderType: Theme.textCrisp
@@ -256,7 +252,7 @@ Item {
                             lineHeight: 1.25
                             color: Theme.textMuted
                             linkColor: Theme.accent
-                            font.family: Theme.uiFont(r.fontSize)
+                            font.family: Theme.fUi
                             font.italic: true
                             font.pixelSize: r.fontSize
                             renderType: Theme.textCrisp
@@ -323,7 +319,7 @@ Item {
                                             model: tb.ncol
                                             delegate: Text {
                                                 required property int index
-                                                width: Theme.pxCell(index, tb.ncol, tr.width, 0)
+                                                width: tr.width / tb.ncol
                                                 height: tr.height
                                                 leftPadding: Theme.s5
                                                 rightPadding: Theme.s4
@@ -335,7 +331,7 @@ Item {
                                                 elide: Text.ElideRight
                                                 color: Theme.text
                                                 linkColor: Theme.accent
-                                                font.family: Theme.uiFont(r.fontSize - 1)
+                                                font.family: Theme.fUi
                                                 font.weight: tr.index === 0 ? Font.DemiBold : Font.Normal
                                                 font.pixelSize: r.fontSize - 1
                                                 renderType: Theme.textCrisp
@@ -365,7 +361,7 @@ Item {
                             fillMode: Image.PreserveAspectFit
                             sourceSize.width: 1600
                             readonly property real ar: implicitWidth > 0 ? implicitHeight / implicitWidth : 0.6
-                            width: Theme.px(Math.min(blk.width, implicitWidth > 0 ? implicitWidth : blk.width, 420 / Math.max(0.05, ar)))
+                            width: Math.min(blk.width, implicitWidth > 0 ? implicitWidth : blk.width, 420 / Math.max(0.05, ar))
                             height: width * ar
                             visible: status === Image.Ready
                             smooth: true
@@ -389,7 +385,7 @@ Item {
                             width: blk.width
                             text: qsTr("Picture missing: %1").arg(blk.b.src)
                             color: Theme.textDim
-                            font.family: Theme.uiFont(r.fontSize); font.pixelSize: r.fontSize; font.italic: true
+                            font.family: Theme.fUi; font.pixelSize: r.fontSize; font.italic: true
                             wrapMode: Text.Wrap
                             renderType: Theme.textCrisp
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: r.imageMenu(blk.b.line, blk.b.src) }

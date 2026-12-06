@@ -200,7 +200,7 @@ AppWindow {
     readonly property string selIso: win.iso(win.selYear, win.selMonth, win.selDay)
     readonly property int monthWeeks: CL.weeksIn(win.viewYear, win.viewMonth, win.weekStart)
 
-    function io() { return Quickshell.shellPath("calendar-io.py"); }
+    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/calendar-io.py"; }
     function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
     function firstOffset(y, m) { return (new Date(y, m, 1).getDay() - win.weekStart + 7) % 7; }
     function iso(y, m, d) {
@@ -1802,7 +1802,7 @@ AppWindow {
         win.job(["import-preview", p], function (j) {
             if (p !== win.imPath.trim()) return;
             if (j && j.ok) {
-                win.imPrev = j; win.imErr = j.count === 0 ? qsTr("No events were found in that file. Is it a calendar (.ics) file?") : "";
+                win.imPrev = j; win.imErr = "";
                 if (j.calname && win.imTarget === "my") win.imTarget = "new";
             } else { win.imPrev = null; win.imErr = (j && j.error) || qsTr("That file could not be read."); }
         });
@@ -2884,7 +2884,7 @@ AppWindow {
                             Layout.fillWidth: true
                             text: Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "dddd d MMMM")
                             color: Theme.text
-                            font.family: Theme.fUi
+                            font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight

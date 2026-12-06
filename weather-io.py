@@ -177,20 +177,7 @@ def cmd_show() -> None:
         json.dump({"ok": True, "empty": True, "units": conf.get("units", "imperial"),
                    "places": conf.get("places") or [], "name": ""}, sys.stdout)
         return
-    _fetch_or_say(conf)
-
-
-def _fetch_or_say(conf: dict) -> None:
-    """cmd_fetch, but offline (or any failed fetch) it still answers in JSON with the place and the chosen
-    units, instead of dying with a traceback: Settings > Weather > Units read nothing back from a dead
-    process and sat on "Changing…" with the old unit shown, though the change was already saved
-    (set-coverage-1205, found by use in the network-less fence)."""
-    try:
-        cmd_fetch()
-    except Exception as e:  # noqa: BLE001 — every failure is put into words by _why
-        kind, words = _why(e)
-        json.dump({"ok": False, "kind": kind, "error": words, "units": conf.get("units", "imperial"),
-                   "places": conf.get("places") or [], "name": conf.get("name") or ""}, sys.stdout)
+    cmd_fetch()
 
 
 def cmd_fetch() -> None:
@@ -262,7 +249,7 @@ def cmd_units() -> None:
     conf["units"] = "imperial" if conf.get("units") != "imperial" else "metric"
     if not _save_conf(conf):
         return
-    _fetch_or_say(conf)     # the switch is saved; a failed refetch is said, not a crash
+    cmd_fetch()
 
 
 def cmd_place(name: str) -> None:
@@ -822,55 +809,20 @@ def _resolve_here() -> tuple[dict | None, str, str]:
     return {"lat": lat, "lon": lon, "name": nm["name"], "admin": nm.get("admin", ""), "source": src}, "", ""
 
 
-SETTINGS = Path.home() / ".config/nyxus/settings.json"
-_FORCE_ALLOW = False       # `here on --allow`: the caller just switched the setting on, settings.json is saved a moment later
-
-
-
-
-def _auto_alias():
-    """settings.json `weather_auto_location` (the first-run Welcome / Settings > Privacy switch).
-    The same choice as weather.json `here_on`, written beside it by the QML switches. -> True / False / None (never set).
-    A False here is a hard stop: no location lookup of any kind."""
-    if _FORCE_ALLOW:
-        return True
-    d, _n = _safe.read_json(SETTINGS, validate=lambda x: isinstance(x, dict))
-    v = d.get("weather_auto_location") if isinstance(d, dict) else None
-    return v if isinstance(v, bool) else None
-
-
-def _eff_on(conf: dict):
-    """The one answer for "may Weather look up where this computer is": True / False / None (never decided).
-    The switch said off => False. weather.json `here_on` otherwise; if the switch was turned ON after an
-    earlier off (here_on False, switch True) the person has just allowed it again => None (undecided: one try)."""
-    a = _auto_alias()
-    on = conf.get("here_on")
-    if a is False:
-        return False
-    if a is True and on is False:
-        return None
-    return on
-
-
 def _here_state(conf: dict) -> dict:
     h = next((x for x in (conf.get("places") or []) if isinstance(x, dict) and x.get("here")), None)
-    return {"on": _eff_on(conf), "allowed": _auto_alias(), "active": bool(conf.get("here_active")),
+    return {"on": conf.get("here_on"), "active": bool(conf.get("here_active")),
             "name": (h or {}).get("name", ""), "admin": (h or {}).get("admin", ""),
             "source": (h or {}).get("source", ""), "at": (h or {}).get("at", "")}
 
 
 def cmd_locate(force: bool, alerts: bool, quiet_fail: bool = False) -> dict:
     """Find where this computer is and keep the 'My location' entry current.
-    Off (switched off in Settings or at first run): does nothing, no network at all, even when forced.
-    Never decided: does nothing either, until the person allows it (Welcome, Settings > Privacy, Settings > Weather)
-    or, once the switch is on, tries once and, if it works, keeps it on."""
+    Off (switched off in Settings): does nothing. Never decided: tries once and, if it works, switches on."""
     conf = _conf()
-    on = _eff_on(conf)
-    alias = _auto_alias()
-    if alias is False or (on is False and not force):
+    on = conf.get("here_on")
+    if on is False and not force:
         return {"ok": True, "off": True, "here": _here_state(conf)}
-    if on is None and alias is not True and not force:
-        return {"ok": True, "off": True, "undecided": True, "here": _here_state(conf)}
     here, err, _ = _resolve_here()
     if here is None:
         return {"ok": False, "kind": "offline" if err.startswith("No internet") else "location", "error": err,
@@ -917,13 +869,6 @@ def cmd_here(mode: str, alerts: bool) -> None:
         if not _save_conf(conf):
             return
         _out({"ok": True, "off": True, "here": _here_state(conf)})
-        return
-    if mode == "allow":                              # first-run / Privacy consent: no lookup now, Weather does it when opened
-        if conf.get("here_on") is False:
-            conf.pop("here_on", None)
-        if not _save_conf(conf):
-            return
-        _out({"ok": True, "here": _here_state(conf)})
         return
     conf["here_on"] = True
     conf["here_active"] = True
@@ -1019,11 +964,8 @@ def cmd_radar(force: bool) -> None:
 
 
 def _deep_main(op: str, argv: list[str]) -> bool:
-    global _FORCE_ALLOW
     alerts = "--no-alerts" not in argv
     a = [x for x in argv if not x.startswith("--")]
-    if op == "here" and a[:1] == ["on"] and "--allow" in argv:
-        _FORCE_ALLOW = True
     if op == "deep":
         cmd_deep(a[0] if a else None, True, alerts)
     elif op == "deepshow":

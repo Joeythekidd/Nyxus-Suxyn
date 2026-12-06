@@ -610,7 +610,7 @@ Item {
                 return;
 
             // Clip to the pane so the outward half of the stroke cannot
-            // paint the bite outside a rounded corner.
+            // paint the bite outside a rounded corner (WIP-335).
             ctx.beginPath();
             mat._roundRect(ctx, 0, 0, W, H, rtl, rtr, rbr, rbl);
             ctx.clip();
@@ -663,7 +663,7 @@ Item {
             // quarter-circle sitting in the corner — thinning the pen
             // does not change the shape the owner named. Straights keep
             // the 2 px field-sampled hairline. The bend is already traced
-            // by the 1 px seam Rectangle below. No ctx.fill. Radii untouched.
+            // by the 1 px seam Rectangle below. No ctx.fill. Radii untouched (WIP-348).
             ctx.globalCompositeOperation = "source-over";
             ctx.globalAlpha = 1.0;
 
@@ -713,27 +713,17 @@ Item {
     // One frame for an unfocused surface, and then nothing. Also repaints when
     // the geometry or the colour moves, because the field is screen-space: a
     // surface that MOVES genuinely changes its patch of it.
-    // IDLE COST (shell-cpu-1204, port of shell-idle-cost 2026-12-01): a repaint is only asked for while the
-    // surface is on screen. `filamentColor` follows the shell-wide drift (Theme, 4 Hz while it moves) and both
-    // hosts (StartCard, start/StCard) live in the Launcher window, which never unmaps. With Start CLOSED every
-    // drift step still ran the hidden Canvas' whole onPaint (~400 fieldAt = ~32k `_hash` calls) and asked the
-    // 1 px launcher window for a frame: ~8 hidden paints a second, all day (fence qmlprofiler 12 s idle:
-    // GlassMaterial 5.07M JS calls, nyxus-launcher 8 commits/s). Nothing of it could be seen. The Canvas keeps
-    // its last image while hidden and repaints the moment the surface shows (`_shown` turns true in the same
-    // event that makes the card visible, so the paint lands in that first frame).
-    function _repaint() { if (mat._shown) band.requestPaint(); }
-    on_ShownChanged: if (mat._shown) band.requestPaint()
-    onFocusedChanged: mat._repaint()
-    onWidthChanged: mat._repaint()
-    onHeightChanged: mat._repaint()
-    onFilamentColorChanged: mat._repaint()
-    onPaneScreenXChanged: mat._repaint()
-    onPaneScreenYChanged: mat._repaint()
-    onRadiusTLChanged: mat._repaint()
-    onRadiusTRChanged: mat._repaint()
-    onRadiusBRChanged: mat._repaint()
-    onRadiusBLChanged: mat._repaint()
-    Component.onCompleted: mat._repaint()
+    onFocusedChanged: band.requestPaint()
+    onWidthChanged: band.requestPaint()
+    onHeightChanged: band.requestPaint()
+    onFilamentColorChanged: band.requestPaint()
+    onPaneScreenXChanged: band.requestPaint()
+    onPaneScreenYChanged: band.requestPaint()
+    onRadiusTLChanged: band.requestPaint()
+    onRadiusTRChanged: band.requestPaint()
+    onRadiusBRChanged: band.requestPaint()
+    onRadiusBLChanged: band.requestPaint()
+    Component.onCompleted: band.requestPaint()
 
     // ══ LAYER 2 · THE FOCUS SWEEP · on the seam, and only the seam ════════
     // The seam ring. This is also the FIX for the two `Theme.glassBorder` edges

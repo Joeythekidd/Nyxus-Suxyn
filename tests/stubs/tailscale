@@ -1,3 +1,0 @@
-#!/bin/sh
-[ "$1" = status ] && { echo '{"BackendState":"Running","Self":{"HostName":"box","TailscaleIPs":["198.51.100.7"]},"Peer":{"a":{},"b":{}}}'; exit 0; }
-exit 0

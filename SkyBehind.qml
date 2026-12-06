@@ -33,7 +33,6 @@ Item {
 
     clip: true
     layer.enabled: root.radius > 0 && root.width > 2 && root.height > 2
-    layer.textureSize: Theme.texSize(width, height)
     layer.smooth: true
     layer.effect: MultiEffect {
         maskEnabled: true
@@ -46,7 +45,6 @@ Item {
         height: root.height
         visible: false
         layer.enabled: true
-        layer.textureSize: Theme.texSize(width, height)
         Rectangle {
             anchors.fill: parent
             color: Theme.text

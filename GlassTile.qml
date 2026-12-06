@@ -7,14 +7,6 @@ import QtQuick
 import QtQuick.Layouts
 
 Item {
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
-    Accessible.name: tile.label
-    Accessible.focusable: true
-    Accessible.onPressAction: tile.activated()
-    Keys.onReturnPressed: function (e) { tile.activated(); e.accepted = true; }
-    Keys.onSpacePressed: function (e) { tile.activated(); e.accepted = true; }
-    FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
     id: tile
 
     property string iconName: ""
@@ -69,7 +61,7 @@ Item {
     Pool {
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        width: Theme.px(parent.width * 0.88)
+        width: parent.width * 0.88
         height: 16
         tone: tile.coreTint
         coreTone: Theme.plumGlow
@@ -79,16 +71,15 @@ Item {
 
     Item {
         id: cab
-        // hover grows sharp (pressed sinks sharp): the gem's real size in whole pixels, about its centre
-        property real hv: tile.down ? 0.96 : (tile.hot ? 1.06 : 1.0)
-        Behavior on hv {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        width: Theme.grow(tile.gemPx, hv)
-        height: Theme.grow(tile.gemPx, hv)
+        width: tile.gemPx
+        height: tile.gemPx
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: (prize ? 6 : 4) - Math.floor((height - tile.gemPx) / 2)
+        anchors.topMargin: prize ? 6 : 4
+        scale: tile.down ? 0.96 : (tile.hot ? 1.06 : 1.0)
+        Behavior on scale {
+            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+        }
 
         CrystalGem {
             anchors.fill: parent
@@ -103,7 +94,7 @@ Item {
         StatusPip {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            // the pip was floating in space beside the icon.
+            // TRK-4144 — the pip was floating in space beside the icon.
             //
             // `cab` is a gemPx square, but CrystalGem does not fill it: the
             // silhouette comes from textures/ocular-tile-sdf.png, whose
@@ -118,8 +109,8 @@ Item {
             // The margins put it back on the silhouette's own corner. The
             // tile is rounded, so a 7 px dot there straddles the curve the
             // way a badge should instead of hovering off the diagonal.
-            anchors.rightMargin: Math.round(cab.width * 0.1328)
-            anchors.bottomMargin: Math.round(cab.height * 0.1328)
+            anchors.rightMargin: tile.gemInset
+            anchors.bottomMargin: tile.gemInset
             visible: tile.pip
             kind: tile.pipKind
         }

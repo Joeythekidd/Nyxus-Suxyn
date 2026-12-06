@@ -2,9 +2,9 @@ pragma ComponentBehavior: Bound
 // Nyxus Suxyn — Settings ▸ Time & Language ▸ Date & time.
 // Prefs.qml already reads clock_24h / clock_seconds / clock_timezone.
 // This page is the writer. Empty timezone means follow the system.
-// automatic zone is nyxus-autotz (opt-in, pkexec). NTP is
+// TRK-3203 — automatic zone is nyxus-autotz (opt-in, pkexec). NTP is
 // timedatectl. The GTK Date page already had both; glass did not.
-// the SYSTEM time zone is now pickable here (timedatectl
+// TRK-4300 — the SYSTEM time zone is now pickable here (timedatectl
 // list-timezones → set-timezone; timedated's own polkit asks, bounded by
 // `timeout -k 5 60` like HardwareCaps.qml). While automatic zone is on the
 // picker is locked, so the two never fight over the clock. "Set time
@@ -17,7 +17,7 @@ import QtQuick
 SetPage {
     id: page
     property var entry: null
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -38,7 +38,7 @@ SetPage {
     property bool ntpFailed: false
     property string ntpNote: ""
 
-    // system time zone.
+    // TRK-4300 · system time zone.
     property string sysTz: ""
     property var zones: []
     property string tzFilter: ""
@@ -153,7 +153,7 @@ SetPage {
     Process {
         id: autoTzWrite
         running: false
-        command: ["env", page.rootPath,   // pkexec resolves via caller PATH
+        command: ["env", page.rootPath,   // TRK-3435 — pkexec resolves via caller PATH
                   "/usr/bin/pkexec", "nyxus-autotz", page.autoTz ? "disable" : "enable"]
         onExited: function (code) {
             page.autoTzNote = code === 0
@@ -505,7 +505,7 @@ SetPage {
         }
     }
 
-    // ── audit-0908 ───────────────────────────────────────────
+    // ── audit-0908 · TRK-3969 ───────────────────────────────────────────
     // The three keys this page owns, and only those. Deliberately NOT the
     // system clock: a settings-page reset must not reach through to
     // timedatectl and move the machine's time zone or switch NTP off. Those

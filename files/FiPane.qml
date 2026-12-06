@@ -56,7 +56,6 @@ Item {
     property real usedFrac: -1
     property bool listing: false
     property bool writable: true
-    property string loadError: ""           // the folder could not be read (gone, no permission): the well says so
     property var history: []
     property int histIndex: -1
     property string filter: ""
@@ -186,8 +185,7 @@ Item {
     function headerSort(k) { pn.setSort(k, pn.sortKey === k ? !pn.sortDesc : (k === "date" || k === "size")); }
 
     // ── navigation ───────────────────────────────────────────────
-    // quiet = a refresh or housekeeping, not him going somewhere: the pane must not take the keyboard
-    function go(path, record, quiet) {
+    function go(path, record) {
         if (!path || path.length === 0) path = win.homePath;
         if (pn.searchMode) pn.endSearch();
         if (path !== pn.currentPath) {
@@ -217,16 +215,12 @@ Item {
             pn.history = h;
             pn.histIndex = h.length - 1;
         }
-        // Only a pane that is on screen takes the keyboard, and never because of a refresh. It used to be
-        // unconditional: every finished copy / rename / trash refreshed all panes of all tabs, each one
-        // grabbed the focus in turn, and the active pane ended up being the LAST one (the right pane, or
-        // a pane of a hidden tab) — so the next Delete or Ctrl+V acted somewhere he was not looking.
-        if (quiet !== true && win.visPanes.indexOf(pn) >= 0) win.focusPane(pn);
+        win.focusPane(pn);
     }
     function refresh() {
         if (pn.searchMode) { pn.runSearch(); return; }
         pn.colCache = ({});
-        if (pn.currentPath.length) pn.go(pn.currentPath, false, true);
+        if (pn.currentPath.length) pn.go(pn.currentPath, false);
     }
     function back() { if (pn.histIndex > 0) { pn.histIndex -= 1; pn.go(pn.history[pn.histIndex], false); } }
     function forward() { if (pn.histIndex < pn.history.length - 1) { pn.histIndex += 1; pn.go(pn.history[pn.histIndex], false); } }
@@ -502,7 +496,6 @@ Item {
                 try {
                     var j = JSON.parse(String(this.text));
                     if (j.ok === false && j.error) win.say(j.error);
-                    pn.loadError = j.ok === false ? String(j.error || qsTr("This folder could not be read.")) : "";
                     pn.currentPath = j.path || pn.currentPath;
                     pn.crumb = j.label || pn.crumb;
                     pn.entries = j.entries || [];
@@ -532,7 +525,7 @@ Item {
                     win.queueThumbs();
                     pn.loadCols();
                     if (pn.isActive) { win.infoKey = ""; win.selChanged(); }
-                    win.layoutRev += 1;
+                    win.tabs = win.tabs.slice();
                 } catch (e) { }
             }
         }
@@ -567,7 +560,7 @@ Item {
     function rewatch() {
         dirWatch.running = false;
         if (!win.visible || !pn.visible || pn.currentPath.length === 0 || pn.currentPath.indexOf(":///") > 0) return;
-        dirWatch.command = ["setpriv", "--pdeathsig", "TERM", "inotifywait", "-mq", "-e", "create,delete,moved_to,moved_from,close_write,attrib",
+        dirWatch.command = ["inotifywait", "-mq", "-e", "create,delete,moved_to,moved_from,close_write,attrib",
                             "--format", "%e", pn.currentPath];
         dirWatch.running = true;
     }
@@ -624,15 +617,6 @@ Item {
                 border.width: Theme.hair
                 border.color: Theme.soften(pn.isActive && win.split ? Theme.accent : Theme.text, pn.isActive && win.split ? 0.45 : Theme.aWash)
             }
-            // a drag is over this pane and letting go would put the files in the folder shown: the well lights up
-            SmoothRect {
-                anchors.fill: parent
-                radius: Theme.r2
-                visible: areaDrop.hot
-                color: Theme.soften(Theme.accent, 0.08)
-                border.width: 2
-                border.color: Theme.soften(Theme.accent, 0.85)
-            }
             RowLayout {
                 anchors.fill: parent
                 anchors.margins: Theme.hair
@@ -656,11 +640,9 @@ Item {
                     FiListView { id: listView; win: pn.win; headerItem: header; paneDrag: paneDrag; pn: pn }
                     // Drop on the empty part of the list = into the folder shown (from another pane or app).
                     DropArea {
-                        id: areaDrop
-                        readonly property bool hot: areaDrop.containsDrag && !(win.ownDrag && win.dragPane === pn && win.dragFrom === pn.currentPath)
                         anchors.fill: parent
                         z: -1
-                        enabled: !pn.virtualView && pn.currentPath.length > 0 && !pn.loadError.length
+                        enabled: !pn.virtualView && pn.currentPath.length > 0
                         onEntered: function (drag) { if (!drag.hasUrls) drag.accepted = false; }
                         onDropped: function (drop) {
                             if (win.ownDrag && win.dragPane === pn && win.dragFrom === pn.currentPath) return;   // dropped back where it came from
@@ -671,21 +653,9 @@ Item {
                     // >> GridView: files/FiGridView.qml
                     FiGridView { id: gridView; win: pn.win; paneDrag: paneDrag; pn: pn }
 
-                    // the folder is gone or may not be read: say that (it used to say "This folder is empty")
                     SetEmpty {
                         anchors.fill: parent
-                        visible: !pn.listing && pn.loadError.length > 0 && !pn.searchMode
-                        error: true
-                        icon: "folder"
-                        title: qsTr("This folder cannot be shown")
-                        text: pn.loadError
-                        SetButton { text: qsTr("Go up"); primary: true; onClicked: pn.up() }
-                        SetButton { text: qsTr("Home"); onClicked: pn.go(win.homePath) }
-                        SetButton { text: qsTr("Try again"); onClicked: pn.refresh() }
-                    }
-                    SetEmpty {
-                        anchors.fill: parent
-                        visible: !pn.listing && pn.shown.length === 0 && !pn.loadError.length
+                        visible: !pn.listing && pn.shown.length === 0
                                  && (!pn.searchMode || pn.searching || pn.searchNote.length > 0)
                         icon: pn.searchMode ? "search" : (pn.inTrash ? "trash" : (pn.inRecent ? "clock" : (pn.inStarred ? "star" : "folder")))
                         title: pn.searchMode ? (pn.searching ? qsTr("Searching…") : qsTr("No results"))

@@ -171,10 +171,6 @@ ColumnLayout {
             }
 
             Item {
-                Accessible.role: Accessible.ListItem
-                Accessible.name: row.a ? String(row.a.name) : ""
-                Accessible.focusable: true
-                Accessible.onPressAction: { lv.forceActiveFocus(); lv.currentIndex = row.index; sp.s.openDetail(row.a); }
                 visible: !row.isCap
                 anchors.fill: parent
                 SmoothRect {

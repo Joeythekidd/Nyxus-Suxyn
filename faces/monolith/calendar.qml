@@ -118,7 +118,7 @@ Item {
                 }
                 Rectangle {
                     visible: parent.marked
-                    x: parent.cx - 4; y: Theme.px(parent.cy + 2.5); width: 8; height: Theme.px(1.2)
+                    x: parent.cx - 4; y: parent.cy + 2.5; width: 8; height: 1.2
                     color: parent.isT ? FaceKit.void_ : FaceKit.warn
                 }
             }

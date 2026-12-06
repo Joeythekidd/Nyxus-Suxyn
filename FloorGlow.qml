@@ -7,7 +7,7 @@ Rectangle {
     property string kind: "star"
     width: 256
     height: 256
-    color: ContentPalette.blackA00
+    color: "#00000000"
 
     Text {
         renderType: Theme.textCrisp
@@ -15,17 +15,17 @@ Rectangle {
         text: g.kind === "moon" ? "☽"
             : (g.kind === "planet" ? "●"
             : (g.kind === "shoot" ? "✦" : "★"))
-        color: ContentPalette.limeLight2
+        color: "#c8ff6a"
         font.pixelSize: g.kind === "planet" ? 160 : 200
         style: Text.Outline
-        styleColor: ContentPalette.limeDeep
+        styleColor: "#4a7a18"
     }
     Text {
         renderType: Theme.textCrisp
         visible: g.kind === "planet"
         anchors.centerIn: parent
         text: "○"
-        color: ContentPalette.limeLight1
+        color: "#d0ff90"
         font.pixelSize: 230
         opacity: 0.7
     }
@@ -36,7 +36,7 @@ Rectangle {
         anchors.bottom: parent.bottom
         anchors.margins: 28
         text: "—"
-        color: ContentPalette.limeLight2
+        color: "#c8ff6a"
         font.pixelSize: 90
         rotation: -28
     }

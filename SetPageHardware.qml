@@ -238,7 +238,7 @@ SetPage {
         SetRow {
             icon: "leaf"
             title: qsTr("Energy preference")
-            // both halves of this line were reading fields that did
+            // TRK-3745: both halves of this line were reading fields that did
             // not exist. `policies` and `driver` are now probed and emitted;
             // each half is still guarded, so an older helper renders a shorter
             // sentence rather than the word `undefined`.
@@ -383,7 +383,7 @@ SetPage {
             }
         }
 
-        // ── TRK-3745 / THE DANGEROUS ONE ────────────────────
+        // ── TRK-3745 / TRK-3962 · THE DANGEROUS ONE ────────────────────
         // This control once offered Automatic / 50% / 75% / 100%. The helper
         // understood exactly two fan values: it wrote pwm*_enable = 2 for
         // "auto" and = 1 (manual) for ANYTHING else, and it wrote an actual
@@ -515,44 +515,10 @@ SetPage {
                     live: false
                     tone: page.tone
                     suffix: "%"
-                    // `kbdLeds[0].percent` was never emitted either.
+                    // TRK-3745: `kbdLeds[0].percent` was never emitted either.
                     // max_brightness on a keyboard LED is typically 2 or 3.
                     value: HardwareCaps.kbdLedPercent
                     onReleased: function (v) { HardwareCaps.apply("kbd-led", Math.round(v)); }
-                }
-            }
-        }
-    }
-
-    // ══ FUNCTION KEYS (Q-023 hw-laptop) ════════════════════════════════
-    // Shown only where the kernel exposes a documented Fn-lock switch (ideapad_acpi, hid_apple);
-    // hidden everywhere else, never a dead toggle.
-    SetCard {
-        heading: qsTr("Function keys")
-        tone: page.tone
-        visible: HardwareCaps.hasFnLock
-        note: qsTr("Fn lock decides what the top row of keys does on its own. On: F1 to F12 are plain function keys, and brightness, volume and media need Fn held. Off: brightness, volume and media first.")
-              + (HardwareCaps.canSetFnLock && !(HardwareCaps.fnLock && HardwareCaps.fnLock.writable === true)
-                 ? qsTr(" Changing it asks for an administrator password.") : "")
-
-        SetRow {
-            icon: "kb"
-            title: qsTr("Fn lock")
-            sub: HardwareCaps.lastError !== "" && HardwareCaps.busy === false && fnSwitch.asked
-                 ? HardwareCaps.lastError
-                 : (HardwareCaps.fnLock && HardwareCaps.fnLock.on ? qsTr("On · F1 to F12 are function keys")
-                                                                  : qsTr("Off · the top row does brightness, volume and media"))
-            available: HardwareCaps.hasFnLock
-            unavailableReason: qsTr("This computer has no Fn lock switch")
-            Row {
-                SetSwitch {
-                    id: fnSwitch
-                    property bool asked: false
-                    // read back from the machine, never from what was asked for
-                    checked: !!(HardwareCaps.fnLock && HardwareCaps.fnLock.on)
-                    enabled: HardwareCaps.canSetFnLock && !HardwareCaps.busy
-                    tone: page.tone
-                    onToggled: function (on) { fnSwitch.asked = true; HardwareCaps.apply("fn-lock", on ? 1 : 0); }
                 }
             }
         }
@@ -581,7 +547,7 @@ SetPage {
                 icon: "battery"
                 title: HardwareCaps.batteries.length > 1 ? qsTr("Battery %1").arg(index + 1) : qsTr("Battery")
                 sub: String(modelData.status || qsTr("Status not reported")) + " · " + qsTr("reported as %1").arg(modelData.name)
-                // the helper's field is `capacity`, not `percent`.
+                // TRK-3745: the helper's field is `capacity`, not `percent`.
                 valueText: modelData.capacity !== null
                            && modelData.capacity !== undefined
                            ? (modelData.capacity + "%") : ""
@@ -611,7 +577,7 @@ SetPage {
                     live: false
                     tone: page.tone
                     suffix: "%"
-                    // was `b.end_threshold.value` — the helper emits
+                    // TRK-3745: was `b.end_threshold.value` — the helper emits
                     // `end_threshold` as an integer or null, so `.value` on it was
                     // `undefined` (and on null, a hard TypeError). The 0-means-
                     // no-limit reading moved into HardwareCaps with it.

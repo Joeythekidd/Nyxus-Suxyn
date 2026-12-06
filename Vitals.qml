@@ -87,32 +87,28 @@ Row {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeColor: sun.c
-                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeWidth: 1.5
                 fillColor: "transparent"
-                // DRAWN FOR 16 px, ON THE PIXEL GRID (owner 12-04, decision 42). A 1.5 px stroke is crisp when its
-                // centre line runs through pixel centres, so the sun's centre is (7.5, 7.5), the disc's radius
-                // is 3 (its four tangent points at 4.5 / 10.5) and the upright and level rays run on x = 7.5
-                // and y = 7.5. It was centred on (8, 8) with r 3.2: every one of those lines fell between pixels.
                 PathAngleArc {
-                    centerX: 7.5; centerY: 7.5
-                    radiusX: 3; radiusY: 3
+                    centerX: vitals.iconSize / 2; centerY: vitals.iconSize / 2
+                    radiusX: 3.2; radiusY: 3.2
                     startAngle: 0; sweepAngle: 360
                 }
             }
             ShapePath {
                 strokeColor: sun.c
-                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeWidth: 1.5
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
-                // eight rays, r 5.5 → 7 from the centre (7.5, 7.5); the diagonal ones end on pixel centres too
-                startX: 7.5;   startY: 2;    PathLine { x: 7.5;   y: 0.5 }
-                PathMove { x: 7.5;   y: 13 }   PathLine { x: 7.5;   y: 14.5 }
-                PathMove { x: 2;     y: 7.5 }  PathLine { x: 0.5;   y: 7.5 }
-                PathMove { x: 13;    y: 7.5 }  PathLine { x: 14.5;  y: 7.5 }
-                PathMove { x: 3.5;   y: 3.5 }  PathLine { x: 2.5;   y: 2.5 }
-                PathMove { x: 11.5;  y: 11.5 } PathLine { x: 12.5;  y: 12.5 }
-                PathMove { x: 11.5;  y: 3.5 }  PathLine { x: 12.5;  y: 2.5 }
-                PathMove { x: 3.5;   y: 11.5 } PathLine { x: 2.5;   y: 12.5 }
+                // eight rays, r 5.4 → 7.2 from the centre (8, 8)
+                startX: 8;     startY: 2.6;  PathLine { x: 8;     y: 0.8 }
+                PathMove { x: 8;     y: 13.4 } PathLine { x: 8;     y: 15.2 }
+                PathMove { x: 2.6;   y: 8 }    PathLine { x: 0.8;   y: 8 }
+                PathMove { x: 13.4;  y: 8 }    PathLine { x: 15.2;  y: 8 }
+                PathMove { x: 4.18;  y: 4.18 } PathLine { x: 2.91;  y: 2.91 }
+                PathMove { x: 11.82; y: 11.82 } PathLine { x: 13.09; y: 13.09 }
+                PathMove { x: 11.82; y: 4.18 } PathLine { x: 13.09; y: 2.91 }
+                PathMove { x: 4.18;  y: 11.82 } PathLine { x: 2.91;  y: 13.09 }
             }
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor
@@ -142,14 +138,12 @@ Row {
             // three arcs over a dot, centred on the bottom of the box
             ShapePath {
                 strokeColor: wifi.c
-                strokeWidth: 1.6   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeWidth: 1.6
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
-                // drawn for 16 px on the pixel grid: the fan's centre is (7.5, 13.5), so the crown of each arc
-                // (6.5 and 9.5) runs through pixel centres, and the dot below sits centred on the same column
                 PathAngleArc {
-                    centerX: 7.5
-                    centerY: 13.5
+                    centerX: vitals.iconSize / 2
+                    centerY: vitals.iconSize - 2
                     radiusX: 7
                     radiusY: 7
                     startAngle: -145
@@ -158,26 +152,26 @@ Row {
             }
             ShapePath {
                 strokeColor: wifi.c
-                strokeWidth: 1.6   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeWidth: 1.6
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
-                    centerX: 7.5
-                    centerY: 13.5
-                    radiusX: 4
-                    radiusY: 4
+                    centerX: vitals.iconSize / 2
+                    centerY: vitals.iconSize - 2
+                    radiusX: 4.2
+                    radiusY: 4.2
                     startAngle: -140
                     sweepAngle: 100
                 }
             }
         }
         Rectangle {
-            width: 3
-            height: 3
-            radius: 1.5
+            width: 2.6
+            height: 2.6
+            radius: 1.3
             color: wifi.c
-            x: 6
-            y: 12
+            x: (parent.width - width) / 2
+            y: parent.height - 3.2
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor
             onHoveredChanged: if (hovered) vitals.hint(qsTr("Wi-Fi"), wifi) }
@@ -186,12 +180,12 @@ Row {
         // Off is a slash, not a different picture: the same shape, struck out.
         Rectangle {
             visible: !Sys.wifiOn
-            width: Theme.px(parent.width * 1.15)
-            height: Theme.px(1.4)
+            width: parent.width * 1.15
+            height: 1.4
             radius: 0.7
             color: Theme.textDim
             x: -1
-            y: Theme.px(parent.height / 2)
+            y: parent.height / 2
             transformOrigin: Item.Center
             rotation: -38
         }
@@ -217,21 +211,20 @@ Row {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeColor: bt.c
-                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeWidth: 1.5
                 capStyle: ShapePath.RoundCap
                 joinStyle: ShapePath.RoundJoin
                 fillColor: "transparent"
-                // drawn for 16 px on the pixel grid: the spine runs on x = 7.5 and every corner is a pixel centre
-                startX: 7.5; startY: 1.5
-                PathLine { x: 11.5; y: 4.5 }
-                PathLine { x: 7.5; y: 7.5 }
-                PathLine { x: 11.5; y: 10.5 }
-                PathLine { x: 7.5; y: 13.5 }
-                PathMove { x: 7.5; y: 1.5 }
-                PathLine { x: 7.5; y: 13.5 }
-                PathMove { x: 3.5; y: 4.5 }
-                PathLine { x: 7.5; y: 7.5 }
-                PathLine { x: 3.5; y: 10.5 }
+                startX: 8; startY: 1.8
+                PathLine { x: 12.4; y: 5.4 }
+                PathLine { x: 8; y: 8 }
+                PathLine { x: 12.4; y: 10.6 }
+                PathLine { x: 8; y: 14.2 }
+                PathMove { x: 8; y: 1.8 }
+                PathLine { x: 8; y: 14.2 }
+                PathMove { x: 3.8; y: 5.4 }
+                PathLine { x: 8; y: 8 }
+                PathLine { x: 3.8; y: 10.6 }
             }
         }
         HoverHandler { cursorShape: Qt.PointingHandCursor
@@ -239,12 +232,12 @@ Row {
         TapHandler { onTapped: Bus.openFlyoutAt("bluetooth") }
         Rectangle {
             visible: !Sys.btOn
-            width: Theme.px(parent.width * 1.15)
-            height: Theme.px(1.4)
+            width: parent.width * 1.15
+            height: 1.4
             radius: 0.7
             color: Theme.textDim
             x: -1
-            y: Theme.px(parent.height / 2)
+            y: parent.height / 2
             transformOrigin: Item.Center
             rotation: -38
         }
@@ -302,42 +295,39 @@ Row {
             ShapePath {
                 fillColor: vol.c
                 strokeColor: "transparent"
-                // drawn for 16 px on the pixel grid: the filled body's upright and level edges are pixel
-                // boundaries (x 1 / 4 / 8, y 6 / 10), and the two waves are centred on (8, 8) with radii 3.5
-                // and 6.5, so the outermost point of each wave is a pixel centre (11.5 and 14.5)
-                startX: 1; startY: 6
-                PathLine { x: 4;  y: 6 }
-                PathLine { x: 8;  y: 2.5 }
-                PathLine { x: 8;  y: 13.5 }
-                PathLine { x: 4;  y: 10 }
-                PathLine { x: 1;  y: 10 }
-                PathLine { x: 1;  y: 6 }
+                startX: 2; startY: 6
+                PathLine { x: 5;  y: 6 }
+                PathLine { x: 9;  y: 2.5 }
+                PathLine { x: 9;  y: 13.5 }
+                PathLine { x: 5;  y: 10 }
+                PathLine { x: 2;  y: 10 }
+                PathLine { x: 2;  y: 6 }
             }
             // one wave per half of the level, so the icon is a readout
             ShapePath {
                 strokeColor: vol.c
-                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeWidth: 1.5
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
-                    centerX: 8
+                    centerX: 9
                     centerY: 8
-                    radiusX: 3.5
-                    radiusY: 3.5
+                    radiusX: 3.4
+                    radiusY: 3.4
                     startAngle: -52
                     sweepAngle: 104
                 }
             }
             ShapePath {
                 strokeColor: Sys.volume > 0.5 ? vol.c : "transparent"
-                strokeWidth: 1.5   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeWidth: 1.5
                 capStyle: ShapePath.RoundCap
                 fillColor: "transparent"
                 PathAngleArc {
-                    centerX: 8
+                    centerX: 9
                     centerY: 8
-                    radiusX: 6.5
-                    radiusY: 6.5
+                    radiusX: 6
+                    radiusY: 6
                     startAngle: -48
                     sweepAngle: 96
                 }
@@ -359,12 +349,12 @@ Row {
 
         Rectangle {
             visible: Sys.muted
-            width: Theme.px(parent.width * 1.15)
-            height: Theme.px(1.4)
+            width: parent.width * 1.15
+            height: 1.4
             radius: 0.7
             color: Theme.danger
             x: -1
-            y: Theme.px(parent.height / 2)
+            y: parent.height / 2
             transformOrigin: Item.Center
             rotation: -38
         }
@@ -372,7 +362,7 @@ Row {
 
     // ── battery · a real gauge, not a picture of one ─────────────────
     //
-    // ══ WHY PRESENCE IS NOT `visible` ════════════════════ 09-15 ══
+    // ══ WHY PRESENCE IS NOT `visible` ════════════════════ TRK-4152 · 09-15 ══
     // Owner, with a photograph of the bar: "the two at the end do not have a
     // reflection so we need to fix that please".
     //
@@ -408,7 +398,7 @@ Row {
         opacity: present ? 1 : 0
         width: present ? 25 : 0
         height: vitals.iconSize
-        readonly property bool low: Sys.batteryPercent <= BatteryWatch.lowPercent && !Sys.batteryCharging
+        readonly property bool low: Sys.batteryPercent <= 15 && !Sys.batteryCharging
         readonly property color c: low ? Theme.danger
                                  : (Sys.batteryCharging ? Theme.ok : vitals.tone)
 
@@ -417,16 +407,16 @@ Row {
             width: 21
             height: 11
             radius: 3.5
-            y: Theme.px((batt.height - height) / 2)
+            y: (batt.height - height) / 2
             color: "transparent"
-            border.width: Theme.strokeW(1.2)
+            border.width: 1.2
             border.color: Theme.soften(batt.c, 0.55)
 
             Rectangle {
                 x: 2
                 y: 2
                 height: parent.height - 4
-                width: Theme.px(Math.max(1.5, (parent.width - 4) * Math.min(1, Sys.batteryPercent / 100)))
+                width: Math.max(1.5, (parent.width - 4) * Math.min(1, Sys.batteryPercent / 100))
                 radius: 1.8
                 color: batt.c
                 Behavior on width {
@@ -440,9 +430,9 @@ Row {
         }
         Rectangle {
             x: shell_.width + 1
-            y: Theme.px((batt.height - height) / 2)
+            y: (batt.height - height) / 2
             width: 2
-            height: Theme.px(4.5)
+            height: 4.5
             radius: 1
             color: Theme.soften(batt.c, 0.55)
         }
@@ -460,7 +450,7 @@ Row {
             ShapePath {
                 fillColor: Theme.void_
                 strokeColor: Theme.ok
-                strokeWidth: 0.8   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeWidth: 0.8
                 startX: 11.5; startY: 2.5
                 PathLine { x: 8.0;  y: 8.4 }
                 PathLine { x: 10.4; y: 8.4 }
@@ -476,11 +466,11 @@ Row {
     // is noise; a percentage under 30 is information.
     //
     // Width and opacity, not `visible`, for the same reason as the two icons
-    // above — this one appears and disappears with the charge, so
+    // above (TRK-4152) — this one appears and disappears with the charge, so
     // if it gated on `visible` the mirror would shift by the width of "29%"
     // at exactly the moment the owner is most likely to be looking at it.
     //
-    // shell.log still caught two loops on `width` because a Text's
+    // TRK-4214: shell.log still caught two loops on `width` because a Text's
     // implicitWidth is part of the same layout pass that consumes width. The
     // Row contract stays width+opacity; the measurement moves to TextMetrics,
     // which has no dependency on this Text item's own width.
@@ -497,7 +487,7 @@ Row {
         font.family: Theme.fUi
         font.pixelSize: Theme.tMicro
         font.weight: Font.Medium
-        color: Sys.batteryPercent <= BatteryWatch.lowPercent ? Theme.danger : vitals.tone
+        color: Sys.batteryPercent <= 15 ? Theme.danger : vitals.tone
 
         TextMetrics {
             id: pctMetrics

@@ -266,7 +266,6 @@ Item {
                                 anchors.baseline: summaryText.baseline
                                 text: (note.n && note.n.appName)
                                     ? note.n.appName.toUpperCase() : "SYSTEM"
-                                textFormat: Text.PlainText
                                 color: Theme.textDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
@@ -280,7 +279,6 @@ Item {
                                 anchors.rightMargin: Theme.s4
                                 text: (note.n && note.n.summary)
                                     ? note.n.summary : ""
-                                textFormat: Text.PlainText
                                 color: Theme.text
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
@@ -297,7 +295,6 @@ Item {
                             visible: !notes.hideBodies
                                      && !!note.n && !!note.n.body
                             text: (note.n && note.n.body) ? note.n.body : ""
-                            textFormat: Text.PlainText
                             color: Theme.textMuted
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption

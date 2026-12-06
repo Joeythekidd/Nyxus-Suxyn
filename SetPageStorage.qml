@@ -4,7 +4,7 @@ pragma ComponentBehavior: Bound
 // Backend: df + lsblk, streamed INTO this window. No terminal. Mount/eject
 // for removable media is the USB page (udisks), not a second copy here.
 //
-// "Free up space" (cleanups with sizes shown first) and an
+// TRK-4300: "Free up space" (cleanups with sizes shown first) and an
 // on-demand "What is using space" breakdown. See the block above measure.
 //
 // DIRECTION A (Settings batch 1, 2026-11-28). One column, one row pattern:
@@ -29,7 +29,7 @@ import QtQuick
 SetPage {
     id: page
     property var entry: null
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -93,7 +93,7 @@ SetPage {
         // the page is already open when the toast is tapped
         function onStorageAutoChanged() { if (Bus.storageAuto) { Bus.storageAuto = false; measure.running = true; page.analyse(); } }
     }
-    // ══ FREE UP SPACE + WHAT IS USING SPACE ═══════════════════
+    // ══ TRK-4300 · FREE UP SPACE + WHAT IS USING SPACE ═══════════════════
     // Every cleanup shows what it would reclaim BEFORE its button, is a
     // magma (danger) button with a confirm, and re-measures afterwards — the
     // number after the click is read from disk again, never subtracted.
@@ -929,7 +929,7 @@ SetPage {
         SetRow {
             icon: "clock"
             title: qsTr("Empty every week")
-            sub: page.trashWeekly ? qsTr("On · once a week, anything that has been in the Trash for more than 7 days is removed")
+            sub: page.trashWeekly ? qsTr("On · the Trash empties itself once a week")
                                   : qsTr("Off · the Trash keeps everything until you empty it")
 
             SetSwitch {

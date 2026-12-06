@@ -28,12 +28,12 @@ SetPage {
     readonly property bool paintOn: SettingsStore.boolValue("swirl_enabled", true)
     readonly property string motion: SettingsStore.stringValue("swirl_motion", "ambient")
     readonly property bool musicOn: SettingsStore.boolValue("swirl_music", true)
-    // default MUST match Prefs.qml's adapter (true), the standing
+    // TRK-3711 · default MUST match Prefs.qml's adapter (true), the standing
     // rule on this page: the page and the shell are two readers of one file,
     // and a disagreeing default reads OFF here while the bar turns over.
     readonly property bool spectrumOn: SettingsStore.boolValue("bar_spectrum", true)
     readonly property bool mediaPop: SettingsStore.boolValue("media_bar_pop", true)
-    // SYNCED LYRICS. Default MUST match Prefs.qml's adapter
+    // TRK-3812 · SYNCED LYRICS. Default MUST match Prefs.qml's adapter
     // (false), the standing rule at the top of this file — and here it is
     // more than a display bug: a page that read ON while the shell read OFF
     // would be telling the owner he had consented to something he had not.
@@ -59,7 +59,7 @@ SetPage {
     // the caption Prefs.nearPlate, the switch the store, and could disagree)
     readonly property bool planetOn: SettingsStore.boolValue("magma_planet", true)
     readonly property bool helpOn: SettingsStore.boolValue("settings_help", false)
-    // PAINT STRENGTH. `swirl_intensity` is read by nine surfaces
+    // TRK-3492 · PAINT STRENGTH. `swirl_intensity` is read by nine surfaces
     // (Bar, BarSeam, Spill, Frame, SidePanel x2, Launcher, PowerMenu,
     // SwirlChip) and the GTK Settings twin has shipped a slider for it since
     // nyxus_settings.py:4412 — but this page, the one the shell actually
@@ -69,8 +69,6 @@ SetPage {
     readonly property real paintStrength: SettingsStore.numberValue("swirl_intensity", 1.0)
     // Swirl speed of the living-fog bar. Default MUST match Prefs.qml's adapter (1.0).
     readonly property real fogSpeed: SettingsStore.numberValue("bar_fog_speed", 1.0)
-    // Q-002b · pause when away. Default MUST match Prefs.qml's adapter (true).
-    readonly property bool awayPause: SettingsStore.boolValue("bar_fog_away_pause", true)
     // TRK-3361/3312 · the control paint. Defaults here MUST match Prefs.qml's
     // adapter defaults, or the page reads OFF on a fresh HOME while the shell
     // paints — the page and the shell are two readers of one file.
@@ -96,7 +94,7 @@ SetPage {
         return u.indexOf("file://") === 0 ? u.slice(7) : u;
     }
 
-    // Ghostty is not QML and cannot bind to Prefs.lookSet. The
+    // TRK-4219: Ghostty is not QML and cannot bind to Prefs.lookSet. The
     // static config includes a generated override, so every Settings writer
     // that changes look_set also asks the terminal generator to refresh it.
     function writeGhosttyLook(look) {
@@ -138,7 +136,7 @@ SetPage {
         onExited: function (code) { page.track(code, qsTr("Could not switch the sound theme.")); }
     }
 
-    // the lyrics helper probe. One shot, when the page opens, and
+    // TRK-3812 · the lyrics helper probe. One shot, when the page opens, and
     // never again — `--probe` makes NO network request by design (see
     // `lyricsHelper` above). An exit code that is not 0, or a body that does
     // not parse, both mean "not installed", because an answer we cannot read
@@ -188,45 +186,71 @@ SetPage {
     SetCard {
         heading: qsTr("Look")
         tone: page.tone
-        brief: qsTr("The look, the mark, and the corners of the shell's panels.")
-        note: qsTr("One look for the whole system: glacier living paint, plum, and Starlight, with copper for what is active or selected.")
-              + " " + qsTr("NYXUS is the default. The mark moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.")
+        brief: qsTr("Two complete themes, the mark, and the corners of the shell's panels.")
+        note: qsTr("Two complete themes. ICE is glacier living paint, plum, and Starlight. MAGMA is magma-to-black dye, the same Starlight sky, and the lava world as its own layer · not a photo of the two flattened together.")
+              + " " + qsTr("NYXUS is the default. This switch moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.")
               + " " + qsTr("Cut corners instead of round ones, the way the login card is. It applies to the desktop\u2019s own panels, the surfaces things sit on. App windows keep their rounded corners because the compositor cannot draw cut ones. Switches, sliders and rows stay round on purpose: a cut corner means a surface, a round one means a control. Rounded is the standard look and nothing changes until you pick Cut.")
 
-        // ONE LOOK (decision #19, AUD-028). Glacier + copper is the only look offered. The magma
-        // look stays in the code, parked: nothing here lets you pick it. The row is a plain readout
-        // (no choice, nothing to write). Only a machine that is ALREADY wearing magma (an old
-        // settings file) gets one button, to come home; it is the same write the ICE stone made.
         SetRow {
-            icon: "flake"
+            // each look its own glyph: molten (fire) for MAGMA, a snowflake for ICE
+            icon: page.lookSet === "magma" ? "fire" : "flake"
             title: qsTr("Theme")
-            sub: page.lookSet === "magma" ? qsTr("An older look is on · one tap returns to Glacier")
-                                           : qsTr("Glacier and copper · the one look")
-            SetButton {
-                visible: page.lookSet === "magma"
-                text: qsTr("Return to Glacier")
+            sub: page.lookSet === "magma" ? qsTr("Hot magma colours and the Starlight sky") : qsTr("Cool glacier and plum")
+
+            // Writes key: "look_set" (plus the four keys each look carries)
+            // and refreshes Ghostty — exactly what the two stones did.
+            SetChoice {
+                id: lookChoice
                 tone: page.tone
-                primary: true
-                onClicked: {
-                    SettingsStore.setValues({
-                        look_set: "ice",
-                        swirl_preview: "glacier",
-                        swirl_mode: "paint",
-                        sky_mode: "headliner",
-                        layered_wall_base: ""
+                value: page.lookSet === "magma" ? "look-magma" : "look-ice"
+                options: [
+                    { value: "look-ice",   label: qsTr("ICE") },
+                    { value: "look-magma", label: qsTr("MAGMA") }
+                ]
+                onChosen: function (v) {
+                    lookChoice.value = Qt.binding(function () {
+                        return page.lookSet === "magma" ? "look-magma" : "look-ice";
                     });
-                    page.writeGhosttyLook("ice");
+                    if (v === "look-ice") {
+                        SettingsStore.setValues({
+                            look_set: "ice",
+                            swirl_preview: "glacier",
+                            swirl_mode: "paint",
+                            sky_mode: "headliner",
+                            layered_wall_base: ""
+                        });
+                        page.writeGhosttyLook("ice");
+                    } else if (v === "look-magma") {
+                        const home = Quickshell.env("HOME") || "";
+                        // TRK-4164 — this named `suxyn-magma-open`, and the repo
+                        // carries only `suxyn-magma-open-fg.png`: the `-bg` half
+                        // was never committed. It worked here because THIS machine
+                        // had both halves staged from before, so the miss could
+                        // only ever have shown up on somebody else's first boot,
+                        // as a layered wall with no ground. The two stems are
+                        // byte-identical anyway (md5 matched on both halves), so
+                        // `-open` was a second name for `-world` and not a second
+                        // picture. Naming the complete, committed, picker-listed
+                        // stem fixes the missing half, drops a 1.1 MB duplicate,
+                        // and makes the wall this button applies one the Background
+                        // page can actually show as selected — `-open` was in no
+                        // keepSlugs list, so wearing it left the grid with nothing
+                        // marked.
+                        SettingsStore.setValues({
+                            look_set: "magma",
+                            swirl_preview: "glacier",
+                            swirl_mode: "paint",
+                            sky_mode: "headliner",
+                            layered_wall_base: home + "/.local/share/nyxus/walls/suxyn-magma-world"
+                        });
+                        page.writeGhosttyLook("magma");
+                        // 2026-11-20: the pair is not always under
+                        // ~/.local/share (MSI keeps it in ~/.config/hypr/walls,
+                        // the image ships /usr/share/backgrounds/nyxus). Point
+                        // the base at whichever directory really has both halves.
+                        page.resolveMagmaWall();
+                    }
                 }
-            }
-            Text {
-                visible: page.lookSet !== "magma"
-                renderType: Theme.textCrisp
-                text: qsTr("GLACIER")
-                color: Theme.accent
-                font.family: Theme.fUi
-                font.pixelSize: Theme.instTCap
-                font.weight: Font.DemiBold
-                font.letterSpacing: 1.4
             }
         }
 
@@ -405,24 +429,6 @@ SetPage {
             }
         }
 
-        // Q-002b (owner, decision #28). The fog holds still on the frame it is showing after 5 minutes with no
-        // keyboard or mouse input and no music playing (AwayWatch: the same rule the window glow uses; a video
-        // that keeps the screen awake counts as being there), and carries on from that frame the moment you
-        // are back. While it is held it costs nothing. Writes key: "bar_fog_away_pause" (default true).
-        SetRow {
-            icon: "sleep"
-            title: qsTr("Pause the bar animation when you're away")
-            available: page.paintOn
-            sub: page.awayPause
-                 ? qsTr("Holds still after 5 minutes with no input or music, and carries on when you're back")
-                 : qsTr("Off · the swirls keep moving while you're away")
-            SetSwitch {
-                tone: page.tone
-                checked: page.awayPause
-                onToggled: function (v) { SettingsStore.setValue("bar_fog_away_pause", !page.awayPause); }
-            }
-        }
-
         SetRow {
             icon: "layers"
             title: qsTr("Filaments")
@@ -463,7 +469,7 @@ SetPage {
             }
         }
 
-        // ── the swirl colour, which does nothing under MAGMA ───
+        // ── TRK-4161 · the swirl colour, which does nothing under MAGMA ───
         // Owner: "anything clicked on actually works and goes to what it
         // should go to". Theme.paintRamp opens with `if (lookMagma) return
         // theme.lookLayer;` and never reads Prefs.swirlPreview, so under MAGMA
@@ -555,7 +561,7 @@ SetPage {
                 }
             }
 
-            // THE NEAR PLATE SWITCH. Only shown under MAGMA,
+            // TRK-4165 — THE NEAR PLATE SWITCH. Only shown under MAGMA,
             // because that is the only look that mounts a near plate over
             // Starlight; on ICE the key reads true and does nothing, and a
             // switch that does nothing is what this page is audited to not
@@ -660,7 +666,7 @@ SetPage {
             }
         }
 
-        // THE MUSIC VISUALISER. Owner 2026-09-01, having seen it:
+        // TRK-3711 · THE MUSIC VISUALISER. Owner 2026-09-01, having seen it:
         // "yes it will need its own setting."
         //
         // Directly under FOLLOW MUSIC and dependent on it: the row is
@@ -721,7 +727,7 @@ SetPage {
         tone: page.tone
         note: qsTr("When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same place a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app. Synced lyrics send only the artist, title and length of the playing track to lrclib.net, and each track is asked about once.")
 
-        // SYNCED LYRICS — the one control in this build that lets
+        // TRK-3812 · SYNCED LYRICS — the one control in this build that lets
         // anything leave the machine, so the sub IS the consent and it
         // names the site. That is why this sub is the one on the page that
         // is allowed to run past one line: the full consent text stays.
@@ -761,7 +767,7 @@ SetPage {
         }
     }
 
-    // the only control over how much of ITSELF this window says.
+    // TRK-4170 — the only control over how much of ITSELF this window says.
     //
     // Owner: "i dont remember all the texts under everything i thought i got
     // rid of that and made it look more professnla". He was right that it was
@@ -792,7 +798,7 @@ SetPage {
         }
     }
 
-    // the sky and the Start style used to have FULL
+    // TRK-3424/TRK-3425: the sky and the Start style used to have FULL
     // pickers here AND on their own pages — the same key sold twice, and
     // this page's reset row reset settings that belong to Background and
     // Taskbar. One owner each now (Background owns `sky_mode`, it has the
@@ -824,7 +830,7 @@ SetPage {
         }
     }
 
-    // every key this page writes, and ONLY this page's keys:
+    // TRK-1261 — every key this page writes, and ONLY this page's keys:
     // `sky_mode` and `launcher_style` left with their pickers (TRK-3424/25).
     // ⚠ `mark_theme` IS IN THIS LIST NOW, AND THE `onCleared` HANDLER IS WHY.
     // TRK-3746. It was excluded until 2026-09-06 for a real reason, recorded
@@ -852,7 +858,7 @@ SetPage {
         keys: ["panel_chamfer", "mark_theme", "look_set",
                "swirl_enabled", "swirl_motion", "swirl_music", "swirl_mode",
                "swirl_intensity", "bar_spectrum", "bar_viz_strength", "bar_viz_size", "lyrics_online",
-               "swirl_controls", "swirl_control_speed", "bar_fog_away_pause",
+               "swirl_controls", "swirl_control_speed",
                "media_bar_pop", "settings_help"]
         onCleared: {
             soundTheme.command = ["env", page.execPath, "nyxus-sound",

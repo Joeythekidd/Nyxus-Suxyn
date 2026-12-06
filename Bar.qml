@@ -84,9 +84,8 @@ PanelWindow {
         return usable ? raw : "image://icon/application-x-executable";
     }
 
-    // The ten-foot screen is the arcade glass: no taskbar there. Every other screen has one
-    // (Q-010: an HDMI monitor is an ordinary desktop unless Ten-Foot Mode is on; Prefs.tvScreen).
-    readonly property bool onTv: Prefs.tvScreen(bar.screen)
+    // HDMI TV is the arcade glass. Nyxus chrome stays on the laptop.
+    readonly property bool onTv: bar.screen && String(bar.screen.name || "").indexOf("HDMI") === 0
     visible: !bar.onTv && !Prefs.arcadeMode
 
     // ── icon size, bar-local ────────────────────────────────────────────────
@@ -138,7 +137,7 @@ PanelWindow {
     readonly property int dockDrop: 13
     // Same air between every icon and its fall. s4 (8px) is the gap the
     // ICE bar shipped with — s5 butted the fall into the stone.
-    // s4 (8) -> 6. The bar bottom is the screen bottom, so every
+    // TRK-4125 — s4 (8) -> 6. The bar bottom is the screen bottom, so every
     // pixel between an object's base and the edge is fall the reflection can
     // actually use. Two of them back is two more of the mirror.
     readonly property int reflectGap: 6
@@ -248,7 +247,7 @@ PanelWindow {
     readonly property int zPaint: 1
     readonly property int zChrome: 2
 
-    // ══ THE FLIP ═════════════════════════════════════════════
+    // ══ THE FLIP · TRK-3698 ═════════════════════════════════════════════
     // Owner 2026-09-01: "the bar flip to the other said showing the graphgs
     // when music is playing then when it stops it flip back to the normal
     // side."
@@ -276,14 +275,14 @@ PanelWindow {
     // without measured level. `spectrum.length` is the second half: the
     // engine sends an EMPTY array when there is nothing to draw, so the bar
     // cannot turn over to show a flat line.
-    // and `Prefs.barSpectrum` is FIRST in the AND on purpose:
+    // TRK-3711 — and `Prefs.barSpectrum` is FIRST in the AND on purpose:
     // with the visualiser switched off, this whole expression short-circuits
     // before it reads `Beat` at all, so nothing here can hold a binding on
     // the engine's output for a surface that is never going to turn over.
     readonly property bool _musicRaw: Prefs.barSpectrum
                                       && Beat.hot && Beat.spectrum.length > 0
 
-    // ══ THE HYSTERESIS ═══════════════════════════════════════
+    // ══ THE HYSTERESIS · TRK-3714 ═══════════════════════════════════════
     // Owner 2026-09-01, having lived with round 1: "the bar was doing some
     // weird stuff trying to flip on its own or something too".
     //
@@ -371,7 +370,7 @@ PanelWindow {
         }
     }
 
-    // Owner 00:39: move on. Opaque Line + black wash was a
+    // TRK-3085 · Owner 00:39: move on. Opaque Line + black wash was a
     // SOLID bar — no stars through it. Additive again so the Headliner
     // shows through the Shelf. Paint ground off. wash 0.
     readonly property color barBlack: Qt.rgba(0, 0, 0, 1)
@@ -399,7 +398,7 @@ PanelWindow {
         height: 6
         z: 999
         visible: !bar.seamOwnsBody
-        color: Theme.lookMagma ? Theme.barFloorMagma : Theme.barFloorIce
+        color: Theme.lookMagma ? "#0a0404" : "#0d060d"
     }
 
     // ── THE TOP DISSOLVES ───────────────────────────────────────────────
@@ -461,7 +460,7 @@ PanelWindow {
         }
     }
 
-    // ── the paint's ground ─────────────────────────────────
+    // ── the paint's ground (WIP-265) ─────────────────────────────────
     // Sits between the Shelf and the Line, so the living paint has a dark
     // to be bright against again now that `LiveWall` puts a lit galaxy
     // behind the clear glass. Full reasoning at Theme § THE PAINT GROUND.
@@ -470,7 +469,7 @@ PanelWindow {
     Rectangle {
         visible: false
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.px(Theme.paintH / 2)
+        height: Theme.paintH / 2
         gradient: Gradient {
             GradientStop { position: 0.00; color: Theme.paintGroundTop }
             GradientStop { position: 0.55; color: Theme.paintGroundMid }
@@ -489,7 +488,7 @@ PanelWindow {
         // TRK-960 11:44 — dye was running UNDER the fills. Implicit z 0
         // put GlassEdge, the type scrim, the Hazes, the resting hairlines
         // and the open-menu Pools (0.85) on top of the Line. Chrome stays
-        // z 2 so icons still take the click. Not a veil.
+        // z 2 so icons still take the click. Not a veil (WIP-783).
         // 13:35 z=3 + opaque:true covered the chrome — reverted 13:36.
         // 14:57: owner still sees no filaments. Additive (opaque false) is
         // invisible on this compositor; the navy plate at z=3 ate the icons.
@@ -498,7 +497,7 @@ PanelWindow {
         z: bar.zPaint
         opaque: bar.paintOpaque
         clip: false
-        // ⚠ THE PAINT IS NOT SUPPRESSED HERE, AND THE REASON IS
+        // ⚠ TRK-3814 — THE PAINT IS NOT SUPPRESSED HERE, AND THE REASON IS
         // THE FINDING. A `visible: bar.flipAngle < 90` was added to this
         // Swirl to stand the living paint down behind the analyser, and it
         // was wrong twice over. It duplicated the `visible: false` fifteen
@@ -509,7 +508,7 @@ PanelWindow {
         // a warning class this project's gate does not count).
         //
         // And it was aimed at the wrong object anyway. THIS Swirl has been
-        // `visible: false` since the comment below says it — the
+        // `visible: false` since TRK-3085: the comment below says it — the
         // paint the owner actually sees is drawn on **BarSeam**, its own
         // layer-shell surface under this glass, because additive blending
         // in THIS window is discarded by the compositor. Gating an item
@@ -535,13 +534,13 @@ PanelWindow {
         // both grids, the splat scale and the corner-bleed band are
         // bit-identical to what shipped. A filament crossing the old edge
         // is one filament because it is one texture read from one solver.
-        anchors.bottomMargin: Theme.px(-(Theme.paintH / 2 - bar.dissolveH))
+        anchors.bottomMargin: -(Theme.paintH / 2 - bar.dissolveH)
         height: Theme.paintH
         // The display pass ramps the top `dissolveH` px of THIS ITEM out to
         // nothing. Its top now sits exactly at the window's top, so the
         // band and the reach are the same band.
         dissolveH: bar.dissolveH
-        // Owner 00:44: paint draws on BarSeam (under this glass).
+        // TRK-3085 · Owner 00:44: paint draws on BarSeam (under this glass).
         // Additive in THIS window is discarded; a second solver here is
         // cost for nothing. Wake/Tell still call feedAt/dropAt + Bus.paint;
         // the seam answers Bus.paint.
@@ -549,14 +548,14 @@ PanelWindow {
         intensity: Prefs.swirlIntensity
         cornerRadius: Theme.r0
         interactive: false          // the whole chrome zone feeds it — see Wake
-        // THE HORIZON NEVER SLEEPS. With `interactive: false` the
+        // THE HORIZON NEVER SLEEPS (WIP-265). With `interactive: false` the
         // Swirl's `_stimulus` can never go true, so `running` was held up
         // only by the 12 s linger — the seam painted for twelve seconds
         // after login and then stopped for good. This is the one surface in
         // the build that sets this, and Bar.qml's own note above says why:
         // it is the one lit thing on a resting desktop.
         alwaysAlive: true
-        // Owner F1 23:16: bar swirls aren't there. Look-seat
+        // TRK-3086 · Owner F1 23:16: bar swirls aren't there. Look-seat
         // sysfs is "Not charging". Default batterySaver then ignores
         // alwaysAlive, and interactive is false, so `_stimulus` never
         // fires and the seam dies after the 12 s linger (WIP-265 class).
@@ -708,7 +707,7 @@ PanelWindow {
         // permanently false and only the ambient stirrers hold the field up
         // between Wake strokes. At the ported default of 0.42, with smaller
         // splats laying down less dye each, they could not.
-        // 0.90 -> 1.20: the bar is `interactive: false`, so its
+        // 0.90 -> 1.20 (WIP-265): the bar is `interactive: false`, so its
         // `_stimulus` is permanently false and the ambient stirrers are the
         // ONLY thing holding the field up once the intro has decayed.
         // 1.20 -> 0.55 (fill): the stirrers were smearing dye over the
@@ -810,7 +809,7 @@ PanelWindow {
     // turned away there is no type to shade, so they turn away with it —
     // otherwise the back face would carry five soft dark patches marking
     // where widgets are not.
-    // stays flat, because the CHROME stays flat. Its own comment
+    // TRK-3813 — stays flat, because the CHROME stays flat. Its own comment
     // above is still the argument: it turns with the type it exists to make
     // legible. The type no longer turns, so neither does this. And over a
     // lit LED field it is doing MORE work than it was over the swirl, not
@@ -1031,7 +1030,7 @@ PanelWindow {
     // Light under Start and under the Gauge. It belongs to the front face
     // for an obvious reason: a pool still lit under a Sigil that has
     // turned away is a glow with nothing above it.
-    // stays flat for the reason its own comment gives: a pool is
+    // TRK-3813 — stays flat for the reason its own comment gives: a pool is
     // "a glow with nothing above it" when the Sigil has turned away. The
     // Sigil no longer turns away, so the pool belongs under it again.
     FlipPlate {
@@ -1237,7 +1236,7 @@ PanelWindow {
                 bar.tell(desks.x + desks.width / 2);
         }
     }
-    // ══ FRONT FACE · plate 3 of 3 — THE CHROME ═══════════
+    // ══ FRONT FACE · plate 3 of 3 — THE CHROME (TRK-3698) ═══════════
     // Sigil, Row, Desks, Tray, Gauge, Meridian. `z: bar.zChrome` and
     // declared after `zone`, exactly where the chrome already sat, so the
     // stacking this bar has been tuned to is byte-for-byte unchanged when
@@ -1245,7 +1244,7 @@ PanelWindow {
     // of the file (QML ids are component-scoped, not parent-scoped), and
     // every anchor still measures the same rectangle, because the plate
     // fills the window the chrome was anchored to.
-    // ══ THE CHROME DOES NOT TURN AWAY ANY MORE ══════════════
+    // ══ TRK-3813 · THE CHROME DOES NOT TURN AWAY ANY MORE ══════════════
     // ⚠ THIS IS A REGRESSION FIX AND THE REGRESSION WAS THIS LANE'S.
     // Owner, 2026-09-06, while music was playing:
     //
@@ -1435,7 +1434,7 @@ PanelWindow {
             id: sigilRail
             z: bar.zChrome
             vertical: true
-            // s7 -> s9. The left half of the bar was looser than the right:
+            // TRK-3557 — s7 -> s9. The left half of the bar was looser than the right:
             // measured separation-to-ink 1.82 on the left against 2.4-2.7 on the
             // right, so the eye read the launch group as one undifferentiated run.
             // Widening the two sigil rails and tightening dockSlot (Theme.qml) puts
@@ -1500,7 +1499,7 @@ PanelWindow {
 
                     // Where a slot sits across the screen decides its colour — the
                     // same rule the paint under it obeys.
-                    // still that rule, still horizontal position; only
+                    // TRK-4215 — still that rule, still horizontal position; only
                     // the RUN it is normalised over changes, and only under MAGMA.
                     // The dock is the left fifth of the screen, so the screen-wide
                     // sweep handed these five pins 2.07 degrees of hue and told
@@ -1575,7 +1574,7 @@ PanelWindow {
                         id: icon
                         clip: false
                         anchors.horizontalCenter: parent.horizontalCenter
-                        // ── ONE CONTACT LINE FOR THE WHOLE BAR ──
+                        // ── TRK-4125 · ONE CONTACT LINE FOR THE WHOLE BAR ──
                         // Owner, 2026-09-14: "either the icons are too high
                         // up or the sigil is too low but they all need to
                         // sit the right height".
@@ -1617,9 +1616,7 @@ PanelWindow {
                             Scale {
                                 origin.x: icon.width / 2
                                 origin.y: icon.height
-                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 xScale: slot.mag
-                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 yScale: slot.mag
                             },
                             // The rise: 8 px, in whole pixels, so the last
@@ -1682,12 +1679,10 @@ PanelWindow {
                         transform: Scale {
                             origin.x: icon.width / 2
                             origin.y: 0
-                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             xScale: slot.mag
-                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             yScale: slot.mag
                         }
-                        // ── the fall is the STONE, not the file ──
+                        // ── TRK-4124 · the fall is the STONE, not the file ──
                         // This mirrored `Quickshell.iconPath(...)` — the raw
                         // theme PNG — because a ShaderEffect draws nothing
                         // inside a Reflection's hidden capture. It rendered,
@@ -1840,7 +1835,7 @@ PanelWindow {
                 owner = "";
             }
 
-            x: Theme.px(Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2)))
+            x: Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2))
             y: caption.baseY - caption.lift - height
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
@@ -2152,15 +2147,6 @@ PanelWindow {
             spacing: Theme.s4
             visible: width > 0
 
-            // Q-023 inp-layouts: the layout being typed with, shown only while 2+ layouts are set
-            BarKbLayout {
-                id: kbChip
-                onHoverChanged: function (on) {
-                    if (on) caption.hold(kbChip.caption, tray.x + kbChip.x + kbChip.width / 2, "kbchip");
-                    else if (caption.owner === "kbchip") caption.release();
-                }
-            }
-
             Item {
                 id: usbChip
                 visible: UsbWatch.devices.length > 0
@@ -2409,7 +2395,7 @@ PanelWindow {
 
                     // Priority, highest first. Exactly one of these is on screen.
                     readonly property int mode:
-                          (Sys.hasBattery && Sys.batteryPercent <= BatteryWatch.lowPercent && !Sys.batteryCharging) ? 1
+                          (Sys.hasBattery && Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? 1
                         : bar.netLost ? 4      // § THE QUIET BAR: Wi-Fi was up and is not now
                         : (noticeSummary.length > 0) ? 2
                         : 0
@@ -2801,7 +2787,7 @@ PanelWindow {
             }
 
             // ── the music dial ────────────────────────────────────────────
-            // the dial plate wears the widgets' CURRENT stack
+            // TRK-3370 — the dial plate wears the widgets' CURRENT stack
             // (SetSlab: floor + panelMid + swellGround + glacier[4] seam). The
             // surfaceTop/Mid/Deep + glassBorder gradient it carried was the
             // pre-slab material and no longer matched the widgets beside it.
@@ -2900,7 +2886,7 @@ PanelWindow {
                     }
 
                     // play / pause — glacier[0] ice, same as Widgets now-playing
-                    // sweep0 `#0aa2d6` is leftover teal, not a button.
+                    // (TRK-968). sweep0 `#0aa2d6` is leftover teal, not a button.
                     Text {
                         renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
@@ -2966,7 +2952,7 @@ PanelWindow {
                 // Only while the opt-in clock dial is showing. Beat.qml's
                 // cava is a different process (living paint).
                 running: Sys.playerHasTrack && midClock.showDial
-                command: ["setpriv", "--pdeathsig", "TERM", "cava", "-p", midClock.cavaConfPath]
+                command: ["cava", "-p", midClock.cavaConfPath]
                 stdout: SplitParser {
                     onRead: data => midClock._onCavaFrame(data)
                 }
@@ -3001,7 +2987,7 @@ PanelWindow {
     // half the front face's widgets would be a mode, not a side. That part
     // is unchanged.
     //
-    // ══ THE z IS BACK AT zChrome, AND WHY IT SHOULD BE ═══════
+    // ══ TRK-3778 · THE z IS BACK AT zChrome, AND WHY IT SHOULD BE ═══════
     // ⚠ THIS BLOCK REPLACES A COMMENT THAT WAS CONFIDENTLY WRONG. The
     // superseded text is not preserved verbatim — a wrong explanation left
     // in a file is a wrong explanation that gets believed — but the MISTAKE
@@ -3034,7 +3020,7 @@ PanelWindow {
     // is `visible: false` past 90° and so is this one below it — FlipPlate's
     // own `_cos >= 0` — so at rest this is an invisible item, not a
     // transparent one.
-    // ⚠ AND NOW IT IS zPaint AFTER ALL — FOR A THIRD REASON ══
+    // ⚠ TRK-3813 · AND NOW IT IS zPaint AFTER ALL — FOR A THIRD REASON ══
     // Read the block above before this one: it argues the z back UP to
     // zChrome, and it was right about the defect and wrong about the
     // mechanism, which is why this is the third time this one number has
@@ -3099,7 +3085,7 @@ PanelWindow {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    //  RIGHT-CLICK
+    //  RIGHT-CLICK · WIP-126
     //
     //  Kept as ONE contiguous block at the end of the file on purpose: a
     //  second session is working through this shell adding glass, and a
@@ -3206,7 +3192,7 @@ PanelWindow {
         return p.x >= 0 && p.y >= 0 && p.x <= it.width && p.y <= it.height;
     }
 
-    // shipped-first PATH through `env`, so argv never crosses a
+    // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
     // shell. Same form as MediaSource.qml's lyric fetch and SetPage*'s
     // `execPath`; HardwareCaps.qml carries the ruling.
     readonly property string shippedPath: "PATH="
@@ -3312,7 +3298,7 @@ PanelWindow {
         let entries = [];
 
         if (bar.inZone(midClock, x, y) && midClock.showNotice) {
-            // ── THE TAPE ─────────────────────────────
+            // ── TRK-3817 · THE TAPE ─────────────────────────────
             // The arm control lives HERE, in the menu the Meridian already
             // answers while a track is showing, and it costs the bar ZERO
             // pixels. That is not a stylistic preference: the bar's chrome was
@@ -3456,7 +3442,7 @@ PanelWindow {
         // to offer -- so y came back as the offset inside the 46px bar, the
         // menu surface (which spans the whole output) clamped that to its
         // top edge, and the shelf menu opened at the top of the screen
-        // The bar is anchored left+right+bottom with no margins,
+        // (WIP-135). The bar is anchored left+right+bottom with no margins,
         // so bar-local x IS screen x, and screen y is the click's offset up
         // from the bottom edge.
         Menu.openAt(x, bar.screen.height - bar.height + y, entries, bar.screen, title);

@@ -6,7 +6,7 @@ pragma ComponentBehavior: Bound
 // (`01-apps-notifications-page`): the global switches, the live notification
 // entries, and a card of per-app switches.
 //
-// ══ IT IS A DRAWER, NOT A LAYER SURFACE ═════════════════════════
+// ══ IT IS A DRAWER, NOT A LAYER SURFACE (TRK-3224) ═════════════════════════
 // It shipped once as a `PanelWindow` on `WlrLayer.Overlay`, mapped for as
 // long as Settings was open. Owner, 2026-08-28: it sat on top of everything
 // he put beside Settings and there was no way to put it away. An Overlay
@@ -15,7 +15,7 @@ pragma ComponentBehavior: Bound
 // inside the Settings window: it shares that window's stacking, and it slides
 // in and out on a control, closed by default.
 //
-// Owner ruling **one section at a time, the rail is the switcher**
+// Owner ruling TRK-1811 — **one section at a time, the rail is the switcher**
 // — is enforced by the host: `Settings.qml` holds one `drawer` string, so
 // opening this closes the utility hub and the other way round.
 //
@@ -78,7 +78,7 @@ Item {
         return list ? list : [];
     }
 
-    // the one opaque Settings material. A drawer that slides over
+    // TRK-3223 — the one opaque Settings material. A drawer that slides over
     // the page must hide it; the old `panelMid` + swell stack showed 10.6% of
     // whatever was beneath, which over a terminal is the defect the owner
     // photographed.
@@ -107,7 +107,7 @@ Item {
                     Layout.fillWidth: true
                     text: qsTr("Notifications")
                     color: Theme.text
-                    // fUi — a 13px strip label is body type, not a
+                    // TRK-3431: fUi — a 13px strip label is body type, not a
                     // display face.
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
@@ -126,14 +126,6 @@ Item {
 
                 // Dismiss everything waiting.
                 NyxIcon {
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Clear all notifications")
-                    Accessible.focusable: true
-                    Accessible.onPressAction: Sys.clearNotifications()
-                    Keys.onReturnPressed: function (e) { Sys.clearNotifications(); e.accepted = true; }
-                    Keys.onSpacePressed: function (e) { Sys.clearNotifications(); e.accepted = true; }
-                    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                     name: "trash"; size: 16
                     visible: fly.entries.length > 0
                     color: clearHov.hovered ? Theme.text : Theme.textDim
@@ -145,14 +137,6 @@ Item {
                 // host owns both — but a person who opened this with a button
                 // expects to see the way back on the panel.
                 NyxIcon {
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Close")
-                    Accessible.focusable: true
-                    Accessible.onPressAction: fly.closeRequested()
-                    Keys.onReturnPressed: function (e) { fly.closeRequested(); e.accepted = true; }
-                    Keys.onSpacePressed: function (e) { fly.closeRequested(); e.accepted = true; }
-                    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                     name: "x"; size: 16
                     color: shutHov.hovered ? Theme.text : Theme.textDim
                     HoverHandler { id: shutHov; cursorShape: Qt.PointingHandCursor }
@@ -194,7 +178,7 @@ Item {
                         label: qsTr("Play sound")
                         reading: Prefs.uiSoundNotify ? qsTr("On") : qsTr("Off")
                         checked: Prefs.uiSoundNotify
-                        // `notify_sound` had zero readers — one key.
+                        // TRK-3423: `notify_sound` had zero readers — one key.
                         onPicked: function (v) {
                             SettingsStore.setValue("ui_sound_notify", v);
                         }
@@ -274,14 +258,6 @@ Item {
                                     }
 
                                     NyxIcon {
-                                        activeFocusOnTab: true
-                                        Accessible.role: Accessible.Button
-                                        Accessible.name: qsTr("Dismiss notification")
-                                        Accessible.focusable: true
-                                        Accessible.onPressAction: entryRow.modelData.dismiss()
-                                        Keys.onReturnPressed: function (e) { entryRow.modelData.dismiss(); e.accepted = true; }
-                                        Keys.onSpacePressed: function (e) { entryRow.modelData.dismiss(); e.accepted = true; }
-                                        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                                         name: "x"; size: 12
                                         visible: entryHov.hovered
                                         color: Theme.textDim
@@ -417,7 +393,7 @@ Item {
     component Slab: Item {
         default property alias content: inner.data
 
-        // the one opaque material, same as every other card.
+        // TRK-3223 — the one opaque material, same as every other card.
         StartSlab {
             anchors.fill: parent
             cornerRadius: Theme.r2

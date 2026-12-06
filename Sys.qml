@@ -18,7 +18,6 @@ import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
 import "BtModel.js" as BtModel
-import "NotifyRules.js" as NotifyRules
 
 Singleton {
     id: sys
@@ -83,13 +82,8 @@ Singleton {
     // something, so the one thing that still interrupts is the one the sender
     // marked critical.
     signal urgent(string summary, string body, string appName)
-    // A shell-made warning that no longer applies (the charger went in): close its card. The record stays in the flyout.
-    signal retracted(string summary, string appName)
-    // set-coverage-1205: a notification or alert whose chime would sound reached the screen (DND, quiet hours and
-    // per-app blocks already passed). ScreenFlash pulses the screens when Accessibility ▸ Flash the screen is on.
-    signal visualAlert()
 
-    // ── THE BOUND on the tracked list ──────────────────────────
+    // ── THE BOUND on the tracked list (WIP-661) ──────────────────────────
     // Until this existed, nothing in the whole shell ever expired, aged out
     // or capped `trackedNotifications`. Every notification was marked
     // `tracked = true` below and the ONLY removal in the build was the user
@@ -193,7 +187,7 @@ Singleton {
             doomed[i].expire();
     }
 
-    // ══ PER-APP NOTIFICATION RULES ══════════════════════════
+    // ══ PER-APP NOTIFICATION RULES (TRK-3217) ══════════════════════════
     // The Settings notifications flyout offers a per-app Allow and a per-app
     // Sound. They are settings, so they live in `settings.json` like every
     // other one, under a single `notify_apps` object keyed by the app name
@@ -253,20 +247,6 @@ Singleton {
         rule[field] = value;
         next[name] = rule;
         SettingsStore.setValue("notify_apps", next);
-    }
-
-    // Q-038 / AUD-025: forget one app's rule (back to allowed, with sound), or allow/block every
-    // listed app at once. Same `notify_apps` object, same enforcement path; rules in NotifyRules.js.
-    function clearAppNotifyRule(appName) {
-        SettingsStore.setValue("notify_apps", NotifyRules.withoutRule(SettingsStore.value("notify_apps", null), appName));
-    }
-    function setAllAppNotify(allow) {
-        SettingsStore.setValue("notify_apps",
-            NotifyRules.withAll(SettingsStore.value("notify_apps", null), sys.notifyApps, allow));
-    }
-    function hasAppNotifyRule(appName) {
-        var all = SettingsStore.value("notify_apps", null);
-        return !!(all && typeof all === "object" && all[String(appName || "")] !== undefined);
     }
 
     // Every app name this session has actually seen a notification from, in
@@ -425,26 +405,22 @@ Singleton {
             var b = n.body || "";
             var a = n.appName || "";
             // Tracked above regardless, so DND / Quiet Hours hide the toast,
-            // not the record. Same rule as Sys.announce.
+            // not the record. Same rule as Sys.announce (TRK-3193).
             var block = SettingsStore.value("notifications", null);
             var always = block && typeof block === "object" && block.alarms_always;
             var crit = n.urgency === NotificationUrgency.Critical;
             if (sys.holdToasts && !(always && crit))
                 return;
-            // an app the user has switched off does not interrupt.
+            // TRK-3217 — an app the user has switched off does not interrupt.
             // Deliberately AFTER tracking and BEFORE the toast: the record
             // keeps it, the screen does not.
-            // Critical alerts are never silenced by a per-app switch or Block all
-            // (Q-038 D1): they are the system's way of saying something is wrong.
-            if (!crit && !sys.appNotifyAllowed(a))
+            if (!sys.appNotifyAllowed(a))
                 return;
             sys.notified(s, b, a);
             if (crit)
                 sys.urgent(s, b, a);
-            if (crit || sys.appNotifySound(a)) {
+            if (sys.appNotifySound(a))
                 sys.playSound(crit ? "alert" : "notification");
-                sys.visualAlert();
-            }
         }
     }
     function clearNotifications() {
@@ -499,7 +475,6 @@ Singleton {
             return;
         sys.notified(summary || "", body || "", appName || "");
         sys.playSound(soundEv || "notification");
-        sys.visualAlert();
     }
 
     function hydrateDnd() {
@@ -537,7 +512,7 @@ Singleton {
         Quickshell.execDetached(["nyxus-sound", "--ui-gain", String(pct), String(ev)]);
     }
 
-    // Prefs mute only. Does not write .disabled files.
+    // TRK-1087 — Prefs mute only. Does not write .disabled files.
     // Unlock shares lock. Unmapped events stay on while the master is on.
     function _uiEventOn(name) {
         switch (name) {
@@ -680,7 +655,6 @@ Singleton {
     // system happens to have chosen. Streams are excluded — those are
     // applications playing audio, not devices you can send audio to.
     readonly property var audioSinks: {
-        if (sys._audTest) return sys._audTestSinks;
         var out = [];
         var seen = {};
         var all = Pipewire.nodes ? Pipewire.nodes.values : [];
@@ -765,7 +739,6 @@ Singleton {
     // its audio interface is bound, and a row whose slider has nothing behind
     // it is a control that lies.
     readonly property var appStreams: {
-        if (sys._audTest) return sys._audTestStreams;
         var out = [];
         var all = Pipewire.nodes ? Pipewire.nodes.values : [];
         for (var i = 0; i < all.length; i++) {
@@ -787,7 +760,7 @@ Singleton {
     // nowhere. The list is bound, so a stream that goes away is untracked in
     // the same evaluation that drops its row: nothing to leak, nothing to
     // clean up on a timer.
-    PwObjectTracker { objects: sys._audTest ? [] : sys.appStreams }
+    PwObjectTracker { objects: sys.appStreams }
 
     // The name a person reads. `application.name` is what the app declares
     // about ITSELF ("Chromium", "mpv"); `media.name` is what is playing and
@@ -814,93 +787,6 @@ Singleton {
         var p = n.properties || ({});
         return String(p["application.icon-name"] || "");
     }
-    // ── per-app output device (Q-023 · aud-devices) ──────────────────────
-    // Which output each app plays on, remembered by the app's own name in the
-    // additive settings key `audio_app_routes` ({ "<app name>": "<sink node.name>" }).
-    // Routing = PipeWire's own `target.object` metadata on the stream node
-    // (`pw-metadata`, a plain user-session tool, no polkit); WirePlumber follows it.
-    // A saved route is re-applied once for every stream that appears. "" = follow
-    // the system default (the route is forgotten and the metadata cleared).
-    readonly property var appRoutes: {
-        var v = SettingsStore.value("audio_app_routes", null);
-        return (v && typeof v === "object") ? v : ({});
-    }
-    property var _routeApplied: ({})
-    // Harness only: NYXUS_AUDIO_TEST=<file.json> ({ sinks:[{name,description}], streams:[{id,app,media}] })
-    // stands in for PipeWire, which the sealed fence does not have. Never set on a real session.
-    readonly property string _audTestFile: Quickshell.env("NYXUS_AUDIO_TEST") || ""
-    readonly property bool _audTest: sys._audTestFile !== ""
-    property var _audTestSinks: []
-    property var _audTestStreams: []
-    Process {
-        running: sys._audTest
-        command: ["cat", sys._audTestFile]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var d = JSON.parse(this.text);
-                    sys._audTestSinks = (d.sinks || []).map(function (x) {
-                        return { name: x.name, description: x.description, nickname: "", isSink: true, isStream: false, audio: { volume: 1, muted: false } };
-                    });
-                    sys._audTestStreams = (d.streams || []).map(function (x) {
-                        return { id: x.id, name: x.app, description: x.app, nickname: "", audio: { volume: 0.6, muted: false },
-                                 properties: { "application.name": x.app, "media.name": x.media || "" } };
-                    });
-                } catch (e) { console.warn("NYXUS_AUDIO_TEST unreadable: " + e); }
-            }
-        }
-    }
-    function appRouteFor(n) { return n ? String(sys.appRoutes[sys.streamLabel(n)] || "") : ""; }
-    function sinkByName(name) {
-        if (sys._audTest) {
-            for (var t = 0; t < sys._audTestSinks.length; t++)
-                if (sys._audTestSinks[t].name === name) return sys._audTestSinks[t];
-            return null;
-        }
-        var all = Pipewire.nodes ? Pipewire.nodes.values : [];
-        for (var i = 0; i < all.length; i++) {
-            var n = all[i];
-            if (n && n.isSink && !n.isStream && String(n.name || "") === name) return n;
-        }
-        return null;
-    }
-    function _pwTarget(n, name) {
-        if (!n || n.id === undefined) return;
-        Quickshell.execDetached(name !== ""
-            ? ["pw-metadata", String(n.id), "target.object", name]
-            : ["pw-metadata", "-d", String(n.id), "target.object"]);
-    }
-    // Move one stream now and remember the choice for next time. sinkNode null = system default.
-    function routeStream(n, sinkNode) {
-        if (!n) return;
-        var key = sys.streamLabel(n);
-        var next = {};
-        for (var k in sys.appRoutes) next[k] = sys.appRoutes[k];
-        if (sinkNode && sinkNode.name) next[key] = String(sinkNode.name);
-        else delete next[key];
-        SettingsStore.setValue("audio_app_routes", next);
-        sys._pwTarget(n, sinkNode && sinkNode.name ? String(sinkNode.name) : "");
-        var done = sys._routeApplied; done[n.id] = true; sys._routeApplied = done;
-    }
-    function applyRoutes() {
-        var list = sys.appStreams || [];
-        var done = sys._routeApplied;
-        var live = {};
-        for (var i = 0; i < list.length; i++) {
-            var n = list[i];
-            live[n.id] = true;
-            if (done[n.id]) continue;
-            var want = sys.appRouteFor(n);
-            if (want !== "" && sys.sinkByName(want)) {
-                sys._pwTarget(n, want);
-                done[n.id] = true;
-            }
-        }
-        for (var id in done) if (!live[id]) delete done[id];     // forget streams that ended
-        sys._routeApplied = done;
-    }
-    onAppStreamsChanged: Qt.callLater(sys.applyRoutes)
-
     function setStreamVolume(n, v) {
         if (n && n.audio) n.audio.volume = Math.max(0, Math.min(1, v));
     }
@@ -957,7 +843,7 @@ Singleton {
     property real _prevBusy: -1
     property real _prevTotal: -1
 
-    // ── disk + network, for the vitals rail ────────────────────
+    // ── disk + network, for the vitals rail (WIP-334) ────────────────────
     // Owner asked for the three rings to become five or six, with network
     // among them. A ring is a RATIO, so each of these has to resolve to
     // 0..1 honestly rather than being drawn from a number that has no
@@ -1123,76 +1009,78 @@ Singleton {
             sys.urgent(sum, body, "Health");
     }
 
-    // ── THE VITALS SAMPLE, WITHOUT THE FORKS (Q-002 / AUD-027, 2026-12-04) ─────────────────────
-    // Same seven (nine) output lines, byte for byte, read by the same parser below. What changed is
-    // how they are made: every `$(cat file)` was a fork of a subshell plus a `cat` — about 109
-    // processes per sample on the Alienware (strace -f), every 2 s while the Vitals card is on the
-    // desktop, i.e. all day: ~144 ms of CPU a sample, 7 % of a core for a clock and three rings.
-    // Files are now read with the shell's own `read` (rd), the three /proc readers are one awk, and
-    // `basename` is a parameter expansion: 6 processes and ~34 ms a sample (measured, 10 runs each).
-    //   · The LINK the owner is actually using: first carrier-up interface, preferring a wired one
-    //     (a laptop with both up should report the wire). `speed` is the negotiated rate in Mb/s;
-    //     wifi has no usable value there, so it reports 0 and the readout says "Wi-Fi". Only
-    //     PHYSICAL links count ($d/device exists): tailscale0 / tun / wg have carrier=1 and no
-    //     wireless dir, and were named "Wired" (2026-11-20).
-    //   · Wi-Fi has no usable `speed`, so carry SIGNAL instead: link quality out of 70 from
-    //     /proc/net/wireless. A file read, not an `iw` spawn.
     readonly property string _vitalsCore:
-        "awk 'FILENAME==\"/proc/stat\" && /^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8} FILENAME==\"/proc/meminfo\" && /^MemTotal:/{t=$2} FILENAME==\"/proc/meminfo\" && /^MemAvailable:/{a=$2} FILENAME==\"/proc/uptime\"{print t, a; print int($1)}' /proc/stat /proc/meminfo /proc/uptime; "
+        "awk '/^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8}' /proc/stat; "
+        + "awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} END{print t, a}' /proc/meminfo; "
+        + "awk '{print int($1)}' /proc/uptime; "
         + "df -P / | awk 'NR==2{print $3, $2}'; "
-        + "awk -F'[: ]+' '/:/ && $2 !~ /^(lo|veth|virbr|docker|br-)/ {rx+=$3; tx+=$11} END{print rx+tx}' /proc/net/dev; "
-        + "rd() { r=; read -r r 2>/dev/null < \"$1\"; }; "
-        + "m=0; for f in /sys/class/hwmon/hwmon*/temp*_input; do [ -r \"$f\" ] || continue; rd \"$f\"; v=${r:-0}; [ \"$v\" -ge 15000 ] && [ \"$v\" -le 120000 ] && [ \"$v\" -gt \"$m\" ] && m=$v; done; "
+        + "awk -F'[: ]+' '/:/ && $2 !~ /^(lo|veth|virbr|docker|br-)/ "
+        + "{rx+=$3; tx+=$11} END{print rx+tx}' /proc/net/dev; "
+        + "m=0; for f in /sys/class/hwmon/hwmon*/temp*_input; do "
+        + "[ -r \"$f\" ] || continue; v=$(cat \"$f\" 2>/dev/null || echo 0); "
+        + "[ \"$v\" -ge 15000 ] && [ \"$v\" -le 120000 ] && [ \"$v\" -gt \"$m\" ] && m=$v; "
+        + "done; "
         + "cpu=0; gpu=0; mem=0; amb=0; "
-        + "for d in /sys/class/hwmon/hwmon*; do [ -r \"$d/name\" ] || continue; rd \"$d/name\"; nm=$r; "
+        + "for d in /sys/class/hwmon/hwmon*; do "
+        + "[ -r \"$d/name\" ] || continue; nm=$(cat \"$d/name\" 2>/dev/null); "
         + "case \"$nm\" in "
-        + "k10temp) rd \"$d/temp1_input\"; cpu=${r:-0};; "
-        + "amdgpu) rd \"$d/temp1_input\"; gpu=${r:-0};; "
-        + "spd5118) rd \"$d/temp1_input\"; v=${r:-0}; [ \"$v\" -gt \"$mem\" ] 2>/dev/null && mem=$v;; "
-        + "dell_smm) for t in \"$d\"/temp*_input; do [ -r \"$t\" ] || continue; rd \"$t\"; v=${r:-0}; rd \"${t%_input}_label\"; lb=$r; "
-        + "case \"$lb\" in CPU) [ \"$cpu\" -eq 0 ] && cpu=$v;; GPU) [ \"$gpu\" -eq 0 ] && gpu=$v;; Ambient) amb=$v;; esac; done;; "
-        + "coretemp) for t in \"$d\"/temp*_input; do [ -r \"$t\" ] || continue; rd \"$t\"; v=${r:-0}; rd \"${t%_input}_label\"; lb=$r; "
-        + "[ \"$lb\" = \"Package id 0\" ] && [ \"$cpu\" -eq 0 ] && cpu=$v; done;; "
+        + "k10temp) cpu=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0);; "
+        + "amdgpu) gpu=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0);; "
+        + "spd5118) v=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0); "
+        + "[ \"$v\" -gt \"$mem\" ] 2>/dev/null && mem=$v;; "
+        + "dell_smm) for t in \"$d\"/temp*_input; do "
+        + "[ -r \"$t\" ] || continue; "
+        + "v=$(cat \"$t\" 2>/dev/null || echo 0); "
+        + "lb=$(cat \"${t%_input}_label\" 2>/dev/null); "
+        + "case \"$lb\" in "
+        + "CPU) [ \"$cpu\" -eq 0 ] && cpu=$v;; "
+        + "GPU) [ \"$gpu\" -eq 0 ] && gpu=$v;; "
+        + "Ambient) amb=$v;; "
+        + "esac; done;; "
+        + "coretemp) for t in \"$d\"/temp*_input; do "
+        + "[ -r \"$t\" ] || continue; "
+        + "v=$(cat \"$t\" 2>/dev/null || echo 0); "
+        + "lb=$(cat \"${t%_input}_label\" 2>/dev/null); "
+        + "[ \"$lb\" = \"Package id 0\" ] && [ \"$cpu\" -eq 0 ] && cpu=$v; "
+        + "done;; "
         + "esac; done; echo $m $cpu $gpu $mem $amb; "
-        + "n=0; up=0; ifn=-; spd=0; knd=-; for d in /sys/class/net/*; do b=${d##*/}; "
+        + "n=0; up=0; ifn=-; spd=0; knd=-; for d in /sys/class/net/*; do "
+        + "b=$(basename \"$d\"); "
         + "case \"$b\" in lo|veth*|docker*|br-*|virbr*) continue ;; esac; "
-        + "n=$((n+1)); rd \"$d/operstate\"; [ \"$r\" = up ] && up=$((up+1)); "
-        + "rd \"$d/carrier\"; if [ -e \"$d/device\" ] && [ \"$r\" = 1 ]; then "
+        + "n=$((n+1)); "
+        + "[ \"$(cat \"$d/operstate\" 2>/dev/null)\" = up ] && up=$((up+1)); "
+        // The LINK the owner is actually using: first carrier-up interface,
+        // preferring a wired one (a laptop with both up should report the
+        // wire). `speed` is the negotiated rate in Mb/s; wifi has no usable
+        // value there, so it reports 0 and the readout says "Wi-Fi".
+        // Only PHYSICAL links count ($d/device exists): tailscale0 / tun / wg
+        // have carrier=1 and no wireless dir, and were named "Wired" (2026-11-20).
+        + "if [ -e \"$d/device\" ] && [ \"$(cat \"$d/carrier\" 2>/dev/null)\" = 1 ]; then "
         + "  if [ -d \"$d/wireless\" ]; then k=wifi; else k=wired; fi; "
-        + "  rd \"$d/speed\"; s=${r#-}; case \"$s\" in *[!0-9]*) s=$(printf '%s' \"$s\" | tr -dc 0-9);; esac; [ -n \"$s\" ] || s=0; "
-        + "  if [ \"$ifn\" = - ] || { [ \"$knd\" = wifi ] && [ \"$k\" = wired ]; }; then ifn=$b; spd=$s; knd=$k; fi; "
+        + "  s=$(cat \"$d/speed\" 2>/dev/null | tr -dc 0-9); [ -n \"$s\" ] || s=0; "
+        + "  if [ \"$ifn\" = - ] || { [ \"$knd\" = wifi ] && [ \"$k\" = wired ]; }; then "
+        + "    ifn=$b; spd=$s; knd=$k; fi; "
         + "fi; "
         + "done; "
+        // Wi-Fi has no usable `speed`, so carry SIGNAL instead: link quality
+        // out of 70 from /proc/net/wireless. A file read, not an `iw` spawn.
         + "wq=$(awk 'NR>2{gsub(/\\./,\"\",$3); print $3; exit}' /proc/net/wireless 2>/dev/null); "
         + "[ -n \"$wq\" ] || wq=-1; "
         + "echo $n $up $ifn $spd $knd $wq"
     // Lines 6–7 only while Start / flyout SYSTEM is looking.
-    // Q-002 / S04-06: nvidia-smi WAKES a runtime-suspended NVIDIA card (it opens /dev/nvidiactl and
-    // queries the device), so asking it every 2 s kept the dGPU from ever powering down. When the
-    // card's PCI runtime_status says `suspended` it is off: 0 % and no temperature, without waking it.
-    // The temperature is the integer part: the 5xx driver prints `52.56`, which the old digits-only
-    // filter turned into 5256 and the parser then threw away.
-    readonly property string _vitalsGpuFans:
-        "; "
+    readonly property string _vitalsGpuFans: "; "
         + "if [ -d /proc/driver/nvidia ] && command -v nvidia-smi >/dev/null 2>&1; then "
-        + "nvst=; if [ -n \"$NYXUS_NV_STATUS_FILE\" ]; then rd \"$NYXUS_NV_STATUS_FILE\"; nvst=$r; else "
-        + "for v in /sys/class/drm/card*/device/vendor; do rd \"$v\"; if [ \"$r\" = 0x10de ]; then rd \"${v%/vendor}/power/runtime_status\"; nvst=$r; break; fi; done; fi; "
-        // Q-002c: only a card that is already `active` is asked. Anything else (suspended, suspending,
-        // resuming, unknown) is "Sleeping" without touching it; while away ($aw=1) it is never asked, and
-        // the parser keeps the last reading on screen.
-        + "if [ \"$aw\" = 1 ]; then echo nvaway; elif [ \"$nvst\" != active ]; then echo nvsleep; else "
         + "line=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); "
-        + "u=; gt=; case \"$line\" in *,*) u=${line%%,*}; gt=${line#*,}; gt=${gt%%,*};; *) u=$line;; esac; "
-        + "u=${u%%.*}; gt=${gt%%.*}; u=${u#\"${u%%[! ]*}\"}; gt=${gt#\"${gt%%[! ]*}\"}; "
-        + "case \"$u\" in ''|*[!0-9]*) u=;; esac; case \"$gt\" in ''|*[!0-9]*) gt=;; esac; "
+        + "u=$(printf '%s' \"$line\" | awk -F',' '{gsub(/ /,\"\",$1); print $1}' | tr -dc 0-9); "
+        + "gt=$(printf '%s' \"$line\" | awk -F',' '{gsub(/ /,\"\",$2); print $2}' | tr -dc 0-9); "
         + "if [ -n \"$u\" ]; then echo nv $u ${gt:-0}; else echo none; fi; "
-        + "fi; "
         + "else g=; "
-        + "for p in /sys/class/drm/card*/device/gpu_busy_percent; do [ -r \"$p\" ] || continue; rd \"$p\"; g=\"amd $r\"; break; done; "
+        + "for p in /sys/class/drm/card*/device/gpu_busy_percent; do "
+        + "[ -r \"$p\" ] && g=\"amd $(cat \"$p\")\" && break; done; "
         + "if [ -z \"$g\" ]; then for card in /sys/class/drm/card*; do "
         + "act=$card/gt/gt0/rps_act_freq_mhz; mx=$card/gt/gt0/rps_max_freq_mhz; "
         + "[ -r \"$act\" ] && [ -r \"$mx\" ] || continue; "
-        + "rd \"$act\"; a=$r; rd \"$mx\"; m=$r; "
+        + "a=$(cat \"$act\"); m=$(cat \"$mx\"); "
         + "[ \"$m\" -gt 0 ] 2>/dev/null && g=\"igpu $((a * 100 / m)) $a\" && break; "
         + "done; fi; echo ${g:-none}; fi; "
         + "max=0; n=0; cf=0; gf=0; fmax=0; "
@@ -1200,11 +1088,11 @@ Singleton {
         + "[ -r \"$d/name\" ] || continue; "
         + "for f in \"$d\"/fan*_input; do "
         + "[ -r \"$f\" ] || continue; n=$((n+1)); "
-        + "rd \"$f\"; v=${r:-0}; "
+        + "v=$(cat \"$f\" 2>/dev/null || echo 0); "
         + "[ \"$v\" -gt \"$max\" ] 2>/dev/null && max=$v; "
-        + "rd \"${f%_input}_max\"; mx=${r:-0}; "
+        + "mx=$(cat \"${f%_input}_max\" 2>/dev/null || echo 0); "
         + "[ \"$mx\" -gt \"$fmax\" ] 2>/dev/null && fmax=$mx; "
-        + "rd \"${f%_input}_label\"; lb=$r; "
+        + "lb=$(cat \"${f%_input}_label\" 2>/dev/null); "
         + "case \"$lb\" in "
         + "*rocessor*|*CPU*) cf=$v;; "
         + "*ideo*|*GPU*|*raphic*) gf=$v;; "
@@ -1258,31 +1146,24 @@ Singleton {
         }
     }
 
-    // Q-002c (S04-05, decision #34): while AwayWatch.away (5 min with no input and nothing audible) the
-    // numbers have no reader, so the sample RESTS (round 2: it was once a minute; nothing alerts from these
-    // numbers, the bar and the cards only draw them) and never asks the NVIDIA card (`aw=1` below, for a
-    // sample already on its way when `away` begins). The moment input ends `away`, one sample runs at once
-    // and the full rate returns.
-    readonly property bool away: AwayWatch.away
     Timer {
         interval: 2000
         repeat: true
-        running: sys.vitalsActive && !sys.away
+        running: sys.vitalsActive
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
     Timer {
         interval: 5000
         repeat: true
-        running: sys.ambientVitals && !sys.vitalsActive && !sys.away
+        running: sys.ambientVitals && !sys.vitalsActive
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
-    // (the return sample: both timers above have triggeredOnStart, so the first input samples at once)
     Process {
         id: vitalsProc
-        command: ["sh", "-c", "aw=" + (AwayWatch.away ? "1" : "0") + "; " +
-            (sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore)]
+        command: ["sh", "-c",
+            sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore]
         stdout: StdioCollector {
             onStreamFinished: {
                 var L = this.text.trim().split("\n");
@@ -1307,7 +1188,7 @@ Singleton {
                 var d = Math.floor(up / 86400), h = Math.floor((up % 86400) / 3600), mi = Math.floor((up % 3600) / 60);
                 sys.uptimeText = d > 0 ? (d + "d " + h + "h") : (h > 0 ? (h + "h " + mi + "m") : (mi + "m"));
 
-                // ── disk ──────────────────────────────────────
+                // ── disk (WIP-334) ──────────────────────────────────────
                 if (L.length > 3) {
                     var dk = L[3].split(" ");
                     var used = parseFloat(dk[0]), cap = parseFloat(dk[1]);
@@ -1331,7 +1212,7 @@ Singleton {
                     }
                 }
 
-                // ── network ───────────────────────────────────
+                // ── network (WIP-334) ───────────────────────────────────
                 // Rate from the byte delta over real elapsed time — NOT the
                 // timer interval, which is 2 s or 5 s depending on whether a
                 // vitals surface is open, and drifts under load either way.
@@ -1426,12 +1307,7 @@ Singleton {
                 // row and not a fake 0%.
                 if (L.length > 7) {
                     var g = L[7].trim().split(" ");
-                    if (g[0] === "nvaway") {
-                        // away: nobody is looking and the card was not asked; the last reading stays
-                    } else if (g[0] === "nvsleep") {
-                        sys.gpuPercent = 0;
-                        sys.gpuText = qsTr("Sleeping");
-                    } else if (g[0] === "none" || g.length < 2) {
+                    if (g[0] === "none" || g.length < 2) {
                         sys.gpuPercent = 0;
                         sys.gpuText = "—";
                     } else {
@@ -1844,7 +1720,7 @@ Singleton {
         // second property being present.
         //
         // bt-flyout-1204: the rule now lives in BtModel.label (tests/test_bt_model.js), which also drops
-        // bare hex ids ("5a0c11e9") — beacons that put an id where a name goes are noise too.
+        // bare hex ids ("730445c3") — beacons that put an id where a name goes are noise too.
         return BtModel.label(d);
     }
 
@@ -1949,7 +1825,7 @@ Singleton {
     // gives up at 25 s: "Did not receive a reply"), then Trusted + Connect. Elsewhere (the Sound
     // flyout's headphones) Quickshell's own call, behind the same busy guard.
     // linked = really connected for the person: BlueZ brings the link up to PAIR (Connected=true while the
-    // code is on screen), and that must not read / toast as "Connected" (it toasted "Door Lock ·
+    // code is on screen), and that must not read / toast as "Connected" (it toasted "Yale Assure Lock ·
     // Connected" under the passkey sheet in the fence)
     function btLinked(d) {
         return !!d && !!d.connected && !d.pairing && BtScan.opOf(d.address) !== "pair";

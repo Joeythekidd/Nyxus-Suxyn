@@ -1976,7 +1976,7 @@ AppWindow {
             hwDrivers.modList.forceActiveFocus();
         else if (win.view === "Thermal")
             hwSensors.sensList.forceActiveFocus();
-        else if (win.view === "Search" && !searchField.input.activeFocus)   // typing a query flips the view to Search; the field keeps the keyboard so the next letter still lands in it
+        else if (win.view === "Search")
             hwSearch.hitList.forceActiveFocus();
     }
     function rescan() {

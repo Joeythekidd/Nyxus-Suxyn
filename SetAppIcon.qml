@@ -88,10 +88,9 @@ Item {
         text: ai.mark !== "" ? ai.mark : ai.name.charAt(0).toUpperCase()
         color: ai.ink5
         opacity: ai.letterPlate ? Theme.aLogo : 1
-        readonly property int markPx: ai.letterPlate ? (ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody)
-                                                     : (ai.size >= Theme.s10 ? Theme.tTitle : Theme.tHead)
-        font.family: Theme.uiFont(markPx); font.weight: Font.DemiBold
-        font.pixelSize: markPx
+        font.family: Theme.fUi; font.weight: Font.DemiBold
+        font.pixelSize: ai.letterPlate ? (ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody)
+                                       : (ai.size >= Theme.s10 ? Theme.tTitle : Theme.tHead)
         renderType: Theme.textCrisp
     }
 }

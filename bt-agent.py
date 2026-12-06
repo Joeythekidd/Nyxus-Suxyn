@@ -211,7 +211,7 @@ class Agent(dbus.service.Object):
         self.open_request("service", device, ok, err, service=str(uuid), service_name=service_name(uuid))
 
     # bt-flyout-1204 / S04-02: BlueZ also calls Cancel() when a DISPLAY request ends because pairing
-    # SUCCEEDED (the code was typed on the keyboard), and the sheet then said "Keyboard K3 stopped pairing.
+    # SUCCEEDED (the code was typed on the keyboard), and the sheet then said "Keychron K3 stopped pairing.
     # Nothing was paired" over a device that had just paired. A display sheet ends as "paired" when the
     # device is Paired (now, or within a moment: BlueZ's Cancel and the Paired change race); only a real
     # cancellation reads "stopped pairing".

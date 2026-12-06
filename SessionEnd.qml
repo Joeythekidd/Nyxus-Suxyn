@@ -51,7 +51,6 @@ Scope {
     property real startedAt: 0
     property real nowMs: 0
     property bool firstPoll: true
-    property bool planned: false        // an unattended end (Restart tonight): no confirm, skipped if anything holds back
     property bool forced: false         // "anyway" past an inhibitor: systemctl --check-inhibitors=no
     property int countLeft: 0
     property var inhib: []              // [{ who, why, what, uid, pid }] blocking THIS action
@@ -97,7 +96,7 @@ Scope {
 
     Connections {
         target: Bus
-        function onSessionEndReqChanged() { if (Bus.sessionEndReq) se.request(Bus.sessionEndReq.id, Bus.sessionEndReq.planned === true); }
+        function onSessionEndReqChanged() { if (Bus.sessionEndReq) se.request(Bus.sessionEndReq.id); }
         function onLogindPolicyChanged() { pkProbe.running = false; pkProbe.running = true; }
     }
 
@@ -106,7 +105,7 @@ Scope {
     }
 
     // ── 1. the request ───────────────────────────────────────────────────
-    function request(id, planned) {
+    function request(id) {
         id = String(id);
         if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return "unknown " + id;
         if (se.phase === "going") return "going";
@@ -114,15 +113,9 @@ Scope {
         Bus.powerOpen = false;
         se.req = { id: id, label: se.labelFor(id), at: Date.now() };
         se.forced = false;
-        se.planned = planned === true;
         se.inhib = [];
         se.apps = [];
         se.strays = [];
-        if (se.planned) {
-            console.info("[SessionEnd] request " + id + " (planned: no confirm, no countdown; skipped if an app holds back)");
-            se.beginClosing();
-            return se.phase;
-        }
         console.info("[SessionEnd] request " + id + (se.askFirst ? " (confirm first)" : " (no confirm: setting)"));
         if (!se.askFirst) {
             se.beginClosing();
@@ -160,15 +153,7 @@ Scope {
         se.reset();
     }
     function dismiss() { se.reset(); }
-    // a planned end that cannot go ahead safely: stop, leave every window as it is, tell the shell
-    function skipPlanned(why) {
-        var id = se.rid, names = se.apps.map(function (a) { return a.name; }).concat(se.holds.map(function (h) { return h.name; }));
-        console.info("[SessionEnd] planned " + id + " skipped (" + why + "): " + names.join(", "));
-        se.reset();
-        Bus.sessionEndSkipped(id, names, why);
-    }
     function reset() {
-        se.planned = false;
         tick.stop(); countT.stop(); inhibT.stop(); stuckT.stop();
         if (termProc.running) termProc.running = false;
         se.phase = "idle";
@@ -276,7 +261,6 @@ Scope {
                 se.stuckWhy = String(actErr.text).trim();
                 console.warn("[SessionEnd] " + JSON.stringify(actProc.command) + " refused (exit " + code + "): " + se.stuckWhy);
                 stuckT.stop();
-                if (se.planned) { se.skipPlanned("refused"); return; }
                 se.phase = "stuck";
             }
         }
@@ -466,7 +450,6 @@ Scope {
             return;
         }
         if (se.phase === "closing" && Date.now() - se.startedAt >= se.graceSecs * 1000) {
-            if (se.planned) { se.skipPlanned("blocked"); return; }
             se.phase = "blocked";
             console.info("[SessionEnd] still open after " + se.graceSecs + " s: "
                          + out.map(function (a) { return a.name; }).concat(se.holds.map(function (h) { return h.name; })).join(", "));
@@ -710,7 +693,7 @@ Scope {
                                             id: chipIcon
                                             anchors.fill: parent
                                             source: chip.modelData.icon !== "" ? Quickshell.iconPath(chip.modelData.icon, true) : ""
-                                            sourceSize: Theme.iconTex(16)
+                                            sourceSize: Qt.size(32, 32)
                                             visible: status === Image.Ready
                                             asynchronous: true
                                         }
@@ -999,7 +982,7 @@ Scope {
                                         id: appIcon
                                         anchors.fill: parent
                                         source: row.modelData.icon !== "" ? Quickshell.iconPath(row.modelData.icon, true) : ""
-                                        sourceSize: Theme.iconTex(24)
+                                        sourceSize: Qt.size(48, 48)
                                         visible: status === Image.Ready
                                         asynchronous: true
                                     }

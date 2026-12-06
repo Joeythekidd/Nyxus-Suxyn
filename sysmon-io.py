@@ -504,10 +504,6 @@ def _pci_runtime(vendor: str):
     """runtime_status of the first display-class PCI device from `vendor`
     ("0x10de" NVIDIA). "suspended" means the card is powered down by runtime
     PM; anything that queries it (nvidia-smi included) wakes it up."""
-    # NYXUS_NV_STATUS_FILE: test hook (fence only), stands in for the card's runtime_status file.
-    fake = os.environ.get("NYXUS_NV_STATUS_FILE")
-    if fake and vendor == "0x10de":
-        return "0000:00:00.0", _rd_text(fake)
     for d in sorted(Path("/sys/bus/pci/devices").glob("*")):
         try:
             if (d / "vendor").read_text().strip() != vendor:
@@ -583,10 +579,8 @@ def _gpu() -> dict:
         import shutil
         import subprocess
         slot, rt = _pci_runtime("0x10de")
-        # Q-002c: only a card whose runtime_status is `active` is asked (nvidia-smi opens /dev/nvidiactl
-        # and wakes anything else), and never while the shell says nobody is at the machine.
-        if rt != "active" or os.environ.get("NYXUS_AWAY") == "1":
-            # Powered down by runtime PM (or not known to be awake). Asking nvidia-smi would wake it (and
+        if rt == "suspended":
+            # Powered down by runtime PM. Asking nvidia-smi would wake it (and
             # keep it awake while the window is open) just to report idle, so
             # report the true state instead: asleep, doing no work.
             return {
@@ -1737,7 +1731,7 @@ def _gpuprocs() -> dict:
         return {"ok": True, "available": False, "reason": "no NVIDIA driver / nvidia-smi on this machine",
                 "procs": [], "drm": drm}
     _slot, rt = _pci_runtime("0x10de")
-    if rt != "active" or os.environ.get("NYXUS_AWAY") == "1":
+    if rt == "suspended":
         return {"ok": True, "available": True, "asleep": True, "procs": [], "drm": drm,
                 "reason": "the NVIDIA GPU is asleep: nothing is running on it"}
     procs = {}
@@ -1989,17 +1983,10 @@ def _affinity(raw_pid: str, cpulist: str) -> dict:
     return {"ok": True, "pid": pid, "cpus": sorted(cpus)}
 
 
-def _write_private(path: Path, text: str) -> None:
-    """Exports hold command lines and paths: create them owner-only (0600), never overwrite."""
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-    with os.fdopen(fd, "w") as f:
-        f.write(text)
-
-
 def _export(kind: str, outdir: str) -> dict:
     """Write a full snapshot (system + process table) to a NEW timestamped file.
     Never overwrites. kind: json | csv (process table only)."""
-    snap = _snapshot(want_procs=True, cap=100000)   # every process: no silent cap
+    snap = _snapshot(want_procs=True, cap=600)
     snap["power"] = _power()
     snap["exportedAt"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
     d = Path(outdir) if outdir else Path.home() / "Downloads"
@@ -2016,10 +2003,10 @@ def _export(kind: str, outdir: str) -> dict:
         path = d / f"system-monitor-{snap['host']}-{stamp}-{n}.{ext}"
     try:
         if ext == "json":
-            _write_private(path, json.dumps(snap, indent=2))
+            path.write_text(json.dumps(snap, indent=2))
         else:
             import csv
-            with open(os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", newline="") as f:
+            with open(path, "w", newline="") as f:
                 w = csv.writer(f)
                 cols = ["pid", "name", "user", "state", "cpu", "rssKb", "threads", "nice", "rBps", "wBps", "cpuSecs", "cmd"]
                 w.writerow(cols)
@@ -2313,7 +2300,7 @@ def _export_history(outdir: str) -> dict:
         n += 1
         path = d / f"system-monitor-history-{host}-{stamp}-{n}.csv"
     try:
-        _write_private(path, data)
+        path.write_text(data)
     except OSError as e:
         return {"ok": False, "error": str(e)}
     return {"ok": True, "path": str(path), "bytes": path.stat().st_size, "rows": data.count("\n") - 1}

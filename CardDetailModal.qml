@@ -10,8 +10,6 @@ Item {
     property string vaultNote: ""
     signal dismissed()
     signal vaulted()
-    focus: root.card !== null
-    Keys.onEscapePressed: function (ev) { root.dismissed(); ev.accepted = true; }
     enabled: card !== null
 
     readonly property var d: (detail && detail.ok) ? detail : null
@@ -219,8 +217,6 @@ Item {
                         font.pixelSize: Theme.typePx(16)
                         font.bold: true
                     }
-                    HoverHandler { id: closeHov }
-                    KitTip { hovered: closeHov.hovered; text: qsTr("Close"); kbd: "Esc"; alignEnd: true }
                     TapHandler { onTapped: root.dismissed() }
                 }
             }

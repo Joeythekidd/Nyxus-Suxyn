@@ -79,7 +79,7 @@ Singleton {
         flyoutOpen = !flyoutOpen
     }
 
-    // ── a glyph opens ITS OWN subject ──────────────────────────
+    // ── WIP-101 · a glyph opens ITS OWN subject ──────────────────────────
     // The owner: "when I go to click on the little single WiFi or Bluetooth
     // widget I want it to go to just that ... right now if I click on it it
     // brings up the whole notification flyout."
@@ -141,7 +141,7 @@ Singleton {
     // Emitted whenever a section is requested on an ALREADY-open panel.
     signal flyoutRetarget(string section)
 
-    // ── the clock surface ──────────────────────────────────────
+    // ── the clock surface (WIP-103) ──────────────────────────────────────
     // Its own surface rather than a flyout section: the owner asked to click
     // the clock and "go to the clock", and it is the one readout on this
     // desktop that never hides, so it earns a subject of its own.
@@ -219,16 +219,6 @@ Singleton {
     property var sessionEndReq: null          // { id, at } or null
     property bool sessionEndAlive: false      // set by SessionEnd.qml once it is loaded
     signal sessionEnding()
-    signal sessionEndSkipped(string id, var names, string why)   // a planned (unattended) end that did not go ahead
-    // A PLANNED end (Settings "Restart tonight"): the person chose the time in advance, so no confirm card and
-    // no countdown. Apps are still asked to close and nothing is force-killed; if an app holds back, or
-    // SessionEnd is not there, it is SKIPPED (sessionEndSkipped) instead of running the direct action.
-    function requestSessionEndPlanned(id) {
-        id = String(id);
-        if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return;
-        if (!sessionEndAlive) { sessionEndSkipped(id, [], "notloaded"); return; }
-        sessionEndReq = { id: id, at: Date.now(), planned: true };
-    }
     function requestSessionEnd(id) {
         id = String(id);
         if (["logout", "restart", "shutdown", "firmware"].indexOf(id) < 0) return;
@@ -288,7 +278,7 @@ Singleton {
         taskViewOpen = !taskViewOpen
     }
 
-    // ── the emoji & symbol picker ──────────────────────────────
+    // ── the emoji & symbol picker (WIP-704) ──────────────────────────────
     // Super+. — the key Windows uses for the same thing, which is the whole
     // point of a build whose bar is "someone who has never used Linux can
     // boot it and use the machine all day".
@@ -456,7 +446,7 @@ Singleton {
     // so Brain could never actually be opened through the bus.
     property bool brainOpen: false
 
-    // Brain is the one app in the roster whose engine does not
+    // TRK-4143 — Brain is the one app in the roster whose engine does not
     // ship, and until now the Start menu did not know that.
     //
     // The chain is Launcher tile -> Bus.openBrain() -> Brain.qml -> `python3
@@ -508,10 +498,10 @@ Singleton {
     signal settingsRequested(string key)
 
     // ── OWNER RULING 2026-08-19: the click opens QML Settings.qml ──────────
-    // 08-14 routed every click through `nyxus-settings`. On tty1
+    // 08-14 (WIP-599) routed every click through `nyxus-settings`. On tty1
     // that name resolves to host `~/.local/bin/nyxus-settings` (NYXUS Panel,
     // class `io.nyxus.settings`) because qs PATH starts with
-    // `~/.local/bin` — not this window. Measured 17:08: the mapped
+    // `/home/cosmic/.local/bin` — not this window. Measured 17:08: the mapped
     // clients after a Settings click were that panel plus fullscreen
     // `app.nyxus.Screensaver` (stars / orbs). Owner 08-19 later: ONE glass
     // Settings. This function never execs python3, never PATH-launches
@@ -587,7 +577,4 @@ Singleton {
     signal progressToast(string id, string summary, string body, real value, var cancel)
     function toastProgress(id, summary, body, value, cancel) { bus.progressToast(String(id), String(summary), String(body || ""), value, cancel || null); }
     function toastActsFor(id) { return bus._toastActs[id] || []; }
-    // take a card back by its title (its question was answered somewhere else)
-    signal withdrawToast(string summary)
-    function toastWithdraw(summary) { bus.withdrawToast(String(summary)); }
 }

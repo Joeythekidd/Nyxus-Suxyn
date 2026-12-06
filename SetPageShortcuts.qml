@@ -681,9 +681,8 @@ SetPage {
             sub: page.query === "" ? qsTr("By key, by what it does, or by group")
                                    : qsTr("%1 of %2 shown").arg(page.shown.length).arg(page.binds.length)
             SetField {
-                // width allowance for hinted text (Theme.textRoom): the hint only just fitted
-                Layout.preferredWidth: Theme.textRoom(300)
-                implicitWidth: Theme.textRoom(300)
+                Layout.preferredWidth: 300
+                implicitWidth: 300
                 placeholder: qsTr("Search for Super, screenshot, workspace…")
                 onEdited: function (t) { page.query = t; }
             }

@@ -407,7 +407,7 @@ Scope {
             width: Math.max(360, root.lay.w + 2 * root.pad)
             height: root.lay.h + 2 * root.pad + footer.height + Theme.s5
             opacity: root.reveal ? 1 : 0
-            scale: root.reveal ? 1 : 0.97   // pixel-lint: motion — the open/close move only: it is 0.97 while the panel is fully transparent and settles on exactly 1 when shown
+            scale: root.reveal ? 1 : 0.97
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
             Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
@@ -501,7 +501,7 @@ Scope {
                                     id: headIcon
                                     width: 18; height: 18
                                     anchors.verticalCenter: parent.verticalCenter
-                                    sourceSize: Theme.iconTex(18)   // decoded at exactly the size shown, never a scaled bitmap
+                                    sourceSize.width: 36; sourceSize.height: 36
                                     source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
                                     fillMode: Image.PreserveAspectFit
                                 }
@@ -529,7 +529,6 @@ Scope {
                                     color: closeHov.hovered ? Theme.soften(Theme.danger, 0.55) : Theme.soften(Theme.void_, 0.55)
                                     NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.text }
                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                                    KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                     TapHandler {
                                         onTapped: { root.sel = cardSlot.index; root.closeSel(); }
                                     }
@@ -557,8 +556,8 @@ Scope {
                                 Image {
                                     anchors.centerIn: parent
                                     visible: !thumb.has
-                                    width: Theme.px(Math.min(56, thumb.height * 0.5)); height: width
-                                    sourceSize: Theme.iconTex(width)
+                                    width: Math.min(56, thumb.height * 0.5); height: width
+                                    sourceSize.width: 112; sourceSize.height: 112
                                     source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
                                     fillMode: Image.PreserveAspectFit
                                     opacity: 0.9

@@ -53,7 +53,7 @@ SetPage {
         text: page.problems.join(" · ")
     }
 
-    // shipped-first PATH through `env`, so argv never crosses a
+    // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
     // shell. Same form as Bar.qml's zone menu; HardwareCaps.qml carries the
     // ruling.
     readonly property string execPath: "PATH="
@@ -133,7 +133,6 @@ SetPage {
     readonly property bool hasOutput: page.outputs.length > 0 && Sys.playbackSink !== null
                                       && Sys.playbackSink !== undefined
     readonly property string outputName: Sys.sink ? Sys.sinkLabel(Sys.sink) : ""
-    function _outputNames() { return page._outputOptions(); }
     function _outputOptions() {
         var out = [];
         for (let i = 0; i < page.outputs.length; ++i) {
@@ -542,46 +541,21 @@ SetPage {
                 id: appRow
                 required property var modelData
                 readonly property bool muted: !!(appRow.modelData.audio && appRow.modelData.audio.muted)
-                readonly property string saved: Sys.appRouteFor(appRow.modelData)
-                readonly property var savedSink: appRow.saved !== "" ? Sys.sinkByName(appRow.saved) : null
                 icon: appRow.muted ? "sound-off" : "media"
                 title: Sys.streamLabel(appRow.modelData)
                 sub: appRow.muted ? qsTr("Muted · right-click to unmute")
-                     : (appRow.saved !== "" && !appRow.savedSink ? qsTr("Remembered output is not connected · using the default")
-                        : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
-                                                                      : qsTr("Playing")))
+                     : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
+                                                                  : qsTr("Playing"))
                 menuRows: [{ label: appRow.muted ? qsTr("Unmute") : qsTr("Mute"),
                              action: function () { Sys.toggleStreamMute(appRow.modelData); } }]
 
-                Row {
-                    spacing: Theme.s4
-                    // Q-023 aud-devices: which output this app plays on, remembered by app name.
-                    SetChoice {
-                        visible: page.outputs.length > 1
-                        anchors.verticalCenter: parent.verticalCenter
-                        tone: page.tone
-                        segmentLimit: 0
-                        options: [{ value: "", label: qsTr("System default") }].concat(page._outputNames())
-                        value: appRow.savedSink ? Sys.sinkLabel(appRow.savedSink) : ""
-                        onChosen: function (v) {
-                            if (String(v) === "") { Sys.routeStream(appRow.modelData, null); return; }
-                            for (let i = 0; i < page.outputs.length; ++i)
-                                if (Sys.sinkLabel(page.outputs[i]) === String(v)) {
-                                    Sys.routeStream(appRow.modelData, page.outputs[i]);
-                                    DiagnosticBus.append("pw: " + Sys.streamLabel(appRow.modelData) + " -> " + String(v));
-                                    return;
-                                }
-                        }
-                    }
-                    SetSlider {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 200
-                        tone: page.tone
-                        from: 0; to: 1; snap: 0.01
-                        value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
-                        format: function (v) { return Math.round(v * 100) + "%"; }
-                        onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
-                    }
+                SetSlider {
+                    width: 220
+                    tone: page.tone
+                    from: 0; to: 1; snap: 0.01
+                    value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
+                    format: function (v) { return Math.round(v * 100) + "%"; }
+                    onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
                 }
             }
         }
@@ -684,7 +658,7 @@ SetPage {
         }
     }
 
-    // ══ THE TAPE ═══════════════════════════════════════════════
+    // ══ TRK-3821 · THE TAPE ═══════════════════════════════════════════════
     // The bar's now-playing zone menu arms it too; this is the SAME state and
     // the SAME command, not a second copy of it. Both surfaces READ
     // ~/.config/nyxus/tape.json (TapeState.qml) and both surfaces WRITE by
@@ -850,7 +824,7 @@ SetPage {
         }
     }
 
-    // ══ the tape's plumbing ════════════════════════════════════
+    // ══ TRK-3821 · the tape's plumbing ════════════════════════════════════
     // ⚠ NOT A DEAD ROW. `tapeOk` is probed from the tool itself rather than
     // assumed, so if an image ever ships without parec/playerctl/ffmpeg the
     // switch's row is hidden instead of silently doing nothing.
@@ -949,7 +923,7 @@ SetPage {
           + 'done']
     }
 
-    // ── audit-0908 ───────────────────────────────────────────
+    // ── audit-0908 · TRK-3968 ───────────────────────────────────────────
     // Nine keys written here and no way back short of the whole-file reset,
     // which also takes the GTK control center's settings with it. `keys` is
     // exactly what this page writes; gate 13r81 checks both directions.
@@ -965,6 +939,6 @@ SetPage {
         what: qsTr("Sound")
         keys: ["ui_sounds", "ui_sound_volume", "ui_sound_press",
                "ui_sound_notify", "ui_sound_knock", "ui_sound_lock",
-               "tape_source", "tape_format", "tape_min_seconds", "audio_app_routes"]
+               "tape_source", "tape_format", "tape_min_seconds"]
     }
 }

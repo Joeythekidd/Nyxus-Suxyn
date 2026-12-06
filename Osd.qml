@@ -123,7 +123,7 @@ PanelWindow {
     anchors.bottom: true
     margins.bottom: Theme.chromeH + Theme.s5
 
-    // the window is the card plus its bloom, not a second fixed box
+    // TRK-2912: the window is the card plus its bloom, not a second fixed box
     // that would keep the old frame around a smaller card. `card` is
     // `centerIn: parent` and never reads either of these back — see the note
     // on `card.width`/`card.height`.
@@ -335,7 +335,7 @@ PanelWindow {
     }
 
     // ── brightness (udev events → one nyxus-brightness read; no poll) ──
-    // `probe`/`get` come from the ONE helper so this
+    // TRK-1321: `probe`/`get` come from the ONE helper (TRK-980) so this
     // meter always names the same device the writer picks (the largest
     // -max backlight-class node), never brightnessctl's own first-found
     // pick via a bare `brightnessctl get`/`max`.

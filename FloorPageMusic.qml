@@ -51,7 +51,7 @@ Item {
     signal backRequested()
 
     function io() {
-        return Quickshell.shellPath("media-io.py")
+        return (Quickshell.env("HOME") || "") + "/.config/quickshell/media-io.py"
     }
     function artUrl(p) {
         if (!p || p.length === 0)
@@ -329,7 +329,6 @@ Item {
                             readonly property var modelData: (page.albums && page.albums[index]) ? page.albums[index] : ({})
                             width: page.coverPx
                             height: page.coverPx + 72
-                            // pixel-lint: content — cover-flow depth: the centre cover rests at exactly 1, the side covers are the same cover shown smaller (0.58) along the path. Listed for the owner (PIXEL-PERFECT-LOG, section 22): the Floor cannot be captured in the fence, so it is not rebuilt unseen
                             scale: PathView.itemScale
                             z: PathView.itemZ
                             readonly property string cover: page.artUrl(modelData.art || "")
@@ -388,7 +387,7 @@ Item {
                                     visible: PathView.isCurrentItem
                                     text: String(modelData.artist || "")
                                     color: Theme.icePlumGlow
-                                    font.family: Theme.fUiTitle
+                                    font.family: Theme.fUi
                                     font.pixelSize: Theme.tTitle
                                     elide: Text.ElideRight
                                 }
@@ -452,7 +451,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: String(modelData.title || "")
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
-                                font.family: Theme.fUiTitle
+                                font.family: Theme.fUi
                                 font.pixelSize: Theme.tTitle
                                 elide: Text.ElideRight
                             }
@@ -516,7 +515,7 @@ Item {
                                 horizontalAlignment: Text.AlignHCenter
                                 text: String(modelData.name || modelData.title || qsTr("Mix"))
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
-                                font.family: Theme.fUiTitle
+                                font.family: Theme.fUi
                                 font.pixelSize: Theme.tTitle
                                 elide: Text.ElideRight
                             }
@@ -671,8 +670,7 @@ Item {
                         height: 40
                         enabled: MediaSource.canGoPrevious
                         opacity: enabled ? 1 : 0.35
-                        HoverHandler { id: tipH_MediaSourceprevious; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: tipH_MediaSourceprevious.hovered; text: qsTr("Previous") }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: MediaSource.previous() }
                         MediaGlyph {
                             anchors.centerIn: parent
@@ -685,8 +683,7 @@ Item {
                         width: 52
                         height: 40
                         enabled: MediaSource.canTogglePlaying
-                        HoverHandler { id: tipH_MediaSourcetogglePlaying; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: tipH_MediaSourcetogglePlaying.hovered; text: qsTr("Play / Pause") }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: MediaSource.togglePlaying() }
                         CutRect {
                             anchors.fill: parent
@@ -707,8 +704,7 @@ Item {
                         height: 40
                         enabled: MediaSource.canGoNext
                         opacity: enabled ? 1 : 0.35
-                        HoverHandler { id: tipH_MediaSourcenext; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: tipH_MediaSourcenext.hovered; text: qsTr("Next") }
+                        HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: MediaSource.next() }
                         MediaGlyph {
                             anchors.centerIn: parent

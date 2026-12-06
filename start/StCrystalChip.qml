@@ -11,10 +11,6 @@ import Quickshell.Hyprland
 
 
 Item {
-    Accessible.role: Accessible.Button
-    Accessible.name: chip.label
-    Accessible.focusable: true
-    Accessible.onPressAction: chip.tapped()
     id: chip
     required property var root
     property string glyph: ""
@@ -55,16 +51,14 @@ Item {
 
     Item {
         id: cab
-        // hover grows sharp: the gem's real size in whole pixels, about its centre
-        property real hv: chipHov.hovered ? 1.06 : 1.0
-        Behavior on hv {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        width: Theme.grow(chip.gemPx, hv)
-        height: Theme.grow(chip.gemPx, hv)
+        width: chip.gemPx
+        height: chip.gemPx
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: -Math.floor((height - chip.gemPx) / 2)
+        scale: chipHov.hovered ? 1.06 : 1.0
+        Behavior on scale {
+            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+        }
 
         HoverHandler {
             onPointChanged: {

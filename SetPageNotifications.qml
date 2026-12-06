@@ -6,14 +6,13 @@ pragma ComponentBehavior: Bound
 // `Toasts.qml` as its surface. There is no dunst here and no second daemon to
 // configure: the thing being configured is this shell.
 //
-// Quiet persists as `notify_dnd` through Sys.dnd (flyout, Start,
+// TRK-3180: Quiet persists as `notify_dnd` through Sys.dnd (flyout, Start,
 // and this page share that one bool). In-shell nags go through Sys.announce
 // so DND actually silences them. Quiet hours are the existing
 // notifications.quiet_* block (nyxus-quiet-hours), not a second scheduler.
 import Quickshell
 import QtQuick
 import QtQuick.Layouts
-import "NotifyRules.js" as NotifyRules
 
 SetPage {
     id: page
@@ -33,13 +32,13 @@ SetPage {
 
     readonly property int toastSecs: Math.round(SettingsStore.numberValue("toast_seconds", 6))
     readonly property string corner: SettingsStore.stringValue("toast_corner", "bottom-right")
-    // where the volume/brightness OSD pins. See Prefs.osdPosition.
+    // TRK-4133 — where the volume/brightness OSD pins. See Prefs.osdPosition.
     readonly property string osdPlace: SettingsStore.stringValue("osd_position", "left")
     readonly property bool soundOn: Prefs.uiSoundNotify
     readonly property bool usbOn: SettingsStore.boolValue("usb_notify", true)
     readonly property bool battOn: SettingsStore.boolValue("notify_battery", true)
 
-    // the redesigned toast's own dials. Clamped the same way
+    // TRK-3664 — the redesigned toast's own dials. Clamped the same way
     // Toasts.qml clamps them, so the page and the surface cannot disagree
     // about what a hand-edited settings.json means.
     readonly property int toastStack: Math.max(1, Math.min(5,
@@ -48,7 +47,7 @@ SetPage {
     readonly property bool dwellOn: SettingsStore.boolValue("toast_dwell", true)
     readonly property bool stillOn: Prefs.reducedMotion
 
-    // ── quiet hours ─────────────────────────────────────────
+    // ── TRK-4300 · quiet hours ─────────────────────────────────────────
     // The readers existed before any control did: Sys.qml quietHoursActive()
     // (toasts + in-shell announcements, checked at the moment each arrives)
     // and ~/.local/bin/nyxus-quiet-hours (mako / dunst / swaync). This page
@@ -267,150 +266,12 @@ SetPage {
         }
     }
 
-    // ══ PER-APP RULES (Q-038 / AUD-025) ════════════════════════════════
-    // Every app that has sent a notification here (and any you pre-set) with its own Allow and
-    // Sound. The rules are `notify_apps`, enforced in Sys.qml's one notification path. A blocked
-    // app is silenced, not lost: its notifications are still in the inbox.
-    property string appQuery: ""
-    property string addName: ""
-    property int _rulesTick: 0
-    readonly property var appRules: { page._rulesTick; return SettingsStore.value("notify_apps", null); }
-    readonly property var appNames: NotifyRules.filter(Sys.notifyApps, page.appQuery)
-    readonly property var appSummary: NotifyRules.summary(Sys.notifyApps, page.appRules)
-    readonly property string addError: page.addName.trim() === "" ? "" : NotifyRules.nameError(page.addName)
-
-    SetCard {
-        heading: qsTr("Apps")
-        tone: page.tone
-        summary: page.appSummary.total === 0 ? ""
-                 : (page.appSummary.blocked > 0 ? qsTr("%1 blocked").arg(page.appSummary.blocked)
-                    : page.appSummary.quiet > 0 ? qsTr("%1 silent").arg(page.appSummary.quiet)
-                    : qsTr("%1 apps").arg(page.appSummary.total))
-        summaryTone: "dim"
-        note: qsTr("Each app can be allowed or blocked, and kept silent. A blocked app is not lost: what it sends still waits in Recent notifications. An app appears here once it has sent something.")
-
-        SetRow {
-            visible: page.appSummary.total > 0
-            icon: "search"
-            title: qsTr("Find an app")
-            SetField {
-                id: appFind
-                placeholder: qsTr("Search apps")
-                text: page.appQuery
-                onEdited: function (t) { page.appQuery = t; }
-            }
-        }
-
-        Repeater {
-            model: page.appNames
-            delegate: SetRow {
-                id: ar
-                required property var modelData
-                icon: "bell"
-                title: String(ar.modelData)
-                sub: NotifyRules.describe(page.appRules, ar.modelData)
-                Row {
-                    spacing: Theme.s4
-                    SetButton {
-                        visible: Sys.hasAppNotifyRule(ar.modelData)
-                        text: qsTr("Reset")
-                        small: true
-                        ghost: true
-                        onClicked: { Sys.clearAppNotifyRule(ar.modelData); page._rulesTick++; }
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        renderType: Theme.textCrisp
-                        text: qsTr("Sound")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.instTCap
-                    }
-                    SetSwitch {
-                        tone: page.tone
-                        checked: NotifyRules.sound(page.appRules, ar.modelData)
-                        enabled: NotifyRules.allowed(page.appRules, ar.modelData)
-                        onToggled: function (v) { Sys.setAppNotifyRule(ar.modelData, "sound", v); page._rulesTick++; }
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        renderType: Theme.textCrisp
-                        text: qsTr("Allow")
-                        color: Theme.textDim
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.instTCap
-                    }
-                    SetSwitch {
-                        tone: page.tone
-                        checked: NotifyRules.allowed(page.appRules, ar.modelData)
-                        onToggled: function (v) { Sys.setAppNotifyRule(ar.modelData, "allow", v); page._rulesTick++; }
-                    }
-                }
-            }
-        }
-
-        SetEmpty {
-            visible: page.appSummary.total === 0
-            icon: "bell"
-            title: qsTr("No app has sent a notification yet")
-            text: qsTr("One appears here as soon as it does. You can also set one up ahead of time below.")
-        }
-        SetEmpty {
-            visible: page.appSummary.total > 0 && page.appNames.length === 0
-            icon: "search"
-            title: qsTr("No app matches")
-            text: qsTr("Nothing is called that. Clear the search to see them all.")
-        }
-
-        SetRow {
-            visible: page.appSummary.total > 0
-            icon: "bell-off"
-            title: qsTr("All apps")
-            sub: qsTr("Allow or block every app at once. Critical alerts always get through.")
-            Row {
-                spacing: Theme.s3
-                SetButton { text: qsTr("Allow all"); small: true; onClicked: { Sys.setAllAppNotify(true); page._rulesTick++; } }
-                SetButton { text: qsTr("Block all"); small: true; danger: true; confirmText: qsTr("Block all apps"); onClicked: { Sys.setAllAppNotify(false); page._rulesTick++; } }
-            }
-        }
-
-        SetRow {
-            icon: "plus"
-            title: qsTr("Set up an app ahead of time")
-            sub: page.addError !== "" ? page.addError : qsTr("Type its name as its notifications show it")
-            Row {
-                spacing: Theme.s3
-                SetField {
-                    id: addField
-                    placeholder: qsTr("App name")
-                    invalid: page.addError !== ""
-                    maximumLength: 64
-                    text: page.addName
-                    onEdited: function (t) { page.addName = t; }
-                    onAccepted: addBtn.clicked()
-                }
-                SetButton {
-                    id: addBtn
-                    text: qsTr("Block it")
-                    small: true
-                    enabled: page.addName.trim() !== "" && page.addError === ""
-                    onClicked: {
-                        if (page.addName.trim() === "" || page.addError !== "") return;
-                        Sys.setAppNotifyRule(page.addName.trim(), "allow", false);
-                        page.addName = "";
-                        page._rulesTick++;
-                    }
-                }
-            }
-        }
-    }
-
     // ══ HOW THEY APPEAR ════════════════════════════════════════════════
     SetCard {
         heading: qsTr("How they appear")
         tone: page.tone
 
-        // ── where the volume/brightness card lands ───────────
+        // ── TRK-4133 · where the volume/brightness card lands ───────────
         // Owner, 2026-09-14: "instead of that popping up dead center could
         // we make it show at one of the far edges to the left or right on
         // the screen so its not dead center and so its not like any other
@@ -446,7 +307,7 @@ SetPage {
         SetRow {
             icon: "clock"
             title: qsTr("How long they stay")
-            // the card now SHOWS this. A hairline along its bottom
+            // TRK-3664: the card now SHOWS this. A hairline along its bottom
             // edge drains over exactly this many seconds, and it stops while
             // the pointer is anywhere over the stack — so the number below is
             // a floor on reading time, not a race against it.
@@ -460,7 +321,7 @@ SetPage {
             }
         }
 
-        // ── the stack cap ────────────────────────────────────
+        // ── TRK-3664 · the stack cap ────────────────────────────────────
         // The surface caps itself so a burst cannot become a wall. The oldest
         // card closes, never the newest arrival, and the ones that went are
         // counted on a pill at the far end of the stack. Nothing is lost
@@ -501,7 +362,7 @@ SetPage {
             SetSwitch {
                 tone: page.tone
                 checked: page.soundOn
-                // this used to also write `notify_sound` — a key with
+                // TRK-3423: this used to also write `notify_sound` — a key with
                 // ZERO readers anywhere in the tree, a second spelling of this
                 // one fact (the WIP-108 shape). One key now.
                 onToggled: function (v) { SettingsStore.setValue("ui_sound_notify", v); }
@@ -510,7 +371,7 @@ SetPage {
     }
 
     // ══ WHAT IS ON THE CARD ════════════════════════════════════════════
-    // these three describe the card itself. They are here rather
+    // TRK-3664 — these three describe the card itself. They are here rather
     // than under "How they appear" because that card is about WHERE and FOR
     // HOW LONG; this one is about what the thing actually shows you.
     SetCard {
@@ -545,7 +406,7 @@ SetPage {
             }
         }
 
-        // The toast honours `reduced_motion`: no slide-in, no
+        // The toast honours `reduced_motion` (TRK-3664): no slide-in, no
         // grow-and-collapse, and no draining hairline — the dwell TIMING is
         // unchanged, only the animation of it. The switch lives on
         // Accessibility and this is the pointer to it, not a second copy.
@@ -566,7 +427,7 @@ SetPage {
         tone: page.tone
         note: qsTr("These are the desktop's own announcements. Apps send their own notifications, and those follow Do Not Disturb.")
 
-        // `usb_notify` is OWNED by the USB page now — it has the
+        // TRK-3423: `usb_notify` is OWNED by the USB page now — it has the
         // switch, the automount pair it belongs beside, and the reset row.
         // Two pages writing one key meant this page's Reset silently reset
         // a USB setting, and USB had no reset at all.
@@ -591,7 +452,7 @@ SetPage {
             }
         }
 
-        // ── the wire ────────────────────────────────────────
+        // ── TRK-4135 · the wire ────────────────────────────────────────
         // Owner, 2026-09-14: "... or lose network or it comes back".
         //
         // Wi-Fi had a card for joining, leaving and failing. Ethernet had
@@ -660,18 +521,6 @@ SetPage {
 
         SetRow {
             icon: "refresh"
-            title: qsTr("Restart to finish updating")
-            sub: qsTr("One reminder when an update needs a restart · the card in Updates always shows it")
-
-            SetSwitch {
-                key: "notify_restart_prompt"
-                defaultValue: true
-                tone: page.tone
-            }
-        }
-
-        SetRow {
-            icon: "refresh"
             title: qsTr("Updates")
             sub: qsTr("New updates are announced here · install them in Updates")
             navigates: true
@@ -679,19 +528,19 @@ SetPage {
         }
     }
 
-    // keys this page WRITES. notify_dnd is written
+    // TRK-1261 / TRK-3135 — keys this page WRITES. notify_dnd is written
     // by Sys.qml (one bool, many toggles), not here — 13r81 would fail if
-    // it sat on this Reset row. usb_notify stays on the USB page.
+    // it sat on this Reset row. usb_notify stays on the USB page (TRK-3423).
     // notify_updates is not a key: nyxus-update-check already toasts.
     SetResetRow {
         what: qsTr("Notifications")
-        // `notify_sound` (reader-less twin, no longer written) and
+        // TRK-3423: `notify_sound` (reader-less twin, no longer written) and
         // `usb_notify` (USB page owns it now) are off this list with their
         // writes — 13r81 holds the two sides equal.
         // TRK-3664 adds the three the redesigned card brought with it.
         keys: ["notify_auto_dnd", "toast_seconds", "toast_stack", "toast_corner", "toast_actions",
                "toast_dwell", "ui_sound_notify", "notify_battery",
-               "notify_wifi", "notify_bluetooth", "notify_wired", "disk_warn", "notify_update_report", "notify_restart_prompt",
-               "osd_position", "notifications"]   // quiet-hours block
+               "notify_wifi", "notify_bluetooth", "notify_wired", "disk_warn", "notify_update_report",
+               "osd_position", "notifications"]   // TRK-4300: quiet-hours block
     }
 }

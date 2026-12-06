@@ -33,7 +33,7 @@ StGlassChip {
             color: search.activeFocus ? root.iceInteractive : Theme.textMuted
             font.pixelSize: Theme.tBody
         }
-        TextInput { renderType: Theme.textCrisp
+        TextInput {
             id: search
             Accessible.role: Accessible.EditableText
             Accessible.name: qsTr("Search apps, settings and files")

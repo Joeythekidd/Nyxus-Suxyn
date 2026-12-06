@@ -866,17 +866,11 @@ Flickable {
                     id: rings
                     spacing: Theme.s5
                     width: parent.width
-                    // IDLE COST (shell-cpu-1204): by index, not by array. `vitRings` is a new array on every Sys tick,
-                    // and an array model makes the Repeater destroy and re-create both gauges (ring, 3 texts) each
-                    // time for a changed number. A count model keeps the delegates; the bindings below update in place.
                     Repeater {
-                        id: ringRep
-                        readonly property var arr: col.h("vitRings", [])
-                        model: ringRep.arr.length
+                        model: col.h("vitRings", [])
                         delegate: Item {
                             id: rgw
-                            required property int index
-                            readonly property var modelData: ringRep.arr[rgw.index] || ({})
+                            required property var modelData
                             readonly property int dia: 84
                             readonly property real grpW: rgw.dia + Theme.s3 + Math.ceil(rgTxt.implicitWidth)
                             width: Math.floor((rings.width - Theme.s5) / 2)
@@ -889,7 +883,7 @@ Flickable {
                                 p: rgw.modelData.p
                                 T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
                                     text: Math.round(rgw.modelData.p * 100) + "%"; font.pixelSize: Theme.tHead
-                                    font.family: Theme.fUi; font.weight: Font.Medium; lineHeight: 22 }
+                                    font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 22 }
                             }
                             Column {
                                 id: rgTxt
@@ -1104,9 +1098,7 @@ Flickable {
                     width: parent.width
                     spacing: Theme.s2
                     Repeater {
-                        // IDLE COST (shell-cpu-1204): this old card is hidden whenever the host has `vitView` (always, in
-                        // this shell), but its array model still re-created every Meter on each Sys tick (~30 items/s).
-                        model: vf.hasView ? [] : col.h("vitMeters", [])
+                        model: col.h("vitMeters", [])
                         delegate: Meter {
                             required property var modelData
                             label: modelData.label; val: modelData.val; v: modelData.v; warm: modelData.warm === true
@@ -1118,7 +1110,7 @@ Flickable {
                     id: trace
                     visible: !vf.hasView
                     width: parent.width; height: 90
-                    property var samples: vf.hasView ? [] : col.h("vitTrace", [])   // hidden: no repaint per tick
+                    property var samples: col.h("vitTrace", [])
                     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                     canvasSize: Qt.size(width * dpr, height * dpr)
                     renderTarget: Canvas.Image
@@ -1549,7 +1541,6 @@ Flickable {
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: col.call("noteToggle", nr.modelData.idx) }
-                        KitTip { hovered: boxArea.containsMouse; text: nr.modelData.done ? qsTr("Mark not done") : qsTr("Mark done") }
                     }
                     Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Theme.s9 - 4 - 10; width: 4; height: 4; radius: 2; color: Theme.textDim }
                     T {
@@ -1987,7 +1978,7 @@ Flickable {
             Glyph {
                 visible: col.h("wxHas", false)
                 x: col.padCard + wf.headX + wxTempT.width + Theme.s4
-                y: Theme.px(col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2))
+                y: col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2)
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
             }
             Label { visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard; text: qsTr("Weather") }

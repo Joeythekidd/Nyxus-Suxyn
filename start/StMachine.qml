@@ -10,8 +10,8 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 // ── right: the machine, at a glance ──────────────────────
-// side column card onto the widgets' stack.
-// was `visible: !Theme.lookMagma` here too. Same
+// TRK-3370 — side column card onto the widgets' stack.
+// TRK-4145 — was `visible: !Theme.lookMagma` here too. Same
 // lift as Daily's; see the long note at that site.
 SetSlab {
     id: stRoot
@@ -120,10 +120,6 @@ SetSlab {
             Repeater {
                 model: root.places
                 delegate: Rectangle {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: place.modelData.name
-                    Accessible.focusable: true
-                    Accessible.onPressAction: root.openPath(place.modelData.path)
                     id: place
                     required property var modelData
                     Layout.fillWidth: true
@@ -186,10 +182,6 @@ SetSlab {
             }
             Item { Layout.fillWidth: true }
             Text {
-                Accessible.role: Accessible.Link
-                Accessible.name: qsTr("More recent files")
-                Accessible.focusable: true
-                Accessible.onPressAction: root.launch("nyxus-files")
                 renderType: Theme.textCrisp
                 visible: root.recentFiles.length > 0
                 text: qsTr("More  ›")
@@ -215,10 +207,6 @@ SetSlab {
         Repeater {
             model: root.recentFiles
             delegate: Rectangle {
-                Accessible.role: Accessible.Button
-                Accessible.name: rec.modelData.name
-                Accessible.focusable: true
-                Accessible.onPressAction: root.openPath(rec.modelData.path)
                 id: rec
                 required property var modelData
                 Layout.fillWidth: true

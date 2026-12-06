@@ -54,8 +54,7 @@ Item {
     Image {
         id: img
         visible: false
-        // S04-25: only an absolute path is a file; a bare name used to log "Cannot open: file://<name>.jpg"
-        source: (t.src.length && t.src.charAt(0) === "/") ? "file://" + t.src : ""
+        source: t.src.length && t.src !== "!" ? "file://" + t.src : ""
         asynchronous: true
         cache: true
         smooth: true
@@ -94,7 +93,7 @@ Item {
         Item {
             Rectangle {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                height: Theme.px(Math.min(34, parent.height * 0.45))
+                height: Math.min(34, parent.height * 0.45)
                 radius: t.radius
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: "transparent" }
@@ -163,7 +162,7 @@ Item {
                 x: parent.width - width - Theme.s3; y: Theme.s3
                 width: 20; height: 20; radius: 10
                 color: t.selected ? Theme.accent : Theme.soften(Theme.void_, 0.35)
-                border.width: Theme.strokeW(t.selected ? 0 : 1.5)
+                border.width: t.selected ? 0 : 1.5
                 border.color: Theme.soften(Theme.text, 0.9)
                 SetGlyph { visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
             }

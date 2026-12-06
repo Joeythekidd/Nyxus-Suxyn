@@ -69,7 +69,7 @@
 // does not get to double its cost on a plate that redraws every frame.
 // Measured cost of everything that IS here: see the row's proof.
 //
-// ══ "A LITTLE MORE MIRROR" ═════════════════════════ 09-07 ══
+// ══ "A LITTLE MORE MIRROR" ═════════════════════════ TRK-3828 · 09-07 ══
 // Owner, having seen the above on his own bar: "can we add just a little
 // more mirrior feature to it too".
 //
@@ -121,7 +121,7 @@ Item {
 
     default property alias content: flip.data
 
-    // ══ MIRRORING A LIVE ITEM ══════════════════════════ 09-14 ══
+    // ══ MIRRORING A LIVE ITEM ══════════════════════════ TRK-4124 · 09-14 ══
     // Owner, 2026-09-14: "ive been trying to get the icons on the bottom bar
     // the reflections back but no agent can seem to be able to bring them
     // back for me for whatever reason".
@@ -166,7 +166,6 @@ Item {
         anchors.fill: parent
         visible: false
         layer.enabled: true
-        layer.textureSize: Theme.texSize(width, height)
         Item {
             id: flip
             anchors.fill: parent
@@ -222,7 +221,7 @@ Item {
     // difference across the visible band is under three pixels, and the mask
     // — not the geometry — is what the eye reads as the length of a
     // reflection. A copy-content Reflection still squashes normally.
-    ShaderEffectSource {   // pixel-lint: soft — the mirror reflection under a surface: intentionally soft and faded
+    ShaderEffectSource {
         id: liveSrc
         anchors.fill: parent
         visible: false
@@ -237,7 +236,6 @@ Item {
         anchors.fill: parent
         visible: false
         layer.enabled: true
-        layer.textureSize: Theme.texSize(width, height)
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {

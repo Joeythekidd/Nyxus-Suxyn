@@ -79,8 +79,8 @@ Item {
             id: holder
             width: pic.width
             height: pic.height
-            x: Theme.px(Math.max(0, (flick.width - width) / 2))
-            y: Theme.px(Math.max(0, (flick.height - height) / 2))
+            x: Math.max(0, (flick.width - width) / 2)
+            y: Math.max(0, (flick.height - height) / 2)
             Image {
                 id: pic
                 source: pane.source

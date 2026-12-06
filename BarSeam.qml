@@ -1,6 +1,6 @@
 // Nyxus Suxyn — the bar's living paint, on its OWN layer.
 //
-// Owner 00:44: keep the glass (stars through the Shelf) AND
+// TRK-3085 · Owner 00:44: keep the glass (stars through the Shelf) AND
 // see swirls. Same Qt surface cannot do both here: additive paint on
 // `nyxus-bar` is discarded, opaque paint covers the stars.
 //
@@ -24,7 +24,6 @@ import QtQuick.Effects
 import Quickshell.Io
 import Quickshell.Hyprland
 import "FogMusic.js" as FM
-import "AwayRule.js" as Rule
 
 PanelWindow {
     id: seam
@@ -208,15 +207,8 @@ PanelWindow {
     // once it is fully out the solver stops stepping (no work for a fog nobody sees) and the moment the music
     // goes down it runs again, so the fade back in is the living fog, not a frozen frame.
     readonly property bool musicFaded: Bus.barMusicUp && paint.opacity <= 0.001
-    // away (Q-002b, owner decision #28): after 5 min with no keyboard/mouse input and no audible music
-    // (AwayWatch.away, the same rule BorderPulse stops its rim on) the fog holds still on the frame it is
-    // showing: no fade, no blank, no jump (restOpacity is 1, so a held paint keeps full opacity). Nothing
-    // steps, no frame is asked for, no layer re-renders. Any input or music starting lifts it in the same
-    // turn and the solver carries on from that frame with its own clock (sim time does not advance while
-    // held, so the stirrers and the dye pick up exactly where they stopped). Switch: bar_fog_away_pause.
-    readonly property bool fogHeld: Rule.fogHeld(seam.locked, seam.fullscreenOver, seam.musicFaded,
-                                                 Prefs.barFogAwayPause, AwayWatch.away)
-    // shell.log's BarSeam loops pointed at the shell.qml delegate
+    readonly property bool fogHeld: seam.locked || seam.fullscreenOver || seam.musicFaded
+    // TRK-4214: shell.log's BarSeam loops pointed at the shell.qml delegate
     // lines because this component wrote `onHdmiScreen` from `seam.screen`
     // during creation while `visible` was bound to that same flag. Eligibility
     // is now owned by shell.qml's Variants model, before this PanelWindow
@@ -227,7 +219,7 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     mask: Region {}
 
-    // true restores the opaque floor, i.e. the pre-08-30 bar.
+    // TRK-3485 — true restores the opaque floor, i.e. the pre-08-30 bar.
     // See the block above the floor Rectangle for why it came off and for
     // the one invariant that keeps it safe (Bar.qml's exclusive zone).
     // ⚠ ON, 2026-09-07, at the WIDGETS' colour rather than Theme.elevated.
@@ -237,7 +229,7 @@ PanelWindow {
     // swirl fully off. A floor is the one thing that cannot be argued with.
     property bool barFloor: true
     // ICE widget body #0d060d. MAGMA matches Theme.void_ (#0a0404), not leftover plum.
-    readonly property color floorBody: Theme.lookMagma ? Theme.void_ : Theme.barFloorIce
+    readonly property color floorBody: Theme.lookMagma ? Theme.void_ : "#0d060d"
     // TRK-3487 probe — the seam's OWN glass. The Shelf above already draws
     // the bar's glass; this is a second copy, and at panelMid 0.34 over
     // swellGround 0.89 it blocks ~93% on its own.
@@ -252,10 +244,10 @@ PanelWindow {
     // `bar_body` = legacy restores the old floor + Pane (and Bar.qml's shelf) in one word.
     property int openFade: 170       // px of eased fade from the window top down (open-top only)
     readonly property bool ownBody: SettingsStore.stringValue("bar_body", "own") !== "legacy"
-    // the in-window sky the sheet refracts.
+    // TRK-3488 — the in-window sky the sheet refracts.
     property bool skyLive: true
 
-    // ── THE POWER MENU IS THE REFERENCE NOW · owner 2026-09-01 ──
+    // ── TRK-3703 · THE POWER MENU IS THE REFERENCE NOW · owner 2026-09-01 ──
     //
     // "the power menu swirls i really like those alot" ... "keep them and can
     // we make the bottom that same way."
@@ -298,7 +290,7 @@ PanelWindow {
     // and floor below is kept and still carries its reasoning, because this
     // surface has now been reversed twice and the next reversal should cost
     // one word.
-    // TRUE, and it is the owner's ruling after seeing both on his
+    // TRK-3704b · TRUE, and it is the owner's ruling after seeing both on his
     // own screen. FALSE ports the power menu's colour treatment onto the bar,
     // which is what he asked for — "keep them and can we make the bottom that
     // same way" — and it does not survive the change of canvas.
@@ -316,7 +308,7 @@ PanelWindow {
     // Flipping this to false restores the port in one line, and the whole
     // measured comparison is in docs/proof/barpaint-0901/.
     //
-    // ── THE START MENU IS THE REFERENCE NOW · owner request ────
+    // ── TRK-4177 · THE START MENU IS THE REFERENCE NOW · owner request ────
     //
     // "make the swirls match across surfaces — the Start menu swirls are the
     // look I want, put those same swirls on the bottom bar and the logout
@@ -348,7 +340,7 @@ PanelWindow {
     // the material law forbids (a flat fill cannot blend and reads as a
     // sticker). The owner's order: the swirls carry "the exact real
     // material" — the canonical five-layer widget glass (SetSlab.qml's
-    // stack). So the plate under the paint is now that stack,
+    // stack, TRK-3372). So the plate under the paint is now that stack,
     // value for value:
     //
     //   0 · Theme.elevated #071318   the opaque floor. Keeps 00:48's "the
@@ -374,7 +366,7 @@ PanelWindow {
     // gets it. Not SetSlab itself: that component has no `topEdge` knob
     // and its Pane rim is a card's, not chrome's — the recipe is
     // transcribed at the bar's own edge rulings instead.
-    // ── THE FLOOR COMES OFF · owner 2026-08-30 ────────────────
+    // ── TRK-3485 · THE FLOOR COMES OFF · owner 2026-08-30 ────────────────
     // "the glass isn't see-through, or look like what I thought it would
     // look like."
     //
@@ -442,7 +434,7 @@ PanelWindow {
         }
     }
 
-    // ── THE SKY, IN THE WINDOW, SO IT CAN BE BENT ─────────────
+    // ── TRK-3488 · THE SKY, IN THE WINDOW, SO IT CAN BE BENT ─────────────
     // TRK-3487 made the bar see-through, but a shader can only sample
     // textures in its OWN window. The Headliner is a different compositor
     // surface, so transparency lets the compositor blend the sky in and never
@@ -491,7 +483,7 @@ PanelWindow {
         radius: 0
     }
 
-    ShaderEffectSource {   // pixel-lint: soft — the sky behind the bar glass, sampled by the glass shader: a soft background, not content
+    ShaderEffectSource {
         id: skyTex
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
@@ -510,7 +502,6 @@ PanelWindow {
         height: Theme.chromeH
         visible: false
         layer.enabled: seam.edgeMelt > 0
-        layer.textureSize: Theme.texSize(width, height)
         Rectangle {
             id: meltR
             anchors.fill: parent
@@ -531,7 +522,6 @@ PanelWindow {
         height: Theme.chromeH
         // open-top fog keeps its own melt mask; otherwise the live eased top-edge dissolve (mock/bar-layered)
         layer.enabled: seam.edgeMelt > 0 || seam.edgeDissolve > 0
-        layer.textureSize: Theme.texSize(width, height)
         layer.effect: seam.edgeMelt > 0 ? meltFx : dissolveFx
         Component { id: meltFx; MultiEffect { maskEnabled: true; maskSource: meltMask } }
         Component { id: dissolveFx; EdgeDissolve { fadePx: seam.edgeDissolve } }
@@ -625,7 +615,7 @@ PanelWindow {
             // different material. Same move as TRK-3417 made for bleed.
             glaze: 1.0
             edging: 1.0
-            // 1.0, the widgets' own value, not 0.55.
+            // TRK-3417 — 1.0, the widgets' own value, not 0.55.
             // The bar is on the five layers now, so it already carried the
             // three bleed pools (rose #ae206c, teal #0aa2d6, plum #891654) —
             // the mechanism that makes widget glass read as glass rather than
@@ -665,14 +655,13 @@ PanelWindow {
         // The widget column is a Bottom-layer window UNDER this one, so fog in the air would wash its bottom
         // cards: the fog is cleared (soft-edged) where the cards are and returns below their bottom edge.
         layer.enabled: seam.edgeDissolve > 0 || seam.colHole
-        layer.textureSize: Theme.texSize(width, height)
         layer.effect: EdgeDissolve {
             fadePx: seam.edgeDissolve > 0 ? (seam.airOpen ? seam.openFade : seam.edgeDissolve) : 0
             holeOn: seam.colHole
             hole: seam.colHoleRect
         }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        anchors.bottomMargin: Theme.px(-(Theme.paintH / 2 - seam.barLift))
+        anchors.bottomMargin: -(Theme.paintH / 2 - seam.barLift)
         // The tank is `paintH`, as it has been since TRK-3396; `airH` is air
         // added ABOVE it and declared as such (`headroom`), so the field is
         // fitted to the tank and not to this number. At "off" both are 0
@@ -793,7 +782,7 @@ PanelWindow {
         // plum-black room (plumHaze), and a body almost as dark as the
         // plate it replaces. This cut measures (48,18,42) at the top and
         // H296 at the foot. The first cut was three times lighter and pink.
-        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? ContentPalette.violetDark1 : seam.mixc(Theme.violetDeep, Theme.plumHaze), ContentPalette.skyDark1, seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
+        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? "#3a1a55" : seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
         // ── "bar": the fog is the bar ───────────────────────────────────
         // Solid, not see-through: the ITEM runs at 1.0 (below) and the light
         // is cut by the same factor instead, so the fog is as dark as the
@@ -805,7 +794,7 @@ PanelWindow {
         // there any more, and the left of the bar emptied)
         // The body is the DARK stop of whichever ramp it wears; what the
         // stirrers lay through it is the light.
-        fogBedColor: [ ContentPalette.pinkDustyLight, seam.alienTone ? ContentPalette.purple : Theme.paintPaleWine[3], ContentPalette.blueDeep1, ContentPalette.orangeDeep2, ContentPalette.pinkDustyLight ][seam.fogKind]
+        fogBedColor: [ "#d8c4d2", seam.alienTone ? "#8a46b0" : Theme.paintPaleWine[3], "#274b7a", "#6b3320", "#d8c4d2" ][seam.fogKind]
         ambientRoam: seam.airBar ? (seam.fluidFog ? 0.45 : 1.0) : 0
         fogBody: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 0.6 : 0.8) : 0
         fogFolds: seam.airBar && !seam.fluidFog ? (seam.fogKind === 2 ? 1.4 : 0.55) : 0   // soft depth inside, not flat ash
@@ -829,10 +818,10 @@ PanelWindow {
         fogFar: 0.3
         fogGrain: seam.airBar && !seam.fluidFog ? 0.06 : 1.0   // no popcorn: the edge curls, it does not crust
         fogShadow: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 1.0 : 0.8) : 1.0
-        fogKey:  [ Theme.lookPeak, seam.alienTone ? ContentPalette.purpleLight2 : seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
+        fogKey:  [ Theme.lookPeak, seam.alienTone ? "#E69BF0" : seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
         // Lightning is blue-white whatever the fog is wearing — it is the
         // one light in here that is not the look's. MAGMA's is its hot cream.
-        boltColor: Theme.lookMagma ? Theme.lookPeak : ContentPalette.indigoPale1
+        boltColor: Theme.lookMagma ? Theme.lookPeak : "#e6e2ff"
         // 1.1 on the fog bar, down from the 1.6 it was first tried at: on fog
         // this dark a full-strength strike at 1.6 washed 45% of the bar under
         // 4.5:1 for one frame (measured, real QML). Lightning is meant to be
@@ -882,19 +871,19 @@ PanelWindow {
         // "tinted to the palette (no orange)". One pale tint of the fog's
         // own hue for the line, and the look's two lights for the notes.
         //                 fog        bar·plum   bar·glacier  bar·magma  fog·magma
-        inlayColor: [ ContentPalette.skyPale1, Theme.lookPeak, ContentPalette.skyPale5,   Theme.lookPeak, ContentPalette.amberPale3 ][seam.fogKind]
+        inlayColor: [ "#eef6ff", Theme.lookPeak, "#c8e8f8",   Theme.lookPeak, "#ffdcb8" ][seam.fogKind]
         // the two ends of the one gradient everything in the fog glows in
         // (swirl_view.frag § ITS LIGHT): low and high. In "bar·plum" they are
         // the treble clef's, warm orange-cream below and teal-mint above.
-        inlayWarm:  [ ContentPalette.pinkLight2, Theme.iceCyan, ContentPalette.skyLight1,   Theme.iceCyan, ContentPalette.orangeLight ][seam.fogKind]
-        inlayCool:  [ ContentPalette.skyLight1, Theme.iceCyan, ContentPalette.indigoPale2,   Theme.iceCyan, ContentPalette.amberLight1 ][seam.fogKind]
-        fogGlow: [ Theme.lookPale, seam.alienTone ? ContentPalette.sky : seam.mixc(Theme.plumGlow, Theme.plum), ContentPalette.blueDeep1, seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
+        inlayWarm:  [ "#f29ccf", Theme.iceCyan, "#a9dcf7",   Theme.iceCyan, "#ffb070" ][seam.fogKind]
+        inlayCool:  [ "#a9dcf7", Theme.iceCyan, "#cbbcff",   Theme.iceCyan, "#ffd8a8" ][seam.fogKind]
+        fogGlow: [ Theme.lookPale, seam.alienTone ? "#20BBED" : seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
         // Owner 2026-09-10: swirls on the bar when music is not playing;
         // spectrum FlipPlate is the face when it is. `visible` stays on so
         // the solver keeps a field ready; opacity follows Bus.barMusicUp
         // (Bar.qml's hysteresis, not a second timer).
         visible: Prefs.swirlEnabled
-        // ── LIQUID GLASS · owner 2026-08-30 ───────────────────
+        // ── TRK-3481 · LIQUID GLASS · owner 2026-08-30 ───────────────────
         // "what if we made like a liquid glass as the swirls instead ...
         // using the glass materials instead?"
         //
@@ -934,7 +923,7 @@ PanelWindow {
         // wearing bright filigree. That is what goes back, now over a bar that
         // is genuinely see-through rather than over an opaque plate.
         liquidStrength: 0
-        // the tint comes down. At 0.38 it was a broad glacier
+        // TRK-3488 — the tint comes down. At 0.38 it was a broad glacier
         // area-fill and the owner's photo showed what a flat colour over a
         // region reads as: smoke, not glass. Real glass barely tints; it
         // DISTORTS what is behind it. The refraction now carries the effect,
@@ -967,11 +956,11 @@ PanelWindow {
         // what is behind it; the stars now bend THROUGH the sheet instead of
         // being hidden by it, which is the whole idea.
         liquidThreshold: 0.30
-        // the sheet bends the real starfield behind it, with the
+        // TRK-3488 — the sheet bends the real starfield behind it, with the
         // wavelength separation real glass has.
         refractSource: skyTex
         // ⚠ 0.10 was far too low to see. The earlier finding that "refraction
-        // does not read" was measured when there was NOTHING
+        // does not read" (TRK-3482) was measured when there was NOTHING
         // structured behind the sheet — it was bending the bar's own smooth
         // gradient. Since TRK-3487 made the bar transmit and TRK-3488 put the
         // real sky in-window, it is bending STARS, which are point sources:
@@ -1053,7 +1042,7 @@ PanelWindow {
         // (the property's own documented meaning; ⚠ not frozen). Bar
         // instance only; measured step cost ~0.4 ms, so panel-rate stepping
         // stays cheap. Every other surface keeps the tier's 60.
-        // ⚠ WAS 0 (follow the panel, i.e. 144 Hz here). TRK-3473
+        // ⚠ TRK-3498 — WAS 0 (follow the panel, i.e. 144 Hz here). TRK-3473
         // set that to smooth hover motion, and it worked, but the shell was
         // measured at 73% of a core with this bar running: 144 solver steps a
         // second on a field whose forms turn over in seconds is most of that
@@ -1072,7 +1061,7 @@ PanelWindow {
         // the SOLVER (dye thickness drives the occlusion), so the motion is
         // untouched — not one solver knob moves. Only this instance pins;
         // every other Swirl surface keeps following Prefs.swirlMode.
-        // gated. Off the pin, this follows `Prefs.swirlMode`
+        // TRK-3703 — gated. Off the pin, this follows `Prefs.swirlMode`
         // exactly as PowerMenu's Swirl does (it sets no `paintMode` at all),
         // so "the same way" is the same BEHAVIOUR and not merely the same
         // picture: both surfaces now answer to the one Settings key, and the
@@ -1082,7 +1071,7 @@ PanelWindow {
         paintMode: Theme.lookMagma
             ? "paint"
             : (seam.occluder ? "shadow-bar" : Prefs.swirlMode)
-        // ── owner 2026-08-30, looking at the deployed bar ─────
+        // ── TRK-3478 · owner 2026-08-30, looking at the deployed bar ─────
         // "the bottom bar, the background or the layers don't look like that
         // of the widgets."
         //
@@ -1125,7 +1114,7 @@ PanelWindow {
         // 0.06 measured WORSE than 0.12 on both axes (run-to-run field
         // variance is real here — these are live sims, not fixtures — so the
         // two ends were read as a trend, not to the second decimal).
-        // ── THE BEAT HAS TO BE SEEN, NOT COMPUTED ─────────────
+        // ── TRK-3496 · THE BEAT HAS TO BE SEEN, NOT COMPUTED ─────────────
         // The field WAS reacting all along — measured at 81 ms spacing with
         // music playing, per-frame motion pulses 3.15 → 6.44 → 3.81 → 6.40,
         // a 2x swing on hits. The owner still could not see it, and he was
@@ -1138,7 +1127,7 @@ PanelWindow {
         // makes the swirl BLOOM on the beat, which the eye catches instantly.
         // The solver drive stays — it is what makes the forms churn — but the
         // visible signal now rides the display stage where it can be seen.
-        // gated. -1 is `Swirl`'s own "use the ladder" sentinel,
+        // TRK-3703 — gated. -1 is `Swirl`'s own "use the ladder" sentinel,
         // and with `paintMode` below also falling through to a non-shadow
         // string the ladder resolves to 0, which is what puts the display on
         // the colour branch. Both halves have to agree or the rung wins.
@@ -1146,12 +1135,12 @@ PanelWindow {
         ramp: PaintMood.ramp     // his live bar's own ramp: plum/periwinkle, not pale wine
         sweepLo: 0
         sweepHi: 1.0
-        // 1.35 is `Swirl`'s default and therefore what the power
+        // TRK-3703 — 1.35 is `Swirl`'s default and therefore what the power
         // menu runs, having never set it. It shapes where along the sweep the
         // dye lands, so it only means anything on the colour branch.
         sweepGamma: seam.occluder ? 1.0 : 1.35
         impulseRadius: Theme.lookMagma ? 0.10 : 0.15
-        // the power menu runs 0.62 (TRK-3669, the value the owner
+        // TRK-3703 — the power menu runs 0.62 (TRK-3669, the value the owner
         // approved the same morning he said he liked its swirls) and it is the
         // ONE display knob that is not inert on either branch. 0.45 here: see
         // the measured table above the display stage — a permanent strip with
@@ -1199,7 +1188,7 @@ PanelWindow {
                 easing.bezierCurve: Theme.curveMove
             }
         }
-        // ── THE DISPLAY STAGE, NOT THE RAMP · owner 2026-08-28 ──
+        // ── TRK-3395 · THE DISPLAY STAGE, NOT THE RAMP · owner 2026-08-28 ──
         // "we need to make that colour more plum purple." Seven reference
         // images, measured: a plum-burgundy swatch, plum-purple powder paint,
         // two dark blue-purple photos, a poster, and two burgundy-plum stock
@@ -1238,7 +1227,7 @@ PanelWindow {
         // impulseRadius (livelier, rounder motion) and force+ambientAmp
         // (scaled together for SLOW drift, the TRK-3074 rule) as INSTANCE
         // overrides; simShort stays trunk. Every other surface untouched.
-        // ── THE DISPLAY STAGE, PORTED ────────────────
+        // ── TRK-3703 · THE DISPLAY STAGE, PORTED ────────────────
         // The power-menu column is what PowerMenu.qml actually runs: it sets
         // `exposure: 1.15` and leaves the other three at `Swirl.qml`'s
         // defaults, so those defaults ARE the treatment being copied.
@@ -1305,7 +1294,7 @@ PanelWindow {
         saturation: seam.airBar && !seam.fluidFog ? 1.10
                                 : (Theme.lookMagma ? 1.22 : (seam.occluder ? 1.45 : 1.22))
         sheen: seam.airBar && !seam.fluidFog ? 0.12 : (Theme.lookMagma ? 0.35 : (seam.occluder ? 0.12 : 0.18))
-        // ── THE TOP EDGE FADES · owner 2026-08-28 ────────────
+        // ── TRK-3396 · THE TOP EDGE FADES · owner 2026-08-28 ────────────
         // "almost like this, I tried to get it better as fading and darker."
         // The screenshots show why: the paint stops at a HARD HORIZONTAL LINE
         // partway up the strip. That line is not a design, it is the top of
@@ -1355,11 +1344,11 @@ PanelWindow {
         // load — "Property value set multiple times"; the caged
         // shell-load-check caught it, the live shell rode the old config.)
         injectGain: Theme.lookMagma ? 0.70 : 1.75
-        // the stirrers sweep at constant speed instead of
+        // TRK-3484 — the stirrers sweep at constant speed instead of
         // dwelling at their turning points. Sine dwell was pooling the field
         // at both ends of a 22.9:1 bar and starving the middle, which is what
         // the owner's 08-30 screenshot shows. Bar only.
-        // ── owner 2026-08-31: "different motion ... like swirls" ──
+        // ── TRK-3493 · owner 2026-08-31: "different motion ... like swirls" ──
         // 0.72 is mostly shear with a little drag left in — a spiral rather
         // than a pure rotation, which is what a stirred fluid actually does.
         // Pure 1.0 spins neatly and reads mechanical; leaving some along-path
@@ -1404,9 +1393,9 @@ PanelWindow {
         decayRate: 0.36           // was 0.50 — strokes live ~40% longer
         shadowNorm: 1.55          // trunk 2.2 — young thin paint reads DARK
                                   // immediately instead of ghost-faint
-        shadowFlowLine: 38 * (1.0 + 1.45 * Beat.kick)        // the thin glow filament riding
+        shadowFlowLine: 38 * (1.0 + 1.45 * Beat.kick)        // TRK-3466: the thin glow filament riding
                                   // the strokes' T~0.6 isoline; bar only
-        // ── the SECOND contour · owner 2026-08-30 ────────────
+        // ── TRK-3476 · the SECOND contour · owner 2026-08-30 ────────────
         // "the swirl doesn't read as swirling enough — more visible motion
         // and turbulence, not just a static tint or wash."
         //
@@ -1472,7 +1461,7 @@ PanelWindow {
         shadowFilament: 30 * (1.0 + 1.45 * Beat.kick)
         shadowFilamentT: 0.30
         shadowFilamentW: 0.08
-        // the wash on paint-free ground, down from TRK-3475's
+        // TRK-3478 — the wash on paint-free ground, down from TRK-3475's
         // 0.88. That 0.88 was set for a real defect (at 0.10 the ground
         // tracked the dye and flipped dull<->correct with the music) and the
         // defect has not gone away — what changed is that the contours now
@@ -1488,7 +1477,7 @@ PanelWindow {
         audioMid: Beat.mid
         audioHigh: Beat.high
         audioPulse: Beat.pulse
-        // ── owner 2026-08-31 ──────────────────────────────────
+        // ── TRK-3494 · owner 2026-08-31 ──────────────────────────────────
         // "drive it a lot harder so you can actually see it to the music."
         // The shipped boost was a nudge (1 + 0.7*bass + 0.5*pulse); 4.5x the
         // AC term makes a track unmistakable in the field's speed. Only the
@@ -1504,7 +1493,7 @@ PanelWindow {
         // transients puff new material in rather than only pushing the
         // existing field faster.
         audioDyeKick: 1.6
-        // ── the bar becomes a liquid spectrum ─────────────────
+        // ── TRK-3495 · the bar becomes a liquid spectrum ─────────────────
         // Five bands from the engine's own VIS_BANDS, laid left to right:
         // bass · low · mid · high · air. Each owns a slice of the width, and
         // the stirrers are driven by whichever slice they are crossing — so
@@ -1532,7 +1521,7 @@ PanelWindow {
         // 17x multiplier on paper and 12% in practice. 9.0 makes the spectrum
         // unmistakable on either path.
         spectrumDrive: 9.0
-        // ── owner 2026-08-31 ──────────────────────────────────
+        // ── TRK-3497 · owner 2026-08-31 ──────────────────────────────────
         // "theres no color ... youd want color so you can really see it
         // moving ... add like glacier to it only when music plays though."
         //
@@ -1564,8 +1553,8 @@ PanelWindow {
     // ⚠ `look` by tempo/brightness is argued, not yet heard against real
     // music: the harness has no audio and never will.
     readonly property var boltLights: Theme.lookMagma
-        ? [ Theme.lookPeak, Theme.lookHot, ContentPalette.amberNeon1, ContentPalette.amberLight1 ]
-        : [ ContentPalette.indigoPale1, Theme.plumGlow, ContentPalette.violetLight3, ContentPalette.skyLight2 ]
+        ? [ Theme.lookPeak, Theme.lookHot, "#ffa500", "#ffd8a8" ]
+        : [ "#e6e2ff", Theme.plumGlow, "#9a6bff", "#7fd8ff" ]
     property real _boltHue: Math.random()
     function strikeColor() {
         const how = Prefs.barFogBoltColors;
@@ -1804,10 +1793,6 @@ PanelWindow {
                          paintMode: p.paintMode, fog: p.fog, openTop: p.openTop, headroom: p.headroom,
                          fogBed: p.fogBed, intensity: p.intensity },
                 glass: { visible: glassBase.visible, h: glassBase.height },
-                hold: { held: w.fogHeld, why: Rule.heldWhy(w.locked, w.fullscreenOver, w.musicFaded,
-                                                           Prefs.barFogAwayPause, AwayWatch.away),
-                        awayPause: Prefs.barFogAwayPause, away: AwayWatch.away, steps: p._stepCount,
-                        time: p.time, stalled: p._stalled },
                 sys: { gpuClass: Sys.gpuClass, gpuStep: Sys.swirlGpuStep,
                        hasBattery: Sys.hasBattery, charging: Sys.batteryCharging }
             };

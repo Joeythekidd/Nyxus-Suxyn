@@ -1,8 +1,7 @@
 pragma ComponentBehavior: Bound
 // Nyxus Suxyn — Settings ▸ Privacy & Security ▸ Privacy.
 // Clipboard history is cliphist (already watching). Clear happens in this
-// window. Q-014: Location lists the two real lookups (automatic time zone, Weather) with live state; crash
-// reports + Phone link switches are the same PrivacyChoice the first-run Welcome uses.
+// window. No location daemon is claimed.
 //
 // TRK-4300 (item 20) · RECENT FILES + APP PERMISSIONS. Recent files is GTK's
 // shared list (~/.local/share/recently-used.xbel). "Clear" REWRITES it as an
@@ -45,19 +44,10 @@ SetPage {
     property var permApps: []             // [{ app, rows: [{ table, object, permissions }] }]
     property string permNote: ""
     property string resetApp: ""
-    // Automatic time zone (read only here: switching it needs the system, so that is on Date & time)
-    property bool autoTz: false
-    property bool autoTzHere: false
-    property string autoTzNote: ""
-    readonly property string execPath: "PATH="
-        + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
-        + ":" + Quickshell.env("PATH")
 
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
-        autoTzProbe.running = true;
-        pcWeather.reread(); pcCrash.reread(); pcPhone.reread();
         clipCountProc.running = true;
         deviceProc.running = true;
         recentProc.running = true;
@@ -65,24 +55,7 @@ SetPage {
         permProc.running = true;
     }
 
-    Process {
-        id: autoTzProbe
-        running: false
-        command: ["env", page.execPath, "nyxus-autotz", "status", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var d = JSON.parse(String(this.text || "").trim());
-                    page.autoTzHere = true;
-                    page.autoTz = !!d.enabled;
-                    page.autoTzNote = d.current ? String(d.current) : "";
-                } catch (e) { page.autoTzHere = false; }
-            }
-        }
-    }
-
     Component.onCompleted: {
-        autoTzProbe.running = true;
         clipCountProc.running = true;
         deviceProc.running = true;
         recentProc.running = true;
@@ -562,45 +535,14 @@ SetPage {
     SetCard {
         heading: qsTr("Location")
         tone: page.tone
-        note: qsTr("Two things look up where this computer is, each with its own switch: automatic time zone when you join a network, and Weather at start and every 30 minutes. They ask the location service (nearby Wi-Fi, through BeaconDB), then your internet address (geojs.io, ipwho.is); Weather names the town through OpenStreetMap.")
+        note: qsTr("This system has no location service, so nothing here can turn tracking on.")
 
+        // a fact, not a control: there is no location service to switch
         SetRow {
-            icon: "clock"
-            title: qsTr("Automatic time zone")
-            sub: page.autoTzHere
-                 ? (page.autoTz ? qsTr("On: set from where you are when you join a network")
-                                : qsTr("Off: it only changes when you change it"))
-                 : qsTr("Could not read the state of automatic time zone")
-            valueText: page.autoTzHere ? (page.autoTz ? qsTr("On") : qsTr("Off")) : ""
-            navigates: true
-            onActivated: Bus.openSettings("datetime")
-        }
-
-        SetRow {
-            icon: "globe"
-            title: qsTr("Weather finds my place")
-            sub: pcWeather.sub
-            PrivacyChoice { id: pcWeather; kind: "weather"; tone: page.tone }
-        }
-    }
-
-    SetCard {
-        heading: qsTr("Crash reports and Phone link")
-        tone: page.tone
-        note: qsTr("Crash reports stay on this computer. Phone link sends files, notifications and clipboard to a phone you pair, over your local network, and opens a network port while it is on.")
-
-        SetRow {
-            icon: "log"
-            title: qsTr("Keep crash reports")
-            sub: pcCrash.sub
-            PrivacyChoice { id: pcCrash; kind: "crash"; tone: page.tone }
-        }
-
-        SetRow {
-            icon: "phone"
-            title: qsTr("Phone link")
-            sub: pcPhone.sub
-            PrivacyChoice { id: pcPhone; kind: "phone"; tone: page.tone }
+            icon: "marker"
+            title: qsTr("Location services")
+            sub: qsTr("None on this system · Weather looks up your place only when you ask")
+            valueText: qsTr("None")
         }
     }
 
@@ -609,7 +551,7 @@ SetPage {
         tone: page.tone
         note: qsTr("Other things this desktop keeps. Each one is set on its own page.")
 
-        // a POINTER, never a second writer. One key, one control,
+        // TRK-3812 · a POINTER, never a second writer. One key, one control,
         // and that control lives with the rest of the bar's media settings —
         // two stones writing `lyrics_online` is how a page and a shell end up
         // disagreeing about what somebody consented to.

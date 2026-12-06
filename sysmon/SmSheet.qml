@@ -47,7 +47,7 @@ Item {
             Text {
                 text: shx.title
                 color: Theme.text
-                font.family: Theme.fUi
+                font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tHead + 3
                 font.weight: Theme.wTitle
                 renderType: Theme.textCrisp

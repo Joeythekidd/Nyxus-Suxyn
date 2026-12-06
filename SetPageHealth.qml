@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ System ▸ Health.
+// Nyxus Suxyn — Settings ▸ System ▸ Health (TRK-1233).
 //
 // `nyxus doctor` and `nyxus status` as a page. Two processes, each run ONCE
 // when the page opens and again only when asked (About's rule: no timer, a
@@ -215,7 +215,7 @@ SetPage {
         id: doctorProc
         running: false
         command: ["sh", "-c",
-                  // shipped-first (ruling: SetPageBackup.qml).
+                  // TRK-3435: shipped-first (ruling: SetPageBackup.qml).
                   'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
                   + "if command -v nyxus-doctor >/dev/null 2>&1; then exec nyxus-doctor --json --fast; fi; "
                   + "exec nyxus doctor --json --fast"]
@@ -494,9 +494,8 @@ SetPage {
                 var w = String(Sys.batteryStatusWord || "");
                 if (Sys.batteryCharging)
                     return w !== "" ? w.charAt(0).toUpperCase() + w.substring(1) : qsTr("On the charger");
-                return Sys.batteryPercent <= BatteryWatch.lowPercent
-                    ? qsTr("On battery · at %1% it will %2 by itself").arg(BatteryWatch.actionPercent).arg(BatteryWatch.actionPhrase)
-                    : qsTr("On battery");
+                return Sys.batteryPercent <= 15 ? qsTr("On battery · if you wait, it will sleep, then switch off")
+                                                : qsTr("On battery");
             }
             valueText: qsTr("%1%").arg(Sys.batteryPercent)
         }

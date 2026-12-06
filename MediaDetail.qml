@@ -173,10 +173,9 @@ Item {
                     anchors.fill: parent
                     columns: 2
                     layer.enabled: visible
-                    layer.textureSize: Theme.texSize(width, height)
                     Repeater {
                         model: det.collage ? ML.arts(det.coll.art).slice(0, 4) : []
-                        Image { required property var modelData; width: Theme.px(det.heroArt / 2); height: Theme.px(det.heroArt / 2); source: ML.artUrl(modelData); fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(200, 200); asynchronous: true }
+                        Image { required property var modelData; width: det.heroArt / 2; height: det.heroArt / 2; source: ML.artUrl(modelData); fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(200, 200); asynchronous: true }
                     }
                 }
             }
@@ -193,7 +192,7 @@ Item {
                     Layout.fillWidth: true
                     text: det.title
                     color: Theme.text
-                    font.family: Theme.uiFont(Math.round((det.isCollection ? 30 : Theme.tDisplay) * det.a.ui)); font.pixelSize: Math.round((det.isCollection ? 30 : Theme.tDisplay) * det.a.ui); font.weight: Font.DemiBold
+                    font.family: Theme.fUiTitle; font.pixelSize: Math.round((det.isCollection ? 30 : Theme.tDisplay) * det.a.ui); font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     renderType: Theme.textCrisp
                 }

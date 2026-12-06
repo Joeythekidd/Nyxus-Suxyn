@@ -93,7 +93,6 @@ Item {
             Item {
                 width: 348; height: 400
                 layer.enabled: true
-                layer.textureSize: Theme.texSize(width, height)
                 layer.smooth: true
                 // ── thermal crown: CPU · GPU · RAM · CASE ───────────────
                 Repeater {
@@ -132,7 +131,7 @@ Item {
                         RxSpin {
                             cx: m.cx; cy: m.cy
                             rotation: sec.aw
-                            Rectangle { x: 122; y: Theme.px(-0.6); width: 17; height: Theme.px(1.2); color: FaceKit.a(FaceKit.warn, 0.8) }
+                            Rectangle { x: 122; y: -0.6; width: 17; height: 1.2; color: FaceKit.a(FaceKit.warn, 0.8) }
                         }
                         FaceLabel {
                             bx: sec.lx; by: sec.ly - 5; align: "center"
@@ -157,7 +156,6 @@ Item {
                 Item {
                     x: -120; y: -120; width: 240; height: 240
                     layer.enabled: true
-                    layer.textureSize: Theme.texSize(width, height)
                     layer.smooth: true
                 RxTicks {
                     x: 120; y: 120
@@ -174,7 +172,6 @@ Item {
                 Item {
                     x: -120; y: -120; width: 240; height: 240
                     layer.enabled: true
-                    layer.textureSize: Theme.texSize(width, height)
                     layer.smooth: true
                 RxTicks {
                     x: 120; y: 120
@@ -190,7 +187,6 @@ Item {
             Item {
                 width: 348; height: 400
                 layer.enabled: true
-                layer.textureSize: Theme.texSize(width, height)
                 layer.smooth: true
                 // ── load rings, 270° from 135° ─────────────────────────
                 RxLoadRing { cx: m.cx; cy: m.cy; r: 84; lw: 10; frac: m.sys.cpuPercent / 100; lvl: m.lvCpu }

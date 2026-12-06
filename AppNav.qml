@@ -80,7 +80,6 @@ Item {
     }
 
     Item {
-        Accessible.ignored: true
         visible: n.cap.length === 0
         anchors.fill: parent
 

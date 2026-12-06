@@ -35,7 +35,8 @@ Column {
                 anchors.leftMargin: Theme.s4
                 anchors.verticalCenter: parent.verticalCenter
                 width: 22; height: 22
-                sourceSize: Theme.iconTex(22)
+                sourceSize.width: 44
+                sourceSize.height: 44
                 source: Quickshell.iconPath(String(appRow.modelData.id).replace(/\.desktop$/, ""), "application-x-executable")
             }
             Text {

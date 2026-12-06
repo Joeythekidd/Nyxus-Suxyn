@@ -42,7 +42,7 @@ Item {
     // Typed wrappers — paintLayers rungs are hex strings; Theme.soften
     // reads .r/.g/.b. Passing a string is the PQ 08-21 NaN-black cut.
     readonly property color markWash: Theme.paintLayers.glacier[3]
-    // 5 px sheen only: glacier peak toward swirl teal glow.
+    // TRK-3060 — 5 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
     readonly property color swirlPeak: Theme.mix(Theme.tokenAccentPeak, Theme.tealGlow, 0.30)
 
@@ -158,7 +158,7 @@ Item {
         e.accepted = true;
     }
     onActiveFocusChanged: if (!choice.activeFocus && menu.open && !menu.pointerInside) menu.close()
-    // ── THE SEGMENTED FORM COULD BE FOCUSED BUT NOT OPERATED ──
+    // ── TRK-3730 · THE SEGMENTED FORM COULD BE FOCUSED BUT NOT OPERATED ──
     // `activeFocusOnTab` is true for BOTH renderings, but only the dropdown
     // answered the keyboard (Space/Return open the menu). A segmented choice
     // took the Tab stop, showed no focus ring, and did nothing to any key —
@@ -192,7 +192,7 @@ Item {
     }
 
     // ── SEGMENTED ───────────────────────────────────────────────────────
-    // ── THE OUTER FRAME IS GONE ──────────────────────────────
+    // ── TRK-3645 · THE OUTER FRAME IS GONE ──────────────────────────────
     // It used to draw a hairline at `Theme.r1` = 8, offset -3, wrapping
     // chips that draw their own hairline at `Theme.r1 - 2` = 6.
     //
@@ -277,16 +277,15 @@ Item {
     }
 
     // ── MENU BUTTON ─────────────────────────────────────────────────────
-    // closed chip was the same empty plate SetButton was:
+    // TRK-3029 — closed chip was the same empty plate SetButton was:
     // void_@0.50, no seam, no thickness. Same cut-glass as TRK-3023:
     // 1 px glacier[4] hairline, 5 px peak sheen, 3 px glacier[0] lip,
     // hover glacier[3]@0.18. Height stays 26. Segmented SwirlChip /
-    // StateEdge, popover crown, delegates, createObject
+    // StateEdge, popover crown (TRK-3012), delegates, createObject
     // are not this block.
     // ── many options: the value pill with a chevron (approved StChoice) ─────
     // It replaces the 26 px glass capsule with its living-paint chip, sheen and lip.
     SmoothRect {
-        Accessible.ignored: true
         id: btn
         visible: !choice.segmented
         anchors.right: parent.right
@@ -414,7 +413,6 @@ Item {
             // list. Without it the only way to dismiss is to pick something,
             // which is not a choice, it is a demand.
             Item {
-                Accessible.ignored: true
                 parent: pop.parent
                 anchors.fill: parent
                 z: pop.z - 1
@@ -442,10 +440,6 @@ Item {
                 onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                 HoverHandler { onHoveredChanged: menu.pointerInside = hovered }
                 delegate: Item {
-                    Accessible.role: Accessible.MenuItem
-                    Accessible.name: opt.modelData.label
-                    Accessible.focusable: true
-                    Accessible.onPressAction: choice.select(opt.modelData.value)
                     id: opt
                     required property var modelData
                     required property int index

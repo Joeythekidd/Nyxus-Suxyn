@@ -5,10 +5,10 @@ import QtQuick
 Rectangle {
     id: card
     property string title: "STARLIGHT"
-    property color neon: ContentPalette.magentaNeon2
+    property color neon: "#ff2bd6"
     width: 320
     height: 480
-    color: ContentPalette.purpleNight3
+    color: "#100814"
     border.color: card.neon
     border.width: 8
 
@@ -17,7 +17,7 @@ Rectangle {
         anchors.margins: 18
         color: Qt.rgba(card.neon.r, card.neon.g, card.neon.b, 0.18)
         gradient: Gradient {
-            GradientStop { position: 0.0; color: ContentPalette.purpleNight1 }
+            GradientStop { position: 0.0; color: "#1a0820" }
             GradientStop { position: 1.0; color: card.neon }
         }
         Column {
@@ -26,7 +26,7 @@ Rectangle {
             Text {
                 renderType: Theme.textCrisp
                 text: card.title
-                color: ContentPalette.magentaPale2
+                color: "#fff4ff"
                 font.pixelSize: 28
                 font.letterSpacing: 3
                 font.bold: true
@@ -39,7 +39,7 @@ Rectangle {
                 height: 80
                 radius: 40
                 color: "transparent"
-                border.color: ContentPalette.yellowNeon1
+                border.color: "#ffea00"
                 border.width: 4
                 anchors.horizontalCenter: parent.horizontalCenter
             }

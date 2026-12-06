@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — THE ROOMS: the grid, drawn once.
+// Nyxus Suxyn — THE ROOMS: the grid, drawn once (TRK-1701).
 //
 // ONE drawing of the grid, used by the HUD map (Station.qml) and by the
 // Settings page (SetPageStation.qml). A second drawing is how the map and the
@@ -151,7 +151,6 @@ Item {
             // the whole cell is the hit target, and it is dead while the map
             // is not fully up — a stray click on a fading overlay must not
             // teleport anyone
-            KitTip { hovered: gridView.focusWs === cell.ws && gridView.interactive; text: cell.name; side: "above" }
             MouseArea {
                 anchors.fill: parent
                 enabled: gridView.interactive && cell.name !== ""
@@ -205,7 +204,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("CARRYING")
                 color: Theme.text
-                font.family: Theme.fUi
+                font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: 2
                 font.weight: Font.DemiBold

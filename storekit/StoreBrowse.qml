@@ -178,10 +178,6 @@ ColumnLayout {
                 Repeater {
                     model: br.more
                     delegate: Item {
-                        Accessible.role: Accessible.Button
-                        Accessible.name: String(mr.modelData.name)
-                        Accessible.focusable: true
-                        Accessible.onPressAction: br.s.openDetail(mr.modelData)
                         id: mr
                         required property var modelData
                         Layout.fillWidth: true

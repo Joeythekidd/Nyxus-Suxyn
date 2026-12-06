@@ -16,8 +16,8 @@ Item {
             c.lineCap = "round"
 
             // Exhaust
-            c.strokeStyle = ContentPalette.yellowNeon1
-            c.fillStyle = ContentPalette.orangeNeon3
+            c.strokeStyle = "#ffea00"
+            c.fillStyle = "#ff6b2b"
             c.lineWidth = 10
             c.beginPath()
             c.moveTo(w * 0.42, h * 0.62)
@@ -27,12 +27,12 @@ Item {
             c.lineTo(w * 0.58, h * 0.62)
             c.closePath()
             c.fill()
-            c.strokeStyle = ContentPalette.cyanNeon1
+            c.strokeStyle = "#00e5ff"
             c.stroke()
 
             // Body
-            c.fillStyle = ContentPalette.magentaNeon2
-            c.strokeStyle = ContentPalette.cyanNeon1
+            c.fillStyle = "#ff2bd6"
+            c.strokeStyle = "#00e5ff"
             c.lineWidth = 14
             c.beginPath()
             c.moveTo(w * 0.50, h * 0.08)
@@ -45,14 +45,14 @@ Item {
             c.stroke()
 
             // Window
-            c.fillStyle = ContentPalette.cyanNeon1
+            c.fillStyle = "#00e5ff"
             c.beginPath()
             c.arc(w * 0.50, h * 0.34, w * 0.07, 0, Math.PI * 2)
             c.fill()
 
             // Fins
-            c.fillStyle = ContentPalette.yellowNeon1
-            c.strokeStyle = ContentPalette.magentaNeon2
+            c.fillStyle = "#ffea00"
+            c.strokeStyle = "#ff2bd6"
             c.lineWidth = 8
             c.beginPath()
             c.moveTo(w * 0.32, h * 0.48)

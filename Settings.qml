@@ -66,10 +66,6 @@ FloatingWindow {
     // "dead after IPC dismiss" QA bug: reproduced 2026-11-24 headless). A
     // Binding element re-asserts on the next Bus.settingsOpen change.
     Binding { target: win; property: "visible"; value: Bus.settingsOpen }
-    // ls-win-by-address: WinCtl hands this window its Hyprland address when the toplevel maps (the same claim every
-    // AppWindow makes), so focusing and "is it mapped" no longer depend on the TRANSLATED title.
-    property string hyprAddress: ""
-    Component.onDestruction: WinCtl.release(win)
     // Opaque void, not transparent: a see-through window on tty1 is the
     // voyage sky (stars + planet) and reads as "Settings opened a wallpaper".
     color: Theme.void_
@@ -146,7 +142,7 @@ FloatingWindow {
     readonly property bool hasLanding: win.currentCategory !== ""
                                        && SettingsCatalog.inCategory(win.currentCategory).length > 1
 
-    // ══ THE DRAWERS ══════════════════════════════════════════
+    // ══ THE DRAWERS (TRK-3224) ══════════════════════════════════════════
     // "" · "notify". (TRK-4300: the "hub" drawer is retired — the sidebar IS
     // the switcher now; SetHubDock.qml is kept on disk, unused.) ONE string, and that is the whole enforcement of
     // the owner's TRK-1811 ruling — *one section at a time, the rail is the
@@ -166,7 +162,7 @@ FloatingWindow {
     }
 
     readonly property bool searching: win.query.trim().length > 0
-    // keep the results that are real answers. Cross-link keywords
+    // TRK-4300: keep the results that are real answers. Cross-link keywords
     // (Display lists "bluetooth, sound, printers" so those words find it)
     // also make five other pages match "night light" weakly; anything under
     // 40% of the best score is that echo, not an answer.
@@ -248,7 +244,7 @@ FloatingWindow {
               emit model "$(hostnamectl --json=short 2>/dev/null \\
                             | sed -n 's/.*"HardwareModel":"\\([^"]*\\)".*/\\1/p')"
             fi
-            # Home's "This device" card. Same one Process.
+            # TRK-4300 · Home's "This device" card. Same one Process.
             emit cpu "$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
             emit mem "$(awk '/^MemTotal:/ { printf "%.0f GiB", $2 / 1048576 }' /proc/meminfo 2>/dev/null)"
             emit kernel "$(uname -r 2>/dev/null)"
@@ -430,13 +426,10 @@ FloatingWindow {
                   ? Hyprland.toplevels.values : [];
         if (!all || all.length === 0)
             return -1;
-        var own = String(qsTr("Settings"));     // translated: the window's own title prefix, not an English literal
         for (var i = 0; i < all.length; i++) {
-            if (win.hyprAddress !== "" && String(all[i].address || "").replace(/^0x/, "") === win.hyprAddress.replace(/^0x/, ""))
-                return 1;
             var ipc = all[i].lastIpcObject || {};
             var title = String(all[i].title || ipc.title || "");
-            if (title.indexOf("Settings") === 0 || title.indexOf(own) === 0)
+            if (title.indexOf("Settings") === 0)
                 return 1;
         }
         return 0;
@@ -463,7 +456,7 @@ FloatingWindow {
             win.focusRetry();
         }
     }
-    // ── audit-0908 · the dispatch that raced the compositor ──
+    // ── audit-0908 · TRK-3964 · the dispatch that raced the compositor ──
     //
     // This was a one-shot 80 ms timer that dispatched
     // `focuswindow title:^(Settings)` and hoped. On the FIRST open the
@@ -511,10 +504,7 @@ FloatingWindow {
                 // found "Settings — Wi-Fi" (86 "No such window found" in one
                 // QA session, 2026-11-20). Measured on 0.56.2: `^(Fil)` fails
                 // on "Files", `^(Fil.*)$` focuses it.
-                if (win.hyprAddress !== "")
-                    HyprCompat.dispatch("focuswindow address:" + (win.hyprAddress.indexOf("0x") === 0 ? win.hyprAddress : "0x" + win.hyprAddress));
-                else    // address not claimed yet: the translated title, escaped, as the fallback
-                    HyprCompat.dispatch("focuswindow title:^(" + String(qsTr("Settings")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ".*)$");
+                HyprCompat.dispatch("focuswindow title:^(Settings.*)$");
                 return;
             }
             win.focusTry += 1;
@@ -539,11 +529,6 @@ FloatingWindow {
     // Click door is `Bus.openSettings` (flyout gear, `qs ipc call nyxus
     // settings`). This handler is the stills / preview door. Verb is
     // `engage`, not `show` — `qs ipc` eats `show` (see Screensaver.qml).
-
-    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
-    // shell crash it reopens HERE and not on its first page.
-    readonly property string restoreWhere: win.currentKey
-    onRestoreWhereChanged: SessionRestore.note("settings", win.restoreWhere)
     IpcHandler {
         target: "qmlsettings"
         function ready(): string { return "ready"; }
@@ -580,76 +565,6 @@ FloatingWindow {
                 }
             return JSON.stringify({ rows: rows.length, width: Math.round(win.width), height: Math.round(win.height), faults: faults });
         }
-        // set-coverage-1205: EVERY CONTROL of the open page, read-only — its kind, the row it sits in,
-        // its store key, what it holds now, whether it can be used, and where its centre is in window
-        // coordinates (a segmented choice lists each segment). A test drives these with the real
-        // pointer and keyboard and reads the result back; nothing here changes anything.
-        function controls(): string {
-            var out = [], seen = [];
-            var kinds = ["SetSwitch", "SetSlider", "SetChoice", "SetField", "SetButton"];
-            function kindOf(it) {
-                var m = /^([A-Za-z]+?)(?:_QMLTYPE_\d+|_QML_\d+)?\(/.exec(String(it));
-                return m && kinds.indexOf(m[1]) >= 0 ? m[1] : "";
-            }
-            function rowOf(it) {
-                for (var p = it.parent; p; p = p.parent)
-                    if (p.isSetRow === true) return String(p.title || "");
-                return "";
-            }
-            function walk(it, depth) {
-                if (!it || depth > 60 || !it.visible) return;
-                var k = kindOf(it);
-                // a row that goes somewhere (a link): its centre, so a test can follow it by pointer
-                if (k === "" && it.isSetRow === true && it.navigates === true && it.available !== false
-                        && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
-                    seen.push(it);
-                    var rc = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
-                    out.push({ t: "SetNavRow", row: String(it.title || ""), key: "", en: it.enabled === true,
-                               x: Math.round(rc.x), y: Math.round(rc.y), w: Math.round(it.width), h: Math.round(it.height) });
-                }
-                if (k !== "" && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
-                    seen.push(it);
-                    var c = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
-                    var o = { t: k, row: rowOf(it), key: String(it.key || ""), en: it.enabled === true,
-                              x: Math.round(c.x), y: Math.round(c.y), w: Math.round(it.width), h: Math.round(it.height) };
-                    if (it.activeFocus === true) o.f = true;      // keyboard focus is on (or inside) it
-                    if (k === "SetSwitch") o.v = it.checked === true;
-                    else if (k === "SetSlider") { o.v = Number(it.value); o.from = Number(it.from); o.to = Number(it.to); }
-                    else if (k === "SetChoice") {
-                        o.v = it.value === undefined ? "" : String(it.value);
-                        o.seg = it.segmented === true;
-                        o.n = it._opts ? it._opts.length : 0;
-                        o.open = !!(it.menuOpen);
-                        if (o.seg) {
-                            o.segs = [];
-                            (function segs(s, d) {
-                                if (!s || d > 6) return;
-                                if (s.modelData !== undefined && s.on !== undefined && s.visible) {
-                                    var q = s.mapToItem(win.contentItem, s.width / 2, s.height / 2);
-                                    o.segs.push({ l: String(s.modelData.label), v: String(s.modelData.value), on: s.on === true,
-                                                  x: Math.round(q.x), y: Math.round(q.y) });
-                                    return;
-                                }
-                                var ks = s.children || [];
-                                for (var j = 0; j < ks.length; j++) segs(ks[j], d + 1);
-                            })(it, 0);
-                        }
-                    }
-                    else if (k === "SetField") o.v = String(it.text || "");
-                    else if (k === "SetButton") { o.v = String(it.text || ""); o.danger = it.danger === true; }
-                    out.push(o);
-                }
-                var kids = it.children;
-                if (kids) for (var i = 0; i < kids.length; i++) walk(kids[i], depth + 1);
-                if (it.contentItem && it.contentItem !== it) walk(it.contentItem, depth + 1);
-            }
-            walk(win.contentItem, 0);
-            var f = win.pageFlick(), top = 0, bottom = win.height;
-            if (f) { var fp = f.mapToItem(win.contentItem, 0, 0); top = Math.round(fp.y); bottom = Math.round(fp.y + f.height); }
-            return JSON.stringify({ key: win.currentKey, view: [top, bottom], w: Math.round(win.width), h: Math.round(win.height),
-                                    scroll: f ? Math.round(f.contentY) : -1, extent: f ? Math.round(f.contentHeight) : -1,
-                                    controls: out });
-        }
         function engage(): string {
             win.goHome();
             win.raiseWindow();
@@ -684,7 +599,6 @@ FloatingWindow {
     Timer { id: pageKeep; interval: 30000 }
     onVisibleChanged: {
         if (win.visible) pageKeep.stop(); else pageKeep.restart();
-        if (win.visible) WinCtl.claim(win); else WinCtl.release(win);
         // Closed from outside (WM close, Super+Q): bring the flag back in line
         // so the next open is a real false -> true edge, not a no-op.
         if (!win.visible && Bus.settingsOpen)
@@ -1071,7 +985,6 @@ FloatingWindow {
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody
                         }
                         HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: closeHov.hovered; text: qsTr("Close Settings"); kbd: "Esc"; alignEnd: true }
                         TapHandler { onTapped: Bus.settingsOpen = false }
                     }
                 }
@@ -1153,7 +1066,7 @@ FloatingWindow {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         visible: pageLoader.status === Loader.Error && win.currentKey !== ""
-                        width: Theme.px(parent.width * 0.7)
+                        width: parent.width * 0.7
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: qsTr("This page could not be loaded.\n")

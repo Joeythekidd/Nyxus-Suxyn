@@ -57,7 +57,6 @@ Flickable {
     Behavior on fadeAfter { NumberAnimation { duration: Theme.durQuick } }
 
     layer.enabled: sc.overflow
-    layer.textureSize: Theme.texSize(width, height)
     layer.smooth: false
     layer.effect: ShaderEffect {
         property real before: sc.span > 0 ? sc.fadeBefore * sc.fadePx / sc.span : 0

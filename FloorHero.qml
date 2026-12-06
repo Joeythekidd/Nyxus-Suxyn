@@ -6,16 +6,16 @@ Rectangle {
     id: hero
     width: 1024
     height: 280
-    color: ContentPalette.violetNight14
+    color: "#0a0610"
     border.width: 8
-    border.color: ContentPalette.magentaNeon2
+    border.color: "#ff2bd6"
 
     Rectangle {
         anchors.fill: parent
         anchors.margins: 10
         color: "transparent"
         border.width: 3
-        border.color: ContentPalette.cyanNeon1
+        border.color: "#00e5ff"
     }
 
     Column {
@@ -24,24 +24,24 @@ Rectangle {
         Text {
             renderType: Theme.textCrisp
             text: "BLAST"
-            color: ContentPalette.magentaNeon2
+            color: "#ff2bd6"
             font.pixelSize: 92
             font.letterSpacing: 18
             font.bold: true
             anchors.horizontalCenter: parent.horizontalCenter
             style: Text.Outline
-            styleColor: ContentPalette.pinkDark2
+            styleColor: "#4a0028"
         }
         Text {
             renderType: Theme.textCrisp
             text: "FROM THE PAST"
-            color: ContentPalette.yellowNeon1
+            color: "#ffea00"
             font.pixelSize: 48
             font.letterSpacing: 10
             font.bold: true
             anchors.horizontalCenter: parent.horizontalCenter
             style: Text.Outline
-            styleColor: ContentPalette.amberDark
+            styleColor: "#3a2800"
         }
     }
 }

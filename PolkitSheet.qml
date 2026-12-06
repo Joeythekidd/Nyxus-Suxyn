@@ -153,7 +153,7 @@ PanelWindow {
         var r = /[`'‘“]([^`'’”]+)['’”]\s+as\b/.exec(String(m));
         return r ? r[1] : "";
     }
-    function io() { return Quickshell.shellPath("polkit-io.py"); }
+    function io() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/polkit-io.py"; }
     function focusField() { if (pk.open) pass.forceActiveFocus(); }
 
     Process {
@@ -297,7 +297,7 @@ PanelWindow {
     Component { id: fakeIdC; FakeIdentity {} }
 
     function demo(kind) {
-        var me = Quickshell.env("USER") || "user";
+        var me = Quickshell.env("USER") || "gowski";
         var ids = [fakeIdC.createObject(pk, { displayName: me })];
         var o = { identities: ids, selectedIdentity: ids[0] };
         if (kind === "pkexec") {

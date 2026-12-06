@@ -28,8 +28,8 @@ ShellRoot {
     readonly property string lib: Quickshell.env("HOME") + "/Projects/librarian"
     readonly property string py: "python3"
 
-    readonly property color magma: Theme.mimirMagma                     // Theme.spectrumTip
-    readonly property color pale:  Theme.labRampPale                     // glacier[5] ice PALE
+    readonly property color magma: "#ff7847"                     // Theme.spectrumTip
+    readonly property color pale:  "#b7e6f2"                     // glacier[5] ice PALE
 
     property string mode: "single"      // single | grid | focus
     property int focusIdx: 0
@@ -142,8 +142,8 @@ ShellRoot {
             id: panel
             width: root.mode === "single" ? 620 : 900
             height: root.mode === "single" ? 440 : 560
-            x: Theme.px(Math.max(8, Math.min(win.width - width - 8, (win.width - width) / 2 + root.dragX)))
-            y: Theme.px(Math.max(8, Math.min(win.height - height - 8, (win.height - height) / 2 + root.dragY)))
+            x: Math.max(8, Math.min(win.width - width - 8, (win.width - width) / 2 + root.dragX))
+            y: Math.max(8, Math.min(win.height - height - 8, (win.height - height) / 2 + root.dragY))
             Behavior on width  { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             Behavior on height { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 

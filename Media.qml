@@ -979,18 +979,6 @@ AppWindow {
     Component.onCompleted: { if (win.open) win.refresh(); }
     property string nowTab: "lyrics"
 
-
-    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
-    // shell crash it reopens HERE and not on its first page.
-    readonly property string restoreWhere: win.page === "home" ? "" : String(win.page || "")
-    onRestoreWhereChanged: SessionRestore.note("media", win.restoreWhere)
-    Connections {
-        target: SessionRestore
-        function onReopenAt(app: string, where: string) {
-            if (app !== "media" || where === "") return;
-            win.mini = false; Bus.mediaOpen = true; win.go(where); win.refresh();
-        }
-    }
     IpcHandler {
         target: "media"
         function ready(): string { return "ready"; }
@@ -1035,7 +1023,7 @@ AppWindow {
             side: "below"
             text: tool.tip
             kbd: tool.keys
-            x: Theme.px(Math.min(0, tool.width / 2 - 16))
+            x: Math.min(0, tool.width / 2 - 16)
             y: tool.height + 6
             z: 100
         }

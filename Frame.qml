@@ -206,7 +206,7 @@ PanelWindow {
         function onActiveToplevelChanged() { win.stir(); }
     }
 
-    // ── keeping the geometry true ──────────────────────────
+    // ── keeping the geometry true (WIP-117) ──────────────────────────
     //
     // Refresh on EVERY socket2 event rather than on a list of the ones that
     // look geometric. Deliberate, and the asymmetry is the argument: a missed
@@ -424,7 +424,6 @@ PanelWindow {
                 anchors.fill: parent
                 visible: false
                 layer.enabled: true
-                layer.textureSize: Theme.texSize(width, height)
                 Rectangle {
                     anchors.fill: parent
                     color: "transparent"
@@ -457,7 +456,6 @@ PanelWindow {
                 id: paintHost
                 anchors.fill: parent
                 layer.enabled: true
-                layer.textureSize: Theme.texSize(width, height)
                 layer.effect: MultiEffect {
                     maskEnabled: true
                     maskSource: bandMask

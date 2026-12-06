@@ -1,4 +1,4 @@
-// Nyxus Suxyn — the account picture. The real ~/.face when there
+// Nyxus Suxyn — the account picture (TRK-4300). The real ~/.face when there
 // is one; otherwise the login name's initials on the look's own ice ramp.
 // Never a stock silhouette pretending to be a photo.
 import QtQuick
@@ -26,7 +26,7 @@ Item {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
             text: av.initials
-            font.family: Theme.uiFont(Math.round(av.size * 0.42))
+            font.family: Theme.fUi
             font.pixelSize: Math.round(av.size * 0.42)
             font.weight: Font.Bold
             // the approved account row draws the initial in the text ink on the look's disc (it was

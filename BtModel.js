@@ -3,13 +3,13 @@
 //
 // Owner, away from home, 2026-12-04: "my bluetooth on here says im still connected to my jbl sound
 // system at home which i am not and it isnt bringing any near by devices either ... and its saying my
-// smart lights are available again, those are only at home".
+// govee lights are available again, those are only at home".
 //
 // What the radio actually said that night (live Quickshell log + a read-only scan): the JBL was
 // Connected=false all evening, but every list labelled a paired-and-absent device "Paired" at the top of
 // "My devices", which reads as "linked". Nearby devices came from whatever objects BlueZ happened to hold
 // (including leftovers of an earlier scan), alphabetical, with no signal and no sign of a scan running.
-// (The lamp he saw, Lamp_L705_0006, WAS on the radio, at -94 dBm: someone else's lamp, far away —
+// (The Govee he saw, Govee_H705D_446B, WAS on the radio, at -94 dBm: someone else's lamp, far away —
 // the list just never said "weak signal".)
 //
 // The rules here are the ones Windows / macOS / GNOME follow:
@@ -29,7 +29,7 @@
 function tr(s) { return (typeof qsTr === "function") ? qsTr(s) : s; }
 
 var MAC = /^([0-9A-F]{2}[-:_]){5}[0-9A-F]{2}$/i;
-var HEXID = /^(0x)?[0-9a-f]{8,}$/i;            // "5a0c11e9", "e85c5fa9253e": ids, not names
+var HEXID = /^(0x)?[0-9a-f]{8,}$/i;            // "730445c3", "e85c5fa9253e": ids, not names
 
 // A label a person could recognise, or "" for noise (BlueZ's Alias falls back to the address).
 function cleanName(s) {
@@ -91,7 +91,7 @@ function stateWord(i, short) {
     return s.word ? tr("Available") + " · " + s.word.toLowerCase() : tr("Available");
 }
 
-// weaker than this a device is "distant": a neighbour's lamp through two walls (Lamp_L705_0006 at
+// weaker than this a device is "distant": a neighbour's lamp through two walls (Govee_H705D_446B at
 // -94 dBm read as if it were his). Shown only behind "Show N distant devices".
 var DISTANT = -85;
 
@@ -126,7 +126,7 @@ function split(items) {
     }
     function byName(a, b) { return String(a.label).localeCompare(String(b.label)); }
     // rows do not jump while something is IN FLIGHT: a tap on JBL made it "Connecting…" and sorted it to the
-    // top, the Keyboard row slid under the pointer and the second tap disconnected it (fence run C,
+    // top, the Keychron row slid under the pointer and the second tap disconnected it (fence run C,
     // 2026-12-04). Only a real Connected (the outcome) moves a row; Connecting… stays where it was tapped.
     function rank(x) {
         var linked = x.connected && !x.connecting;

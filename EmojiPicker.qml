@@ -1,4 +1,4 @@
-// Nyxus Suxyn — the emoji & symbol picker. GAP-B7 · GAP-923.
+// Nyxus Suxyn — the emoji & symbol picker. WIP-704 · GAP-B7 · GAP-923.
 //
 // Super+. (the key Windows uses for the same thing, and free in every one of
 // this build's hypr configs — see the bind in hyprland.conf). Type to search,
@@ -104,7 +104,7 @@ PanelWindow {
     function setTone(n) { SettingsStore.setValue("emoji_tone", n); root.cursor = 0; }
     readonly property bool searching: root.query.length > 0
 
-    // Ice chrome. Sweep0 `#0aa2d6` is banned as a fill.
+    // Ice chrome (TRK-968 / WIP-704). Sweep0 `#0aa2d6` is banned as a fill.
     // Same rungs as SetIceFace / MonthCalendar today-stone.
     readonly property color iceElevated: Theme.elevated                 // #071318
     readonly property color iceHover: Theme.stateLayer[5]   // #b7e6f2
@@ -280,10 +280,10 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
         elevation: 2
-        // no outer glow at rest; see Pane.qml. The bloomPad margin
+        // TRK-3651 — no outer glow at rest; see Pane.qml. The bloomPad margin
         // above stays: it only insets this pane inside its window.
         bloomAtRest: false
-        // the widgets' stack: opaque elevated floor as the Pane's
+        // TRK-3370 — the widgets' stack: opaque elevated floor as the Pane's
         // own fill, panelMid paint + swellGround ramp below, GlassEdge body 0
         // (a body over the slab is the WIP-259 failure). Arithmetic in
         // SetSlab.qml.
@@ -310,7 +310,7 @@ PanelWindow {
         // skips it, which is exactly how three surfaces once had it and three
         // did not.
         GlassEdge {
-            // floating popup pane, same class as ContextMenu.
+            // TRK-3653 - floating popup pane, same class as ContextMenu.
             // It had no `edging`, so it took the component default while
             // the rest of the build had moved off it. Found by
             // docs/proof/audit-0901/glass-consistency.py, not by eye.
@@ -323,7 +323,7 @@ PanelWindow {
         }
         ReactiveEdge {
             radius: Theme.r3
-            // no resting outer halo. This pane floats over the
+            // TRK-3649 - no resting outer halo. This pane floats over the
             // desktop, so the always-on 8 px band outside its edge read as a
             // second edge - the widgets never drew it. The beat bloom stays.
             haloAtRest: false
@@ -335,7 +335,7 @@ PanelWindow {
             strength: 0.62
         }
 
-        // ── 4 · THE SEAM ─────────────────────────────────
+        // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────
         // 1 px glacier[4]. The comment above is right that the stack is
         // drawn with the shared components — and the seam is the one
         // layer that has no component, so it was the one that went
@@ -511,7 +511,7 @@ PanelWindow {
                 Row {
                     spacing: Theme.s2
                     Repeater {
-                        model: [ContentPalette.yellow1, ContentPalette.amberLight2, ContentPalette.amberLight3, ContentPalette.orange, ContentPalette.orangeDeep1, ContentPalette.orangeDustyDark]
+                        model: ["#f6c844", "#f7d9b5", "#e8b98a", "#c48b5f", "#8d5a38", "#4e3626"]
                         delegate: Rectangle {
                             id: sw
                             required property string modelData

@@ -384,9 +384,9 @@ PanelWindow {
         width: Math.min(1280, parent.width - Theme.s10 * 2)
         height: Math.min(520, parent.height - Theme.s10 * 3)
         elevation: 2
-        // no outer glow at rest; see Pane.qml.
+        // TRK-3651 — no outer glow at rest; see Pane.qml.
         bloomAtRest: false
-        // the widgets' stack, hand-carried because of the mixed
+        // TRK-3370 — the widgets' stack, hand-carried because of the mixed
         // corner radii (SetSlab is uniform-radius): opaque elevated floor as
         // the Pane's own fill, panelMid paint + swellGround ramp as the two
         // Rectangles below. Arithmetic in SetSlab.qml.
@@ -428,7 +428,7 @@ PanelWindow {
 
         // The same glass as the bar, the Start menu and the flyout.
         GlassEdge {
-            // page-scale floating pane, SidePanel's rung.
+            // TRK-3653 - page-scale floating pane, SidePanel's rung.
             // It had no `edging`, so it took the component default while
             // the rest of the build had moved off it. Found by
             // docs/proof/audit-0901/glass-consistency.py, not by eye.
@@ -436,7 +436,7 @@ PanelWindow {
             anchors.fill: parent
             radiusTL: Theme.r3
             radiusTR: Theme.r3
-            // body 0 — the slab stack above already carries the
+            // TRK-3370: body 0 — the slab stack above already carries the
             // ground; a GlassEdge body on top of it is the WIP-259 "dark
             // card on a dark card" failure.
             body: 0
@@ -444,7 +444,7 @@ PanelWindow {
         }
         // The living border (owner ruling 2026-08-09) — see ReactiveEdge.qml.
         ReactiveEdge {
-            // no resting outer halo. This pane floats over the
+            // TRK-3649 - no resting outer halo. This pane floats over the
             // desktop, so the always-on 8 px band outside its edge read as a
             // second edge - the widgets never drew it. The beat bloom stays.
             haloAtRest: false
@@ -462,7 +462,7 @@ PanelWindow {
             strength: 1.0
         }
 
-        // ── 4 · THE SEAM ─────────────────────────────────
+        // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────
         // 1 px glacier[4], on the same mixed radii as the rest of the
         // stack so the seam traces the surface rather than a different
         // outline. Task View is flush with the horizon at the foot, which
@@ -658,7 +658,7 @@ PanelWindow {
                                                         anchors.centerIn: parent
                                                         visible: !thumb.has
                                                         width: 40; height: 40
-                                                        sourceSize: Theme.iconTex(40)
+                                                        sourceSize.width: 80; sourceSize.height: 80
                                                         source: Quickshell.iconPath(slot.modelData.icon, "application-x-executable")
                                                         fillMode: Image.PreserveAspectFit
                                                     }
@@ -683,7 +683,7 @@ PanelWindow {
                                                     Image {
                                                         width: 20; height: 20
                                                         anchors.verticalCenter: parent.verticalCenter
-                                                        sourceSize: Theme.iconTex(20)
+                                                        sourceSize.width: 40; sourceSize.height: 40
                                                         source: Quickshell.iconPath(slot.modelData.icon, "application-x-executable")
                                                         fillMode: Image.PreserveAspectFit
                                                     }
@@ -732,7 +732,6 @@ PanelWindow {
                                                         font.pixelSize: Theme.tCaption
                                                     }
                                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                                                    KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                                     TapHandler {
                                                         onTapped: root.closeClient(slot.modelData)
                                                     }

@@ -95,7 +95,6 @@ Item {
         anchors.fill: parent
         visible: false
         layer.enabled: true
-        layer.textureSize: Theme.texSize(width, height)
         Rectangle {
             anchors.fill: parent
             radius: root.radius
@@ -166,7 +165,7 @@ Item {
             anchors.verticalCenterOffset: -Math.round(parent.height * 0.05)
             text: root._initial
             color: Qt.rgba(1, 1, 1, 0.20)
-            font.family: Theme.uiFont(Math.round(parent.height * 0.46))
+            font.family: Theme.fUiTitle
             font.pixelSize: Math.round(parent.height * 0.46)
             font.weight: Font.DemiBold
         }

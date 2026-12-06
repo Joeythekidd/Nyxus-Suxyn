@@ -182,7 +182,7 @@ PanelWindow {
     // the system clock.
     property var worldUtc: ({})
 
-    function _ioPath() { return Quickshell.shellPath("clock-io.py"); }
+    function _ioPath() { return (Quickshell.env("HOME") || "") + "/.config/quickshell/clock-io.py"; }
     function refreshWorld() {
         if (!Bus.clockOpen)
             return;

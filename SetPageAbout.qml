@@ -43,7 +43,6 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
-import "AboutModel.js" as AboutModel
 
 SetPage {
     id: page
@@ -129,18 +128,6 @@ SetPage {
                           | sed 's/^[^ ]* //; s/^[^:]*: //' | paste -sd';' -)"
             fi
 
-            # storage of the system volume, in bytes (AboutModel formats them)
-            if command -v df >/dev/null 2>&1; then
-              df -B1 --output=size,used,avail / 2>/dev/null | awk 'NR==2{print "storage_total\t" $1; print "storage_used\t" $2; print "storage_free\t" $3}'
-            fi
-            # firmware and serial: only what the kernel lets this user read. The serial is
-            # root-only on most machines and is never asked for with a password prompt.
-            for k in bios_vendor bios_version bios_date product_serial; do
-              [ -r "/sys/class/dmi/id/$k" ] && emit "$k" "$(cat "/sys/class/dmi/id/$k" 2>/dev/null)"
-            done
-            emit installed "$(stat -c %w / 2>/dev/null)"
-            emit machineid_short "$(cut -c1-8 /etc/machine-id 2>/dev/null)"
-
             emit session   "\${XDG_SESSION_TYPE:-unknown}"
             emit desktop   "\${XDG_CURRENT_DESKTOP:-unknown}"
             emit wayland   "\${WAYLAND_DISPLAY:-none}"
@@ -162,7 +149,19 @@ SetPage {
 
         stdout: StdioCollector {
             onStreamFinished: {
-                var next = AboutModel.parse(this.text);
+                var next = {};
+                var lines = String(this.text).split("\n");
+                for (var i = 0; i < lines.length; ++i) {
+                    var line = lines[i];
+                    if (line.length === 0)
+                        continue;
+                    var tab = line.indexOf("\t");
+                    if (tab <= 0)
+                        continue;
+                    var v = line.substring(tab + 1).trim();
+                    if (v !== "")
+                        next[line.substring(0, tab)] = v;
+                }
                 page.facts = next;
                 page.collected = true;
                 if (page.renameVerify) {
@@ -217,13 +216,11 @@ SetPage {
             ["Memory",      "memory"],    ["Graphics",    "gpu"],
             ["Session",     "session"],   ["Desktop",     "desktop"],
             ["Compositor",  "compositor"],["Shell",       "shell"],
-            ["Uptime",      "uptime"],
-            ["Firmware version", "bios_version"], ["Installed", "installed"]
+            ["Uptime",      "uptime"]
         ];
         var out = "Nyxus Suxyn — system report\n";
         for (var i = 0; i < order.length; ++i)
             out += order[i][0] + ": " + page.fact(order[i][1]).split(";").join(" · ") + "\n";
-        out += "Storage: " + (AboutModel.storageLine(page.facts) || page.unknownText) + "\n";
         return out;
     }
 
@@ -238,7 +235,7 @@ SetPage {
     }
     property string copyNote: ""
 
-    // ── rename ───────────────────────────────────────────────
+    // ── rename (TRK-4300) ───────────────────────────────────────────────
     // Same rule as the welcome hostname step and Account's rename:
     // letters, digits, hyphens, 1–63, no hyphen at either end. Lower-cased,
     // because hostnames are case-insensitive and hostnamed stores what it
@@ -293,7 +290,7 @@ SetPage {
         }
     }
 
-    // ── export diagnostics ───────────────────────────────────
+    // ── export diagnostics (TRK-4300) ───────────────────────────────────
     // One `sh -c`, read-only on the system, writing ONE file under $HOME.
     // The path is printed on stdout as the last line so the page can show
     // and reveal exactly the file that was written.
@@ -406,17 +403,6 @@ SetPage {
             valueText: page.fact("memory")
         }
 
-        SetRow {
-            visible: AboutModel.storageLine(page.facts) !== ""
-            icon: "disk"
-            title: qsTr("Storage")
-            sub: AboutModel.storageLine(page.facts)
-            valueText: AboutModel.percentUsed(page.facts.storage_total, page.facts.storage_used) >= 0
-                       ? qsTr("%1% used").arg(AboutModel.percentUsed(page.facts.storage_total, page.facts.storage_used)) : ""
-            navigates: true
-            onActivated: Bus.openSettings("storage")
-        }
-
         // tour-1202: the first-run welcome and the guided tour, re-openable any time
         SetRow {
             icon: "help"
@@ -442,25 +428,8 @@ SetPage {
         SetRow {
             icon: "chip"
             title: qsTr("Firmware")
-            sub: AboutModel.firmwareLine(page.facts) !== "" ? AboutModel.firmwareLine(page.facts) : qsTr("How this computer starts")
+            sub: qsTr("How this computer starts")
             valueText: page.known("firmware") ? page.fact("firmware") : ""
-        }
-
-        SetRow {
-            icon: "info"
-            title: qsTr("Serial number")
-            sub: AboutModel.realSerial(page.facts.product_serial) !== ""
-                 ? qsTr("From the firmware of this computer")
-                 : qsTr("This computer keeps it private: reading it needs administrator rights, so it is not asked for")
-            valueText: AboutModel.realSerial(page.facts.product_serial)
-        }
-
-        SetRow {
-            visible: AboutModel.installDate(page.facts.installed) !== ""
-            icon: "clock"
-            title: qsTr("Installed")
-            sub: qsTr("When this system was set up")
-            valueText: AboutModel.installDate(page.facts.installed)
         }
 
         SetRow {
@@ -489,14 +458,13 @@ SetPage {
         heading: qsTr("The desktop")
         tone: page.tone
 
-        // ONE look (decision #19): Glacier and copper. Still reads Theme.lookMagma so a machine
-        // carrying an older look is described truthfully, but only Glacier is offered.
+        // the look this window is actually drawn in (it said "glacier accent" on Magma)
         SetRow {
             icon: "brush"
             title: qsTr("Look")
-            sub: Theme.lookMagma ? qsTr("An older look is on · open Appearance to return to Glacier")
-                                 : qsTr("Glacier and copper · the one look")
-            valueText: Theme.lookMagma ? qsTr("Older look") : qsTr("Glacier")
+            sub: Theme.lookMagma ? qsTr("Magma · ember and copper on the Starlight sky")
+                                 : qsTr("Glacier · cyan and violet")
+            valueText: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
             navigates: true
             onActivated: Bus.openSettings("appearance")
         }
@@ -534,33 +502,6 @@ SetPage {
             title: qsTr("Wayland display")
             sub: qsTr("The display this session draws on")
             valueText: page.fact("wayland")
-        }
-    }
-
-    // ══ LICENCES (Q-038) ═══════════════════════════════════════════════
-    SetCard {
-        heading: qsTr("Open source")
-        tone: page.tone
-        note: qsTr("This desktop stands on free software. These are the main parts and the licences they come under. The full texts of every package are on this computer.")
-
-        Repeater {
-            model: AboutModel.components()
-            delegate: SetRow {
-                id: lc
-                required property var modelData
-                icon: "code"
-                title: lc.modelData.name
-                sub: lc.modelData.what
-                valueText: lc.modelData.licence
-            }
-        }
-
-        SetRow {
-            icon: "folder"
-            title: qsTr("Licence texts")
-            sub: qsTr("Every installed package's licence, as plain files")
-            navigates: true
-            onActivated: Quickshell.execDetached(["xdg-open", "/usr/share/licenses"])
         }
     }
 
@@ -651,7 +592,7 @@ SetPage {
             }
         }
 
-        // the door to the doctor. About is a report; Health is the
+        // TRK-1233: the door to the doctor. About is a report; Health is the
         // check. Same deep-link every other cross-page row uses.
         SetRow {
             icon: "heart"
@@ -678,7 +619,7 @@ SetPage {
         }
     }
 
-    // ══ RENAME ══════════════════════════════════════════════
+    // ══ RENAME (TRK-4300) ══════════════════════════════════════════════
     // The name is typed in its row; the Apply row appears only once there is a valid new name to apply
     // (Apply used to sit greyed beside the field, with no reason).
     SetCard {
@@ -734,7 +675,7 @@ SetPage {
         }
     }
 
-    // ══ DIAGNOSTICS ═════════════════════════════════════════
+    // ══ DIAGNOSTICS (TRK-4300) ═════════════════════════════════════════
     SetCard {
         heading: qsTr("Diagnostics")
         tone: page.tone
