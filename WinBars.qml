@@ -296,6 +296,7 @@ PanelWindow {
                                 anchors.right: buttons.left
                                 anchors.rightMargin: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
                                 text: slot.live ? (slot.b.title.length ? slot.b.title : slot.b.app) : ""
                                 color: FaceKit.text
                                 // Inter at the body size: Inter Display is for titles of 20 px and up (Theme.fUiTitle)

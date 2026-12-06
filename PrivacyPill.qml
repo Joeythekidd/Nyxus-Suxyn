@@ -174,6 +174,7 @@ PanelWindow {
                     // words only while pointed at (or open): the resting pill stays small
                     visible: pillHov.hovered || root.open
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: root.summary
                     color: Theme.text
                     font.family: Theme.fUi
@@ -256,6 +257,7 @@ PanelWindow {
                             spacing: Theme.s1
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: line.modelData.title
                                 color: Theme.text
                                 font.family: Theme.fUi
@@ -265,6 +267,7 @@ PanelWindow {
                             Text {
                                 Layout.fillWidth: true
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: root.names(line.modelData.apps)
                                       + (line.modelData.note !== "" ? "\n" + line.modelData.note : "")
                                 color: Theme.textMuted

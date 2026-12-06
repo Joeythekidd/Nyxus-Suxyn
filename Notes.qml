@@ -2256,6 +2256,7 @@ AppWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
+                                    textFormat: Text.PlainText
                                     text: win.recoverFail.length
                                           ? qsTr("This note changed outside Notes after the shell closed, and your unsaved edit could not be saved as a note. Nothing was overwritten: the edit is still in %1.").arg(win.recoverFail)
                                           : win.recovered !== null
