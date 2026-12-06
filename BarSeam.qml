@@ -642,7 +642,7 @@ PanelWindow {
         }
     }
 
-    // bar_five_layer (preview, default off): the real five-layer stack added UNDER (floor/paint/swell) and OVER (edge/seam) his bar
+    // bar_five_layer (Joseph approved 12-06, decision #93/#94): when "on" the bar body IS the widget card (BarFiveLayer = WidgetColumn Glass: StartSlab r2, seam, no floor); GlassBody base/veil/gloss are not drawn and the Swirl sits on the card as content
     readonly property bool fiveOn: SettingsStore.stringValue("bar_five_layer", "off") === "on"
     Loader {
         id: fiveLoader
