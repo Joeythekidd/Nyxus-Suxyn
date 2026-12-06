@@ -1,18 +1,158 @@
 #!/bin/sh
-# nyxus-polkit-agent-start — the polkit agent at login (audit B1, 2026-12-02). Replaces the plain
-# `systemctl --user start hyprpolkitagent.service` in hyprland.conf's exec-once.
-# The Nyxus shell is the agent when its setting polkit_nyxus_agent is on (PolkitSheet.qml). This waits
-# up to 60 s for it to say "registered"; if the shell's agent is off, falls back, or never answers,
-# the stock hyprpolkitagent is started so the session is NEVER left without a password prompt.
-i=0
-while [ "$i" -lt 60 ]; do
-    s=$(qs ipc call polkit state 2>&1)
-    case "$s" in
-        registered*) echo "nyxus-polkit-agent-start: Nyxus agent registered" >&2; exit 0 ;;
-        off*|*fallback*) break ;;
+# nyxus-polkit-agent-start — the Nyxus password prompt (polkit agent) at login, with a watchdog
+# (audit B1 2026-12-02; own process + watchdog acc-polkit 2026-12-05).
+#
+#   nyxus-polkit-agent-start            start the Nyxus agent and watch it (hyprland.conf exec-once, in
+#                                       place of `systemctl --user start hyprpolkitagent.service`)
+#   nyxus-polkit-agent-start --stock    ONE-STEP UNDO for this session: end the Nyxus agent, start the
+#                                       stock hyprpolkitagent
+#   nyxus-polkit-agent-start --status   print the watchdog's state and the agent's own state
+#
+# The prompt runs as its own small Quickshell instance (polkit-agent.qml next to shell.qml), never in
+# the main shell, so a busy or restarting shell cannot swallow an admin request. This script is the
+# safety net: the session is NEVER left without a password prompt. It starts the stock
+# hyprpolkitagent and steps aside when the Nyxus agent
+#   - is missing (no polkit-agent.qml / no qs),
+#   - does not say "registered" within NYXUS_POLKIT_REG_WAIT seconds (polkitd refused it, no bus),
+#   - stops answering for NYXUS_POLKIT_MISSES checks in a row (frozen), or says it lost registration,
+#   - exits or crashes.
+# It ends only the agent process it started itself (its own child PID). It never sees, reads or logs a
+# password: the prompt hands the password straight to PAM through polkit.
+#
+# Test hooks (env): NYXUS_POLKIT_AGENT_QML (path of polkit-agent.qml), NYXUS_POLKIT_POLL (seconds between
+# checks, 5), NYXUS_POLKIT_MISSES (3), NYXUS_POLKIT_REG_WAIT (20), NYXUS_POLKIT_PING_TIMEOUT (3),
+# NYXUS_POLKIT_RUN_DIR (pid/state files; default $XDG_RUNTIME_DIR), NYXUS_POLKIT_LOG (default
+# ~/.cache/nyxus/polkit-agent.log), NYXUS_POLKIT_TEST=1 (the agent runs demos only and reports "test",
+# which then counts as healthy — fence/tests only; never set it on a real session).
+set -u
+
+here=$(cd "$(dirname "$0")" && pwd)
+QML=${NYXUS_POLKIT_AGENT_QML:-}
+if [ -z "$QML" ]; then
+    for c in "$here/../polkit-agent.qml" "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/polkit-agent.qml"; do
+        [ -f "$c" ] && { QML=$c; break; }
+    done
+fi
+POLL=${NYXUS_POLKIT_POLL:-5}
+MISSES=${NYXUS_POLKIT_MISSES:-3}
+REG_WAIT=${NYXUS_POLKIT_REG_WAIT:-20}
+PING_T=${NYXUS_POLKIT_PING_TIMEOUT:-3}
+RUN=${NYXUS_POLKIT_RUN_DIR:-${XDG_RUNTIME_DIR:-}}
+[ -n "$RUN" ] || RUN="$HOME/.cache/nyxus"
+LOG=${NYXUS_POLKIT_LOG:-$HOME/.cache/nyxus/polkit-agent.log}
+PIDF="$RUN/nyxus-polkit-agent.pid"          # this watchdog's pid
+STATEF="$RUN/nyxus-polkit-agent.state"      # nyxus | stock | starting  + reason
+mkdir -p "$RUN" "$(dirname "$LOG")"
+
+log() { echo "$(date '+%F %T') nyxus-polkit-agent-start[$$]: $*" >> "$LOG"; echo "nyxus-polkit-agent-start: $*" >&2; }
+setstate() { printf '%s\n' "$*" > "$STATEF"; }
+stock() { systemctl --user start hyprpolkitagent.service; }
+
+# is PID a running copy of this watchdog? (never signal a reused pid)
+is_watchdog() {
+    [ -n "${1:-}" ] && [ -r "/proc/$1/cmdline" ] && tr '\0' ' ' < "/proc/$1/cmdline" | grep -q 'nyxus-polkit-agent-start'
+}
+
+case "${1:-}" in
+    --status)
+        cat "$STATEF" 2>/dev/null || echo "no state (never started this session)"
+        w=$(cat "$PIDF" 2>/dev/null)
+        if is_watchdog "$w"; then echo "watchdog pid $w"; else echo "watchdog not running"; fi
+        exit 0 ;;
+    --stock)
+        w=$(cat "$PIDF" 2>/dev/null)
+        if is_watchdog "$w"; then
+            kill -USR1 "$w"                   # the watchdog ends its agent, starts the stock one, exits
+            i=0; while is_watchdog "$w" && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+        fi
+        stock                                 # idempotent: already running = no-op
+        setstate "stock  reason=--stock (undo)"
+        log "--stock: Nyxus agent ended, hyprpolkitagent started"
+        exit 0 ;;
+    ''|--start) ;;
+    *) echo "usage: nyxus-polkit-agent-start [--stock|--status]" >&2; exit 2 ;;
+esac
+
+old=$(cat "$PIDF" 2>/dev/null)
+if is_watchdog "$old" && [ "$old" != "$$" ]; then
+    log "already running (pid $old)"; exit 0
+fi
+echo $$ > "$PIDF"
+
+AGENT=""
+end_agent() {
+    [ -n "$AGENT" ] || return 0
+    if kill -0 "$AGENT" 2>/dev/null; then
+        kill -TERM "$AGENT" 2>/dev/null
+        i=0; while kill -0 "$AGENT" 2>/dev/null && [ $i -lt 20 ]; do sleep 0.1; i=$((i + 1)); done
+        kill -0 "$AGENT" 2>/dev/null && kill -KILL "$AGENT" 2>/dev/null   # frozen (or stopped) agent
+    fi
+    wait "$AGENT" 2>/dev/null
+    AGENT=""
+}
+fallback() {
+    trap - USR1 TERM INT HUP
+    log "falling back to hyprpolkitagent: $*"
+    end_agent
+    stock || log "could not start hyprpolkitagent.service (exit $?)"
+    setstate "stock  reason=$*"
+    rm -f "$PIDF"
+    exit 0
+}
+quit() {          # session end: no fallback (the session is going away)
+    trap - USR1 TERM INT HUP
+    log "stopping (session end)"
+    end_agent; rm -f "$PIDF"; exit 0
+}
+trap 'fallback "asked to (--stock)"' USR1
+trap quit TERM INT HUP
+
+[ -n "$QML" ] && [ -f "$QML" ] || fallback "polkit-agent.qml not found"
+command -v qs >/dev/null 2>&1 || fallback "qs not installed"
+
+# the stock agent must let go of the session first (polkit allows one agent per session); a user
+# unit, so stopping it never asks for a password
+systemctl --user stop hyprpolkitagent.service
+setstate "starting"
+# NYXUS_BEAT_OFF: the agent borrows the Theme but never runs the music tap (Beat.qml)
+NYXUS_BEAT_OFF=1 qs -n -p "$QML" >> "$LOG" 2>&1 &
+AGENT=$!
+log "agent pid $AGENT ($QML)"
+
+ping_agent() { timeout "$PING_T" qs ipc --pid "$AGENT" call polkit state 2>> "$LOG"; }
+healthy() {
+    case "$1" in
+        registered*) return 0 ;;
+        test*) [ "${NYXUS_POLKIT_TEST:-}" = 1 ] && return 0 ;;
     esac
-    sleep 1
-    i=$((i + 1))
+    return 1
+}
+
+# 1. wait for registration
+t=0; s=""
+while :; do
+    kill -0 "$AGENT" 2>/dev/null || fallback "agent exited during start"
+    s=$(ping_agent)
+    healthy "$s" && break
+    case "$s" in unregistered*) [ $t -ge 4 ] && fallback "polkitd did not accept the agent ($s)" ;; esac
+    [ $t -ge "$REG_WAIT" ] && fallback "not registered after ${REG_WAIT}s (said: ${s:-nothing})"
+    sleep 1; t=$((t + 1))
 done
-echo "nyxus-polkit-agent-start: starting hyprpolkitagent (shell said: ${s:-nothing})" >&2
-exec systemctl --user start hyprpolkitagent.service
+log "registered (${s%% *})"
+setstate "nyxus  agent=$AGENT"
+
+# 2. watch
+miss=0
+while :; do
+    sleep "$POLL" &
+    wait $!                               # (wait, so USR1/TERM are handled at once)
+    kill -0 "$AGENT" 2>/dev/null || fallback "agent exited"
+    s=$(ping_agent)
+    if healthy "$s"; then
+        miss=0
+    else
+        miss=$((miss + 1))
+        log "check $miss/$MISSES failed (said: ${s:-nothing})"
+        [ "$miss" -ge "$MISSES" ] && fallback "agent not answering or not registered (${s:-no answer})"
+    fi
+done
