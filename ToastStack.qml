@@ -231,7 +231,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: stack.overflow > 0 ? Theme.s8 : 0
             visible: stack.overflow > 0
-            SmoothRect {
+            RoseFace {
+                small: true; still: true; spillA: 0; roseRadius: height / 2
                 anchors.right: stack.atLeft ? undefined : parent.right
                 anchors.left: stack.atLeft ? parent.left : undefined
                 anchors.verticalCenter: parent.verticalCenter

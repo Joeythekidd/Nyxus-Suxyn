@@ -68,7 +68,9 @@ Item {
             }
 
             // name prompt (new / rename / relabel / connect) and the compress name
-            SmoothRect {
+            RoseFace {
+                asField: true; hot: promptInput.activeFocus
+                edgeInk: win.sheetErr.length ? Theme.danger : promptInput.activeFocus ? Theme.roseBlush : "transparent"
                 visible: win.sheet === "prompt" || win.sheet === "compress"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 38

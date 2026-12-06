@@ -742,7 +742,7 @@ PanelWindow {
                     }
 
                     StatusPip {
-                        visible: !Theme.rose
+                        visible: !Theme.rose && act.pipKind !== "off"
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.rightMargin: Theme.s3

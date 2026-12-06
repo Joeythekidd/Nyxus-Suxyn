@@ -244,9 +244,10 @@ PanelWindow {
                     spacing: Theme.s3
                     Repeater {
                         model: root.cur.keyHint || []
-                        delegate: Rectangle {
+                        delegate: RoseFace {
                             id: kc
                             required property string modelData
+                            plain: true; small: true; still: true; spillA: 0
                             height: 26; width: Math.max(30, kt.implicitWidth + Theme.s6); radius: Theme.r1
                             color: Theme.soften(Theme.washInk, 0.06)
                             border.width: 1; border.color: Theme.soften(Theme.weave, 0.7)

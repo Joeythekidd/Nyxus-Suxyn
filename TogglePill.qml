@@ -61,7 +61,7 @@ Item {
     readonly property color swirlPeak: Theme.mix(Theme.icePeak, Theme.tealInk, 0.30)
 
     Pool {
-        visible: !Theme.rose
+        visible: !Theme.rose && strength > 0.005
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width

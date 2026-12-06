@@ -415,7 +415,8 @@ PanelWindow {
                         onDoubleClicked: function (m) { if (m.button === Qt.LeftButton) nw.startEdit(nr.modelData.idx, false); }
                     }
                     // the box (a thing to do); a plain note gets a quiet dot; a heading neither
-                    SmoothRect {
+                    RoseFace {
+                        small: true; roseRadius: 4; spillA: 0.6; on: nr.modelData.done === true; hot: boxArea.containsMouse; pressed: boxArea.pressed
                         visible: !nr.head && nr.modelData.task === true
                         x: 0; y: Math.round((nr.height - 16) / 2)
                         width: 16; height: 16; radius: Theme.s2; antialiasing: true

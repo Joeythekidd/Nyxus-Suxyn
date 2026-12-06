@@ -54,7 +54,9 @@ PanelWindow {
         Behavior on height { enabled: root.glide; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
 
         // ice glass: a pale wash, a brighter rim, a faint inner seam
+        RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; body: false; hot: true; still: true; ignite: false; litHover: 0.34 }
         Rectangle {
+            visible: !Theme.rose
             anchors.fill: parent
             radius: Theme.r3
             antialiasing: true
@@ -63,6 +65,7 @@ PanelWindow {
             border.color: Theme.soften(Theme.paleInk, 0.78)
         }
         Rectangle {
+            visible: !Theme.rose
             anchors.fill: parent
             anchors.margins: 5
             radius: Theme.r3 - 5

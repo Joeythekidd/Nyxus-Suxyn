@@ -1230,10 +1230,11 @@ SetPage {
             Repeater {
                 model: page.monitors
 
-                delegate: Rectangle {
+                delegate: RoseFace {
                     id: tile
                     required property var modelData
                     readonly property bool picked: String(modelData.name || "") === page.arrangePicked
+                    plain: true; sink: false; on: picked; hot: tile.activeFocus
 
                     x: page.canvasX(modelData, arrangeCanvas)
                     y: page.canvasY(modelData, arrangeCanvas)

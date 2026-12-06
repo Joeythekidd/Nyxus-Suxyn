@@ -184,8 +184,9 @@ ColumnLayout {
         elide: Text.ElideRight
         Layout.fillWidth: true
     }
-    component Box: Rectangle {
+    component Box: RoseFace {
         id: box
+        plain: true; asWell: true; poolA: 0.22
         default property alias inner: boxCol.data
         property color edge: Theme.seamInk
         Layout.fillWidth: true

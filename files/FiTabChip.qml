@@ -33,7 +33,8 @@ Item {
     }
     // the held tab is lifted off the row: an opaque floor, so the tabs it passes over do not show through
     SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: tc.dragged; color: Theme.elevated }
-    SmoothRect {
+    RoseFace {
+        small: true; spillA: 0; ignite: false; sink: false; on: tc.current || tc.dragged || tcDrop.containsDrag; hot: tcHov.hovered; pressed: tcMouse.pressed
         anchors.fill: parent
         radius: Theme.r2
         color: tcDrop.containsDrag ? Theme.soften(Theme.accFill, 0.30)
@@ -43,7 +44,7 @@ Item {
         border.color: tc.dragged ? Theme.soften(Theme.accFill, 0.9)
                                  : Theme.soften(Theme.seamInk, tc.current ? 0.8 : 0.35)
     }
-    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: tcHov.hovered && !tc.current && strip.dragFrom < 0; pressed: tcMouse.pressed && !tc.current }
+    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: tcHov.hovered && !tc.current && strip.dragFrom < 0; pressed: tcMouse.pressed && !tc.current }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.s4

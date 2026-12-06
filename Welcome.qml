@@ -489,9 +489,10 @@ PanelWindow {
                         spacing: Theme.s4
                         Repeater {
                             model: root.pictures
-                            Rectangle {
+                            RoseFace {
                                 id: pt
                                 required property string modelData
+                                plain: true; small: true; roseRadius: 32; spillA: 0; hot: pm.containsMouse || activeFocus; pressed: pm.pressed
                                 width: 64; height: 64; radius: 32
                                 color: Theme.soften(Theme.washDim, 0.15)
                                 border.width: pm.containsMouse || activeFocus ? 2 : 1
@@ -622,15 +623,16 @@ PanelWindow {
                     columnSpacing: Theme.s4
                     Repeater {
                         model: root.walls.slice(0, 8)
-                        delegate: Rectangle {
+                        delegate: RoseFace {
                             id: wt
+                            plain: true; spillA: 0; ignite: false; hot: wm.containsMouse || activeFocus; pressed: wm.pressed
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredHeight: 100
                             radius: Theme.r1
                             color: Theme.soften(Theme.washDim, 0.12)
-                            readonly property bool on: root.wallCurrent === wt.modelData.path
+                            on: root.wallCurrent === wt.modelData.path
                             border.width: wt.on || wm.containsMouse || activeFocus ? 2 : 1
                             border.color: wt.on ? Theme.weave : (wm.containsMouse || activeFocus ? Theme.soften(Theme.weave, 0.6) : Theme.soften(Theme.seamInk, 0.5))
                             activeFocusOnTab: true
@@ -729,9 +731,10 @@ PanelWindow {
                             spacing: Theme.s3
                             Repeater {
                                 model: kr.modelData.k
-                                delegate: Rectangle {
+                                delegate: RoseFace {
                                     id: kc
                                     required property string modelData
+                                    plain: true; small: true; still: true; spillA: 0
                                     height: 30; width: Math.max(34, kt.implicitWidth + Theme.s6); radius: Theme.r1
                                     color: Theme.soften(Theme.washInk, 0.06)
                                     border.width: 1; border.color: Theme.soften(Theme.weave, 0.7)

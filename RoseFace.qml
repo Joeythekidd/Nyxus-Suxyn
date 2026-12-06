@@ -31,10 +31,10 @@ Item {
     property real rimFloor: 0
 
     transform: Translate { y: Theme.rose && f.sink && !f.asField && f.pressed && !f.still ? 1 : 0 }
-    // pan: a surface that HOLDS data (a list, a page, a log): the carved well, light pooled on its floor
+    // asWell: a surface that HOLDS data (a list, a page, a log): the carved well, light pooled on its floor
     property bool asWell: false
     property real poolA: 0.45
-    // field: a box you type in: the same well with a rim that wakes; `ring` is its focus / error / chosen line
+    // asField: a box you type in: the same well with a rim that wakes; `edgeInk` is its focus / error / chosen line
     property bool asField: false
     property color edgeInk: "transparent"
     property int edgeInkW: 1
@@ -43,7 +43,7 @@ Item {
         active: Theme.rose && f.asWell
         sourceComponent: RoseWell { radius: f.roseRadius; poolA: f.poolA }
     }
-    // row: a list row. Nothing at rest; hover = the lavender wash and the rim (HoverWash); chosen = the rim
+    // asRow: a list row. Nothing at rest; hover = the lavender wash and the rim (HoverWash); chosen = the rim
     // and `rowLit` of the light, so the small print on the row still reads
     property bool asRow: false
     property real rowLit: 0.50

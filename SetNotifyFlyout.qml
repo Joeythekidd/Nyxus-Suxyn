@@ -224,7 +224,8 @@ Item {
                             width: notifList.width
                             height: entryCol.implicitHeight + Theme.s3
 
-                            Rectangle {
+                            RoseFace {
+                                plain: true; asRow: true; hot: entryHov.hovered
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: entryHov.hovered
