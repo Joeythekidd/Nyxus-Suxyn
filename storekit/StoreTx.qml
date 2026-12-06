@@ -15,17 +15,10 @@ Item {
     property var store: null
     readonly property var s: tx.store
     readonly property bool expanded: tx.s ? tx.s.txExpanded : false
-    // head HF (APP-store): a job refused before it started has no log lines; show no empty log pane
-    readonly property bool hasLog: {
-        var l = tx.s ? tx.s.txLog : null;
-        if (!l) return false;
-        return (l.count !== undefined ? l.count : l.length) > 0;
-    }
     readonly property bool running: tx.s && tx.s.txCur !== null
     readonly property var job: tx.s ? tx.s.txCur : null
     readonly property var pr: tx.s ? tx.s.txProgress : ({})
     readonly property bool failed: !!tx.s && tx.s.txState === "failed"
-    readonly property bool stopped: !!tx.s && tx.s.txState === "cancelled"
     readonly property real frac: {
         if (!tx.pr) return -1;
         if (tx.pr.m > 0) {
@@ -39,7 +32,7 @@ Item {
     readonly property color tone: tx.running ? Theme.copper
                                 : (tx.s && tx.s.txState === "failed") ? Theme.danger
                                 : (tx.s && tx.s.txState === "done") ? Theme.ok : Theme.textMuted
-    implicitHeight: head.implicitHeight + 2 * Theme.s5 + (tx.expanded && tx.hasLog ? logBox.height + Theme.s4 : 0)
+    implicitHeight: head.implicitHeight + 2 * Theme.s5 + (tx.expanded ? logBox.height + Theme.s4 : 0)
     Behavior on implicitHeight { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
     SmoothRect {
@@ -93,7 +86,7 @@ Item {
                         font.weight: Font.DemiBold
                         // a failure is a sentence that must be read whole (Q-021)
                         wrapMode: tx.failed ? Text.WordWrap : Text.NoWrap
-                        maximumLineCount: (tx.failed || tx.stopped) ? 4 : 1
+                        maximumLineCount: tx.failed ? 3 : 1
                         elide: Text.ElideRight
                     }
                     Text {
@@ -140,7 +133,7 @@ Item {
                         width: Theme.px(parent.width * 0.28)
                         color: Theme.soften(Theme.copper, 0.85)
                         NumberAnimation on x {
-                            running: sheen.visible && tx.visible && !!tx.s && tx.s.open      // never animates in a closed Store
+                            running: sheen.visible && tx.visible
                             from: -sheen.width; to: sheen.parent.width
                             duration: 1400; loops: Animation.Infinite
                         }
@@ -168,26 +161,14 @@ Item {
                 onClicked: tx.s.launch({ id: tx.s.txOpen.id, name: tx.s.txOpen.name, desktop: tx.s.txOpen.desktop })
             }
             SetButton {
-                // the ONE fix a failure offers: update first, try again, clean up, review again
-                visible: !tx.running && (tx.failed || tx.stopped) && tx.s.txFix.length > 0
+                // the ONE fix a failure offers: update first, try again, clean up
+                visible: !tx.running && tx.failed && tx.s.txFix.length > 0
                 small: true
                 primary: true
                 icon: !tx.s ? "refresh" : tx.s.txFix === "upgrade" ? "dl" : tx.s.txFix === "cache" ? "disk"
-                    : tx.s.txFix === "recovery" ? "history" : tx.s.txFix === "lookagain" ? "search" : tx.s.txFix === "review" ? "eye" : "refresh"
+                    : tx.s.txFix === "recovery" ? "history" : tx.s.txFix === "lookagain" ? "search" : "refresh"
                 text: tx.s ? tx.s.fixLabel(tx.s.txFix) : ""
                 onClicked: tx.s.runFix()
-            }
-            SetButton {
-                // the retry path: every failed or stopped job can be run again (beside its one fix, if any)
-                visible: !tx.running && (tx.failed || tx.stopped) && tx.s.txFailedJob !== null
-                         && ["retry", "lookagain", "recovery", "review"].indexOf(tx.s.txFix) < 0
-                         && tx.s.txFailedJob.action !== "rollback"
-                small: true
-                primary: tx.s && tx.s.txFix.length === 0
-                ghost: tx.s && tx.s.txFix.length > 0
-                icon: "refresh"
-                text: qsTr("Try again")
-                onClicked: tx.s.retryTx()
             }
             SetButton {
                 small: true
@@ -201,8 +182,8 @@ Item {
                 small: true
                 ghost: true
                 icon: "x"
-                text: tx.s && tx.s.txCantStop ? qsTr("Cannot stop now") : tx.s && tx.s.txCancelAsked ? qsTr("Stopping…") : qsTr("Cancel")
-                enabled: tx.s && !tx.s.txCancelAsked && !tx.s.txCantStop
+                text: tx.s && tx.s.txCancelAsked ? qsTr("Stopping…") : qsTr("Cancel")
+                enabled: tx.s && !tx.s.txCancelAsked
                 onClicked: tx.s.cancelTx()
             }
             AppGhost {
@@ -261,7 +242,7 @@ Item {
             id: logBox
             Layout.fillWidth: true
             Layout.preferredHeight: 170
-            visible: tx.expanded && tx.hasLog
+            visible: tx.expanded
             SmoothRect {
                 anchors.fill: parent; radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.55)

@@ -1126,7 +1126,7 @@ Item {
                                                 delegate: Link { id: na
                                                     required property var modelData
                                                     text: String(na.modelData.text); color: Theme.text
-                                                    onTapped: { nc.ctlStamp = Date.now(); if (String(nc.modelData.appName || "") !== "") WinCtl.noteLaunch(String(nc.modelData.appName)); try { na.modelData.invoke(); } catch (e) { } } } } }
+                                                    onTapped: { nc.ctlStamp = Date.now(); try { na.modelData.invoke(); } catch (e) { } } } } }
                                     }
                                     // what the sender asks for on a click is its "default" action
                                     TapHandler { id: ncTap
@@ -1134,7 +1134,7 @@ Item {
                                             if (Date.now() - nc.ctlStamp < 400) return;
                                             var a = nc.modelData.actions || [];
                                             for (var i = 0; i < a.length; i++)
-                                                if (String(a[i].identifier) === "default") { if (String(nc.modelData.appName || "") !== "") WinCtl.noteLaunch(String(nc.modelData.appName)); try { a[i].invoke(); } catch (e) { } break; }
+                                                if (String(a[i].identifier) === "default") { try { a[i].invoke(); } catch (e) { } break; }
                                         }
                                     }
                                     TapHandler {

@@ -61,7 +61,6 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.s4
             Text {
-                textFormat: Text.PlainText
                 Layout.preferredWidth: Theme.px((sheetCol.width - 40) / 2)
                 text: brow.modelData[0]
                 color: Theme.textMuted
@@ -72,7 +71,6 @@ ColumnLayout {
             }
             SetGlyph { name: "chev"; size: 12; color: Theme.textDim }
             Text {
-                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: brow.modelData[1]
                 color: brow.modelData[0] === brow.modelData[1] ? Theme.textDim : Theme.text
@@ -85,7 +83,6 @@ ColumnLayout {
         }
     }
     Text {
-        textFormat: Text.PlainText
         visible: win.sheet === "batch" && win.batchProblems(win.sheetData) > 0
         Layout.fillWidth: true
         text: qsTr("%1 new names clash or are empty — fix them first. Nothing is renamed until every name is free.").arg(win.batchProblems(win.sheetData))

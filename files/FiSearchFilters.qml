@@ -18,31 +18,12 @@ Flow {
         value: pn.sScope
         onSelected: function (v) { pn.sScope = v; pn.runSearch(); }
     }
-    readonly property var kindsA: [{ value: "any", label: qsTr("Any kind") }, { value: "folder", label: qsTr("Folders") },
-                                   { value: "image", label: qsTr("Pictures") }, { value: "doc", label: qsTr("Documents") }]
-    readonly property var kindsB: [{ value: "audio", label: qsTr("Music") }, { value: "video", label: qsTr("Videos") },
-                                   { value: "archive", label: qsTr("Archives") }, { value: "code", label: qsTr("Code") }]
-    // the eight kinds in one strip while it fits the pane; in a narrow pane (split view) they wrap as two
-    // strips of four instead of running out over the other pane (one choice across both strips)
-    AppSeg {
-        id: kindAll
-        small: true
-        visible: implicitWidth <= fiRoot.width
-        options: fiRoot.kindsA.concat(fiRoot.kindsB)
-        value: pn.sType
-        onSelected: function (v) { pn.sType = v; pn.runSearch(); }
-    }
     AppSeg {
         small: true
-        visible: !kindAll.visible
-        options: fiRoot.kindsA
-        value: pn.sType
-        onSelected: function (v) { pn.sType = v; pn.runSearch(); }
-    }
-    AppSeg {
-        small: true
-        visible: !kindAll.visible
-        options: fiRoot.kindsB
+        options: [{ value: "any", label: qsTr("Any kind") }, { value: "folder", label: qsTr("Folders") },
+                  { value: "image", label: qsTr("Pictures") }, { value: "doc", label: qsTr("Documents") },
+                  { value: "audio", label: qsTr("Music") }, { value: "video", label: qsTr("Videos") },
+                  { value: "archive", label: qsTr("Archives") }, { value: "code", label: qsTr("Code") }]
         value: pn.sType
         onSelected: function (v) { pn.sType = v; pn.runSearch(); }
     }

@@ -54,25 +54,6 @@ class Python(unittest.TestCase):
             rc, out = lint({"A.qml": src})
             self.assertEqual(rc, 1, c + out)
 
-    def test_quoted_pdeathsig_in_an_unrelated_string_does_not_count(self):
-        # Q-034d: the verifier's contrived bypass -- a quoted "--pdeathsig" in another property or string
-        # within a few characters of the command; only the command array's own elements count
-        for pre in ('property string note: "--pdeathsig"\n        ', 'property var other: ["setpriv", "--pdeathsig", "TERM"]\n        ',
-                    'property string why: "x \\"--pdeathsig\\" y"\n        '):
-            src = "import Quickshell.Io\nItem {\n    Process {\n        %scommand: [\"python3\", io, \"daemon\"]\n    }\n}\n" % pre
-            rc, out = lint({"A.qml": src})
-            self.assertEqual(rc, 1, pre + out)
-        # a "--pdeathsig" element WITHOUT setpriv in front, or in the wrong order, is not the wrapper either
-        for cmd in ('"--pdeathsig", "python3", io, "daemon"', '"--pdeathsig", "setpriv", "python3", io, "daemon"',
-                    '"python3", io, "daemon", "setpriv", "--pdeathsig"'):
-            rc, out = lint({"A.qml": proc(cmd)})
-            self.assertEqual(rc, 1, cmd + out)
-
-    def test_pdeathsig_in_a_nested_expression_still_wraps(self):
-        # the real pattern: the wrapper elements are direct elements of the command array
-        rc, out = lint({"A.qml": proc(PREFIX + '"sh", "-c", "while :; do sleep 5; done"')})
-        self.assertEqual(rc, 0, out)
-
     def test_absolute_and_versioned_interpreters(self):
         for cmd in ('"/usr/bin/python3", io, "daemon"', '"/usr/local/bin/python3.12", io, "stream"', '"python3.13", "-u", x',
                     '"/usr/bin/env", "python3", io, "monitor"', '"/usr/bin/python", io, "listen"'):

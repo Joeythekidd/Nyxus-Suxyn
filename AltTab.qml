@@ -306,11 +306,7 @@ Scope {
     // (Alt already up) before anything could see the release.
     PanelWindow {
         id: catcher
-        // Q-010f: on the main screen, and mapped again after an unplug closes it (see SurfaceKeeper.qml);
-        // without it Alt+Tab had no keys for the rest of the session once the screen it sat on went
-        screen: Prefs.primaryScreen
-        SurfaceKeeper { id: catcherKeep; window: catcher }
-        visible: catcherKeep.gen >= 0 && WinCtl.haveHypr && root.enabledSetting
+        visible: WinCtl.haveHypr && root.enabledSetting
         color: "transparent"
         implicitWidth: 1
         implicitHeight: 1
@@ -486,7 +482,7 @@ Scope {
                             Accessible.role: Accessible.Button
                             Accessible.name: cardSlot.modelData.title
                             Accessible.description: cardSlot.modelData.mini ? qsTr("Minimised")
-                                : (cardSlot.modelData.onCur ? cardSlot.modelData.app : Desktops.label(cardSlot.modelData.wsId) === String(cardSlot.modelData.wsId) ? qsTr("Desktop %1").arg(cardSlot.modelData.wsId) : Desktops.label(cardSlot.modelData.wsId))
+                                : (cardSlot.modelData.onCur ? cardSlot.modelData.app : qsTr("Desktop %1").arg(cardSlot.modelData.wsId))
                             radius: Theme.r2
                             antialiasing: true
                             color: Theme.soften(Theme.stateLayer[5], cardSlot.picked ? 0.16 : (cardHov.hovered ? 0.11 : 0.06))
@@ -596,7 +592,7 @@ Scope {
                                         id: where
                                         anchors.centerIn: parent
                                         renderType: Theme.textCrisp
-                                        text: cardSlot.modelData.mini ? qsTr("Minimised") : Desktops.label(cardSlot.modelData.wsId) === String(cardSlot.modelData.wsId) ? qsTr("Desktop %1").arg(cardSlot.modelData.wsId) : Desktops.label(cardSlot.modelData.wsId)
+                                        text: cardSlot.modelData.mini ? qsTr("Minimised") : qsTr("Desktop %1").arg(cardSlot.modelData.wsId)
                                         color: Theme.text
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tMicro

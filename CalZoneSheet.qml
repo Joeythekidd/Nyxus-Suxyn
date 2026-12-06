@@ -66,21 +66,18 @@ CalSheet {
                 Text {
                     renderType: Theme.textCrisp
                     width: 190; elide: Text.ElideRight
-                    textFormat: Text.PlainText
                     text: row.modelData.city
                     color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 Text {
                     renderType: Theme.textCrisp
                     width: 80; elide: Text.ElideRight
-                    textFormat: Text.PlainText
                     text: row.modelData.region
                     color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {
                     renderType: Theme.textCrisp
-                    textFormat: Text.PlainText
                     text: row.modelData.abbr + "  " + zs.offLabel(row.modelData.offset)
                     color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
                     anchors.verticalCenter: parent.verticalCenter

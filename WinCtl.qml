@@ -27,8 +27,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import Quickshell.Wayland
-import "WinLogic.js" as WL
 
 Singleton {
     id: ctl
@@ -262,7 +260,7 @@ Singleton {
         // forget closed windows
         var k;
         for (k in ctl._known) if (!map[k]) {
-            delete ctl._known[k]; delete ctl._settled[k]; delete ctl._normal[k]; if (ctl.spots[k]) delete ctl.spots[k]; if (ctl.attn[k] !== undefined) delete ctl.attn[k];
+            delete ctl._known[k]; delete ctl._settled[k]; delete ctl._normal[k];
             if (ctl.snapRec[k]) ctl._dropSnap(k);
             if (ctl.owners[k]) ctl._unbind(k);
         }
@@ -285,104 +283,8 @@ Singleton {
         ctl._remember(now);
     }
 
-    // ── no focus stealing (Q-033, win-focus) ──────────────────────────────
-    // A new window takes focus. The exception: you are typing in something and a window nobody asked for opens
-    // (a background program, an autostart entry): focus goes straight back. A window started from the shell, by
-    // a compositor key bind or by the program you are typing in (a command in a terminal) is yours and keeps it.
-    // The rule is WinLogic.openFocus; nyxus-win-origin says who started the window (read-only, /proc).
-    readonly property bool noStealOn: SettingsStore.boolValue("win_no_steal", true)
-    IdleMonitor { id: typingMon; enabled: ctl.noStealOn && ctl.haveHypr; timeout: 1; respectInhibitors: false }
-    property int stealsBlocked: 0
-    property int urgentRaised: 0
-    property int guardChecks: 0
-    property string guardLast: ""
-    Component {
-        id: originC
-        Process {
-            id: op
-            property string addr: ""
-            property string prev: ""
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    var origin = String(this.text).trim();
-                    // started by the shell's launch stub (its pid chain is in the launch dir): it takes the launch it
-                    // came from, so that launch is used up and the program's next window is known by its pid
-                    if (origin === "launched") { var lw = ctl.byAddr[op.addr]; if (lw) ctl._claim(lw, "launched"); }
-                    var r = WL.openFocus({ enabled: true, typing: true, prev: op.prev, fresh: op.prev !== op.addr, origin: origin });
-                    ctl.guardLast = origin + (r.keep ? " keep" : " return");
-                    if (!r.keep) { ctl.stealsBlocked++; ctl.d("focuswindow address:" + r.returnTo); ctl.touch(); }
-                    op.destroy(200);
-                }
-            }
-            onExited: function (code) { if (code !== 0) op.destroy(200); }
-        }
-    }
-    function _guardOpen(addr) {
-        if (!ctl.noStealOn || !ctl.haveHypr || !addr) return;
-        var typing = !typingMon.isIdle;
-        var prev = ctl.activeAddr;
-        ctl.sync(function () {
-            var w = ctl.byAddr[addr], pw = prev ? ctl.byAddr[prev] : null;
-            if (!w) return;
-            // a window from a launch the user just made is theirs and keeps focus: by the launch's name (the hint fits
-            // its class) or by the program that already took that launch. Anything else, while the user types, is
-            // asked about: nyxus-win-origin says "launched" when its pid chain is in the shell's launch dir (a door
-            // such as "terminal", a slow app), "focused-app"/"shell" for the user's own, "other" for a stranger
-            if (ctl._claim(w, "open")) { if (typing && prev && prev !== addr) { ctl.guardChecks++; ctl.guardLast = "launch keep"; } return; }
-            if (!typing || !prev || prev === addr || !pw || w.pid < 2) return;     // nobody typing: the new window takes focus
-            ctl.guardChecks++;
-            originC.createObject(ctl, { addr: addr, prev: prev,
-                command: ["nyxus-win-origin", String(w.pid), String(Quickshell.processId), String(pw.pid), "--launched", ctl.launchDir] }).running = true;
-        });
-    }
-
-    // ── the shell's own launches (Q-033 D3/D10) ────────────────────────────
-    // Every app the shell starts for the user (Start, taskbar pins, Run, Store "Open", notification actions) is
-    // written down here: { t, hint, pid }. A window that opens from it keeps focus even while the user types, and the
-    // app the user just started BY NAME, when it is already running and asks to be brought forward (focus_on_activate
-    // is off), is brought forward. Any other app asking then is only marked (WinLogic.claimLaunch).
-    // spawn() also leaves the started program's pid in $XDG_RUNTIME_DIR/nyxus/launch/<pid> (an empty file; its time
-    // is the launch time) so nyxus-win-origin can tell a slow app's window is the shell's long after the time window.
-    readonly property string launchDir: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus/launch"
-    property var launches: []
-    property int launchesNoted: 0
-    function noteLaunch(hint) {
-        var now = Date.now();
-        ctl.launches = WL.pruneLaunches(ctl.launches, now).concat([{ t: now, hint: String(hint || ""), pid: 0 }]);
-        ctl.launchesNoted++;
-    }
-    // run argv for the user: noted, and started through a one-line stub that records its own pid, then becomes argv
-    function spawn(argv, hint) {
-        if (!argv || !argv.length) return;
-        ctl.noteLaunch(hint !== undefined ? hint : argv.join(" "));
-        Quickshell.execDetached(["sh", "-c",
-            "d=$1; shift; mkdir -p \"$d\" && : > \"$d/$$\"; find \"$d\" -maxdepth 1 -type f -mmin +30 -delete; exec \"$@\"",
-            "nyxus-launch", ctl.launchDir].concat(argv));
-    }
-    // every Start path ends in Bus.appLaunched(): one that did not go through spawn()/noteLaunch() is noted here
-    Connections {
-        target: Bus
-        function onAppLaunched() {
-            var L = ctl.launches;
-            if (!L.length || Date.now() - L[L.length - 1].t > 600) ctl.noteLaunch("");
-        }
-    }
-    function _claim(w, kind) {
-        var now = Date.now();
-        var i = WL.claimLaunch(ctl.launches, w, now, kind);
-        if (i < 0) return false;
-        var L = ctl.launches.slice();
-        L[i] = { t: L[i].t, hint: L[i].hint, pid: (w.pid | 0) || -1 };
-        ctl.launches = L;
-        return true;
-    }
-
     // ── compositor events ────────────────────────────────────────────────
     property int events: 0
-    // windows that asked for attention and have not been looked at yet: addr -> time. attnRev ticks when it changes.
-    property var attn: ({})
-    property int attnRev: 0
-    function wantsAttention(a) { return ctl.attn[ctl.addr(a)] !== undefined; }
     Connections {
         target: Hyprland
         function onRawEvent(ev) {
@@ -393,31 +295,13 @@ Singleton {
                 if (a.length > 2) {
                     ctl.mru = [a].concat(ctl.mru.filter(function (x) { return x !== a; }));
                     ctl.activeAddr = a;
-                    if (ctl.attn[a] !== undefined) { delete ctl.attn[a]; ctl.attnRev++; }
                     ctl.touch();
-                }
-                break;
-            }
-            case "urgent": {
-                // a program asked for attention (it was not allowed to take focus): the taskbar button says so
-                var ua = ctl.addr(dt.trim());
-                if (ua.length > 2 && ua !== ctl.activeAddr) {
-                    ctl.attn[ua] = Date.now(); ctl.attnRev++;
-                    // the user just asked for THIS app by name (Start, a pin, an "open" action: the launch's hint fits
-                    // it) and it is already running: it asked to come forward and Hyprland only marked it. The shell
-                    // brings it forward (Q-033 D10). Any other app asking during that start stays marked only (R2-2).
-                    if (ctl.launches.length)
-                        ctl.sync(function () {
-                            var uw = ctl.byAddr[ua];
-                            if (uw && ctl._claim(uw, "urgent")) { ctl.urgentRaised++; ctl.focus(ua); }
-                        });
                 }
                 break;
             }
             case "openwindow": {
                 var p = dt.split(",");
                 var oa = ctl.addr(p[0]);
-                ctl._guardOpen(oa);
                 ctl._opened[oa] = { cls: String(p[2] || ""), title: p.slice(3).join(","), t: Date.now() };
                 if (String(p[2] || "").toLowerCase() === "org.quickshell")
                     ctl._claimFor(oa, p.slice(3).join(","));
@@ -440,10 +324,6 @@ Singleton {
             case "focusedmonv2":
             case "monitorremoved":
             case "moveworkspacev2":
-            // a scratchpad shown or hidden on a screen (Super+S): the monitors' `special` goes stale without a sync,
-            // and the not-responding veil (WinLogic.veilFits) would keep dimming a scratchpad over it (Q-033d)
-            case "activespecial":
-            case "activespecialv2":
                 ctl.touch();
                 break;
             case "monitoraddedv2":
@@ -614,17 +494,10 @@ Singleton {
         a = ctl.addr(a);
         var w = ctl.byAddr[a];
         if (!a) return;
-        if ((w && w.special) || ctl.spots[a]) {
-            // parked (minimised) or on a scratchpad: put it back where it was (its desktop, its rectangle)
+        if (w && w.special) {
+            // parked (minimised) or on a scratchpad: bring it to the desktop you are on
             var m = ctl.focusedMon();
-            var sp = ctl.spots[a] || null;
-            var plan = WL.restorePlan(a, sp, { activeWs: m && m.wsId > 0 ? m.wsId : 0,
-                                                mon: (sp && !ctl.monById(sp.mon)) ? 9999 : (sp ? sp.mon : -1) });
-            for (var i = 0; i < plan.cmds.length; i++) ctl.d(plan.cmds[i]);
-            delete ctl.spots[a];
-            ctl.restoredSpots++;
-            ctl.touch();
-            return;
+            ctl.d("movetoworkspacesilent " + (m && m.wsId > 0 ? m.wsId : "+0") + ",address:" + a);
         }
         ctl.d("focuswindow address:" + a);
         ctl.d("bringactivetotop");
@@ -634,23 +507,9 @@ Singleton {
         a = ctl.addr(a);
         if (a) { ctl.d("closewindow address:" + a); ctl.touch(); }
     }
-    // Put a window away (the hidden "minimized" drawer) and remember where it was, so restoring puts it back
-    // on its own desktop at its own size and place. Reads the compositor first: the snapshot may be a drag old.
-    property var spots: ({})        // addr -> { ws, floating, x, y, w, h, mon }
-    property int restoredSpots: 0
     function minimise(a) {
         a = ctl.addr(a);
-        if (!a) return;
-        ctl.sync(function () {
-            var w = ctl.byAddr[a];
-            if (w && !w.special) {
-                var sp = WL.captureSpot({ address: a, workspace: { id: w.wsId, name: w.wsName }, floating: w.floating,
-                                          at: [w.x, w.y], size: [w.w, w.h], monitor: w.mon, fullscreen: w.fs, pinned: w.pinned });
-                if (sp) { var n = {}; for (var k in ctl.spots) n[k] = ctl.spots[k]; n[a] = sp; ctl.spots = n; }
-            }
-            ctl.d("movetoworkspacesilent special:minimized,address:" + a);
-            ctl.touch();
-        });
+        if (a) { ctl.d("movetoworkspacesilent special:minimized,address:" + a); ctl.touch(); }
     }
     function toDesktop(a, n) {
         a = ctl.addr(a);
@@ -1190,9 +1049,6 @@ Singleton {
             snapped: Object.keys(ctl.snapRec).length, lmbEvents: ctl.lmbEvents, lmbDown: ctl.lmbDown,
             remembered: Object.keys(ctl.store.apps).length, restored: ctl.restored,
             snapDrag: ctl.snapDragOn, remember: ctl.rememberOn,
-            spots: Object.keys(ctl.spots).length, restoredSpots: ctl.restoredSpots, attention: Object.keys(ctl.attn).length,
-            noSteal: ctl.noStealOn, guardChecks: ctl.guardChecks, stealsBlocked: ctl.stealsBlocked, guardLast: ctl.guardLast,
-            launches: ctl.launchesNoted, urgentRaised: ctl.urgentRaised,
             rechecks: ctl.rechecks, recheckHits: ctl.recheckHits
         });
     }

@@ -135,9 +135,6 @@ AppWindow {
         default:       return Theme.calGeneral;
         }
     }
-    // A calendar events can be put on: a local one, or a CalDAV account's calendar the server lets us write
-    // (two-way). A plain subscribed feed (.ics address) is read-only.
-    function calWritable(c) { return !!c && (!c.sub || (!!c.sub.account && !!c.sub.writable)); }
     function calOf(id) {
         for (var i = 0; i < win.calendars.length; i++) if (win.calendars[i].id === id) return win.calendars[i];
         return win.calendars.length ? win.calendars[0] : null;
@@ -521,27 +518,7 @@ AppWindow {
     // Delete removes the event the keyboard is on, the wheel turns the months, an event can be
     // dragged to another day, and an .ics file dropped on the window is imported. ──
     property int evCur: -1                   // the keyboard's row among the chosen day's events
-    // the chosen event (one click, Tab): "id|occurrence", drawn with a ring in every view; Enter / double click opens it
-    readonly property string chosenKey: {
-        var d = win.selEvents();
-        return win.evCur >= 0 && win.evCur < d.length ? d[win.evCur].id + "|" + (d[win.evCur].occ || d[win.evCur].iso) : "";
-    }
-    function chooseEvent(ev) {
-        if (!ev) return;
-        var iso = String(ev.iso || ev.occStart || "");
-        if (iso.length === 10 && iso !== win.selIso) win.pickIso(iso);
-        var d = win.selEvents();
-        for (var i = 0; i < d.length; i++)
-            if (d[i].id === ev.id && (d[i].occ || d[i].iso) === (ev.occ || ev.iso)) { win.evCur = i; break; }
-        win.takeKeys();
-    }
     function takeKeys() { keyHost.forceActiveFocus(); }
-    // a sheet that just closed hands the keys back, unless they already went somewhere on purpose while it faded
-    // out (Esc then Ctrl+F at once: the search field must keep them, not lose the typing to the day grid)
-    function restoreKeys() {
-        if (win.dlg || searchField.inputItem.activeFocus || draftField.inputItem.activeFocus) return;
-        keyHost.forceActiveFocus();
-    }
     function moveSel(days) {
         var d = new Date(win.selYear, win.selMonth, win.selDay + days);
         win.evCur = -1;
@@ -639,7 +616,7 @@ AppWindow {
             var moves = [];
             for (var i = 0; i < win.calendars.length && moves.length < 6 && !ev.readOnly; i++) {
                 var c = win.calendars[i];
-                if (c.id === cur || !win.calWritable(c)) continue;
+                if (c.id === cur || c.sub) continue;
                 moves.push({ label: qsTr("Move to %1").arg(c.name), icon: "layers", action: (function (cid) {
                     return function () { win.moveToCalendar(ev, cid); }; })(c.id) });
             }
@@ -721,7 +698,6 @@ AppWindow {
                 { separator: true },
                 { label: qsTr("Import .ics…"), icon: "dl", hint: "Ctrl+I", action: function () { win.openImport(""); } },
                 { label: qsTr("Subscribe to a calendar…"), icon: "globe", action: function () { win.openSub(""); } },
-                { label: qsTr("Add a calendar account (CalDAV)…"), icon: "user", action: function () { Bus.openSettings("online"); } },
                 { label: qsTr("Export .ics…"), icon: "share", hint: "Ctrl+E", action: function () { win.openExport("visible", "", ""); } },
                 { label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printView(); } },
                 { separator: true },
@@ -736,7 +712,7 @@ AppWindow {
         for (var i = 0; i < win.calendars.length; i++)
             if (win.calendars[i].visible) { n++; only = win.calendars[i].id; }
         var oc = n === 1 ? win.calOf(only) : null;
-        return (n === 1 && win.calWritable(oc)) ? only : "my";
+        return (n === 1 && !(oc && oc.sub)) ? only : "my";
     }
     function findEvent(id, isoDay) {
         for (var i = 0; i < win.events.length; i++)
@@ -745,13 +721,6 @@ AppWindow {
     }
     // One place for the window's keys (not while the dialog is up, and not while a field has the keys).
     function onKey(key, mods) {
-        // the editor's own keys, wherever the focus went inside the window (a click on a calendar chip left it on
-        // the window, and Ctrl+Enter / Esc then did nothing, fence 12-05)
-        if (win.dlg && !ask.shown && !win.sheetOpen) {
-            if ((mods & Qt.ControlModifier) && (key === Qt.Key_Return || key === Qt.Key_Enter || key === Qt.Key_S)) { win.saveDialog(); return true; }
-            if (key === Qt.Key_Escape) { win.closeDialog(); return true; }
-            return false;
-        }
         if (win.dlg || ask.shown || win.sheetOpen) return false;
         var ctrl = (mods & Qt.ControlModifier) !== 0;
         var shift = (mods & Qt.ShiftModifier) !== 0;
@@ -783,13 +752,6 @@ AppWindow {
             if (ctrl || mods === 0) { win.openNew(); return true; }
             return false;
         case Qt.Key_Q: if (mods === 0) { win.openQuick(); return true; } return false;
-        // 1-4 switch views like Calendar on macOS / Windows (Day, Week, Month, Year there; here Month, Week, Day,
-        // Agenda in the order of the view switch), 5 = Year
-        case Qt.Key_1: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "month"; return true; } return false;
-        case Qt.Key_2: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "week"; return true; } return false;
-        case Qt.Key_3: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "day"; return true; } return false;
-        case Qt.Key_4: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "agenda"; return true; } return false;
-        case Qt.Key_5: if (mods === 0 || mods === Qt.KeypadModifier) { win.view = "year"; return true; } return false;
         case Qt.Key_M: if (mods === 0) { win.view = "month"; return true; } return false;
         case Qt.Key_W: if (mods === 0) { win.view = "week"; return true; } return false;
         case Qt.Key_D:
@@ -798,10 +760,8 @@ AppWindow {
         case Qt.Key_A: if (mods === 0) { win.view = "agenda"; return true; } return false;
         case Qt.Key_Y: if (mods === 0) { win.view = "year"; return true; } return false;
         case Qt.Key_Z: if (ctrl && win.undoData) { win.performUndo(); return true; } return false;
-        // focusField(): the TEXT input inside the field; focusing the field's frame showed the ring but the typing
-        // fell through to the window's keys ("lunch" switched to Day view and opened a new event, fence 12-05)
-        case Qt.Key_F: if (ctrl) { searchField.focusField(); return true; } return false;
-        case Qt.Key_Slash: searchField.focusField(); return true;
+        case Qt.Key_F: if (ctrl) { searchField.forceActiveFocus(); return true; } return false;
+        case Qt.Key_Slash: searchField.forceActiveFocus(); return true;
         case Qt.Key_Question: win.keysSheet = true; return true;
         case Qt.Key_P: if (ctrl) { win.printView(); return true; } return false;
         case Qt.Key_E: if (ctrl) { win.openExport("visible", "", ""); return true; } return false;
@@ -948,9 +908,7 @@ AppWindow {
     // the event they belong to (`ref`), so an alert that is already right is never rewritten.
     property bool alertBusy: false
     Timer { id: alertLater; interval: 2500; onTriggered: win.syncAlerts() }
-    // While the window is open the plan is re-checked every 15 min; closed, nothing runs on a clock here: an alert
-    // that fires re-arms the next one (Reminders.fired below), and the plan is re-checked on every open and close.
-    Timer { interval: 900000; repeat: true; running: win.visible; onTriggered: win.syncAlerts() }
+    Timer { interval: 900000; repeat: true; running: true; onTriggered: win.syncAlerts() }
     Connections {
         target: Reminders
         function onFired(item) { if (item && item.ref) alertLater.restart(); }
@@ -1052,7 +1010,6 @@ AppWindow {
     }
     onDlgChanged: {
         if (win.dlg) {
-            win.edSaving = false;
             win.edSnap = win.snapEd();
             win.edRuleSnap = win.ruleSnap();
             editor.forceActiveFocus();
@@ -1372,10 +1329,7 @@ AppWindow {
         if (win.edId.length) p.id = win.edId;
         return p;
     }
-    // one save at a time: Enter in the title AND Ctrl+Enter, or a double-click on Save, made the same event twice
-    property bool edSaving: false
     function saveDialog() {
-        if (win.edSaving) return;
         var t = win.edTitle.trim();
         if (!t.length) { win.edError = qsTr("Give it a title."); return; }
         if (win.edSource === "reminder") {
@@ -1407,9 +1361,7 @@ AppWindow {
     }
     // the one save path: the editor, the drags, the quick add all come here
     function commitSave(p, fromDialog) {
-        if (fromDialog) win.edSaving = true;
         win.job(["save", JSON.stringify(p)], function (j) {
-            if (fromDialog) win.edSaving = false;
             if (j && j.ok) {
                 if (fromDialog) win.dlg = false;
                 win.offerUndo(p.id ? (p.scope === "one" ? qsTr("This day changed") : qsTr("Event saved")) : qsTr("Event added"), { agenda: j.undo });
@@ -1561,7 +1513,7 @@ AppWindow {
     property bool subBusy: false
     property string subStatus: ""            // the last-update line of the subscription being edited
     property bool subStatusBad: false
-    readonly property var subIntervals: [{ value: 15, label: qsTr("15 min") }, { value: 60, label: qsTr("Hourly") }, { value: 360, label: qsTr("6 hours") },
+    readonly property var subIntervals: [{ value: 60, label: qsTr("Hourly") }, { value: 360, label: qsTr("6 hours") },
                                          { value: 720, label: qsTr("12 hours") }, { value: 1440, label: qsTr("Daily") },
                                          { value: 10080, label: qsTr("Weekly") }]
     function subWhen(iso) {
@@ -1572,8 +1524,6 @@ AppWindow {
         var sb = c && c.sub ? c.sub : null;
         if (!sb) return "";
         var last = win.subWhen(sb.last);
-        if (sb.account && !sb.error)
-            return (last ? qsTr("Synced %1").arg(last) : qsTr("Not synced yet")) + "  ·  " + (sb.writable ? qsTr("changes here go to the server") : qsTr("read-only on the server"));
         if (sb.error)
             return qsTr("Could not update: %1").arg(sb.error) + (last ? "  " + qsTr("Showing the copy from %1.").arg(last) : "");
         return last ? qsTr("Updated %1  ·  %2").arg(last).arg(sb.count === 1 ? qsTr("1 event") : qsTr("%1 events").arg(sb.count)) : qsTr("Not updated yet");
@@ -1631,11 +1581,9 @@ AppWindow {
     function askUnsub(id) {
         var c = win.calOf(id);
         if (!c || !c.sub) return;
-        var acct = !!c.sub.account;
-        ask.show({ title: acct ? qsTr("Remove “%1” from this computer?").arg(c.name) : qsTr("Unsubscribe from “%1”?").arg(c.name),
-                   body: acct ? qsTr("Its events stop showing here. Nothing is deleted on the server, and you can add it again from Settings › Online accounts.")
-                              : qsTr("Its events leave this calendar. Your own events are not touched, and you can subscribe again with the same address."),
-                   choices: [{ id: "go", label: acct ? qsTr("Remove") : qsTr("Unsubscribe"), danger: true }], cancelLabel: qsTr("Keep it") },
+        ask.show({ title: qsTr("Unsubscribe from “%1”?").arg(c.name),
+                   body: qsTr("Its events leave this calendar. Your own events are not touched, and you can subscribe again with the same address."),
+                   choices: [{ id: "go", label: qsTr("Unsubscribe"), danger: true }], cancelLabel: qsTr("Keep it") },
                  function (choice) {
                      if (choice !== "go") return;
                      win.job(["sub-remove", id], function (j) {
@@ -1644,37 +1592,13 @@ AppWindow {
                      });
                  });
     }
-    // Subscribed and account calendars: refreshed when they are due (their own interval) while the window is
-    // open, and ONCE shortly after the shell starts (the desktop widget shows them too). With the window closed
-    // no clock runs here: a single one-shot is armed for the next due refresh, never a repeating poll.
-    Timer {
-        interval: 20 * 60 * 1000; running: win.visible; repeat: true
-        onTriggered: win.refreshDue()
+    Timer {                                   // subscriptions older than their interval, checked while the shell runs
+        interval: 20 * 60 * 1000; running: true; repeat: true
+        onTriggered: win.job(["sub-refresh", "due"], function (j) { if (j && j.changed) win.refresh(); })
     }
     Timer {
-        id: subStart
         interval: 9000; running: true; repeat: false
-        onTriggered: win.refreshDue()
-    }
-    Timer { id: subNext; repeat: false; onTriggered: win.refreshDue() }
-    function refreshDue() {
-        win.job(["sub-refresh", "due"], function (j) {
-            if (j && j.changed) win.refresh();
-            win.armNextSub();
-        });
-    }
-    // the soonest a subscription is due again (minutes left of its interval), as ONE one-shot timer
-    function armNextSub() {
-        var now = Date.now(), best = -1;
-        for (var i = 0; i < win.calendars.length; i++) {
-            var sb = win.calendars[i].sub;
-            if (!sb) continue;
-            var t = Date.parse(sb.tried || "") || 0, due = t + Math.max(15, sb.interval || 1440) * 60000;
-            if (best < 0 || due < best) best = due;
-        }
-        if (best < 0) { subNext.stop(); return; }
-        subNext.interval = Math.max(60000, Math.min(best - now + 5000, 24 * 3600000));
-        subNext.restart();
+        onTriggered: win.job(["sub-refresh", "due"], function (j) { if (j && j.changed) win.refresh(); })
     }
 
     function calendarMenu(id) {
@@ -1685,19 +1609,7 @@ AppWindow {
         rows.push({ separator: true });
         if (c.sub) {
             rows.push({ label: qsTr("Refresh now"), icon: "refresh", action: function () { win.refreshSub(id); } });
-            if (c.sub.account) {                      // a CalDAV account's calendar: synced both ways when the server allows
-                rows.push({ label: c.muted ? qsTr("Turn alerts on") : qsTr("Mute alerts"), icon: "bell",
-                            action: function () { win.job(["cal-save", JSON.stringify({ id: id, muted: !c.muted })], function () { win.refresh(); win.syncAlerts(); }); } });
-                rows.push({ label: qsTr("Rename or recolour…"), icon: "pen", action: function () { win.openSub(id); } });
-                rows.push({ label: qsTr("Export as .ics…"), icon: "share", action: function () { win.openExport("calendar", id, c.name); } });
-                rows.push({ label: qsTr("Account settings…"), icon: "user", action: function () { Bus.openSettings("online"); } });
-                rows.push({ separator: true });
-                rows.push({ label: qsTr("Remove from this computer…"), icon: "trash", danger: true, confirm: false, why: "asks-itself",
-                            action: function () { win.askUnsub(id); } });
-                return rows;
-            }
             rows.push({ label: qsTr("Subscription settings…"), icon: "pen", action: function () { win.openSub(id); } });
-            rows.push({ label: qsTr("Export as .ics…"), icon: "share", action: function () { win.openExport("calendar", id, c.name); } });
             rows.push({ separator: true });
             rows.push({ label: qsTr("Unsubscribe…"), icon: "trash", danger: true, confirm: false, why: "asks-itself",
                         action: function () { win.askUnsub(id); } });
@@ -1921,10 +1833,7 @@ AppWindow {
     // The window object lives for the whole session (shell.qml), so the alerts are put right at start-up too,
     // a little after the reminder store has read its file.
     Component.onCompleted: alertLater.restart()
-    onVisibleChanged: {
-        if (visible) { win.refresh(); Qt.callLater(win.takeKeys); win.refreshDue(); }
-        win.syncAlerts();                    // on open and on close: the alert plan is current without a clock
-    }
+    onVisibleChanged: if (visible) { win.refresh(); Qt.callLater(win.takeKeys); }
     onSelDayChanged: win.evCur = -1
 
     IpcHandler {
@@ -2138,7 +2047,6 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
-                textFormat: Text.PlainText
                 text: cr.modelData.name
                 color: cr.on ? Theme.text : Theme.textDim
                 font.family: Theme.fUi
@@ -2160,7 +2068,6 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 visible: !crHov.hovered
-                textFormat: Text.PlainText
                 text: String(cr.modelData.count)
                 color: Theme.textDim
                 font.family: Theme.fNum
@@ -2209,7 +2116,6 @@ AppWindow {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: kr.modelData
                 color: kr.on ? Theme.text : Theme.textDim
                 font.family: Theme.fUi
@@ -2219,7 +2125,6 @@ AppWindow {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: String(win.categoryCount(kr.modelData))
                 color: Theme.textDim
                 font.family: Theme.fNum
@@ -2266,7 +2171,6 @@ AppWindow {
         Text {
             renderType: Theme.textCrisp
             Layout.preferredWidth: 170
-            textFormat: Text.PlainText
             text: fr.label
             color: Theme.textMuted
             font.family: Theme.fUi
@@ -2309,7 +2213,6 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 width: parent.width
-                textFormat: Text.PlainText
                 text: evRow.ev.title
                 color: evRow.ev.done ? Theme.textDim : Theme.text
                 font.family: Theme.fUi
@@ -2320,7 +2223,6 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 width: parent.width
-                textFormat: Text.PlainText
                 text: win.rowLine(evRow.ev, evRow.showDate)
                 color: Theme.textDim
                 font.family: Theme.fUi
@@ -2350,8 +2252,7 @@ AppWindow {
             }
         }
         HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: win.chooseEvent(evRow.ev)
-                     onDoubleTapped: { if (evRow.showDate) win.pickIso(evRow.ev.iso); win.openEdit(evRow.ev); } }
+        TapHandler { onTapped: { if (evRow.showDate) win.pickIso(evRow.ev.iso); win.openEdit(evRow.ev); } }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: { if (!evRow.compact) win.evCur = evRow.index; win.openEventMenu(evRow.ev); } }
         DragHandler {
             id: rowDrag
@@ -2447,7 +2348,6 @@ AppWindow {
                 Layout.alignment: Qt.AlignVCenter
                 Layout.fillWidth: true
                 Layout.maximumWidth: 300
-                textFormat: Text.PlainText
                 text: win.view === "year" ? String(win.selYear) : win.rangeText
                 color: Theme.text
                 font.family: Theme.fUiTitle
@@ -2466,7 +2366,6 @@ AppWindow {
                     id: wkTxt
                     anchors.centerIn: parent
                     renderType: Theme.textCrisp
-                    textFormat: Text.PlainText
                     text: qsTr("W%1").arg(win.isoWeek(win.selYear, win.selMonth, win.selDay))
                     color: Theme.tokenAccentPrimary
                     font.family: Theme.fNum; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold
@@ -2589,7 +2488,6 @@ AppWindow {
                                 Text {
                                     anchors.centerIn: parent
                                     renderType: Theme.textCrisp
-                                    textFormat: Text.PlainText
                                     text: win.isoWeek(wkn.d0.getFullYear(), wkn.d0.getMonth(), wkn.d0.getDate())
                                     color: wknHov.hovered ? Theme.accent : Theme.textDim
                                     font.family: Theme.fNum
@@ -2698,7 +2596,6 @@ AppWindow {
                                         id: dnum
                                         renderType: Theme.textCrisp
                                         x: Theme.s4; y: Theme.s3
-                                        textFormat: Text.PlainText
                                         text: cell.cd === 1 ? win.monthShort[cell.cm] + " 1" : cell.cd
                                         color: cell.inMonth ? (cell.rest && !cell.isToday ? Theme.textMuted : Theme.text)
                                                             : Theme.textDim
@@ -2717,7 +2614,6 @@ AppWindow {
                                         anchors.rightMargin: cell.dayEv.length > cell.nShow ? 24 : Theme.s3
                                         anchors.baseline: dnum.baseline
                                         renderType: Theme.textCrisp
-                                        textFormat: Text.PlainText
                                         text: cell.notes.length ? cell.notes[0] : ""
                                         color: Theme.tokenAccentPrimary
                                         opacity: cell.inMonth ? 0.9 : 0.5
@@ -2787,7 +2683,6 @@ AppWindow {
                                                     verticalAlignment: Text.AlignVCenter
                                                     renderType: Theme.textCrisp
                                                     // a span says its name where it starts and at each week's start; the rest is the bar
-                                                    textFormat: Text.PlainText
                                                     text: pill.inL && !cell.weekFirst ? ""
                                                         : (!pill.ev.allDay && !pill.ev.banded && pill.ev.start && cell.width > 104 && !pill.inL ? pill.ev.start + " " : "")
                                                           + (pill.ev.source === "reminders" ? "⏰ " : "") + pill.ev.title
@@ -2800,14 +2695,8 @@ AppWindow {
                                                 }
                                                 HoverHandler { id: pillHov; cursorShape: win.canMove(pill.ev) ? Qt.OpenHandCursor : Qt.PointingHandCursor }
                                                 Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; border.width: pillHov.hovered ? Theme.hair : 0; border.color: Theme.soften(pill.c, Theme.aFocus) }
-                                                // ReleaseWithinBounds = an exclusive grab (as in CalTimeGrid): the day cell's own handlers
-                                                // underneath must not also fire (a right-click showed the DAY menu over the event's)
-                                                TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds
-                                                             onTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.chooseEvent(pill.ev); }
-                                                             onDoubleTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openEdit(pill.ev); } }
-                                                Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; visible: win.chosenKey === pill.ev.id + "|" + (pill.ev.occ || pill.ev.iso)
-                                                            border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
-                                                TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: win.openEventMenu(pill.ev) }
+                                                TapHandler { onTapped: { win.pickDay(cell.cy, cell.cm, cell.cd); win.openEdit(pill.ev); } }
+                                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.openEventMenu(pill.ev) }
                                                 DragHandler {
                                                     id: pillDrag
                                                     target: null
@@ -2825,7 +2714,6 @@ AppWindow {
                                             height: 16
                                             verticalAlignment: Text.AlignVCenter
                                             renderType: Theme.textCrisp
-                                            textFormat: Text.PlainText
                                             text: qsTr("+%1 more").arg(cell.dayEv.length - cell.nShow)
                                             color: moreHov.hovered ? Theme.accent : Theme.textMuted
                                             font.family: Theme.fUi
@@ -2869,9 +2757,7 @@ AppWindow {
                     tz2Abbr: win.tz2.abbr || ""
                     tz2Offset: win.tz2.offset || 0
                     zoneAbbr: win.zone.abbr || ""
-                    onEventTapped: function (ev) { win.chooseEvent(ev); }
-                    onEventOpened: function (ev) { win.openEdit(ev); }
-                    chosenKey: win.chosenKey
+                    onEventTapped: function (ev) { win.openEdit(ev); }
                     onEventMenu: function (ev) { win.openEventMenu(ev); }
                     onDayTapped: function (iso) { win.pickIso(iso); win.takeKeys(); }
                     onDayDoubleTapped: function (iso) { win.pickIso(iso); win.view = "day"; }
@@ -2954,7 +2840,6 @@ AppWindow {
                         Text {
                             visible: win.searchCut
                             renderType: Theme.textCrisp
-                            textFormat: Text.PlainText
                             text: qsTr("showing the first %1").arg(win.found.length)
                             color: Theme.textDim
                             font.family: Theme.fUi
@@ -2975,9 +2860,7 @@ AppWindow {
                                                   : qsTr("Nothing in the next three months.")
                         emptyHint: win.searching ? qsTr("Title, place, notes, category and calendar name are searched, hidden calendars included.")
                                                  : qsTr("Press N for a new event, or Q to type one in plain words.")
-                        onEventTapped: function (ev) { win.chooseEvent(ev); }
-                    onEventOpened: function (ev) { win.openEdit(ev); }
-                    chosenKey: win.chosenKey
+                        onEventTapped: function (ev) { win.openEdit(ev); }
                         onEventMenu: function (ev) { win.openEventMenu(ev); }
                         onDayTapped: function (iso) { win.searching ? (win.clearSearch(), win.pickIso(iso), win.view = "day") : win.pickIso(iso); }
                     }
@@ -2999,7 +2882,6 @@ AppWindow {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
-                            textFormat: Text.PlainText
                             text: Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "dddd d MMMM")
                             color: Theme.text
                             font.family: Theme.fUi
@@ -3020,7 +2902,6 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.topMargin: -Theme.s2
                         renderType: Theme.textCrisp
-                        textFormat: Text.PlainText
                         text: win.notesOn(win.selYear, win.selMonth, win.selDay).join("  ·  ")
                         color: Theme.tokenAccentPrimary
                         font.family: Theme.fUi
@@ -3042,7 +2923,6 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.topMargin: -Theme.s2
                         renderType: Theme.textCrisp
-                        textFormat: Text.PlainText
                         text: (win.quickOk ? "→  " : "") + win.quickPreview
                         color: win.quickOk ? Theme.tokenAccentPrimary : Theme.warn
                         font.family: Theme.fUi
@@ -3108,7 +2988,6 @@ AppWindow {
             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8
             verticalAlignment: Text.AlignVCenter
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: win.dragEv ? win.dragEv.title + (win.dragTargetIso.length ? "  →  " + Qt.formatDate(new Date(win.dragTargetIso + "T00:00"), "ddd d") : "") : ""
             color: Theme.text
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold
@@ -3142,7 +3021,6 @@ AppWindow {
             SetGlyph { name: "check"; size: 14; color: Theme.ok }
             Text {
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: win.undoText
                 color: Theme.text
                 font.family: Theme.fUi
@@ -3162,7 +3040,7 @@ AppWindow {
 
     // ── THE EDITOR (CalEditor.qml): every field of an event or reminder ──
     CalEditor { id: editor; app: win }
-    CalZoneSheet { id: zoneSheet; app: win; onClosed: win.restoreKeys() }
+    CalZoneSheet { id: zoneSheet; app: win; onClosed: win.takeKeys() }
 
     // ══ SHEETS ═══════════════════════════════════════════════════════════
     // CALENDAR: make one, rename it, recolour it, delete it
@@ -3173,7 +3051,7 @@ AppWindow {
         title: win.calEditId.length ? qsTr("Edit calendar") : qsTr("New calendar")
         subtitle: win.calEditId.length ? "" : qsTr("Keep work, family and travel apart: each has its own colour and can be shown or hidden.")
         onCancelled: win.calSheet = false
-        onClosed: win.restoreKeys()
+        onClosed: win.takeKeys()
         Connections {
             target: win
             function onCalSheetChanged() {
@@ -3217,7 +3095,6 @@ AppWindow {
             Text {
                 Layout.fillWidth: true
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: win.calMuted ? qsTr("its events stay on the calendar but never alert") : qsTr("its events alert as they are set")
                 color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                 elide: Text.ElideRight
@@ -3236,7 +3113,6 @@ AppWindow {
                     anchors.fill: parent; anchors.leftMargin: 10
                     verticalAlignment: Text.AlignVCenter
                     renderType: Theme.textCrisp
-                    textFormat: Text.PlainText
                     text: (win.calName.trim().length ? win.calName.trim() : qsTr("Calendar")) + "  ·  " + qsTr("an event looks like this")
                     color: Theme.text
                     font.family: Theme.fUi
@@ -3249,7 +3125,6 @@ AppWindow {
             renderType: Theme.textCrisp
             visible: win.calError.length > 0
             Layout.fillWidth: true
-            textFormat: Text.PlainText
             text: win.calError
             color: Theme.danger
             font.family: Theme.fUi
@@ -3275,12 +3150,10 @@ AppWindow {
         id: subUi
         shown: win.subSheet
         cardW: 520
-        // an account's calendar: its address belongs to the account (Settings > Online accounts), not to this sheet
-        readonly property bool acct: { var c = win.subEditId.length ? win.calOf(win.subEditId) : null; return !!(c && c.sub && c.sub.account); }
-        title: !win.subEditId.length ? qsTr("Subscribe to a calendar") : (acct ? qsTr("Account calendar") : qsTr("Subscription"))
+        title: win.subEditId.length ? qsTr("Subscription") : qsTr("Subscribe to a calendar")
         subtitle: win.subEditId.length ? "" : qsTr("Holidays, a team's fixtures, a shared calendar: paste its web address (webcal:// or https://, ending in .ics). Its events show here, read-only, and stay current.")
         onCancelled: win.subSheet = false
-        onClosed: win.restoreKeys()
+        onClosed: win.takeKeys()
         Connections {
             target: win
             function onSubSheetChanged() {
@@ -3294,7 +3167,6 @@ AppWindow {
             FieldMenu { target: parent.inputItem }
             placeholder: qsTr("webcal://example.com/holidays.ics")
             invalid: win.subErr.length > 0
-            Component.onCompleted: inputItem.readOnly = Qt.binding(function () { return subUi.acct; })
             onEdited: function (t) { win.subUrl = t; win.subErr = ""; }
             onAccepted: win.saveSub()
         }
@@ -3332,7 +3204,6 @@ AppWindow {
             visible: win.subStatus.length > 0
             Layout.fillWidth: true
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: win.subStatus
             color: win.subStatusBad ? Theme.warn : Theme.textMuted
             font.family: Theme.fUi
@@ -3343,7 +3214,6 @@ AppWindow {
             visible: win.subErr.length > 0
             Layout.fillWidth: true
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: win.subErr
             color: Theme.danger
             font.family: Theme.fUi
@@ -3355,7 +3225,7 @@ AppWindow {
             spacing: Theme.s4
             Ghost {
                 visible: win.subEditId.length > 0
-                mark: subUi.acct ? qsTr("Remove…") : qsTr("Unsubscribe…"); danger: true
+                mark: qsTr("Unsubscribe…"); danger: true
                 onTapped: win.askUnsub(win.subEditId)
             }
             Ghost {
@@ -3383,7 +3253,7 @@ AppWindow {
         title: win.exScope === "event" ? qsTr("Export event") : qsTr("Export as .ics")
         subtitle: qsTr("A standard calendar file. Google Calendar, Apple Calendar, Outlook and Thunderbird all open it.")
         onCancelled: win.exOpen = false
-        onClosed: win.restoreKeys()
+        onClosed: win.takeKeys()
         Connections {
             target: win
             function onExOpenChanged() { if (win.exOpen) exPathField.text = win.exPath; }
@@ -3394,7 +3264,6 @@ AppWindow {
             visible: win.exScope === "event"
             Layout.fillWidth: true
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: "“" + win.exEventTitle + "”"
             color: Theme.text
             font.family: Theme.fUi
@@ -3463,7 +3332,6 @@ AppWindow {
             Layout.fillWidth: true
             renderType: Theme.textCrisp
             visible: win.exCount >= 0
-            textFormat: Text.PlainText
             text: win.exCount === 0 ? qsTr("Nothing to export for this choice.")
                 : (win.exCount === 1 ? qsTr("1 event") : qsTr("%1 events").arg(win.exCount)) + (win.exWho.length ? "  ·  " + win.exWho : "")
             color: win.exCount === 0 ? Theme.warn : Theme.textMuted
@@ -3484,7 +3352,6 @@ AppWindow {
             visible: win.exErr.length > 0 || win.exMsg.length > 0
             Layout.fillWidth: true
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: win.exErr.length > 0 ? win.exErr : win.exMsg
             color: win.exErr.length > 0 ? (win.exExists ? Theme.warn : Theme.danger) : Theme.ok
             font.family: Theme.fUi
@@ -3515,7 +3382,7 @@ AppWindow {
         title: qsTr("Import a calendar file")
         subtitle: qsTr("Choose an .ics file, or drop one on this window. Events already imported are skipped, so importing twice is safe.")
         onCancelled: win.imOpen = false
-        onClosed: win.restoreKeys()
+        onClosed: win.takeKeys()
         Connections {
             target: win
             function onImOpenChanged() { if (win.imOpen) { imPathField.text = win.imPath; Qt.callLater(imPathField.focusField); } }
@@ -3534,7 +3401,6 @@ AppWindow {
             visible: win.imErr.length > 0
             Layout.fillWidth: true
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: win.imErr
             color: Theme.danger
             font.family: Theme.fUi
@@ -3548,7 +3414,6 @@ AppWindow {
             Text {
                 Layout.fillWidth: true
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: win.imPrev ? ((win.imPrev.count === 1 ? qsTr("1 event") : qsTr("%1 events").arg(win.imPrev.count))
                       + (win.imPrev.duplicates ? "  ·  " + qsTr("%1 already here").arg(win.imPrev.duplicates) : "")
                       + (win.imPrev.repeating ? "  ·  " + qsTr("%1 repeat").arg(win.imPrev.repeating) : "")) : ""
@@ -3561,7 +3426,6 @@ AppWindow {
                 visible: win.imPrev && win.imPrev.sample && win.imPrev.sample.length > 0
                 Layout.fillWidth: true
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: win.imPrev && win.imPrev.sample ? win.imPrev.sample.join("  ·  ") : ""
                 color: Theme.textMuted
                 font.family: Theme.fUi
@@ -3598,7 +3462,6 @@ AppWindow {
             visible: win.imMsg.length > 0
             Layout.fillWidth: true
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: win.imMsg
             color: Theme.ok
             font.family: Theme.fUi
@@ -3627,7 +3490,7 @@ AppWindow {
         cardW: 520
         title: qsTr("Calendar settings")
         onCancelled: win.prefSheet = false
-        onClosed: win.restoreKeys()
+        onClosed: win.takeKeys()
         FormRow {
             label: qsTr("Week starts on")
             AppSeg {
@@ -3729,7 +3592,6 @@ AppWindow {
             Ghost { mark: "−"; onTapped: win.savePrefs({ dayStartHour: (win.prefs.dayStartHour + 23) % 24 }) }
             Text {
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: CL.hourLabel(win.prefs.dayStartHour, win.use12h)
                 color: Theme.text
                 font.family: Theme.fNum
@@ -3741,7 +3603,6 @@ AppWindow {
         Text {
             Layout.fillWidth: true
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: qsTr("This machine's time zone: %1%2. The window reopens on the view you leave it on.")
                   .arg(win.tzCity(win.zone.name) || "?").arg(win.zone.abbr ? " (" + win.zone.abbr + ")" : "")
             color: Theme.textDim
@@ -3764,7 +3625,7 @@ AppWindow {
         title: qsTr("Quick add")
         subtitle: qsTr("Type it the way you would say it: “Dentist fri 3pm @Main St #health”, “Standup every weekday 9:30”, “Ski trip jan 10-14”.")
         onCancelled: win.quickOpen = false
-        onClosed: win.restoreKeys()
+        onClosed: win.takeKeys()
         Connections {
             target: win
             function onQuickOpenChanged() { if (win.quickOpen) { quickField.text = win.quickText; Qt.callLater(quickField.focusField); } }
@@ -3784,7 +3645,6 @@ AppWindow {
             Text {
                 Layout.fillWidth: true
                 renderType: Theme.textCrisp
-                textFormat: Text.PlainText
                 text: win.quickPreview.length ? win.quickPreview : qsTr("On %1 unless you say a day.").arg(Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "ddd d MMM"))
                 color: win.quickPreview.length ? (win.quickOk ? Theme.text : Theme.warn) : Theme.textDim
                 font.family: Theme.fUi
@@ -3809,7 +3669,7 @@ AppWindow {
         cardW: 640
         title: qsTr("Keyboard shortcuts")
         onCancelled: win.keysSheet = false
-        onClosed: win.restoreKeys()
+        onClosed: win.takeKeys()
         GridLayout {
             Layout.fillWidth: true
             columns: 4
@@ -3817,14 +3677,13 @@ AppWindow {
             rowSpacing: Theme.s3
             Repeater {
                 model: [["← → ↑ ↓", qsTr("Previous / next day, week")], ["PgUp PgDn", qsTr("Month back / on (Shift: year)")],
-                        ["T  Home", qsTr("Today")], ["1 2 3 4 5", qsTr("Month, Week, Day, Agenda, Year")],
-                        ["D W M Y A", qsTr("Day, Week, Month, Year, Agenda")],
+                        ["T  Home", qsTr("Today")], ["D W M Y A", qsTr("Day, Week, Month, Year, Agenda")],
                         ["N  Enter", qsTr("New event / open chosen")], ["Q", qsTr("Quick add in plain words")],
                         ["Tab", qsTr("Walk the day's events")], ["Del", qsTr("Delete the chosen event")],
                         ["Ctrl+D", qsTr("Duplicate the chosen event")], ["Ctrl+Z", qsTr("Undo the last change")],
                         ["/  Ctrl+F", qsTr("Search all events")], ["Ctrl+I / E", qsTr("Import / export .ics")],
                         ["Menu", qsTr("Menu for the day or event")], ["Ctrl+Enter", qsTr("Save in the editor")],
-                        ["Esc", qsTr("Close the editor or a sheet")], ["Ctrl+P", qsTr("Print the view")], ["?", qsTr("This list")]]
+                        ["Esc", qsTr("Close the editor or a sheet")], ["?", qsTr("This list")]]
                 delegate: RowLayout {
                     required property var modelData
                     Layout.columnSpan: 2
@@ -3835,10 +3694,10 @@ AppWindow {
                         implicitHeight: 24; radius: 6
                         color: Theme.soften(Theme.text, Theme.aFaint)
                         border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash)
-                        Text { anchors.centerIn: parent; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData[0]; color: Theme.text
+                        Text { anchors.centerIn: parent; renderType: Theme.textCrisp; text: modelData[0]; color: Theme.text
                                font.family: Theme.fNum; font.pixelSize: Theme.tCaption + 1 }
                     }
-                    Text { Layout.fillWidth: true; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData[1]; color: Theme.textMuted
+                    Text { Layout.fillWidth: true; renderType: Theme.textCrisp; text: modelData[1]; color: Theme.textMuted
                            font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
                 }
             }
@@ -3855,5 +3714,5 @@ AppWindow {
         onShownChanged: if (!ask.shown && win.dlg) editor.forceActiveFocus() }
     PrintSheet { id: prn; anchors.fill: parent; z: 91
         onPrinted: function (m) { Quickshell.execDetached(["notify-send", "-a", "Calendar", qsTr("Print"), m]); win.takeKeys(); }
-        onCancelled: win.restoreKeys() }
+        onCancelled: win.takeKeys() }
 }

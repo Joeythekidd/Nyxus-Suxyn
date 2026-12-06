@@ -24,7 +24,6 @@ Item {
         SetGlyph { anchors.centerIn: parent; visible: ck.checked; name: "check"; size: 12; color: Theme.void_ }
     }
     Text {
-        textFormat: Text.PlainText
         id: ckText
         anchors.left: ckBox.right
         anchors.leftMargin: Theme.s3

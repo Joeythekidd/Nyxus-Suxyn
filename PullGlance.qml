@@ -440,9 +440,7 @@ Scope {
         WlrLayershell.namespace: "nyxus-pulldown-edge"
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
         mask: Region { item: strip }
-        // Q-010f: mapped again on the new main screen after an unplug closes it (see SurfaceKeeper.qml)
-        SurfaceKeeper { id: edgeKeep; window: edge }
-        visible: edgeKeep.gen >= 0 && pd.armed && !pd.open && pd.t < 0.001
+        visible: pd.armed && !pd.open && pd.t < 0.001
         implicitWidth: pd.screen ? Math.round(pd.screen.width / 3) : 640
         implicitHeight: 8
 

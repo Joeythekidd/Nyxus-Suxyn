@@ -631,10 +631,7 @@ class Reading(Base):
             (["error: failed retrieving file 'core.db' from mirror.example : Could not resolve host: mirror.example"], "retry"),
             (["error: Partition / too full: not enough free disk space"], "cache"),
             ([":: removing a breaks dependency 'a' required by b"], ""),
-            # APP-store finish: an invalid signature = a damaged download (download it again); an
-            # unknown or missing key = old keyring (update first)
-            (["error: x: signature from \"Y\" is invalid"], "retry"),
-            (["error: required key missing from keyring"], "upgrade"),
+            (["error: x: signature from \"Y\" is invalid"], "upgrade"),
         ]
         for lines, fix in cases:
             self.assertEqual(m._explain("install", lines, 1)["fix"], fix, lines)

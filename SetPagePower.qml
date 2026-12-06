@@ -30,11 +30,6 @@ pragma ComponentBehavior: Bound
 // rows of their own ("Showing the saved settings…") are the section's chip, or a SetBanner when
 // something failed.
 //
-// LAST SLEEP (S04-09 / resume-selfcheck, 2026-12-05): `nyxus-resume-check` (a user service) checks every wake
-// (lock up first, Wi-Fi, Bluetooth, sound, screens, shell, battery drain, deep-sleep share) and writes
-// ~/.local/state/nyxus/resume-last.json. The "Sleep and shut down" card shows that file: the last sleep, its
-// problems in words, and how many of the recent ones were fine. Read-only; nothing here starts the checker.
-//
 // There is deliberately NO automatic-sleep-after-idle control: nothing in the
 // shell or hypridle acts on such a timer (hypridle's suspend listener is
 // commented out by owner ruling, 2026-09-06 "stays awake"), and a control with
@@ -361,60 +356,6 @@ SetPage {
                 page.logindNoteKind = "warn";
             }
         }
-    }
-
-    // ── last sleep (nyxus-resume-check) ──────────────────────────────────
-    property var lastSleep: null
-    property bool lastSleepUnreadable: false
-    readonly property string resumeFile: (Quickshell.env("XDG_STATE_HOME")
-                                          || (Quickshell.env("HOME") + "/.local/state")) + "/nyxus/resume-last.json"
-    FileView {
-        id: resumeView
-        path: page.resumeFile
-        blockLoading: false
-        watchChanges: true
-        printErrors: false
-        onFileChanged: resumeView.reload()
-        onLoaded: page.readLastSleep(resumeView.text())
-        onLoadFailed: { page.lastSleep = null; page.lastSleepUnreadable = false; }
-    }
-    function readLastSleep(text) {
-        try {
-            var j = JSON.parse(String(text || "").trim() || "null");
-            page.lastSleep = (j && j.v === 1 && Array.isArray(j.problems)) ? j : null;
-            page.lastSleepUnreadable = page.lastSleep === null;
-        } catch (e) {
-            page.lastSleep = null;
-            page.lastSleepUnreadable = true;
-        }
-    }
-    function sleepSpan(s) {
-        if (s === null || s === undefined) return "";
-        var m = Math.round(s / 60);
-        if (s < 60) return qsTr("%n s", "", Math.round(s));
-        if (m < 60) return qsTr("%n min", "", m);
-        return qsTr("%1 h %2 min").arg(Math.floor(m / 60)).arg(m % 60);
-    }
-    readonly property string lastSleepSub: {
-        var r = page.lastSleep;
-        if (!r) return page.lastSleepUnreadable
-                       ? qsTr("The last sleep record could not be read · the next wake writes a new one")
-                       : qsTr("Nothing recorded yet · after each wake the sleep check writes down what came back");
-        var parts = [];
-        var when = r.woke_epoch ? new Date(r.woke_epoch * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) : "";
-        if (r.kind === "lost") parts.push(qsTr("Restarted instead of waking"));
-        else if (r.kind === "aborted") parts.push(qsTr("Did not go to sleep"));
-        else parts.push(when !== "" && r.asleep_s !== null ? qsTr("Woke %1 after %2").arg(when).arg(page.sleepSpan(r.asleep_s))
-                                                           : qsTr("Woke %1").arg(when));
-        var b = r.battery;
-        if (b && b.drop_pct !== undefined && b.drop_pct !== null)
-            parts.push(b.per_hour !== undefined ? qsTr("battery −%1 % (%2 % an hour)").arg(b.drop_pct.toFixed(1)).arg(b.per_hour.toFixed(1))
-                                                : qsTr("battery −%1 %").arg(b.drop_pct.toFixed(1)));
-        if (r.deep_sleep && r.deep_sleep.share !== null && r.deep_sleep.share !== undefined)
-            parts.push(qsTr("deep sleep %1 %").arg(Math.round(r.deep_sleep.share * 100)));
-        if (r.notes && r.notes.length > 0) parts.push(String(r.notes[0]));
-        else if (r.ok) parts.push(qsTr("everything came back"));
-        return parts.join(" · ");
     }
 
     // ── sleep / hibernate ────────────────────────────────────────────────
@@ -1063,40 +1004,6 @@ SetPage {
         tone: page.tone
         bare: true
         note: qsTr("There is no automatic sleep timer. This computer stays awake until you close the lid or choose Sleep.")
-
-        SetRow {
-            icon: "history"
-            title: qsTr("Last sleep")
-            sub: page.lastSleepSub
-            chip: !page.lastSleep ? "" : (!page.lastSleep.ok ? qsTr("Problems")
-                  : (page.lastSleep.lock && page.lastSleep.lock.locked === null ? qsTr("Checked partly") : qsTr("OK")))
-            chipTone: !page.lastSleep ? "dim"
-                      : page.lastSleep.ok ? (page.lastSleep.lock && page.lastSleep.lock.locked === null ? "warn" : "ok")
-                      : (page.lastSleep.kind === "lost" || page.lastSleep.kind === "failed" ? "hot" : "warn")
-        }
-
-        Repeater {
-            model: page.lastSleep && !page.lastSleep.ok ? page.lastSleep.problems.slice(0, 5) : []
-            delegate: SetRow {
-                id: pr
-                required property var modelData
-                icon: "x-circle"
-                title: String(pr.modelData)
-            }
-        }
-
-        SetRow {
-            visible: !!page.lastSleep && !!page.lastSleep.recent && page.lastSleep.recent.count > 1
-            icon: "check-circle"
-            title: qsTr("Recent sleeps")
-            sub: page.lastSleep && page.lastSleep.recent
-                 ? qsTr("%1 of the last %2 came back without a problem").arg(page.lastSleep.recent.ok).arg(page.lastSleep.recent.count)
-                 : ""
-            chip: page.lastSleep && page.lastSleep.recent
-                  ? page.lastSleep.recent.ok + "/" + page.lastSleep.recent.count : ""
-            chipTone: page.lastSleep && page.lastSleep.recent && page.lastSleep.recent.ok === page.lastSleep.recent.count
-                      ? "ok" : "warn"
-        }
 
         SetRow {
             icon: "sleep"

@@ -25,25 +25,6 @@ Item {
     property string mediaRoot: ""
     signal imageMenu(int line, string src)
     signal imageOpen(string src)
-    // audit Q1: resize / remove a picture, and attached files (chips)
-    property bool editable: true
-    property var fileInfo: ({})                 // rel -> { bytes, missing } (notes-io mediainfo)
-    signal imageSize(int line, string size)
-    signal imageRemove(int line)
-    signal fileOpen(string src)
-    signal fileMenu(int line, string src)
-    signal fileRemove(int line)
-    signal reveal(real y, real h)               // a focused picture / chip asks to be scrolled into view
-    property Item lastFocus: null               // the picture / chip that last had the keyboard (View larger gives it back)
-    // the blocks are rebuilt on every text change: a resize / remove made from the keyboard sets this so the picture
-    // (or whatever now sits on that line) takes the keyboard back once it is drawn again
-    property int refocusLine: -1
-    function bytesText(n) {
-        n = Number(n) || 0;
-        if (n < 1024) return qsTr("%1 bytes").arg(n);
-        if (n < 1048576) return qsTr("%1 KB").arg(Math.round(n / 1024));
-        return qsTr("%1 MB").arg((n / 1048576).toFixed(n < 10485760 ? 1 : 0));
-    }
 
     readonly property var blocks: NM.blocksOf(r.text)
     readonly property var pal: ({ due: String(Theme.warn), link: String(Theme.accent), code: String(Theme.text),
@@ -78,7 +59,6 @@ Item {
                                    : blk.b.type === "code" ? cCode
                                    : blk.b.type === "table" ? cTable
                                    : blk.b.type === "image" ? cImage
-                                   : blk.b.type === "file" ? cFile
                                    : cRule
                 }
 
@@ -368,189 +348,51 @@ Item {
                     }
                 }
 
-                // a picture: SMALL (up to 240 px wide), MEDIUM (the default: its own size up to the column and 420 px
-                // tall) or FULL (the column's width). Decoded at most 2048 px a side (sourceSize), so a giant file
-                // never becomes a giant bitmap. Click = view larger; right-click / the ⋯ button = the menu; hovering
-                // shows S / M / Full. Keyboard: Tab reaches it; Enter/Space view larger, 1 / 2 / 3 size, Delete removes
-                // (with Undo), Menu or Shift+F10 the menu. A missing file says so, as plain text.
+                // a picture: shown at its own size up to the column's width and 420 px tall; click opens it,
+                // right-click (or the corner button) offers Open / Copy / Remove. A missing file says so.
                 Component {
                     id: cImage
-                    FocusScope {
+                    Item {
                         id: pic
                         readonly property string full: blk.b.src.indexOf("/") === 0 ? blk.b.src : r.mediaRoot + "/" + blk.b.src
-                        readonly property string size: blk.b.size || "medium"
-                        readonly property string label: blk.b.alt.length ? blk.b.alt : qsTr("picture")
                         width: blk.width
                         height: img.status === Image.Ready ? img.height + Theme.s2 : Math.max(Theme.s8, miss.implicitHeight + Theme.s4)
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Graphic
-                        Accessible.name: qsTr("Picture: %1").arg(pic.label)
-                        Accessible.description: qsTr("Enter to view larger, 1 2 3 to resize, Delete to remove")
-                        Accessible.focusable: true
-                        Accessible.onPressAction: r.imageOpen(pic.full)
-                        onActiveFocusChanged: if (activeFocus) { r.lastFocus = pic; r.reveal(pic.mapToItem(r, 0, 0).y, pic.height); }
-                        Component.onCompleted: if (r.refocusLine === blk.b.line) { r.refocusLine = -1; Qt.callLater(function () { pic.forceActiveFocus(); }); }
-                        function menuHere() { r.imageMenu(blk.b.line, blk.b.src); }
-                        Keys.onPressed: function (e) {
-                            if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { r.imageOpen(pic.full); e.accepted = true; }
-                            else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { if (r.editable) r.imageRemove(blk.b.line); e.accepted = true; }
-                            else if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) { pic.menuHere(); e.accepted = true; }
-                            else if (r.editable && !(e.modifiers & (Qt.ControlModifier | Qt.AltModifier)) && (e.text === "1" || e.text === "2" || e.text === "3")) {
-                                r.imageSize(blk.b.line, e.text === "1" ? "small" : e.text === "2" ? "medium" : "full"); e.accepted = true;
-                            }
-                        }
                         Image {
                             id: img
                             source: "file://" + pic.full
                             asynchronous: true
                             cache: true
                             fillMode: Image.PreserveAspectFit
-                            sourceSize.width: 2048
-                            sourceSize.height: 2048
+                            sourceSize.width: 1600
                             readonly property real ar: implicitWidth > 0 ? implicitHeight / implicitWidth : 0.6
-                            width: Theme.px(pic.size === "full" ? blk.width
-                                          : pic.size === "small" ? Math.min(blk.width, 240, implicitWidth > 0 ? implicitWidth : 240)
-                                          : Math.min(blk.width, implicitWidth > 0 ? implicitWidth : blk.width, 420 / Math.max(0.05, ar)))
+                            width: Theme.px(Math.min(blk.width, implicitWidth > 0 ? implicitWidth : blk.width, 420 / Math.max(0.05, ar)))
                             height: width * ar
                             visible: status === Image.Ready
                             smooth: true
-                            mipmap: true
-                            Rectangle {
-                                anchors.fill: parent; anchors.margins: pic.activeFocus ? -Theme.focusW - 1 : 0
-                                color: "transparent"; radius: Theme.r1
-                                border.width: pic.activeFocus ? Theme.focusW : Theme.hair
-                                border.color: pic.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) : Theme.soften(Theme.text, Theme.aWash)
-                            }
-                            TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { pic.forceActiveFocus(); r.imageOpen(pic.full); } }
-                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { pic.forceActiveFocus(); r.imageMenu(blk.b.line, blk.b.src); } }
+                            Rectangle { anchors.fill: parent; color: "transparent"; radius: Theme.r1; border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                            TapHandler { acceptedButtons: Qt.LeftButton; onTapped: r.imageOpen(pic.full) }
+                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: r.imageMenu(blk.b.line, blk.b.src) }
                             HoverHandler { id: picHover; cursorShape: Qt.PointingHandCursor }
-                            // hover / focus tools: S · M · Full and the menu
-                            Row {
-                                visible: (picHover.hovered || pic.activeFocus)
+                            Rectangle {
+                                visible: picHover.hovered
                                 anchors.top: parent.top; anchors.right: parent.right; anchors.margins: Theme.s3
-                                spacing: Theme.s2
-                                Repeater {
-                                    model: r.editable ? [{ k: "small", t: qsTr("S"), tip: qsTr("Small") }, { k: "medium", t: qsTr("M"), tip: qsTr("Medium") },
-                                                         { k: "full", t: qsTr("Full"), tip: qsTr("Full width") }] : []
-                                    delegate: Rectangle {
-                                        id: szb
-                                        required property var modelData
-                                        readonly property bool on: pic.size === szb.modelData.k
-                                        width: Math.max(26, szt.implicitWidth + Theme.s4); height: 26; radius: 13
-                                        color: szb.on ? Theme.soften(Theme.copper, 0.88) : Theme.soften(Theme.void_, szHov.hovered ? 0.92 : 0.80)
-                                        border.width: Theme.hair
-                                        border.color: szb.on ? Theme.copperGlow : Theme.soften(Theme.text, szHov.hovered ? Theme.aHover : Theme.aWash)
-                                        Accessible.role: Accessible.Button
-                                        Accessible.name: szb.modelData.tip
-                                        Text { id: szt; anchors.centerIn: parent; text: szb.modelData.t; textFormat: Text.PlainText
-                                               color: szb.on ? Theme.void_ : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                                        HoverHandler { id: szHov; cursorShape: Qt.PointingHandCursor }
-                                        TapHandler { onTapped: r.imageSize(blk.b.line, szb.modelData.k) }
-                                    }
-                                }
-                                Rectangle {
-                                    width: 26; height: 26; radius: 13
-                                    color: Theme.soften(Theme.void_, moreHov.hovered ? 0.92 : 0.80)
-                                    border.width: Theme.hair; border.color: Theme.soften(Theme.text, moreHov.hovered ? Theme.aHover : Theme.aWash)
-                                    Accessible.role: Accessible.Button
-                                    Accessible.name: qsTr("Picture menu")
-                                    Text { anchors.centerIn: parent; text: "⋯"; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
-                                    HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: r.imageMenu(blk.b.line, blk.b.src) }
-                                }
+                                width: 26; height: 26; radius: 13
+                                color: Theme.soften(Theme.void_, 0.80)
+                                border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash)
+                                Text { anchors.centerIn: parent; text: "⋯"; color: Theme.text; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
+                                TapHandler { onTapped: r.imageMenu(blk.b.line, blk.b.src) }
                             }
                         }
                         Text {
                             id: miss
                             visible: img.status === Image.Error
                             width: blk.width
-                            text: qsTr("Picture missing: %1").arg(blk.b.alt.length ? blk.b.alt : blk.b.src)
-                            textFormat: Text.PlainText
+                            text: qsTr("Picture missing: %1").arg(blk.b.src)
                             color: Theme.textDim
                             font.family: Theme.uiFont(r.fontSize); font.pixelSize: r.fontSize; font.italic: true
                             wrapMode: Text.Wrap
                             renderType: Theme.textCrisp
-                            Rectangle { anchors.fill: parent; anchors.margins: -Theme.s1; visible: pic.activeFocus; color: "transparent"; radius: Theme.r1
-                                        border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: r.imageMenu(blk.b.line, blk.b.src) }
-                        }
-                    }
-                }
-
-                // an attached file: a chip with its type, name and size. Click / Enter opens it with the default app
-                // (after notes-io checks it is inside the notes folder and is not a program or script); right-click /
-                // Menu offers Open, Show in Files, Remove. The name is plain text, never markup.
-                Component {
-                    id: cFile
-                    Item {
-                        id: chipRow
-                        width: blk.width
-                        height: chip.height + Theme.s1
-                        readonly property var info: r.fileInfo[blk.b.src] || null
-                        readonly property bool missing: chipRow.info !== null && chipRow.info.missing === true
-                        readonly property string ext: {
-                            var m = String(blk.b.src).match(/\.([A-Za-z0-9]{1,6})$/);
-                            return m ? m[1].toUpperCase() : qsTr("FILE");
-                        }
-                        Rectangle {
-                            id: chip
-                            width: Math.min(chipRow.width, 380)
-                            height: 48
-                            radius: Theme.r1
-                            activeFocusOnTab: true
-                            color: chipHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : Theme.soften(Theme.text, Theme.aFaint)
-                            border.width: chip.activeFocus ? Theme.focusW : Theme.hair
-                            border.color: chip.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
-                                        : Theme.soften(Theme.copper, chipHov.hovered ? Theme.aBorder : Theme.aRim)
-                            Accessible.role: Accessible.Button
-                            Accessible.name: qsTr("Attachment: %1").arg(blk.b.name)
-                            Accessible.description: qsTr("Enter to open, Menu for more, Delete to remove")
-                            Accessible.focusable: true
-                            Accessible.onPressAction: r.fileOpen(blk.b.src)
-                            onActiveFocusChanged: if (activeFocus) { r.lastFocus = chip; r.reveal(chipRow.mapToItem(r, 0, 0).y, chipRow.height); }
-                            Component.onCompleted: if (r.refocusLine === blk.b.line) { r.refocusLine = -1; Qt.callLater(function () { chip.forceActiveFocus(); }); }
-                            Keys.onPressed: function (e) {
-                                if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { r.fileOpen(blk.b.src); e.accepted = true; }
-                                else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { if (r.editable) r.fileRemove(blk.b.line); e.accepted = true; }
-                                else if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) { r.fileMenu(blk.b.line, blk.b.src); e.accepted = true; }
-                            }
-                            Rectangle {
-                                id: badge
-                                x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
-                                width: Math.max(36, badgeT.implicitWidth + Theme.s3); height: 30; radius: Theme.r1 - 2
-                                color: Theme.soften(Theme.copper, chipRow.missing ? Theme.aRim : Theme.aStrong)
-                                Text { id: badgeT; anchors.centerIn: parent; text: chipRow.ext; textFormat: Text.PlainText
-                                       color: Theme.void_; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.Bold; renderType: Theme.textCrisp }
-                            }
-                            Column {
-                                anchors.left: badge.right; anchors.leftMargin: Theme.s3
-                                anchors.right: parent.right; anchors.rightMargin: Theme.s4
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: 1
-                                Text {
-                                    width: parent.width
-                                    text: blk.b.name
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideMiddle
-                                    maximumLineCount: 1
-                                    color: chipRow.missing ? Theme.textDim : Theme.text
-                                    font.family: Theme.uiFont(r.fontSize); font.pixelSize: r.fontSize; font.strikeout: chipRow.missing
-                                    renderType: Theme.textCrisp
-                                }
-                                Text {
-                                    width: parent.width
-                                    text: chipRow.missing ? qsTr("Missing from the notes folder")
-                                        : (chipRow.info ? r.bytesText(chipRow.info.bytes) + " · " : "") + qsTr("Attachment")
-                                    textFormat: Text.PlainText
-                                    elide: Text.ElideRight
-                                    color: Theme.textMuted
-                                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption
-                                    renderType: Theme.textCrisp
-                                }
-                            }
-                            HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { chip.forceActiveFocus(); r.fileOpen(blk.b.src); } }
-                            TapHandler { acceptedButtons: Qt.RightButton; onTapped: { chip.forceActiveFocus(); r.fileMenu(blk.b.line, blk.b.src); } }
                         }
                     }
                 }

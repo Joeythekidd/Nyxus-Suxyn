@@ -35,20 +35,6 @@ SetPage {
                 ]
             }
         }
-
-        // Q-037-fix (head #77): Start's "Search the web for …" row. On by default; off hides it everywhere
-        // (the last row of a search and the no-match rows). Nothing leaves the machine until that row is chosen.
-        SetRow {
-            icon: "globe"
-            title: qsTr("Show web results")
-            sub: qsTr("Start offers \u201cSearch the web for \u2026\u201d · nothing is sent until you choose it")
-
-            SetSwitch {
-                key: "start_web_results"
-                defaultValue: true
-                tone: page.tone
-            }
-        }
     }
 
     SetCard {
@@ -113,6 +99,6 @@ SetPage {
     // that a page's reset row lists exactly the keys the page writes.
     SetResetRow {
         what: qsTr("Taskbar")
-        keys: ["launcher_style", "start_web_results"]
+        keys: ["launcher_style"]
     }
 }

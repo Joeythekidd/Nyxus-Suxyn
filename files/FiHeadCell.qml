@@ -16,7 +16,6 @@ Item {
     implicitHeight: 30
     implicitWidth: hcText.implicitWidth + 16
     Text {
-        textFormat: Text.PlainText
         id: hcText
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: hc.alignRight ? undefined : parent.left
