@@ -1,0 +1,783 @@
+#!/usr/bin/env python3
+# nyxus-resume-check · after every wake, write down whether the computer came back whole.
+#
+# S04-09 / resume-selfcheck (2026-12-05). Sleep had never been seen working on the Alienware, and the system
+# journal keeps less than a day (a chatty service fills its 200 MB), so a failed sleep left no trace. This keeps
+# its own small record, one line per sleep:
+#
+#   ~/.local/state/nyxus/resume.jsonl     every sleep, append-only (one JSON object per line)
+#   ~/.local/state/nyxus/resume-last.json the newest one + a count of the recent ones (Settings > Power reads it)
+#
+# What it checks after each wake (all read-only; it never turns anything on or off):
+#   lock    the lock screen was up when the computer woke (shell `lock state`, or hyprlock running)
+#   wifi    Wi-Fi connected again, if it was connected before (sysfs operstate, no NetworkManager call)
+#   bt      Bluetooth powered again, if it was before (rfkill in sysfs + `bluetoothctl show`)
+#   audio   a real default sound output is there again, if there was one (`pactl`)
+#   screens every connected screen is lit again (DRM connectors in sysfs vs `hyprctl monitors -j`)
+#   shell   the shell was not restarted (same process id)
+#   time asleep (CLOCK_BOOTTIME minus CLOCK_MONOTONIC), battery drop and %/hour, how much of the sleep the
+#   hardware really spent in its deep state (/sys/power/suspend_stats/last_hw_sleep), what woke it
+#   (/sys/class/wakeup event counts), and the kernel's own success / failure counters.
+#
+# Modes
+#   --watch            the user service: listens for logind's PrepareForSleep signal (gdbus monitor, a plain
+#                      signal subscription; no method call, no password prompt). Without gdbus it falls back to
+#                      a 10 s clock check that notices any sleep after the fact.
+#   --pre / --post     take the before / after half by hand (tests, or a system-sleep hook).
+#   --last [--json]    print the newest record.
+# If the checker is killed while the computer sleeps, the before-half is on disk (resume-pre.json) and the next
+# start finishes the record ("recorded late"); if the computer restarted instead of waking, it says so.
+#
+# Test hooks (never needed in normal use):
+#   NYXUS_RESUME_ROOT   read /sys, /proc and the clocks under this directory instead of /
+#   NYXUS_RESUME_BIN    run helper programs ONLY from this directory (sealed: nothing else is ever executed)
+#   NYXUS_RESUME_STATE  state directory (default $XDG_STATE_HOME/nyxus or ~/.local/state/nyxus)
+#   NYXUS_RESUME_SETTLE seconds to wait for Wi-Fi/Bluetooth/sound/screens to come back (default 30)
+import fcntl
+import glob
+import json
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import time
+
+VERSION = 1
+USAGE = "usage: nyxus-resume-check --watch | --pre | --post | --catch-up | --last [--json]"
+ROOT = os.environ.get("NYXUS_RESUME_ROOT", "")
+STUB_BIN = os.environ.get("NYXUS_RESUME_BIN", "")
+SAFE_PATH = os.environ.get("NYXUS_RESUME_PATH") or "/usr/local/bin:/usr/bin"   # a machine drop-in may widen it
+DRAIN_TARGET = 1.0          # %/hour the done-when asks for ("about 1 %/h")
+DRAIN_PROBLEM = 1.5         # flag above this, so ordinary noise on a short sleep is not called a problem
+RESIDENCY_PROBLEM = 0.80    # deep-state share of the sleep below which the battery drains
+RECENT = 10
+
+
+def p(path):
+    """A system path, under the test root when one is set."""
+    return ROOT + path if ROOT else path
+
+
+def state_dir():
+    d = os.environ.get("NYXUS_RESUME_STATE")
+    if not d:
+        base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+        d = os.path.join(base, "nyxus")
+    try:
+        os.makedirs(d, mode=0o700, exist_ok=True)
+        st = os.stat(d)
+        if st.st_uid == os.getuid() and st.st_mode & 0o077:
+            os.chmod(d, 0o700)                  # an older, looser folder is tightened (never loosened)
+        return d
+    except OSError:
+        pass
+    run_dir = os.environ.get("XDG_RUNTIME_DIR")   # the state folder cannot be made: use the runtime dir
+    if run_dir and os.path.isdir(run_dir):
+        return run_dir
+    return d                                    # callers treat a later OSError as "nothing to read / write"
+
+
+def settle_secs():
+    try:
+        return max(0.0, float(os.environ.get("NYXUS_RESUME_SETTLE", "30")))
+    except ValueError:
+        return 30.0
+
+
+def read(path, default=None):
+    try:
+        with open(p(path), encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+
+def read_int(path, default=None):
+    v = read(path)
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def tool(name):
+    """Resolve a helper program. In test mode only the stub directory is searched, never the real system."""
+    if STUB_BIN:
+        cand = os.path.join(STUB_BIN, name)
+        return cand if os.path.isfile(cand) and os.access(cand, os.X_OK) else None
+    return shutil.which(name, path=SAFE_PATH)
+
+
+def tool_env():
+    """A small, fixed environment for helper programs: the safe PATH (or the stub dir) and the session bits."""
+    env = {"PATH": STUB_BIN or SAFE_PATH, "LC_ALL": "C"}
+    for k in ("HOME", "XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE",
+              "DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS", "PULSE_SERVER", "NYXUS_RESUME_FIXTURE"):
+        if os.environ.get(k):
+            env[k] = os.environ[k]
+    if "HYPRLAND_INSTANCE_SIGNATURE" not in env and env.get("XDG_RUNTIME_DIR") and not STUB_BIN:
+        # started before the compositor exported its variables: use the newest running instance
+        socks = glob.glob(os.path.join(env["XDG_RUNTIME_DIR"], "hypr", "*", ".socket.sock"))
+        if socks:
+            env["HYPRLAND_INSTANCE_SIGNATURE"] = os.path.basename(os.path.dirname(max(socks, key=os.path.getmtime)))
+    return env
+
+
+def die_with_parent():
+    """Child programs end when the checker ends, even on kill -9 (prctl PR_SET_PDEATHSIG)."""
+    try:
+        import ctypes
+        ctypes.CDLL(None, use_errno=True).prctl(1, signal.SIGTERM, 0, 0, 0)
+    except (OSError, AttributeError):
+        pass
+
+
+def run(name, *args, timeout=3.0):
+    """(ok, stdout). Missing program or failure is (False, reason); never raises."""
+    exe = tool(name)
+    if not exe:
+        return False, "%s not found" % name
+    try:
+        r = subprocess.run([exe, *args], capture_output=True, text=True, timeout=timeout, env=tool_env(),
+                           stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, "%s: %s" % (name, e.__class__.__name__)
+    if r.returncode != 0:
+        return False, ("%s exited %d: %s" % (name, r.returncode, (r.stderr or r.stdout).strip()[:160]))
+    return True, r.stdout
+
+
+# ── clocks ────────────────────────────────────────────────────────────────────────────────────────────────
+def clocks():
+    """(real, boottime, monotonic). Asleep time = growth of (boottime - monotonic): monotonic stops in sleep."""
+    if ROOT:
+        try:
+            with open(p("/clocks.json"), encoding="utf-8") as f:
+                c = json.load(f)
+            return float(c["real"]), float(c["boot"]), float(c["mono"])
+        except (OSError, ValueError, KeyError):
+            pass
+    return time.time(), time.clock_gettime(time.CLOCK_BOOTTIME), time.clock_gettime(time.CLOCK_MONOTONIC)
+
+
+def boot_id():
+    return read("/proc/sys/kernel/random/boot_id", "")
+
+
+# ── probes ────────────────────────────────────────────────────────────────────────────────────────────────
+def wifi_state():
+    ifaces = []
+    for d in sorted(glob.glob(p("/sys/class/net/*"))):
+        if os.path.isdir(os.path.join(d, "wireless")) or os.path.exists(os.path.join(d, "phy80211")):
+            name = os.path.basename(d)
+            ifaces.append({"iface": name, "up": read("/sys/class/net/%s/operstate" % name) == "up"})
+    if not ifaces:
+        return {"present": False, "up": False}
+    return {"present": True, "up": any(i["up"] for i in ifaces), "ifaces": ifaces}
+
+
+def rfkill(kind):
+    out = []
+    for d in sorted(glob.glob(p("/sys/class/rfkill/rfkill*"))):
+        n = os.path.basename(d)
+        if read("/sys/class/rfkill/%s/type" % n) == kind:
+            out.append({"soft": read("/sys/class/rfkill/%s/soft" % n) == "1",
+                        "hard": read("/sys/class/rfkill/%s/hard" % n) == "1"})
+    return out
+
+
+def bt_state():
+    present = bool(glob.glob(p("/sys/class/bluetooth/hci*")))
+    kills = rfkill("bluetooth")
+    blocked = bool(kills) and all(k["soft"] or k["hard"] for k in kills)
+    st = {"present": present, "blocked": blocked, "powered": None}
+    if not present:
+        st["powered"] = False
+        return st
+    ok, out = run("bluetoothctl", "show")
+    if ok:
+        for line in out.splitlines():
+            line = line.strip()
+            if line.startswith("Powered:"):
+                st["powered"] = line.split(":", 1)[1].strip() == "yes"
+    else:
+        st["why"] = out
+    if st["powered"] is None:                      # no answer: radio unblocked is the best we know
+        st["powered_guess"] = not blocked
+    return st
+
+
+def audio_state():
+    ok, sink = run("pactl", "get-default-sink")
+    if not ok:
+        return {"known": False, "why": sink}
+    sink = sink.strip()
+    ok2, lst = run("pactl", "list", "short", "sinks")
+    names = [l.split("\t")[1] for l in lst.splitlines() if l.count("\t") >= 1] if ok2 else []
+    real = bool(sink) and sink != "auto_null" and (not ok2 or sink in names)
+    return {"known": True, "sink": sink, "real": real, "sinks": len(names)}
+
+
+def lid_closed():
+    for f in glob.glob(p("/proc/acpi/button/lid/*/state")):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                if "closed" in fh.read():
+                    return True
+        except OSError:
+            pass
+    return False
+
+
+def displays_state():
+    connected = []
+    closed = lid_closed()                       # a closed lid keeps the built-in panel dark on purpose
+    for d in sorted(glob.glob(p("/sys/class/drm/card*-*"))):
+        n = os.path.basename(d)
+        if "Writeback" in n or (closed and "-eDP-" in n):
+            continue
+        if read("/sys/class/drm/%s/status" % n) == "connected":
+            connected.append(n.split("-", 1)[1])
+    st = {"connected": len(connected), "names": connected, "lit": None}
+    ok, out = run("hyprctl", "monitors", "-j")
+    if ok:
+        try:
+            mons = json.loads(out[out.find("["):] if "[" in out else out)   # tolerate a warning line first
+            st["lit"] = sum(1 for m in mons if not m.get("disabled") and m.get("dpmsStatus", True))
+            st["monitors"] = len(mons)
+        except ValueError:
+            st["why"] = "hyprctl gave no JSON"
+    else:
+        st["why"] = out
+    return st
+
+
+def proc_comms():
+    """(pid, comm, uid) for every process, read from /proc (under the test root when set)."""
+    try:
+        pids = [d for d in os.listdir(p("/proc")) if d.isdigit()]
+    except OSError:
+        return []
+    out = []
+    for d in pids:
+        comm = read("/proc/%s/comm" % d)
+        if comm is None:
+            continue
+        try:
+            uid = os.stat(p("/proc/%s" % d)).st_uid
+        except OSError:
+            continue
+        out.append((int(d), comm, uid))
+    return out
+
+
+def lock_state():
+    """True locked / False open / None unknown. The shell's lock target answers `open` while unlocked."""
+    for _pid, comm, _uid in proc_comms():
+        if comm == "hyprlock":
+            return {"locked": True, "by": "hyprlock"}
+    ok, out = run("hyprctl", "locked")          # the compositor knows first-hand whether a session lock is up
+    if ok:
+        ans = out.strip().lower()
+        if ans in ("true", "1", "yes"):
+            return {"locked": True, "by": "compositor", "raw": ans}
+        if ans in ("false", "0", "no"):
+            return {"locked": False, "by": "compositor", "raw": ans}
+    cfg = os.environ.get("NYXUS_QS_CONFIG") or os.path.join(os.path.expanduser("~"), ".config", "quickshell", "shell.qml")
+    ok, out = run("qs", "-p", cfg, "ipc", "call", "lock", "state")
+    if not ok:
+        return {"locked": None, "why": out}
+    word = out.strip().splitlines()[-1].strip().lower() if out.strip() else ""
+    if word == "locked":
+        return {"locked": True, "by": "shell", "raw": word}
+    if word == "open":
+        return {"locked": False, "by": "shell", "raw": word}
+    return {"locked": None, "raw": word[:40]}   # "Target not found.", "No running instances", "" ... = unknown
+
+
+def pid_is_zombie(pid):
+    st = read("/proc/%d/stat" % pid)
+    if not st or ")" not in st:
+        return False
+    return st.rsplit(")", 1)[1].strip()[:1] == "Z"
+
+
+def shell_pid():
+    """The running shell: a live qs of this user that is not a one-shot `qs ... ipc` call or a zombie."""
+    uid = os.getuid()
+    for pid, comm, owner in sorted(proc_comms()):
+        if comm not in ("qs", "quickshell") or owner != uid or pid_is_zombie(pid):
+            continue
+        cmd = read("/proc/%d/cmdline" % pid, "") or ""
+        if "ipc" in cmd.split("\0"):
+            continue
+        return pid
+    return None
+
+
+def shell_restarted(pre, cur):
+    """True only when the shell we saw before sleeping is really gone (not just another qs coming or going)."""
+    old = pre.get("shell_pid")
+    if not old or cur.get("shell_pid") == old:
+        return False
+    comm = read("/proc/%d/comm" % old)
+    return comm not in ("qs", "quickshell") or pid_is_zombie(old)
+
+
+def battery_state():
+    bats = sorted(glob.glob(p("/sys/class/power_supply/BAT*")))
+    if not bats:
+        return {"present": False}
+    b = "/sys/class/power_supply/" + os.path.basename(bats[0])
+    now = read_int(b + "/energy_now")
+    full = read_int(b + "/energy_full")
+    if now is None:
+        now, full = read_int(b + "/charge_now"), read_int(b + "/charge_full")
+    online = None
+    for ac in glob.glob(p("/sys/class/power_supply/*")):
+        n = os.path.basename(ac)
+        if read("/sys/class/power_supply/%s/type" % n) == "Mains":
+            online = read("/sys/class/power_supply/%s/online" % n) == "1"
+    return {"present": True, "capacity": read_int(b + "/capacity"), "now": now, "full": full,
+            "status": read(b + "/status"), "ac": online}
+
+
+def kernel_stats():
+    s = "/sys/power/suspend_stats/"
+    return {"success": read_int(s + "success"), "fail": read_int(s + "fail"),
+            "last_hw_sleep_us": read_int(s + "last_hw_sleep"),
+            "last_failed_step": read(s + "last_failed_step", ""), "last_failed_dev": read(s + "last_failed_dev", ""),
+            "mem_sleep": read("/sys/power/mem_sleep", "")}
+
+
+def wake_counts():
+    out = {}
+    for d in glob.glob(p("/sys/class/wakeup/wakeup*")):
+        n = os.path.basename(d)
+        c = read_int("/sys/class/wakeup/%s/wakeup_count" % n)
+        if c is None:
+            continue
+        out[n] = [read("/sys/class/wakeup/%s/name" % n, n), c]
+    return out
+
+
+def backlight():
+    for d in sorted(glob.glob(p("/sys/class/backlight/*"))):
+        n = os.path.basename(d)
+        return read_int("/sys/class/backlight/%s/brightness" % n)
+    return None
+
+
+# ── halves ────────────────────────────────────────────────────────────────────────────────────────────────
+def snapshot():
+    # sysfs first (microseconds): logind's other listeners (NetworkManager) start switching things off at the
+    # same signal, so the cheap reads go before the program calls.
+    real, boot, mono = clocks()
+    snap = {"v": VERSION, "real": real, "boot": boot, "mono": mono, "boot_id": boot_id(),
+            "wifi": wifi_state(), "battery": battery_state(), "kernel": kernel_stats(),
+            "wake": wake_counts(), "backlight": backlight(), "shell_pid": shell_pid()}
+    snap.update(bt=bt_state(), audio=audio_state(), displays=displays_state())
+    return snap
+
+
+def merge_baseline(snap, base, max_age=180.0):
+    """'Was it working before sleep' = working now OR in the last baseline (taken while awake, < 3 min old).
+    NetworkManager drops Wi-Fi on the same PrepareForSleep signal, so a read at that moment can already be down."""
+    if not base or snap["mono"] - base.get("mono", -1e9) > max_age:
+        return snap
+    if base["wifi"].get("up") and not snap["wifi"].get("up"):
+        snap["wifi"] = base["wifi"]
+    if bt_on(base["bt"]) and not bt_on(snap["bt"]):
+        snap["bt"] = base["bt"]
+    if base["audio"].get("real") and not snap["audio"].get("real"):
+        snap["audio"] = base["audio"]
+    return snap
+
+
+def baseline():
+    real, boot, mono = clocks()
+    return {"mono": mono, "wifi": wifi_state(), "bt": bt_state(), "audio": audio_state()}
+
+
+def atomic_write(path, data):
+    tmp = "%s.tmp.%d" % (path, os.getpid())
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        os.write(fd, data.encode("utf-8"))
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+
+
+def save_pre(snap):
+    atomic_write(os.path.join(state_dir(), "resume-pre.json"), json.dumps(snap))
+
+
+def load_pre():
+    try:
+        with open(os.path.join(state_dir(), "resume-pre.json"), encoding="utf-8") as f:
+            snap = json.load(f)
+        return snap if isinstance(snap, dict) and snap.get("v") == VERSION else None
+    except (OSError, ValueError):
+        return None
+
+
+def retire_pre():
+    src = os.path.join(state_dir(), "resume-pre.json")
+    if os.path.exists(src):
+        os.replace(src, src + ".used")          # kept (the newest one) for a look after the fact
+
+
+def bt_on(st):
+    if not st.get("present"):
+        return False
+    if st.get("powered") is not None:
+        return st["powered"]
+    return bool(st.get("powered_guess"))
+
+
+def checks_ok(pre, cur):
+    """Which of the things that were working before are working again."""
+    return {
+        "wifi": (not pre["wifi"].get("up")) or cur["wifi"].get("up"),
+        "bt": (not bt_on(pre["bt"])) or bt_on(cur["bt"]),
+        "audio": (not pre["audio"].get("real")) or bool(cur["audio"].get("real")),
+        "screens": cur["displays"].get("lit") is None
+                   or cur["displays"]["lit"] >= cur["displays"]["connected"],
+    }
+
+
+def fmt_dur(s):
+    s = int(round(s))
+    if s < 60:
+        return "%d s" % s
+    m = s // 60
+    if m < 60:
+        return "%d min" % m
+    return "%d h %d min" % (m // 60, m % 60)
+
+
+def post(pre, late=False, settle=None, from_disk=True):
+    """Wait for things to come back, compare with `pre`, append one record. Returns the record."""
+    settle = settle_secs() if settle is None else settle
+    t0 = time.monotonic()
+    lock = lock_state()                         # first: what was on screen the moment it woke
+    cur = snapshot()
+    back = {}
+    while True:
+        ok = checks_ok(pre, cur)
+        for k, v in ok.items():
+            if v and k not in back:
+                back[k] = round(time.monotonic() - t0, 1)
+        if all(ok.values()) or time.monotonic() - t0 >= settle:
+            break
+        time.sleep(1.0)
+        cur.update(wifi=wifi_state(), bt=bt_state(), audio=audio_state(), displays=displays_state())
+    rec = build_record(pre, cur, lock, ok, back, late)
+    write_record(rec)
+    if from_disk:
+        retire_pre()
+    return rec
+
+
+def build_record(pre, cur, lock, ok, back, late):
+    problems, notes = [], []
+    same_boot = pre.get("boot_id") == cur.get("boot_id")
+    asleep = None
+    if same_boot:
+        asleep = max(0.0, (cur["boot"] - cur["mono"]) - (pre["boot"] - pre["mono"]))
+    k0, k1 = pre.get("kernel", {}), cur.get("kernel", {})
+    d_ok = (k1.get("success") or 0) - (k0.get("success") or 0) if same_boot else None
+    d_fail = (k1.get("fail") or 0) - (k0.get("fail") or 0) if same_boot else None
+    kind = "sleep"
+    if not same_boot:
+        kind = "lost"
+        problems.append("The computer restarted instead of waking up (the sleep was lost)")
+    elif d_fail and d_fail > 0:
+        kind = "failed"
+        problems.append("Sleep failed at %s%s" % (k1.get("last_failed_step") or "an unknown step",
+                                                   " (" + k1["last_failed_dev"] + ")" if k1.get("last_failed_dev") else ""))
+    elif d_ok == 0 and (asleep or 0) < 1.0:
+        kind = "aborted"
+        problems.append("The computer did not actually go to sleep")
+    if same_boot:
+        if lock.get("locked") is False:
+            problems.append("Woke up without the lock screen")
+        elif lock.get("locked") is None:
+            notes.append("Could not tell whether the lock screen was up")
+        names = {"wifi": "Wi-Fi did not reconnect", "bt": "Bluetooth did not come back on",
+                 "audio": "No sound output after waking", "screens": "A connected screen stayed dark"}
+        for k, v in ok.items():
+            if not v:
+                problems.append("%s (waited %s)" % (names[k], fmt_dur(settle_secs())))
+        if (cur.get("displays") or {}).get("lit") is None:
+            notes.append("Could not check the screens")
+        if shell_restarted(pre, cur):
+            problems.append("The desktop shell restarted")
+        b0, b1 = pre.get("backlight"), cur.get("backlight")
+        if b0 and b1 == 0:
+            problems.append("Screen brightness came back at zero")
+    # battery
+    bat = None
+    B0, B1 = pre.get("battery", {}), cur.get("battery", {})
+    if B0.get("present") and B1.get("present"):
+        bat = {"before": B0.get("capacity"), "after": B1.get("capacity"), "ac": B1.get("ac")}
+        if B0.get("now") is not None and B1.get("now") is not None and B0.get("full"):
+            drop = (B0["now"] - B1["now"]) * 100.0 / B0["full"]
+        elif B0.get("capacity") is not None and B1.get("capacity") is not None:
+            drop = float(B0["capacity"] - B1["capacity"])
+        else:
+            drop = None
+        if drop is not None:
+            bat["drop_pct"] = round(drop, 2)
+            on_battery = B0.get("ac") is False and B1.get("ac") is False
+            if asleep and asleep >= 1800 and on_battery:
+                rate = drop / (asleep / 3600.0)
+                bat["per_hour"] = round(rate, 2)
+                bat["target_per_hour"] = DRAIN_TARGET
+                if rate > DRAIN_PROBLEM:
+                    problems.append("Battery drained %.1f %% an hour while asleep (target about %.0f %%)"
+                                    % (rate, DRAIN_TARGET))
+    # deep-state share (s2idle): how much of the sleep the hardware really spent switched down
+    hw = None
+    us = k1.get("last_hw_sleep_us")
+    if same_boot and d_ok and asleep and us is not None:
+        share = min(1.0, (us / 1e6) / asleep) if asleep > 0 else None
+        hw = {"seconds": round(us / 1e6, 1), "share": round(share, 3) if share is not None else None}
+        if asleep >= 60 and share is not None and share < RESIDENCY_PROBLEM:
+            problems.append("Only %d %% of the sleep was deep sleep: something kept the hardware awake"
+                            % int(share * 100))
+    # what woke it
+    woke = []
+    w0, w1 = pre.get("wake", {}), cur.get("wake", {})
+    for k, (name, c) in w1.items():
+        if k in w0 and c > w0[k][1]:
+            woke.append(name)
+    rec = {"v": VERSION, "kind": kind, "ok": not problems, "pre_id": pre.get("real"),
+           "slept_at": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(pre["real"])),
+           "woke_at": time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(cur["real"])),
+           "woke_epoch": round(cur["real"], 1),
+           "asleep_s": round(asleep, 1) if asleep is not None else None,
+           "problems": problems, "notes": notes,
+           "lock": lock, "back_after_s": back,
+           "wifi": {"before": pre["wifi"].get("up"), "after": cur["wifi"].get("up")},
+           "bt": {"before": bt_on(pre["bt"]), "after": bt_on(cur["bt"])},
+           "audio": {"before": pre["audio"].get("sink"), "after": cur["audio"].get("sink")},
+           "screens": {"connected": cur["displays"].get("connected"), "lit": cur["displays"].get("lit")},
+           "shell_restarted": shell_restarted(pre, cur),
+           "battery": bat, "deep_sleep": hw, "woken_by": woke[:6],
+           "kernel": {"success": d_ok, "fail": d_fail, "mem_sleep": k1.get("mem_sleep")}}
+    if late:
+        rec["notes"].append("Recorded late: the checker was restarted while the computer slept")
+    return rec
+
+
+def read_records(limit=RECENT):
+    try:
+        path = os.path.join(state_dir(), "resume.jsonl")
+        with open(path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - 65536))
+            tail = f.read().decode("utf-8", errors="replace").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in tail:
+        try:
+            r = json.loads(line)
+        except ValueError:
+            continue                              # a torn line (killed mid-write) is skipped, never fatal
+        if isinstance(r, dict) and r.get("v") == VERSION:
+            out.append(r)
+    return out[-limit:]
+
+
+def write_record(rec):
+    d = state_dir()
+    line = (json.dumps(rec, separators=(",", ":")) + "\n").encode("utf-8")
+    fd = os.open(os.path.join(d, "resume.jsonl"), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    try:
+        os.fchmod(fd, 0o600)                    # a file that already existed looser is tightened
+        os.write(fd, line)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    recent = read_records()
+    last = dict(rec)
+    last["recent"] = {"count": len(recent), "ok": sum(1 for r in recent if r.get("ok"))}
+    atomic_write(os.path.join(d, "resume-last.json"), json.dumps(last, indent=1))
+
+
+def summary(rec):
+    if not rec:
+        return "No sleep recorded yet"
+    head = "OK" if rec["ok"] else "PROBLEMS"
+    parts = ["%s · woke %s" % (head, rec.get("woke_at", "?"))]
+    if rec.get("asleep_s") is not None:
+        parts.append("asleep %s" % fmt_dur(rec["asleep_s"]))
+    b = rec.get("battery") or {}
+    if b.get("drop_pct") is not None:
+        parts.append("battery -%.1f %%" % b["drop_pct"] + (" (%.1f %%/h)" % b["per_hour"] if "per_hour" in b else ""))
+    if rec.get("deep_sleep") and rec["deep_sleep"].get("share") is not None:
+        parts.append("deep sleep %d %%" % int(rec["deep_sleep"]["share"] * 100))
+    lines = [" · ".join(parts)] + ["  - " + x for x in rec["problems"]] + ["  · " + x for x in rec["notes"]]
+    return "\n".join(lines)
+
+
+# ── startup catch-up + watch ──────────────────────────────────────────────────────────────────────────────
+def catch_up():
+    """A before-half left on disk means the checker died (or was stopped) around a sleep: finish it now."""
+    pre = load_pre()
+    if not pre:
+        return None
+    last = read_records(1)
+    if last and last[-1].get("pre_id") == pre.get("real"):
+        retire_pre()                              # killed after writing, before retiring: already recorded
+        return None
+    if pre.get("boot_id") != boot_id():
+        return post(pre, late=True, settle=0)
+    real, boot, mono = clocks()
+    slept = (boot - mono) - (pre["boot"] - pre["mono"]) > 2.0
+    stats = kernel_stats()
+    moved = (stats.get("success") or 0) != (pre["kernel"].get("success") or 0) or \
+            (stats.get("fail") or 0) != (pre["kernel"].get("fail") or 0)
+    if slept or moved:
+        return post(pre, late=True)
+    return None                                   # sleep has not happened yet: keep the before-half
+
+
+def take_lock():
+    """One watcher per account. Returns an fd (held for life), -1 when no lock file can be made at all
+    (keep watching anyway), or None when another watcher already holds it."""
+    for d in (state_dir(), os.environ.get("XDG_RUNTIME_DIR")):
+        if not d:
+            continue
+        try:
+            fd = os.open(os.path.join(d, "nyxus-resume-check.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+        except OSError:
+            continue
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
+            return None
+        return fd
+    print("nyxus-resume-check: no place for a lock file; watching without one", file=sys.stderr, flush=True)
+    return -1
+
+
+def handle_line(line, base=None):
+    if "PrepareForSleep" not in line:
+        return None
+    if "(true" in line:
+        save_pre(merge_baseline(snapshot(), base))
+        return "pre"
+    if "(false" in line:
+        pre = load_pre()
+        if pre:
+            post(pre)
+            return "post"
+    return None
+
+
+def watch_signals(refresh=60.0):
+    import select
+    exe = tool("gdbus")
+    if not exe:
+        return False
+    proc = subprocess.Popen([exe, "monitor", "--system", "--dest", "org.freedesktop.login1",
+                             "--object-path", "/org/freedesktop/login1"],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            stdin=subprocess.DEVNULL, env=tool_env(), preexec_fn=die_with_parent)
+    fd = proc.stdout.fileno()
+    buf = b""
+    base = baseline()
+    try:
+        while True:
+            ready, _, _ = select.select([fd], [], [], refresh)
+            if not ready:
+                base = baseline()                 # awake and quiet: refresh "what works right now"
+                continue
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break                             # gdbus ended
+            buf += chunk
+            while b"\n" in buf:
+                raw, buf = buf.split(b"\n", 1)
+                try:
+                    if handle_line(raw.decode("utf-8", "replace"), base) == "post":
+                        base = baseline()
+                except Exception as e:            # one bad sleep never stops the watcher
+                    print("nyxus-resume-check: %s" % e, file=sys.stderr, flush=True)
+    finally:
+        proc.kill()
+        proc.wait()
+    return True
+
+
+def watch_poll():
+    """No gdbus: keep a before-half IN MEMORY (never on disk, so a restart can't mistake it for a sleep that
+    started), refreshed every tick; a jump in (boottime - monotonic) means the computer slept in between."""
+    try:
+        tick = max(0.2, float(os.environ.get("NYXUS_RESUME_TICK", "10")))
+    except ValueError:
+        tick = 10.0
+    snap = snapshot()
+    while True:
+        time.sleep(tick)
+        real, boot, mono = clocks()
+        if (boot - mono) - (snap["boot"] - snap["mono"]) > 2.0:
+            post(snap, from_disk=False)
+        snap = snapshot()
+
+
+def main(argv):
+    args = argv[1:]
+    if not args or args[0] in ("-h", "--help"):
+        print(USAGE)
+        return 0 if args else 2
+    cmd = args[0]
+    if cmd == "--last":
+        recs = read_records(1)
+        rec = recs[-1] if recs else None
+        if "--json" in args:
+            print(json.dumps(rec) if rec else "null")
+        else:
+            print(summary(rec))
+        return 0
+    if cmd == "--pre":
+        save_pre(snapshot())
+        return 0
+    if cmd == "--post":
+        pre = load_pre()
+        if not pre:
+            print("no before-half recorded (run --pre first)", file=sys.stderr)
+            return 1
+        print(summary(post(pre)))
+        return 0
+    if cmd == "--catch-up":
+        rec = catch_up()
+        print(summary(rec) if rec else "nothing to finish")
+        return 0
+    if cmd == "--watch":
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))      # systemd stop: finally-blocks end gdbus
+        if take_lock() is None:
+            print("nyxus-resume-check: already watching", file=sys.stderr)
+            return 0
+        try:
+            catch_up()
+        except Exception as e:                    # an unwritable state dir must not crash-loop the service
+            print("nyxus-resume-check: catch-up failed: %s" % e, file=sys.stderr, flush=True)
+        while True:
+            if not watch_signals():
+                watch_poll()
+            time.sleep(5)                         # gdbus ended (bus restart): pick up again
+    print("unknown option %s" % cmd, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

@@ -1,0 +1,17 @@
+[Unit]
+Description=Nyxus: after each wake, check that Wi-Fi, Bluetooth, sound, screens and the lock came back
+Documentation=file:///usr/local/bin/nyxus-resume-check
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/nyxus-resume-check --watch
+Restart=on-failure
+RestartSec=10
+Nice=10
+# Reads sysfs and asks the shell, Hyprland, PipeWire and BlueZ read-only questions; writes only
+# ~/.local/state/nyxus. No filesystem sandbox on purpose: `qs ipc` and `hyprctl` need the session's runtime dir.
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
