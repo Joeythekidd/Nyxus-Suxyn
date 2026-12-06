@@ -1658,9 +1658,16 @@ SetPage {
             title: qsTr("Test a restore")
             sub: page.rbNoteAt === "verify" && page.rbNote !== "" ? page.rbNote
                  : (page.rbStatus && page.rbStatus.last_verify
-                    ? qsTr("Last test %1 · %2 of %3 files came back identical")
-                          .arg(page.rbWhen(page.rbStatus.last_verify.when))
-                          .arg(String(page.rbStatus.last_verify.match)).arg(String(page.rbStatus.last_verify.sampled))
+                    ? (page.rbStatus.last_verify.ok
+                       ? qsTr("Last test %1 · passed · %2 of %3 files identical%4")
+                             .arg(page.rbWhen(page.rbStatus.last_verify.when))
+                             .arg(String(page.rbStatus.last_verify.match)).arg(String(page.rbStatus.last_verify.sampled))
+                             .arg(Number(page.rbStatus.last_verify.changed_since || 0) + Number(page.rbStatus.last_verify.gone_since || 0) > 0
+                                  ? qsTr(" · the rest changed since the backup")
+                                  : "")
+                       : qsTr("Last test %1 · FAILED · %2 files did not come back identical")
+                             .arg(page.rbWhen(page.rbStatus.last_verify.when))
+                             .arg(String((page.rbStatus.last_verify.mismatch || []).length)))
                     : qsTr("Brings 40 random files back into a scratch folder and compares them byte for byte"))
 
             SetButton {
