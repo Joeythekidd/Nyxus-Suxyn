@@ -100,7 +100,6 @@ pragma ComponentBehavior: Bound
 // items with the Settings window. Nothing in this file or its consumers can
 // re-make that: there is only ever one window in play.
 import QtQuick
-import QtQuick.Effects
 
 Item {
     id: slab
@@ -170,16 +169,6 @@ Item {
     property real mirrorDepth: 10
     property real mirrorStrength: 0.46
 
-    // ── VIBRANCY RIM BAND (PREVIEW, 2026-12-06, owner request) ───────────────────────────────
-    // `rimBand` px wide, following the corner radius (whole pixels): the OPAQUE ground (the swell,
-    // alpha .84/.89/.93) is multiplied by `rimAlpha` inside the band only. With the .34 paint under
-    // it the band's total alpha is ~0.61-0.64; the body is untouched. The paint (Pane), the plum/teal
-    // GlassEdge pools and the seam are drawn OVER or beside it unchanged, so the tint still sits on
-    // whatever shows through (Hyprland blurs that with layerrule blur + ignore_alpha 0.2).
-    // 0 = off = exactly the live material. Only WidgetColumn's Glass turns it on.
-    property int rimBand: 0
-    property real rimAlpha: 0.45
-
     property alias floorData: floorSlot.data
     default property alias content: inner.data
 
@@ -227,8 +216,6 @@ Item {
         CutRectFine {
             anchors.fill: parent
             radius: slab.cornerRadius
-            layer.enabled: slab.rimBand > 0
-            layer.effect: MultiEffect { maskEnabled: true; maskSource: rimMask }
             gradTop:  Theme.swellGroundTop
             gradMid:  Theme.swellGroundMid
             gradFoot: Theme.swellGroundFoot
@@ -257,21 +244,6 @@ Item {
             depth: slab.mirrorDepth
             strength: slab.mirrorStrength
             Behavior on strength { NumberAnimation { duration: Theme.durQuick } }
-        }
-    }
-
-    // the band's mask: alpha rimAlpha on the whole card, 1 inside the body (inset rimBand, radius - rimBand)
-    Item {
-        id: rimMask
-        anchors.fill: parent
-        visible: false
-        layer.enabled: slab.rimBand > 0
-        CutRectFine { anchors.fill: parent; radius: slab.cornerRadius; color: Qt.rgba(1, 1, 1, slab.rimAlpha) }
-        CutRectFine {
-            anchors.fill: parent; anchors.margins: slab.rimBand
-            radius: Math.max(0, slab.cornerRadius - slab.rimBand)
-            chamfer: Math.max(0, Prefs.panelChamfer - slab.rimBand)
-            color: "white"
         }
     }
 
