@@ -576,8 +576,8 @@ ShellRoot {
     // audit G1: Log out / Restart / Shut down close apps first (the card that lists what is still open)
     SessionEnd {}
     SecurityScreen {}
-    // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
-    PolkitSheet {}
+    // audit B1 / acc-polkit: the Nyxus password prompt runs in its OWN process (polkit-agent.qml, started and
+    // watched by scripts/nyxus-polkit-agent-start), so a busy or restarting shell never swallows an admin request.
     // Q-033: "<App> is not responding" (the stand-in for Hyprland's stock dialog; nyxus-hyprland-dialog asks it)
     AnrDialog { id: anrDialog }
     // audit B2: Bluetooth pairing codes / PIN / authorize (bt-agent.py behind it; setting bt_pair_agent)
