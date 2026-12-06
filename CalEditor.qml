@@ -61,6 +61,7 @@ FocusScope {
 
     // ── small parts ──
     component Lbl: Text {
+        textFormat: Text.PlainText
         renderType: Theme.textCrisp
         color: Theme.textMuted
         font.family: Theme.fUi
@@ -316,6 +317,7 @@ FocusScope {
                                     Text {
                                         anchors.centerIn: parent
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: ["M", "T", "W", "T", "F", "S", "S"][wd.day]
                                         color: wd.on ? Theme.text : Theme.textMuted
                                         font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold

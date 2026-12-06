@@ -76,6 +76,7 @@ Item {
             x: mm.weekW + 4
             anchors.verticalCenter: parent.verticalCenter
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: mm.names[mm.viewMonth] + (mm.titleBig ? "" : "  " + mm.viewYear)
             color: ttlHov.hovered ? Theme.accent : Theme.text
             font.family: Theme.fUi
@@ -123,6 +124,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: ["S", "M", "T", "W", "T", "F", "S"][(index + mm.weekStart) % 7]
                 color: Theme.textDim
                 font.family: Theme.fNum
@@ -154,6 +156,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: mm.isoWeek(new Date(mm.viewYear, mm.viewMonth, 1 - mm.off + index * 7 + (mm.weekStart === 0 ? 1 : 0)))
                 color: Theme.textDim
                 opacity: 0.7
@@ -207,6 +210,7 @@ Item {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: c.n > 0 && !mm.heat ? -2 : 0
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: c.dt.getDate()
                     color: c.today ? Theme.void_ : (c.inMonth ? (c.sel ? Theme.text : Theme.textMuted) : Theme.textDim)
                     opacity: c.inMonth ? 1 : 0.45

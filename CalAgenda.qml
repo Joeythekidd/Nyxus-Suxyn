@@ -107,6 +107,7 @@ Item {
                             anchors.bottomMargin: Theme.s2
                             renderType: Theme.textCrisp
                             readonly property int n: grp.modelData.rows.filter(function (r) { return r.source !== "holiday"; }).length
+                            textFormat: Text.PlainText
                             text: n === 0 ? "" : n === 1 ? qsTr("1 event") : qsTr("%1 events").arg(n)
                             color: Theme.textDim
                             font.family: Theme.fNum
@@ -148,6 +149,7 @@ Item {
                                 width: 132
                                 anchors.verticalCenter: parent.verticalCenter
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ag.timeText(row.modelData)
                                 color: Theme.textMuted
                                 font.family: Theme.fNum
@@ -240,6 +242,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: ag.emptyTitle
             color: Theme.textMuted
             font.family: Theme.fUi
@@ -250,6 +253,7 @@ Item {
             visible: ag.emptyHint.length > 0
             anchors.horizontalCenter: parent.horizontalCenter
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: ag.emptyHint
             color: Theme.textDim
             font.family: Theme.fUi

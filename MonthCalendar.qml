@@ -153,6 +153,7 @@ Item {
                 renderType: Theme.textCrisp
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round((parent.height - height) / 2)
+                textFormat: Text.PlainText
                 text: calRoot.monthNames[calRoot.viewMonth] + " " + calRoot.viewYear
                 color: !calRoot.onThisMonth && titleTap.pressed ? calRoot.iceFocus : Theme.text
                 font.family: Theme.fUi
@@ -199,6 +200,7 @@ Item {
                     // Centred over its column, on a whole pixel.
                     x: calRoot.gridX + index * calRoot.cellW
                        + Math.round((calRoot.cellW - implicitWidth) / 2)
+                    textFormat: Text.PlainText
                     text: modelData
                     color: Theme.textDim
                     font.family: Theme.fUi
@@ -287,6 +289,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: cell.dayNum
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
