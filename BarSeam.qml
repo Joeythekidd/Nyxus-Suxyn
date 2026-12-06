@@ -169,7 +169,10 @@ PanelWindow {
     readonly property real colHoleFade: 28
     readonly property vector4d colHoleRect: {
         const r = seam.width - BarGeo.colRight, l = r - BarGeo.colW;
-        return Qt.vector4d(l - paint.x, r - paint.x, (seam.height - BarGeo.colBottom) - paint.y, seam.colHoleFade);
+        // paint.x/y are relative to the paint's PARENT: the window normally, the five-layer card's dock when bar_five_layer is on
+        // (the dock sits at fiveLoader.x/y in the window), so the window-px hole is shifted back by that offset.
+        const ox = fiveLoader.item ? fiveLoader.x : 0, oy = fiveLoader.item ? fiveLoader.y : 0;
+        return Qt.vector4d(l - (paint.x + ox), r - (paint.x + ox), (seam.height - BarGeo.colBottom) - (paint.y + oy), seam.colHoleFade);
     }
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
@@ -646,7 +649,7 @@ PanelWindow {
         active: seam.fiveOn && seam.ownBody
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
-        sourceComponent: BarFiveLayer { paneScreenY: seam.screen ? seam.screen.height - Theme.chromeH : 996; screenW: seam.screen ? seam.screen.width : 1920; screenH: seam.screen ? seam.screen.height : 1080 }
+        sourceComponent: BarFiveLayer { }
     }
     GlassBody {
         id: glassBase
