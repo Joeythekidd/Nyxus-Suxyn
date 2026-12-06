@@ -12,14 +12,9 @@ pragma ComponentBehavior: Bound
 // `org.quickshell`. Client-side close because Hyprland draws a border
 // and no buttons on a Wayland toplevel.
 //
-// `color` is transparent so the compositor does not paint a second
-// rectangle behind the glass. The FIRST child is an opaque CutRect floor
-// (`Theme.surface`) — without it, terminal text reads through the pane
-// (owner 2026-08-28, measured in SetSlab.qml: 10.6% transmittance).
-// The glass itself is shaders/pane.frag.qsb (the file on disk; there is
-// no pane.qsb). Bloom is 0: a floating pane must not spill a 20 px ramp
-// onto the desktop (TRK-3651, Pane.qml).
-//
+// `color` is transparent; the glass is StartSlab (the widget-card recipe, r2 + seam), see
+// "THE GLASS" below. No opaque floor and no SkyBehind: same as the widget cards.
+
 // ══ DRAG, AND THE TITLE BAR LIKE A NORMAL WINDOW ════════════════════════
 // Dragging the header calls startSystemMove() once the pointer has actually
 // MOVED (a DragHandler), not on press: a press that starts the compositor's
@@ -275,70 +270,15 @@ FloatingWindow {
         }
     }
 
-    // ── 0 · opaque floor ──────────────────────────────────────────────
-    CutRect {
+    // ── THE GLASS · one recipe (decision #93, 12-06) ─────────────────
+    // Exactly the widget card's glass: WidgetColumn.qml `component Glass: StartSlab
+    // { cornerRadius: Theme.r2; seam: true }`, used as-is (Pane + swell + GlassEdge +
+    // MirrorEdge + seam all live inside StartSlab). Replaces the hand-built ShaderEffect
+    // pane, plain-Rectangle seam, opaque Theme.surface floor and edging 1.0.
+    StartSlab {
         anchors.fill: parent
-        radius: Theme.r3
-        color: Theme.surface
-    }
-
-    // ── 1 · pane.frag.qsb — the glass ────────────────────────────────
-    ShaderEffect {
-        id: pane
-        anchors.fill: parent
-        fragmentShader: Qt.resolvedUrl("shaders/pane.frag.qsb")
-        blending: true
-
-        property vector4d geom: Qt.vector4d(width, height, 0, 0)
-        property vector4d radii: Qt.vector4d(Theme.r3, Theme.r3, Theme.r3, Theme.r3)
-        property vector4d body: Qt.vector4d(Theme.panelMid.r, Theme.panelMid.g,
-                                            Theme.panelMid.b, Theme.panelMid.a)
-        property vector4d look: Qt.vector4d(Theme.e2Rim, 0.42, 0.55, win.focusLevel)
-        property vector4d state: Qt.vector4d(Math.max(0.02, Theme.rimDisp0
-            + Theme.rimDispGain * Math.max(0, Math.min(1, win.focusLevel))),
-            Theme.lookMagma ? 0.90 : 0, 0, 0)
-        property vector4d sweep0: Theme.lookStop(0)
-        property vector4d sweep1: Theme.lookStop(1)
-        property vector4d sweep2: Theme.lookStop(2)
-        property vector4d sweep3: Theme.lookStop(3)
-        property vector4d sweep4: Theme.lookStop(4)
-
-        Behavior on look {
-            PropertyAnimation {
-                duration: Theme.durQuick
-                easing.type: Easing.Bezier
-                easing.bezierCurve: Theme.curveMove
-            }
-        }
-    }
-
-    // ── 2 · swell (widget stack, same stops as Settings) ─────────────
-    CutRect {
-        anchors.fill: parent
-        radius: Theme.r3
-        gradTop: Theme.swellGroundTop
-        gradMid: Theme.swellGroundMid
-        gradFoot: Theme.swellGroundFoot
-    }
-
-    GlassEdge {
-        anchors.fill: parent
-        radiusTL: Theme.r3; radiusTR: Theme.r3
-        radiusBR: Theme.r3; radiusBL: Theme.r3
-        body: 0
-        wash: 0
-        glaze: 1.0
-        edging: 1.0
-        bleed: 1.0
-    }
-
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.r3
-        color: "transparent"
-        antialiasing: true
-        border.width: 1
-        border.color: Theme.soften(win.iceHair, 0.45)
+        cornerRadius: Theme.r2
+        seam: true
     }
 
     // ── chrome ───────────────────────────────────────────────────────
