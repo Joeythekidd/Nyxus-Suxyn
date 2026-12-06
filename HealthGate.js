@@ -30,7 +30,7 @@ function decide(state, r, now) {
     var avail = (typeof r.memAvailGiB === "number") ? r.memAvailGiB : -1;
     var swap = r.swapPercent || 0;
     var lowMem = (avail >= 0 && avail < MEM_LOW_GIB) || swap > SWAP_LOW;
-    if (lowMem && (st.ramAt === 0 || now - st.ramAt >= COOLDOWN_MS)) {
+    if (lowMem && (st.ramAt === 0 || now - st.ramAt >= COOLDOWN_MS || now < st.ramAt)) {  // now < ramAt: clock went back (HF1)
         st.ramAt = now;
         var why = (avail >= 0 && avail < MEM_LOW_GIB)
             ? avail.toFixed(1) + " GiB free" + (swap > SWAP_LOW ? ", swap " + Math.round(swap) + "% full" : "")
@@ -43,7 +43,7 @@ function decide(state, r, now) {
     var d = r.diskPercent || 0;
     if (d >= DISK_WARN) {
         var first = st.diskAt === 0;
-        var due = !first && now - st.diskAt >= COOLDOWN_MS;
+        var due = !first && (now - st.diskAt >= COOLDOWN_MS || now < st.diskAt);  // clock went back (HF1)
         var rose = !first && d - st.diskPct >= DISK_RISE;
         var big = !first && d >= DISK_BIG && st.diskPct < DISK_BIG;
         if (first || due || rose || big) {
@@ -58,7 +58,7 @@ function decide(state, r, now) {
 // Home Base "FLEET URGENT — <machine> ..." toasts (sent by the homebase-push helper through the desktop
 // notification service). One about the machine you are sitting at is no toast: the bar's HEALTH line
 // already says it. One that names another machine (or no machine) stays. The record is still kept.
-var FLEET_NAMES = ["alienware", "msi", "ideapad"];
+var FLEET_NAMES = ["alienware", "msi", "ideapad", "gowskinet", "raspberrypi", "pi5", "tablet"];  // HF2: every fleet machine
 function isOwnFleetUrgent(appName, summary, body, host) {
     if (String(appName || "").toLowerCase().replace(/\s+/g, "") !== "homebase") return false;
     var text = (String(summary || "") + " " + String(body || "")).toLowerCase();
