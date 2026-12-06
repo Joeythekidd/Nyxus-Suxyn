@@ -560,6 +560,8 @@ RimLight 1.0 RimLight.qml
 RoseGroove 1.0 RoseGroove.qml
 RosePearl 1.0 RosePearl.qml
 RoseWell 1.0 RoseWell.qml
+RoseNow 1.0 RoseNow.qml
+RoseEmpty 1.0 RoseEmpty.qml
 IconChip 1.0 IconChip.qml
 AppIconRule 1.0 AppIconRule.qml
 AppIconChip 1.0 AppIconChip.qml

@@ -29,6 +29,7 @@
 //           noteToggle(i) notePin(i) noteDue(i) noteRemove(i) noteClearDone() · calDayTapped(y,m,d)
 //           calBackToToday() · wxPick(cityKey) wxPickDay(i) · mpPrev() mpToggle() mpNext() mpSeek(f)
 import QtQuick
+import QtQuick.Shapes
 import "MenuModel.js" as MenuModel
 
 Flickable {
@@ -313,15 +314,28 @@ Flickable {
         font.capitalization: Font.AllUppercase
         lineHeight: Theme.lhLabel
     }
+    // ROSE (PORT.md 3.6): a section rule, 1 px, cobalt .60 -> violet .30 -> rose .60, laid over a plain hairline
+    component RoseRule: Rectangle {
+        visible: Theme.rose
+        anchors.fill: parent
+        gradient: Gradient { orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.soften(Theme.roseCobalt, 0.60) }
+            GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, 0.30) }
+            GradientStop { position: 1; color: Theme.soften(Theme.rosePink, 0.60) } }
+    }
     // meter groove with its fill (FxBar)
     component Groove: Item {
         id: b
         property bool warm: false
         property real value: 0
         height: 8
-        SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
+        SmoothRect { visible: !Theme.rose; anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
             border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+        // ROSE (PORT.md 3.3): the carved groove, the ramp across the fill, a lit tip and its bloom
+        RoseGroove { visible: Theme.rose; anchors.fill: parent; warm: b.warm
+            fillW: Math.round(Math.max(0, Math.min(1, b.value)) * b.width) }
         Rectangle {
+            visible: !Theme.rose
             x: Theme.hair; y: Theme.hair; antialiasing: true
             width: Theme.px(Math.max(parent.height - 2 * Theme.hair, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, b.value))))
             height: parent.height - 2 * Theme.hair; radius: height / 2
@@ -339,6 +353,10 @@ Flickable {
         property real p: 0
         property color track: Qt.rgba(1, 1, 1, 0.08)
         property color arc: col.vitalsLine
+        // ROSE (PORT.md 3.3 gauge): the arc on the ramp (each part the ramp at its place on the dial), a white tip,
+        // a 15 % halo, on a quiet track. Painted only when the reading changes.
+        readonly property bool rose: Theme.rose
+        onRoseChanged: requestPaint()
         readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
         width: 120; height: 120
         canvasSize: Qt.size(width * dpr, height * dpr)
@@ -354,6 +372,7 @@ Flickable {
         onPaint: {
             var g = getContext("2d"); g.reset();   // the context is already in item units (Canvas applies the dpr)
             var c = rg.width / 2, r = c - rg.stroke / 2 - 2;
+            if (rg.rose) { col.paintRoseRing(g, c, r, rg.stroke, rg.p); return; }
             g.lineWidth = rg.stroke; g.lineCap = "round";
             g.strokeStyle = rg.track; g.beginPath(); g.arc(c, c, r, 0.75 * Math.PI, 2.25 * Math.PI); g.stroke();
             var p = Math.max(0, Math.min(1, rg.p));
@@ -363,6 +382,74 @@ Flickable {
         Component.onCompleted: requestPaint()
     }
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    // ROSE (decision #97): inside the column the rose light replaces ice and copper; the look's "hot" accent becomes blush
+    readonly property color hot: Theme.rose ? Theme.roseBlush : Theme.lookHot
+    // and a selection inside a field is the rose at .45
+    readonly property color selColor: Theme.rose ? Theme.soften(Theme.roseViolet, 0.45) : Theme.soften(Theme.accent, 0.45)
+    // ROSE: a colour as a Canvas style string
+    function cssOf(c, a) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + (a === undefined ? c.a : a) + ")"; }
+    // ROSE gauge: 270 degrees; the track, the halo (the arc at 15 %, wide), the arc in short parts each the ramp at
+    // its own place on the dial, and a white tip.
+    function paintRoseRing(g, c, r, stroke, p0) {
+        var p = Math.max(0, Math.min(1, p0)), a0 = 0.75 * Math.PI, sweep = 1.5 * Math.PI;
+        g.lineCap = "round"; g.lineWidth = stroke; g.strokeStyle = col.cssOf(Theme.roseTrack);
+        g.beginPath(); g.arc(c, c, r, a0, a0 + sweep); g.stroke();
+        if (p <= 0.002) return;
+        g.lineWidth = stroke * 2.4; g.strokeStyle = col.cssOf(Theme.roseAt(p), 0.15);
+        g.beginPath(); g.arc(c, c, r, a0, a0 + sweep * p); g.stroke();
+        g.lineWidth = stroke;
+        g.strokeStyle = col.cssOf(Theme.roseAt(0), 1);
+        g.beginPath(); g.arc(c, c, r, a0, a0 + 0.001); g.stroke();       // the round cap at the start
+        g.lineCap = "butt";
+        var n = Math.max(2, Math.ceil(48 * p));
+        for (var i = 0; i < n; i++) {
+            var t0 = p * i / n, t1 = p * (i + 1) / n;
+            g.strokeStyle = col.cssOf(Theme.roseAt((t0 + t1) / 2), 1);
+            g.beginPath(); g.arc(c, c, r, a0 + sweep * t0, a0 + sweep * Math.min(p, t1 + 0.004)); g.stroke();
+        }
+        var ae = a0 + sweep * p;
+        g.fillStyle = col.cssOf(Theme.roseWhite, 1);
+        g.beginPath(); g.arc(c + r * Math.cos(ae), c + r * Math.sin(ae), stroke / 2 - 0.5, 0, 2 * Math.PI); g.fill();
+    }
+    // ROSE weather trend (PORT.md 3.4): rain as 5 px bars on whole pixels (cobalt at the foot to azure at the tip, a 3 x 1
+    // lit cap; a slight chance is fainter), the temperature over them in the ramp (cobalt, violet, rose, blush) with a 16 %
+    // area, and a white point at now with a cool glow
+    function paintTrendRose(g, W, H, t) {
+        var n = t.temps.length, padX = 6, top = 6, floor = H - 1, rainH = 14;
+        var span = Math.max(1, t.hi - t.lo);
+        function X(i) { return padX + i * (W - 2 * padX) / (n - 1); }
+        function Y(v) { return top + (t.hi - v) / span * (floor - rainH - 4 - top); }
+        for (var i = 0; i < n; i++) {
+            var p = t.pops[i] || 0;
+            if (p <= 0) continue;
+            var bh = Math.max(2, Math.round(p / 100 * rainH)), bx = Math.round(X(i)) - 2, by = floor - bh, strong = p >= 30;
+            var lg = g.createLinearGradient(0, by, 0, floor);
+            lg.addColorStop(0, col.cssOf(Theme.roseRainTip, strong ? 0.95 : 0.50)); lg.addColorStop(1, col.cssOf(Theme.roseRainFoot, strong ? 0.42 : 0.20));
+            g.fillStyle = lg; g.fillRect(bx, by, 5, bh);
+            g.fillStyle = col.cssOf(Theme.roseRainCap, strong ? 0.95 : 0.60); g.fillRect(bx + 1, by, 3, 1);
+        }
+        var idx = [];
+        for (var k = 0; k < n; k++) if (t.temps[k] !== null && t.temps[k] !== undefined) idx.push(k);
+        if (idx.length < 2) return;
+        function path() {
+            g.beginPath(); g.moveTo(X(idx[0]), Y(t.temps[idx[0]]));
+            for (var q = 1; q < idx.length; q++) {
+                var px = X(idx[q - 1]), py = Y(t.temps[idx[q - 1]]), cx = X(idx[q]), cy = Y(t.temps[idx[q]]);
+                g.quadraticCurveTo(px, py, (px + cx) / 2, (py + cy) / 2);
+            }
+            g.lineTo(X(idx[idx.length - 1]), Y(t.temps[idx[idx.length - 1]]));
+        }
+        var rmp = g.createLinearGradient(padX, 0, W - padX, 0);
+        rmp.addColorStop(0, col.cssOf(Theme.roseCobalt, 1)); rmp.addColorStop(1 / 3, col.cssOf(Theme.roseViolet, 1));
+        rmp.addColorStop(2 / 3, col.cssOf(Theme.rosePink, 1)); rmp.addColorStop(1, col.cssOf(Theme.roseBlush, 1));
+        g.save(); path(); g.lineTo(X(idx[idx.length - 1]), floor - rainH); g.lineTo(X(idx[0]), floor - rainH); g.closePath();
+        g.globalAlpha = 0.16; g.fillStyle = rmp; g.fill(); g.restore();
+        g.globalAlpha = 1; g.lineWidth = 2; g.lineJoin = "round"; g.lineCap = "round"; g.strokeStyle = rmp; path(); g.stroke();
+        var tx = X(idx[0]), ty = Y(t.temps[idx[0]]), rg = g.createRadialGradient(tx, ty, 0, tx, ty, 8);
+        rg.addColorStop(0, col.cssOf(Theme.roseCalBlue, 0.75)); rg.addColorStop(0.4, col.cssOf(Theme.roseCalBlue, 0.22)); rg.addColorStop(1, col.cssOf(Theme.roseCalBlue, 0));
+        g.fillStyle = rg; g.beginPath(); g.arc(tx, ty, 8, 0, 2 * Math.PI); g.fill();
+        g.fillStyle = col.cssOf(Theme.roseWhite, 1); g.beginPath(); g.arc(tx, ty, 2, 0, 2 * Math.PI); g.fill();
+    }
     // WHOLE DEVICE PIXELS (pixel-grid pass; the Alienware's Widgets.qml onBase/mid, on Theme.px). A position that
     // lands between device pixels draws every edge and glyph on it soft or dotted, so cards place by these and
     // never by a bare "/ 2". `mid` centres `inner` in `outer`; `snap` rounds a free coordinate or length.
@@ -427,9 +514,12 @@ Flickable {
         id: lk
         signal tapped()
         property bool armed: false        // asking for its second press (popups-safety)
-        color: lk.armed ? Theme.danger : (lkArea.pressed ? Theme.text : (lkArea.containsMouse ? Theme.text : Theme.textMuted))
+        color: lk.armed ? Theme.danger : (lkArea.pressed || lkArea.containsMouse ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.textMuted)
         font.pixelSize: Theme.tCaption
         signal pointerLeft()              // the pointer moved off it
+        // ROSE (PORT.md 3.6): white on hover with a 1 px blush underline 3 px under the baseline
+        Rectangle { visible: Theme.rose && !lk.armed && lkArea.containsMouse; x: 0; y: Math.round(lk.baselineOffset) + 3 - 1
+            width: Math.ceil(lk.implicitWidth); height: 1; color: Theme.soften(Theme.roseBlush, 0.75) }
         MouseArea { id: lkArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: lk.tapped()
             onContainsMouseChanged: if (!containsMouse) lk.pointerLeft() }
@@ -440,15 +530,23 @@ Flickable {
         property string name: "x"
         property int glyph: 16
         property bool on: false
-        property color onColor: Theme.lookHot
+        property color onColor: col.hot
         property bool theme: false        // true: a symbolic icon by path (Glyph), false: NyxIcon
         signal tapped()
+        property bool round: false        // ROSE: the play key (a round plate, ON while it plays)
+        property bool lit: ik.on
         width: 24; height: 24
-        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: ikArea.containsMouse; pressed: ikArea.pressed }
+        // ROSE (PORT.md 3.1): a small plate, r 6 (the play key round); a transport key's plate shows only on hover
+        RimLight { visible: Theme.rose && (!ik.theme || ik.round || ikArea.containsMouse); anchors.fill: parent; small: true
+            radius: ik.round ? width / 2 : Theme.rIn; on: ik.lit; hot: ikArea.containsMouse; pressed: ikArea.pressed; spill: ik.round ? 1 : 0.55 }
+        transform: Translate { y: Theme.rose && ikArea.pressed ? 1 : 0 }
+        HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: ikArea.containsMouse; pressed: ikArea.pressed }
         NyxIcon { visible: !ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
-            color: ik.on ? ik.onColor : (ikArea.containsMouse ? Theme.text : Theme.textMuted) }
+            color: ik.on ? (Theme.rose && Qt.colorEqual(ik.onColor, col.hot) ? Theme.roseWhite : ik.onColor)
+                         : (ikArea.containsMouse ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.textMuted) }
         Glyph { visible: ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
-            color: Theme.textBase; opacity: ikArea.pressed ? Theme.aStrong : (ikArea.containsMouse ? 1 : Theme.aFocus) }
+            color: Theme.rose && (ik.round || ikArea.containsMouse) ? Theme.roseWhite : Theme.textBase
+            opacity: Theme.rose ? 1 : (ikArea.pressed ? Theme.aStrong : (ikArea.containsMouse ? 1 : Theme.aFocus)) }
         MouseArea { id: ikArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
             cursorShape: Qt.PointingHandCursor; onClicked: ik.tapped() }
     }
@@ -630,9 +728,91 @@ Flickable {
                 T { visible: !cf.hasNew || col.h("clockBare", "") === ""; anchors.horizontalCenter: parent.horizontalCenter
                     text: col.h("clockTime", ""); font.pixelSize: 44; font.weight: Font.Light; lineHeight: 50 }
                 // the numeral with the seconds and AM/PM beside it, as the owner-approved desktop clock had them
+                // ROSE (PORT.md 3.4): the time stands in a well whose floor is the 24 hours, lit up to now; over the floor the
+                // daylight is an arc from sunrise to sunset with the sun on it. Under the well: sunrise, how much of today
+                // has gone, sunset. The horizon is a Canvas painted once a minute (its inputs change once a minute).
+                Item {
+                    id: stage
+                    visible: Theme.rose && cf.hasNew && col.h("clockBare", "") !== ""
+                    width: parent.width; height: 122
+                    readonly property var dl: { var v = col.h("wxView", null); return v && v.daylight && v.daylight.riseMin !== undefined ? v.daylight : null; }
+                    // the day's fraction, to the minute (the binding runs each second, the value changes once a minute)
+                    readonly property real f: Math.floor(col.h("clockDayFrac", 0) * 1440) / 1440
+                    readonly property int nowX: Math.max(4, Math.min(stage.width - 4, Math.round(stage.f * stage.width)))
+                    Item {
+                        id: stageWell
+                        width: parent.width; height: 104
+                        RoseWell { anchors.fill: parent; floorLine: false; poolA: 0.54; nowX: stage.nowX }
+                        Rectangle { x: 0; y: parent.height - 1; width: parent.width; height: 1; color: Theme.soften(Theme.roseLavender, 0.20) }
+                        T { id: stT; x: col.mid(parent.width, width); y: 8; text: col.h("clockBare", "")
+                            font.family: Theme.fUiTitle; font.pixelSize: 44; font.weight: Font.Light; font.letterSpacing: -0.5; lineHeight: 48 }
+                        Column {
+                            x: stT.x + stT.width + Theme.s4; y: 8 + 48 - 6 - height
+                            T { text: col.h("clockSeconds", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textMuted; lineHeight: 16 }
+                            T { visible: text !== ""; text: col.h("clockAp", ""); font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
+                                color: Theme.textDim; font.letterSpacing: 1.4; lineHeight: 14 }
+                        }
+                        Canvas {
+                            id: hz
+                            y: parent.height - 40; width: parent.width; height: 40
+                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            renderTarget: Canvas.Image
+                            readonly property real f: stage.f
+                            readonly property var dl: stage.dl
+                            onFChanged: requestPaint()
+                            onDlChanged: requestPaint()
+                            onWidthChanged: requestPaint()
+                            onAvailableChanged: if (available) requestPaint()
+                            Component.onCompleted: requestPaint()
+                            onPaint: {
+                                var g = getContext("2d"); g.reset();
+                                var W = width, H = 40, x = stage.nowX, base = H - 0.5, peak = 30, cy = base - 2 * peak;
+                                g.lineWidth = 1;
+                                g.strokeStyle = col.cssOf(Theme.roseLavender, 0.28);          // 6, 12, 18 o'clock
+                                for (var i = 1; i < 4; i++) { var tx = Math.round(i * W / 4) + 0.5; g.beginPath(); g.moveTo(tx, H - 4); g.lineTo(tx, H - 1); g.stroke(); }
+                                if (!hz.dl) return;
+                                var rise = hz.dl.riseMin / 1440, set = hz.dl.setMin / 1440;
+                                var x0 = Math.round(rise * W) + 0.5, x1 = Math.round(set * W) + 0.5, xm = (x0 + x1) / 2;
+                                g.strokeStyle = col.cssOf(Theme.rosePearl, 0.58);             // sunrise and sunset feet
+                                g.beginPath(); g.moveTo(x0, H - 7); g.lineTo(x0, H - 1); g.moveTo(x1, H - 7); g.lineTo(x1, H - 1); g.stroke();
+                                g.strokeStyle = col.cssOf(Theme.roseLilac, 0.34);             // the daylight still ahead, dashed
+                                g.setLineDash([2, 3]);
+                                g.beginPath(); g.moveTo(x0, base); g.quadraticCurveTo(xm, cy, x1, base); g.stroke();
+                                g.setLineDash([]);
+                                var f = hz.f;
+                                if (!(f > rise && f < set)) return;
+                                // the travelled part is the same curve cut at t (de Casteljau), so the two never disagree
+                                var t = (x + 0.5 - x0) / (x1 - x0);
+                                var ax = x0 + (xm - x0) * t, ay = base + (cy - base) * t;
+                                var sx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * xm + t * t * x1;
+                                var sy = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * cy + t * t * base;
+                                g.strokeStyle = col.cssOf(Theme.roseWhite, 0.18);             // the plumb from the sun to the floor
+                                g.beginPath(); g.moveTo(x + 0.5, sy + 4); g.lineTo(x + 0.5, H); g.stroke();
+                                var rg = g.createLinearGradient(x0, 0, Math.max(x0 + 1, sx), 0);
+                                for (var k = 0; k < 5; k++) rg.addColorStop(k / 4, col.cssOf(Theme.roseRamp[k], 1));
+                                g.strokeStyle = rg; g.lineWidth = 1.5; g.lineCap = "round";
+                                g.beginPath(); g.moveTo(x0, base); g.quadraticCurveTo(ax, ay, sx, sy); g.stroke();
+                                var sg = g.createRadialGradient(sx, sy, 0, sx, sy, 9);
+                                sg.addColorStop(0, col.cssOf(Theme.rosePink, 0.85)); sg.addColorStop(0.45, col.cssOf(Theme.rosePink, 0.22)); sg.addColorStop(1, col.cssOf(Theme.rosePink, 0));
+                                g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, 9, 0, 2 * Math.PI); g.fill();
+                                g.fillStyle = col.cssOf(Theme.roseWhite, 1); g.beginPath(); g.arc(sx, sy, 2.5, 0, 2 * Math.PI); g.fill();
+                            }
+                        }
+                        // the lit floor up to now, and the bright point that is now
+                        RoseNow { anchors.fill: parent; nowX: stage.nowX }
+                    }
+                    Item {
+                        y: 108; width: parent.width; height: 14
+                        T { x: 2; text: stage.dl ? stage.dl.rise : ""; font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: 14 }
+                        T { x: col.mid(parent.width, width); text: qsTr("%1% of today").arg(Math.round(col.h("clockDayFrac", 0) * 100))
+                            font.pixelSize: Theme.tCaption; color: Theme.textMuted; lineHeight: 14 }
+                        T { x: parent.width - 2 - width; text: stage.dl ? stage.dl.set : ""; font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: 14 }
+                    }
+                }
                 Item {
                     id: bigWrap
-                    visible: cf.hasNew && col.h("clockBare", "") !== ""
+                    visible: !Theme.rose && cf.hasNew && col.h("clockBare", "") !== ""
                     width: parent.width; height: cf.sz === 2 ? 64 : 50
                     // the numeral and its seconds/AM column centre together as one group (D5: 56 -> 44)
                     readonly property real grpW: bigT.width + Theme.s4 + Math.ceil(apCol.implicitWidth)
@@ -646,14 +826,15 @@ Flickable {
                     }
                 }
                 T { anchors.horizontalCenter: parent.horizontalCenter
-                    text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead; color: Theme.textMuted; font.letterSpacing: 1.5 }
+                    text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead
+                    color: Theme.rose ? Theme.text : Theme.textMuted; font.letterSpacing: Theme.rose ? 1.6 : 1.5 }
                 T { visible: cf.sz > 0 && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: cf.hasNew ? col.h("clockPlaceLine", "") : col.h("clockPlace", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
                 T { visible: cf.sz > 0 && cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textDim }
                 // how much of today has gone
                 Item {
-                    visible: cf.hasNew
+                    visible: cf.hasNew && !Theme.rose        // ROSE: the horizon's floor says it
                     width: parent.width; height: 14
                     Groove { height: 6; anchors { left: parent.left; right: dayWord.left; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter } value: col.h("clockDayFrac", 0) }
                     T { id: dayWord; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; mono: true
@@ -662,9 +843,10 @@ Flickable {
 
                 // the world clock: ClockApp's own zone list, so a zone added there shows up here
                 Rectangle { visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair
-                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
-                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → rose)
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.rosePink, 0.60) : Theme.soften(Theme.copper, 0.42) } } }
                 Item {
                     visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0
                     width: parent.width; height: Theme.lhLabel
@@ -682,13 +864,15 @@ Flickable {
                             id: zr
                             required property var modelData
                             width: parent ? parent.width : 0
-                            height: col.rowList
-                            NyxIcon { id: zIcon; x: 0; anchors.verticalCenter: parent.verticalCenter; size: 16
+                            height: Theme.rose ? 32 : col.rowList
+                            // ROSE (PORT.md 3.4): each zone's sun sits on a 24 px flat chip (the icon rule)
+                            IconChip { visible: Theme.rose; x: 0; anchors.verticalCenter: parent.verticalCenter; size: 24; inset: 0; name: " "; tone: Theme.chipArcA }
+                            NyxIcon { id: zIcon; x: Theme.rose ? 5 : 0; anchors.verticalCenter: parent.verticalCenter; size: Theme.rose ? 14 : 16
                                 name: zr.modelData.band === "night" ? "moon" : "sun"
-                                color: zr.modelData.band === "day" ? Theme.goldGlow : (zr.modelData.band === "night" ? Theme.textDim : Theme.lookHot) }
+                                color: zr.modelData.band === "day" ? Theme.goldGlow : (zr.modelData.band === "night" ? Theme.textDim : col.hot) }
                             Column {
-                                anchors { left: zIcon.right; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
-                                width: parent.width - 16 - Theme.s4 - zTime.width - Theme.s4
+                                anchors { left: zIcon.right; leftMargin: Theme.rose ? 5 + Theme.s4 : Theme.s4; verticalCenter: parent.verticalCenter }
+                                width: parent.width - 16 - Theme.s4 - zTime.width - Theme.s4 - (Theme.rose ? 8 : 0)
                                 T { width: parent.width; text: zr.modelData.city; elide: Text.ElideRight; lineHeight: col.lhRow }
                                 T { width: parent.width; lineHeight: col.lhSub; text: (zr.modelData.dayShift === 0 ? "" : zr.modelData.day + "  ·  ") + (zr.modelData.abbr !== "" && zr.modelData.abbr !== zr.modelData.city ? zr.modelData.abbr + "  ·  " : "") + zr.modelData.off
                                     font.pixelSize: Theme.tCaption; color: zr.modelData.dayShift === 0 ? Theme.textDim : Theme.textMuted; elide: Text.ElideRight }
@@ -700,9 +884,10 @@ Flickable {
                 }
                 // alarms, timers and what is ringing
                 Rectangle { visible: cf.hasNew && (cf.sz > 0 || cf.ringing.length > 0); width: parent.width; height: Theme.hair
-                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
-                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → rose)
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.rosePink, 0.60) : Theme.soften(Theme.copper, 0.42) } } }
                 Item {
                     visible: cf.hasNew && (cf.sz > 0 || cf.ringing.length > 0)
                     width: parent.width; height: Theme.lhLabel
@@ -733,7 +918,7 @@ Flickable {
                         width: clockCol.width; height: cf.agendaPitch
                         NyxIcon { id: agIcon; anchors.verticalCenter: parent.verticalCenter; size: 16
                             name: ag.modelData.kind === "alarm" ? "bell" : (ag.modelData.kind === "timer" ? "clock" : "cal")
-                            color: ag.modelData.kind === "timer" ? Theme.lookHot : Theme.textBase }
+                            color: ag.modelData.kind === "timer" ? col.hot : Theme.textBase }
                         Column {
                             anchors { left: agIcon.right; leftMargin: Theme.s4; verticalCenter: parent.verticalCenter }
                             width: parent.width - 16 - Theme.s4 - agRight.width - Theme.s4
@@ -744,12 +929,15 @@ Flickable {
                         T { id: agRight; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             text: ag.modelData.kind === "timer" ? ag.modelData.left : ag.modelData.rel
                             mono: ag.modelData.kind === "timer"; font.pixelSize: ag.modelData.kind === "timer" ? Theme.tHead : Theme.tCaption
-                            color: ag.modelData.kind === "timer" ? Theme.lookHot : Theme.textDim }
+                            color: ag.modelData.kind === "timer" ? col.hot : Theme.textDim }
                     }
                 }
-                T { visible: cf.sz > 0 && cf.hasNew && cf.agenda.length === 0 && cf.ringing.length === 0; text: qsTr("No alarm, timer or reminder set"); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                T { visible: !Theme.rose && cf.sz > 0 && cf.hasNew && cf.agenda.length === 0 && cf.ringing.length === 0; text: qsTr("No alarm, timer or reminder set"); font.pixelSize: Theme.tCaption; color: Theme.textDim }
+                // ROSE: an empty state is the chip drawn as a well, and one quiet line; never a bare sentence
+                RoseEmpty { visible: Theme.rose && cf.sz > 0 && cf.hasNew && cf.agenda.length === 0 && cf.ringing.length === 0
+                    icon: "bell"; text: qsTr("No alarm, timer or reminder set") }
                 // a host that predates the fuller card still gets its one "next" line
-                T { visible: !cf.hasNew && text !== ""; text: col.h("clockNext", ""); font.pixelSize: Theme.tCaption; color: Theme.lookHot }
+                T { visible: !cf.hasNew && text !== ""; text: col.h("clockNext", ""); font.pixelSize: Theme.tCaption; color: col.hot }
             }
         }
     }
@@ -784,7 +972,73 @@ Flickable {
             readonly property int statsShown: vf.statsAll ? vf.statsList.length : Math.min(6, vf.statsList.length)
 
             // a series' colour: the line token, the look's pale rung, a quiet text tone for the third
-            function tone(t) { return t === 0 ? col.vitalsLine : (t === 1 ? Theme.lookPale : Theme.textDim); }
+            function tone(t) {
+                if (Theme.rose) return t === 0 ? Theme.roseViolet : (t === 1 ? Theme.roseBlush : Theme.copperGlow);   // ROSE: the max line is heat
+                return t === 0 ? col.vitalsLine : (t === 1 ? Theme.lookPale : Theme.textDim);
+            }
+            // ROSE (PORT.md 3.3): the scale in the graph well's gutter: "scale 0–100%" reads 100 over 0, "recent peak" pk over 0
+            function axisOf(top) {
+                var m = /([0-9.]+)\s*[–-]\s*([0-9.]+)/.exec(top || "");
+                return m ? [m[2], m[1]] : [qsTr("pk"), "0"];
+            }
+            // ROSE graph: grid, then each series (quietest first). The first line is the ramp left to right, 2 px, its area
+            // the ramp at .34 fading to nothing at the floor, a white tip with a rose glow; the second blush; the third quiet.
+            function paintGraphRose(c, w, h, g) {
+                c.reset();
+                c.strokeStyle = col.cssOf(Theme.roseTrack); c.lineWidth = 1;
+                for (var k = 1; k < 4; k++) { var gy = col.crisp(k * h / 4); c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); }
+                if (!g) return;
+                var ramp = c.createLinearGradient(0, 0, w, 0);
+                for (var rs = 0; rs < Theme.roseRamp.length; rs++) ramp.addColorStop(Theme.roseRampAt[rs], col.cssOf(Theme.roseRamp[rs], 1));
+                var order = g.series.slice().sort(function (a, b) { return b.tone - a.tone; });
+                for (var si = 0; si < order.length; si++) {
+                    var s = order[si], n = s.pts.length;
+                    if (n < 2) continue;
+                    var xs = [], ys = [];
+                    for (var i = 0; i < n; i++) {
+                        xs.push(Math.min(w - 1.5, (s.cap - n + i) / (s.cap - 1) * w));
+                        ys.push(h - 2 - Math.max(0, Math.min(1, s.pts[i])) * (h - 4));
+                    }
+                    var path = function () {
+                        c.beginPath(); c.moveTo(xs[0], ys[0]);
+                        for (var q = 1; q < n; q++) c.quadraticCurveTo(xs[q - 1], ys[q - 1], (xs[q - 1] + xs[q]) / 2, (ys[q - 1] + ys[q]) / 2);
+                        c.lineTo(xs[n - 1], ys[n - 1]);
+                    };
+                    var stroke = s.tone === 0 ? ramp : col.cssOf(s.tone === 1 ? Theme.roseBlush : Theme.roseDimLine);
+                    if (s.area && s.tone === 0) {
+                        // the area: clipped to the shape, the ramp laid in 2 px bands that fade from .34 to 0 at the floor
+                        c.save(); path(); c.lineTo(xs[n - 1], h); c.lineTo(xs[0], h); c.closePath(); c.clip();
+                        c.fillStyle = ramp;
+                        for (var by = 0; by < h; by += 2) { c.globalAlpha = 0.34 * (1 - (by + 1) / h); c.fillRect(0, by, w, 2); }
+                        c.globalAlpha = 1; c.restore();
+                    }
+                    path(); c.strokeStyle = stroke; c.lineWidth = s.tone === 2 ? 1 : 2; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
+                    var tx = xs[n - 1], ty = ys[n - 1];
+                    if (s.tone === 0) {
+                        var gl = c.createRadialGradient(tx, ty, 0, tx, ty, 8);
+                        gl.addColorStop(0, col.cssOf(Theme.roseTipGlow)); gl.addColorStop(0.4, col.cssOf(Theme.roseTipGlow, 0.22));
+                        gl.addColorStop(1, col.cssOf(Theme.roseTipGlow, 0));
+                        c.fillStyle = gl; c.beginPath(); c.arc(tx, ty, 8, 0, 2 * Math.PI); c.fill();
+                        c.fillStyle = col.cssOf(Theme.roseWhite, 1);
+                    } else c.fillStyle = stroke;
+                    c.beginPath(); c.arc(tx, ty, s.tone === 2 ? 1.5 : 2, 0, 2 * Math.PI); c.fill();
+                }
+            }
+            // ROSE core strip: each cell a fixed vertical ramp (cobalt at the foot, violet at 55 %, rose at the top) shown from the
+            // floor up to the load, so a tall bar turns rose at its top; an unlit cell is lavender .08
+            function paintCoresRose(c, w, h, cores) {
+                c.reset();
+                if (!cores || cores.length === 0) return;
+                var n = cores.length, gap = 2, pitch = (w + gap) / n;
+                var vr = c.createLinearGradient(0, h, 0, 0);
+                vr.addColorStop(0, col.cssOf(Theme.roseCobalt, 1)); vr.addColorStop(0.55, col.cssOf(Theme.roseViolet, 1)); vr.addColorStop(1, col.cssOf(Theme.rosePink, 1));
+                for (var i = 0; i < n; i++) {
+                    var x0 = col.snap(i * pitch), x1 = col.snap((i + 1) * pitch - gap), bw = Math.max(1, x1 - x0);
+                    var v = Math.max(0, Math.min(1, cores[i])), bh = col.snap(Math.max(2, v * h));
+                    c.fillStyle = col.cssOf(Theme.roseLavender, 0.08); c.fillRect(x0, 0, bw, h);
+                    c.fillStyle = vr; c.fillRect(x0, h - bh, bw, bh);
+                }
+            }
             // the reading's band: rest, near the limit, at it (the colours MeterRow uses for the same states)
             function bandColor(b, rest) {
                 return b >= 2 ? (Theme.lookMagma ? Theme.goldGlow : Qt.color(Theme.paintLayers.magma[5]))
@@ -887,25 +1141,72 @@ Flickable {
                                 x: Math.max(0, col.mid(rgw.width, rgw.grpW)); y: 0
                                 width: rgw.dia; height: rgw.dia
                                 p: rgw.modelData.p
-                                T { x: col.mid(parent.width, width); y: col.mid(parent.height, height)
+                                // ROSE: the reading sits in a shallow round well (inset 12) lit from below
+                                Loader {
+                                    active: Theme.rose
+                                    x: 12; y: 12; width: rgw.dia - 24; height: rgw.dia - 24
+                                    sourceComponent: Item {
+                                        Shape {
+                                            anchors.fill: parent
+                                            preferredRendererType: Shape.CurveRenderer
+                                            ShapePath {
+                                                strokeColor: "transparent"
+                                                fillGradient: LinearGradient { x1: 0; y1: 0; x2: 0; y2: height
+                                                    GradientStop { position: 0; color: Theme.wellTop } GradientStop { position: 1; color: Theme.wellFoot } }
+                                                PathAngleArc { centerX: width / 2; centerY: height / 2; radiusX: width / 2; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
+                                            }
+                                            ShapePath {
+                                                strokeColor: Theme.soften(Theme.roseLavender, 0.16); strokeWidth: 1
+                                                fillGradient: RadialGradient { centerX: width / 2; centerY: height; focalX: centerX; focalY: centerY; centerRadius: width * 0.75
+                                                    GradientStop { position: 0; color: Theme.soften(Theme.rosePool, 0.24) }
+                                                    GradientStop { position: 1; color: Theme.soften(Theme.rosePool, 0) } }
+                                                PathAngleArc { centerX: width / 2; centerY: height / 2; radiusX: width / 2 - 0.5; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
+                                            }
+                                        }
+                                        // the inset shade along the top of the well
+                                        Shape {
+                                            anchors.fill: parent
+                                            preferredRendererType: Shape.CurveRenderer
+                                            ShapePath {
+                                                strokeColor: Theme.soften(Theme.roseInk, 0.85); strokeWidth: 1.5; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                                                PathAngleArc { centerX: width / 2; centerY: height / 2 + 0.75; radiusX: width / 2 - 1.25; radiusY: radiusX; startAngle: 200; sweepAngle: 140 }
+                                            }
+                                        }
+                                    }
+                                }
+                                T { visible: !Theme.rose; x: col.mid(parent.width, width); y: col.mid(parent.height, height)
                                     text: Math.round(rgw.modelData.p * 100) + "%"; font.pixelSize: Theme.tHead
                                     font.family: Theme.fUiTitle; font.weight: Font.Medium; lineHeight: 22 }
+                                // ROSE: 20/28 digits with a 10/14 "%" in textDim, on one baseline
+                                Item {
+                                    visible: Theme.rose
+                                    readonly property int nw: Math.ceil(rgNum.implicitWidth)
+                                    readonly property int pw: Math.ceil(rgPct.implicitWidth)
+                                    width: nw + 1 + pw; height: 28
+                                    x: col.mid(parent.width, width) + 2; y: col.mid(parent.height, height)
+                                    T { id: rgNum; x: 0; y: 0; text: Math.round(rgw.modelData.p * 100); mono: true
+                                        font.pixelSize: Theme.tTitle; font.weight: Font.Normal; lineHeight: 28 }
+                                    T { id: rgPct; x: parent.nw + 1; y: col.onBase(rgNum, rgPct); text: "%"; color: Theme.textDim
+                                        font.pixelSize: Theme.tCaption; font.weight: Font.Medium; lineHeight: 14 }
+                                }
                             }
                             Column {
                                 id: rgTxt
                                 x: rgRing.x + rgw.dia + Theme.s3; y: col.mid(rgw.height, height)
-                                spacing: Theme.s1
-                                T { text: rgw.modelData.n; color: Theme.textMuted
-                                    font.pixelSize: Theme.tLabel; font.letterSpacing: 1.5; lineHeight: Theme.lhLabel }
+                                spacing: Theme.rose ? 0 : Theme.s1
+                                T { text: rgw.modelData.n; color: Theme.rose ? Theme.textDim : Theme.textMuted
+                                    font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.rose ? 1.4 : 1.5; lineHeight: Theme.rose ? 16 : Theme.lhLabel
+                                    font.weight: Theme.rose ? Font.DemiBold : Font.Normal }
                                 T { text: rgw.modelData.t; mono: true; font.pixelSize: Theme.tHead; lineHeight: 20 }
                             }
                         }
                     }
                 }
                 Rectangle { visible: vf.sz > 0; width: parent.width; height: Theme.hair
-                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
-                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → rose)
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.rosePink, 0.60) : Theme.soften(Theme.copper, 0.42) } } }
 
                 // ── the live graphs ──
                 Item {
@@ -926,10 +1227,30 @@ Flickable {
                             id: gd
                             required property int index
                             readonly property var g: vf.graphs[gd.index]
-                            readonly property int headH: 14
+                            readonly property int headH: Theme.rose ? 16 : 14
                             readonly property int chartH: 24
+                            readonly property bool hasCores: !!(gd.g && gd.g.cores)
+                            // ROSE (PORT.md 3.3): the chart lies in a well 4 px under its title: 6 px of headroom, a 26 px
+                            // gutter on the left for the scale, the plot standing on the floor, the cores 3 px under it
+                            readonly property int wellY: gd.headH + 4
+                            readonly property int plotY: gd.wellY + 6
+                            readonly property int wellH: 6 + gd.chartH + (gd.hasCores ? 3 + 14 : 0)
+                            readonly property var axis: vf.axisOf(gd.g ? gd.g.top : "")
                             width: parent.width
-                            height: gd.headH + gd.chartH + (gd.g && gd.g.cores ? 2 + 14 : 0)
+                            height: Theme.rose ? gd.wellY + gd.wellH : gd.headH + gd.chartH + (gd.g && gd.g.cores ? 2 + 14 : 0)
+                            Loader {
+                                active: Theme.rose
+                                y: gd.wellY; width: parent.width; height: gd.wellH
+                                sourceComponent: Item {
+                                    RoseWell { anchors.fill: parent }
+                                    // the plot's own left edge
+                                    Rectangle { x: 25; y: 6; width: 1; height: gd.chartH; color: Theme.soften(Theme.roseLavender, 0.16) }
+                                    T { anchors.right: parent.left; anchors.rightMargin: -20; y: 6; text: gd.axis[0]; mono: true; color: Theme.roseScale
+                                        font.pixelSize: Theme.tMicro; lineHeight: 9; horizontalAlignment: Text.AlignRight }
+                                    T { anchors.right: parent.left; anchors.rightMargin: -20; y: 6 + gd.chartH - 3 - 9; text: gd.axis[1]; mono: true; color: Theme.roseScale
+                                        font.pixelSize: Theme.tMicro; lineHeight: 9; horizontalAlignment: Text.AlignRight }
+                                }
+                            }
                             Row {
                                 x: 0; y: 0; height: gd.headH; spacing: Theme.s4
                                 Label { textFormat: Text.PlainText; text: gd.g ? gd.g.title : ""; anchors.verticalCenter: parent.verticalCenter }
@@ -947,15 +1268,22 @@ Flickable {
                                         spacing: Theme.s2
                                         anchors.verticalCenter: parent.verticalCenter
                                         Rectangle { width: 6; height: 6; radius: 3; antialiasing: true; anchors.verticalCenter: parent.verticalCenter
-                                            color: vf.tone(lg.it.tone) }
+                                            color: vf.tone(lg.it.tone)
+                                            // ROSE: the first series' dot is the ramp it is drawn in
+                                            gradient: Theme.rose && lg.it.tone === 0 ? dotRamp : null
+                                            Gradient { id: dotRamp; orientation: Gradient.Horizontal
+                                                GradientStop { position: 0; color: Theme.roseCobalt } GradientStop { position: 1; color: Theme.rosePink } } }
                                         T { text: lg.it.text; mono: true; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
-                                            color: vf.bandColor(lg.it.band || 0, Theme.text) }
+                                            color: vf.bandColor(lg.it.band || 0, Theme.rose && lg.it.tone === 2 ? Theme.copperGlow : Theme.text) }
                                     }
                                 }
                             }
                             Canvas {
                                 id: ch
-                                y: gd.headH; width: parent.width; height: gd.chartH
+                                x: Theme.rose ? 26 : 0
+                                y: Theme.rose ? gd.plotY : gd.headH; width: parent.width - x - (Theme.rose ? 6 : 0); height: gd.chartH
+                                readonly property bool rose: Theme.rose
+                                onRoseChanged: requestPaint()
                                 readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                                 canvasSize: Qt.size(width * dpr, height * dpr)
                                 renderTarget: Canvas.Image
@@ -963,14 +1291,17 @@ Flickable {
                                 onGsChanged: requestPaint()
                                 onWidthChanged: requestPaint()
                                 onAvailableChanged: if (available) requestPaint()
-                                onPaint: vf.paintGraph(getContext("2d"), width, height, ch.gs)
+                                onPaint: ch.rose ? vf.paintGraphRose(getContext("2d"), width, height, ch.gs) : vf.paintGraph(getContext("2d"), width, height, ch.gs)
                                 Component.onCompleted: requestPaint()
-                                T { x: 0; y: 0; text: gd.g ? gd.g.top : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 12 }
+                                T { visible: !Theme.rose; x: 0; y: 0; text: gd.g ? gd.g.top : ""; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 12 }
                             }
                             Canvas {
                                 id: cr
                                 visible: !!(gd.g && gd.g.cores)
-                                y: gd.headH + gd.chartH + 2; width: parent.width; height: 14
+                                x: Theme.rose ? 26 : 0
+                                y: Theme.rose ? gd.plotY + gd.chartH + 3 : gd.headH + gd.chartH + 2; width: parent.width - x - (Theme.rose ? 6 : 0); height: 14
+                                readonly property bool rose: Theme.rose
+                                onRoseChanged: requestPaint()
                                 readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                                 canvasSize: Qt.size(width * dpr, height * dpr)
                                 renderTarget: Canvas.Image
@@ -978,7 +1309,7 @@ Flickable {
                                 onCsChanged: requestPaint()
                                 onWidthChanged: requestPaint()
                                 onAvailableChanged: if (available) requestPaint()
-                                onPaint: vf.paintCores(getContext("2d"), width, height, cr.cs)
+                                onPaint: cr.rose ? vf.paintCoresRose(getContext("2d"), width, height, cr.cs) : vf.paintCores(getContext("2d"), width, height, cr.cs)
                                 Component.onCompleted: requestPaint()
                             }
                         }
@@ -987,9 +1318,10 @@ Flickable {
 
                 // ── who is using it: the top three by processor and by memory, same-named processes summed ──
                 Rectangle { visible: vf.sec; width: parent.width; height: Theme.hair
-                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
-                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → rose)
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.rosePink, 0.60) : Theme.soften(Theme.copper, 0.42) } } }
                 Label { visible: vf.sec; text: qsTr("Top consumers") }
                 Row {
                     visible: vf.sec
@@ -1016,9 +1348,14 @@ Flickable {
                                         text: tr.it ? tr.it.name : ""; font.pixelSize: Theme.tLabel; lineHeight: 15 }
                                     T { id: valT; anchors.right: parent.right; y: 0; text: tr.it ? tr.it.val : ""; mono: true
                                         font.pixelSize: Theme.tLabel; lineHeight: 15; color: Theme.textMuted }
-                                    Rectangle { y: 16; width: parent.width; height: 2; radius: 1; color: Theme.soften(Theme.text, 0.08) }
-                                    Rectangle { y: 16; width: Math.max(2, Theme.px(parent.width * (tr.it ? tr.it.frac : 0))); height: 2; radius: 1
-                                        color: col.vitalsLine }
+                                    Rectangle { y: Theme.rose ? 17 : 16; width: parent.width; height: 2; radius: 1; color: Theme.rose ? Theme.roseTrack : Theme.soften(Theme.text, 0.08) }
+                                    Rectangle { y: Theme.rose ? 17 : 16; width: Math.max(2, Theme.px(parent.width * (tr.it ? tr.it.frac : 0))); height: 2; radius: 1
+                                        color: col.vitalsLine
+                                        // ROSE: the ramp across the bar's own width
+                                        gradient: Theme.rose ? tcRamp : null
+                                        Gradient { id: tcRamp; orientation: Gradient.Horizontal
+                                            GradientStop { position: 0; color: Theme.roseCobalt } GradientStop { position: 0.5; color: Theme.roseViolet }
+                                            GradientStop { position: 1; color: Theme.rosePink } } }
                                 }
                             }
                         }
@@ -1027,9 +1364,10 @@ Flickable {
 
                 // ── the machine: a meter each for storage, fans and battery, two to a row (the band picks the colour) ──
                 Rectangle { visible: vf.sec && vf.rowsList.length > 0; width: parent.width; height: Theme.hair
-                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
-                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → rose)
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.rosePink, 0.60) : Theme.soften(Theme.copper, 0.42) } } }
                 Label { visible: vf.sec && vf.rowsList.length > 0; text: qsTr("Machine") }
                 Grid {
                     visible: vf.sec && vf.rowsList.length > 0
@@ -1047,7 +1385,12 @@ Flickable {
                             T { text: mr.it ? mr.it.label : ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 14; anchors { left: parent.left; top: parent.top } }
                             T { text: mr.it ? mr.it.val : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 14; anchors { right: parent.right; top: parent.top }
                                 color: vf.bandColor(mr.it ? mr.it.band : 0, Theme.text) }
-                            SmoothRect { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
+                            // ROSE: the carved groove; fans and temperatures run copper (heat), a reading near its limit its band's colour
+                            RoseGroove { visible: Theme.rose; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
+                                warm: !!(mr.it && mr.it.warm)
+                                tint: mr.it && mr.it.band > 0 ? vf.bandColor(mr.it.band, Theme.text) : "transparent"
+                                fillW: Math.round(width * Math.max(0, Math.min(1, mr.it ? mr.it.v : 0))) }
+                            SmoothRect { visible: !Theme.rose; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
                                 radius: 3; antialiasing: true; color: Theme.soften(Theme.void_, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07)
                                 Rectangle {
                                     x: Theme.hair; y: Theme.hair; antialiasing: true; height: parent.height - 2 * Theme.hair; radius: height / 2
@@ -1063,9 +1406,10 @@ Flickable {
 
                 // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
                 Rectangle { visible: vf.sec && vf.statsList.length > 0; width: parent.width; height: Theme.hair
-                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
-                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → rose)
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.rosePink, 0.60) : Theme.soften(Theme.copper, 0.42) } } }
                 // D3/D6: six facts on show, the rest one tap away on the header's own link. Every reading the
                 // card ever had is still here - the card just does not open at its tallest.
                 Item {
@@ -1377,20 +1721,28 @@ Flickable {
                                 width: Math.min(132, Math.ceil(tb.want)); height: sf.tabsH
                                 onOnChanged: if (tb.on) tabFlick.reveal(tb.x, tb.width)
                                 Component.onCompleted: if (tb.on) tabFlick.reveal(tb.x, tb.width)
+                                // ROSE (PORT.md 3.1): a note tab is a small plate, r 6; the open note is ON. The weight never changes.
+                                RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rIn; small: true
+                                    on: tb.on; hot: tbArea.containsMouse; pressed: tbArea.pressed }
+                                transform: Translate { y: Theme.rose && tbArea.pressed ? 1 : 0 }
                                 SmoothRect {
+                                    visible: !Theme.rose
                                     anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                     color: tb.on ? Theme.soften(Theme.accent, 0.32) : "transparent"
                                     border.width: 1
                                     border.color: tb.on ? Theme.lookSeam : Theme.soften(Theme.text, tbArea.containsMouse ? 0.22 : 0.10)
                                 }
-                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: tbArea.containsMouse && !tb.on; pressed: tbArea.pressed }
+                                HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: tbArea.containsMouse && !tb.on; pressed: tbArea.pressed }
                                 T {
                                     id: nameT
                                     x: 12; width: tb.width - 12 - (cnt.visible ? 6 + cnt.implicitWidth : 0) - 12
                                     height: tb.height
                                     text: String(tb.modelData.name); elide: Text.ElideRight
-                                    font.pixelSize: Theme.tLabel; font.weight: tb.on ? Font.DemiBold : Font.Normal
-                                    color: tb.on ? Theme.text : Theme.textMuted
+                                    font.pixelSize: Theme.tLabel
+                                    font.weight: Theme.rose ? Font.Medium : (tb.on ? Font.DemiBold : Font.Normal)
+                                    color: Theme.rose ? (tb.on ? Theme.roseWhite : tbArea.containsMouse ? Theme.text : Theme.textMuted)
+                                                      : (tb.on ? Theme.text : Theme.textMuted)
+                                    style: Theme.rose && tb.on ? Text.Raised : Text.Normal; styleColor: Theme.roseShadowInk
                                     lineHeight: Theme.lhLabel
                                 }
                                 T {
@@ -1399,7 +1751,8 @@ Flickable {
                                     anchors { right: parent.right; rightMargin: 12 }
                                     height: tb.height
                                     text: String(tb.modelData.open); mono: true
-                                    font.pixelSize: Theme.tCaption; color: tb.on ? Theme.textMuted : Theme.textDim
+                                    font.pixelSize: Theme.tCaption
+                                    color: Theme.rose ? (tb.on ? Theme.roseWhite : Theme.textDim) : (tb.on ? Theme.textMuted : Theme.textDim)
                                     lineHeight: Theme.lhLabel
                                 }
                                 MouseArea {
@@ -1472,15 +1825,15 @@ Flickable {
                 // typing a note's name takes the strip's place
                 Rectangle {
                     visible: sf.nameEdit !== -2
-                    anchors.fill: parent; radius: Theme.r1; color: Theme.soften(Theme.void_, 0.92)
-                    border.width: 1; border.color: Theme.lookSeam
+                    anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; color: Theme.rose ? Theme.wellTop : Theme.soften(Theme.void_, 0.92)
+                    border.width: 1; border.color: Theme.rose ? Theme.soften(Theme.roseBlush, 0.55) : Theme.lookSeam
                     TextInput {
                         id: nameField
                         anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                         renderType: Theme.textCrisp; selectByMouse: true; maximumLength: 24
-                        selectionColor: Theme.soften(Theme.accent, 0.45)
+                        selectionColor: col.selColor
                         onAccepted: sf.endNameEdit(true)
                         Keys.onEscapePressed: sf.endNameEdit(false)
                         Keys.onPressed: function (ev) { sf.saveKey(ev); }
@@ -1508,7 +1861,7 @@ Flickable {
                     required property int index
                     x: Theme.s6; y: sf.firstY + index * sf.pitch + Theme.s9 - Theme.hair
                     width: sf.width - 2 * Theme.s6; height: Theme.hair
-                    color: Theme.soften(Theme.text, 0.10)
+                    color: Theme.rose ? Theme.roseTrack : Theme.soften(Theme.text, 0.10)
                 }
             }
             // the lines, one per row, sitting on it
@@ -1542,10 +1895,16 @@ Flickable {
                         visible: !nr.head && nr.modelData.task === true
                         x: 0; y: Theme.s9 - 4 - 16
                         width: 16; height: 16; radius: Theme.s2; antialiasing: true
-                        color: nr.modelData.done ? Theme.soften(Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.text, 0.10) : "transparent")
-                        border.width: Theme.hair
+                        color: Theme.rose ? "transparent" : nr.modelData.done ? Theme.soften(Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.text, 0.10) : "transparent")
+                        border.width: Theme.rose ? 0 : Theme.hair
                         border.color: nr.modelData.done ? Theme.lookSeam : Theme.soften(Theme.text, boxArea.containsMouse ? 0.60 : 0.35)
-                        NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.text }
+                        // ROSE (PORT.md 3.2): a carved box, r 4, its rim at .66 (full on hover); ticked = the light rises, with a
+                        // magenta glow under it and a white tick
+                        RimLight { visible: Theme.rose; anchors.fill: parent; radius: 4; small: true; well: true; rimFloor: 0.66
+                            on: nr.modelData.done === true; hot: boxArea.containsMouse || nr.hot; pressed: boxArea.pressed; spill: 0.55 }
+                        transform: Translate { y: Theme.rose && boxArea.pressed ? 1 : 0 }
+                        NyxIcon { visible: Theme.rose && nr.modelData.done === true; anchors.centerIn: parent; anchors.verticalCenterOffset: 1; name: "check"; size: 12; color: Theme.roseShadowInk }
+                        NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.rose ? Theme.roseWhite : Theme.text }
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: col.call("noteToggle", nr.modelData.idx) }
@@ -1559,8 +1918,12 @@ Flickable {
                         width: nr.width - x - (nr.hot ? acts.width + Theme.s2 : tail.width + (tail.width > 0 ? Theme.s2 : 0))
                         text: nr.armed ? qsTr("Delete this line? Press x again") : nr.modelData.text
                         color: nr.armed ? Theme.danger : (nr.modelData.done ? Theme.textDim : Theme.text)
-                        font.strikeout: nr.modelData.done === true && !nr.armed
+                        font.strikeout: nr.modelData.done === true && !nr.armed && !Theme.rose
                         elide: Text.ElideRight
+                        // ROSE: the strike drawn at .6 of the quiet line colour, so a ticked line reads done but quiet
+                        Rectangle { visible: Theme.rose && nr.modelData.done === true && !nr.armed
+                            x: 0; y: Math.round(parent.height / 2); width: Math.min(parent.width, Math.ceil(parent.implicitWidth)); height: 1
+                            color: Theme.soften(Theme.roseScale, 0.6) }
                     }
                     // a heading: the section label, and its own boxes counted
                     Label {
@@ -1578,7 +1941,7 @@ Flickable {
                         anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 }
                         text: nr.modelData.secDone + "/" + nr.modelData.secTotal; mono: true
                         font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
-                        color: nr.modelData.secDone === nr.modelData.secTotal ? Theme.lookHot : Theme.textMuted
+                        color: nr.modelData.secDone === nr.modelData.secTotal ? col.hot : Theme.textMuted
                     }
                     // the due day and the pin, at the right end
                     Row {
@@ -1588,8 +1951,8 @@ Flickable {
                         spacing: Theme.s2
                         T { visible: nr.modelData.due !== "" && !nr.modelData.done; text: nr.modelData.due; mono: true
                             font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
-                            color: nr.modelData.dueHot ? Theme.lookHot : Theme.textMuted }
-                        NyxIcon { visible: nr.modelData.pin === true; name: "star"; size: 16; color: Theme.lookHot }
+                            color: nr.modelData.dueHot ? col.hot : Theme.textMuted }
+                        NyxIcon { visible: nr.modelData.pin === true; name: "star"; size: 16; color: col.hot }
                     }
                     // pointing at a row shows what you can do to it: set the day, pin, remove
                     Row {
@@ -1618,7 +1981,7 @@ Flickable {
                 verticalAlignment: TextInput.AlignVCenter
                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 renderType: Theme.textCrisp; selectByMouse: true
-                selectionColor: Theme.soften(Theme.accent, 0.45)
+                selectionColor: col.selColor
                 onAccepted: sf.focusAdd()                                              // Enter: kept, on to the free line
                 Keys.onEscapePressed: sf.endEdit(false)
                 Keys.onTabPressed: function (ev) { sf.stepLine(1); ev.accepted = true; }
@@ -1673,7 +2036,7 @@ Flickable {
                 activeFocusOnPress: true
                 enabled: sf.addLive                // (see addLive: a press here is the card's until the line has the caret)
                 clip: addField.text.length > 0     // the dropped placeholder must not be cut off
-                selectionColor: Theme.soften(Theme.accent, 0.45)
+                selectionColor: col.selColor
                 onAccepted: { var t = addField.text.trim(); if (t !== "") col.call("noteAdd", t); addField.text = ""; }
                 Keys.onEscapePressed: { addField.text = ""; addField.focus = false; }
                 Keys.onTabPressed: function (ev) { ev.accepted = true; }                 // the free line is the last stop
@@ -1727,9 +2090,10 @@ Flickable {
                         function dayItem(d) { return dayRep.itemAt(d - 1 + cf.offset); }
             // a category is a colour from the Calendar's own tokens; the three non-events wear the colours the grid's marks do
             function rowColor(r) {
-                if (r.kind === "note") return r.hk === "dst" ? Theme.goldGlow : (r.hk === "federal" || r.hk === "season") ? Theme.teal : Theme.textDim;
-                if (r.kind === "due") return Theme.gold;
-                if (r.cat === "Reminder") return Theme.lookHot;
+                // ROSE (PORT.md 3.5): a holiday is quiet, a note due is rose
+                if (r.kind === "note") return r.hk === "dst" ? Theme.goldGlow : (r.hk === "federal" || r.hk === "season") ? (Theme.rose ? Theme.textDim : Theme.teal) : Theme.textDim;
+                if (r.kind === "due") return Theme.rose ? Theme.rosePink : Theme.gold;
+                if (r.cat === "Reminder") return col.hot;
                 return Theme.calCategoryColor(r.cat);
             }
             function subText(r) {
@@ -1790,21 +2154,55 @@ Flickable {
                             readonly property bool sel: inMonth && !today && d === col.h("calSelDay", -1)
                             readonly property var mk: inMonth ? (cf.marks[String(d)] || null) : null
                             readonly property var cd: inMonth ? (cf.dots[String(d)] || []) : []
-                            width: grid.cw; height: 26
+                            width: grid.cw; height: Theme.rose ? 30 : 26
+                            // ROSE (PORT.md 3.5): this week lies in a well (34 high) so the eye lands on the row first; drawn by the
+                            // week's first cell, under the rest of the row
+                            RoseWell { visible: Theme.rose && cell.index % 7 === 0 && col.h("calToday", -1) > 0
+                                           && Math.floor((cf.offset + col.h("calToday", -1) - 1) / 7) === Math.floor(cell.index / 7)
+                                x: 0; y: -2; z: -1; width: 7 * grid.cw; height: 34 }
+                            // today: a 24 px round plate, ON. Hover: the rim at .7 on a lavender .06 disc; picked: the rim on .08.
+                            Rectangle { visible: Theme.rose && !cell.today && (cell.sel || (cell.inMonth && dayArea.containsMouse))
+                                x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12
+                                color: Theme.soften(Theme.roseLavender, cell.sel ? 0.08 : 0.06) }
+                            RimLight { visible: Theme.rose && cell.inMonth && (cell.today || cell.sel || dayArea.containsMouse)
+                                x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12; small: true
+                                on: cell.today; still: true; body: cell.today; spill: cell.today ? 0.8 : 0
+                                rimRest: cell.today || cell.sel ? 1 : 0.7
+                                transform: Translate { y: dayArea.pressed ? 1 : 0 } }
                             SmoothRect {
-                                visible: cell.today || cell.sel || (cell.inMonth && dayArea.containsMouse)
+                                visible: !Theme.rose && (cell.today || cell.sel || (cell.inMonth && dayArea.containsMouse))
                                 anchors.centerIn: parent; width: 24; height: 24; radius: Theme.r2; antialiasing: true
                                 color: cell.today ? Theme.soften(Theme.accent, 0.55)
                                      : Theme.soften(Theme.text, dayArea.pressed ? 0.14 : (cell.sel ? 0.08 : 0.06))
                                 border.width: cell.today || cell.sel ? Theme.hair : 0
                                 border.color: cell.today ? Theme.lookSeam : Theme.soften(Theme.accent, Theme.aStrong)
                             }
-                            T { anchors.centerIn: parent; visible: cell.inMonth; text: cell.d; mono: true
+                            T { visible: !Theme.rose && cell.inMonth; anchors.centerIn: parent; text: cell.d; mono: true
                                 font.pixelSize: Theme.tBody; font.weight: cell.today ? Font.DemiBold : Font.Normal }
+                            T { visible: Theme.rose && cell.inMonth; x: col.mid(parent.width, width); y: 2 + col.mid(24, height) + (dayArea.pressed ? 1 : 0)
+                                text: cell.d; mono: true; font.pixelSize: Theme.tBody; lineHeight: 18
+                                font.weight: cell.today ? Font.DemiBold : Font.Normal
+                                color: cell.today || cell.sel || dayArea.containsMouse ? Theme.roseWhite : Theme.text
+                                style: cell.today ? Text.Raised : Text.Normal; styleColor: Theme.roseShadowInk }
+                            // ROSE: the marks are 4 x 2 dashes 27 px down: calendar events cobalt-blue, a note due rose, a
+                            // reminder white, a holiday / season / observance quiet, a clock change gold
+                            Row {
+                                visible: Theme.rose && (cell.mk !== null || cell.cd.length > 0)
+                                x: col.mid(parent.width, width); y: 27
+                                spacing: Theme.s1
+                                Repeater {
+                                    model: cell.cd.length > 0 ? 1 : 0
+                                    delegate: Rectangle { width: 4; height: 2; radius: 1; color: Theme.roseCalBlue }
+                                }
+                                Rectangle { visible: !!cell.mk && cell.mk.rem > 0; width: 4; height: 2; radius: 1; color: Theme.text }
+                                Rectangle { visible: !!cell.mk && (cell.mk.hol === true || cell.mk.obs === true); width: 4; height: 2; radius: 1; color: Theme.textDim }
+                                Rectangle { visible: !!cell.mk && cell.mk.dst === true; width: 4; height: 2; radius: 1; color: Theme.goldGlow }
+                                Rectangle { visible: !!cell.mk && cell.mk.note > 0; width: 4; height: 2; radius: 1; color: Theme.rosePink }
+                            }
                             // the day marks: an event's category colour (up to three), reminder, holiday or season, clock change,
                             // observance, a note due
                             Row {
-                                visible: cell.mk !== null || cell.cd.length > 0
+                                visible: !Theme.rose && (cell.mk !== null || cell.cd.length > 0)
                                 anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: Theme.s1 }
                                 spacing: Theme.s1
                                 Repeater {
@@ -1838,7 +2236,7 @@ Flickable {
                     visible: cf.sz > 0 && !!cf.ag
                     width: parent.width
                     spacing: Theme.s2
-                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.08); RoseRule {} }
                     Item {
                         width: parent.width; height: Theme.lhLabel
                         Label { anchors.verticalCenter: parent.verticalCenter
@@ -1851,7 +2249,7 @@ Flickable {
                         T { anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                             width: Math.min(Math.ceil(implicitWidth), parent.width - (calMore.text !== "" ? calMore.width + Theme.s4 : 0))
                             elide: Text.ElideRight; lineHeight: Theme.lhLabel
-                            font.pixelSize: Theme.tCaption; color: Theme.lookHot
+                            font.pixelSize: Theme.tCaption; color: col.hot
                             text: (cf.ag && cf.ag.next) ? qsTr("Next · %1 · %2").arg(cf.ag.next.title).arg(cf.ag.next.rel) : "" }
                         T { id: calMore; anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                             font.pixelSize: Theme.tCaption; color: Theme.textDim; lineHeight: Theme.lhLabel
@@ -1869,8 +2267,8 @@ Flickable {
                             readonly property bool showRel: dr.r.state === "now" || dr.r.state === "next"
                             width: calCol.width; height: col.rowList
                             opacity: dr.r.state === "past" ? 0.5 : 1
-                            SmoothRect { visible: dr.r.state === "now"; anchors.fill: parent; radius: Theme.r1; antialiasing: true
-                                color: Theme.soften(Theme.text, 0.07) }
+                            SmoothRect { visible: dr.r.state === "now"; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; antialiasing: true
+                                color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.085) : Theme.soften(Theme.text, 0.07) }
                             Column {
                                 x: Theme.s2; width: 62; anchors.verticalCenter: parent.verticalCenter
                                 T { visible: !dr.r.allDay; text: dr.r.start; mono: true; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub
@@ -1886,11 +2284,12 @@ Flickable {
                                 T { width: parent.width; text: cf.subText(dr.r); elide: Text.ElideRight; color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: col.lhSub }
                             }
                             T { id: rel; visible: dr.showRel; anchors { right: parent.right; rightMargin: Theme.s2; verticalCenter: parent.verticalCenter }
-                                text: dr.r.rel; font.pixelSize: Theme.tCaption; color: dr.r.state === "now" ? Theme.lookHot : Theme.textMuted }
+                                text: dr.r.rel; font.pixelSize: Theme.tCaption; color: dr.r.state === "now" ? col.hot : Theme.textMuted }
                         }
                     }
-                    T { visible: !!cf.ag && cf.ag.day.length === 0; width: parent.width; height: col.rowTight
+                    T { visible: !Theme.rose && !!cf.ag && cf.ag.day.length === 0; width: parent.width; height: col.rowTight
                         text: qsTr("Nothing scheduled"); color: Theme.textDim }
+                    RoseEmpty { visible: Theme.rose && !!cf.ag && cf.ag.day.length === 0; icon: "cal"; text: qsTr("Nothing scheduled") }
                 }
 
                 // ── what is coming up ──
@@ -1898,7 +2297,7 @@ Flickable {
                     visible: cf.sz > 0 && !!cf.ag
                     width: parent.width
                     spacing: Theme.s2
-                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.08); RoseRule {} }
                     Item {
                         width: parent.width; height: Theme.lhLabel
                         Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Coming up") }
@@ -1924,8 +2323,9 @@ Flickable {
                                 mono: true; font.pixelSize: Theme.tCaption; color: Theme.textMuted }
                         }
                     }
-                    T { visible: !!cf.ag && cf.ag.up.length === 0; width: parent.width; height: col.rowTight
+                    T { visible: !Theme.rose && !!cf.ag && cf.ag.up.length === 0; width: parent.width; height: col.rowTight
                         text: qsTr("Nothing in the next two weeks"); color: Theme.textDim }
+                    RoseEmpty { visible: Theme.rose && !!cf.ag && cf.ag.up.length === 0; icon: "cal"; text: qsTr("Nothing in the next two weeks") }
                 }
 
                 // ── the categories this month uses (its own rule, but no section gap of its own: D2) ──
@@ -1933,7 +2333,7 @@ Flickable {
                     visible: cf.sz > 0 && !!cf.ag && cf.ag.cats.length > 0
                     width: parent.width
                     spacing: Theme.s1
-                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.08) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.08); RoseRule {} }
                     Flow {
                         width: parent.width
                         spacing: Theme.s5
@@ -1986,7 +2386,7 @@ Flickable {
             readonly property real headGrpW: wxTempT.width + Theme.s4 + wf.headGlyph
             readonly property real headX: Math.max(0, col.mid(wf.cw, wf.headGrpW))
             Glyph {
-                visible: col.h("wxHas", false)
+                visible: col.h("wxHas", false) && !Theme.rose
                 x: col.padCard + wf.headX + wxTempT.width + Theme.s4
                 y: col.snap(wxCol.y + wxTempT.y + (54 - wf.headGlyph) / 2)
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
@@ -2021,8 +2421,12 @@ Flickable {
                             id: chip
                             required property var modelData
                             readonly property bool sel: modelData.sel
-                            width: Math.min(wf.cw, Math.ceil(chipRow.implicitWidth) + 2 * Theme.s4); height: 22
-                            SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                            width: Math.min(wf.cw, Math.ceil(chipRow.implicitWidth) + 2 * (Theme.rose ? Theme.s3 : Theme.s4)); height: 22
+                            // ROSE (PORT.md 3.1): a small plate, r 6; the picked city is ON. The weight never changes.
+                            RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rIn; small: true
+                                on: chip.sel; hot: chipArea.containsMouse; pressed: chipArea.pressed }
+                            transform: Translate { y: Theme.rose && chipArea.pressed ? 1 : 0 }
+                            SmoothRect { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                 color: Theme.soften(Theme.text, chip.sel ? 0.10 : (chipArea.pressed ? 0.12 : (chipArea.containsMouse ? 0.08 : 0.05)))
                                 border.width: Theme.hair
                                 border.color: chip.sel ? Theme.soften(Theme.accent, Theme.aStrong) : Theme.soften(Theme.text, 0.07) }
@@ -2032,10 +2436,13 @@ Flickable {
                                 spacing: Theme.s3
                                 T { id: chipName; width: Math.min(Math.ceil(implicitWidth), wf.cw - 2 * Theme.s4 - (chipTemp.visible ? chipTemp.width + Theme.s3 : 0))
                                     text: chip.modelData.name; elide: Text.ElideRight; font.pixelSize: Theme.tLabel
-                                    font.weight: chip.sel ? Font.DemiBold : Font.Normal
-                                    color: chip.sel ? Theme.text : Theme.textMuted }
+                                    font.weight: Theme.rose ? Font.Medium : (chip.sel ? Font.DemiBold : Font.Normal)
+                                    color: Theme.rose ? (chip.sel ? Theme.roseWhite : chipArea.containsMouse ? Theme.text : Theme.textMuted)
+                                                      : (chip.sel ? Theme.text : Theme.textMuted)
+                                    style: Theme.rose && chip.sel ? Text.Raised : Text.Normal; styleColor: Theme.roseShadowInk }
                                 T { id: chipTemp; visible: chip.modelData.temp !== ""; text: chip.modelData.temp; mono: true
-                                    font.pixelSize: Theme.tLabel; color: chip.sel ? Theme.textMuted : Theme.textDim }
+                                    font.pixelSize: Theme.tLabel
+                                    color: Theme.rose ? (chip.sel ? Theme.roseWhite : Theme.textDim) : (chip.sel ? Theme.textMuted : Theme.textDim) }
                             }
                             MouseArea { id: chipArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
                                 cursorShape: Qt.PointingHandCursor; onClicked: col.call("wxPick", chip.modelData.key) }
@@ -2043,10 +2450,14 @@ Flickable {
                     }
                     Item {
                         width: 22; height: 22
-                        SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                        RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rIn; small: true
+                            hot: addArea.containsMouse; pressed: addArea.pressed }
+                        transform: Translate { y: Theme.rose && addArea.pressed ? 1 : 0 }
+                        SmoothRect { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; antialiasing: true
                             color: Theme.soften(Theme.text, addArea.pressed ? 0.12 : (addArea.containsMouse ? 0.08 : 0.05))
                             border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
-                        Glyph { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.textMuted }
+                        Glyph { anchors.centerIn: parent; name: "plus"; size: 16
+                            color: Theme.rose && addArea.containsMouse ? Theme.roseWhite : Theme.textMuted }
                         MouseArea { id: addArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
                     }
@@ -2054,15 +2465,44 @@ Flickable {
 
                 T { visible: !wf.rich; anchors.horizontalCenter: parent.horizontalCenter
                     text: col.h("wxPlace", ""); font.pixelSize: Theme.tHead }
-                T { id: wxTempT; x: wf.headX
+                T { id: wxTempT; x: wf.headX; visible: !Theme.rose
                     text: col.h("wxTemp", ""); font.pixelSize: 48; font.weight: Font.Light; mono: true; lineHeight: 50 }
+                // ROSE (PORT.md 3.4): the same stage as the clock. The glyph on a 40 px flat chip beside the temperature
+                // (44/48 with a 20/28 unit); the floor is today's range, low to high, and the bright point is now.
+                Item {
+                    id: wxHero
+                    visible: Theme.rose
+                    width: parent.width; height: 88
+                    readonly property string tAll: col.h("wxTemp", "")
+                    readonly property int degAt: wxHero.tAll.indexOf("°")
+                    readonly property string tNum: wxHero.degAt >= 0 ? wxHero.tAll.slice(0, wxHero.degAt) : wxHero.tAll
+                    readonly property string tUnit: wxHero.degAt >= 0 ? wxHero.tAll.slice(wxHero.degAt) : ""
+                    readonly property var rg: wf.rich ? wf.v.range : null
+                    readonly property int nowX: wxHero.rg ? Math.max(6, Math.min(wxHero.width - 6, Math.round(wxHero.rg.frac * wxHero.width))) : -1
+                    RoseWell { anchors.fill: parent; floorLine: false; poolA: 0.54; nowX: wxHero.nowX }
+                    Rectangle { x: 0; y: parent.height - 1; width: parent.width; height: 1; color: Theme.soften(Theme.roseLavender, 0.20) }
+                    readonly property int grpW: 40 + Theme.s5 + Math.ceil(wxNum.implicitWidth) + 2 + Math.ceil(wxUnit.implicitWidth)
+                    readonly property int gx: col.mid(wxHero.width, wxHero.grpW)
+                    IconChip { x: wxHero.gx; y: col.mid(64, 40); size: 40; inset: 0; name: " "; tone: Theme.chipArcA }
+                    Glyph { x: wxHero.gx + 8; y: col.mid(64, 24); name: col.h("wxIcon", "weather-overcast-symbolic"); size: 24; color: Theme.chipInk }
+                    T { id: wxNum; x: wxHero.gx + 40 + Theme.s5; y: col.mid(64, 48); text: wxHero.tNum
+                        font.family: Theme.fUiTitle; font.pixelSize: 44; font.weight: Font.Light; font.letterSpacing: -0.5; lineHeight: 48 }
+                    T { id: wxUnit; x: wxNum.x + wxNum.width + 2; y: wxNum.y + 2; text: wxHero.tUnit
+                        font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.Light; lineHeight: 28 }
+                    T { visible: !!wxHero.rg; x: 8; y: parent.height - 6 - 12; text: wxHero.rg ? wxHero.rg.lo : ""; mono: true
+                        font.pixelSize: Theme.tMicro; lineHeight: 12; color: Theme.roseScale }
+                    T { visible: !!wxHero.rg; x: parent.width - 8 - width; y: parent.height - 6 - 12; text: wxHero.rg ? wxHero.rg.hi : ""; mono: true
+                        font.pixelSize: Theme.tMicro; lineHeight: 12; color: Theme.roseScale }
+                    RoseNow { visible: !!wxHero.rg; anchors.fill: parent; nowX: wxHero.nowX }
+                }
                 // D7: the condition and the feels/hi-lo were two centred lines under the numeral; they are
                 // ONE centred line now. Still centred, still both readings - one line box instead of two.
                 T { anchors.horizontalCenter: parent.horizontalCenter; lineHeight: Theme.lhLabel
                     width: Math.min(Math.ceil(implicitWidth), wf.cw); elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.tLabel; color: Theme.textMuted
                     text: col.h("wxCond", "") + (col.h("wxFeels", "") !== "" ? "  ·  " + col.h("wxFeels", "") : "")
-                          + (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : "") }
+                          + (Theme.rose ? (wf.rich && wf.v.windNow ? "  ·  " + wf.v.windNow : "")      // ROSE: the floor says the high and low
+                                        : (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : "")) }
 
                 // an official alert, only while one is in force; a tap opens Weather for the whole text
                 Item {
@@ -2089,24 +2529,26 @@ Flickable {
                 // rain or snow, only while it is falling or about to: when, how much, how likely
                 Item {
                     visible: wf.rain !== null && wf.rain !== undefined
-                    width: parent.width; height: rainSub.visible ? 34 : 26
-                    SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                    width: parent.width; height: Theme.rose ? 36 : (rainSub.visible ? 34 : 26)
+                    // ROSE: the banner is a water well (azure floor and pool), 36 high
+                    RoseWell { visible: Theme.rose; anchors.fill: parent; water: true }
+                    SmoothRect { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; antialiasing: true
                         color: Theme.soften(Theme.tealGlow, 0.10)
                         border.width: Theme.hair; border.color: Theme.soften(Theme.tealGlow, 0.32) }
-                    Glyph { x: Theme.s3; y: col.mid(parent.height, 18); size: 18; color: Theme.tealGlow
+                    Glyph { x: Theme.rose ? Theme.s4 : Theme.s3; y: col.mid(parent.height, 18); size: 18; color: Theme.rose ? Theme.roseAzureText : Theme.tealGlow
                         name: wf.rain ? wf.rain.icon : "weather-showers-symbolic" }
                     Column {
-                        x: Theme.s3 + 18 + Theme.s3; y: col.mid(parent.height, height)
+                        x: Theme.rose ? Theme.s4 + 18 + Theme.s4 : Theme.s3 + 18 + Theme.s3; y: col.mid(parent.height, height)
                         width: parent.width - x - rainPop.width - 2 * Theme.s3
                         T { width: parent.width; text: wf.rain ? wf.rain.title : ""; font.pixelSize: Theme.tLabel
-                            font.weight: Font.DemiBold; elide: Text.ElideRight; lineHeight: col.lhRow }
+                            font.weight: Font.DemiBold; elide: Text.ElideRight; lineHeight: Theme.rose ? 16 : col.lhRow }
                         T { id: rainSub; visible: text !== ""; width: parent.width; text: wf.rain ? wf.rain.sub : ""
-                            font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight; lineHeight: col.lhSub }
+                            font.pixelSize: Theme.tCaption; color: Theme.textMuted; elide: Text.ElideRight; lineHeight: Theme.rose ? 14 : col.lhSub }
                     }
                     T { id: rainPop; visible: wf.rain !== null && wf.rain !== undefined && wf.rain.pop !== null
-                        anchors { right: parent.right; rightMargin: Theme.s3 } y: col.mid(parent.height, height)
+                        anchors { right: parent.right; rightMargin: Theme.rose ? Theme.s4 : Theme.s3 } y: col.mid(parent.height, height)
                         text: wf.rain && wf.rain.pop !== null ? wf.rain.pop + "%" : ""; mono: true
-                        font.pixelSize: Theme.tHead; color: Theme.tealGlow }
+                        font.pixelSize: Theme.tHead; color: Theme.rose ? Theme.roseAzureText : Theme.tealGlow; lineHeight: Theme.rose ? 20 : Math.round(font.pixelSize * 1.4) }
                 }
 
                 // the two faces of the forecast area, as on the approved card: Today (the next 24 hours and
@@ -2144,7 +2586,7 @@ Flickable {
                                 T { x: col.mid(parent.width, width); text: hr.modelData.temp; mono: true; lineHeight: 16 }
                                 T { x: col.mid(parent.width, width); mono: true
                                     font.pixelSize: Theme.tCaption; lineHeight: 13
-                                    text: hr.modelData.wet ? hr.modelData.pop + "%" : " "; color: Theme.tealGlow }
+                                    text: hr.modelData.wet ? hr.modelData.pop + "%" : " "; color: Theme.rose ? Theme.roseAzureText : Theme.tealGlow }
                             }
                         }
                     }
@@ -2152,10 +2594,15 @@ Flickable {
                     // the rest of the day: temperature as a line, chance of rain as bars under it
                     Item {
                         visible: wf.rich && wf.v.trend.temps.length > 2
-                        width: parent.width; height: 28 + 13
+                        width: parent.width; height: Theme.rose ? 66 : 28 + 13
+                        // ROSE: the trend lies in a well; rain is 5 px bars, cobalt at the foot to azure at a lit cap, under the
+                        // temperature drawn in the ramp with a white point at now
+                        RoseWell { visible: Theme.rose; width: parent.width; height: 48 }
                         Canvas {
                             id: spark
-                            width: parent.width; height: 28
+                            width: parent.width; height: Theme.rose ? 48 : 28
+                            readonly property bool rose: Theme.rose
+                            onRoseChanged: requestPaint()
                             property var tr: wf.rich ? wf.v.trend : null
                             property color lineA: Theme.lookLayer[3]
                             property color lineB: Theme.lookLayer[5]
@@ -2174,6 +2621,7 @@ Flickable {
                                 var g = getContext("2d"); g.reset();
                                 var t = spark.tr;
                                 if (!t || !t.temps || t.temps.length < 3 || t.lo === null) return;
+                                if (spark.rose) { col.paintTrendRose(g, width, height, t); return; }
                                 var n = t.temps.length, W = width, H = height, pad = 3, bars = 10;
                                 var span = Math.max(1, t.hi - t.lo);
                                 function X(i) { return pad + i * (W - 2 * pad) / (n - 1); }
@@ -2204,11 +2652,12 @@ Flickable {
                             }
                             Component.onCompleted: requestPaint()
                         }
-                        T { y: 28; text: wf.rich ? wf.v.trend.first : ""; font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
-                        T { y: 28; anchors.horizontalCenter: parent.horizontalCenter; text: wf.rich ? wf.v.trend.mid : ""
-                            font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
-                        T { y: 28; anchors.right: parent.right; text: wf.rich ? wf.v.trend.last : ""
-                            font.pixelSize: Theme.tCaption; lineHeight: 13; color: Theme.textDim }
+                        T { y: Theme.rose ? 52 : 28; x: Theme.rose ? 6 : 0; text: wf.rich ? wf.v.trend.first : ""; font.pixelSize: Theme.tCaption
+                            lineHeight: Theme.rose ? 14 : 13; color: Theme.textDim }
+                        T { y: Theme.rose ? 52 : 28; anchors.horizontalCenter: parent.horizontalCenter; text: wf.rich ? wf.v.trend.mid : ""
+                            font.pixelSize: Theme.tCaption; lineHeight: Theme.rose ? 14 : 13; color: Theme.textDim }
+                        T { y: Theme.rose ? 52 : 28; anchors.right: parent.right; anchors.rightMargin: Theme.rose ? 6 : 0; text: wf.rich ? wf.v.trend.last : ""
+                            font.pixelSize: Theme.tCaption; lineHeight: Theme.rose ? 14 : 13; color: Theme.textDim }
                     }
 
                     // daylight: sunrise, the groove, sunset. D7 - it was the shared stacked Meter (a label row
@@ -2254,7 +2703,7 @@ Flickable {
                                 font.weight: dr.index === 0 ? Font.DemiBold : Font.Normal }
                             Glyph { x: 58; anchors.verticalCenter: parent.verticalCenter; name: dr.modelData.icon; size: 18 }
                             T { x: 84; width: 44; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: Theme.tCaption
-                                text: dr.modelData.popText; color: dr.modelData.wet ? Theme.tealGlow : Theme.textDim }
+                                text: dr.modelData.popText; color: dr.modelData.wet ? (Theme.rose ? Theme.roseAzureText : Theme.tealGlow) : Theme.textDim }
                             T { x: 128; width: 34; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; mono: true
                                 text: dr.modelData.lo; color: Theme.textMuted }
                             Item {
@@ -2306,10 +2755,13 @@ Flickable {
                             delegate: Item {
                                 id: tl
                                 required property var modelData
-                                width: Math.floor((wf.cw - 2 * Theme.s3) / 3); height: 40
-                                SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
+                                width: Math.floor((wf.cw - 2 * Theme.s3) / 3); height: Theme.rose ? 52 : 40
+                                // ROSE (PORT.md 3.1): a still plate, r 6
+                                RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rIn; small: true; still: true; spill: 0 }
+                                SmoothRect { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                     color: Theme.soften(Theme.text, 0.045); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
                                 Column {
+                                    visible: !Theme.rose
                                     x: Theme.s3; y: Theme.s2; width: parent.width - 2 * Theme.s3
                                     spacing: 0
                                     T { width: parent.width; text: tl.modelData.label; elide: Text.ElideRight; color: Theme.textDim
@@ -2319,6 +2771,18 @@ Flickable {
                                         font.weight: Font.DemiBold; lineHeight: col.lhRow }
                                     T { width: parent.width; text: tl.modelData.sub; elide: Text.ElideRight; color: Theme.textMuted
                                         font.pixelSize: Theme.tCaption; lineHeight: 13 }
+                                }
+                                // ROSE: the name 14 high (tracked), then the reading 18 high with its note beside it
+                                Item {
+                                    visible: Theme.rose
+                                    x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4; height: parent.height - Theme.s4
+                                    T { width: parent.width; text: tl.modelData.label; elide: Text.ElideRight; color: Theme.textDim
+                                        font.pixelSize: Theme.tCaption; lineHeight: 14; font.capitalization: Font.AllUppercase; font.letterSpacing: 1.2 }
+                                    T { id: tlV; y: 18; width: Math.min(Math.ceil(implicitWidth), parent.width); text: tl.modelData.value; elide: Text.ElideRight; mono: true
+                                        font.weight: Font.DemiBold; lineHeight: 18 }
+                                    T { id: tlS; visible: tl.modelData.sub !== "" && tlV.width + Theme.s2 < parent.width; x: tlV.width + Theme.s2; y: col.onBase(tlV, tlS)
+                                        width: Math.max(0, Math.min(Math.ceil(implicitWidth), parent.width - x)); text: tl.modelData.sub; elide: Text.ElideRight
+                                        color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 14 }
                                 }
                             }
                         }
@@ -2337,9 +2801,10 @@ Flickable {
 
                 // no details to show (a host with no forecast detail): the old sun line
                 Rectangle { visible: !wf.rich; width: parent.width; height: Theme.hair
-                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper
-                        GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.42) } } }
+                    gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → rose)
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.copper, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.rosePink, 0.60) : Theme.soften(Theme.copper, 0.42) } } }
                 T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textMuted; font.pixelSize: Theme.tLabel }
                 T { visible: wf.sz > 0 && wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
                     lineHeight: 14; color: Theme.textDim }
@@ -2398,8 +2863,8 @@ Flickable {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         spacing: Theme.s3
                         Rectangle { width: Theme.s3; height: Theme.s3; radius: width / 2; anchors.verticalCenter: parent.verticalCenter
-                            color: np.playing ? Theme.lookHot : Theme.textDim }
-                        Label { text: np.playing ? qsTr("Playing") : qsTr("Paused"); color: np.playing ? Theme.lookHot : Theme.textDim }
+                            color: np.playing ? col.hot : Theme.textDim }
+                        Label { text: np.playing ? qsTr("Playing") : qsTr("Paused"); color: np.playing ? col.hot : Theme.textDim }
                     }
                 }
 
@@ -2429,7 +2894,7 @@ Flickable {
                 Item {
                     visible: np.sz > 0 && np.has && col.h("mpLyric", "") !== ""
                     width: parent.width; height: Theme.lhLabel
-                    NyxIcon { id: lyIcon; name: "music"; size: 12; color: Theme.lookHot; anchors.verticalCenter: parent.verticalCenter }
+                    NyxIcon { id: lyIcon; name: "music"; size: 12; color: col.hot; anchors.verticalCenter: parent.verticalCenter }
                     T { anchors { left: lyIcon.right; leftMargin: Theme.s4; right: parent.right; verticalCenter: parent.verticalCenter }
                         text: col.h("mpLyric", ""); font.italic: true; color: Theme.textMuted; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
                 }
@@ -2445,8 +2910,12 @@ Flickable {
                         width: parent.width; height: Theme.s6
                         Groove { id: mpBar; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6; value: np.shownFrac }
                         // the knob: only while the bar answers the pointer
+                        // ROSE: the pearl thumb, lit from below
+                        RosePearl { visible: Theme.rose && np.canSeek && (np.scrubbing || np.hoverFrac >= 0)
+                            hot: np.hoverFrac >= 0; held: np.scrubbing
+                            x: Math.round(Math.max(0, Math.min(1, np.shownFrac)) * (parent.width - 16)); anchors.verticalCenter: parent.verticalCenter }
                         Rectangle {
-                            visible: np.canSeek && (np.scrubbing || np.hoverFrac >= 0)
+                            visible: !Theme.rose && np.canSeek && (np.scrubbing || np.hoverFrac >= 0)
                             width: Theme.s5; height: Theme.s5; radius: width / 2
                             x: Math.round(Math.max(0, Math.min(1, np.shownFrac)) * (parent.width - width))
                             anchors.verticalCenter: parent.verticalCenter
@@ -2476,7 +2945,7 @@ Flickable {
                         width: parent.width; height: Theme.lhLabel
                         // while the pointer is on the bar, the left reads the time it would seek to
                         T { anchors { left: parent.left; verticalCenter: parent.verticalCenter } mono: true; font.pixelSize: Theme.tLabel
-                            color: np.probeFrac >= 0 ? Theme.lookHot : Theme.textMuted
+                            color: np.probeFrac >= 0 ? col.hot : Theme.textMuted
                             text: np.timeline ? np.clock(np.probeFrac >= 0 ? np.probeFrac * np.lenSec : np.posSec) : (np.posSec > 0 ? np.clock(np.posSec) : "") }
                         T { visible: np.timeline; anchors.centerIn: parent; mono: true; font.pixelSize: Theme.tCaption; color: Theme.textDim
                             text: "\u2212" + np.clock(Math.max(0, np.lenSec - (np.probeFrac >= 0 ? np.probeFrac * np.lenSec : np.posSec))) }
@@ -2498,7 +2967,7 @@ Flickable {
                         anchors { left: parent.left; leftMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
                         width: Theme.s9; height: Theme.s9
                         IconKey { anchors.fill: parent; name: "refresh"; on: np.repeatMode !== "Off"; onTapped: col.call("mpCycleRepeat") }
-                        T { visible: np.repeatMode === "One"; text: "1"; mono: true; font.pixelSize: Theme.tMicro; font.weight: Font.DemiBold; color: Theme.lookHot
+                        T { visible: np.repeatMode === "One"; text: "1"; mono: true; font.pixelSize: Theme.tMicro; font.weight: Font.DemiBold; color: col.hot
                             anchors { right: parent.right; rightMargin: Theme.s2; top: parent.top; topMargin: Theme.s2 } }
                     }
                     Row {
@@ -2506,6 +2975,7 @@ Flickable {
                         spacing: Theme.s2
                         IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpPrev") }
                         IconKey { visible: col.h("mpCanToggle", false); theme: true; name: np.playing ? "pause" : "play"; glyph: 20
+                            round: true; lit: np.playing
                             width: Theme.s9; height: Theme.s9; onTapped: col.call("mpToggle") }
                         IconKey { visible: col.h("mpCanNext", false); theme: true; name: "next"; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpNext") }
                     }
@@ -2519,7 +2989,7 @@ Flickable {
                     visible: np.sz > 0 && np.has
                     width: parent.width
                     spacing: Theme.s2
-                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.07); RoseRule {} }
                     Item {
                         width: parent.width; height: Theme.lhLabel
                         Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Up next") }
@@ -2550,7 +3020,7 @@ Flickable {
                     visible: np.sz > 0 && np.others.length > 0
                     width: parent.width
                     spacing: Theme.s2
-                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.soften(Theme.text, 0.07) }
+                    Rectangle { width: parent.width; height: Theme.hair; color: Theme.rose ? "transparent" : Theme.soften(Theme.text, 0.07); RoseRule {} }
                     Item { width: parent.width; height: Theme.lhLabel; Label { anchors.verticalCenter: parent.verticalCenter; text: qsTr("Also open") } }
                     Repeater {
                         model: np.others
@@ -2559,7 +3029,7 @@ Flickable {
                             required property var modelData
                             required property int index
                             width: mpCol.width; height: col.rowTight
-                            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: oArea.containsMouse; pressed: oArea.pressed }
+                            HoverWash { anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r1; rose: Theme.rose; hovered: oArea.containsMouse; pressed: oArea.pressed }
                             Glyph { id: oGl; name: orow.modelData.playing ? "pause" : "play"; size: 16; anchors { left: parent.left; leftMargin: Theme.s3; verticalCenter: parent.verticalCenter }
                                 opacity: oArea.containsMouse ? 1 : Theme.aFocus }
                             T { anchors { left: oGl.right; leftMargin: Theme.s4; right: parent.right; rightMargin: Theme.s3; verticalCenter: parent.verticalCenter }

@@ -2882,6 +2882,8 @@ Singleton {
     readonly property color roseWaterPool: Qt.rgba(44/255, 177/255, 255/255, 0.22)     // the pool on a water well
     readonly property color roseWhite:    "#ffffff"   // lit text, ticks, the "now" point
     readonly property color roseNowGlow:  Qt.rgba(150/255, 90/255, 255/255, 0.44)      // a hero floor's glow under "now"
+    readonly property color roseTipGlow:  Qt.rgba(255/255, 110/255, 180/255, 0.75)     // the glow round a graph line's tip
+    readonly property color roseDimLine:  Qt.rgba(168/255, 174/255, 204/255, 0.75)     // a graph's quiet third line
     // ONE ramp (stops 0, .24, .50, .76, 1) for rim, sheet, lip and meters
     readonly property var   roseRamp:     [roseCobalt, roseIndigo, roseViolet, roseMagenta, rosePink]
     readonly property var   roseRampAt:   [0, 0.24, 0.50, 0.76, 1]
