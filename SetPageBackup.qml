@@ -1063,8 +1063,6 @@ SetPage {
         }
     }
 
-    // ══ TRK-1353 / the OFF-DISK half ═══════════════════════════
-
     // ══ TRK-1353 / TRK-1601 · the OFF-DISK half ═══════════════════════════
     //
     // Snapper (above) keeps snapshots ON this disk; they die with the drive.
