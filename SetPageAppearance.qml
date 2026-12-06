@@ -74,6 +74,8 @@ SetPage {
     // paints — the page and the shell are two readers of one file.
     readonly property bool controlPaint: SettingsStore.boolValue("swirl_controls", false)
     readonly property real controlSpeed: SettingsStore.numberValue("swirl_control_speed", 0.55)
+    // ROSE (decision #97). Default MUST match Prefs.qml's adapter (true).
+    readonly property bool roseOn: SettingsStore.boolValue("material_rose", true)
     readonly property string sky: SettingsStore.stringValue("sky_mode", "headliner")
     readonly property string startStyle: SettingsStore.stringValue("launcher_style", "daily")
 
@@ -225,6 +227,18 @@ SetPage {
                 font.pixelSize: Theme.instTCap
                 font.weight: Font.DemiBold
                 font.letterSpacing: 1.4
+            }
+        }
+
+        SetRow {
+            icon: "drop"
+            title: qsTr("Rose material")
+            sub: page.roseOn ? qsTr("Controls are lit from below, in the colours of the rose")
+                             : qsTr("Off \u00b7 the earlier glass look")
+            SetSwitch {
+                tone: page.tone
+                checked: page.roseOn
+                onToggled: function (v) { SettingsStore.setValue("material_rose", !page.roseOn); }
             }
         }
 
@@ -829,7 +843,7 @@ SetPage {
     // belong to their pickers (TRK-3424/25), not to this page.
     SetResetRow {
         what: qsTr("Appearance")
-        keys: ["panel_chamfer", "mark_theme", "look_set",
+        keys: ["material_rose", "panel_chamfer", "mark_theme", "look_set",
                "swirl_enabled", "swirl_motion", "swirl_music", "swirl_mode",
                "swirl_intensity", "bar_spectrum", "bar_viz_strength", "bar_viz_size", "lyrics_online",
                "swirl_controls", "swirl_control_speed",

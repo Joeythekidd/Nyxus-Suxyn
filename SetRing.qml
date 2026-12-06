@@ -64,6 +64,7 @@ Item {
         renderTarget: Canvas.Image
         antialiasing: Theme.rose
         transform: Translate { x: snp.dx; y: snp.dy }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d"); ctx.reset();
             var d = Theme.dpr, S = Math.round(rg.size * d), cxy = S / 2;

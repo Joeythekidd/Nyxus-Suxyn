@@ -11,7 +11,10 @@ Item {
     property real fillW: 0                  // px, whole
     property bool warm: false
     property bool slider: false             // a slider's groove: no bloom (the thumb is the light), fill radius 4
-    readonly property var stops: g.warm ? [Theme.copperDeep, Theme.copper, Theme.copperGlow, Theme.copperGlow, Theme.copperGlow]
+    property color tint: "transparent"      // a reading near or at its limit: the band's own colour (the meter's warning)
+    readonly property bool tinted: g.tint.a > 0
+    readonly property var stops: g.tinted ? [Theme.soften(g.tint, 0.55), Theme.soften(g.tint, 0.70), Theme.soften(g.tint, 0.85), g.tint, g.tint]
+                               : g.warm ? [Theme.copperDeep, Theme.copper, Theme.copperGlow, Theme.copperGlow, Theme.copperGlow]
                                         : Theme.roseRamp
     // the groove
     SmoothRect { anchors.fill: parent; radius: height / 2; color: Theme.roseGroove }

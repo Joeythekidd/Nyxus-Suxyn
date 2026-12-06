@@ -350,6 +350,7 @@ Item {
                 function onKindChanged() { wmCanvas.requestPaint(); }
                 function onDayChanged() { wmCanvas.requestPaint(); }
             }
+            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();

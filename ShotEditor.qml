@@ -1108,6 +1108,7 @@ AppWindow {
                                             anchors.fill: parent
                                             canvasSize: Qt.size(Math.max(1, ed.iw), Math.max(1, ed.ih))
                                             renderTarget: Canvas.Image
+                                            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
                                             onPaint: {
                                                 var ctx = getContext("2d");
                                                 var list = [];

@@ -107,6 +107,7 @@ Item {
                     onBassChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onHeightChanged: requestPaint()
+                    property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
                     onPaint: {
                         var c = getContext("2d");
                         c.reset();

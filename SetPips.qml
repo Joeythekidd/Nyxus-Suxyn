@@ -55,6 +55,7 @@ Item {
         antialiasing: false
         transform: Translate { x: snp.dx; y: snp.dy }
         onSpanChanged: requestPaint()
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d"); ctx.reset();
             ctx.scale(1 / d, 1 / d);

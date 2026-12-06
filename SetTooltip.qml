@@ -28,6 +28,7 @@ Item {
         width: horiz ? 4 : 8; height: horiz ? 8 : 4
         x: horiz ? -4 : 12
         y: horiz ? 10 : tp.side === "below" ? -4 : tp.height
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var c = getContext("2d"); c.reset(); c.fillStyle = Theme.rose ? Theme.soften(Theme.seamInk, 0.85) : FaceKit.instEdgeSide;
             c.beginPath();

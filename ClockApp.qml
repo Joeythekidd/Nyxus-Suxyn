@@ -1502,6 +1502,7 @@ AppWindow {
                             property bool brk: win.focusRun !== null && win.focusRun.phase !== "work"
                             onFracChanged: requestPaint()
                             onBrkChanged: requestPaint()
+                            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
                             onPaint: {
                                 var g = getContext("2d"); g.reset();
                                 var c = width / 2, r = c - 10;

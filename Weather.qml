@@ -1995,6 +1995,7 @@ AppWindow {
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { sa.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
@@ -2102,6 +2103,7 @@ AppWindow {
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { hch.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
@@ -2174,6 +2176,7 @@ AppWindow {
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { rch.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
@@ -2272,6 +2275,7 @@ AppWindow {
         onDegChanged: requestPaint()
         onWidthChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { cp.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
@@ -2332,6 +2336,7 @@ AppWindow {
         id: md
         onWidthChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { md.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();

@@ -66,6 +66,7 @@ Item {
         id: plate
         visible: !Theme.rose
         anchors.fill: parent
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             var w = plate.width, h = plate.height;

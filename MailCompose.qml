@@ -572,6 +572,7 @@ Item {
                                 x: wave.r1.x; y: wave.r1.y + wave.r1.height - 3
                                 width: Math.max(4, wave.r2.x - wave.r1.x); height: 4
                                 onWidthChanged: requestPaint()
+                                property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
                                 onPaint: {
                                     var c = getContext("2d");
                                     c.reset();
