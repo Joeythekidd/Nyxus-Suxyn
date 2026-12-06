@@ -713,16 +713,24 @@ Item {
     // One frame for an unfocused surface, and then nothing. Also repaints when
     // the geometry or the colour moves, because the field is screen-space: a
     // surface that MOVES genuinely changes its patch of it.
+    // perf-diag 12-06: the passive repaints (colour drift, geometry) are skipped while this surface's WINDOW
+    // is collapsed. The Start menu's window is a 1x1 layer surface whenever Start is closed, but its Canvas
+    // stayed `visible`, so the shell-wide colour drift re-ran this ~11 ms JS field about 6x a second (about
+    // 7% of the UI thread) for a rim nobody could see. Opening Start flips `focused`, which still paints at
+    // once, and the window growing from 1x1 is its own trigger below.
+    readonly property bool _onScreen: mat._shown && mat.Window.window.width > 8 && mat.Window.window.height > 8
+    on_OnScreenChanged: if (mat._onScreen) band.requestPaint()
+    function _repaint() { if (mat._onScreen) band.requestPaint(); }
     onFocusedChanged: band.requestPaint()
-    onWidthChanged: band.requestPaint()
-    onHeightChanged: band.requestPaint()
-    onFilamentColorChanged: band.requestPaint()
-    onPaneScreenXChanged: band.requestPaint()
-    onPaneScreenYChanged: band.requestPaint()
-    onRadiusTLChanged: band.requestPaint()
-    onRadiusTRChanged: band.requestPaint()
-    onRadiusBRChanged: band.requestPaint()
-    onRadiusBLChanged: band.requestPaint()
+    onWidthChanged: mat._repaint()
+    onHeightChanged: mat._repaint()
+    onFilamentColorChanged: mat._repaint()
+    onPaneScreenXChanged: mat._repaint()
+    onPaneScreenYChanged: mat._repaint()
+    onRadiusTLChanged: mat._repaint()
+    onRadiusTRChanged: mat._repaint()
+    onRadiusBRChanged: mat._repaint()
+    onRadiusBLChanged: mat._repaint()
     Component.onCompleted: band.requestPaint()
 
     // ══ LAYER 2 · THE FOCUS SWEEP · on the seam, and only the seam ════════
