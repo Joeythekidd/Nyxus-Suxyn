@@ -85,6 +85,9 @@ Singleton {
     signal urgent(string summary, string body, string appName)
     // A shell-made warning that no longer applies (the charger went in): close its card. The record stays in the flyout.
     signal retracted(string summary, string appName)
+    // set-coverage-1205: a notification or alert whose chime would sound reached the screen (DND, quiet hours and
+    // per-app blocks already passed). ScreenFlash pulses the screens when Accessibility ▸ Flash the screen is on.
+    signal visualAlert()
 
     // ── THE BOUND on the tracked list ──────────────────────────
     // Until this existed, nothing in the whole shell ever expired, aged out
@@ -438,8 +441,10 @@ Singleton {
             sys.notified(s, b, a);
             if (crit)
                 sys.urgent(s, b, a);
-            if (crit || sys.appNotifySound(a))
+            if (crit || sys.appNotifySound(a)) {
                 sys.playSound(crit ? "alert" : "notification");
+                sys.visualAlert();
+            }
         }
     }
     function clearNotifications() {
@@ -494,6 +499,7 @@ Singleton {
             return;
         sys.notified(summary || "", body || "", appName || "");
         sys.playSound(soundEv || "notification");
+        sys.visualAlert();
     }
 
     function hydrateDnd() {

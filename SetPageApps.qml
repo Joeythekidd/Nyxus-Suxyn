@@ -302,6 +302,29 @@ SetPage {
         }
     }
 
+    // set-coverage-1205: INSTALLED APPS (Windows: Apps > Installed apps; macOS: Applications). The list itself,
+    // with open / update / remove and each app's size, is the Store's Installed view: this page does not keep a
+    // second, thinner copy of it (header: "not the installed-package dump"), it opens that view by name.
+    SetCard {
+        heading: qsTr("Installed apps")
+        tone: page.tone
+
+        SetRow {
+            icon: "apps"
+            title: qsTr("Installed apps")
+            sub: qsTr("Every app on this computer · open, update or remove one")
+            navigates: true
+            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "installed"])
+        }
+        SetRow {
+            icon: "dl"
+            title: qsTr("App updates")
+            sub: qsTr("Apps with a newer version waiting")
+            navigates: true
+            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "updates"])
+        }
+    }
+
     SetCard {
         heading: qsTr("Starting with the desktop")
         tone: page.tone
