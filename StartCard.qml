@@ -21,14 +21,13 @@
 //
 // ICONS (grammar 9c2): an APP is a squircle plate; a SYSTEM item (a folder, a
 // recent file, lock) is a ring-less glyph in a row that follows the look.
-// [startglass-1206] App icons sit in the bar's own glass tile (InlayTile, see AppIcon).
+// [iconchip-1206] App icons are the flat IconChip (the one icon look, see AppIcon).
 //
 // `launcher` is the Launcher window. It owns the data, search, the keyboard
 // cursor and every action; this file only shows them and calls back.
 // CutRectFine: the approved render's own anti-aliased shape (see CutRectFine.qml). The shared
 // CutRect has hard, stepped edges, which showed as a dotted outline round the app plates.
 import "StartCalc.js" as StartCalc
-import "SetIcons.js" as SetIcons
 import QtQuick
 import QtQuick.Effects
 import Quickshell
@@ -367,48 +366,19 @@ Item {
         property bool dead: false
         onFoundChanged: ai.dead = false
         readonly property string src: ai.dead ? "" : ai.found
-        readonly property string glyph: SetIcons.dockGlyph({ icon: ai.icon, name: ai.name, key: "" })
         readonly property bool plated: ai.src !== "" && start.isPlated(ai.icon, ai.src)
-        // An APP with no icon at all still sits on the standard plate, its initial where the
-        // logo would be (9c2: an app is always on a plate).
-        readonly property bool letterPlate: ai.src === ""
-        readonly property real plateSize: ai.size - Theme.s2
-        // brand logos are filled shapes: one step smaller than the line glyphs, so a row keeps one optical weight
-        readonly property real logo: ai.plated ? (ai.size >= Theme.s10 ? Theme.s7 : Theme.s6) : ai.size
         width: size; height: size
-        // [startglass-1206] THE BAR'S TILE. An app sits in the same glass tile as the bar's launcher tiles
-        // (InlayTile, no paint texture: the paint layer stays off), scaled to the row size. A NYXUS app
-        // draws the bar's own etched glyph (SetIcons.dockGlyph); an outside app keeps its own logo, centred in
-        // the glass at ~62 % of the tile; an app with no icon shows its initial. `still` = the inner glow only on hover.
-        readonly property real tileSize: ai.size - Theme.s2
-        property bool hot: false
-        InlayTile {
-            anchors.centerIn: parent
-            size: ai.tileSize
-            rad: Math.round(ai.tileSize * 0.275)          // the bar's 11 / 40 radius ratio
-            glyphPx: Math.round(ai.tileSize * 0.65)       // the bar's 26 / 40
-            glyphOn: ai.src !== "" && !ai.plated
-            glyphName: ai.glyph
-            hot: ai.hot
-            still: true
-            Image {
-                anchors.centerIn: parent
-                width: Math.round(ai.tileSize * 0.62); height: width
-                visible: ai.src !== "" && ai.plated
-                source: ai.plated ? ai.found : ""
-                sourceSize: Qt.size(Math.round(width * start.dpr), Math.round(width * start.dpr))
-                fillMode: Image.PreserveAspectFit; smooth: true
-                onStatusChanged: if (status === Image.Error) ai.dead = true
-            }
-            Text {
-                visible: ai.letterPlate; anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: ai.name.charAt(0).toUpperCase()
-                color: Theme.text
-                font.family: Theme.fUi; font.weight: Font.DemiBold
-                font.pixelSize: ai.size >= Theme.s10 ? Theme.tHead : Theme.tBody
-                renderType: Theme.textCrisp
-            }
+        // [iconchip-1206] the flat chip is the shared IconChip (the 9303e1f look, unchanged): NYXUS icons carry
+        // their own plate (ownPlate), any other logo gets the plate drawn, no icon = the initial.
+        IconChip {
+            anchors.fill: parent
+            size: ai.size
+            source: ai.src
+            ownPlate: ai.src !== "" && !ai.plated
+            name: ai.name
+            tone: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
+                : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
+            onLoadFailed: ai.dead = true
         }
     }
 
@@ -451,7 +421,7 @@ Item {
         Wash { anchors.fill: parent; lit: tl.hot || tl.dragging }
         HoverWash { anchors.fill: parent; radius: Theme.r2
             hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
-        AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10; hot: tl.hot || tlHov.hovered
+        AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
             x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
         Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
             textFormat: Text.PlainText
@@ -515,7 +485,7 @@ Item {
         AppIcon {
             visible: ar.sysGlyph === "" && !ar.isFile
             icon: ar.app ? String(ar.app.icon || "") : ""; name: ar.app ? String(ar.app.name || "") : ""
-            size: ar.iconSize; hot: ar.hot || arHov.hovered; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
+            size: ar.iconSize; x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
         }
         // GRAMMAR 9c2 (lead ruling S9): a FILE result is a system item - the bare mark Recent
         // shows, in the look's ink, never the violet tile
