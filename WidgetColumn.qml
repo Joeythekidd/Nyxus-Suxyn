@@ -1104,7 +1104,9 @@ Flickable {
                     width: parent.width
                     spacing: Theme.s2
                     Repeater {
-                        model: col.h("vitMeters", [])
+                        // perf2 12-06: the old fallback card is `visible: !vf.hasView`; it was still BUILT (and rebuilt
+                        // on every vitals poll: ~45 Texts + ~22 meters) behind the real card. Empty while the real card shows.
+                        model: vf.hasView ? [] : col.h("vitMeters", [])
                         delegate: Meter {
                             required property var modelData
                             label: modelData.label; val: modelData.val; v: modelData.v; warm: modelData.warm === true
@@ -1116,7 +1118,7 @@ Flickable {
                     id: trace
                     visible: !vf.hasView
                     width: parent.width; height: 90
-                    property var samples: col.h("vitTrace", [])
+                    property var samples: vf.hasView ? [] : col.h("vitTrace", [])
                     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                     canvasSize: Qt.size(width * dpr, height * dpr)
                     renderTarget: Canvas.Image
