@@ -649,7 +649,7 @@ PanelWindow {
     }
     GlassBody {
         id: glassBase
-        visible: seam.ownBody
+        visible: seam.ownBody && !seam.fiveOn
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
     }
@@ -1707,7 +1707,7 @@ PanelWindow {
 
     GlassBody {
         id: glassVeil
-        visible: seam.fluidFog && seam.ownBody && paint.visible && seam.fluidVeil > 0
+        visible: seam.fluidFog && seam.ownBody && !seam.fiveOn && paint.visible && seam.fluidVeil > 0
         opacity: seam.fluidVeil * (fogMusic.busy ? 0.5 : 1.0)   // lyrics live in the fog: ease off while one shows
         Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -1717,7 +1717,7 @@ PanelWindow {
     GlassBody {
         id: glassGloss
         gloss: true
-        visible: seam.ownBody
+        visible: seam.ownBody && !seam.fiveOn
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
     }
