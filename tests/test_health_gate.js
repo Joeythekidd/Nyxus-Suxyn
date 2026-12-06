@@ -59,7 +59,7 @@ console.log("fleet filter: OK");
     if (back.events.length !== 1) throw new Error("HF1: toast suppressed after clock went back");
     var dst = HG.decide({}, { diskPercent: 92 }, 10 * 3600e3).state;
     if (HG.decide(dst, { diskPercent: 92 }, 3600e3).events.length !== 1) throw new Error("HF1 disk");
-    if (HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alienware and gowskinet down", "nyxus-alienware"))
+    if (HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alienware and pi5 down", "nyxus-alienware"))
         throw new Error("HF2: mixed-host toast dropped");
     if (!HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alienware disk 96%", "nyxus-alienware"))
         throw new Error("HF2: own toast not dropped");
