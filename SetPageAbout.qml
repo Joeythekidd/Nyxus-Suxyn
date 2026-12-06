@@ -238,7 +238,7 @@ SetPage {
     }
     property string copyNote: ""
 
-    // ── rename (TRK-4300) ───────────────────────────────────────────────
+    // ── rename ───────────────────────────────────────────────
     // Same rule as the welcome hostname step and Account's rename:
     // letters, digits, hyphens, 1–63, no hyphen at either end. Lower-cased,
     // because hostnames are case-insensitive and hostnamed stores what it
@@ -293,7 +293,7 @@ SetPage {
         }
     }
 
-    // ── export diagnostics (TRK-4300) ───────────────────────────────────
+    // ── export diagnostics ───────────────────────────────────
     // One `sh -c`, read-only on the system, writing ONE file under $HOME.
     // The path is printed on stdout as the last line so the page can show
     // and reveal exactly the file that was written.
@@ -651,7 +651,7 @@ SetPage {
             }
         }
 
-        // TRK-1233: the door to the doctor. About is a report; Health is the
+        // the door to the doctor. About is a report; Health is the
         // check. Same deep-link every other cross-page row uses.
         SetRow {
             icon: "heart"
@@ -678,7 +678,7 @@ SetPage {
         }
     }
 
-    // ══ RENAME (TRK-4300) ══════════════════════════════════════════════
+    // ══ RENAME ══════════════════════════════════════════════
     // The name is typed in its row; the Apply row appears only once there is a valid new name to apply
     // (Apply used to sit greyed beside the field, with no reason).
     SetCard {
@@ -734,7 +734,7 @@ SetPage {
         }
     }
 
-    // ══ DIAGNOSTICS (TRK-4300) ═════════════════════════════════════════
+    // ══ DIAGNOSTICS ═════════════════════════════════════════
     SetCard {
         heading: qsTr("Diagnostics")
         tone: page.tone

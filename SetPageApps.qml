@@ -39,7 +39,7 @@ SetPage {
 
     Component.onCompleted: probe.running = true
 
-    // ── TRK-4300 · a role is a FAMILY of types, not one ─────────────────
+    // ── a role is a FAMILY of types, not one ─────────────────
     // Until 2026-11-20 each role set exactly one MIME type (Photos =
     // image/jpeg), so a PNG still opened in whatever had it before. The
     // probe and the write now live in settings-io.py next to this file:
@@ -299,6 +299,29 @@ SetPage {
             title: page.lastFailed ? qsTr("The change did not fully take") : qsTr("Default changed")
             sub: page.lastNote !== "" ? page.lastNote
                                       : qsTr("The change gave no readable answer · the list above shows what is set now")
+        }
+    }
+
+    // set-coverage-1205: INSTALLED APPS (Windows: Apps > Installed apps; macOS: Applications). The list itself,
+    // with open / update / remove and each app's size, is the Store's Installed view: this page does not keep a
+    // second, thinner copy of it (header: "not the installed-package dump"), it opens that view by name.
+    SetCard {
+        heading: qsTr("Installed apps")
+        tone: page.tone
+
+        SetRow {
+            icon: "apps"
+            title: qsTr("Installed apps")
+            sub: qsTr("Every app on this computer · open, update or remove one")
+            navigates: true
+            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "installed"])
+        }
+        SetRow {
+            icon: "dl"
+            title: qsTr("App updates")
+            sub: qsTr("Apps with a newer version waiting")
+            navigates: true
+            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "updates"])
         }
     }
 

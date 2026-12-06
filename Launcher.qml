@@ -53,6 +53,7 @@ import QtQuick.Effects
 import QtQuick.Shapes
 import "StartCalc.js" as StartCalc
 import "NyxOpen.js" as NyxOpen
+import "LauncherActions.js" as LauncherActions
 import "start"
 
 PanelWindow {
@@ -62,6 +63,11 @@ PanelWindow {
     // flyout (Exclusive) lets go, nothing did, and typing in a freshly opened Start went nowhere.
     // So Start takes an Exclusive claim for the first moments of every open, then settles to OnDemand.
     property bool kbClaim: false
+    // The click-outside grab only arms once the Exclusive claim is over. Hyprland (LayerSurface
+    // onCommit, 0.56) drops EVERY seat grab when a mapped layer turns Exclusive, so a grab that
+    // reached the compositor before the claim's commit was cleared at once and shut Start in ~0.1 s
+    // (12-05 after the 9:16 PM reboot: open, then closed, every time). See grabArmed / kbClaimOff.
+    property bool grabArmed: false
     WlrLayershell.keyboardFocus: root.kbClaim ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     // Held OnDemand once settled. Binding Exclusive to launcherOpen remapped the
     // layer — nested grim of nyxus-launcher was wallpaper only.
@@ -104,12 +110,12 @@ PanelWindow {
     // that must be changed TOGETHER — WIP-459. Gate 13q13 checks this array
     // against the same ROSTER set it checks usr/share/applications against,
     // but only for tiles whose exec begins with "nyxus-". Video is the
-    // packaged-mpv extra (WIP-460 / TRK-3071): exec is `nyxus-video` so the
+    // packaged-mpv extra: exec is `nyxus-video` so the
     // tile opens a window; 13q13 treats that wrapper as mpv, not a roster
     // Nyxus app (no AppSpec, no Settings sub-section). A bare `mpv` tile
     // prints usage and exits 0 — 13q13 now fails that.
     //
-    // 2026-08-12, WIP-490 — THE OWNER APPROVED A ROSTER REDUCTION from 20
+    // 2026-08-12, THE OWNER APPROVED A ROSTER REDUCTION from 20
     // visible entries to roughly 12. Four tiles were FOLDED, meaning the
     // launcher entry is gone and the capability is not: Backup and Updater
     // (Settings' Backup and Updates pages own them, and each page's Tools
@@ -122,7 +128,7 @@ PanelWindow {
     // widgets are read-only views of nyxus-lock-weather's two-string cache
     // and Settings has no weather page, so the app is the only forecast on
     // the build. Reasoning in full in nyxus-weather.desktop's header.
-    // TRK-4143 — the roster literal. Read `allApps` instead; it is this list
+    // the roster literal. Read `allApps` instead; it is this list
     // with unavailable entries removed. Splitting the two gives one place
     // where a tile can be withheld, so pins, search, categories and the
     // Daily/Classic rosters can never disagree about whether an app exists.
@@ -162,7 +168,7 @@ PanelWindow {
         // 127.0.0.1 backend the launcher starts on demand (launch-lib.sh in
         // ~/.local/share/nyxus-apps). Absolute exec paths, like the TV tiles.
 
-        // ONE player: nyxus-media (WIP-306 / TRK-931). Audacious is still
+        // ONE player: nyxus-media. Audacious is still
         // packaged (PKG-5, replaceable) but is not a Start tile — two tiles
         // (Media vs Music) is why the owner thought there was no player.
         // 13q13 pins the visible nyxus name as "Media"; do not rename here
@@ -176,11 +182,14 @@ PanelWindow {
         { name: qsTr("Photos"),         icon: "nyxus-viewer"   ,          exec: "@viewer",                cat: "media"  },
         { name: qsTr("Reader"),         icon: "nyxus-reader"   ,          exec: "@reader",                cat: "media"  },
         { name: qsTr("Screenshot"),     icon: "nyxus-screenshot"     ,    exec: "@screenshot",            cat: "media"  },
-        // Wallpaper Studio folded 2026-08-12 (WIP-490) — Settings' picker
+        // Q-037 (start-apps-complete): the screen recorder was installed (nyxus-record, wf-recorder) and had no tile.
+        // Region pick first, as the Screenshot tool does; `req` hides the tile on a machine without wf-recorder.
+        { name: qsTr("Screen Recorder"), icon: "media-record",             exec: "nyxus-record region", req: "wf-recorder", cat: "media", keys: "record screen capture video screencast wf-recorder" },
+        // Wallpaper Studio folded 2026-08-12 — Settings' picker
         // and the desktop right-click menu both exec the binary.
 
         { name: qsTr("Settings"),       icon: "nyxus-settings"    ,       exec: "@settings",              cat: "system" },
-        // WIP-461/WIP-703 — Help. It shipped 2026-08-15 with 23 topics and a
+        // Help. It shipped 2026-08-15 with 23 topics and a
         // `NoDisplay=false` .desktop, and 13q13's ROSTER already carried it,
         // and it appeared in NONE of this array's tiles — because that gate
         // only checks this list for nyxus apps OUTSIDE the roster and has no
@@ -194,7 +203,7 @@ PanelWindow {
         // way this one did.
         { name: qsTr("Help"),           icon: "nyxus-help",               exec: "@help",                  cat: "system" },
         { name: qsTr("Condition"),      icon: "utilities-system-monitor", exec: "@condition",             cat: "system", keys: "health status problems troubleshoot diagnose what is wrong checks" },
-        // TRK-3752 — Brain, the local assistant, commissioned by the owner
+        // Brain, the local assistant, commissioned by the owner
         // on 2026-09-06: "i was suppose to have an AI that knew my system
         // and i could ask it whatever with a chat box". Every piece of it
         // already existed on his machine (Ollama, three pulled models, and
@@ -210,12 +219,12 @@ PanelWindow {
         // gnome-disk-utility desktop entry stays NoDisplay'd; this tile is
         // the findable path and no longer launches the GNOME tool).
         { name: qsTr("Disks"),          icon: "drive-harddisk",           exec: "@settings:drives",       cat: "system" },
-        // WIP-495: Clock returns to the Start Menu. It is the only alarm,
+        // Clock returns to the Start Menu. It is the only alarm,
         // timer, stopwatch and world clock on the build; the bar clock and
         // the desktop widget only print the time and cannot wake you up.
         { name: qsTr("Clock"),          icon: "nyxus-clock",                    exec: "@clockapp",              cat: "tools"  },
         { name: qsTr("System Monitor"), icon: "nyxus-sysmon-gtk"        , exec: "@sysmon",                cat: "system" },
-        // Updater and Backup folded 2026-08-12 (WIP-490) — Settings ▸
+        // Updater and Backup folded 2026-08-12 — Settings ▸
         // Updates and Settings ▸ Backup own them, and each page's Tools
         // group opens the app by binary.
         // Account was cut 2026-08-10: it is a nyxus-prefixed app outside the
@@ -235,7 +244,7 @@ PanelWindow {
         { name: qsTr("Terminal"),       icon: "nyxus-terminal"    ,       exec: "ghostty",                 cat: "tools", keys: "ghostty tty pty com.mitchellh.ghostty" },
         { name: qsTr("Calculator"),     icon: "nyxus-calculator"      ,   exec: "@calculator",            cat: "tools"  },
         { name: qsTr("Archive"),        icon: "nyxus-archive"    ,        exec: "@archive",               cat: "tools"  }
-        // Clipboard folded 2026-08-12 (WIP-490) — a history you summon.
+        // Clipboard folded 2026-08-12 — a history you summon.
         // SidePanel.qml's CLIPBOARD section is the surface; Settings ▸
         // Clipboard is the configuration and can still open the picker.
 
@@ -292,7 +301,7 @@ PanelWindow {
         return base;
     }
 
-    // TRK-4143 — the roster everything else reads. An entry may declare
+    // the roster everything else reads. An entry may declare
     // `needs: "<capability>"`; if that capability is absent on this machine
     // the tile is not in the list at all, so it cannot be clicked, searched,
     // pinned or counted. Entries with no `needs` are always present, which
@@ -357,9 +366,9 @@ PanelWindow {
             var e = vals[k];
             if (!e || e.noDisplay || !e.name)
                 continue;
-            // an entry whose program is not installed (Exec=steam ... with no steam) is a dead tile
-            var c0 = e.command && e.command.length ? String(e.command[0]) : "";
-            if (c0.length && root.missingExecs[c0] === true)
+            // an entry whose program is not installed (Exec=steam ... with no steam, Exec=env X=1 prog with no
+            // prog, TryExec=gnome-disks with no gnome-disks) is a dead tile: start-allapps
+            if (root.deskDead(e))
                 continue;
             var nm = String(e.name);
             var id = String(e.id || "");
@@ -407,16 +416,24 @@ PanelWindow {
         var e = String(exec || "").trim();
         if (!e.length || e.charAt(0) === "@")
             return "";
-        return e.split(/\s+/)[0];
+        return LauncherActions.realProgram(e.split(/\s+/));
     }
-    // the first word of every installed entry's Exec (checked by the same probe as the roster)
+    // start-allapps: desktop ids whose TryExec= program is missing (startapps.py), and the verdict for one entry
+    property var deadIds: ({})
+    function deskDead(e) {
+        if (!e) return false;
+        if (root.deadIds[String(e.id || "")] === true) return true;
+        var c0 = e.command && e.command.length ? LauncherActions.realProgram(e.command) : "";
+        return c0.length > 0 && root.missingExecs[c0] === true;
+    }
+    // the program of every installed entry's Exec (checked by the same probe as the roster)
     readonly property var deskBins: {
         var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [];
         var m = {}, out = [];
         for (var i = 0; i < vals.length; i++) {
             var e = vals[i];
             if (!e || e.noDisplay || !e.command || !e.command.length) continue;
-            var c = String(e.command[0]);
+            var c = LauncherActions.realProgram(e.command);
             if (c.length && !m[c]) { m[c] = true; out.push(c); }
         }
         return out;
@@ -433,34 +450,46 @@ PanelWindow {
             if (rq.length && bins.indexOf(rq) < 0)
                 bins.push(rq);
         }
-        if (!bins.length)
-            return;
-        execProbe.command = ["sh", "-c",
-            "for e in \"$@\"; do case \"$e\" in "
-            + "/*) [ -x \"$e\" ] || echo \"$e\";; "
-            + "*) command -v \"$e\" >/dev/null 2>&1 || echo \"$e\";; "
-            + "esac; done", "probe"].concat(bins);
+        // start-allapps: one helper run answers both questions (which programs are missing, which entries'
+        // TryExec is missing). It is cached: run at load, when the installed-app list changes, and at most
+        // every ten minutes on open (probeStale), never per keystroke.
+        root.probedAt = Date.now();
+        execProbe.command = ["python3", root.appsPy, "dead"].concat(bins);
         execProbe.running = false;
         execProbe.running = true;
     }
+    readonly property string appsPy: Quickshell.shellPath("startapps.py")
+    property double probedAt: 0
+    readonly property int probeMaxAgeMs: 600000
+    function probeStale() { if (Date.now() - root.probedAt > root.probeMaxAgeMs) root.probeExecs(); }
     Process {
         id: execProbe
         stdout: StdioCollector {
             onStreamFinished: {
-                var m = {};
-                var lines = String(this.text).split("\n");
-                for (var i = 0; i < lines.length; i++)
-                    if (lines[i].length)
-                        m[lines[i]] = true;
+                var r = null;
+                try { r = JSON.parse(String(this.text)); } catch (e) { r = null; }
+                if (!r || !r.missing) { console.warn("[Launcher] startapps.py gave no answer; the app list is left as it was"); return; }
+                var m = {}, d = {}, i;
+                for (i = 0; i < r.missing.length; i++) m[String(r.missing[i])] = true;
+                for (i = 0; i < (r.deadIds || []).length; i++) d[String(r.deadIds[i])] = true;
                 if (JSON.stringify(m) !== JSON.stringify(root.missingExecs))
                     root.missingExecs = m;
+                if (JSON.stringify(d) !== JSON.stringify(root.deadIds))
+                    root.deadIds = d;
             }
         }
     }
     Component.onCompleted: { root.probeExecs(); root.probeDoors(); }
-    // 2026-11-27: and again whenever the installed-app list changes (install / remove)
-    onDeskBinsChanged: root.probeExecs()
-    onExtraRosterChanged: root.probeExecs()
+    // 2026-11-27: and again whenever the installed-app list changes (install / remove); start-allapps: a change
+    // that keeps the same programs (a package swapping its .desktop) counts too, debounced so an install that
+    // writes many files probes once
+    onDeskBinsChanged: probeSoon.restart()
+    onExtraRosterChanged: probeSoon.restart()
+    Connections {
+        target: DesktopEntries
+        function onApplicationsChanged() { probeSoon.restart(); }
+    }
+    Timer { id: probeSoon; interval: 1500; onTriggered: root.probeExecs() }
 
     // The six that get the big tiles. A curated constant, not a ranking:
     // see the header — there is no usage data in this build and inventing an
@@ -468,7 +497,7 @@ PanelWindow {
     // list that P2 removed. Matched against `allApps` so a tile here can
     // never point at something the grid does not also ship.
     //
-    // TRK-1578, 2026-08-22 (I18N): the match is on `exec`, NOT on `name`.
+    // 2026-08-22 (I18N): the match is on `exec`, NOT on `name`.
     // `name` is now a qsTr() string, so under any translation the old
     // name-match found NOTHING — the pin deck would have come up empty and
     // every pinned app would have appeared twice in the roster, in every
@@ -520,17 +549,18 @@ PanelWindow {
         "@files", "chromium", "thunderbird", "@settings", "ghostty", "@store",
         "@notes", "@calendar", "@weather", "nyxus-media", "@calculator", "@clockapp"
     ]
-    readonly property var pinnedExecs: {
-        var v = SettingsStore.doc ? SettingsStore.doc.start_pins : undefined;
-        return (v && v.length !== undefined) ? v : root.pinDefault;
-    }
+    // Q-037 D7: a hand-edited or damaged start_pins (an object, a string, non-string entries, repeats) never
+    // turns into phantom or doubled pins: LauncherActions.sanitizePins keeps a real array's string entries once,
+    // and a bad value means the default pins. Reset Start pins is always reachable (right-click the Pinned
+    // heading or the empty pin area, any app's menu, or `qs ipc call start resetPins`).
+    readonly property var pinnedExecs: LauncherActions.sanitizePins(SettingsStore.doc ? SettingsStore.doc.start_pins : undefined, root.pinDefault)
     function isStartPinned(app) {
         if (!app) return false;
         var p = root.pinnedExecs;
         return p.indexOf(app.exec) >= 0 || (!!app.pinExec && p.indexOf(app.pinExec) >= 0);
     }
     function startPin(app) {
-        if (!app || root.isStartPinned(app) || root.pinnedExecs.length >= root.pinCap) return;
+        if (!app || root.isStartPinned(app) || root.pinnedApps.length >= root.pinCap) return;
         var a = Array.prototype.slice.call(root.pinnedExecs, 0);
         a.push(app.exec);
         SettingsStore.setValue("start_pins", a);
@@ -542,15 +572,23 @@ PanelWindow {
             if (p[i] !== app.exec && p[i] !== app.pinExec) a.push(p[i]);
         SettingsStore.setValue("start_pins", a);
     }
-    function startPinMove(app, d) {
-        var a = Array.prototype.slice.call(root.pinnedExecs, 0);
-        var i = a.indexOf(app.exec);
-        if (i < 0 && app.pinExec) i = a.indexOf(app.pinExec);
-        var j = i + d;
-        if (i < 0 || j < 0 || j >= a.length) return;
-        var t = a[i]; a[i] = a[j]; a[j] = t;
-        SettingsStore.setValue("start_pins", a);
+    // Move by what is ON SCREEN: start_pins can hold a command with no app behind it on this machine, and a swap
+    // with such an entry would change nothing you can see.
+    function pinScreenIndex(app) {
+        for (var k = 0; k < root.pinnedApps.length; k++) {
+            var q = root.pinnedApps[k];
+            if (q.exec === app.exec || (!!app.pinExec && q.exec === app.pinExec) || (!!q.pinExec && q.pinExec === app.exec)
+                    || (!!q.pinExec && q.pinExec === app.pinExec)) return k;
+        }
+        return -1;
     }
+    function startPinMove(app, d) {
+        var k = root.pinScreenIndex(app);
+        if (k < 0) return;
+        root.startPinMoveTo(app, k + d);
+    }
+    readonly property bool pinsAreDefault: JSON.stringify(Array.prototype.slice.call(root.pinnedExecs, 0)) === JSON.stringify(root.pinDefault)
+    function startPinsReset() { SettingsStore.setValue("start_pins", root.pinDefault.slice(0)); }
     // Drag re-order (INTERACTION_GAPS 12): the dragged pin takes the slot it was dropped on.
     // `to` is an index into pinnedApps (what is on screen); start_pins can also hold a
     // command that resolves to nothing on this machine, so the move is done by command.
@@ -626,7 +664,7 @@ PanelWindow {
     ]
     property string activeCat: "all"
 
-    // ── the style switch (WIP-199) ───────────────────────────────────────
+    // ── the style switch ───────────────────────────────────────
     // Settings ▸ Appearance ▸ Start Menu writes `launcher_style`; this is
     // the branch WIP-188's honest toast promised would come. "daily" is the
     // shipped default. "classic" keeps the Atrium below exactly as it was.
@@ -730,15 +768,13 @@ PanelWindow {
             }
         }
     }
+    // Q-037: a typed "> line" goes to the Run dialog's engine (RunDialog.qml): it checks the program exists,
+    // keeps the history and says what went wrong, instead of firing `sh -c` at a name that may not exist.
     function runCommand(cmd) {
         cmd = String(cmd || "").trim();
         if (!cmd.length) return;
         Bus.launcherOpen = false;
-        Quickshell.execDetached(["sh", "-c",
-            "f=\"$2\"; mkdir -p \"$(dirname \"$f\")\"; { printf '%s\\n' \"$1\"; grep -vxF -- \"$1\" \"$f\" 2>/dev/null; } | head -30 > \"$f.new\" && mv \"$f.new\" \"$f\"",
-            "h", cmd, root.runHistFile]);
-        Quickshell.execDetached(["sh", "-c", cmd]);
-        Bus.appLaunched();
+        Bus.openRun(cmd, true);
     }
 
     // ══ r2 2026-11-27 · search answers, ranks and groups ═════════════════════
@@ -779,35 +815,24 @@ PanelWindow {
                  function (why) { root.answerCopied = false; console.warn("[Launcher] copy failed: " + why); });
     }
     // ══ aud-C2 / start-web · Enter on a query with no match is never a dead end ═════════════
-    // When nothing matched (apps, settings, files, no sum), Start offers what can still be done with the
-    // words, best first: run them as a command (only when the first word IS a program on PATH, asked
-    // 200 ms after the typing stops), search all of Files for them, search the web for them (through the
-    // same default-browser hand-off the Web tile uses: nothing leaves the machine until Enter / a click).
-    // Settings is already part of every search, so a no-match means it had nothing either.
-    readonly property string cmdWord: {
-        var w = root.query.trim().split(/\s+/)[0] || "";
-        return /^[A-Za-z0-9_.\/+][A-Za-z0-9_.\/+@-]*$/.test(w) ? w : "";
-    }
-    property string cmdChecked: ""      // the word `cmdProc` last confirmed as a program
-    onCmdWordChanged: { if (root.cmdWord !== "") cmdAsk.restart(); else cmdAsk.stop(); }
-    Timer { id: cmdAsk; interval: 200; onTriggered: { cmdProc.word = root.cmdWord; cmdProc.running = false; if (cmdProc.word !== "") cmdProc.running = true; } }
-    Process {
-        id: cmdProc
-        property string word: ""
-        command: ["sh", "-c", "command -v -- \"$1\" >/dev/null 2>&1 && printf %s \"$1\"", "w", cmdProc.word]
-        stdout: StdioCollector { onStreamFinished: root.cmdChecked = String(this.text).trim() }
-    }
-    function webUrl(q) { return "https://duckduckgo.com/?q=" + encodeURIComponent(String(q)); }
+    // When nothing matched (apps, settings, files, no sum), Start offers what can still be done with the words
+    // (noMatchRows, below: web search · Run · Search in Files). Settings is already part of every search, so a
+    // no-match means it had nothing either. Nothing leaves the machine until a row is chosen.
+    function webUrl(q) { return LauncherActions.webUrl(q); }
+    // one web row for every search (LauncherActions.webRow): the words ride in "@web:", launch() encodes them
+    function webRow(q, minLen) { return LauncherActions.webRow(q, qsTr("Search the web for \u201c%1\u201d"), minLen); }
+    // Head #77 (Windows-style): Enter that finds nothing offers, in this order, the web search (when Settings >
+    // Taskbar > "Show web results" is on), Run (the Run dialog's checked path: it says so when the program is not
+    // there) and Search in Files.
+    readonly property bool webResults: SettingsStore.value("start_web_results", true) !== false
     function noMatchRows() {
         var q = root.query.trim();
-        var run = { name: qsTr("Run \u201c%1\u201d as a command").arg(q), icon: "utilities-terminal", exec: "@run:" + q,
+        var run = { name: qsTr("Run \u201c%1\u201d").arg(q), icon: "utilities-terminal", exec: "@run:" + q,
                     kind: "run", group: "nomatch", head: false, keys: "" };
-        var fil = { name: qsTr("Search all of Files for \u201c%1\u201d").arg(q), icon: "nyxus-files", exec: "@filesearch:" + q,
+        var fil = { name: qsTr("Search in Files for \u201c%1\u201d").arg(q), icon: "nyxus-files", exec: "@filesearch:" + q,
                     kind: "morefiles", group: "nomatch", head: false, keys: "" };
-        var web = { name: qsTr("Search the web for \u201c%1\u201d").arg(q), icon: "web-browser", exec: "@web:" + q,
-                    kind: "web", group: "nomatch", head: false, keys: "" };
-        var isCmd = root.cmdWord !== "" && root.cmdChecked === root.cmdWord;
-        var rows = isCmd ? [run, fil, web] : [fil, web];
+        var w = root.webResults ? root.webRow(q, 1) : null;
+        var rows = w ? [Object.assign(w, { group: "nomatch", head: false }), run, fil] : [run, fil];
         rows[0] = Object.assign({}, rows[0], { head: true });
         return rows;
     }
@@ -816,7 +841,8 @@ PanelWindow {
     // keyword. `head` marks the first row of a group so the list can label it.
     readonly property var resultRows: {
         if (!root.searching) return [];
-        // Run mode (Win+R): a query that starts with ">" is a command line. Row 0 runs
+        if (!root.painted) return [];       // D10: the frame first (see `painted`)
+        // Run mode (type ">"; the Run dialog itself is Super+Shift+D): a query that starts with ">" is a command line. Row 0 runs
         // what was typed; below it the history that starts with it.
         if (root.runMode) {
             var cmdq = root.runText;
@@ -834,7 +860,7 @@ PanelWindow {
         }
         var q = root.query.trim().toLowerCase();
         var src = root.filteredApps;
-        var buckets = { apps: [], settings: [], files: [], folders: [] };
+        var buckets = { apps: [], actions: [], windows: [], settings: [], files: [], folders: [] };
         for (var i = 0; i < src.length; i++) {
             var a = src[i];
             var name = String(a.name || "").toLowerCase();
@@ -849,32 +875,89 @@ PanelWindow {
             var g = a.kind === "settings" ? "settings" : (a.kind === "file" ? (String(a.icon) === "text-x-generic" ? "files" : "folders") : "apps");
             buckets[g].push({ sc: sc, i: i, a: a });
         }
-        var out = [], order = ["apps", "settings", "files", "folders"];
+        // Q-037: system actions and open windows join the list (LauncherActions.js). A power action only
+        // asks for confirmation later (session end), so offering it here never fires it.
+        if (root.daily) {
+            var acts = LauncherActions.matchActions(q, { wifiOn: Sys.wifiOn, dnd: Sys.dnd });
+            for (var ai = 0; ai < acts.length; ai++) buckets.actions.push({ sc: acts[ai].sc, i: ai, a: acts[ai] });
+            var wins = LauncherActions.matchWindows(q, root.windowList(), 4);
+            for (var wi = 0; wi < wins.length; wi++) buckets.windows.push({ sc: wins[wi].sc, i: wi, a: wins[wi] });
+        }
+        var out = [], order = ["apps", "actions", "windows", "settings", "files", "folders"];
+        // an action that starts with what was typed ("lock", "shut") is the best match, ahead of an app
+        // that merely contains it ("Clock")
+        var bestApp = 9, bestAct = 9, bx;
+        for (bx = 0; bx < buckets.apps.length; bx++) bestApp = Math.min(bestApp, buckets.apps[bx].sc);
+        for (bx = 0; bx < buckets.actions.length; bx++) bestAct = Math.min(bestAct, buckets.actions[bx].sc);
+        if (bestAct < bestApp) order = ["actions", "apps", "windows", "settings", "files", "folders"];
         for (var b = 0; b < order.length; b++) {
             var arr = buckets[order[b]];
             arr.sort(function (x, y) { return (x.sc - y.sc) || (x.i - y.i); });
             for (var k = 0; k < arr.length; k++) {
                 var r = arr[k].a;
-                out.push({ name: r.name, icon: r.icon, exec: r.exec, pinExec: r.pinExec, cat: r.cat,
-                           kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0 });
+                out.push({ name: r.name, icon: r.icon, exec: r.exec, pinExec: r.pinExec, cat: r.cat, sub: r.sub,
+                           kind: r.kind, glyph: r.glyph, keys: r.keys, group: order[b], head: k === 0, confirm: r.confirm === true });
             }
         }
         var res = root.withHomeHits(out);
-        if (res.length === 0 && !root.answer) return root.noMatchRows();     // aud-C2: never a dead end
-        return res;
+        if (res.length === 0 && !root.answer) return root.sameRows(root.noMatchRows());     // aud-C2: never a dead end
+        // Q-037: the last row of any other search is the same web row (one row, one handler: launch "@web:")
+        var wr = root.daily && root.webResults && !root.answer ? root.webRow(root.query) : null;
+        if (wr) res.push(Object.assign(wr, { group: "web", head: true }));
+        return root.sameRows(res);
+    }
+    // D10: the result list is rebuilt (every row made again) whenever resultRows is a NEW array. Opening Start
+    // refreshes Places / Recent, which re-ran the search and rebuilt identical rows a second time. sameRows hands
+    // back the previous array when nothing a row shows has changed. (A plain holder object: no notifications.)
+    readonly property var _rowMemo: ({ key: "", rows: [] })
+    function sameRows(rows) {
+        var k = [];
+        for (var i = 0; i < rows.length; i++) {
+            var r = rows[i];
+            k.push([r.exec, r.name, r.icon, r.kind, r.group, r.head, r.sub, r.confirm, r.glyph].join("\u001f"));
+        }
+        var key = k.join("\u001e");
+        if (key === root._rowMemo.key) return root._rowMemo.rows;
+        root._rowMemo.key = key;
+        root._rowMemo.rows = rows;
+        return rows;
+    }
+    // the open windows, for "switch to" results: read only while a search is showing
+    function windowList() {
+        var all = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
+        var out = [];
+        for (var i = 0; i < all.length; i++) {
+            var t = all[i], cls = "";
+            try { cls = String((t.lastIpcObject || {})["class"] || ""); } catch (e) { cls = ""; }
+            var app = cls;
+            if (cls.toLowerCase() === "org.quickshell") {
+                var k = Tasks.qsTitleKey(t.title);
+                app = k.length ? k.charAt(0).toUpperCase() + k.slice(1) : "";
+            } else {
+                var de = DesktopEntries.heuristicLookup(cls);
+                if (de && de.name) app = String(de.name);
+            }
+            out.push({ address: String(t.address || ""), title: String(t.title || ""), app: app });
+        }
+        return out;
     }
     function rowTag(r) {
         if (!r) return "";
         if (r.kind === "run") return qsTr("RUN");
+        if (r.kind === "action") return qsTr("ACTION");
+        if (r.kind === "window") return qsTr("WINDOW");
+        if (r.kind === "web") return qsTr("WEB");
         if (r.kind === "settings") return qsTr("SETTING");
         if (r.kind === "morefiles") return qsTr("FILES");
-        if (r.kind === "web") return qsTr("WEB");
         if (r.kind === "file") return String(r.icon) === "text-x-generic" ? qsTr("FILE") : qsTr("FOLDER");
         return qsTr("APP");
     }
     function groupLabel(g) {
         if (g === "run") return qsTr("RUN A COMMAND");
         if (g === "nomatch") return qsTr("NO MATCH");
+        if (g === "actions") return qsTr("ACTIONS");
+        if (g === "windows") return qsTr("OPEN WINDOWS");
+        if (g === "web") return qsTr("WEB");
         return g === "settings" ? qsTr("SETTINGS") : (g === "files" ? qsTr("FILES") : (g === "folders" ? qsTr("FOLDERS") : (g === "more" ? qsTr("SEARCH") : qsTr("APPS"))));
     }
 
@@ -952,7 +1035,14 @@ PanelWindow {
             }
         }
         // keep each group together: files after the other file rows, folders after the other folder rows
-        var res = [], order = ["apps", "settings", "files", "folders", "more"];
+        // the groups keep the order the caller ranked them in (Q-037: actions and windows can lead or follow apps);
+        // files and folders follow, "more" is last
+        var order = [];
+        for (var og = 0; og < out.length; og++) { var gn = out[og].group || "apps"; if (order.indexOf(gn) < 0) order.push(gn); }
+        if (order.indexOf("files") < 0) order.push("files");
+        if (order.indexOf("folders") < 0) order.push("folders");
+        order.push("more");
+        var res = [];
         var all = out.concat(add);
         for (var o = 0; o < order.length; o++)
             for (var r = 0; r < all.length; r++)
@@ -1304,7 +1394,7 @@ PanelWindow {
         return false;
     }
     // Whatever changes the lists puts the cursor back in the box.
-    onQueryChanged: { root.kbReset(); root.answerCopied = false; root.homeSearchSoon(); }
+    onQueryChanged: { root.kbReset(); root.answerCopied = false; root.armedAct = ""; root.homeSearchSoon(); }
     onActiveCatChanged: root.kbReset()
     function appMatchesQuery(a, q) {
         if (!q)
@@ -1418,11 +1508,40 @@ PanelWindow {
     // `@flyout:` opens a SidePanel section. Everything else is argv through
     // sh -c so a .desktop Exec line still works, with the table's own rows
     // kept too dull to be an injection point.
+    // Q-037: the system actions of LauncherActions.js. Lock and Sleep act at once, as they do in the power menu;
+    // Sign out / Restart / Shut down only REQUEST the session end, which asks (and lists open apps) first.
+    // D9: "@act:sleep?" (Sleep reached by part of a word) arms first; the row then says "Press Enter again to
+    // sleep" and only a second Enter / click within 6 s suspends. Typing anything else disarms it.
+    property string armedAct: ""
+    property real armedAt: 0   // HF2: a held / auto-repeating Enter or a fast double-tap must not suspend
+    Timer { id: disarmT; interval: 6000; onTriggered: root.armedAct = "" }
+    function doAction(id) {
+        if (id === "sleep?") {
+            if (root.armedAct !== "sleep") { root.armedAct = "sleep"; root.armedAt = Date.now(); disarmT.restart(); return; }
+            if (Date.now() - root.armedAt < 700) return;   // too soon after arming: stay armed, do nothing
+            id = "sleep";
+        }
+        root.armedAct = "";
+        disarmT.stop();
+        Bus.launcherOpen = false;
+        if (id === "lock") Quickshell.execDetached(["loginctl", "lock-session"]);
+        else if (id === "sleep") Quickshell.execDetached(["systemctl", "suspend"]);
+        else if (id === "logout" || id === "restart" || id === "shutdown") Bus.requestSessionEnd(id);
+        else if (id === "wifi") Sys.toggleWifi();
+        else if (id === "dnd") Sys.dnd = !Sys.dnd;
+        else if (id === "screenshot") Quickshell.execDetached(["sh", "-c", "sleep 0.5; exec qs ipc call screenshot region"]);
+        else if (id === "clipboard") Bus.openFlyoutAt("clipboard");
+        else if (id === "emoji") Bus.toggleEmoji();
+        else if (id === "taskview") Bus.toggleTaskView();
+        else if (id === "shortcuts") Bus.openHelpAt("@keys");
+        Bus.appLaunched();
+    }
     function launch(cmd) {
         if (cmd && cmd.indexOf("@desk:") === 0) {
             var id = cmd.substring(6);
             var de = DesktopEntries.byId(id) || DesktopEntries.heuristicLookup(id);
             Bus.launcherOpen = false;
+            WinCtl.noteLaunch(id);                          // Q-033: the window it opens is the user's (focus guard)
             if (de)
                 de.execute();
             Bus.appLaunched();
@@ -1430,6 +1549,15 @@ PanelWindow {
         }
         if (cmd && cmd.indexOf("@run:") === 0) {
             root.runCommand(cmd.substring(5));
+            return;
+        }
+        if (cmd && cmd.indexOf("@act:") === 0) {
+            root.doAction(cmd.substring(5));
+            return;
+        }
+        if (cmd && cmd.indexOf("@win:") === 0) {
+            Bus.launcherOpen = false;
+            HyprCompat.dispatch("focuswindow address:0x" + cmd.substring(5).replace(/^0x/, ""));
             return;
         }
         if (cmd && cmd.indexOf("@flyout:") === 0) {
@@ -1442,10 +1570,11 @@ PanelWindow {
             return;
         }
         if (cmd && cmd.indexOf("@web:") === 0) {
-            // aud-C2: the same default-browser hand-off as the Web tile (doorCmd), with a search URL
+            // aud-C2 / Q-037 / head #77: the ONE web handler. An https search address with the words percent-encoded
+            // (LauncherActions.webArgv), opened by the default browser through xdg-open as an argv list: no shell.
             Bus.launcherOpen = false;
-            Quickshell.execDetached(["sh", "-c", "command -v nyxus-default-app >/dev/null && exec nyxus-default-app browser \"$1\"; exec chromium \"$1\"",
-                                     "w", root.webUrl(cmd.substring(5))]);
+            var wa = LauncherActions.webArgv(cmd.substring(5));
+            if (wa.length) Quickshell.execDetached(wa);
             Bus.appLaunched();
             return;
         }
@@ -1588,7 +1717,10 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
-        Quickshell.execDetached(["sh", "-c", root.doorCmd(cmd)]);
+        // Q-033: noted, so the new window keeps focus. A door is noted with the app it resolves to now as well, so the
+        // chosen app, when it is already running and only asks to come forward, is known by name (R2-2)
+        var door = cmd === "ghostty" ? root.doors.terminal : cmd === "chromium" ? root.doors.browser : null;
+        WinCtl.spawn(["sh", "-c", root.doorCmd(cmd)], door ? cmd + " " + String(door.bin || "") + " " + String(door.id || "") : cmd);
         Bus.launcherOpen = false;
         Bus.appLaunched();
     }
@@ -1761,19 +1893,26 @@ PanelWindow {
         if (plain)
             rows.push({ label: qsTr("Open new window"), action: function () {
                 Bus.launcherOpen = false;
-                Quickshell.execDetached(["sh", "-c", app.exec]);
+                WinCtl.spawn(["sh", "-c", app.exec], app.exec);
                 Bus.appLaunched();
             } });
         rows.push({ separator: true });
         // r2: Start's own pins
         var sp = root.isStartPinned(app);
-        if (sp || root.pinnedExecs.length < root.pinCap)
-            rows.push({ label: sp ? qsTr("Unpin from Start") : qsTr("Pin to Start"),
-                        action: function () { if (sp) root.startUnpin(app); else root.startPin(app); } });
-        if (sp && root.pinnedApps.length > 1) {
+        var full = !sp && root.pinnedApps.length >= root.pinCap;
+        rows.push({ label: sp ? qsTr("Unpin from Start") : qsTr("Pin to Start"),
+                    action: function () {
+                        if (sp) root.startUnpin(app);
+                        else if (full) Sys.announce(qsTr("Start is full"), qsTr("Start holds %1 pins. Unpin one first.").arg(root.pinCap), "", "", true);
+                        else root.startPin(app);
+                    } });
+        var pk = sp ? root.pinScreenIndex(app) : -1;
+        if (pk > 0)
             rows.push({ label: qsTr("Move left"), action: function () { root.startPinMove(app, -1); } });
+        if (pk >= 0 && pk < root.pinnedApps.length - 1)
             rows.push({ label: qsTr("Move right"), action: function () { root.startPinMove(app, 1); } });
-        }
+        if (!root.pinsAreDefault)
+            rows.push({ label: qsTr("Reset Start pins"), action: function () { root.startPinsReset(); } });
         rows.push({ label: pinned ? qsTr("Unpin from bar") : qsTr("Pin to bar"),
               action: function () {
                   if (pinned)
@@ -1818,6 +1957,19 @@ PanelWindow {
         if (mp) Menu.openAtPointer(rows, root.screen, title, Math.round(mp.x), Math.round(mp.y), "", true);
         else Menu.openAtPointer(rows, root.screen, title, gp.x, gp.y);
     }
+    // Right-click on the Pinned heading or the pin area (with or without pins): Start's own menu, so the pins can
+    // always be put back, even when none are left to right-click (Q-037 D7).
+    function openPinsContext(item, pos) {
+        if (!item) return;
+        var gp = item.mapToItem(null, pos.x, pos.y);
+        gp = Qt.point(Math.round(gp.x), Math.round(gp.y));
+        root.openMenuAt([
+            { label: qsTr("All apps"), action: function () { root.activeCat = "allapps"; root.kbReset(); } },
+            { separator: true },
+            { label: qsTr("Reset Start pins"), enabled: !root.pinsAreDefault,     // hidden when there is nothing to reset
+              action: function () { root.startPinsReset(); } }
+        ], gp, qsTr("Pinned"));
+    }
     function openContextFor(item, app, pos) {
         // r2: a Settings page is not an app. It used to get Pin to bar / Uninstall.
         if (app && app.kind === "settings") {
@@ -1829,6 +1981,14 @@ PanelWindow {
                 { label: qsTr("Add to desktop"), action: function () {
                       Bus.addToDesktop(app.name, "qs ipc call nyxus settingsAt " + String(app.exec).substring(10), app.icon); } }
             ], gp, app.name || qsTr("Setting"));
+            return;
+        }
+        if (app && (app.kind === "action" || app.kind === "window" || app.kind === "web")) {
+            var gq = item.mapToItem(null, pos.x, pos.y);
+            gq = Qt.point(Math.round(gq.x), Math.round(gq.y));
+            root.openMenuAt([{ label: app.kind === "window" ? qsTr("Switch to this window")
+                                     : app.kind === "web" ? qsTr("Search the web") : qsTr("Do it"),
+                               action: function () { root.launch(app.exec); } }], gq, app.name);
             return;
         }
         if (app && app.kind === "file")
@@ -1852,6 +2012,7 @@ PanelWindow {
         return "'" + String(s).split("'").join("'\\''") + "'";
     }
     function acceptSearch() {
+        if (!root.painted) root.painted = true;     // D10: Enter before the first frame still gets the rows
         // r2: a sum is answered by copying its result; otherwise the best match opens
         if (root.answer) {
             root.copyAnswer();
@@ -2052,11 +2213,59 @@ PanelWindow {
         when: Bus.launcherOpen
     }
 
+    // Q-037 D10: Start opened WITH a query (`qs ipc call start search …`, or typing that was already queued) used to
+    // build every result row, icons and all, before its first frame (300-3500 ms of nothing on screen). Now the
+    // rows wait until the first frame of this open has been presented (frameSwapped; a 200 ms fallback for a
+    // window that does not report it), and the row icons load off the GUI thread (StartCard AppRow: asynchronous).
+    // Enter before that frame builds them at once (acceptSearch), so a fast Enter still opens the best match.
+    property bool painted: false
+    Connections {
+        target: (!root.painted && Bus.launcherOpen) ? card.Window.window : null
+        function onFrameSwapped() { paintedT.restart(); }
+    }
+    Timer { id: paintedT; interval: 0; onTriggered: root.painted = Bus.launcherOpen }
+    Timer { id: paintFallback; interval: 200; onTriggered: root.painted = Bus.launcherOpen }
+
+    // Q-037 (startup-perf): `NYXUS_START_PROBE=1` logs how long Start takes from "open" to the first frame
+    // that carries it ("[START-PROBE] open->first-frame N ms"), cold (the first open) and warm. Off by default.
+    readonly property bool startProbe: Quickshell.env("NYXUS_START_PROBE") === "1"
+    property double probeT0: 0
+    property int probeN: 0
+    Connections {
+        target: root.startProbe ? card.Window.window : null
+        function onFrameSwapped() {
+            if (root.probeT0 > 0) {
+                root.probeN += 1;
+                console.log("[START-PROBE] " + (root.probeN === 1 ? "cold" : "warm") + " open->first-frame "
+                            + (Date.now() - root.probeT0) + " ms (open #" + root.probeN + ")");
+                root.probeT0 = 0;
+            }
+            if (root.probeRowsT > 0) {
+                console.log("[START-PROBE] open->results-on-screen " + (Date.now() - root.probeOpenT) + " ms ("
+                            + root.resultRows.length + " rows)");
+                root.probeRowsT = 0;
+            }
+        }
+    }
+    // D10: when the rows of an open-with-a-query were built, and (next frame above) when they reached the screen
+    property double probeOpenT: 0
+    property double probeRowsT: 0
+    onPaintedChanged: {
+        if (!root.startProbe || !root.painted || root.probeOpenT <= 0 || !root.searching) return;
+        Qt.callLater(function () {          // after the list has made its rows
+            var t = Date.now();
+            console.log("[START-PROBE] open->rows-built " + (t - root.probeOpenT) + " ms (" + root.rosterApps.length + " rows)");
+            root.probeRowsT = t;
+        });
+    }
     Connections {
         target: Bus
         function onLauncherOpenChanged() {
+            root.painted = false;           // D10: rows after this open's first frame
             if (Bus.launcherOpen) {
-                root.probeExecs();
+                paintFallback.restart();
+                if (root.startProbe) { root.probeT0 = Date.now(); root.probeOpenT = root.probeT0; }
+                root.probeStale();          // start-allapps: cached; only an old answer is asked again
                 root.probeDoors();
                 // `card.search.text` as well as `root.query`. Clearing only the
                 // query left the previous search STILL IN THE FIELD while the
@@ -2086,15 +2295,27 @@ PanelWindow {
                 // caret and a 1 px rest ring, i.e. a field that does not
                 // look focused. One tick later, after the grab, put the
                 // caret in the field that is actually showing.
+                root.grabArmed = false;
                 root.kbClaim = true;
                 kbClaimOff.restart();
                 searchFocusSoon.restart();
             } else {
+                kbClaimOff.stop();
                 root.kbClaim = false;
+                root.grabArmed = false;
             }
         }
     }
-    Timer { id: kbClaimOff; interval: 350; onTriggered: root.kbClaim = false }
+    // Claim over (OnDemand from here on, which Hyprland does not answer by dropping grabs) — now
+    // the click-outside grab can take hold and stay.
+    Timer {
+        id: kbClaimOff
+        interval: 350
+        onTriggered: {
+            root.kbClaim = false;
+            root.grabArmed = Bus.launcherOpen;
+        }
+    }
     Timer {
         id: searchFocusSoon
         interval: 80
@@ -2121,7 +2342,8 @@ PanelWindow {
             open: Bus.launcherOpen, style: root.daily ? "daily" : "classic",
             view: root.daily ? dStart.view : "", query: root.query, cat: root.activeCat,
             sec: root.kbSec, idx: root.kbIdx, item: a ? a.name : "",
-            pins: root.pinnedApps.length, recent: root.recentFiles.length,
+            pins: root.pinnedApps.length, pinNames: root.pinnedApps.map(function (a) { return a.name; }),
+            recent: root.recentFiles.length,
             places: root.startPlaces.length, rows: root.rosterApps.length,
             sections: root.kbSections()
         });
@@ -2137,7 +2359,12 @@ PanelWindow {
             root.kbReset();
             return root.startState();
         }
+        // Super+Shift+D: the Run dialog (the old "> " mode of Start is still there by typing ">")
         function run(): string {
+            Bus.openRun("", false);
+            return root.startState();
+        }
+        function runmode(): string {
             Bus.launcherOpen = true;
             if (root.daily) dStart.dSearch.text = "> "; else card.search.text = "> ";
             return root.startState();
@@ -2159,6 +2386,31 @@ PanelWindow {
             else root.kbKey({ key: map[name] });
             return root.startState();
         }
+        // pin / unpin by name (what the right-click menu does), for scripts and the fence
+        function pin(name: string): string {
+            var all = root.everyApp, w = String(name).toLowerCase();
+            for (var i = 0; i < all.length; i++)
+                if (String(all[i].name).toLowerCase() === w) { root.startPin(all[i]); break; }
+            return root.startState();
+        }
+        function unpin(name: string): string {
+            var w = String(name).toLowerCase();
+            for (var i = 0; i < root.pinnedApps.length; i++)
+                if (String(root.pinnedApps[i].name).toLowerCase() === w) { root.startUnpin(root.pinnedApps[i]); break; }
+            return root.startState();
+        }
+        // start-allapps: ask again now (`appsRefresh`), and what is hidden because its program is missing
+        function appsRefresh(): string { root.probeExecs(); return "probing"; }
+        function appsHidden(): string {
+            var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [], hid = [];
+            for (var i = 0; i < vals.length; i++)
+                if (vals[i] && !vals[i].noDisplay && root.deskDead(vals[i])) hid.push(String(vals[i].id));
+            return JSON.stringify({ probedAgoS: Math.round((Date.now() - root.probedAt) / 1000), hidden: hid.sort(),
+                                    missing: Object.keys(root.missingExecs).sort(), tryExecDead: Object.keys(root.deadIds).sort(),
+                                    allApps: root.everyApp.length });
+        }
+        // D7: put the default pins back (what "Reset Start pins" does)
+        function resetPins(): string { root.startPinsReset(); return root.startState(); }
         function movePin(from: int, to: int): string {
             if (from >= 0 && from < root.pinnedApps.length) root.startPinMoveTo(root.pinnedApps[from], to);
             var names = [];
@@ -2188,7 +2440,7 @@ PanelWindow {
     // the glow is not sliced at the edge (Flyout.qml).
     readonly property int barGap: Theme.s5
     anchors { bottom: true; left: true }
-    // TRK-1800: the card's left edge lines up with the Sigil, which Bar.qml
+    // the card's left edge lines up with the Sigil, which Bar.qml
     // puts at `Theme.s7`. It used to sit hard against x=0 while the wordmark
     // it grows out of started 20 px in, so the two never agreed.
     margins {
@@ -2196,7 +2448,7 @@ PanelWindow {
         left: Theme.s7
     }
 
-    // ── the swell may never be taller than the screen it opens on (WIP-325) ──
+    // ── the swell may never be taller than the screen it opens on ──
     // These were flat 760 / 1040. 760 is fine on the owner's 1920×1080 panel
     // and is 44px too tall on a 1280×800 one: the surface is anchored to the
     // bottom above the bar, so the excess comes off the TOP, and `hyprctl
@@ -2218,16 +2470,16 @@ PanelWindow {
     readonly property int screenGap: 16
     readonly property int availH: (screen ? screen.height : 800) - Theme.chromeH - root.barGap - screenGap
     readonly property int availW: (screen ? screen.width  : 1280) - screenGap
-    // TRK-1808: Daily is 560, the mockup's height. It was 600, and when the
+    // Daily is 560, the mockup's height. It was 600, and when the
     // pinned deck went from two rows of 112 to one row of 80 that freed ~150 px
     // which simply became empty card under the last app row -- I closed a gap in
     // the grid and opened a bigger one below it. Classic keeps 760; its Atrium
     // layout fills the height it asks for.
-    // TRK-3364 — Daily grows a right-hand system panel (the owner's 08-28
+    // Daily grows a right-hand system panel (the owner's 08-28
     // mockup: quick-settings tiles + a live machine snapshot beside the
     // deck), so its width takes the panel's 264 + one s6 gutter on top of
     // the old 760. Height is unchanged; the availW/availH clamp still rules.
-    // TRK-4145 — the width test used to read `root.daily && !Theme.lookMagma`,
+    // the width test used to read `root.daily && !Theme.lookMagma`,
     // which quietly made MAGMA a 760 build with no system panel. See the note
     // at the GlassChip. A palette does not get a different Start menu.
     // r2 2026-11-27: 560 -> 664 for the daily layout. Measured at 560: the middle column
@@ -2275,7 +2527,7 @@ PanelWindow {
     mask: Region {
         x: card.x
         y: card.y
-        // WIP-252: the window never unmaps now, so the CLOSED state must be
+        // the window never unmaps now, so the CLOSED state must be
         // expressed here — an empty region makes the mapped window fully
         // click-through, or the invisible surface would eat every click in
         // the card's corner (the 4c3661e lesson).
@@ -2283,7 +2535,7 @@ PanelWindow {
         height: root.contentShown ? card.height : 0
     }
 
-    // THIS WINDOW NEVER UNMAPS (WIP-252). Every crash report in the cache
+    // THIS WINDOW NEVER UNMAPS. Every crash report in the cache
     // — WIP-230's six, the 20:2x pair, the 21:0x pair, tonight's, and the
     // four my own IPC stress rig produced — dies the same way: an update
     // posted by something inside this window is delivered while the
@@ -2312,7 +2564,8 @@ PanelWindow {
     // Windows keeps Start open for those. Launching still closes Start (launch() / openPath() do it).
     HyprlandFocusGrab {
         windows: [root]
-        active: Bus.launcherOpen && !Menu.open
+        // grabArmed: not while the Exclusive keyboard claim is still up (see kbClaim above).
+        active: Bus.launcherOpen && root.grabArmed && !Menu.open
         onCleared: if (!Menu.open) Bus.launcherOpen = false
     }
     Shortcut {
@@ -2388,7 +2641,7 @@ PanelWindow {
             fly.stop();
             opacity = 0;
             lift = 0;
-            // TRK-4210 · SetPageAccess promised the nameplate would hold
+            // SetPageAccess promised the nameplate would hold
             // still under Reduce motion, but this animation used literal
             // durations and never read the setting. Show the label in place;
             // the tactile hover state on the gem remains the state cue.

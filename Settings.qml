@@ -146,7 +146,7 @@ FloatingWindow {
     readonly property bool hasLanding: win.currentCategory !== ""
                                        && SettingsCatalog.inCategory(win.currentCategory).length > 1
 
-    // ══ THE DRAWERS (TRK-3224) ══════════════════════════════════════════
+    // ══ THE DRAWERS ══════════════════════════════════════════
     // "" · "notify". (TRK-4300: the "hub" drawer is retired — the sidebar IS
     // the switcher now; SetHubDock.qml is kept on disk, unused.) ONE string, and that is the whole enforcement of
     // the owner's TRK-1811 ruling — *one section at a time, the rail is the
@@ -166,7 +166,7 @@ FloatingWindow {
     }
 
     readonly property bool searching: win.query.trim().length > 0
-    // TRK-4300: keep the results that are real answers. Cross-link keywords
+    // keep the results that are real answers. Cross-link keywords
     // (Display lists "bluetooth, sound, printers" so those words find it)
     // also make five other pages match "night light" weakly; anything under
     // 40% of the best score is that echo, not an answer.
@@ -248,7 +248,7 @@ FloatingWindow {
               emit model "$(hostnamectl --json=short 2>/dev/null \\
                             | sed -n 's/.*"HardwareModel":"\\([^"]*\\)".*/\\1/p')"
             fi
-            # TRK-4300 · Home's "This device" card. Same one Process.
+            # Home's "This device" card. Same one Process.
             emit cpu "$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
             emit mem "$(awk '/^MemTotal:/ { printf "%.0f GiB", $2 / 1048576 }' /proc/meminfo 2>/dev/null)"
             emit kernel "$(uname -r 2>/dev/null)"
@@ -463,7 +463,7 @@ FloatingWindow {
             win.focusRetry();
         }
     }
-    // ── audit-0908 · TRK-3964 · the dispatch that raced the compositor ──
+    // ── audit-0908 · the dispatch that raced the compositor ──
     //
     // This was a one-shot 80 ms timer that dispatched
     // `focuswindow title:^(Settings)` and hoped. On the FIRST open the
@@ -579,6 +579,76 @@ FloatingWindow {
                         faults.push(A.n + " overlaps " + B.n);
                 }
             return JSON.stringify({ rows: rows.length, width: Math.round(win.width), height: Math.round(win.height), faults: faults });
+        }
+        // set-coverage-1205: EVERY CONTROL of the open page, read-only — its kind, the row it sits in,
+        // its store key, what it holds now, whether it can be used, and where its centre is in window
+        // coordinates (a segmented choice lists each segment). A test drives these with the real
+        // pointer and keyboard and reads the result back; nothing here changes anything.
+        function controls(): string {
+            var out = [], seen = [];
+            var kinds = ["SetSwitch", "SetSlider", "SetChoice", "SetField", "SetButton"];
+            function kindOf(it) {
+                var m = /^([A-Za-z]+?)(?:_QMLTYPE_\d+|_QML_\d+)?\(/.exec(String(it));
+                return m && kinds.indexOf(m[1]) >= 0 ? m[1] : "";
+            }
+            function rowOf(it) {
+                for (var p = it.parent; p; p = p.parent)
+                    if (p.isSetRow === true) return String(p.title || "");
+                return "";
+            }
+            function walk(it, depth) {
+                if (!it || depth > 60 || !it.visible) return;
+                var k = kindOf(it);
+                // a row that goes somewhere (a link): its centre, so a test can follow it by pointer
+                if (k === "" && it.isSetRow === true && it.navigates === true && it.available !== false
+                        && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
+                    seen.push(it);
+                    var rc = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
+                    out.push({ t: "SetNavRow", row: String(it.title || ""), key: "", en: it.enabled === true,
+                               x: Math.round(rc.x), y: Math.round(rc.y), w: Math.round(it.width), h: Math.round(it.height) });
+                }
+                if (k !== "" && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
+                    seen.push(it);
+                    var c = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
+                    var o = { t: k, row: rowOf(it), key: String(it.key || ""), en: it.enabled === true,
+                              x: Math.round(c.x), y: Math.round(c.y), w: Math.round(it.width), h: Math.round(it.height) };
+                    if (it.activeFocus === true) o.f = true;      // keyboard focus is on (or inside) it
+                    if (k === "SetSwitch") o.v = it.checked === true;
+                    else if (k === "SetSlider") { o.v = Number(it.value); o.from = Number(it.from); o.to = Number(it.to); }
+                    else if (k === "SetChoice") {
+                        o.v = it.value === undefined ? "" : String(it.value);
+                        o.seg = it.segmented === true;
+                        o.n = it._opts ? it._opts.length : 0;
+                        o.open = !!(it.menuOpen);
+                        if (o.seg) {
+                            o.segs = [];
+                            (function segs(s, d) {
+                                if (!s || d > 6) return;
+                                if (s.modelData !== undefined && s.on !== undefined && s.visible) {
+                                    var q = s.mapToItem(win.contentItem, s.width / 2, s.height / 2);
+                                    o.segs.push({ l: String(s.modelData.label), v: String(s.modelData.value), on: s.on === true,
+                                                  x: Math.round(q.x), y: Math.round(q.y) });
+                                    return;
+                                }
+                                var ks = s.children || [];
+                                for (var j = 0; j < ks.length; j++) segs(ks[j], d + 1);
+                            })(it, 0);
+                        }
+                    }
+                    else if (k === "SetField") o.v = String(it.text || "");
+                    else if (k === "SetButton") { o.v = String(it.text || ""); o.danger = it.danger === true; }
+                    out.push(o);
+                }
+                var kids = it.children;
+                if (kids) for (var i = 0; i < kids.length; i++) walk(kids[i], depth + 1);
+                if (it.contentItem && it.contentItem !== it) walk(it.contentItem, depth + 1);
+            }
+            walk(win.contentItem, 0);
+            var f = win.pageFlick(), top = 0, bottom = win.height;
+            if (f) { var fp = f.mapToItem(win.contentItem, 0, 0); top = Math.round(fp.y); bottom = Math.round(fp.y + f.height); }
+            return JSON.stringify({ key: win.currentKey, view: [top, bottom], w: Math.round(win.width), h: Math.round(win.height),
+                                    scroll: f ? Math.round(f.contentY) : -1, extent: f ? Math.round(f.contentHeight) : -1,
+                                    controls: out });
         }
         function engage(): string {
             win.goHome();

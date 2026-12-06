@@ -19,6 +19,21 @@ Singleton {
     property bool flyoutOpen: false
     property bool powerOpen: false
     property bool taskViewOpen: false
+    // The Run dialog (Super+Shift+D; RunDialog.qml; Super+R stays the clipboard, decision #43). `runPrefill` is what the box starts with; `runGo` runs it at
+    // once (Start's "> command" line and `qs ipc call nyxus run <command>`), so the one engine that checks a
+    // command exists, remembers it and explains a failure serves every way of running a line.
+    property bool runOpen: false
+    property string runPrefill: ""
+    property bool runGo: false
+    property int runSeq: 0
+    function openRun(text, go) {
+        clockOpen = false; usbDockOpen = false; launcherOpen = false; flyoutOpen = false
+        powerOpen = false; taskViewOpen = false; emojiOpen = false; securityOpen = false
+        runPrefill = String(text || ""); runGo = !!go
+        runOpen = true
+        runSeq = runSeq + 1          // after runOpen: RunDialog starts a fresh line when it sees the new number
+    }
+    function toggleRun() { if (runOpen) runOpen = false; else openRun("", false) }
 
     // HORIZON: the Line is one light source, but it is drawn in two windows —
     // the chrome (top layer) and the Spill that casts it up onto the wallpaper
@@ -48,6 +63,7 @@ Singleton {
 
     // Opening one surface always closes the others, so they never overlap.
     function toggleLauncher() {
+        runOpen = false            // the Run dialog takes the keyboard too (Q-037 D5)
         clockOpen = false
         usbDockOpen = false
         flyoutOpen = false
@@ -59,6 +75,9 @@ Singleton {
 
 
     function toggleCondition() {
+
+
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -69,6 +88,7 @@ Singleton {
         conditionOpen = !conditionOpen
     }
     function toggleFlyout() {
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -79,7 +99,7 @@ Singleton {
         flyoutOpen = !flyoutOpen
     }
 
-    // ── WIP-101 · a glyph opens ITS OWN subject ──────────────────────────
+    // ── a glyph opens ITS OWN subject ──────────────────────────
     // The owner: "when I go to click on the little single WiFi or Bluetooth
     // widget I want it to go to just that ... right now if I click on it it
     // brings up the whole notification flyout."
@@ -112,6 +132,8 @@ Singleton {
     }
 
     function openFlyoutAt(section) {
+
+        runOpen = false
         _sectionTapAt = Date.now()
         clockOpen = false
         usbDockOpen = false
@@ -141,7 +163,7 @@ Singleton {
     // Emitted whenever a section is requested on an ALREADY-open panel.
     signal flyoutRetarget(string section)
 
-    // ── the clock surface (WIP-103) ──────────────────────────────────────
+    // ── the clock surface ──────────────────────────────────────
     // Its own surface rather than a flyout section: the owner asked to click
     // the clock and "go to the clock", and it is the one readout on this
     // desktop that never hides, so it earns a subject of its own.
@@ -172,6 +194,7 @@ Singleton {
         pullDownOpen = true
     }
     function toggleUsbDock() {
+        runOpen = false
         clockOpen = false
         launcherOpen = false
         flyoutOpen = false
@@ -181,6 +204,7 @@ Singleton {
         usbDockOpen = !usbDockOpen
     }
     function toggleClock() {
+        runOpen = false
         launcherOpen = false
         flyoutOpen = false
         powerOpen = false
@@ -193,6 +217,7 @@ Singleton {
     // The power menu closes the other two — it takes exclusive keyboard focus,
     // so leaving the launcher open behind it would trap input.
     function togglePower() {
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -253,6 +278,7 @@ Singleton {
     // keyboard, so it closes every other keyboard-taking surface first (as the power menu does).
     property bool securityOpen: false
     function openSecurity() {
+        runOpen = false;
         clockOpen = false; usbDockOpen = false; launcherOpen = false; flyoutOpen = false;
         taskViewOpen = false; emojiOpen = false; powerOpen = false;
         securityOpen = true;
@@ -279,6 +305,8 @@ Singleton {
     }
 
     function toggleTaskView() {
+
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -288,7 +316,7 @@ Singleton {
         taskViewOpen = !taskViewOpen
     }
 
-    // ── the emoji & symbol picker (WIP-704) ──────────────────────────────
+    // ── the emoji & symbol picker ──────────────────────────────
     // Super+. — the key Windows uses for the same thing, which is the whole
     // point of a build whose bar is "someone who has never used Linux can
     // boot it and use the machine all day".
@@ -310,6 +338,7 @@ Singleton {
     property bool storageAuto: false
     function openCondition(page) { conditionGo = ""; conditionGo = String(page || ""); conditionOpen = true; }
     function toggleEmoji() {
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -320,6 +349,8 @@ Singleton {
     }
 
     function closeAll() {
+
+        runOpen = false
         clockOpen = false
         usbDockOpen = false
         launcherOpen = false
@@ -456,7 +487,7 @@ Singleton {
     // so Brain could never actually be opened through the bus.
     property bool brainOpen: false
 
-    // TRK-4143 — Brain is the one app in the roster whose engine does not
+    // Brain is the one app in the roster whose engine does not
     // ship, and until now the Start menu did not know that.
     //
     // The chain is Launcher tile -> Bus.openBrain() -> Brain.qml -> `python3
@@ -508,7 +539,7 @@ Singleton {
     signal settingsRequested(string key)
 
     // ── OWNER RULING 2026-08-19: the click opens QML Settings.qml ──────────
-    // 08-14 (WIP-599) routed every click through `nyxus-settings`. On tty1
+    // 08-14 routed every click through `nyxus-settings`. On tty1
     // that name resolves to host `~/.local/bin/nyxus-settings` (NYXUS Panel,
     // class `io.nyxus.settings`) because qs PATH starts with
     // `~/.local/bin` — not this window. Measured 17:08: the mapped
@@ -525,6 +556,7 @@ Singleton {
     // click, and the owner saw pages that were there but opened nothing.
     function openSettings(key) {
         var k = (key === undefined || key === null) ? "" : String(key);
+        runOpen = false;   // HF1: Settings must not open underneath the Run card
         settingsRequested(k);
     }
 
@@ -553,6 +585,7 @@ Singleton {
         emojiOpen = false;
         conditionOpen = false;
         securityOpen = false;
+        runOpen = false;
         // a region selector (slurp) is a full-screen, near-invisible input grab
         Quickshell.execDetached(["pkill", "-x", "slurp"]);
     }

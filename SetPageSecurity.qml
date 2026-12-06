@@ -5,7 +5,7 @@ pragma ComponentBehavior: Bound
 // who may reach the machine, scan) not by helper filename. HEMERA scan
 // and the four nyxus-secure switches stay the live apply paths. Secure
 // Boot / TPM / LUKS are reports. Fingerprint and Howdy are reports —
-// there is no glass enrol UI (TRK-3129 / TRK-3117). Lock now is
+// there is no glass enrol UI. Lock now is
 // nyxus-lock-guard, the same command the shelf menu uses. Idle lock delay is
 // Settings ▸ Keep awake (`power.lock_secs`); the shell timer calls the same
 // guard, so there is no second lock implementation.
@@ -26,7 +26,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
+    // shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -110,7 +110,7 @@ SetPage {
     function applySecure(spec) {
         page.applySpec = spec;
         page.lastNote = "";
-        // TRK-3435: pkexec resolves the program through the caller's PATH.
+        // pkexec resolves the program through the caller's PATH.
         secureApply.command = ["env", page.rootPath,
                                "/usr/bin/pkexec", "nyxus-secure", "apply", spec];
         secureApply.running = true;
@@ -461,6 +461,8 @@ SetPage {
     readonly property bool shieldOn: page.posture.aa === "on" || page.posture.aaSys === "Y"
     property bool lastOk: true
     property string openVault: ""
+    readonly property int vaultStep: 20
+    property int vaultShown: page.vaultStep
     function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
     SetCard {
@@ -815,9 +817,11 @@ SetPage {
             sub: qsTr("Empty · a finding waits here until you Restore, Delete or Keep it")
         }
 
-        // one row per finding; opening it shows its three actions, one row each
+        // one row per finding; opening it shows its three actions, one row each.
+        // perf-memory 12-05: built a page at a time (page.vaultStep). A real vault of 490 findings drew
+        // 490 rows + 490 card slabs at once and took the shell from 1.3 to 2 GB (fence OOM kill).
         Repeater {
-            model: page.vault
+            model: page.vault.length > page.vaultShown ? page.vault.slice(0, page.vaultShown) : page.vault
             delegate: ColumnLayout {
                 id: vt
                 required property var modelData
@@ -861,6 +865,17 @@ SetPage {
                         onClicked: page.doVault("delete", vt.vid)
                     }
                 }
+            }
+        }
+        SetRow {
+            visible: page.hemeraPresent && page.vault.length > page.vaultShown
+            icon: "box"
+            title: qsTr("More findings")
+            sub: qsTr("%1 of %2 shown").arg(page.vaultShown).arg(page.vault.length)
+            SetButton {
+                text: qsTr("Show %1 more").arg(Math.min(page.vaultStep, page.vault.length - page.vaultShown))
+                tone: page.tone
+                onClicked: page.vaultShown += page.vaultStep
             }
         }
     }

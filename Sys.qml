@@ -17,6 +17,7 @@ import Quickshell.Services.Notifications
 import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
+import "HealthGate.js" as HealthGate
 import "BtModel.js" as BtModel
 import "NotifyRules.js" as NotifyRules
 
@@ -85,8 +86,11 @@ Singleton {
     signal urgent(string summary, string body, string appName)
     // A shell-made warning that no longer applies (the charger went in): close its card. The record stays in the flyout.
     signal retracted(string summary, string appName)
+    // set-coverage-1205: a notification or alert whose chime would sound reached the screen (DND, quiet hours and
+    // per-app blocks already passed). ScreenFlash pulses the screens when Accessibility ▸ Flash the screen is on.
+    signal visualAlert()
 
-    // ── THE BOUND on the tracked list (WIP-661) ──────────────────────────
+    // ── THE BOUND on the tracked list ──────────────────────────
     // Until this existed, nothing in the whole shell ever expired, aged out
     // or capped `trackedNotifications`. Every notification was marked
     // `tracked = true` below and the ONLY removal in the build was the user
@@ -190,7 +194,7 @@ Singleton {
             doomed[i].expire();
     }
 
-    // ══ PER-APP NOTIFICATION RULES (TRK-3217) ══════════════════════════
+    // ══ PER-APP NOTIFICATION RULES ══════════════════════════
     // The Settings notifications flyout offers a per-app Allow and a per-app
     // Sound. They are settings, so they live in `settings.json` like every
     // other one, under a single `notify_apps` object keyed by the app name
@@ -401,6 +405,14 @@ Singleton {
         }
     }
 
+    readonly property string hostName: hostNameFile.text().trim()
+    FileView {
+        id: hostNameFile
+        path: "/etc/hostname"
+        blockLoading: true
+        printErrors: false
+    }
+
     NotificationServer {
         id: notifServer
         keepOnReload: false
@@ -422,24 +434,30 @@ Singleton {
             var b = n.body || "";
             var a = n.appName || "";
             // Tracked above regardless, so DND / Quiet Hours hide the toast,
-            // not the record. Same rule as Sys.announce (TRK-3193).
+            // not the record. Same rule as Sys.announce.
             var block = SettingsStore.value("notifications", null);
             var always = block && typeof block === "object" && block.alarms_always;
             var crit = n.urgency === NotificationUrgency.Critical;
             if (sys.holdToasts && !(always && crit))
                 return;
-            // TRK-3217 — an app the user has switched off does not interrupt.
+            // an app the user has switched off does not interrupt.
             // Deliberately AFTER tracking and BEFORE the toast: the record
             // keeps it, the screen does not.
             // Critical alerts are never silenced by a per-app switch or Block all
             // (Q-038 D1): they are the system's way of saying something is wrong.
             if (!crit && !sys.appNotifyAllowed(a))
                 return;
+            // "FLEET URGENT" from Home Base about THIS machine: the bar's HEALTH line already says it.
+            // Kept in the history above; no toast, no chime.
+            if (HealthGate.isOwnFleetUrgent(a, s, b, sys.hostName))
+                return;
             sys.notified(s, b, a);
             if (crit)
                 sys.urgent(s, b, a);
-            if (crit || sys.appNotifySound(a))
+            if (crit || sys.appNotifySound(a)) {
                 sys.playSound(crit ? "alert" : "notification");
+                sys.visualAlert();
+            }
         }
     }
     function clearNotifications() {
@@ -494,6 +512,7 @@ Singleton {
             return;
         sys.notified(summary || "", body || "", appName || "");
         sys.playSound(soundEv || "notification");
+        sys.visualAlert();
     }
 
     function hydrateDnd() {
@@ -531,7 +550,7 @@ Singleton {
         Quickshell.execDetached(["nyxus-sound", "--ui-gain", String(pct), String(ev)]);
     }
 
-    // TRK-1087 — Prefs mute only. Does not write .disabled files.
+    // Prefs mute only. Does not write .disabled files.
     // Unlock shares lock. Unmapped events stay on while the master is on.
     function _uiEventOn(name) {
         switch (name) {
@@ -946,12 +965,14 @@ Singleton {
     property bool ambientVitals: false
     property int cpuPercent: 0
     property int memPercent: 0
+    property real memAvailGiB: -1      // -1 = not read yet (HealthGate stays quiet)
+    property int swapPercent: 0        // 0 when the machine has no swap
     property string memText: ""
     property string uptimeText: ""
     property real _prevBusy: -1
     property real _prevTotal: -1
 
-    // ── disk + network, for the vitals rail (WIP-334) ────────────────────
+    // ── disk + network, for the vitals rail ────────────────────
     // Owner asked for the three rings to become five or six, with network
     // among them. A ring is a RATIO, so each of these has to resolve to
     // 0..1 honestly rather than being drawn from a number that has no
@@ -1059,6 +1080,7 @@ Singleton {
     property int netIfaces: 0
     property int netUp: 0
     property string _healthToastKey: ""
+    property var _healthGate: HealthGate.newState()   // last RAM / disk toast: once per 4 h per kind
     // Wi-Fi roaming can briefly clear operstate while connectivity still works.
     property real _netDownSinceMs: 0
     property real _netAlertAtMs: 0
@@ -1087,14 +1109,6 @@ Singleton {
             key = "thermal"; crit = sys.tempC >= 95;
             sum = "Machine is hot";
             body = sys.tempC + " °C — if you wait, clocks drop then the machine may shut down";
-        } else if (sys.memPercent >= 90) {
-            key = "ram"; crit = sys.memPercent >= 95;
-            sum = "Memory is tight";
-            body = sys.memPercent + "% in use — if you wait, the kernel may kill apps (including the shell)";
-        } else if (sys.diskPercent >= 90) {
-            key = "disk"; crit = sys.diskPercent >= 98;
-            sum = "Disk is filling";
-            body = sys.diskPercent + "% used — if you wait, updates and snapshots start failing";
         } else if (networkDown
                    && now - sys._netDownSinceMs >= sys._netAlertGraceMs
                    && (sys._netAlertAtMs === 0
@@ -1102,6 +1116,17 @@ Singleton {
             key = "nic"; crit = true;
             sum = "Network is down";
             body = "No interface is up — if you wait, updates and time-sync stay stuck";
+        }
+        // RAM and disk are quiet: the bar's HEALTH line already shows them. A toast only for really low
+        // memory or a really full disk, once per 4 h each (HealthGate.js has the rules and the tests).
+        var g = HealthGate.decide(sys._healthGate, {
+            memAvailGiB: sys.memAvailGiB, swapPercent: sys.swapPercent, diskPercent: sys.diskPercent }, now);
+        sys._healthGate = g.state;
+        for (var i = 0; i < g.events.length; i++) {
+            var ev = g.events[i];
+            sys.announce(ev.sum, ev.body, "Health", ev.crit ? "alert" : "notification", ev.crit);
+            if (ev.crit)
+                sys.urgent(ev.sum, ev.body, "Health");
         }
         if (key === "") {
             sys._healthToastKey = "";
@@ -1132,7 +1157,7 @@ Singleton {
     //   · Wi-Fi has no usable `speed`, so carry SIGNAL instead: link quality out of 70 from
     //     /proc/net/wireless. A file read, not an `iw` spawn.
     readonly property string _vitalsCore:
-        "awk 'FILENAME==\"/proc/stat\" && /^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8} FILENAME==\"/proc/meminfo\" && /^MemTotal:/{t=$2} FILENAME==\"/proc/meminfo\" && /^MemAvailable:/{a=$2} FILENAME==\"/proc/uptime\"{print t, a; print int($1)}' /proc/stat /proc/meminfo /proc/uptime; "
+        "awk 'FILENAME==\"/proc/stat\" && /^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8} FILENAME==\"/proc/meminfo\" && /^MemTotal:/{t=$2} FILENAME==\"/proc/meminfo\" && /^MemAvailable:/{a=$2} FILENAME==\"/proc/meminfo\" && /^SwapTotal:/{st=$2} FILENAME==\"/proc/meminfo\" && /^SwapFree:/{sf=$2} FILENAME==\"/proc/uptime\"{print t, a, st+0, sf+0; print int($1)}' /proc/stat /proc/meminfo /proc/uptime; "
         + "df -P / | awk 'NR==2{print $3, $2}'; "
         + "awk -F'[: ]+' '/:/ && $2 !~ /^(lo|veth|virbr|docker|br-)/ {rx+=$3; tx+=$11} END{print rx+tx}' /proc/net/dev; "
         + "rd() { r=; read -r r 2>/dev/null < \"$1\"; }; "
@@ -1169,8 +1194,12 @@ Singleton {
     readonly property string _vitalsGpuFans:
         "; "
         + "if [ -d /proc/driver/nvidia ] && command -v nvidia-smi >/dev/null 2>&1; then "
-        + "nvst=; for v in /sys/class/drm/card*/device/vendor; do rd \"$v\"; if [ \"$r\" = 0x10de ]; then rd \"${v%/vendor}/power/runtime_status\"; nvst=$r; break; fi; done; "
-        + "if [ \"$nvst\" = suspended ]; then echo nv 0 0; else "
+        + "nvst=; if [ -n \"$NYXUS_NV_STATUS_FILE\" ]; then rd \"$NYXUS_NV_STATUS_FILE\"; nvst=$r; else "
+        + "for v in /sys/class/drm/card*/device/vendor; do rd \"$v\"; if [ \"$r\" = 0x10de ]; then rd \"${v%/vendor}/power/runtime_status\"; nvst=$r; break; fi; done; fi; "
+        // Q-002c: only a card that is already `active` is asked. Anything else (suspended, suspending,
+        // resuming, unknown) is "Sleeping" without touching it; while away ($aw=1) it is never asked, and
+        // the parser keeps the last reading on screen.
+        + "if [ \"$aw\" = 1 ]; then echo nvaway; elif [ \"$nvst\" != active ]; then echo nvsleep; else "
         + "line=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); "
         + "u=; gt=; case \"$line\" in *,*) u=${line%%,*}; gt=${line#*,}; gt=${gt%%,*};; *) u=$line;; esac; "
         + "u=${u%%.*}; gt=${gt%%.*}; u=${u#\"${u%%[! ]*}\"}; gt=${gt#\"${gt%%[! ]*}\"}; "
@@ -1248,24 +1277,31 @@ Singleton {
         }
     }
 
+    // Q-002c (S04-05, decision #34): while AwayWatch.away (5 min with no input and nothing audible) the
+    // numbers have no reader, so the sample RESTS (round 2: it was once a minute; nothing alerts from these
+    // numbers, the bar and the cards only draw them) and never asks the NVIDIA card (`aw=1` below, for a
+    // sample already on its way when `away` begins). The moment input ends `away`, one sample runs at once
+    // and the full rate returns.
+    readonly property bool away: AwayWatch.away
     Timer {
         interval: 2000
         repeat: true
-        running: sys.vitalsActive
+        running: sys.vitalsActive && !sys.away
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
     Timer {
         interval: 5000
         repeat: true
-        running: sys.ambientVitals && !sys.vitalsActive
+        running: sys.ambientVitals && !sys.vitalsActive && !sys.away
         triggeredOnStart: true
         onTriggered: vitalsProc.running = true
     }
+    // (the return sample: both timers above have triggeredOnStart, so the first input samples at once)
     Process {
         id: vitalsProc
-        command: ["sh", "-c",
-            sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore]
+        command: ["sh", "-c", "aw=" + (AwayWatch.away ? "1" : "0") + "; " +
+            (sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore)]
         stdout: StdioCollector {
             onStreamFinished: {
                 var L = this.text.trim().split("\n");
@@ -1281,7 +1317,10 @@ Singleton {
                 var m = L[1].split(" ");
                 var tot = parseFloat(m[0]) / 1048576.0;     // kB → GiB
                 var avail = parseFloat(m[1]) / 1048576.0;
+                var swT = parseFloat(m[2]), swF = parseFloat(m[3]);
+                sys.swapPercent = (swT > 0 && swF >= 0) ? Math.round(100 * (swT - swF) / swT) : 0;
                 if (tot > 0) {
+                    sys.memAvailGiB = avail;
                     sys.memPercent = Math.round(100 * (tot - avail) / tot);
                     sys.memText = (tot - avail).toFixed(1) + " / " + tot.toFixed(1) + " GiB";   // 1024-based (QA 2026-11-20)
                 }
@@ -1290,7 +1329,7 @@ Singleton {
                 var d = Math.floor(up / 86400), h = Math.floor((up % 86400) / 3600), mi = Math.floor((up % 3600) / 60);
                 sys.uptimeText = d > 0 ? (d + "d " + h + "h") : (h > 0 ? (h + "h " + mi + "m") : (mi + "m"));
 
-                // ── disk (WIP-334) ──────────────────────────────────────
+                // ── disk ──────────────────────────────────────
                 if (L.length > 3) {
                     var dk = L[3].split(" ");
                     var used = parseFloat(dk[0]), cap = parseFloat(dk[1]);
@@ -1314,7 +1353,7 @@ Singleton {
                     }
                 }
 
-                // ── network (WIP-334) ───────────────────────────────────
+                // ── network ───────────────────────────────────
                 // Rate from the byte delta over real elapsed time — NOT the
                 // timer interval, which is 2 s or 5 s depending on whether a
                 // vitals surface is open, and drifts under load either way.
@@ -1409,7 +1448,12 @@ Singleton {
                 // row and not a fake 0%.
                 if (L.length > 7) {
                     var g = L[7].trim().split(" ");
-                    if (g[0] === "none" || g.length < 2) {
+                    if (g[0] === "nvaway") {
+                        // away: nobody is looking and the card was not asked; the last reading stays
+                    } else if (g[0] === "nvsleep") {
+                        sys.gpuPercent = 0;
+                        sys.gpuText = qsTr("Sleeping");
+                    } else if (g[0] === "none" || g.length < 2) {
                         sys.gpuPercent = 0;
                         sys.gpuText = "—";
                     } else {

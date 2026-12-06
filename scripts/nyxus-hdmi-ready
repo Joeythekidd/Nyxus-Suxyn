@@ -1,0 +1,52 @@
+#!/bin/sh
+# nyxus-hdmi-ready status|on|off|ports — Q-031d: "Keep the HDMI port ready" (Settings > Display) and the
+# "this screen needs a fresh sign-in" toast. No root, no polkit, no systemd, no D-Bus.
+#   status  prints  ready | pinned [hdmi]   ("hdmi" = this machine has an HDMI port on an NVIDIA card; ready = the NEXT login starts the compositor unpinned: the NVIDIA card stays
+#           awake and the HDMI port works at once; pinned = the next login keeps the compositor off that card)
+#   on      keep the HDMI port ready: writes the word `off` into the Q-031c user switch (the same file as
+#           `undo.sh --apply user-off`; an earlier file is kept once as .bak-q031c). Effect at the NEXT login.
+#   off     back to the default: the switch file is moved aside (.off, nothing deleted) and a pinned login is
+#           re-armed (`nyxus-compositor-gpu --reset`) if that helper is installed. Effect at the NEXT login.
+#   ports   one line per screen plugged into a port of the NVIDIA card (e.g. HDMI-A-1), read from the cached
+#           sysfs connector status (reading it never wakes a sleeping card). Nothing printed = none.
+# Test hooks: NYXUS_DRM_SYSFS (default /sys/class/drm), XDG_CONFIG_HOME, NYXUS_HDMI_POLICY (the switch file itself).
+set -eu
+POL="${NYXUS_HDMI_POLICY:-${XDG_CONFIG_HOME:-$HOME/.config}/nyxus/compositor-gpu}"
+SYS="${NYXUS_DRM_SYSFS:-/sys/class/drm}"
+word() { [ -r "$POL" ] || return 0; read -r w _ <"$POL" || true; printf '%s' "${w:-}" | tr 'A-Z' 'a-z'; }
+case "${1:-status}" in
+  status)
+    if [ -e "$POL" ] && [ "$(word)" != auto ]; then st=ready; else st=pinned; fi
+    hd=""
+    for d in "$SYS"/card[0-9]*; do
+      c=${d##*/}
+      case "$c" in *-*) continue ;; esac
+      read -r v <"$d/device/vendor" 2>/dev/null || continue
+      [ "$v" = 0x10de ] || continue
+      for k in "$SYS/$c"-HDMI-*; do [ -e "$k" ] && hd=" hdmi"; done
+    done
+    echo "$st$hd" ;;
+  on)
+    mkdir -p "$(dirname "$POL")"
+    [ -e "$POL" ] && [ ! -e "$POL.bak-q031c" ] && cp -p "$POL" "$POL.bak-q031c"
+    printf 'off\n' > "$POL.tmp.$$" && mv -f "$POL.tmp.$$" "$POL"
+    echo ready ;;
+  off)
+    [ -e "$POL" ] && mv -f "$POL" "$POL.off"
+    if command -v nyxus-compositor-gpu >/dev/null 2>&1; then nyxus-compositor-gpu --reset >/dev/null || true; fi
+    echo pinned ;;
+  ports)
+    for d in "$SYS"/card[0-9]*; do
+      [ -d "$d" ] || continue
+      c=${d##*/}
+      case "$c" in *-*) continue ;; esac
+      read -r v <"$d/device/vendor" 2>/dev/null || continue
+      [ "$v" = 0x10de ] || continue
+      for k in "$SYS/$c"-*; do
+        [ -e "$k/status" ] || continue
+        read -r s <"$k/status" || continue
+        [ "$s" = connected ] && echo "${k##*/$c-}"
+      done
+    done ;;
+  *) echo "usage: nyxus-hdmi-ready status|on|off|ports" >&2; exit 2 ;;
+esac

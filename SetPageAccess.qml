@@ -13,7 +13,7 @@ pragma ComponentBehavior: Bound
 //                   this (0.85–1.40) and applied gsettings
 //                   text-scaling-factor since before the glass existed. A
 //                   `text_scale` twin would be a second spelling of one
-//                   fact (WIP-108). Three stops here: 1.0 / 1.15 / 1.3.
+//                   fact. Three stops here: 1.0 / 1.15 / 1.3.
 //   high_contrast   reaches libadwaita apps through
 //                   org.gnome.desktop.a11y.interface high-contrast (via the
 //                   gtk settings portal) and the shell through Theme.qml's
@@ -232,7 +232,7 @@ SetPage {
     // ── apps follow the shell keys ───────────────────────────────────────
     // gsettings is the path GTK / libadwaita apps read (directly, or via
     // the gtk settings portal). Missing gsettings is a clean no-op, not an
-    // error — a fresh ISO without gsettings-desktop-schemas (TRK-1204)
+    // error — a fresh ISO without gsettings-desktop-schemas
     // still gets the shell half of every switch.
     Process {
         id: gsApply
@@ -601,6 +601,30 @@ SetPage {
         }
     }
 
+    // ── HEARING (set-coverage-1205) ──────────────────────────────────────
+    // A visual alert for the chime: ScreenFlash.qml pulses every screen when a notification or alert would sound.
+    SetCard {
+        heading: qsTr("Hearing")
+        tone: page.tone
+        SetRow {
+            icon: "bell"
+            title: qsTr("Flash the screen for alerts")
+            sub: qsTr("A soft light pulse on every screen when a notification or alert arrives · works with the sound on or off")
+            SetSwitch { key: "a11y_flash_alerts"; defaultValue: false; tone: page.tone }
+        }
+        SetRow {
+            visible: SettingsStore.boolValue("a11y_flash_alerts", false)
+            icon: "eye"
+            title: qsTr("Try it")
+            sub: qsTr("Shows the flash once")
+            SetButton {
+                text: qsTr("Flash now")
+                tone: page.tone
+                onClicked: Sys.visualAlert()
+            }
+        }
+    }
+
     // ── ALSO ON THIS MACHINE ─────────────────────────────────────────────
     // Pointer size lives on the Mouse pointer page (one key, cursor_size);
     // this row is the door to it so nobody has to know that. The other two
@@ -649,6 +673,6 @@ SetPage {
     SetResetRow {
         what: qsTr("Accessibility")
         keys: ["reduced_motion", "font_scale", "high_contrast",
-               "colour_vision_filter", "colour_vision_severity"]
+               "colour_vision_filter", "colour_vision_severity", "a11y_flash_alerts"]
     }
 }

@@ -12,7 +12,14 @@ package or system tool that has no real stand-in gets a CANARY that records
 the call and exits 97; each test fails if a canary was reached. store-io in
 stub mode throws its own ambient PATH away, refuses a tools folder that holds
 such a tool, and refuses to start any program that is not a stand-in or a
-plain tool. Nothing touches the system."""
+plain tool. Nothing touches the system.
+
+WORK FOLDERS (Q-021c D12): under the kernel seal a stand-in can change files
+ONLY beneath the folders named in STORE_STUB_WRITE, each one made for it by
+the harness and marked with an empty `.nyxus-stub-work` file. Here that is
+the state folder (the stand-ins' call log and fake package list) and the
+canary folder (where a canary records that it was reached). Everything else,
+this test's own stand-ins and fake home included, is read-only to them."""
 import importlib.machinery
 import importlib.util
 import json
@@ -34,6 +41,7 @@ DANGEROUS = ("sudo", "sudoedit", "pkexec", "run0", "doas", "su", "runuser", "pac
              "nyxus-pkg-helper", "nyxus-update-helper", "nyxus-undo", "nyxus-backup-helper")
 # the plain tools the stand-ins may use (symlinked into the tools folder)
 TOOLS = ("sh", "bash", "env", "cat", "date", "dirname", "basename", "mkdir", "sleep", "printf", "true", "false")
+WORK_MARK = ".nyxus-stub-work"      # store-io STUB_WRITE_MARK: marks a folder the stand-ins may write in
 
 PKEXEC = '#!/bin/sh\necho "pkexec $*" >> "$STUB_STATE/calls"\n[ -e "$STUB_STATE/deny" ] && exit 126\nexec "$@"\n'
 HELPER = ('#!/bin/sh\n# verbs: install remove remove-deps clean-cache install-file update\n'
@@ -120,14 +128,17 @@ class Base(unittest.TestCase):
         t = Path(self.tmp.name)
         self.t = t
         self.stub, self.tools, self.state, self.home = t / "stub", t / "tools", t / "state", t / "home"
-        for d in (self.stub, self.tools, self.state, self.home):
+        self.canary = t / "canary"
+        for d in (self.stub, self.tools, self.state, self.home, self.canary):
             d.mkdir()
+        for d in (self.state, self.canary):         # the only folders a sealed stand-in may write in
+            (d / WORK_MARK).write_text("")
         write_exec(self.stub / "pkexec", PKEXEC)
         write_exec(self.stub / "pacman", PACMAN)
         write_exec(self.stub / "nyxus-pkg-helper", HELPER)
         write_exec(self.stub / "nyxus-update", NYXUS_UPDATE)
         write_exec(self.stub / "paccache", '#!/bin/sh\necho "paccache $*" >> "$STUB_STATE/calls"\n')
-        self.canary_log = t / "canary.log"
+        self.canary_log = self.canary / "canary.log"
         for name in DANGEROUS:
             if not (self.stub / name).exists():
                 write_exec(self.stub / name, '#!/bin/sh\necho "CANARY %s $*" >> "%s"\nexit 97\n' % (name, self.canary_log))
@@ -142,6 +153,7 @@ class Base(unittest.TestCase):
         # built from nothing, NOT from os.environ: no ambient PATH can leak in
         self.env = dict(HOME=str(self.home), PATH=f"{self.stub}:{self.tools}", LANG="C", STORE_MODE="stub",
                         STORE_STUB_DIR=str(self.stub), STORE_STUB_TOOLS=str(self.tools),
+                        STORE_STUB_WRITE=f"{self.state}:{self.canary}",
                         STUB_STATE=str(self.state), STORE_PACMAN_LOG=str(t / "pacman.log"),
                         STORE_AUTOUPDATE_LOG=str(t / "au.log"), STORE_FIXTURE=str(t / "none.json"))
         self.assertSealed(self.env["PATH"])
@@ -160,8 +172,10 @@ class Base(unittest.TestCase):
         self.tmp.cleanup()
         self.assertEqual(hits, "", "a canary (privileged / package tool) was reached")
 
+    IO_PATH = IO        # the store-io.py under test (tests/test_store_seal.py aims at a private copy)
+
     def io(self, *args):
-        r = subprocess.run([sys.executable, str(IO), *args], capture_output=True, text=True, env=self.env, timeout=60)
+        r = subprocess.run([sys.executable, str(self.IO_PATH), *args], capture_output=True, text=True, env=self.env, timeout=60)
         return r.stdout
 
     def done(self, *args):
@@ -180,7 +194,7 @@ class Base(unittest.TestCase):
         os.environ.clear()
         os.environ.update(self.env, **extra)
         try:
-            ldr = importlib.machinery.SourceFileLoader("store_io_t", str(IO))
+            ldr = importlib.machinery.SourceFileLoader("store_io_t", str(self.IO_PATH))
             spec = importlib.util.spec_from_loader("store_io_t", ldr)
             m = importlib.util.module_from_spec(spec)
             ldr.exec_module(m)
@@ -483,7 +497,7 @@ class Transactions(Base):
 
     def test_d10b_no_kernel_seal_means_nothing_runs(self):
         m = self.module()
-        def broken(fds):
+        def broken(*a, **k):
             raise OSError(38, "Landlock is not available in this kernel")
         m._landlock = broken
         why, sd, td, seal = m._stub_seal()

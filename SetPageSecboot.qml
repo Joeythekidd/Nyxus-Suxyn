@@ -29,7 +29,7 @@ SetPage {
     Process {
         id: proc
         running: false
-        // TRK-3451: these were `echo efi\t1` — the shell strips the backslash
+        // these were `echo efi\t1` — the shell strips the backslash
         // (an unquoted `\t` is just `t`), so no line ever carried a real TAB
         // and the parser below matched nothing: every machine read "Not UEFI",
         // SB "—", TPM "NO" forever, with exit 0 so lastNote never fired.

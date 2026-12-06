@@ -54,11 +54,14 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         color: Theme.soften(Theme.void_, 0.72)
-        MouseArea { anchors.fill: parent; onClicked: ed.app.closeDialog() }
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons
+                    onClicked: function (m) { if (m.button === Qt.LeftButton) ed.app.closeDialog(); }
+                    onWheel: function (w) { w.accepted = true; } }   // the month behind must not scroll while the editor is up
     }
 
     // ── small parts ──
     component Lbl: Text {
+        textFormat: Text.PlainText
         renderType: Theme.textCrisp
         color: Theme.textMuted
         font.family: Theme.fUi
@@ -234,6 +237,7 @@ FocusScope {
                             Text {
                                 Layout.fillWidth: true
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ed.app.edSpanText()
                                 color: ed.app.edSpanBad() ? Theme.danger : Theme.textDim
                                 font.family: Theme.fUi
@@ -251,6 +255,7 @@ FocusScope {
                                 objectName: "tzNote"
                                 Layout.fillWidth: true
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ed.app.edTzNote
                                 color: Theme.copper
                                 font.family: Theme.fUi
@@ -283,6 +288,7 @@ FocusScope {
                                 renderType: Theme.textCrisp
                                 Layout.preferredWidth: 22
                                 horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
                                 text: ed.app.edInterval
                                 color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             }
@@ -311,6 +317,7 @@ FocusScope {
                                     Text {
                                         anchors.centerIn: parent
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: ["M", "T", "W", "T", "F", "S", "S"][wd.day]
                                         color: wd.on ? Theme.text : Theme.textMuted
                                         font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
@@ -352,6 +359,7 @@ FocusScope {
                             Text {
                                 visible: ed.app.edEnds === "count"
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ed.app.edCount === 1 ? qsTr("1 time") : qsTr("%1 times").arg(ed.app.edCount)
                                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             }
@@ -362,6 +370,7 @@ FocusScope {
                             Layout.leftMargin: 52 + Theme.s3
                             Layout.fillWidth: true
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: "↻  " + ed.app.edRuleText()
                             color: Theme.tokenAccentPrimary
                             font.family: Theme.fUi
@@ -415,6 +424,7 @@ FocusScope {
                                         id: chipT
                                         anchors.centerIn: parent
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: modelData.label
                                         color: Theme.text
                                         font.family: Theme.fUi
@@ -451,7 +461,7 @@ FocusScope {
                                 model: ed.app.calendars
                                 DotChip {
                                     required property var modelData
-                                    visible: !modelData.sub          // a subscribed calendar is read-only: nothing can be put on it
+                                    visible: ed.app.calWritable(modelData)   // a subscribed feed is read-only: nothing can be put on it
                                     text: modelData.name
                                     dot: ed.app.slotColour(modelData.colour)
                                     on: ed.app.edCal === modelData.id
@@ -506,6 +516,7 @@ FocusScope {
                     visible: ed.app.edError.length > 0
                     Layout.fillWidth: true
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: ed.app.edError
                     color: Theme.danger
                     font.family: Theme.fUi

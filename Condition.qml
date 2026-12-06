@@ -260,15 +260,18 @@ AppWindow {
             win.kick(histProc);
         Qt.callLater(win.focusPage);
     }
+    function takeGo() {
+        if (Bus.conditionGo === "") return;
+        for (var i = 0; i < win.tabs.length; i++)
+            if (win.tabs[i].id === Bus.conditionGo) { win.tab = win.tabs[i].id; break; }
+        Bus.conditionGo = "";
+    }
     Connections {
         target: Bus
-        function onConditionGoChanged() {
-            if (Bus.conditionGo === "") return;
-            for (var i = 0; i < win.tabs.length; i++)
-                if (win.tabs[i].id === Bus.conditionGo) { win.tab = win.tabs[i].id; break; }
-            Bus.conditionGo = "";
-        }
+        function onConditionGoChanged() { win.takeGo(); }
     }
+    // built on demand (AppSlot): Bus.openCondition(page) set the page before this window existed
+    Component.onCompleted: win.takeGo()
     function settings(key) {
         if (!key)
             return;
@@ -463,7 +466,7 @@ AppWindow {
 
     // Label · bar · value. The bar track is the accent at low alpha so an
     // empty run reads as the channel the fill runs in, not a scuff — the same
-    // reasoning AppCard's meter carries (TRK-4149).
+    // reasoning AppCard's meter carries.
 
     component ChipTag: Item {
         property string text: ""
