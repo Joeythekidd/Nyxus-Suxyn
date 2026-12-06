@@ -1508,7 +1508,8 @@ Flickable {
             readonly property int tabsY: Theme.s6 + Theme.lhLabel + Theme.s4
             readonly property int tabsH: 28
             readonly property int barY: sf.tabsY + sf.tabsH + Theme.s3
-            readonly property int firstY: sf.barY + 6 + Theme.s4
+            // ROSE: lines centre in their 32 px pitch like the mockup, so the first one starts right under the progress groove
+            readonly property int firstY: Theme.rose ? sf.barY + 2 : sf.barY + 6 + Theme.s4
             readonly property var items: col.h("noteItems", [])
             readonly property var pages: col.h("notePages", [])
             readonly property int page: col.h("notePage", 0)
@@ -1956,7 +1957,7 @@ Flickable {
                             leftPadding: Theme.rose ? Theme.s3 : 0; rightPadding: Theme.rose ? Theme.s3 : 0
                             color: nr.modelData.dueHot ? col.hot : Theme.textMuted
                             // ROSE: the due day is a small carved pill
-                            Rectangle { visible: Theme.rose; z: -1; anchors.fill: parent; radius: height / 2
+                            Rectangle { visible: Theme.rose; z: -1; x: 0; y: 0; width: Math.ceil(parent.width); height: Math.ceil(parent.height); radius: height / 2
                                 color: Theme.soften(Theme.roseInk, 0.5); border.width: 1; border.color: Theme.soften(Theme.roseLavender, 0.18) } }
                         NyxIcon { visible: nr.modelData.pin === true; name: "star"; size: 16; color: col.hot }
                     }
