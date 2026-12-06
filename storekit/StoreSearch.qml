@@ -58,20 +58,31 @@ ColumnLayout {
         for (var i = 0; i < sp.groups.length; i++) n += sp.groups[i].rows.length;
         return n;
     }
+    // every match, also the ones past the shown cap ("Show more" brings them in)
+    readonly property int allHits: {
+        var n = 0;
+        for (var i = 0; i < sp.groups.length; i++) n += Math.max(sp.groups[i].total || 0, sp.groups[i].rows.length);
+        return n;
+    }
     function count(id) {
         if (id === "catalog") return sp.s.catalogHits.length;
         if (!sp.fresh) return 0;
         return id === "pacman" ? (sp.r.pacmanTotal || 0) : id === "aur" ? (sp.r.aurTotal || 0) : (sp.r.flatpakTotal || 0);
     }
+    function onRow() { var r = sp.flat[lv.currentIndex]; return !!r && r.kind === "row"; }
+    // a group heading with more results behind it: the keyboard stops there too (Enter = Show more)
+    function hasMore(r) { return !!r && r.kind === "cap" && r.total > r.n && r.gid !== "catalog" && !!sp.s && sp.s.searchLimit < 5000; }
+    function stop(i) { var r = sp.flat[i]; return !!r && (r.kind === "row" || sp.hasMore(r)); }
     function step(d) {
         var i = lv.currentIndex;
-        do { i += d; } while (i >= 0 && i < sp.flat.length && sp.flat[i].kind !== "row");
+        do { i += d; } while (i >= 0 && i < sp.flat.length && !sp.stop(i));
         if (i >= 0 && i < sp.flat.length) { lv.currentIndex = i; lv.positionViewAtIndex(i, ListView.Contain); }
     }
 
     AppCap {
         Layout.fillWidth: true
         label: sp.s && sp.s.searching ? qsTr("Searching every source for “%1”…").arg(sp.s.query.trim())
+                   : sp.allHits > sp.hits ? qsTr("%1 results for “%2” · %3 shown").arg(sp.allHits).arg(sp.s ? sp.s.query.trim() : "").arg(sp.hits)
                    : qsTr("%1 results for “%2”").arg(sp.hits).arg(sp.s ? sp.s.query.trim() : "")
     }
     RowLayout {
@@ -131,6 +142,7 @@ ColumnLayout {
 
     ListView {
         id: lv
+        objectName: "sf-search-list"
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
@@ -141,10 +153,29 @@ ColumnLayout {
         currentIndex: -1
         Keys.onDownPressed: sp.step(1)
         Keys.onUpPressed: sp.step(-1)
-        Keys.onReturnPressed: if (lv.currentIndex >= 0) sp.s.openDetail(sp.flat[lv.currentIndex].app)
-        Keys.onEnterPressed: if (lv.currentIndex >= 0) sp.s.openDetail(sp.flat[lv.currentIndex].app)
-        Keys.onMenuPressed: if (lv.currentIndex >= 0) sp.s.appMenu(sp.flat[lv.currentIndex].app, "search")
-        onActiveFocusChanged: if (activeFocus && currentIndex < 0) sp.step(1)
+        Keys.onReturnPressed: {
+            if (sp.hasMore(sp.flat[lv.currentIndex])) { sp.s.showMoreResults(); return; }
+            if (!sp.onRow()) { lv.currentIndex = -1; sp.step(1); }
+            if (sp.onRow()) sp.s.openDetail(sp.flat[lv.currentIndex].app);
+        }
+        Keys.onEnterPressed: {
+            if (sp.hasMore(sp.flat[lv.currentIndex])) { sp.s.showMoreResults(); return; }
+            if (!sp.onRow()) { lv.currentIndex = -1; sp.step(1); }
+            if (sp.onRow()) sp.s.openDetail(sp.flat[lv.currentIndex].app);
+        }
+        Keys.onMenuPressed: if (sp.onRow()) sp.s.appMenu(sp.flat[lv.currentIndex].app, "search")
+        onActiveFocusChanged: if (activeFocus && !sp.onRow()) { lv.currentIndex = -1; sp.step(1); }
+        // results from the slower sources arrive after the first ones and rebuild the list (the view then jumps to
+        // index 0, a heading): keep the app the keyboard was on, or the first app
+        property string keepId: ""
+        onCurrentIndexChanged: if (sp.onRow()) keepId = String(sp.flat[currentIndex].app.id || "")
+        onModelChanged: Qt.callLater(function () {
+            if (!lv.activeFocus) return;
+            for (var i = 0; i < sp.flat.length; i++)
+                if (sp.flat[i].kind === "row" && String(sp.flat[i].app.id || "") === lv.keepId) { lv.currentIndex = i; return; }
+            lv.currentIndex = -1; sp.step(1);
+        })
+        Connections { target: sp.s; function onResultsFocusRequested() { lv.forceActiveFocus(); } }
         ScrollRail { flick: lv }
 
         delegate: Item {
@@ -165,8 +196,22 @@ ColumnLayout {
                 AppCap { label: row.isCap ? row.modelData.label : "" }
                 Text {
                     renderType: Theme.textCrisp
-                    text: row.isCap ? (row.modelData.total > row.modelData.n ? qsTr("showing %1 of %2 — type more to narrow it").arg(row.modelData.n).arg(row.modelData.total) : String(row.modelData.n)) : ""
+                    text: row.isCap ? (row.modelData.total > row.modelData.n ? qsTr("showing %1 of %2").arg(row.modelData.n).arg(row.modelData.total) : String(row.modelData.n)) : ""
                     color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                }
+                // more than one page of results: bring the next ones in (or type more to narrow it)
+                SetButton {
+                    id: moreBtn
+                    visible: row.isCap && !!row.st && row.modelData.total > row.modelData.n && row.modelData.gid !== "catalog" && row.st.searchLimit < 5000
+                    small: true; ghost: true; icon: "down"
+                    text: qsTr("Show %1 more").arg(Math.min(240, row.modelData.total - row.modelData.n))
+                    onClicked: row.st.showMoreResults()
+                    // the keyboard is on this heading: Enter shows more
+                    Rectangle {
+                        visible: row.cur && row.isCap
+                        anchors.fill: parent; anchors.margins: -3; radius: Theme.r2
+                        color: "transparent"; border.width: 2; border.color: Theme.accent
+                    }
                 }
             }
 

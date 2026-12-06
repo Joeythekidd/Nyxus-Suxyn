@@ -105,7 +105,9 @@ Scope {
         // Q-010: the main screen (Prefs.primaryScreen: the chosen one, else the built-in
         // panel, else the first that is not the ten-foot screen). Still explicit, still one writer.
         screen: Prefs.primaryScreen
-        visible: hud.enabled && (hud.mapV > 0.001)
+        // Q-010f: mapped again on the new main screen after an unplug closes it (see SurfaceKeeper.qml)
+        SurfaceKeeper { id: mapKeep; window: mapWin }
+        visible: mapKeep.gen >= 0 && hud.enabled && (hud.mapV > 0.001)
                  && !Prefs.arcadeMode
         anchors {
             right: hud.corner.indexOf("right") >= 0

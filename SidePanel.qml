@@ -54,7 +54,10 @@ PanelWindow {
     implicitHeight: root.cardH
     exclusiveZone: 0
     color: "transparent"
-    visible: !Prefs.arcadeMode
+    // Q-010f: on the main screen, and mapped again after an unplug closes it (see SurfaceKeeper.qml)
+    screen: Prefs.primaryScreen
+    SurfaceKeeper { id: surfKeep; window: root }
+    visible: surfKeep.gen >= 0 && !Prefs.arcadeMode
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "nyxus-side"
     // Exclusive while OPEN on purpose (key, bar, Start, ipc): the flyout takes keyboard focus at once, so Tab
