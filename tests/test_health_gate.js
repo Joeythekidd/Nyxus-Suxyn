@@ -49,3 +49,19 @@ eq(own("Other", "FLEET URGENT — alienware", "", "testbox-alienware"), false, "
 eq(own("Home Base", "fleet urgent: Alienware disk full", "", "testbox-alienware"), true, "case-insensitive");
 eq(own("Home Base", "FLEET URGENT — alienware", "", ""), false, "unknown host: shown");
 console.log("fleet filter: OK");
+
+// head HF1/HF2 (Gate 2, 12-05 11:10 PM)
+(function () {
+    var HG = ctx;
+    var low = { memAvailGiB: 0.8, swapPercent: 0, diskPercent: 50 };
+    var st = HG.decide({}, low, 10 * 3600e3).state;
+    var back = HG.decide(st, low, 1 * 3600e3);          // clock jumped back 9 h
+    if (back.events.length !== 1) throw new Error("HF1: toast suppressed after clock went back");
+    var dst = HG.decide({}, { diskPercent: 92 }, 10 * 3600e3).state;
+    if (HG.decide(dst, { diskPercent: 92 }, 3600e3).events.length !== 1) throw new Error("HF1 disk");
+    if (HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alienware and gowskinet down", "gowski-alienware"))
+        throw new Error("HF2: mixed-host toast dropped");
+    if (!HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alienware disk 96%", "gowski-alienware"))
+        throw new Error("HF2: own toast not dropped");
+    console.log("head HF1/HF2: OK");
+})();
