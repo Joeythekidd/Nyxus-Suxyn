@@ -672,7 +672,7 @@ AppWindow {
         Layout.fillWidth: true
         implicitHeight: Theme.up4(pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight)
         RoseFace {
-            pan: true; roseRadius: Theme.rPlate
+            asWell: true; roseRadius: Theme.rPlate
             anchors.fill: parent
             radius: Theme.r2
             color: Theme.soften(Theme.washInk, Theme.aFaint)
@@ -790,7 +790,7 @@ AppWindow {
             height: 6; radius: 3
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.soften(Theme.teal, 0.85) }
+                GradientStop { position: 0; color: Theme.soften(Theme.waterFill, 0.85) }
                 GradientStop { position: 1; color: Theme.soften(Theme.warn, 0.95) }
             }
         }
@@ -811,7 +811,7 @@ AppWindow {
             Rectangle {
                 width: parent.width * Math.max(0, Math.min(100, Number(pb.pop || 0))) / 100
                 height: parent.height; radius: 2
-                color: Theme.soften(Theme.teal, 0.9)
+                color: Theme.soften(Theme.waterFill, 0.9)
             }
         }
         Text {
@@ -847,7 +847,7 @@ AppWindow {
         Rectangle {
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0; color: sky.day ? Theme.soften(Theme.teal, 0.62 - sky.gray * 0.30) : Theme.soften(Theme.void_, 0.96) }
+                GradientStop { position: 0; color: sky.day ? Theme.soften(Theme.waterFill, 0.62 - sky.gray * 0.30) : Theme.soften(Theme.void_, 0.96) }
                 GradientStop { position: 1; color: sky.day ? Theme.soften(Theme.seamInk, 0.40 - sky.gray * 0.10) : Theme.soften(Theme.accFill, 0.20) }
             }
         }
@@ -1074,7 +1074,7 @@ AppWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22; height: 22
                         RoseFace {
-                            row: true; hot: xHov.hovered; roseRadius: 11
+                            asRow: true; hot: xHov.hovered; roseRadius: 11
                             anchors.fill: parent
                             radius: 11
                             color: xHov.hovered ? Theme.soften(Theme.washInk, Theme.aHover) : Theme.soften(Theme.washInk, Theme.aWash)
@@ -1666,7 +1666,7 @@ AppWindow {
                                     Layout.preferredHeight: 44
                                     readonly property bool sel: dr.index === win.selDay
                                     RoseFace {
-                                        row: true; on: dr.sel; hot: drHov.hovered; rowLit: 0.4
+                                        asRow: true; on: dr.sel; hot: drHov.hovered; rowLit: 0.4
                                         anchors.fill: parent
                                         radius: Theme.r1
                                         color: dr.sel ? Theme.soften(Theme.accFill, 0.20) : (drHov.hovered ? Theme.soften(Theme.washInk, Theme.aFaint) : "transparent")
@@ -1911,7 +1911,7 @@ AppWindow {
                                     }
                                     Dim { anchors.verticalCenter: parent.verticalCenter; Layout.fillWidth: false; text: qsTr("Dew point %1").arg(win.deg(win.now.dew)) }
                                 }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.hum; }); line: Theme.teal }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.hum; }); line: Theme.waterFill }
                                 Dim { text: qsTr("Humidity, next 48 hours. Dew point above %1 feels sticky.").arg(win.imperial ? "60°" : "16°") }
                             }
                             Panel {
@@ -2067,7 +2067,7 @@ AppWindow {
                         width: parent.width
                         height: Math.max(bar.v > 0 ? 3 : 0, parent.height * bar.v / nc.peak)
                         radius: 2
-                        color: nc.quarter ? Theme.soften(Theme.teal, 0.92) : Theme.soften(Theme.teal, 0.25 + 0.65 * bar.v / 100)
+                        color: nc.quarter ? Theme.soften(Theme.waterFill, 0.92) : Theme.soften(Theme.waterFill, 0.25 + 0.65 * bar.v / 100)
                     }
                 }
             }
@@ -2131,7 +2131,7 @@ AppWindow {
             for (i = 0; i < n; i++) {
                 var p = Number(h[i].pop || 0);
                 if (p <= 0) continue;
-                ctx.fillStyle = Theme.soften(Theme.teal, 0.18 + 0.5 * p / 100);
+                ctx.fillStyle = Theme.soften(Theme.waterFill, 0.18 + 0.5 * p / 100);
                 var bh = ht * 0.34 * p / 100;
                 ctx.fillRect(X(i) - bw / 2, T + ht - bh, bw, bh);
             }
@@ -2191,7 +2191,7 @@ AppWindow {
             var bw = Math.max(2, w / n - 2);
             for (i = 0; i < n; i++) {
                 var p = Number(h[i].pop || 0);
-                ctx.fillStyle = Theme.soften(Theme.teal, 0.20 + 0.65 * p / 100);
+                ctx.fillStyle = Theme.soften(Theme.waterFill, 0.20 + 0.65 * p / 100);
                 var bh = ht * p / 100;
                 ctx.fillRect(X(i) - bw / 2, T + ht - bh, bw, bh);
             }
@@ -2249,7 +2249,7 @@ AppWindow {
                                 width: Math.min(28, parent.width)
                                 height: Math.max(col.modelData.precip > 0 ? 3 : 0, parent.height * Number(col.modelData.precip || 0) / db.peak)
                                 radius: 3
-                                color: col.modelData.snow > 0 ? Theme.paleInk : Theme.soften(Theme.teal, 0.9)
+                                color: col.modelData.snow > 0 ? Theme.paleInk : Theme.soften(Theme.waterFill, 0.9)
                                 opacity: col.index === 0 ? 1 : 0.8
                             }
                         }
@@ -2313,7 +2313,7 @@ AppWindow {
             width: parent.width; height: 6; radius: 3
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(Theme.teal, 0.85) }
+                GradientStop { position: 0.0; color: Theme.soften(Theme.waterFill, 0.85) }
                 GradientStop { position: 0.45; color: Theme.soften(Theme.warn, 0.85) }
                 GradientStop { position: 1.0; color: Theme.soften(Theme.danger, 0.95) }
             }

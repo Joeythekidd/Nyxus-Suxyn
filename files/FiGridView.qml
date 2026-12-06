@@ -97,7 +97,7 @@ GridView {
         Accessible.selected: cell.chosen
         Accessible.focusable: true
         RoseFace {
-            row: true; on: cell.chosen || cellDrop.containsDrag; roseRadius: Theme.rPlate; rowLit: pn.isActive ? 0.5 : 0.25
+            asRow: true; on: cell.chosen || cellDrop.containsDrag; roseRadius: Theme.rPlate; rowLit: pn.isActive ? 0.5 : 0.25
             anchors.fill: parent
             anchors.margins: 4
             radius: Theme.r2

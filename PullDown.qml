@@ -233,7 +233,7 @@ Scope {
         height: 32
         opacity: gb.enabled ? 1.0 : 0.4
         RoseFace {
-            plain: true; row: true; hot: gbHov.hovered; pressed: gbTap.pressed
+            plain: true; asRow: true; hot: gbHov.hovered; pressed: gbTap.pressed
             anchors.fill: parent
             radius: Theme.r1
             color: Theme.soften(Theme.text, gbTap.pressed ? 0.14 : (gbHov.hovered ? 0.07 : 0))
@@ -473,7 +473,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
                         RoseFace {
-                            plain: true; row: true; hot: moreHov.hovered; pressed: moreTap.pressed
+                            plain: true; asRow: true; hot: moreHov.hovered; pressed: moreTap.pressed
                             x: -Theme.s4
                             width: moreRow.width + Theme.s4 * 2
                             height: parent.height
@@ -648,7 +648,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 32
                             RoseFace {
-                                plain: true; row: true; hot: noteHov.hovered; pressed: noteTap.pressed
+                                plain: true; asRow: true; hot: noteHov.hovered; pressed: noteTap.pressed
                                 x: -Theme.s4
                                 width: parent.width + Theme.s4 * 2
                                 height: parent.height

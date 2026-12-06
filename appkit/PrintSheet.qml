@@ -336,7 +336,7 @@ Item {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             RoseFace {
-                                plain: true; pan: true
+                                plain: true; asWell: true
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: Theme.soften(Theme.void_, 0.55)

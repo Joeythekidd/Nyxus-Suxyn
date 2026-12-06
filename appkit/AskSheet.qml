@@ -256,7 +256,7 @@ Item {
                 }
             }
             RoseFace {
-                plain: true; pan: true
+                plain: true; asWell: true
                 id: codeWell
                 Layout.fillWidth: true
                 visible: sh.code.length > 0

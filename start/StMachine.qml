@@ -120,7 +120,7 @@ SetSlab {
             Repeater {
                 model: root.places
                 delegate: RoseFace {
-                    plain: true; row: true; hot: placeHover.hovered
+                    plain: true; asRow: true; hot: placeHover.hovered
                     id: place
                     required property var modelData
                     Layout.fillWidth: true
@@ -209,7 +209,7 @@ SetSlab {
         Repeater {
             model: root.recentFiles
             delegate: RoseFace {
-                plain: true; row: true; hot: recHover.hovered
+                plain: true; asRow: true; hot: recHover.hovered
                 id: rec
                 required property var modelData
                 Layout.fillWidth: true

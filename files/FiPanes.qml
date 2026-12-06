@@ -25,7 +25,7 @@ RowLayout {
         Layout.preferredWidth: 288
         Layout.fillHeight: true
         RoseFace {
-            pan: true; roseRadius: Theme.rPlate; poolA: 0.45
+            asWell: true; roseRadius: Theme.rPlate; poolA: 0.22
             anchors.fill: parent
             radius: Theme.r2
             color: Theme.soften(Theme.void_, 0.26)

@@ -96,7 +96,7 @@ Item {
         height: map.height
         clip: true
         RoseFace {
-            pan: true; roseRadius: Theme.rPlate
+            asWell: true; roseRadius: Theme.rPlate
             anchors.fill: parent
             radius: Theme.r3
             color: Theme.soften(Theme.void_, 0.62)

@@ -40,7 +40,7 @@ Item {
     // Theme.qml, so it cannot be the default here; `plum` is the look-aware
     // accent and is the very same #ff7847 under MAGMA, so this changes nothing
     // for a magma user and stops the bars being ember on the ICE look.
-    property color tint: Theme.plum
+    property color tint: Theme.plumFill
     property real intensity: 1.0
 
     // Ring-only.

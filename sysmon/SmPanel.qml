@@ -19,7 +19,7 @@ Item {
     clip: true
     implicitHeight: pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight
     RoseFace {
-        pan: true; roseRadius: Theme.rPlate
+        asWell: true; roseRadius: Theme.rPlate
         anchors.fill: parent
         radius: Theme.r2
         color: Theme.soften(Theme.washInk, Theme.aFaint)

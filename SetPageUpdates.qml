@@ -1275,7 +1275,7 @@ SetPage {
         note: qsTr("This is the installer's own output as it happens. Nothing is hidden.")
 
         RoseFace {
-            plain: true; pan: true; roseRadius: Theme.rPlate
+            plain: true; asWell: true; roseRadius: Theme.rPlate
             Layout.fillWidth: true
             Layout.preferredHeight: 180
             Layout.leftMargin: Theme.s4

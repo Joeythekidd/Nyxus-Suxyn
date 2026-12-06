@@ -109,7 +109,7 @@ ListView {
         Accessible.selected: rowItem.chosen
         Accessible.focusable: true
         RoseFace {
-            row: true; on: rowItem.chosen || rowDrop.containsDrag; rowLit: pn.isActive ? 0.5 : 0.25
+            asRow: true; on: rowItem.chosen || rowDrop.containsDrag; rowLit: pn.isActive ? 0.5 : 0.25
             anchors.fill: parent
             anchors.topMargin: 1
             anchors.bottomMargin: 1

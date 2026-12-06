@@ -57,7 +57,7 @@ Item {
     }
 
     RoseFace {
-        pan: true; roseRadius: Theme.rPlate; poolA: 0.3
+        asWell: true; roseRadius: Theme.rPlate; poolA: 0.15
         visible: pane.showWell
         anchors.fill: parent
         radius: Theme.r2

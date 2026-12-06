@@ -19,7 +19,7 @@ Item {
     TapHandler { onTapped: { if (fl.cat.length) win.showDevices(fl.cat); else if (fl.go.length) { win.query = ""; win.tab = fl.go; } } }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(fl.label, fl.value) }
     RoseFace {
-        plain: true; row: true; hot: flHov.hovered
+        plain: true; asRow: true; hot: flHov.hovered
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2

@@ -28,7 +28,7 @@ Item {
         signal tapped()
         implicitWidth: 34; implicitHeight: 34
         RoseFace {
-            plain: true; row: true; hot: bHov.hovered; roseRadius: 16
+            plain: true; asRow: true; hot: bHov.hovered; roseRadius: 16
             anchors.centerIn: parent
             width: 32; height: 32; radius: 16
             color: bHov.hovered ? Theme.soften(Theme.washInk, 0.08) : "transparent"
@@ -74,7 +74,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     height: 16; radius: 8
                     width: srcT.implicitWidth + 2 * Theme.s3
-                    color: Theme.soften(deck.a.otherSource ? Theme.plum : Theme.textDim, 0.25)
+                    color: Theme.soften(deck.a.otherSource ? Theme.plumFill : Theme.textDim, 0.25)
                     Text { id: srcT; anchors.centerIn: parent; text: deck.a.otherSource ? MediaSource.sourceLabel : qsTr("Last session"); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp }
                 }
                 Text {

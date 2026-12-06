@@ -54,7 +54,7 @@ Item {
                     barCount: 96
                     innerRadius: np.artSize / 2 + 4
                     spokeLength: 18
-                    tint: Theme.plum
+                    tint: Theme.plumFill
                 }
                 MediaArt {
                     anchors.centerIn: parent

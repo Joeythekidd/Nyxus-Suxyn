@@ -269,7 +269,7 @@ AppWindow {
         var k = win.srcKind(a);
         if (k === "aur") return Theme.warn;
         if (k === "flatpak") return Qt.color(Theme.litIce[5]);
-        if (k === "nyxus") return Theme.plum;
+        if (k === "nyxus") return Theme.plumFill;
         return Theme.accInk;
     }
     function fmtBytes(n) {

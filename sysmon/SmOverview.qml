@@ -105,13 +105,13 @@ ColumnLayout {
             title: qsTr("THROUGHPUT")
             trailing: [
                 SmLegend { win: smRoot.win; label: qsTr("Net"); value: win.netStr((win.netRx || 0) + (win.netTx || 0)); swatch: win.cTeal },
-                SmLegend { win: smRoot.win; label: qsTr("Disk"); value: win.rateStr((win.diskR || 0) + (win.diskW || 0), false); swatch: win.cWarmGlow }
+                SmLegend { win: smRoot.win; label: qsTr("Disk"); value: win.rateStr((win.diskR || 0) + (win.diskW || 0), false); swatch: win.cAltGlow }
             ]
             SmChart { win: smRoot.win;
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 series: [{ key: "rx", color: win.cTeal, label: qsTr("Down") }, { key: "tx", color: win.cIce, label: qsTr("Up"), fill: false },
-                         { key: "dr", color: win.cWarmGlow, label: qsTr("Disk read"), fill: false }, { key: "dw", color: win.cWarm, label: qsTr("Disk write"), fill: false }]
+                         { key: "dr", color: win.cAltGlow, label: qsTr("Disk read"), fill: false }, { key: "dw", color: win.cAlt, label: qsTr("Disk write"), fill: false }]
                 yMax: 0; floorMax: 131072
                 fmt: function (v) { return win.rateStr(v, false); }
             }

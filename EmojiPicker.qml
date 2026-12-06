@@ -569,7 +569,7 @@ PanelWindow {
                     height: grid.cellHeight
 
                     RoseFace {
-                        plain: true; row: true; on: cell.index === root.cursor; hot: cellHov.hovered
+                        plain: true; asRow: true; on: cell.index === root.cursor; hot: cellHov.hovered
                         anchors.fill: parent
                         anchors.margins: 2
                         radius: Theme.r1

@@ -462,7 +462,7 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         RoseFace {
-                            pan: true; roseRadius: Theme.rPlate
+                            asWell: true; roseRadius: Theme.rPlate
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.soften(Theme.void_, 0.34)
@@ -492,7 +492,7 @@ AppWindow {
                                 width: list.width
                                 height: 58
                                 RoseFace {
-                                    row: true; on: row.chosen
+                                    asRow: true; on: row.chosen
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     radius: Theme.r1
@@ -626,7 +626,7 @@ AppWindow {
                         Layout.preferredWidth: 320
                         Layout.fillHeight: true
                         RoseFace {
-                            pan: true; roseRadius: Theme.rPlate
+                            asWell: true; roseRadius: Theme.rPlate
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.soften(Theme.void_, 0.26)

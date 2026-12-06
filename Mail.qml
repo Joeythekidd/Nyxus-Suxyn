@@ -1922,7 +1922,7 @@ AppWindow {
                                 width: list.width
                                 height: win.rowH
                                 RoseFace {
-                                    plain: true; row: true; on: row.current || row.picked; hot: rowHov.hovered; pressed: rowTap.pressed; rowLit: row.current ? 0.45 : 0.28
+                                    plain: true; asRow: true; on: row.current || row.picked; hot: rowHov.hovered; pressed: rowTap.pressed; rowLit: row.current ? 0.45 : 0.28
                                     anchors.fill: parent
                                     anchors.topMargin: 1; anchors.bottomMargin: 1
                                     radius: Theme.r1
@@ -2085,7 +2085,7 @@ AppWindow {
 
                 // ── the reading pane ──
                 RoseFace {
-                    plain: true; pan: true; roseRadius: Theme.rPlate; poolA: 0.45
+                    plain: true; asWell: true; roseRadius: Theme.rPlate; poolA: 0.22
                     id: readBox
                     visible: win.prefs.pane !== "off" || win.readOpen
                     Layout.fillWidth: true
@@ -2238,7 +2238,7 @@ AppWindow {
                             }
                             // pictures blocked
                             RoseFace {
-                                plain: true; still: true; spill: 0
+                                plain: true; still: true; spillA: 0
                                 visible: !!win.body && win.body.blocked > 0 && !win.showRemote
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 40
@@ -2257,7 +2257,7 @@ AppWindow {
                             }
                             // a mailing list
                             RoseFace {
-                                plain: true; still: true; spill: 0
+                                plain: true; still: true; spillA: 0
                                 visible: !!win.body && !!win.body.unsub && win.body.unsub.how.length > 0
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 40

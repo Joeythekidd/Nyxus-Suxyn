@@ -18,7 +18,7 @@ Item {
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(pl.label, pl.value) }
     TapHandler { onDoubleTapped: win.copyText(pl.value) }
     RoseFace {
-        plain: true; row: true; hot: plHov.hovered
+        plain: true; asRow: true; hot: plHov.hovered
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2

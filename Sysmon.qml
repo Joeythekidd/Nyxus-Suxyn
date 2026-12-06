@@ -171,10 +171,12 @@ AppWindow {
     readonly property bool alertNotify: SettingsStore.boolValue("app_mon_alert_notify", false)
 
     // ── palette: one look (ice / Nyxus-Alien), copper only for heat/warm ──
-    readonly property color cTeal: Theme.teal
+    readonly property color cTeal: Theme.rose ? Theme.roseCalBlue : Theme.teal
     readonly property color cIce: Theme.icePrime
-    readonly property color cPlum: Theme.plum
-    readonly property color cLav: Theme.plumGlow
+    readonly property color cPlum: Theme.rose ? Theme.roseViolet : Theme.plum
+    readonly property color cLav: Theme.rose ? Theme.roseBlush : Theme.plumGlow
+    readonly property color cAlt: Theme.rose ? Theme.rosePink : Theme.copper           // the extra series that is NOT heat (disk, swap)
+    readonly property color cAltGlow: Theme.rose ? Theme.roseBlush : Theme.copperGlow
     readonly property color cWarm: Theme.copper
     readonly property color cWarmGlow: Theme.copperGlow
     readonly property color cWarmDeep: Theme.copperDeep

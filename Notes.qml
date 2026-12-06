@@ -2192,7 +2192,7 @@ AppWindow {
                         anchors.fill: parent
 
                         RoseFace {
-                            row: true; on: row.current; roseRadius: Theme.rPlate
+                            asRow: true; on: row.current; roseRadius: Theme.rPlate
                             anchors.fill: parent
                             radius: Theme.r2
                             color: row.current ? Theme.soften(Theme.accFill, 0.20) : "transparent"
@@ -2424,7 +2424,7 @@ AppWindow {
                 Layout.fillHeight: true
 
                 RoseFace {
-                    pan: true; roseRadius: Theme.rPlate; poolA: 0.45
+                    asWell: true; roseRadius: Theme.rPlate; poolA: 0.22
                     anchors.fill: parent
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.34)
@@ -2832,7 +2832,7 @@ AppWindow {
                 // right-click or Menu = the same menu as in Read; Delete removes (with Undo). Split / Read draw
                 // them inline instead, so the shelf hides there.
                 RoseFace {
-                    plain: true; pan: true; roseRadius: Theme.rPlate
+                    plain: true; asWell: true; roseRadius: Theme.rPlate
                     id: shelf
                     readonly property var items: {
                         var out = [], bl = render.blocks || [];

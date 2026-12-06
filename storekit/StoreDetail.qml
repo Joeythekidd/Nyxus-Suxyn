@@ -190,7 +190,7 @@ Flickable {
                     height: shots.height
                     width: Math.round(height * 16 / 10)
                     RoseFace {
-                        pan: true; roseRadius: Theme.rPlate
+                        asWell: true; roseRadius: Theme.rPlate
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, 0.5)
                         border.width: Theme.hair
@@ -508,7 +508,7 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: planCol.implicitHeight + 2 * Theme.s5
                     visible: dt.src !== "aur" || dt.inst
-                    RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+                    RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                     ColumnLayout {
                         id: planCol
                         anchors.fill: parent; anchors.margins: Theme.s5

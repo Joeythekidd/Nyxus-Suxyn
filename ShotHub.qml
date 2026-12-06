@@ -374,7 +374,7 @@ AppWindow {
         Layout.preferredHeight: 76
         opacity: hub.busy ? 0.5 : 1
         RoseFace {
-            pan: true; roseRadius: Theme.rPlate
+            asWell: true; roseRadius: Theme.rPlate
             id: face
             anchors.fill: parent
             radius: Theme.r2

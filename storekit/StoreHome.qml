@@ -72,7 +72,7 @@ Flickable {
                 Layout.fillHeight: true
                 HoverHandler { id: heroHov }
                 RoseFace {
-                    pan: true; roseRadius: Theme.rPlate; ring: heroHov.hovered ? Theme.soften(Theme.roseLavender, 0.55) : "transparent"
+                    asWell: true; roseRadius: Theme.rPlate; edgeInk: heroHov.hovered ? Theme.soften(Theme.roseLavender, 0.55) : "transparent"
                     anchors.fill: parent
                     radius: Theme.r3
                     color: Theme.soften(Theme.void_, 0.55)
@@ -226,7 +226,7 @@ Flickable {
                 Layout.preferredWidth: 300
                 Layout.fillHeight: true
                 RoseFace {
-                    pan: true; roseRadius: Theme.rPlate
+                    asWell: true; roseRadius: Theme.rPlate
                     anchors.fill: parent
                     radius: Theme.r3
                     color: Theme.soften(Theme.void_, 0.34)

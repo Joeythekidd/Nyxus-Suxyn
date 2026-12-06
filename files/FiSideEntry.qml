@@ -27,7 +27,7 @@ Item {
     implicitHeight: Theme.gramRowCompact + 4 + (se.meter >= 0 ? 6 : 0)
     opacity: se.dimmed ? 0.55 : 1
     RoseFace {
-        on: se.current || seDrop.containsDrag; visible: !Theme.rose || on; spill: 0.7
+        on: se.current || seDrop.containsDrag; visible: !Theme.rose || on; spillA: 0.7
         anchors.fill: parent
         radius: Theme.r2
         color: seDrop.containsDrag ? Theme.soften(Theme.accFill, 0.30) : (se.current ? Theme.soften(Theme.accFill, 0.20) : "transparent")

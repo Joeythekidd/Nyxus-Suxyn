@@ -393,7 +393,7 @@ Item {
                     y: Theme.s2
                     spacing: Theme.s3
                     RoseFace {
-                        well: true; small: true; sink: false; spill: 0; rimFloor: 0.34; litHover: 0; hot: replyInput.activeFocus
+                        carved: true; small: true; sink: false; spillA: 0; rimFloor: 0.34; litHover: 0; hot: replyInput.activeFocus
                         width: textCol.width - sendPill.width - Theme.s3; height: Theme.instBtnHSm
                         radius: Theme.r1
                         color: Theme.soften(Theme.void_, 0.6)
@@ -507,7 +507,7 @@ Item {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: card.ms(Theme.durQuick) } }
             RoseFace {
-                row: true; roseRadius: width / 2; hot: closeArea.containsMouse; pressed: closeArea.pressed
+                asRow: true; roseRadius: width / 2; hot: closeArea.containsMouse; pressed: closeArea.pressed
                 anchors.fill: parent
                 radius: width / 2
                 color: Theme.soften(Theme.textDim, closeArea.containsMouse ? Theme.aRim : 0)

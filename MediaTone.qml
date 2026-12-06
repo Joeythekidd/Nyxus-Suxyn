@@ -130,7 +130,7 @@ Item {
                         var grad = c.createLinearGradient(0, curve.yOf(12), 0, curve.yOf(-12));
                         grad.addColorStop(0, Qt.rgba(Theme.tealInk.r, Theme.tealInk.g, Theme.tealInk.b, 0.34));
                         grad.addColorStop(0.5, Qt.rgba(Theme.icePrime.r, Theme.icePrime.g, Theme.icePrime.b, 0.06));
-                        grad.addColorStop(1, Qt.rgba(Theme.plum.r, Theme.plum.g, Theme.plum.b, 0.30));
+                        grad.addColorStop(1, Qt.rgba(Theme.plumFill.r, Theme.plumFill.g, Theme.plumFill.b, 0.30));
                         c.beginPath();
                         c.moveTo(pts[0][0], zero);
                         for (var k = 0; k < pts.length; k++) c.lineTo(pts[k][0], pts[k][1]);
@@ -175,7 +175,7 @@ Item {
                             width: hMouse.pressed || hHov.hovered ? 18 : 14; height: width; radius: width / 2
                             color: hMouse.pressed ? Theme.weaveGlow : Theme.text
                             border.width: 2
-                            border.color: h.db > 0.25 ? Theme.tealInk : (h.db < -0.25 ? Theme.plum : Theme.seamInk)
+                            border.color: h.db > 0.25 ? Theme.tealInk : (h.db < -0.25 ? Theme.plumFill : Theme.seamInk)
                             Behavior on width { NumberAnimation { duration: Theme.durHover } }
                         }
                         Text {

@@ -1465,7 +1465,7 @@ AppWindow {
                             width: baseBlock.width
                             height: brow.modelData.b === 2 ? baseBlock.binH : baseBlock.rowH
                             RoseFace {
-                                row: true; on: brow.picked; rowLit: 0.35
+                                asRow: true; on: brow.picked; rowLit: 0.35
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: brow.picked ? Theme.soften(Theme.weave, 0.10) : "transparent"
@@ -1855,7 +1855,7 @@ AppWindow {
                             readonly property string answerRaw: trow.modelData.raw || String(trow.modelData.result).replace(/,/g, "")
 
                             RoseFace {
-                                pan: true; roseRadius: Theme.rPlate
+                                asWell: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.washInk, Theme.aFaint)
@@ -1971,7 +1971,7 @@ AppWindow {
                             width: memList.width
                             height: 56
                             RoseFace {
-                                pan: true; roseRadius: Theme.rPlate
+                                asWell: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.washInk, Theme.aFaint)
@@ -2371,7 +2371,7 @@ AppWindow {
                             width: parent.width
                             height: noFeedBody.implicitHeight + 2 * Theme.s5
                             RoseFace {
-                                pan: true; roseRadius: Theme.rPlate
+                                asWell: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.washInk, Theme.aFaint)

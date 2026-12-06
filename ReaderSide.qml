@@ -307,7 +307,7 @@ Item {
                     width: noteList.width - Theme.s5
                     height: nCol.implicitHeight + Theme.s4 * 2
                     RoseFace {
-                        plain: true; row: true; hot: nHov.hovered
+                        plain: true; asRow: true; hot: nHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: nHov.hovered ? Theme.soften(Theme.washDim, Theme.aRim) : Theme.soften(Theme.washDim, 0.05)
@@ -451,7 +451,7 @@ Item {
         signal context(real gx, real gy)
         height: row.tall || row.sub.length ? Math.max(48, rCol.implicitHeight + Theme.s4 * 2) : 34
         RoseFace {
-            plain: true; row: true; on: row.current; hot: rHov.hovered
+            plain: true; asRow: true; on: row.current; hot: rHov.hovered
             anchors.fill: parent
             radius: Theme.r1
             color: row.current ? Theme.soften(Theme.accFill, 0.20)

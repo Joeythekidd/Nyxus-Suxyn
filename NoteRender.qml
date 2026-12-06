@@ -170,7 +170,7 @@ Item {
 
                         // the box
                         RoseFace {
-                            roseRadius: 4; small: true; well: true; rimFloor: 0.66; on: tk.done; hot: boxHov.hovered
+                            roseRadius: 4; small: true; carved: true; rimFloor: 0.66; on: tk.done; hot: boxHov.hovered
                             id: box
                             x: tk.pad
                             y: Math.round((Theme.s8 - height) / 2)
@@ -289,7 +289,7 @@ Item {
                         width: blk.width
                         height: cd.implicitHeight + Theme.s5 * 2
                         RoseFace {
-                            pan: true
+                            asWell: true
                             anchors.fill: parent
                             radius: Theme.r1
                             color: Theme.soften(Theme.washInk, Theme.aFaint)

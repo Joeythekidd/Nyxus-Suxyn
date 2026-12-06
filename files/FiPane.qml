@@ -659,7 +659,7 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             RoseFace {
-                pan: true; roseRadius: Theme.rPlate; poolA: 0.45; ring: pn.isActive && win.split ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
+                asWell: true; roseRadius: Theme.rPlate; poolA: 0.22; edgeInk: pn.isActive && win.split ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.34)

@@ -96,7 +96,7 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true
         Layout.preferredHeight: auCol.implicitHeight + 2 * Theme.s5
-        RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+        RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
         RowLayout {
             id: auCol
             anchors.fill: parent
@@ -173,7 +173,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: up.lu && up.lu.ok !== undefined
         Layout.preferredHeight: luCol.implicitHeight + 2 * Theme.s5
-        RoseFace { pan: true; roseRadius: Theme.rPlate; ring: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : "transparent"; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
+        RoseFace { asWell: true; roseRadius: Theme.rPlate; edgeInk: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : "transparent"; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
                      border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : Theme.soften(Theme.washInk, Theme.aWash) }
         ColumnLayout {
             id: luCol

@@ -417,7 +417,7 @@ AppWindow {
                                 Drag.supportedActions: Qt.CopyAction
                                 Drag.mimeData: ({ "text/plain": win.cardLine(row.modelData) })
                                 RoseFace {
-                                    plain: true; row: true; on: win.sel === row.index; hot: rowHov.hovered
+                                    plain: true; asRow: true; on: win.sel === row.index; hot: rowHov.hovered
                                     anchors.fill: parent
                                     anchors.topMargin: 1
                                     anchors.bottomMargin: 1

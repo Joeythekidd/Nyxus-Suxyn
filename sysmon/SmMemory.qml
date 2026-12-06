@@ -28,12 +28,12 @@ ColumnLayout {
             title: qsTr("USAGE")
             trailing: [
                 SmLegend { win: smRoot.win; label: qsTr("Memory"); value: win.pct1(win.memPct); swatch: win.cPlum },
-                SmLegend { win: smRoot.win; label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? win.pct1(win.swapPct) : qsTr("none"); swatch: win.cWarmGlow }
+                SmLegend { win: smRoot.win; label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? win.pct1(win.swapPct) : qsTr("none"); swatch: win.cAltGlow }
             ]
             SmChart { win: smRoot.win;
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                series: [{ key: "mem", color: win.cPlum, label: qsTr("Memory") }, { key: "swap", color: win.cWarmGlow, label: qsTr("Swap"), fill: false }]
+                series: [{ key: "mem", color: win.cPlum, label: qsTr("Memory") }, { key: "swap", color: win.cAltGlow, label: qsTr("Swap"), fill: false }]
             }
             SmStackBar { parts: win.memParts }
             Flow {
@@ -93,7 +93,7 @@ ColumnLayout {
             SmStatCell { label: qsTr("Page tables"); value: win.sizeKb(win.mem.pageTablesKb); sub: win.hasNum(win.mem.kernelStackKb) ? qsTr("stacks %1").arg(win.sizeKb(win.mem.kernelStackKb)) : "" }
             SmStatCell { label: qsTr("Dirty / writeback"); value: win.sizeKb(win.mem.dirtyKb); sub: win.sizeKb(win.mem.writebackKb) }
             SmStatCell { label: qsTr("Mapped files"); value: win.sizeKb(win.mem.mappedKb) }
-            SmStatCell { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? win.sizeKb(win.mem.swapUsedKb) : qsTr("none"); sub: win.mem.swapTotalKb > 0 ? qsTr("of %1").arg(win.sizeKb(win.mem.swapTotalKb)) : "" ; valueColor: win.cWarmGlow }
+            SmStatCell { label: qsTr("Swap"); value: win.mem.swapTotalKb > 0 ? win.sizeKb(win.mem.swapUsedKb) : qsTr("none"); sub: win.mem.swapTotalKb > 0 ? qsTr("of %1").arg(win.sizeKb(win.mem.swapTotalKb)) : "" ; valueColor: win.cAltGlow }
             SmStatCell { label: qsTr("Swap cached"); value: win.sizeKb(win.mem.swapCachedKb) }
             SmStatCell { label: qsTr("zram"); value: win.zram.present ? win.sizeKb(win.zram.usedKb) : qsTr("none"); sub: win.zram.present ? qsTr("%1 · %2× ratio").arg(win.zram.algo).arg(win.zram.ratio) : "" }
             SmStatCell { label: qsTr("Huge pages"); value: win.hasNum(win.mem.hugeTotal) && win.mem.hugeTotal > 0 ? qsTr("%1 of %2 free").arg(win.mem.hugeFree).arg(win.mem.hugeTotal) : qsTr("none") }

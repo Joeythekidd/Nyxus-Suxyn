@@ -29,7 +29,7 @@ Item {
         ], null, cr.cat.label, 0, 0)
     }
     RoseFace {
-        plain: true; row: true; hot: crHov.hovered
+        plain: true; asRow: true; hot: crHov.hovered
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2

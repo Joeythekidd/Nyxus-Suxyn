@@ -2133,7 +2133,7 @@ SetPage {
 
     // A plain framed one-line field. Theme tokens only.
     component NyxField: RoseFace {
-        plain: true; field: true; hot: inp.activeFocus; ring: inp.activeFocus ? Theme.roseBlush : "transparent"
+        plain: true; asField: true; hot: inp.activeFocus; edgeInk: inp.activeFocus ? Theme.roseBlush : "transparent"
         id: fld
         property alias text: inp.text
         property string placeholder: ""

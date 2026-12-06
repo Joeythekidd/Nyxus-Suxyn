@@ -55,7 +55,7 @@ Item {
         hot: hov.hovered || sw.rowHot
         pressed: tap.pressed
         sink: false
-        well: true; small: true
+        carved: true; small: true
         rimFloor: 0.56
         roseRadius: height / 2
         anchors.fill: parent

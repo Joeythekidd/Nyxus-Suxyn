@@ -753,7 +753,7 @@ FloatingWindow {
                     x: Theme.s6; y: Theme.s6
                     width: parent.width - 2 * Theme.s6; height: 40
                     // ROSE: a field is a carved well; the rim wakes under the pointer and while you type
-                    RoseFace { visible: Theme.rose; field: true; anchors.fill: parent; roseRadius: Theme.rPlate; hot: searchBoxHov.hovered || search.activeFocus }
+                    RoseFace { visible: Theme.rose; asField: true; anchors.fill: parent; roseRadius: Theme.rPlate; hot: searchBoxHov.hovered || search.activeFocus }
                     HoverHandler { id: searchBoxHov }
                     StartSlab {
                         visible: !Theme.rose
@@ -811,7 +811,7 @@ FloatingWindow {
                         }
                     }
                     RoseFace {
-                        small: true; still: true; spill: 0
+                        small: true; still: true; spillA: 0
                         id: keycap
                         visible: search.text === "" && !search.activeFocus
                         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
@@ -1182,7 +1182,7 @@ FloatingWindow {
                         implicitHeight: 46
 
                         RoseFace {
-                            plain: true; row: true; on: hit.on; hot: hitHov.hovered
+                            plain: true; asRow: true; on: hit.on; hot: hitHov.hovered
                             anchors.fill: parent
                             radius: Theme.r1
                             visible: hit.on || hitHov.hovered

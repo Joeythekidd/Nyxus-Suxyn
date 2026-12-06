@@ -2924,6 +2924,8 @@ Singleton {
     readonly property color tealInk:    rose ? "#8FA9FF" : tealGlow                   // teal that meant "playing / on / this one"
     readonly property color waterInk:   rose ? roseAzureText : tealGlow               // teal that means water (rain, snow, humidity)
     readonly property color paleInk:    rose ? "#CBA0FF" : lookPale
+    readonly property color waterFill:  rose ? roseAzure : teal                       // rain, snow and humidity bars
+    readonly property color plumFill:   rose ? roseViolet : plum                      // plum as a second series or a mark
     readonly property color weave:      rose ? rosePink : copper                      // the warm mark of what is chosen, new or "now"
     readonly property color weaveGlow:  rose ? roseBlush : copperGlow                 // the same as ink, or a lit end
     readonly property color weaveDeep:  rose ? roseIndigo : copperDeep                // the cool start of a fill

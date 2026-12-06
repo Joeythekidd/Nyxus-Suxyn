@@ -8,7 +8,7 @@ import QtQuick.Shapes
 
 // A plain row for the tables on Services / Connections / Startup.
 RoseFace {
-    plain: true; row: true; hot: rb.lit
+    plain: true; asRow: true; hot: rb.lit
     id: rb
     required property var win
     

@@ -341,7 +341,7 @@ Item {
                         required property int index
                         height: 10
                         width: fmBar.width * (parent.parent.fm[modelData] || 0) / parent.parent.total
-                        color: [Theme.tealInk, Theme.plum, Theme.weave, Theme.icePrime, Theme.textMuted][index % 5]
+                        color: [Theme.tealInk, Theme.plumFill, Theme.weave, Theme.icePrime, Theme.textMuted][index % 5]
                     }
                 }
             }
@@ -354,7 +354,7 @@ Item {
                         required property string modelData
                         required property int index
                         text: "■ " + String(modelData).toUpperCase() + "  " + (parent.parent.fm[modelData] || 0)
-                        color: [Theme.tealInk, Theme.plum, Theme.weave, Theme.icePrime, Theme.textMuted][index % 5]
+                        color: [Theme.tealInk, Theme.plumFill, Theme.weave, Theme.icePrime, Theme.textMuted][index % 5]
                         font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                     }
                 }

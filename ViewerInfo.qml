@@ -123,7 +123,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 84
                 RoseFace {
-                    pan: true
+                    asWell: true
                     anchors.fill: parent
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, 0.55)

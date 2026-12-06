@@ -119,7 +119,7 @@ Item {
         signal tapped()
         width: 24; height: 24
         RoseFace {
-            plain: true; row: true; hot: arrowHov.hovered; pressed: arrowTap.pressed
+            plain: true; asRow: true; hot: arrowHov.hovered; pressed: arrowTap.pressed
             anchors.fill: parent
             radius: Theme.s2
             color: Theme.soften(Theme.litState[5], arrowTap.pressed ? 0.26 : (arrowHov.hovered ? 0.16 : 0))
@@ -265,8 +265,8 @@ Item {
                     // discs read as a waffle, not a month.
                     RoseFace {
                         // ROSE (PORT.md 3.5): today is a lit disc, the chosen day a woken rim
-                        plain: true; small: true; roseRadius: calRoot.stone / 2; spill: cell.isToday ? 0.6 : 0
-                        rimRest: 0; body: cell.isToday || cell.isSelected || cellHov.hovered
+                        plain: true; small: true; roseRadius: calRoot.stone / 2; spillA: cell.isToday ? 0.6 : 0
+                        rimRest: 0; inkBody: cell.isToday || cell.isSelected || cellHov.hovered
                         on: cell.isToday; hot: cellHov.hovered || cell.isSelected; pressed: cellTap.pressed
                         x: Math.floor((cell.width - calRoot.stone) / 2)
                         y: 0

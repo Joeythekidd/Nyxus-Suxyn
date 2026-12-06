@@ -498,7 +498,7 @@ Item {
                     RimLight { visible: Theme.rose && !row.sep && row.danger; anchors.fill: parent; radius: Theme.rIn; heat: true
                         body: false; spill: 0; rimRest: 0; hot: row.hot; litHover: 0.34 }
                     RoseFace {
-                        row: true; hot: row.hot && !row.danger
+                        asRow: true; hot: row.hot && !row.danger
                         visible: !row.sep
                         anchors.fill: parent
                         radius: Theme.r2

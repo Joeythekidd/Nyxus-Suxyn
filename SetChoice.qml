@@ -293,7 +293,7 @@ Item {
     }
     RoseFace {
         id: btn
-        body: choice._opts.length > 0
+        inkBody: choice._opts.length > 0
         rimRest: choice._opts.length > 0 ? Theme.rimRest : 0
         hot: btnHov.hovered || menu.open; pressed: btnTap.pressed; small: true
         visible: !choice.segmented

@@ -1565,7 +1565,7 @@ AppWindow {
                 // the radius every card and row in the shell takes, instead of
                 // the instrument's TL/BR chamfer).
                 RoseFace {
-                    pan: true; roseRadius: Theme.rPlate; poolA: 0.3
+                    asWell: true; roseRadius: Theme.rPlate; poolA: 0.15
                     anchors.fill: parent
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.94)      // the immersive well: near-black, content colour

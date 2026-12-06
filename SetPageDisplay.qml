@@ -1205,7 +1205,7 @@ SetPage {
             clip: true
 
             RoseFace {
-                plain: true; pan: true; roseRadius: Theme.rPlate
+                plain: true; asWell: true; roseRadius: Theme.rPlate
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, Theme.gSunk)

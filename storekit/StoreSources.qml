@@ -46,7 +46,7 @@ Flickable {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
-                    RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+                    RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
@@ -76,7 +76,7 @@ Flickable {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 52
-                RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+                RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                     spacing: Theme.s5
@@ -105,7 +105,7 @@ Flickable {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
-                    RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+                    RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
@@ -190,7 +190,7 @@ Flickable {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: upCol.implicitHeight + 2 * Theme.s5
-                RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+                RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                 ColumnLayout {
                     id: upCol
                     anchors.fill: parent; anchors.margins: Theme.s5
@@ -227,7 +227,7 @@ Flickable {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: auCol.implicitHeight + 2 * Theme.s5
-                RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+                RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                 ColumnLayout {
                     id: auCol
                     anchors.fill: parent; anchors.margins: Theme.s5

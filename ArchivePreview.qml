@@ -23,7 +23,7 @@ Item {
 
     // the window floor this pane sits on: one hairline frame, like the list beside it
     RoseFace {
-        pan: true; roseRadius: Theme.rPlate
+        asWell: true; roseRadius: Theme.rPlate
         anchors.fill: parent
         radius: Theme.r2
         color: Theme.soften(Theme.void_, 0.34)
@@ -77,7 +77,7 @@ Item {
             Layout.minimumHeight: 80
             clip: true
             RoseFace {
-                pan: true
+                asWell: true
                 anchors.fill: parent
                 radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.42)

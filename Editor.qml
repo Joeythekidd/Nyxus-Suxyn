@@ -1677,7 +1677,7 @@ AppWindow {
 
                 // the text well
                 RoseFace {
-                    plain: true; pan: true; roseRadius: Theme.rPlate; poolA: 0.45; ring: edit.activeFocus ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
+                    plain: true; asWell: true; roseRadius: Theme.rPlate; poolA: 0.22; edgeInk: edit.activeFocus ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
                     id: well
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1869,7 +1869,7 @@ AppWindow {
 
                 // Markdown preview
                 RoseFace {
-                    plain: true; pan: true; roseRadius: Theme.rPlate; poolA: 0.45
+                    plain: true; asWell: true; roseRadius: Theme.rPlate; poolA: 0.22
                     visible: win.prefs.preview && pane.lang === "md"
                     Layout.fillHeight: true
                     Layout.preferredWidth: Math.round(pane.width * 0.44)

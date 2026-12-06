@@ -320,7 +320,7 @@ Item {
     // cursor each have exactly one treatment.
     component Wash: RoseFace {
         property bool lit: true
-        on: lit; row: true; roseRadius: Theme.rPlate; rowLit: 0.42
+        on: lit; asRow: true; roseRadius: Theme.rPlate; rowLit: 0.42
         radius: Theme.r2
         color: Theme.soften(start.hot0, Theme.aWash)
         border.width: 1

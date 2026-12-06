@@ -97,7 +97,7 @@ Item {
                     required property var modelData
                     width: 22; height: 22
                     RoseFace {
-                        plain: true; row: true; hot: arrHov.hovered
+                        plain: true; asRow: true; hot: arrHov.hovered
                         anchors.fill: parent; radius: 6
                         color: arrHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent"
                     }
@@ -201,8 +201,8 @@ Item {
                     color: Theme.soften(Qt.tint(Theme.weaveDeep, Theme.soften(Theme.weaveGlow, t)), 0.30 + 0.45 * t)
                 }
                 RoseFace {
-                    plain: true; small: true; roseRadius: width / 2; spill: c.today ? 0.6 : 0; rimRest: 0
-                    body: c.today || c.sel || cHov.hovered; on: c.today; hot: cHov.hovered || c.sel
+                    plain: true; small: true; roseRadius: width / 2; spillA: c.today ? 0.6 : 0; rimRest: 0
+                    inkBody: c.today || c.sel || cHov.hovered; on: c.today; hot: cHov.hovered || c.sel
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) - 4; height: width; radius: width / 2
                     color: c.today ? Theme.accInk : (cHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")

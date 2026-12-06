@@ -550,7 +550,7 @@ Scope {
                                 readonly property var src: thumb.htop ? thumb.htop.wayland : null
                                 property bool has: false
                                 RoseFace {
-                                    plain: true; pan: true
+                                    plain: true; asWell: true
                                     anchors.fill: parent
                                     radius: 8
                                     color: Theme.soften(Theme.void_, 0.45)
@@ -581,7 +581,7 @@ Scope {
                                 }
                                 // where it is, when it is not on this desktop
                                 RoseFace {
-                                    plain: true; small: true; still: true; roseRadius: 9; spill: 0
+                                    plain: true; small: true; still: true; roseRadius: 9; spillA: 0
                                     visible: !cardSlot.modelData.onCur
                                     anchors.left: parent.left
                                     anchors.bottom: parent.bottom

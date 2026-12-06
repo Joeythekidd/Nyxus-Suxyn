@@ -79,7 +79,7 @@ Item {
                         required property var modelData
                         width: 22; height: 22
                         RoseFace {
-                            row: true; hot: btHov.hovered
+                            asRow: true; hot: btHov.hovered
                             anchors.fill: parent
                             radius: Theme.r1 - 2
                             color: Theme.soften(Theme.textDim, btHov.hovered ? Theme.aRim : 0)

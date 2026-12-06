@@ -1024,7 +1024,7 @@ AppWindow {
 
             // ── the well ────────────────────────────────────────────────
             RoseFace {
-                pan: true; roseRadius: Theme.rPlate; poolA: 0.45
+                asWell: true; roseRadius: Theme.rPlate; poolA: 0.22
                 id: well
                 Layout.fillWidth: true
                 Layout.fillHeight: true

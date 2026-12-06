@@ -164,7 +164,7 @@ Item {
                 }
                 // an empty album
                 RoseFace {
-                    pan: true; roseRadius: Theme.rPlate
+                    asWell: true; roseRadius: Theme.rPlate
                     visible: !cards.people && !cd.isNew && !cd.isSmart && cd.pths.length === 0
                     anchors.fill: parent
                     radius: Theme.r3

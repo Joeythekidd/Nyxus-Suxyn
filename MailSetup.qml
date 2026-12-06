@@ -422,7 +422,7 @@ ColumnLayout {
         }
         Lbl { text: qsTr("Signature") }
         RoseFace {
-            plain: true; pan: true; roseRadius: Theme.rPlate; ring: aSig.activeFocus ? Theme.roseBlush : "transparent"
+            plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: aSig.activeFocus ? Theme.roseBlush : "transparent"
             Layout.fillWidth: true
             Layout.preferredHeight: 96
             radius: Theme.r1
@@ -444,7 +444,7 @@ ColumnLayout {
         Repeater {
             model: su.ids
             delegate: RoseFace {
-                plain: true; pan: true; roseRadius: Theme.rPlate
+                plain: true; asWell: true; roseRadius: Theme.rPlate
                 id: idr
                 required property var modelData
                 required property int index

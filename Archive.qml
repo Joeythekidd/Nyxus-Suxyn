@@ -1240,7 +1240,7 @@ AppWindow {
                     Layout.rightMargin: Theme.s4
                     implicitHeight: 28
                     RoseFace {
-                        plain: true; row: true; on: node.here; hot: nodeHov.hovered
+                        plain: true; asRow: true; on: node.here; hot: nodeHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: node.here ? FaceKit.instWashHot : nodeHov.hovered ? FaceKit.instWash : "transparent"
@@ -1360,7 +1360,7 @@ AppWindow {
                                 spacing: Theme.s1
                                 NyxIcon { visible: crumb.index > 0; anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 10; color: FaceKit.instMuted }
                                 RoseFace {
-                                    plain: true; row: true; hot: crumbHov.hovered && !last
+                                    plain: true; asRow: true; hot: crumbHov.hovered && !last
                                     anchors.verticalCenter: parent.verticalCenter
                                     height: 24
                                     width: (crumbText.visible ? crumbText.implicitWidth : 14) + 2 * Theme.s3
@@ -1423,7 +1423,7 @@ AppWindow {
                     Layout.fillHeight: true
 
                     RoseFace {
-                        pan: true; roseRadius: Theme.rPlate
+                        asWell: true; roseRadius: Theme.rPlate
                         anchors.fill: parent
                         visible: win.hasArch
                         radius: Theme.r2
@@ -1528,7 +1528,7 @@ AppWindow {
                                     width: fl.width
                                     height: win.rowH
                                     RoseFace {
-                                        plain: true; row: true; on: row.chosen; hot: rowMouse.containsMouse
+                                        plain: true; asRow: true; on: row.chosen; hot: rowMouse.containsMouse
                                         anchors.fill: parent
                                         color: row.chosen ? FaceKit.instWashHot : rowMouse.containsMouse ? FaceKit.instWash : "transparent"
                                     }
@@ -1708,7 +1708,7 @@ AppWindow {
                             Layout.fillHeight: true
                             Layout.preferredWidth: 3
                             RoseFace {
-                                pan: true; roseRadius: Theme.rPlate; ring: win.dropOver ? Theme.roseBlush : "transparent"
+                                asWell: true; roseRadius: Theme.rPlate; edgeInk: win.dropOver ? Theme.roseBlush : "transparent"
                                 anchors.fill: parent
                                 radius: Theme.r3
                                 color: Theme.soften(Theme.void_, 0.30)

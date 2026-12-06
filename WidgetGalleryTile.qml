@@ -39,7 +39,7 @@ Item {
 
         // ── the preview ──
         RoseFace {
-            plain: true; pan: true
+            plain: true; asWell: true
             id: pv
             Layout.fillWidth: true
             Layout.preferredHeight: 112

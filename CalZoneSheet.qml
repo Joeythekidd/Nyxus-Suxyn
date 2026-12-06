@@ -52,7 +52,7 @@ CalSheet {
         model: zs.view
         boundsBehavior: Flickable.StopAtBounds
         delegate: RoseFace {
-            plain: true; row: true; on: row.index === zs.cur; hot: rh.hovered
+            plain: true; asRow: true; on: row.index === zs.cur; hot: rh.hovered
             id: row
             required property var modelData
             required property int index

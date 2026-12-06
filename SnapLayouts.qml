@@ -234,7 +234,7 @@ PanelWindow {
                     required property int index
                     width: card.tileW; height: card.tileH
                     RoseFace {
-                        plain: true; roseRadius: Theme.rPlate; still: true; ring: (root.keyMode && root.kLay === tile.index) ? Theme.roseBlush : "transparent"
+                        plain: true; roseRadius: Theme.rPlate; still: true; edgeInk: (root.keyMode && root.kLay === tile.index) ? Theme.roseBlush : "transparent"
                         anchors.fill: parent
                         radius: 8
                         color: Theme.soften(Theme.void_, 0.35)
@@ -245,7 +245,7 @@ PanelWindow {
                     Repeater {
                         model: tile.modelData
                         delegate: RoseFace {
-                            plain: true; small: true; litHover: 0.8; spill: 0; roseRadius: 5
+                            plain: true; small: true; litHover: 0.8; spillA: 0; roseRadius: 5
                             id: cell
                             required property var modelData
                             required property int index

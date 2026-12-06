@@ -137,7 +137,7 @@ Item {
                                     height: tb.rowH
 
                                     RoseFace {
-                                        pan: true; roseRadius: Theme.rPlate
+                                        asWell: true; roseRadius: Theme.rPlate
                                         anchors.fill: parent
                                         radius: Theme.r2
                                         color: Theme.soften(Theme.washInk, Theme.aFaint)
@@ -154,7 +154,7 @@ Item {
                                     TapHandler { onTapped: tb.opened(row.note.path, row.t.line) }
 
                                     RoseFace {
-                                        roseRadius: 4; small: true; well: true; rimFloor: 0.66; on: row.t.done; hot: boxHov.hovered
+                                        roseRadius: 4; small: true; carved: true; rimFloor: 0.66; on: row.t.done; hot: boxHov.hovered
                                         id: box
                                         x: Theme.s6
                                         y: Math.round((parent.height - height) / 2)

@@ -511,7 +511,7 @@ Item {
             }
             // ── the text ──
             RoseFace {
-                plain: true; pan: true; roseRadius: Theme.rPlate; poolA: 0.45; ring: body.activeFocus ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
+                plain: true; asWell: true; roseRadius: Theme.rPlate; poolA: 0.22; edgeInk: body.activeFocus ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Theme.r2
@@ -604,7 +604,7 @@ Item {
                         Repeater {
                             model: cmp.hits
                             delegate: RoseFace {
-                                plain: true; row: true; on: hr.index === cmp.hitIdx; hot: hrHov.hovered
+                                plain: true; asRow: true; on: hr.index === cmp.hitIdx; hot: hrHov.hovered
                                 id: hr
                                 required property var modelData
                                 required property int index

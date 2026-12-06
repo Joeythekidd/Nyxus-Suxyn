@@ -84,7 +84,7 @@ Item {
             Layout.preferredHeight: 118
             clip: true
             RoseFace {
-                pan: true; roseRadius: Theme.rPlate
+                asWell: true; roseRadius: Theme.rPlate
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.6)

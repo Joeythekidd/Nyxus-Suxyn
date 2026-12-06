@@ -364,7 +364,7 @@ PanelWindow {
 
             // the device line: who is asking, from where
             RoseFace {
-                plain: true; pan: true
+                plain: true; asWell: true
                 Layout.fillWidth: true
                 Layout.preferredHeight: 30
                 radius: Theme.r1
@@ -418,7 +418,7 @@ PanelWindow {
                     Repeater {
                         model: digits.n
                         delegate: RoseFace {
-                            plain: true; field: true; on: done; ring: caret ? Theme.roseBlush : "transparent"; ringW: 2
+                            plain: true; asField: true; on: done; edgeInk: caret ? Theme.roseBlush : "transparent"; edgeInkW: 2
                             id: cell
                             required property int index
                             readonly property bool filled: index < digits.shown.length
@@ -464,7 +464,7 @@ PanelWindow {
                 Layout.preferredHeight: bp.kind === "pin" ? 40 : 0
                 visible: bp.live && bp.isEntry          // the passkey cells are fed by this same (invisible-height) field
                 RoseFace {
-                    field: true; hot: entry.activeFocus; ringW: 2; ring: bp.entryError !== "" ? Theme.danger : entry.activeFocus ? Theme.roseBlush : "transparent"
+                    asField: true; hot: entry.activeFocus; edgeInkW: 2; edgeInk: bp.entryError !== "" ? Theme.danger : entry.activeFocus ? Theme.roseBlush : "transparent"
                     visible: bp.kind === "pin"
                     anchors.fill: parent
                     radius: Theme.r1

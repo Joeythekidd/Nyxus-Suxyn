@@ -332,7 +332,7 @@ PanelWindow {
                     Accessible.focusable: !row.off
                     Accessible.onPressAction: if (!row.off) sec.act(row.modelData.id)
                     RoseFace {
-                        row: true; hot: !row.off && (rh.hovered || row.kb)
+                        asRow: true; hot: !row.off && (rh.hovered || row.kb)
                         anchors.fill: parent
                         radius: Theme.r2
                         color: !row.off && (rh.hovered || row.kb) ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
@@ -532,7 +532,7 @@ PanelWindow {
                     Accessible.name: pr.modelData.label
                     Accessible.onPressAction: sec.act(pr.modelData.id)
                     RoseFace {
-                        row: true; hot: prh.hovered || pr.kb
+                        asRow: true; hot: prh.hovered || pr.kb
                         anchors.fill: parent
                         radius: Theme.r1
                         color: prh.hovered || pr.kb ? Theme.soften(Theme.litState[0], 0.12) : "transparent"

@@ -2342,7 +2342,7 @@ AppWindow {
                     id: ab
                     required property var modelData
                     width: 26; height: 26
-                    RoseFace { plain: true; row: true; hot: abHov.hovered; anchors.fill: parent; radius: 7; color: abHov.hovered ? Theme.soften(ab.modelData.t === "del" ? Theme.danger : Theme.text, 0.14) : "transparent" }
+                    RoseFace { plain: true; asRow: true; hot: abHov.hovered; anchors.fill: parent; radius: 7; color: abHov.hovered ? Theme.soften(ab.modelData.t === "del" ? Theme.danger : Theme.text, 0.14) : "transparent" }
                     SetGlyph { anchors.centerIn: parent; name: ab.modelData.g; size: 13
                                color: abHov.hovered ? (ab.modelData.t === "del" ? Theme.danger : Theme.text) : Theme.textMuted }
                     HoverHandler { id: abHov; cursorShape: Qt.PointingHandCursor }
@@ -2674,7 +2674,12 @@ AppWindow {
                                     Accessible.selectable: true
                                     Accessible.selected: cell.isSel
                                     Accessible.onPressAction: win.pickDay(cell.cy, cell.cm, cell.cd)
-                                    SmoothRect {
+                                    RoseFace {
+                                        // ROSE: a quiet plate per day; today carries the light, the chosen day a little of it
+                                        roseRadius: Theme.rIn; spillA: 0; ignite: false; sink: false
+                                        rimRest: cell.inMonth ? 0.24 : 0.10
+                                        hot: cellHov.hovered || cell.isToday || cell.isSel || cell.dropHere
+                                        litHover: cell.isToday ? 0.72 : cell.dropHere ? 0.5 : cell.isSel ? 0.34 : 0.14
                                         anchors.fill: parent
                                         radius: Theme.r2
                                         color: cell.dropHere ? Theme.soften(Theme.accFill, 0.22)
@@ -2689,7 +2694,7 @@ AppWindow {
                                               : Theme.soften(Theme.washInk, Theme.aWash)
                                     }
                                     Rectangle {
-                                        visible: cell.isToday
+                                        visible: cell.isToday && !Theme.rose
                                         x: 0
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 4; height: 20; radius: 2
@@ -3832,7 +3837,7 @@ AppWindow {
                     Layout.fillWidth: true
                     spacing: Theme.s4
                     RoseFace {
-                        plain: true; field: true
+                        plain: true; asField: true
                         Layout.preferredWidth: 96
                         implicitHeight: 24; radius: 6
                         color: Theme.soften(Theme.washInk, Theme.aFaint)
