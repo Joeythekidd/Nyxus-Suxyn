@@ -72,7 +72,7 @@ Item {
     // Same three rungs, same two edges, as `nyxus_sysmon_gtk.load_hex`. If
     // these ever disagree the build has two answers to "is this hot", so they
     // are named here in the same order and with the same comment.
-    readonly property color calmColor: Theme.paintLayers.glacier[5]   // 0-59
+    readonly property color calmColor: Theme.rose ? Theme.litLook[5] : Theme.paintLayers.glacier[5]   // 0-59
     readonly property color busyColor: Theme.goldGlow                 // 60-84
     readonly property color hotColor:  Theme.paintLayers.magma[5]     // 85-100
     readonly property real pct: Math.max(0, Math.min(1, value)) * 100
@@ -83,7 +83,7 @@ Item {
     // The catch-light rung for whichever band is live, so the lit cells carry
     // the same glass highlight the solid track used to.
     readonly property color bandPeak: !banded ? overrideColor
-                                    : (pct < 60 ? Theme.paintLayers.glacier[6]
+                                    : (pct < 60 ? (Theme.rose ? Theme.litLook[6] : Theme.paintLayers.glacier[6])
                                     : Qt.color(Theme.paintLayers.magma[0]))
 
     // ── geometry ──────────────────────────────────────────────────────

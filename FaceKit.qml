@@ -38,16 +38,16 @@ Singleton {
     readonly property color dim: Theme.textDim
 
     // ── the 7-stop ladder (glacier IS the planet ladder under MAGMA) ──
-    readonly property color l0: Theme.paintLayers.glacier[0]
-    readonly property color l1: Theme.paintLayers.glacier[1]
-    readonly property color l2: Theme.paintLayers.glacier[2]
-    readonly property color l3: Theme.paintLayers.glacier[3]
-    readonly property color l4: Theme.paintLayers.glacier[4]
-    readonly property color l5: Theme.paintLayers.glacier[5]
-    readonly property color l6: Theme.paintLayers.glacier[6]
+    readonly property color l0: Theme.rose ? Theme.litLook[0] : Theme.paintLayers.glacier[0]
+    readonly property color l1: Theme.rose ? Theme.litLook[1] : Theme.paintLayers.glacier[1]
+    readonly property color l2: Theme.rose ? Theme.litLook[2] : Theme.paintLayers.glacier[2]
+    readonly property color l3: Theme.rose ? Theme.litLook[3] : Theme.paintLayers.glacier[3]
+    readonly property color l4: Theme.rose ? Theme.litLook[4] : Theme.paintLayers.glacier[4]
+    readonly property color l5: Theme.rose ? Theme.litLook[5] : Theme.paintLayers.glacier[5]
+    readonly property color l6: Theme.rose ? Theme.litLook[6] : Theme.paintLayers.glacier[6]
 
     // ── state rungs ─────────────────────────────────────────────────
-    readonly property color seam: magma ? "#6a2a1f" : "#4f7fa6"
+    readonly property color seam: Theme.rose ? Theme.seamInk : magma ? "#6a2a1f" : "#4f7fa6"
     readonly property color warn: magma ? "#ff872e" : "#f47d2b"
     readonly property color hot: magma ? "#f5d76e" : "#d84e22"
     readonly property color gold: magma ? "#e8a021" : "#b07a2a"

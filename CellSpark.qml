@@ -59,11 +59,11 @@ Item {
     // the emergency) so banding by magnitude would paint a full battery
     // magma and a dying one glacier.
     property bool banded: true
-    property color plainColor: Theme.paintLayers.glacier[5]
+    property color plainColor: Theme.rose ? Theme.litLook[5] : Theme.paintLayers.glacier[5]
 
     implicitHeight: 16
 
-    readonly property color calmColor: Theme.paintLayers.glacier[5]
+    readonly property color calmColor: Theme.rose ? Theme.litLook[5] : Theme.paintLayers.glacier[5]
     readonly property color busyColor: Theme.goldGlow
     readonly property color hotColor:  Theme.paintLayers.magma[5]
 

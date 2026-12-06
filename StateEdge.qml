@@ -126,8 +126,8 @@ Item {
     // bans a neutral dark outright. Seams are teal AT THE SAME ALPHA. Both
     // spellings of the old vocabulary fail the 0.18 saturation floor (white
     // 0.00, `#edf1ff` 0.07) against teal's 0.95.
-    readonly property color seamStructural: Theme.soften(Theme.paintLayers.glacier[0], 0.07)
-    readonly property color seamIdle:       Theme.soften(Theme.paintLayers.glacier[0], 0.22)
+    readonly property color seamStructural: Theme.soften(Theme.rose ? Theme.litLook[0] : Theme.paintLayers.glacier[0], 0.07)
+    readonly property color seamIdle:       Theme.soften(Theme.rose ? Theme.litLook[0] : Theme.paintLayers.glacier[0], 0.22)
 
     // ══ LADDER B · STATE · solid, hue-coded, 3:1 floor ════════════════════
     // Owner 2026-08-19: kit chrome is glacier/ice, rose dropped. Magenta

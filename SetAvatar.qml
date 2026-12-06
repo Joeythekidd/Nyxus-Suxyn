@@ -17,8 +17,8 @@ Item {
         anchors.fill: parent
         radius: width / 2
         gradient: Gradient {
-            GradientStop { position: 0; color: Theme.paintLayers.glacier[0] }
-            GradientStop { position: 1; color: Theme.paintLayers.glacier[3] }
+            GradientStop { position: 0; color: Theme.rose ? Theme.litLook[0] : Theme.paintLayers.glacier[0] }
+            GradientStop { position: 1; color: Theme.rose ? Theme.litLook[3] : Theme.paintLayers.glacier[3] }
         }
         border.width: 1
         border.color: Theme.soften(Theme.lookSeam, 0.8)
