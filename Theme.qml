@@ -2863,8 +2863,8 @@ Singleton {
     // At rest it only catches the EDGE (a 1 px rim on a dark body); ON it comes up from underneath (RimLight.qml).
     // Lives inside the widget column + the tray flyout only; the StartSlab glass, the bar, lock and greeter are
     // untouched. `material_rose` (Prefs.materialRose, default ON) switches it; OFF = today's look exactly (every
-    // call site reads `Theme.rose ? rose : today`). Copper = heat only (fans, temperatures, the power key);
-    // azure = water only.
+    // call site reads `Theme.rose ? rose : today`). Copper stays a signature accent (decision #99): the
+    // crown of what is ON, focus, "now", what is chosen, and heat. Azure = water only.
     readonly property bool  rose: Prefs.materialRose
     // 1.1 the palette
     readonly property color roseCobalt:   "#3D6BFF"
@@ -2932,9 +2932,9 @@ Singleton {
     }
 
     // ── ROSE, SYSTEM-WIDE (rose-wide-1206; additive, after builder 1's block) ─────────────────────────────────────
-    // The words the apps, Settings, Start, toasts and menus use where they used plum, ice or copper as an ACCENT. Each
-    // is today's token when `material_rose` is off, so off = today by construction. A reading of heat, fans or power keeps
-    // Theme.copper* and water keeps its azure; those call sites do not use these.
+    // The words the apps, Settings, Start, toasts and menus use where they used plum or ice as an ACCENT. Each
+    // is today's token when `material_rose` is off, so off = today by construction. `weave*` is copper in both looks
+    // (decision #99); water keeps its azure.
     readonly property color accFill:    rose ? roseViolet : accent                    // a fill or an edge that means "lit" (soften() it)
     readonly property color accInk:     rose ? "#B7A4FF" : accent                     // the accent as a glyph, a word, a thin line
     readonly property color iceInk:     rose ? "#A9B6FF" : tokenAccentInteractive     // the ice accent as ink
@@ -2945,11 +2945,11 @@ Singleton {
     readonly property color paleInk:    rose ? "#CBA0FF" : lookPale
     readonly property color waterFill:  rose ? roseAzure : teal                       // rain, snow and humidity bars
     readonly property color plumFill:   rose ? roseViolet : plum                      // plum as a second series or a mark
-    readonly property color weave:      rose ? rosePink : copper                      // the warm mark of what is chosen, new or "now"
-    readonly property color weaveGlow:  rose ? roseBlush : copperGlow                 // the same as ink, or a lit end
-    readonly property color weaveDeep:  rose ? roseIndigo : copperDeep                // the cool start of a fill
+    readonly property color weave:      copper                      // the warm mark of what is chosen, new or "now"
+    readonly property color weaveGlow:  copperGlow                 // the same as ink, or a lit end
+    readonly property color weaveDeep:  copperDeep                // the cool start of a fill
     readonly property color seamInk:    rose ? (highContrast ? "#B9B2FF" : "#6C63D9") : lookSeam                   // a hairline inside a surface (soften() it)
-    readonly property color ringInk:    rose ? roseBlush : tokenAccentInteractive     // keyboard focus
+    readonly property color ringInk:    rose ? copperGlow : tokenAccentInteractive     // keyboard focus
     readonly property color sheetInk:   rose && !highContrast ? roseInk : elevated    // the opaque ground of a sheet or a popover
     readonly property color washInk:    rose ? roseLavender : text                    // a quiet ground that used to be a grey wash of text
     readonly property color washDim:    rose ? roseLavender : textDim                 // the same, of textDim

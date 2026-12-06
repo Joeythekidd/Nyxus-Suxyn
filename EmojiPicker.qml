@@ -393,7 +393,7 @@ PanelWindow {
                     visible: Theme.rose
                     anchors.fill: parent
                     asField: true; roseRadius: Theme.rPlate; hot: field.activeFocus
-                    edgeInkW: 2; edgeInk: field.activeFocus ? Theme.roseBlush : "transparent"
+                    edgeInkW: 2; edgeInk: field.activeFocus ? Theme.ringInk : "transparent"
                 }
 
                 RowLayout {

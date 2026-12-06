@@ -387,6 +387,6 @@ Item {
         radius: Theme.r2
         color: "transparent"
         border.width: 2
-        border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.color: Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
 }

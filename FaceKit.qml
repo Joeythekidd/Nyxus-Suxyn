@@ -103,7 +103,7 @@ Singleton {
     readonly property color instWashHot: Theme.rose ? Theme.soften(Theme.roseViolet, 0.20) : magma ? a(l6, 0.16) : a(l5, 0.14)    // hover
     readonly property color instScroll:    Theme.rose ? Theme.soften(Theme.roseLilac, 0.32) : magma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.718, 0.902, 0.949, 0.26)
     readonly property color instScrollHot: Theme.rose ? Theme.soften(Theme.roseMagenta, 0.75) : magma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.718, 0.902, 0.949, 0.48)
-    readonly property color instFocus:   Theme.rose ? Theme.roseBlush : magma ? "#ffb27a" : l0               // focus ring
+    readonly property color instFocus:   Theme.rose ? Theme.ringInk : magma ? "#ffb27a" : l0               // focus ring
     // Tinted (not grey) text for the instrument parts. Theme.textDim/Muted stay
     // shell-wide as they were; Magma instruments use these.
     readonly property color instMuted:   magma ? "#dacdc6" : Theme.textMuted

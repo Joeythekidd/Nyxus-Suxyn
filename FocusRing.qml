@@ -21,10 +21,10 @@ Item {
     }
     SmoothRect {
         anchors.fill: parent
-        anchors.margins: Theme.rose ? -2 : 0          // ROSE: one blush ring, just outside the rim
+        anchors.margins: Theme.rose ? -2 : 0          // ROSE: one copper ring, just outside the rim
         radius: fr.radius + (Theme.rose ? 2 : 0)
         color: "transparent"
         border.width: Theme.rose ? 2 : Theme.focusRingW
-        border.color: Theme.rose ? Theme.roseBlush : Theme.focusRing
+        border.color: Theme.rose ? Theme.ringInk : Theme.focusRing
     }
 }

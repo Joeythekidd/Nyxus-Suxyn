@@ -148,7 +148,7 @@ FocusScope {
             }
 
             RoseFace {
-                plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: ed.activeFocus ? Theme.roseBlush : "transparent"
+                plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: ed.activeFocus ? Theme.ringInk : "transparent"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Theme.r2

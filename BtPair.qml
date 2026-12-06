@@ -418,7 +418,7 @@ PanelWindow {
                     Repeater {
                         model: digits.n
                         delegate: RoseFace {
-                            plain: true; asField: true; on: done; edgeInk: caret ? Theme.roseBlush : "transparent"; edgeInkW: 2
+                            plain: true; asField: true; on: done; edgeInk: caret ? Theme.ringInk : "transparent"; edgeInkW: 2
                             id: cell
                             required property int index
                             readonly property bool filled: index < digits.shown.length
@@ -464,7 +464,7 @@ PanelWindow {
                 Layout.preferredHeight: bp.kind === "pin" ? 40 : 0
                 visible: bp.live && bp.isEntry          // the passkey cells are fed by this same (invisible-height) field
                 RoseFace {
-                    asField: true; hot: entry.activeFocus; edgeInkW: 2; edgeInk: bp.entryError !== "" ? Theme.danger : entry.activeFocus ? Theme.roseBlush : "transparent"
+                    asField: true; hot: entry.activeFocus; edgeInkW: 2; edgeInk: bp.entryError !== "" ? Theme.danger : entry.activeFocus ? Theme.ringInk : "transparent"
                     visible: bp.kind === "pin"
                     anchors.fill: parent
                     radius: Theme.r1

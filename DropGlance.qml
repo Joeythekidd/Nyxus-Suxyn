@@ -677,7 +677,7 @@ Item {
                                 readonly property bool cur: sf.modelData.path === pathField.text
                                 readonly property bool kb: scratchList.activeFocus && scratchList.currentIndex === sf.index
                                 RoseFace {
-                                    plain: true; asRow: true; on: sf.cur; hot: sfh.hovered || sf.kb; rowLit: 0.35
+                                    plain: true; asRow: true; on: sf.cur; hot: sfh.hovered || sf.kb; rowLit: 0.35; edgeInk: sf.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
                                     anchors.fill: parent
                                     radius: 4
                                     color: sf.cur ? Theme.soften(Theme.icePrime, 0.16) : (sfh.hovered || sf.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent")
@@ -989,7 +989,7 @@ Item {
                         width: fileList.width
                         height: 38
                         RoseFace {
-                            plain: true; asRow: true; hot: frh.hovered || fr.kb
+                            plain: true; asRow: true; hot: frh.hovered || fr.kb; edgeInk: fr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
                             anchors.fill: parent
                             radius: 4
                             color: frh.hovered || fr.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent"
@@ -1114,7 +1114,7 @@ Item {
                         width: clipList.width
                         height: 36
                         RoseFace {
-                            plain: true; asRow: true; on: cr.flash; hot: crh.hovered || cr.kb
+                            plain: true; asRow: true; on: cr.flash; hot: crh.hovered || cr.kb; edgeInk: cr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
                             anchors.fill: parent
                             radius: 4
                             color: cr.flash ? Theme.soften(Theme.icePrime, 0.28) : (crh.hovered || cr.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent")
@@ -1258,7 +1258,7 @@ Item {
                             visible: nr.modelData.kind === "row"
                             anchors.fill: parent
                             RoseFace {
-                                plain: true; asRow: true; hot: nrh.hovered || nr.kb || nr.opened
+                                plain: true; asRow: true; hot: nrh.hovered || nr.kb || nr.opened; edgeInk: nr.kb ? Theme.soften(Theme.weave, 0.7) : "transparent"
                                 anchors.fill: parent
                                 radius: 4
                                 color: nrh.hovered || nr.kb || nr.opened ? Theme.soften(Theme.washInk, 0.06) : "transparent"

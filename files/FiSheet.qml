@@ -70,7 +70,7 @@ Item {
             // name prompt (new / rename / relabel / connect) and the compress name
             RoseFace {
                 asField: true; hot: promptInput.activeFocus
-                edgeInk: win.sheetErr.length ? Theme.danger : promptInput.activeFocus ? Theme.roseBlush : "transparent"
+                edgeInk: win.sheetErr.length ? Theme.danger : promptInput.activeFocus ? Theme.ringInk : "transparent"
                 visible: win.sheet === "prompt" || win.sheet === "compress"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 38

@@ -432,7 +432,7 @@ Item {
                                     model: r.editable ? [{ k: "small", t: qsTr("S"), tip: qsTr("Small") }, { k: "medium", t: qsTr("M"), tip: qsTr("Medium") },
                                                          { k: "full", t: qsTr("Full"), tip: qsTr("Full width") }] : []
                                     delegate: RoseFace {
-                                        plain: true; roseRadius: height / 2; small: true; hot: szHov.hovered
+                                        plain: true; roseRadius: height / 2; small: true; hot: szHov.hovered; edgeInk: szb.on ? Theme.weaveGlow : "transparent"
                                         id: szb
                                         required property var modelData
                                         on: pic.size === szb.modelData.k
@@ -494,7 +494,7 @@ Item {
                             return m ? m[1].toUpperCase() : qsTr("FILE");
                         }
                         RoseFace {
-                            plain: true; hot: chipHov.hovered
+                            plain: true; hot: chipHov.hovered; edgeInk: chip.activeFocus ? Theme.ringInk : Theme.soften(Theme.weave, chipHov.hovered ? Theme.aBorder : Theme.aRim); edgeInkW: chip.activeFocus ? Theme.focusW : 1
                             id: chip
                             width: Math.min(chipRow.width, 380)
                             height: 48

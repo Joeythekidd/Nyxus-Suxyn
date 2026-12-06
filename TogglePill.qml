@@ -444,7 +444,7 @@ Item {
         color: "transparent"
         visible: pill.activeFocus && pill.enabled
         border.width: 1
-        border.color: Theme.rose ? Theme.roseBlush : Theme.soften(pill.markFocus, 0.55)
+        border.color: Theme.rose ? Theme.ringInk : Theme.soften(pill.markFocus, 0.55)
         radius: Theme.r2
     }
 }

@@ -2832,7 +2832,7 @@ AppWindow {
                 // right-click or Menu = the same menu as in Read; Delete removes (with Undo). Split / Read draw
                 // them inline instead, so the shelf hides there.
                 RoseFace {
-                    plain: true; asWell: true; roseRadius: Theme.rPlate
+                    plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: Theme.soften(Theme.weave, Theme.aRim)
                     id: shelf
                     readonly property var items: {
                         var out = [], bl = render.blocks || [];
@@ -3139,7 +3139,7 @@ AppWindow {
                 }
                 // Undo for a removed picture / attachment (10 s; Ctrl+Z in the editor works too)
                 RoseFace {
-                    plain: true; roseRadius: height / 2; small: true; hot: undoHov.hovered
+                    plain: true; roseRadius: height / 2; small: true; hot: undoHov.hovered; edgeInk: undoBtn.activeFocus ? Theme.ringInk : Theme.weaveGlow; edgeInkW: undoBtn.activeFocus ? Theme.focusW : 1
                     id: undoBtn
                     visible: win.undoRemove !== null && win.flash.length > 0
                     implicitWidth: undoT.implicitWidth + Theme.s5
@@ -3231,7 +3231,7 @@ AppWindow {
                 model: [{ k: "prev", t: "‹", tip: qsTr("Previous picture") }, { k: "open", t: qsTr("Open in viewer"), tip: qsTr("Open in viewer") },
                         { k: "next", t: "›", tip: qsTr("Next picture") }, { k: "close", t: qsTr("Close"), tip: qsTr("Close (Esc)") }]
                 delegate: RoseFace {
-                    plain: true; roseRadius: height / 2; small: true; hot: lbHov.hovered
+                    plain: true; roseRadius: height / 2; small: true; hot: lbHov.hovered; edgeInk: lbHov.hovered ? Theme.weaveGlow : "transparent"
                     id: lbb
                     required property var modelData
                     visible: (lbb.modelData.k !== "prev" && lbb.modelData.k !== "next") || win.notePictures().length > 1

@@ -423,7 +423,7 @@ ColumnLayout {
         }
         Lbl { text: qsTr("Signature") }
         RoseFace {
-            plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: aSig.activeFocus ? Theme.roseBlush : "transparent"
+            plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: aSig.activeFocus ? Theme.ringInk : "transparent"
             Layout.fillWidth: true
             Layout.preferredHeight: 96
             radius: Theme.r1

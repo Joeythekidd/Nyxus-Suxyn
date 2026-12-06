@@ -53,7 +53,7 @@ Item {
         radius: Theme.r1
         color: "transparent"
         border.width: 1
-        border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, 0.7)
+        border.color: Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, 0.7)
     }
 
     RowLayout {
@@ -125,7 +125,7 @@ Item {
     Keys.onSpacePressed: nav.activated()
     SmoothRect {
         anchors.fill: parent; radius: Theme.r2; visible: nav.activeFocus; color: "transparent"
-        border.width: Theme.focusW; border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
+        border.width: Theme.focusW; border.color: Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
     }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: nav.activated() }

@@ -625,7 +625,7 @@ PanelWindow {
                     radius: Theme.r2
                     color: "transparent"
                     border.width: 2
-                    border.color: act.armed ? Theme.danger : Theme.rose ? Theme.roseBlush : Theme.copper     // copper weave: the active tile ring is warm
+                    border.color: act.armed ? Theme.danger : Theme.copper     // copper weave: the active tile ring is warm
                     visible: act.kbOn
                 }
 
@@ -648,7 +648,7 @@ PanelWindow {
                     fill: Theme.elevated
                     // ROSE: the tile is a plate. Power, restart and log out are the copper ramp (heat and power);
                     // lock and sleep are the rose one
-                    RimLight { visible: Theme.rose; z: 6; anchors.fill: parent; radius: Theme.r2; spill: 0; body: !act.armed
+                    RimLight { visible: Theme.rose; z: 6; anchors.fill: parent; radius: Theme.r2; spill: 0; body: false        // the tile keeps its layered glass; this is the light on it
                         heat: !act.restIce; hot: hov.hovered || act.kbOn || act.armed; pressed: tap.pressed; rimRest: act.restIce ? Theme.rimRest : 0.62 }
                     focusLevel: tap.pressed ? 1.0 : (hov.hovered || act.armed ? 1.0 : 0.35)
 
@@ -684,7 +684,6 @@ PanelWindow {
                     }
 
                     GlassEdge {
-                        visible: !Theme.rose          // the rose plate covers it; only its corner glow would show
                         anchors.fill: parent
                         radiusTL: Theme.r2
                         radiusTR: Theme.r2
@@ -717,7 +716,6 @@ PanelWindow {
                     // the ruling (2026-08-14, "complete … system wide").
                     // Card weight, SetCard's own numbers.
                     MirrorEdge {
-                        visible: !Theme.rose
                         radiusTL: Theme.r2; radiusTR: Theme.r2
                         radiusBR: Theme.r2; radiusBL: Theme.r2
                         depth: 12

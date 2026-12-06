@@ -95,8 +95,8 @@ Item {
             border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: the current entry's edge + tick, as in the Settings index
         }
         Rectangle {
-            visible: n.current && !Theme.rose
-            x: 0
+            visible: n.current
+            x: Theme.rose ? 2 : 0             // ROSE: it stands on the lit plate
             anchors.verticalCenter: parent.verticalCenter
             width: 4; height: 20; radius: 2
             color: Theme.copper
@@ -138,15 +138,13 @@ Item {
                 SmoothRect {
                     anchors.fill: parent
                     radius: height / 2
-                    color: Theme.rose ? Theme.roseBadgeInk : n.current ? Theme.copper : Theme.soften(Theme.copper, 0.85)
-                    border.width: Theme.rose ? 1 : 0
-                    border.color: Theme.soften(Theme.roseBlush, 0.70)
+                    color: n.current ? Theme.copper : Theme.soften(Theme.copper, 0.85)
                 }
                 Text { textFormat: Text.PlainText;
                     id: bdg
                     anchors.centerIn: parent
                     text: n.count
-                    color: Theme.rose ? Theme.roseBlush : Theme.void_
+                    color: Theme.void_
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     font.weight: Font.DemiBold
@@ -169,7 +167,7 @@ Item {
             visible: n.focusRing || n.activeFocus
             color: "transparent"
             border.width: Theme.focusW
-            border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
+            border.color: Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
         }
         HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: tap; onTapped: n.tapped() }

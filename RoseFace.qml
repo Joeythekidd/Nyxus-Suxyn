@@ -75,7 +75,7 @@ Item {
     Component { id: rowFace
         Item {
             HoverWash { anchors.fill: parent; rose: true; radius: f.roseRadius; hovered: f.hot && !f.on; pressed: f.pressed }
-            RimLight { visible: f.on; anchors.fill: parent; radius: f.roseRadius; small: true; spill: 0; ignite: false; hot: f.on; pressed: f.pressed; litHover: f.rowLit }
+            RimLight { visible: f.on; anchors.fill: parent; radius: f.roseRadius; small: true; spill: 0; ignite: false; on: f.on; onLit: f.rowLit; pressed: f.pressed }
         } }
     Component { id: plateFace
         RimLight {

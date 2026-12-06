@@ -59,7 +59,7 @@ Item {
     // ROSE (#97): the same plate in the rose material, one reading of the call site for all of them. What the caller
     // says with the FaceKit roles is what the light does: the void ground holds data = a carved well; the hot line = the
     // rim awake; the hot wash = lit; an opaque ground = a sheet; a thick line on nothing = a focus ring. `on` / `hot`
-    // can be bound when the roles do not say it. No cut corners: rIn inside a surface, rPlate from 12 px of cut.
+    // can be bound when the roles do not say it. The 45 degree cuts stay (a signature, decision #99): the light follows them.
     property bool on: Qt.colorEqual(et.fill, FaceKit.instWashHot)
     property bool hot: et.edge !== undefined && Qt.colorEqual(et.edge, FaceKit.instLine)
     property bool still: false
@@ -74,20 +74,15 @@ Item {
     on_OnScreenChanged: if (et._onScreen) et._made = true
     Component.onCompleted: if (et._onScreen) et._made = true
     Loader {
-        active: Theme.rose && et._made
+        active: Theme.rose && et._made && !et._etched
         anchors.fill: parent
         sourceComponent: et.roseRole === "well" ? roseWell : et.roseRole === "plate" ? rosePlate : roseFlat
     }
+    readonly property bool _etched: et.roseRole === "sheet" || et.roseRole === "ring"      // these keep the etched drawing itself
     Component { id: roseWell
-        Item {
-            RoseWell { anchors.fill: parent; radius: et.roseRadius; pool: et.height <= 160
-                poolA: 0.7 }
-            RimLight { anchors.fill: parent; radius: et.roseRadius; body: false; spill: 0; still: true; rimRest: 1
-                visible: opacity > 0; opacity: et.hot ? 0.62 : 0
-                Behavior on opacity { NumberAnimation { duration: Theme.durHover } } }
-        } }
+        RimLight { well: true; radius: 0; cutTL: et._c; cutBR: et._cb; still: true; spill: 0; rimRest: et.hot ? 0.75 : 0.30 } }
     Component { id: rosePlate
-        RimLight { radius: et.roseRadius; small: et.height <= 40; on: et.on; hot: et.hot; still: et.still
+        RimLight { radius: 0; cutTL: et._c; cutBR: et._cb; small: et.height <= 40; on: et.on; hot: et.hot; still: et.still
             heat: et._dangerEdge; rimRest: et._dangerEdge ? 1 : et.fill.a === 0 ? 0.30 : Theme.rimRest } }
     Component { id: roseFlat
         SmoothRect { radius: et.roseRole === "ring" ? et.roseRadius + 4 : et.roseRole === "bare" ? width / 2 : et.roseRadius
@@ -98,7 +93,7 @@ Item {
     readonly property bool _dangerEdge: et.edge !== undefined && Qt.color(et.edge).r === Theme.danger.r && Qt.color(et.edge).g === Theme.danger.g && Qt.color(et.edge).b === Theme.danger.b
 
     Item {
-        visible: !Theme.rose
+        visible: !Theme.rose || et._etched
         x: et._dx; y: et._dy
         width: et._w; height: et._ht
 

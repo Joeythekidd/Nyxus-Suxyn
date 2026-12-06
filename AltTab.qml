@@ -478,6 +478,7 @@ Scope {
 
                         RoseFace {
                             plain: true; roseRadius: Theme.rPlate; on: false; hot: cardHov.hovered || cardSlot.picked; litHover: cardSlot.picked ? 0.55 : 0.18
+                            edgeInk: cardSlot.picked ? Theme.soften(Theme.weave, 0.92) : "transparent"; edgeInkW: 2
                             id: card
                             anchors.fill: parent
                             Accessible.role: Accessible.Button
@@ -581,7 +582,7 @@ Scope {
                                 }
                                 // where it is, when it is not on this desktop
                                 RoseFace {
-                                    plain: true; small: true; still: true; roseRadius: 9; spillA: 0
+                                    plain: true; small: true; still: true; roseRadius: 9; spillA: 0; edgeInk: Theme.soften(Theme.weave, 0.5)
                                     visible: !cardSlot.modelData.onCur
                                     anchors.left: parent.left
                                     anchors.bottom: parent.bottom

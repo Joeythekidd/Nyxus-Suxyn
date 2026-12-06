@@ -225,7 +225,7 @@ RowLayout {
             radius: height / 2
             color: "transparent"
             border.width: 2
-            border.color: Theme.rose ? Theme.roseBlush : row.markFocus
+            border.color: Theme.rose ? Theme.ringInk : row.markFocus
             visible: lane.activeFocus
         }
     }

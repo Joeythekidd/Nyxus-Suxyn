@@ -272,7 +272,7 @@ Item {
     readonly property bool _off: !btn.enabled
     readonly property color _dangerInk: Theme.danger
     // ROSE (#97): the button is a plate (rim at rest, the rim wakes on hover, ON = the light from below). A dangerous
-    // button is the copper plate (heat and destructive keys are the only copper); ARMED lights it.
+    // button is the copper plate (destructive keys are warm all over); ARMED lights it.
     readonly property color _roseInk: btn.danger && !btn._done ? (btn._armed || btn._lit ? Theme.roseHeatHot : Theme.copperGlow)
                                     : (btn._on || btn._lit ? Theme.roseWhite : Theme.text)
 
@@ -280,6 +280,7 @@ Item {
         id: face
         on: btn._on || btn._armed
         hot: btn._lit
+        edgeInk: btn._lit && !btn.danger && !btn._on && !btn._off ? Theme.soften(Theme.copper, 0.5) : "transparent"      // copper weave: hover edge
         pressed: btn._down
         heat: btn.danger
         small: true

@@ -234,7 +234,7 @@ PanelWindow {
                     required property int index
                     width: card.tileW; height: card.tileH
                     RoseFace {
-                        plain: true; roseRadius: Theme.rPlate; still: true; edgeInk: (root.keyMode && root.kLay === tile.index) ? Theme.roseBlush : "transparent"
+                        plain: true; roseRadius: Theme.rPlate; still: true; edgeInk: (root.keyMode && root.kLay === tile.index) ? Theme.ringInk : "transparent"
                         anchors.fill: parent
                         radius: 8
                         color: Theme.soften(Theme.void_, 0.35)
@@ -246,13 +246,14 @@ PanelWindow {
                         model: tile.modelData
                         delegate: RoseFace {
                             plain: true; small: true; litHover: 0.8; spillA: 0; roseRadius: 5
+                            edgeInk: hot ? Theme.soften(Theme.weave, 0.95) : "transparent"
                             id: cell
                             required property var modelData
                             required property int index
                             hot: cellHov.hovered
                                 || (root.keyMode && root.kLay === tile.index && root.kCell === cell.index)
                             readonly property int pad: 4
-                            readonly property int g: 3
+                            readonly property int g: Theme.rose ? 4 : 3          // ROSE: whole pixels
                             x: cell.pad + Math.round((tile.width - 2 * cell.pad) * cell.modelData[0]) + (cell.modelData[0] > 0 ? cell.g / 2 : 0)
                             y: cell.pad + Math.round((tile.height - 2 * cell.pad) * cell.modelData[1]) + (cell.modelData[1] > 0 ? cell.g / 2 : 0)
                             width: Math.round((tile.width - 2 * cell.pad) * cell.modelData[2])

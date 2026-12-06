@@ -59,7 +59,7 @@ Item {
             implicitHeight: 20
             width: implicitWidth; height: implicitHeight
             Rectangle { anchors.fill: parent; radius: Theme.rose ? 4 : 0; color: "transparent"; border.width: Theme.hair
-                border.color: Theme.rose ? Theme.soften(Theme.roseBlush, 0.45) : Theme.soften(Theme.copper, 0.55) }     // copper weave: the key-cap hairline
+                border.color: Theme.soften(Theme.copper, 0.55) }     // copper weave: the key-cap hairline
             Text {
                 renderType: Theme.textCrisp
                 id: kb

@@ -55,7 +55,7 @@ Item {
         border.width: nav.current ? 1 : 0
         border.color: Theme.soften(Theme.copper, 0.7)
     }
-    Rectangle { visible: nav.current && !Theme.rose; x: 0; anchors.verticalCenter: parent.verticalCenter
+    Rectangle { visible: nav.current; x: Theme.rose ? 2 : 0; anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2; color: Theme.copper }
     HoverWash {
         anchors.fill: parent

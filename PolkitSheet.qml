@@ -536,7 +536,7 @@ PanelWindow {
                 Layout.preferredHeight: 40
                 visible: pk.needsResponse || pk.busy
                 RoseFace {
-                    asField: true; hot: pass.activeFocus; edgeInkW: 2; edgeInk: pk.attempts > 0 && pass.text === "" ? Theme.danger : pass.activeFocus ? Theme.roseBlush : "transparent"
+                    asField: true; hot: pass.activeFocus; edgeInkW: 2; edgeInk: pk.attempts > 0 && pass.text === "" ? Theme.danger : pass.activeFocus ? Theme.ringInk : "transparent"
                     anchors.fill: parent
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, Theme.aBorder)

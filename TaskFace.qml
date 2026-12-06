@@ -52,9 +52,8 @@ Item {
     // panelMid paint + swellGround ramp), not a flat iceElevated fill. The
     // Canvas keeps only STATE. seam false: the Canvas draws its own ladder.
     // ROSE: a desktop is a plate: lit when it is the one you are on
-    RimLight { visible: Theme.rose; anchors.fill: parent; anchors.margins: 1; radius: Theme.rPlate; on: face.lit; hot: face.hovered; ignite: false; spill: 0.6 }
+    RimLight { visible: Theme.rose; anchors.fill: parent; anchors.margins: 1; radius: 16; z: 1; body: false; on: face.lit; hot: face.hovered; ignite: false; spill: 0.6 }
     SetSlab {
-        visible: !Theme.rose
         anchors.fill: parent
         anchors.margins: 1.5
         cornerRadius: 16

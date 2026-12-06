@@ -617,6 +617,7 @@ PanelWindow {
 
                                             RoseFace {
                                                 plain: true; roseRadius: Theme.rPlate; hot: wcHov.hovered || (colItem.kbHere && root.kbRow === slot.index); litHover: 0.35
+                                                edgeInk: colItem.kbHere && root.kbRow === slot.index ? Theme.soften(Theme.weave, 0.9) : "transparent"; edgeInkW: 2
                                                 id: wcard
                                                 property var client: slot.modelData
                                                 width: slot.width

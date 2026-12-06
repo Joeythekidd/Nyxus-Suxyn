@@ -498,7 +498,7 @@ Item {
                     Loader { active: Theme.rose && !row.sep && row.danger; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rIn; heat: true
                         body: false; spill: 0; rimRest: 0; hot: row.hot; litHover: 0.34 } }
                     RoseFace {
-                        asRow: true; hot: row.hot && !row.danger
+                        asRow: true; hot: row.hot && !row.danger; edgeInk: row.hot && !row.danger ? Theme.soften(Theme.weave, 0.65) : "transparent"
                         visible: !row.sep
                         anchors.fill: parent
                         radius: Theme.r2

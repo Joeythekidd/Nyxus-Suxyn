@@ -1708,7 +1708,7 @@ AppWindow {
                             Layout.fillHeight: true
                             Layout.preferredWidth: 3
                             RoseFace {
-                                asWell: true; roseRadius: Theme.rPlate; edgeInk: win.dropOver ? Theme.roseBlush : "transparent"
+                                asWell: true; roseRadius: Theme.rPlate; edgeInk: win.dropOver ? Theme.ringInk : "transparent"
                                 anchors.fill: parent
                                 radius: Theme.r3
                                 color: Theme.soften(Theme.void_, 0.30)

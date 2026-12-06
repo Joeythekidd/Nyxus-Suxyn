@@ -1,4 +1,4 @@
-// RoseRing.qml - keyboard focus (rose-wide-1206, PORT.md 3.6): a 2 px blush ring, 2 px off the control.
+// RoseRing.qml - keyboard focus (rose-wide-1206, PORT.md 3.6): a 2 px copper ring, 2 px off the control.
 // Theme.rose off: the ring the control had (`radius`, `gap` and `today` are today's values).
 import QtQuick
 
@@ -15,5 +15,5 @@ SmoothRect {
     visible: shown
     color: "transparent"
     border.width: Theme.rose ? Theme.focusW : todayW
-    border.color: Theme.rose ? Theme.roseBlush : today
+    border.color: Theme.rose ? Theme.ringInk : today
 }

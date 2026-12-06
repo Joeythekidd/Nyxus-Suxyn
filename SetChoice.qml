@@ -296,6 +296,7 @@ Item {
         inkBody: choice._opts.length > 0
         rimRest: choice._opts.length > 0 ? Theme.rimRest : 0
         hot: btnHov.hovered || menu.open; pressed: btnTap.pressed; small: true
+        edgeInk: choice._opts.length === 0 ? "transparent" : choice.activeFocus ? Theme.ringInk : hot ? Theme.soften(Theme.weave, 0.5) : "transparent"; edgeInkW: choice.activeFocus ? Theme.focusW : 1
         visible: !choice.segmented
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter

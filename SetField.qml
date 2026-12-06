@@ -88,7 +88,7 @@ Item {
                 GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, input.activeFocus ? 1 : 0.40) }
                 GradientStop { position: 1.0; color: Theme.soften(Theme.rosePink, input.activeFocus ? 1 : 0.62) } } }
         SmoothRect { visible: Theme.rose && (field.invalid || input.activeFocus); anchors.fill: parent; radius: Theme.rIn; color: "transparent"
-            border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.danger : Theme.roseBlush }
+            border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.danger : Theme.ringInk }
         anchors.fill: parent
         radius: Theme.r1
         color: Theme.soften(Theme.void_, Theme.aBorder)

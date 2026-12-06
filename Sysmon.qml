@@ -175,8 +175,8 @@ AppWindow {
     readonly property color cIce: Theme.icePrime
     readonly property color cPlum: Theme.rose ? Theme.roseViolet : Theme.plum
     readonly property color cLav: Theme.rose ? Theme.roseBlush : Theme.plumGlow
-    readonly property color cAlt: Theme.rose ? Theme.rosePink : Theme.copper           // the extra series that is NOT heat (disk, swap)
-    readonly property color cAltGlow: Theme.rose ? Theme.roseBlush : Theme.copperGlow
+    readonly property color cAlt: Theme.copper           // the extra series that is NOT heat (disk, swap)
+    readonly property color cAltGlow: Theme.copperGlow
     readonly property color cWarm: Theme.copper
     readonly property color cWarmGlow: Theme.copperGlow
     readonly property color cWarmDeep: Theme.copperDeep

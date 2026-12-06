@@ -945,7 +945,7 @@ AppWindow {
         width: 60
         height: 104
         RoseFace {
-            hot: hcHov.hovered || hc.first; litHover: hc.first ? 0.6 : Theme.litHover
+            hot: hcHov.hovered || hc.first; litHover: hc.first ? 0.6 : Theme.litHover; edgeInk: hc.first ? Theme.soften(Theme.weave, 0.75) : "transparent"
             anchors.fill: parent
             radius: Theme.r1
             color: hc.first ? Theme.soften(Theme.accFill, 0.22) : Theme.soften(Theme.text, hcHov.hovered ? Theme.aWash : Theme.aFaint)

@@ -332,7 +332,7 @@ PanelWindow {
                     Accessible.focusable: !row.off
                     Accessible.onPressAction: if (!row.off) sec.act(row.modelData.id)
                     RoseFace {
-                        asRow: true; hot: !row.off && (rh.hovered || row.kb)
+                        asRow: true; hot: !row.off && (rh.hovered || row.kb); edgeInk: row.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent
                         radius: Theme.r2
                         color: !row.off && (rh.hovered || row.kb) ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
@@ -460,7 +460,7 @@ PanelWindow {
         Accessible.name: qsTr("Cancel")
         Accessible.onPressAction: sec.close()
         RoseFace {
-            roseRadius: height / 2; small: true; hot: ch.hovered || cancelBtn.kb
+            roseRadius: height / 2; small: true; hot: ch.hovered || cancelBtn.kb; pressed: cancelTap.pressed; edgeInk: cancelBtn.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
             anchors.fill: parent
             radius: height / 2
             color: ch.hovered || cancelBtn.kb ? Theme.soften(Theme.litState[0], 0.12) : Theme.soften(Theme.litState[0], 0.05)
@@ -469,7 +469,7 @@ PanelWindow {
         }
         Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium; renderType: Theme.textCrisp }
         HoverHandler { id: ch; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "cancel" }
-        TapHandler { onTapped: sec.close() }
+        TapHandler { id: cancelTap; onTapped: sec.close() }
     }
 
     // keyboard line, bottom-left
@@ -495,7 +495,7 @@ PanelWindow {
         Accessible.description: qsTr("Sleep, restart or shut down")
         Accessible.onPressAction: sec.act("power")
         RoseFace {
-            roseRadius: height / 2; small: true; hot: ph.hovered || powerBtn.kb || sec.powerOpen; heat: true
+            roseRadius: height / 2; small: true; hot: ph.hovered || powerBtn.kb || sec.powerOpen; heat: true; edgeInk: powerBtn.kb || sec.powerOpen ? Theme.weave : "transparent"; edgeInkW: powerBtn.kb ? Theme.focusW : 1
             anchors.fill: parent
             radius: width / 2
             color: ph.hovered || powerBtn.kb || sec.powerOpen ? Theme.soften(Theme.litState[0], 0.14) : Theme.soften(Theme.litState[0], 0.05)
@@ -532,7 +532,7 @@ PanelWindow {
                     Accessible.name: pr.modelData.label
                     Accessible.onPressAction: sec.act(pr.modelData.id)
                     RoseFace {
-                        asRow: true; hot: prh.hovered || pr.kb
+                        asRow: true; hot: prh.hovered || pr.kb; edgeInk: pr.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent
                         radius: Theme.r1
                         color: prh.hovered || pr.kb ? Theme.soften(Theme.litState[0], 0.12) : "transparent"

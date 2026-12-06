@@ -492,7 +492,7 @@ PanelWindow {
                             RoseFace {
                                 id: pt
                                 required property string modelData
-                                plain: true; small: true; roseRadius: 32; spillA: 0; hot: pm.containsMouse || activeFocus; pressed: pm.pressed
+                                plain: true; small: true; roseRadius: 32; spillA: 0; hot: pm.containsMouse || activeFocus; pressed: pm.pressed; edgeInk: hot ? Theme.weave : "transparent"; edgeInkW: 2
                                 width: 64; height: 64; radius: 32
                                 color: Theme.soften(Theme.washDim, 0.15)
                                 border.width: pm.containsMouse || activeFocus ? 2 : 1
@@ -625,7 +625,7 @@ PanelWindow {
                         model: root.walls.slice(0, 8)
                         delegate: RoseFace {
                             id: wt
-                            plain: true; spillA: 0; ignite: false; hot: wm.containsMouse || activeFocus; pressed: wm.pressed
+                            plain: true; spillA: 0; ignite: false; hot: wm.containsMouse || activeFocus; pressed: wm.pressed; edgeInk: on ? Theme.weave : hot ? Theme.soften(Theme.weave, 0.6) : "transparent"; edgeInkW: 2
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -734,7 +734,7 @@ PanelWindow {
                                 delegate: RoseFace {
                                     id: kc
                                     required property string modelData
-                                    plain: true; small: true; still: true; spillA: 0
+                                    plain: true; small: true; still: true; spillA: 0; edgeInk: Theme.soften(Theme.weave, 0.7)
                                     height: 30; width: Math.max(34, kt.implicitWidth + Theme.s6); radius: Theme.r1
                                     color: Theme.soften(Theme.washInk, 0.06)
                                     border.width: 1; border.color: Theme.soften(Theme.weave, 0.7)
