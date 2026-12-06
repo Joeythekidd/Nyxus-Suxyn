@@ -30,6 +30,13 @@ LOCK = "NYXUS-NOTE-LOCK-v1\n"
 MEDIA = "_media"
 DEFAULT_BOOK = "Notes"
 IMG_LINE = re.compile(r"^\s*!\[([^\]]*)\]\(([^)\s]+)\)\s*$")
+
+
+def _alt(a: str) -> str:
+    """A picture's name without its display size (`![name|small](...)`)."""
+    return re.sub(r"\|(small|medium|full)\s*$", "", a or "")
+
+
 IMG_EXT = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".avif", ".heic"}
 
 
@@ -45,7 +52,8 @@ def _title_snip(path: Path) -> tuple[str, str, int, bool]:
     body: list[str] = []
     got = False
     for ln in lines:
-        s = re.sub(r"!\[([^\]]*)\]\([^)]*\)", lambda m: "[picture]" if not m.group(1) else "[" + m.group(1) + "]", ln.lstrip("#").strip())
+        s = re.sub(r"!\[([^\]]*)\]\([^)]*\)", lambda m: "[picture]" if not _alt(m.group(1)) else "[" + _alt(m.group(1)) + "]", ln.lstrip("#").strip())
+        s = re.sub(r"\[([^\]]+)\]\(" + MEDIA + r"/[^)]*\)", r"[\1]", s)
         if not s:
             continue
         if not got:
@@ -553,7 +561,11 @@ def _blocks(text: str) -> list[tuple]:
             continue
         im = IMG_LINE.match(ln)
         if im and not first:
-            out.append(("img", 0, im.group(1), im.group(2)))
+            out.append(("img", 0, _alt(im.group(1)), im.group(2)))
+            continue
+        fm = FILE_LINE.match(ln)
+        if fm and not first:
+            out.append(("file", 0, fm.group(1), fm.group(2)))
             continue
         m = re.match(r"^(#{1,6})\s+(.*?)\s*#*\s*$", ln)
         if first:
@@ -619,6 +631,8 @@ def _to_txt(text: str) -> str:
             lines.append("    " + b[2])
         elif k == "img":
             lines.append("[picture: %s]" % (b[2] or Path(b[3]).name))
+        elif k == "file":
+            lines.append("[attachment not included: %s]" % b[2])
         elif k == "table":
             lines.extend(_table_text(b[3]))
         else:
@@ -836,6 +850,8 @@ def _pdf_reportlab(text: str, title: str, out: Path) -> bool:
             elif k == "img":
                 f = _media_file(b[3])
                 blocks.append({"t": "image", "path": str(f)} if f else {"t": "p", "text": "[picture: %s]" % (b[2] or Path(b[3]).name)})
+            elif k == "file":
+                blocks.append({"t": "p", "text": "[attachment not included in the PDF: %s]" % b[2]})
             elif k == "table":
                 blocks.append({"t": "table", **b[3]})
             else:
@@ -847,41 +863,243 @@ def _pdf_reportlab(text: str, title: str, out: Path) -> bool:
         return False
 
 
+# ── PICTURES + ATTACHMENTS (audit Q1). Everything a note shows or opens is a COPY inside notes/_media, written
+# atomically (a hidden .NAME.tmpPID first, then linked to its final name, so a kill mid-copy never leaves a
+# half picture under a real name; the draft sweep quarantines the leftover). Nothing is ever read back from the
+# original path, nothing outside the notes folder is opened, and an attachment is never run.
+PIC_CAP = 60 * 1024 * 1024            # a picture: 60 MB
+FILE_CAP = 100 * 1024 * 1024          # any other attached file: 100 MB
+PIX_CAP = 100_000_000                 # 100 megapixels (Qt refuses bigger decodes anyway)
+SIDE_CAP = 30000
+MANY_CAP = 20                         # files in one drop / paste / pick
+FILE_DIR = "files"                    # attachments: notes/_media/files
+SIZE_WORDS = ("small", "medium", "full")
+# a file Notes will only SHOW in Files, never hand to the default app (it could run as a program)
+RISKY_EXT = {".desktop", ".sh", ".bash", ".zsh", ".fish", ".csh", ".ksh", ".run", ".bin", ".appimage", ".exe", ".msi",
+             ".bat", ".cmd", ".com", ".scr", ".ps1", ".vbs", ".jar", ".py", ".pyc", ".pl", ".rb", ".php", ".lua", ".elf",
+             ".so", ".ko", ".deb", ".rpm", ".apk", ".command", ".x86_64", ".flatpakref", ".flatpakrepo", ".service",
+             ".lnk", ".url", ".js", ".mjs", ".wsf", ".hta", ".reg"}
+FILE_LINE = re.compile(r"^\s*\[([^\]]+)\]\((" + MEDIA + r"/[^)\s]+)\)\s*$")
+
+
+def _sniff(head: bytes) -> str:
+    """The picture type from the file's first bytes (never from its name): '' = not a picture Notes shows."""
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+    if head[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if head[:6] in (b"GIF87a", b"GIF89a"):
+        return ".gif"
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return ".webp"
+    if head[:2] == b"BM":
+        return ".bmp"
+    if head[:4] in (b"II*\x00", b"MM\x00*"):
+        return ".tif"
+    return ""
+
+
+def _plain_name(name: str, cap: int = 80) -> str:
+    """A file name as it may appear INSIDE a note's Markdown: square brackets (they would end the link text) become
+    round ones, angle brackets become ‹ › (no markup in any Markdown reader), control characters / new lines go.
+    Shown as plain text everywhere."""
+    s = name.replace("[", "(").replace("]", ")").replace("<", "\u2039").replace(">", "\u203a")
+    s = re.sub(r"[\x00-\x1f\x7f]+", " ", s)
+    s = " ".join(s.split())[:cap].strip()
+    return s or "file"
+
+
+def _note_ok(note: str) -> "Path | None":
+    try:
+        p = Path(note).expanduser().resolve()
+        p.relative_to(ROOT.resolve())
+    except (ValueError, OSError):
+        return None
+    if MEDIA in p.parts:
+        return None
+    return p
+
+
+def _regular(src: str) -> "tuple[Path, os.stat_result] | str":
+    """The source as a plain regular file (not a folder, device, pipe or socket), or a plain message why not."""
+    f = Path(src).expanduser()
+    try:
+        st = os.stat(f)                       # follows a link: what it points at must be a regular file
+    except OSError:
+        return "That file is not there any more."
+    import stat as _st
+    if not _st.S_ISREG(st.st_mode):
+        return "Only files can go into a note (not folders or devices)."
+    return f, st
+
+
+def _put(src: "Path | None", data: "bytes | None", sub: str, stem: str, ext: str) -> str:
+    """Copy SRC (or DATA) into notes/_media[/sub] under a new, never-clashing name. Atomic: written to a hidden
+    temp, fsynced, then hard-linked to the final name (exclusive) — or renamed when links are not allowed.
+    Returns the path relative to the notes folder. Files are 0600: never executable."""
+    d = ROOT / MEDIA / sub if sub else ROOT / MEDIA
+    d.mkdir(parents=True, exist_ok=True)
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip("-.")[:40] or ("picture" if not sub else "file")
+    ext = re.sub(r"[^A-Za-z0-9.]+", "", ext.lower())[:12]
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    tmp = d / (".%s-%s%s.tmp%d" % (stamp, slug, ext, os.getpid()))
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, "wb") as w:
+            if data is not None:
+                w.write(data)
+            else:
+                with open(src, "rb") as r:
+                    shutil.copyfileobj(r, w, 1024 * 1024)
+            w.flush()
+            os.fsync(w.fileno())
+        n = 0
+        while True:
+            dst = d / (f"{stamp}-{slug}{ext}" if n == 0 else f"{stamp}-{slug}-{n}{ext}")
+            try:
+                os.link(tmp, dst)
+                break
+            except FileExistsError:
+                n += 1
+            except OSError:
+                if dst.exists():
+                    n += 1
+                    continue
+                os.rename(tmp, dst)
+                break
+    finally:
+        if tmp.exists():
+            os.unlink(tmp)
+    try:
+        dfd = os.open(d, os.O_RDONLY)
+        os.fsync(dfd)
+        os.close(dfd)
+    except OSError:
+        pass
+    return str(dst.relative_to(ROOT))
+
+
+def _dims(path: Path) -> "tuple[int, int] | None":
+    try:
+        r = subprocess.run(["identify", "-format", "%w %h", str(path) + "[0]"], capture_output=True, text=True, timeout=20)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    if r.returncode != 0:
+        return (-1, -1)
+    try:
+        w, h = (int(x) for x in r.stdout.split()[:2])
+        return w, h
+    except ValueError:
+        return (-1, -1)
+
+
+def _too_big_pixels(w: int, h: int) -> str:
+    if w > SIDE_CAP or h > SIDE_CAP or w * h > PIX_CAP:
+        return "That picture is too big to show (%d × %d). Pictures up to 100 megapixels fit." % (w, h)
+    return ""
+
+
+def _picture(src: Path, size: int, name: str) -> dict:
+    if size > PIC_CAP:
+        return {"ok": False, "error": "That picture is over 60 MB, so it was not added."}
+    with open(src, "rb") as fh:
+        ext = _sniff(fh.read(16))
+    if not ext:
+        return {"ok": False, "error": "That is not a picture Notes can show (png, jpg, gif, webp, bmp, tiff)."}
+    dm = _dims(src)
+    if dm == (-1, -1):
+        return {"ok": False, "error": "That file could not be read as a picture."}
+    if dm and _too_big_pixels(*dm):
+        return {"ok": False, "error": _too_big_pixels(*dm)}
+    rel = _put(src, None, "", Path(name).stem, ext)
+    alt = _plain_name(Path(name).stem, 60)
+    return {"ok": True, "kind": "picture", "rel": rel, "md": f"![{alt}]({rel})"}
+
+
+def _attachment(src: Path, size: int, name: str) -> dict:
+    if size > FILE_CAP:
+        return {"ok": False, "error": "That file is over 100 MB, so it was not attached."}
+    p = Path(name)
+    rel = _put(src, None, FILE_DIR, p.stem, p.suffix)
+    return {"ok": True, "kind": "file", "rel": rel, "md": f"[{_plain_name(p.name)}]({rel})"}
+
+
+def _add_one(src: str, mode: str) -> dict:
+    got = _regular(src)
+    if isinstance(got, str):
+        return {"ok": False, "error": got}
+    f, st = got
+    try:
+        if mode == "picture" or (mode == "auto" and f.suffix.lower() in IMG_EXT):
+            r = _picture(f, st.st_size, f.name)
+            if mode == "auto" and not r["ok"] and r["error"].startswith("That is not a picture"):
+                return _attachment(f, st.st_size, f.name)   # a .png that is really something else: attach it, never show it
+            return r
+        return _attachment(f, st.st_size, f.name)
+    except OSError as e:
+        return {"ok": False, "error": "Could not copy it into the note: %s" % (e.strerror or e)}
+
+
+def _many(note: str, srcs: list, mode: str) -> dict:
+    if _note_ok(note) is None:
+        return {"ok": False, "error": "refusing a note outside the notes folder"}
+    if not srcs:
+        return {"ok": False, "error": "Nothing to add."}
+    if len(srcs) > MANY_CAP:
+        return {"ok": False, "error": "That is %d files. Add up to %d at a time." % (len(srcs), MANY_CAP)}
+    md, errors, kinds = [], [], []
+    for s in srcs:
+        r = _add_one(s, mode)
+        if r["ok"]:
+            md.append(r["md"])
+            kinds.append(r["kind"])
+        else:
+            errors.append("%s: %s" % (_plain_name(Path(s).name, 60), r["error"]))
+    out = {"ok": bool(md), "md": "\n".join(md), "pictures": kinds.count("picture"), "files": kinds.count("file"), "errors": errors}
+    if not md:
+        out["error"] = errors[0].split(": ", 1)[-1] if len(errors) == 1 else "; ".join(errors)
+    if len(md) == 1:
+        out["rel"] = re.search(r"\((" + MEDIA + r"/[^)]+)\)", md[0]).group(1)
+    return out
+
+
 def cmd_addimage(note: str, src: str) -> None:
-    """A picture goes into the note's folder of pictures (notes/_media), under a new name; the original is not touched.
+    """A picture goes into the notes' folder of pictures (notes/_media), under a new name; the original is not touched.
     Prints {"ok", "rel", "md"}: the Markdown line to put in the note."""
     _inside(note)
-    f = Path(src).expanduser()
-    if not f.is_file():
-        return json.dump({"ok": False, "error": "That file is not there any more."}, sys.stdout)
-    if f.suffix.lower() not in IMG_EXT:
-        return json.dump({"ok": False, "error": "That is not a picture Notes can show (png, jpg, gif, webp, bmp, tiff)."}, sys.stdout)
-    if f.stat().st_size > 60 * 1024 * 1024:
-        return json.dump({"ok": False, "error": "That picture is over 60 MB."}, sys.stdout)
-    r = subprocess.run(["identify", "-format", "%w %h", str(f) + "[0]"], capture_output=True, text=True, timeout=20)
-    if r.returncode != 0:
-        return json.dump({"ok": False, "error": "That file could not be read as a picture."}, sys.stdout)
-    return _store_image(f.read_bytes(), f.suffix.lower(), f.stem)
+    json.dump(_many(note, [src], "picture"), sys.stdout)
+
+
+def cmd_add(note: str, srcs: list) -> None:
+    """Pictures AND other files in one go (a drop, a paste, the Attach picker): a real picture becomes a picture
+    line, anything else an attachment line [name](_media/files/...). ONE answer, so the note gets ONE edit."""
+    _inside(note)
+    json.dump(_many(note, srcs, "auto"), sys.stdout)
+
+
+def cmd_addfile(note: str, srcs: list) -> None:
+    """Attach as a FILE chip whatever it is (Attach file…)."""
+    _inside(note)
+    json.dump(_many(note, srcs, "file"), sys.stdout)
 
 
 def _store_image(data: bytes, ext: str, name: str) -> None:
-    d = ROOT / MEDIA
-    d.mkdir(parents=True, exist_ok=True)
-    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", name).strip("-.")[:40] or "picture"
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    dst = d / f"{stamp}-{slug}{ext}"
-    n = 0
-    while dst.exists():
-        n += 1
-        dst = d / f"{stamp}-{slug}-{n}{ext}"
-    dst.write_bytes(data)
-    rel = f"{MEDIA}/{dst.name}"
-    alt = re.sub(r"[\[\]]", "", name)[:60]
-    json.dump({"ok": True, "rel": rel, "md": f"![{alt}]({rel})"}, sys.stdout)
+    if len(data) > PIC_CAP:
+        return json.dump({"ok": False, "error": "That picture is over 60 MB, so it was not pasted."}, sys.stdout)
+    real = _sniff(data[:16])
+    if not real:
+        return json.dump({"ok": False, "error": "The clipboard picture could not be read."}, sys.stdout)
+    rel = _put(None, data, "", name, real)
+    dm = _dims(ROOT / rel)
+    if dm and dm != (-1, -1) and _too_big_pixels(*dm):
+        # it is already copied: keep it (nothing is deleted) but do not put it in the note
+        return json.dump({"ok": False, "error": _too_big_pixels(*dm)}, sys.stdout)
+    json.dump({"ok": True, "kind": "picture", "rel": rel, "md": f"![{_plain_name(name, 60)}]({rel})"}, sys.stdout)
 
 
 def cmd_pasteimage(note: str) -> None:
-    """The clipboard's picture, if it holds one (a screenshot, a copied image) or a single copied picture file."""
+    """The clipboard's picture, if it holds one (a screenshot, a copied image), or copied files (from Files): pictures
+    go in as pictures, other files as attachments."""
     _inside(note)
     try:
         t = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, timeout=5)
@@ -890,18 +1108,66 @@ def cmd_pasteimage(note: str) -> None:
     types = t.stdout.split() if t.returncode == 0 else []
     for mt, ext in (("image/png", ".png"), ("image/jpeg", ".jpg"), ("image/webp", ".webp"), ("image/gif", ".gif"), ("image/bmp", ".bmp")):
         if mt in types:
-            r = subprocess.run(["wl-paste", "-t", mt], capture_output=True, timeout=20)
+            try:
+                r = subprocess.run(["wl-paste", "-t", mt], capture_output=True, timeout=20)
+            except subprocess.TimeoutExpired:
+                return json.dump({"ok": False, "error": "The clipboard picture took too long to arrive."}, sys.stdout)
             if r.returncode == 0 and r.stdout:
                 return _store_image(r.stdout, ext, "pasted")
     if "text/uri-list" in types:
         r = subprocess.run(["wl-paste", "-t", "text/uri-list"], capture_output=True, text=True, timeout=5)
-        uris = [u for u in r.stdout.split("\n") if u.strip() and not u.startswith("#")]
-        if len(uris) == 1 and uris[0].startswith("file://"):
-            p = urllib.parse.unquote(uris[0].strip()[7:])
-            if Path(p).suffix.lower() in IMG_EXT:
-                return cmd_addimage(note, p)
+        uris = [u.strip() for u in r.stdout.split("\n") if u.strip() and not u.startswith("#")]
+        paths = [urllib.parse.unquote(urllib.parse.urlparse(u).path) for u in uris if u.startswith("file://")]
+        if paths and len(paths) == len(uris):
+            return json.dump(_many(note, paths, "auto"), sys.stdout)
     json.dump({"ok": False, "none": True}, sys.stdout)
 
+
+def _media_rel(rel: str) -> "Path | None":
+    """REL as a file inside notes/_media only (no absolute path, no .., no link out of it)."""
+    if not rel or rel.startswith("/") or ".." in Path(rel).parts or not rel.startswith(MEDIA + "/"):
+        return None
+    try:
+        p = (ROOT / rel).resolve()
+        p.relative_to((ROOT / MEDIA).resolve())
+    except (ValueError, OSError):
+        return None
+    return p if p.is_file() else None
+
+
+def cmd_opencheck(rel: str) -> None:
+    """Before an attachment is opened with the default app: it must be a file inside notes/_media, and not a
+    program, script or launcher (by name AND by its first bytes). Prints {"ok", "path", "safe", "why"}."""
+    p = _media_rel(rel)
+    if p is None:
+        return json.dump({"ok": False, "error": "That attachment is not in the notes folder any more."}, sys.stdout)
+    safe, why = True, ""
+    low = p.name.lower()
+    if p.suffix.lower() in RISKY_EXT or low.endswith(".pkg.tar.zst") or low.endswith(".pkg.tar.xz"):
+        safe, why = False, "program"
+    else:
+        try:
+            with open(p, "rb") as fh:
+                head = fh.read(4)
+        except OSError:
+            head = b""
+        if head.startswith(b"\x7fELF") or head.startswith(b"#!") or head.startswith(b"MZ"):
+            safe, why = False, "program"
+    try:
+        if os.stat(p).st_mode & 0o111:
+            os.chmod(p, 0o600)                               # never runnable from the notes folder
+    except OSError:
+        pass
+    json.dump({"ok": True, "path": str(p), "safe": safe, "why": why, "bytes": p.stat().st_size}, sys.stdout)
+
+
+def cmd_mediainfo(rels: list) -> None:
+    """Size + kind for each attachment the open note shows (the chips): {rel: {"bytes", "missing"}}."""
+    out = {}
+    for rel in rels[:200]:
+        p = _media_rel(rel)
+        out[rel] = {"bytes": p.stat().st_size, "missing": False} if p else {"bytes": 0, "missing": True}
+    json.dump(out, sys.stdout)
 
 
 def _export_dir() -> Path:
@@ -942,8 +1208,27 @@ def cmd_export(path: str, fmt: str, dest: str = "") -> None:
             n += 1
             out = d / f"{slug}-{n}.{fmt}"
         pics = [m for m in (IMG_LINE.match(x) for x in text.split("\n")) if m]
+        files = [m for m in (FILE_LINE.match(x) for x in text.split("\n")) if m and _media_rel(m.group(2))]
         if fmt == "md":
             body = text if text.endswith("\n") else text + "\n"
+            if files:
+                # attachments travel the same way as pictures: copied into NAME-files, the links pointed there
+                adir = d / (out.stem + "-files")
+                adir.mkdir(exist_ok=True)
+
+                def carry(m: "re.Match[str]") -> str:
+                    srcf = _media_rel(m.group(3))
+                    if not srcf:
+                        return m.group(0)
+                    dst = adir / srcf.name
+                    k = 0
+                    while dst.exists():
+                        k += 1
+                        dst = adir / ("%s-%d%s" % (srcf.stem, k, srcf.suffix))
+                    shutil.copyfile(srcf, dst)
+                    os.chmod(dst, 0o600)
+                    return "%s[%s](%s/%s)%s" % (m.group(1), m.group(2), adir.name, dst.name, m.group(4))
+                body = re.sub(r"(?m)^(\s*)\[([^\]]+)\]\((" + MEDIA + r"/[^)\s]+)\)(\s*)$", carry, body)
             if pics:
                 # the pictures travel with the note: copied beside it, the links rewritten to point there
                 fdir = d / (out.stem + "-files")
@@ -963,15 +1248,20 @@ def cmd_export(path: str, fmt: str, dest: str = "") -> None:
                 body = re.sub(r"(?m)^(\s*)!\[([^\]]*)\]\(([^)\s]+)\)(\s*)$",
                               lambda m: m.group(1) + move(re.match(r"!\[([^\]]*)\]\(([^)\s]+)\)", m.group(0).strip())) + m.group(4), body)
             out.write_text(body, encoding="utf-8")
-        elif fmt == "txt":
+        left = 0                              # pictures / attachments the format cannot carry (the caller says so)
+        if fmt == "txt":
             out.write_text(_to_txt(text), encoding="utf-8")
-        elif _pdf_reportlab(text, title, out):
-            pass
-        elif pics and _pdf_with_pictures(text, title, out):
-            pass
-        else:
-            out.write_bytes(_to_pdf(text, title))
-        json.dump({"ok": True, "path": str(out), "bytes": out.stat().st_size}, sys.stdout)
+            left = len(pics) + len(files)
+        elif fmt == "pdf":
+            if _pdf_reportlab(text, title, out):
+                left = len(files)
+            elif pics and _pdf_with_pictures(text, title, out):
+                left = len(files)
+            else:
+                out.write_bytes(_to_pdf(text, title))
+                left = len(pics) + len(files)
+        json.dump({"ok": True, "path": str(out), "bytes": out.stat().st_size, "left_out": left,
+                   "pictures": len(pics), "files": len(files)}, sys.stdout)
     except OSError as e:
         json.dump({"ok": False, "error": str(e)}, sys.stdout)
 
@@ -1463,6 +1753,18 @@ def main() -> int:
     if op == "pasteimage" and len(sys.argv) > 2:
         cmd_pasteimage(sys.argv[2])
         return 0
+    if op == "add" and len(sys.argv) > 3:
+        cmd_add(sys.argv[2], sys.argv[3:])
+        return 0
+    if op == "addfile" and len(sys.argv) > 3:
+        cmd_addfile(sys.argv[2], sys.argv[3:])
+        return 0
+    if op == "opencheck" and len(sys.argv) > 2:
+        cmd_opencheck(sys.argv[2])
+        return 0
+    if op == "mediainfo":
+        cmd_mediainfo(sys.argv[2:])
+        return 0
     if op == "backup" and len(sys.argv) > 2:
         cmd_backup(sys.argv[2])
         return 0
@@ -1496,7 +1798,7 @@ def main() -> int:
     if op == "find" and len(sys.argv) > 2:
         cmd_find(sys.argv[2], " ".join(sys.argv[3:]))
         return 0
-    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|lock|unlock|find|draft-prep|draft-read|draft-read-for|draft-slot|draft-scan|draft-clear|recover-draft ...",
+    print("usage: notes-io.py list|index|due|create|trash|pin|move|patch|append|export|add|addfile|addimage|pasteimage|opencheck|mediainfo|lock|unlock|find|draft-prep|draft-read|draft-read-for|draft-slot|draft-scan|draft-clear|recover-draft ...",
           file=sys.stderr)
     return 2
 

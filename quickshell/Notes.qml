@@ -48,7 +48,8 @@ AppWindow {
 
     property var notes: []
     property string selectedPath: ""
-    onSelectedPathChanged: { win.recovered = null; win.recoverFail = ""; win.slotNote = ""; win.settleRescued(); if (win.selectedPath.length) win.prepDraft(win.selectedPath); }
+    onSelectedPathChanged: { win.recovered = null; win.recoverFail = ""; win.slotNote = ""; win.settleRescued(); if (win.selectedPath.length) win.prepDraft(win.selectedPath);
+                             win.undoRemove = null; win.mediaInfo = ({}); win.mediaKey = ""; win.viewing = ""; }
     Component.onCompleted: {
         win.runOp(["python3", win.io(), "draft-prep", win.spellPath()], function (j) { win.spellReady = !!(j && j.ok); });
         win.scanDrafts();
@@ -392,7 +393,12 @@ AppWindow {
         if (win.selectedPath.length === 0 || win.noteLocked) return;
         win.flush();
         win.runOp(["python3", win.io(), "export", win.selectedPath, fmt], function (j) {
-            if (j && j.ok) win.say(qsTr("Exported to %1").arg(String(j.path).replace(/^.*\/(?=[^/]+\/[^/]+$)/, "")));
+            if (j && j.ok) {
+                var where = String(j.path).replace(/^.*\/(?=[^/]+\/[^/]+$)/, "");
+                var left = Number(j.left_out || 0);
+                win.say(left > 0 ? qsTr("Exported to %1 · %2 picture(s)/attachment(s) not included in this format (Markdown export keeps them)").arg(where).arg(left)
+                                 : qsTr("Exported to %1").arg(where));
+            }
             else win.say(j && j.error ? String(j.error) : qsTr("Export failed"));
         });
     }
@@ -934,6 +940,12 @@ AppWindow {
             enabled: win.canPicture,
             action: function () { win.pickPicture(); }
         });
+        entries.push({
+            label: qsTr("Attach file…"),
+            hint: "Ctrl+Shift+A",
+            enabled: win.canPicture,
+            action: function () { win.pickAttachment(); }
+        });
         entries.push({ separator: true });
         entries.push({
             label: qsTr("Emoji…"),
@@ -1018,7 +1030,8 @@ AppWindow {
     function openMoreMenu() {
         var n = win.currentNote;
         if (!n) return;
-        var rows = [{ label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicateCurrent(); } },
+        var rows = [{ label: qsTr("Attach file…"), icon: "plus", hint: "Ctrl+Shift+A", action: function () { win.pickAttachment(); } },
+                    { label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicateCurrent(); } },
                     { label: qsTr("Lock the note"), icon: "lock", action: function () { win.lockCurrent(); } }];
         // at the stock window width the toolbar has no room for these two buttons: they live here instead
         if (!win.wide) {
@@ -1048,6 +1061,12 @@ AppWindow {
         if (editor.text.trim().length === 0) { editor.text = qsTr("Untitled") + "\n\n"; editor.cursorPosition = editor.text.length; }
         var t = String(editor.text), pos = editor.cursorPosition;
         if (t.trim() === String(qsTr("Untitled"))) pos = t.length;     // a fresh note: the table / picture goes AFTER the title line
+        // dropped / pasted while reading (the editor is not in use): it goes at the END of the note
+        if (!editor.activeFocus && win.mode === "read") pos = t.length;
+        // never above or inside the title line (the first line IS the note's title)
+        var firstEnd = t.indexOf("\n");
+        if (firstEnd < 0) firstEnd = t.length;
+        if (pos <= firstEnd) pos = firstEnd;
         var pre = (pos > 0 && t.charAt(pos - 1) !== "\n") ? "\n" : "";
         var post = (pos < t.length && t.charAt(pos) !== "\n") ? "\n" : "";
         var chunk = pre + md + "\n" + post;
@@ -1055,27 +1074,54 @@ AppWindow {
         editor.cursorPosition = pos + chunk.length;
         Qt.callLater(win.flush);                       // a picture is saved at once, not at the next autosave
     }
-    function addPictureFile(path) {
-        if (!win.canPicture) { win.say(qsTr("Open a note to put the picture in.")); return; }
-        win.runOp(["python3", win.io(), "addimage", win.selectedPath, String(path)], function (j) {
-            if (j && j.ok) { win.insertMd(j.md); win.say(qsTr("Picture added")); }
-            else win.say(j && j.error ? String(j.error) : qsTr("The picture could not be added."));
-        });
+    // Pictures AND other files (audit Q1). notes-io copies each one into notes/_media (pictures) or
+    // notes/_media/files (anything else) and answers with the Markdown lines; they go into the note as ONE edit
+    // that is saved at once (and is in the crash draft from the first keystroke-equivalent). MODE: "auto" (a real
+    // picture shows inline, anything else becomes an attachment chip), "picture" or "file".
+    function addPaths(paths, mode) {
+        if (!win.canPicture) { win.say(qsTr("Open a note to put it in.")); return; }
+        if (!paths || paths.length === 0) return;
+        var op = mode === "picture" ? "addimage" : mode === "file" ? "addfile" : "add";
+        var args = ["python3", win.io(), op, win.selectedPath];
+        if (op === "addimage") args.push(String(paths[0])); else for (var i = 0; i < paths.length; i++) args.push(String(paths[i]));
+        var into = win.selectedPath;
+        win.runOp(args, function (j) { win.mediaAnswer(j, into, qsTr("Added")); });
     }
-    // Ctrl+V / Paste: a picture on the clipboard (a screenshot, a copied image, a copied picture file) goes in as a
-    // picture; anything else pastes as text exactly as before
+    function addPictureFile(path) { win.addPaths([String(path)], "picture"); }
+    // one answer from notes-io (add / addimage / addfile / pasteimage): insert what came, say what did not
+    function mediaAnswer(j, into, verb) {
+        if (into !== win.selectedPath) { win.say(qsTr("The note changed before the files arrived. Nothing was added.")); return false; }
+        if (!(j && j.ok)) { win.say(j && j.error ? String(j.error) : qsTr("That could not be added.")); return false; }
+        win.insertMd(String(j.md));
+        var p = Number(j.pictures || (j.kind === "picture" ? 1 : 0)), f = Number(j.files || (j.kind === "file" ? 1 : 0));
+        var what = p && f ? qsTr("%1 picture(s) and %2 file(s)").arg(p).arg(f)
+                 : p > 1 ? qsTr("%1 pictures").arg(p) : p === 1 ? qsTr("Picture") : f > 1 ? qsTr("%1 files").arg(f) : qsTr("File");
+        var errs = j.errors && j.errors.length ? j.errors : [];
+        win.say(errs.length ? qsTr("%1 %2 · not added: %3").arg(what).arg(String(verb).toLowerCase()).arg(errs.join("; ")) : qsTr("%1 %2").arg(what).arg(String(verb).toLowerCase()));
+        return true;
+    }
+    // Ctrl+V / Paste: a picture on the clipboard (a screenshot, a copied image) or copied files (from Files) go in
+    // as pictures / attachments; anything else pastes as text exactly as before
     function pasteSmart() {
         if (win.noteLocked || win.selectedPath.length === 0) return;
+        var into = win.selectedPath;
         win.runOp(["python3", win.io(), "pasteimage", win.selectedPath], function (j) {
-            if (j && j.ok) { win.insertMd(j.md); win.say(qsTr("Picture pasted")); }
-            else editor.paste();
+            if (j && j.none) { editor.paste(); return; }
+            if (!j) { editor.paste(); return; }
+            win.mediaAnswer(j, into, qsTr("Pasted"));
         });
     }
-    function pickPicture() {
-        if (!win.canPicture) { win.say(qsTr("Open a note to put the picture in.")); return; }
+    property string pickMode: "picture"
+    function pickPicture() { win.pickFor("picture"); }
+    function pickAttachment() { win.pickFor("file"); }
+    function pickFor(mode) {
+        if (!win.canPicture) { win.say(qsTr("Open a note to put it in.")); return; }
+        win.pickMode = mode;
         var out = (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/nyxus-notes-pick-" + Date.now();
-        var spec = JSON.stringify({ kind: "open", title: qsTr("Insert a picture"), accept: qsTr("Insert"),
-                                    filters: [{ name: qsTr("Pictures"), globs: ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.tif", "*.tiff"] }] });
+        var spec = mode === "picture"
+            ? JSON.stringify({ kind: "open", title: qsTr("Insert a picture"), accept: qsTr("Insert"),
+                               filters: [{ name: qsTr("Pictures"), globs: ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.tif", "*.tiff"] }] })
+            : JSON.stringify({ kind: "open", title: qsTr("Attach a file"), accept: qsTr("Attach"), multiple: true });
         pickProc.command = ["sh", "-c",
             'out="$1"; rm -f "$out"; r=$(qs ipc call files pickx "$out" "$2"); case "$r" in "pick open") ;; *) echo "__ERR__ $r"; exit 0;; esac; ' +
             'n=0; while [ ! -s "$out" ] && [ $n -lt 4500 ]; do sleep 0.2; n=$((n+1)); done; cat "$out"; rm -f "$out"', "sh", out, spec];
@@ -1089,29 +1135,153 @@ AppWindow {
                 var t = String(this.text).trim();
                 if (t.length === 0 || t === "__CANCEL__") return;
                 if (t.indexOf("__ERR__") === 0) { win.say(qsTr("The file picker is busy. Close it and try again.")); return; }
-                var l = t.split("\n")[0];
-                if (l.charAt(0) === "#" || l.length === 0) return;
-                win.addPictureFile(l);
+                var ls = t.split("\n").filter(function (l) { return l.length > 0 && l.charAt(0) !== "#"; });
+                if (ls.length === 0) return;
+                win.addPaths(win.pickMode === "picture" ? [ls[0]] : ls, win.pickMode);
             }
         }
     }
-    function removePictureLine(line) {
-        var ls = editor.text.split("\n");
-        if (line < 0 || line >= ls.length || !/^\s*!\[[^\]]*\]\([^)\s]+\)\s*$/.test(ls[line])) { win.say(qsTr("That picture is no longer there.")); return; }
+    // Remove a picture / attachment line: ONE edit, saved at once, and the status line offers Undo (the file stays in
+    // the notes folder, so Undo brings it straight back; Ctrl+Z in the editor works too)
+    property var undoRemove: null           // { path, at, text, what }
+    function removeLine(line, what) {
+        if (win.noteLocked) return;
+        var ls = String(editor.text).split("\n");
+        var re = what === "file" ? /^\s*\[[^\]]+\]\(_media\/[^)\s]+\)\s*$/ : /^\s*!\[[^\]]*\]\([^)\s]+\)\s*$/;
+        if (line < 0 || line >= ls.length || !re.test(ls[line])) { win.say(qsTr("That is no longer there.")); return; }
         var a = 0;
         for (var i = 0; i < line; i++) a += ls[i].length + 1;
-        editor.remove(a, Math.min(editor.text.length, a + ls[line].length + 1));
-        win.say(qsTr("Picture removed from the note"));
+        var b = Math.min(String(editor.text).length, a + ls[line].length + 1);
+        var cut = String(editor.text).substring(a, b);
+        editor.remove(a, b);
+        win.dirty = true;
+        Qt.callLater(win.flush);
+        win.liveText = editor.text;
+        win.undoRemove = { path: win.selectedPath, at: a, text: cut, what: what };
+        win.say(what === "file" ? qsTr("Attachment removed from the note") : qsTr("Picture removed from the note"));
+        undoTimer.restart();
+    }
+    function removePictureLine(line) { win.removeLine(line, "picture"); }
+    function undoLastRemove() {
+        var u = win.undoRemove;
+        win.undoRemove = null;
+        undoTimer.stop();
+        if (!u || u.path !== win.selectedPath || win.noteLocked) { win.say(qsTr("Nothing to undo here.")); return; }
+        var at = Math.min(u.at, String(editor.text).length);
+        if (at > 0 && String(editor.text).charAt(at - 1) !== "\n") { editor.insert(at, "\n"); at += 1; }
+        render.refocusLine = String(editor.text).substring(0, at).split("\n").length - 1;
+        editor.insert(at, u.text);
+        win.dirty = true;
+        Qt.callLater(win.flush);
+        win.liveText = editor.text;
+        win.say(u.what === "file" ? qsTr("Attachment is back") : qsTr("Picture is back"));
+    }
+    Timer { id: undoTimer; interval: 10000; onTriggered: win.undoRemove = null }
+    // a picture's display size: small / medium (default) / full. ONE edit of that one line, saved at once.
+    function setPictureSize(line, size) {
+        if (win.noteLocked) return;
+        var ls = String(editor.text).split("\n");
+        if (line < 0 || line >= ls.length) return;
+        var nl = NM.picWithSize(ls[line], size);
+        if (nl === null) { win.say(qsTr("That picture is no longer there.")); return; }
+        if (nl === ls[line]) return;
+        var a = 0;
+        for (var i = 0; i < line; i++) a += ls[i].length + 1;
+        editor.remove(a, a + ls[line].length);
+        editor.insert(a, nl);
+        win.dirty = true;
+        win.liveText = editor.text;              // the drawn note follows at once, not at the next live tick
+        Qt.callLater(win.flush);
+        win.say(size === "small" ? qsTr("Picture: small") : size === "full" ? qsTr("Picture: full width") : qsTr("Picture: medium"));
+    }
+    function sizeOfLine(line) {
+        var ls = String(editor.text).split("\n");
+        var m = line >= 0 && line < ls.length ? ls[line].match(/^\s*!\[([^\]]*)\]/) : null;
+        var s = m ? NM.picSize(m[1]) : "";
+        return s.length ? s : "medium";
     }
     function openImageMenu(line, src) {
         var full = src.indexOf("/") === 0 ? src : win.mediaRoot + "/" + src;
+        var cur = win.sizeOfLine(line);
         var rows = [
-            { label: qsTr("Open"), icon: "img", action: function () { Quickshell.execDetached(NyxOpen.open(full)); } },
+            { label: qsTr("View larger"), icon: "zoom", hint: "Enter", action: function () { win.viewPicture(full); } },
+            { label: qsTr("Open in the viewer"), icon: "img", action: function () { Quickshell.execDetached(NyxOpen.open(full)); } },
             { label: qsTr("Show in Files"), icon: "folder", action: function () { Quickshell.execDetached(["qs", "ipc", "call", "files", "at", full.replace(/\/[^\/]*$/, "")]); } },
             { label: qsTr("Copy picture"), icon: "copy", action: function () { Run.cmd(["sh", "-c", 'wl-copy -t "$(file --mime-type -b "$1")" < "$1"', "sh", full], function () { win.say(qsTr("Picture copied")); }, function (why) { win.say(qsTr("Couldn't copy the picture — %1").arg(why)); }); } }
         ];
-        if (!win.noteLocked) { rows.push({ separator: true }); rows.push({ label: qsTr("Remove from the note"), icon: "x", danger: true, confirm: false, why: "recoverable", action: function () { win.removePictureLine(line); } }); }
+        if (!win.noteLocked) {
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Small"), hint: "1", check: cur === "small", action: function () { win.setPictureSize(line, "small"); } });
+            rows.push({ label: qsTr("Medium"), hint: "2", check: cur === "medium", action: function () { win.setPictureSize(line, "medium"); } });
+            rows.push({ label: qsTr("Full width"), hint: "3", check: cur === "full", action: function () { win.setPictureSize(line, "full"); } });
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Remove from the note"), icon: "x", hint: "Delete", danger: true, confirm: false, why: "undo-restores", action: function () { win.removeLine(line, "picture"); } });
+        }
         Menu.openAtPointer(rows, null, qsTr("Picture"), 0, 0);
+    }
+    // an attachment opens with the default app only after notes-io says it is inside the notes folder and is not a
+    // program / script / launcher; those are only ever shown in Files
+    function openAttachment(src) {
+        win.runOp(["python3", win.io(), "opencheck", String(src)], function (j) {
+            if (!(j && j.ok)) { win.say(j && j.error ? String(j.error) : qsTr("That attachment could not be opened.")); return; }
+            if (j.safe) { Quickshell.execDetached(NyxOpen.open(String(j.path))); win.say(qsTr("Opening %1").arg(String(j.path).replace(/^.*\//, ""))); }
+            else {
+                win.say(qsTr("Notes never runs programs or scripts. It is shown in Files instead."));
+                Quickshell.execDetached(["qs", "ipc", "call", "files", "at", String(j.path).replace(/\/[^\/]*$/, "")]);
+            }
+        });
+    }
+    function openFileMenu(line, src) {
+        var full = win.mediaRoot + "/" + src;
+        var rows = [
+            { label: qsTr("Open"), icon: "folder", hint: "Enter", action: function () { win.openAttachment(src); } },
+            { label: qsTr("Show in Files"), icon: "folder", action: function () { Quickshell.execDetached(["qs", "ipc", "call", "files", "at", full.replace(/\/[^\/]*$/, "")]); } },
+            { label: qsTr("Copy file path"), icon: "copy", action: function () { win.copyText(full); win.say(qsTr("Path copied")); } }
+        ];
+        if (!win.noteLocked) {
+            rows.push({ separator: true });
+            rows.push({ label: qsTr("Remove from the note"), icon: "x", hint: "Delete", danger: true, confirm: false, why: "undo-restores", action: function () { win.removeLine(line, "file"); } });
+        }
+        Menu.openAtPointer(rows, null, qsTr("Attachment"), 0, 0);
+    }
+    // sizes for the chips the open note shows (asked once per change of the attachment set, never per keystroke)
+    property var mediaInfo: ({})
+    property string mediaKey: ""
+    function refreshMediaInfo() {
+        var srcs = [], bl = render.blocks || [];
+        for (var i = 0; i < bl.length; i++) if (bl[i].type === "file") srcs.push(String(bl[i].src));
+        var key = srcs.join("\n");
+        if (key === win.mediaKey) return;
+        win.mediaKey = key;
+        if (srcs.length === 0) { win.mediaInfo = ({}); return; }
+        win.runOp(["python3", win.io(), "mediainfo"].concat(srcs), function (j) { if (j) win.mediaInfo = j; });
+    }
+    Timer { id: mediaInfoTimer; interval: 700; onTriggered: win.refreshMediaInfo() }
+    onLiveTextChanged: if (String(win.liveText).indexOf("](_media/") >= 0 || win.mediaKey.length) mediaInfoTimer.restart()
+    // View larger: the picture over the note, fit to the window (decoded at the window's size, no bigger).
+    // Esc / click outside / ✕ close; ← → step through the note's pictures; Enter opens it in the viewer.
+    property string viewing: ""
+    function notePictures() {
+        var out = [], bl = render.blocks || [];
+        for (var i = 0; i < bl.length; i++) if (bl[i].type === "image") out.push(bl[i].src.indexOf("/") === 0 ? bl[i].src : win.mediaRoot + "/" + bl[i].src);
+        return out;
+    }
+    property var viewFrom: null                  // what had the keyboard before View larger (it gets it back on close)
+    function viewPicture(full) {
+        if (win.viewing.length === 0 && !win.viewFrom) win.viewFrom = win.activeFocusItem || null;
+        win.viewing = String(full);
+        Qt.callLater(function () { lightbox.forceActiveFocus(); });
+    }
+    function stepPicture(d) {
+        var ps = win.notePictures(), i = ps.indexOf(win.viewing);
+        if (ps.length < 2 || i < 0) return;
+        win.viewing = ps[(i + d + ps.length) % ps.length];
+    }
+    function closePicture() {
+        var back = win.viewFrom;
+        win.viewing = "";
+        win.viewFrom = null;
+        if (back && back.visible) back.forceActiveFocus(); else if (win.mode !== "read") editor.forceActiveFocus();
     }
     // Print: the note as a document (title, text, its pictures)
     function printNote() {
@@ -1120,6 +1290,8 @@ AppWindow {
         var ls = editor.text.replace(/\r/g, "").split("\n"), blocks = [], buf = [];
         var title = String(ls.shift() || "").replace(/^#+\s*/, "").trim() || win.currentTitle;
         for (var i = 0; i < ls.length; i++) {
+            var fm = ls[i].match(/^\s*\[([^\]]+)\]\(_media\/[^)\s]+\)\s*$/);
+            if (fm) { buf.push(qsTr("[attachment not printed: %1]").arg(fm[1])); continue; }
             var m = ls[i].match(/^\s*!\[[^\]]*\]\(([^)\s]+)\)\s*$/);
             if (m) {
                 if (buf.length) { blocks.push({ t: "text", text: buf.join("\n") }); buf = []; }
@@ -1317,6 +1489,11 @@ AppWindow {
         enabled: win.visible && win.canPicture
         onActivated: win.pickPicture()
     }
+    Shortcut {
+        sequences: ["Ctrl+Shift+A"]
+        enabled: win.visible && win.canPicture
+        onActivated: win.pickAttachment()
+    }
     Shortcut { sequences: ["Ctrl+1"]; enabled: win.visible && win.markdownOn; onActivated: win.viewMode = "write" }
     Shortcut { sequences: ["Ctrl+2"]; enabled: win.visible && win.markdownOn && win.wide; onActivated: win.viewMode = "split" }
     Shortcut { sequences: ["Ctrl+3"]; enabled: win.visible && win.markdownOn; onActivated: win.viewMode = "read" }
@@ -1414,6 +1591,17 @@ AppWindow {
         function printstate(): string { return prn.state(); }
         function picture(path: string): string { win.addPictureFile(path); return "adding"; }
         function pickpicture(): string { win.pickPicture(); return "picking"; }
+        function attach(path: string): string { win.addPaths([path], "file"); return "attaching"; }
+        // read-only: what the open note shows (pictures + attachments), the lightbox and the Undo offer
+        function media(): string {
+            var bl = render.blocks || [], pics = [], files = [];
+            for (var i = 0; i < bl.length; i++) {
+                if (bl[i].type === "image") pics.push({ line: bl[i].line, alt: bl[i].alt, size: bl[i].size || "medium", src: bl[i].src });
+                else if (bl[i].type === "file") files.push({ line: bl[i].line, name: bl[i].name, src: bl[i].src });
+            }
+            return JSON.stringify({ pictures: pics, files: files, viewing: win.viewing, undo: win.undoRemove !== null,
+                                    dirty: win.dirty, saved: win.savedAt, flash: win.flash, mode: win.mode, info: win.mediaInfo });
+        }
         function view(scope: string, key: string): string { win.scope = scope; win.scopeKey = key; return scope; }
         function search(q: string): string { win.query = q; queryField.text = q; return String(win.shownCount); }
         function menu(i: int): string {
@@ -1741,22 +1929,39 @@ AppWindow {
 
     component Ghost: AppGhost {}
 
-    // a text file dropped on the window becomes a new note in the open folder (a copy)
+    // Dropped files: with a note open, pictures go INTO it (shown inline) and any other file is ATTACHED (a chip),
+    // all in ONE edit; a plain-text note file (.md / .txt / .markdown) still becomes a new note (a copy), as before.
+    // With no note open (or a locked one), a text file becomes a new note.
     DropArea {
+        id: dropZone
         anchors.fill: parent
         keys: ["text/uri-list"]
         onDropped: function (drop) {
-            var u = drop.urls && drop.urls.length ? String(drop.urls[0]) : "";
-            if (u.indexOf("file://") !== 0) return;
-            // a picture goes INTO the open note; any other (text) file becomes a new note
-            var pics = [];
-            for (var i = 0; i < drop.urls.length; i++) {
-                var p = decodeURIComponent(String(drop.urls[i]).substring(7));
-                if (/\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.test(p)) pics.push(p);
+            var ins = [], notes = [];
+            for (var i = 0; drop.urls && i < drop.urls.length; i++) {
+                var u = String(drop.urls[i]);
+                if (u.indexOf("file://") !== 0) continue;
+                var p = decodeURIComponent(u.substring(7));
+                if (/\.(md|markdown|txt)$/i.test(p) || !win.canPicture) notes.push(p); else ins.push(p);
             }
-            if (pics.length > 0) { for (var k = 0; k < pics.length; k++) win.addPictureFile(pics[k]); }
-            else win.importFile(decodeURIComponent(u.substring(7)));
+            if (ins.length === 0 && notes.length === 0) return;
+            if (ins.length > 0) win.addPaths(ins, "auto");
+            for (var k = 0; k < notes.length; k++) win.importFile(notes[k]);
             drop.accept(Qt.CopyAction);
+        }
+    }
+    // while files are dragged over the window: a copper rim + one line saying what will happen
+    Rectangle {
+        anchors.fill: parent; anchors.margins: Theme.s2; z: 80
+        visible: dropZone.containsDrag
+        color: Theme.soften(Theme.copper, Theme.aFaint)
+        radius: Theme.r2
+        border.width: 2; border.color: Theme.soften(Theme.copper, Theme.aFocus)
+        Text {
+            anchors.centerIn: parent
+            text: win.canPicture ? qsTr("Drop to add to this note — pictures show inline, other files attach") : qsTr("Drop a text file to make it a note")
+            textFormat: Text.PlainText
+            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp
         }
     }
 
@@ -2601,13 +2806,134 @@ AppWindow {
                                 fontSize: win.editorSize
                                 now: win.now
                                 mediaRoot: win.mediaRoot
+                                editable: !win.noteLocked && !win.trashing
+                                fileInfo: win.mediaInfo
                                 onImageMenu: function (line, src) { win.openImageMenu(line, src); }
-                                onImageOpen: function (full) { Quickshell.execDetached(NyxOpen.open(full)); }
+                                onImageOpen: function (full) { win.viewFrom = render.lastFocus; win.viewPicture(full); }
+                                onImageSize: function (line, size) { render.refocusLine = line; win.setPictureSize(line, size); }
+                                onImageRemove: function (line) { render.refocusLine = line; win.removeLine(line, "picture"); }
+                                onFileOpen: function (src) { win.openAttachment(src); }
+                                onFileMenu: function (line, src) { win.openFileMenu(line, src); }
+                                onFileRemove: function (line) { render.refocusLine = line; win.removeLine(line, "file"); }
+                                onReveal: function (y, h) {
+                                    var top = render.y + y, bot = top + h;
+                                    if (top < previewFlick.contentY) previewFlick.contentY = Math.max(0, top - Theme.s4);
+                                    else if (bot > previewFlick.contentY + previewFlick.height)
+                                        previewFlick.contentY = Math.min(Math.max(0, previewFlick.contentHeight - previewFlick.height), bot - previewFlick.height + Theme.s4);
+                                }
                                 onTaskToggled: function (line, wasDone) { win.toggleAt(line, wasDone); }
                                 onLinkActivated: function (href) { win.openLink(href); }
                             }
                         }
                     }
+                // Write mode shows Markdown, so the note's pictures and attachments also sit on a shelf under the
+                // text: thumbnails (decoded at thumbnail size) and file chips. Click = view larger / open;
+                // right-click or Menu = the same menu as in Read; Delete removes (with Undo). Split / Read draw
+                // them inline instead, so the shelf hides there.
+                Rectangle {
+                    id: shelf
+                    readonly property var items: {
+                        var out = [], bl = render.blocks || [];
+                        for (var i = 0; i < bl.length; i++) if (bl[i].type === "image" || bl[i].type === "file") out.push(bl[i]);
+                        return out;
+                    }
+                    visible: win.mode === "write" && shelf.items.length > 0 && !win.noteLocked
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 96
+                    radius: Theme.r1
+                    color: Theme.soften(Theme.text, Theme.aFaint)
+                    border.width: Theme.hair
+                    border.color: Theme.soften(Theme.copper, Theme.aRim)
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: Theme.s3
+                        spacing: Theme.s4
+                        Column {
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.preferredWidth: 92
+                            spacing: 2
+                            Text { text: qsTr("IN THIS NOTE"); textFormat: Text.PlainText; color: Theme.textMuted; font.family: Theme.fUi
+                                   font.pixelSize: Theme.tCaption; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
+                            Text {
+                                width: 92
+                                text: {
+                                    var p = 0, f = 0;
+                                    for (var i = 0; i < shelf.items.length; i++) { if (shelf.items[i].type === "image") p++; else f++; }
+                                    return (p ? qsTr("%1 picture(s)").arg(p) : "") + (p && f ? "\n" : "") + (f ? qsTr("%1 file(s)").arg(f) : "");
+                                }
+                                textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                                wrapMode: Text.Wrap; renderType: Theme.textCrisp
+                            }
+                        }
+                        ListView {
+                            id: shelfList
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            orientation: ListView.Horizontal
+                            spacing: Theme.s3
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: shelf.items
+                            delegate: Rectangle {
+                                id: si
+                                required property var modelData
+                                readonly property bool isPic: si.modelData.type === "image"
+                                readonly property string full: si.isPic ? (si.modelData.src.indexOf("/") === 0 ? si.modelData.src : win.mediaRoot + "/" + si.modelData.src) : ""
+                                width: si.isPic ? 112 : 176
+                                height: shelfList.height
+                                radius: Theme.r1
+                                activeFocusOnTab: true
+                                color: siHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : Theme.soften(Theme.void_, 0.5)
+                                border.width: si.activeFocus ? Theme.focusW : Theme.hair
+                                border.color: si.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
+                                            : Theme.soften(si.isPic ? Theme.text : Theme.copper, siHov.hovered ? Theme.aHover : Theme.aRim)
+                                Accessible.role: Accessible.Button
+                                Accessible.name: si.isPic ? qsTr("Picture: %1").arg(si.modelData.alt || qsTr("picture")) : qsTr("Attachment: %1").arg(si.modelData.name)
+                                Accessible.onPressAction: si.activate()
+                                function activate() { if (si.isPic) { win.viewFrom = si; win.viewPicture(si.full); } else win.openAttachment(si.modelData.src); }
+                                function menu() { if (si.isPic) win.openImageMenu(si.modelData.line, si.modelData.src); else win.openFileMenu(si.modelData.line, si.modelData.src); }
+                                Keys.onPressed: function (e) {
+                                    if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { si.activate(); e.accepted = true; }
+                                    else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { win.removeLine(si.modelData.line, si.isPic ? "picture" : "file"); e.accepted = true; }
+                                    else if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) { si.menu(); e.accepted = true; }
+                                }
+                                Image {
+                                    visible: si.isPic
+                                    anchors.fill: parent
+                                    anchors.margins: 3
+                                    source: si.isPic ? "file://" + si.full : ""
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectCrop
+                                    sourceSize.width: 224
+                                    sourceSize.height: 160
+                                    smooth: true
+                                }
+                                Rectangle {
+                                    id: sib
+                                    visible: !si.isPic
+                                    x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.max(34, sibT.implicitWidth + Theme.s3); height: 28; radius: Theme.r1 - 2
+                                    color: Theme.soften(Theme.copper, Theme.aStrong)
+                                    Text { id: sibT; anchors.centerIn: parent; textFormat: Text.PlainText; color: Theme.void_
+                                           text: { var m = String(si.modelData.src).match(/\.([A-Za-z0-9]{1,6})$/); return m ? m[1].toUpperCase() : qsTr("FILE"); }
+                                           font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.Bold; renderType: Theme.textCrisp }
+                                }
+                                Text {
+                                    visible: !si.isPic
+                                    anchors.left: sib.right; anchors.leftMargin: Theme.s2; anchors.right: parent.right; anchors.rightMargin: Theme.s3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: si.isPic ? "" : si.modelData.name
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp
+                                }
+                                HoverHandler { id: siHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { si.forceActiveFocus(); si.activate(); } }
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { si.forceActiveFocus(); si.menu(); } }
+                            }
+                        }
+                    }
+                }
                 }
 
                 // nothing open
@@ -2798,11 +3124,34 @@ AppWindow {
                         var name = String(n.name || n.path || "");
                         return book.length ? (book + " · " + name) : name;
                     }
+                    textFormat: Text.PlainText          // file names in messages are never markup
                     color: win.flash.length ? Theme.text : Theme.textMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     elide: Text.ElideMiddle
                     maximumLineCount: 1
+                }
+                // Undo for a removed picture / attachment (10 s; Ctrl+Z in the editor works too)
+                Rectangle {
+                    id: undoBtn
+                    visible: win.undoRemove !== null && win.flash.length > 0
+                    implicitWidth: undoT.implicitWidth + Theme.s5
+                    implicitHeight: 24
+                    radius: 12
+                    activeFocusOnTab: true
+                    color: undoHov.hovered ? Theme.soften(Theme.copper, Theme.aStrong) : Theme.soften(Theme.copper, Theme.aRim)
+                    border.width: undoBtn.activeFocus ? Theme.focusW : Theme.hair
+                    border.color: undoBtn.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) : Theme.copperGlow
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Undo remove")
+                    Accessible.onPressAction: win.undoLastRemove()
+                    Keys.onReturnPressed: win.undoLastRemove()
+                    Keys.onEnterPressed: win.undoLastRemove()
+                    Keys.onSpacePressed: win.undoLastRemove()
+                    Text { id: undoT; anchors.centerIn: parent; text: qsTr("Undo"); textFormat: Text.PlainText; color: Theme.text
+                           font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    HoverHandler { id: undoHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: win.undoLastRemove() }
                 }
                 Text {
                     renderType: Theme.textCrisp
@@ -2820,6 +3169,81 @@ AppWindow {
     }
 
     AskSheet { id: ask; anchors.fill: parent; z: 90 }
+    // View larger (audit Q1): the picture over the whole window, fit inside it, decoded no bigger than the window.
+    FocusScope {
+        id: lightbox
+        anchors.fill: parent
+        z: 95
+        visible: win.viewing.length > 0
+        activeFocusOnTab: false
+        Accessible.role: Accessible.Dialog
+        Accessible.name: qsTr("Picture, larger")
+        Keys.onEscapePressed: function (e) { win.closePicture(); e.accepted = true; }
+        Keys.onLeftPressed: win.stepPicture(-1)
+        Keys.onRightPressed: win.stepPicture(1)
+        Keys.onReturnPressed: Quickshell.execDetached(NyxOpen.open(win.viewing))
+        Keys.onEnterPressed: Quickshell.execDetached(NyxOpen.open(win.viewing))
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.soften(Theme.void_, 0.92)
+            // a click outside the picture closes; a click ON it keeps it open
+            TapHandler { onTapped: function (ep) {
+                var px = bigPic.x + (bigPic.width - bigPic.paintedWidth) / 2, py = bigPic.y + (bigPic.height - bigPic.paintedHeight) / 2;
+                var q = ep.position;
+                if (bigPic.status === Image.Ready && q.x >= px && q.x <= px + bigPic.paintedWidth && q.y >= py && q.y <= py + bigPic.paintedHeight) return;
+                win.closePicture();
+            } }
+        }
+        Image {
+            id: bigPic
+            anchors.fill: parent
+            anchors.margins: Theme.s8
+            anchors.bottomMargin: Theme.s8 + 40
+            source: win.viewing.length ? "file://" + win.viewing : ""
+            asynchronous: true
+            cache: false
+            fillMode: Image.PreserveAspectFit
+            sourceSize.width: Math.min(4096, Math.max(64, Math.round(width * 2)))
+            sourceSize.height: Math.min(4096, Math.max(64, Math.round(height * 2)))
+            smooth: true
+            mipmap: true
+        }
+        Text {
+            anchors.centerIn: parent
+            visible: bigPic.status === Image.Error
+            text: qsTr("This picture could not be shown.")
+            textFormat: Text.PlainText
+            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp
+        }
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Theme.s5
+            spacing: Theme.s3
+            Repeater {
+                model: [{ k: "prev", t: "‹", tip: qsTr("Previous picture") }, { k: "open", t: qsTr("Open in viewer"), tip: qsTr("Open in viewer") },
+                        { k: "next", t: "›", tip: qsTr("Next picture") }, { k: "close", t: qsTr("Close"), tip: qsTr("Close (Esc)") }]
+                delegate: Rectangle {
+                    id: lbb
+                    required property var modelData
+                    visible: (lbb.modelData.k !== "prev" && lbb.modelData.k !== "next") || win.notePictures().length > 1
+                    implicitWidth: Math.max(36, lbt.implicitWidth + Theme.s5); implicitHeight: 32; radius: 16
+                    color: lbHov.hovered ? Theme.soften(Theme.copper, Theme.aStrong) : Theme.soften(Theme.elevated, 0.88)
+                    border.width: Theme.hair; border.color: lbHov.hovered ? Theme.copperGlow : Theme.soften(Theme.text, Theme.aRim)
+                    Accessible.role: Accessible.Button
+                    Accessible.name: lbb.modelData.tip
+                    Text { id: lbt; anchors.centerIn: parent; text: lbb.modelData.t; textFormat: Text.PlainText; color: Theme.text
+                           font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 2; renderType: Theme.textCrisp }
+                    HoverHandler { id: lbHov; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: {
+                        if (lbb.modelData.k === "close") win.closePicture();
+                        else if (lbb.modelData.k === "open") Quickshell.execDetached(NyxOpen.open(win.viewing));
+                        else win.stepPicture(lbb.modelData.k === "next" ? 1 : -1);
+                    } }
+                }
+            }
+        }
+    }
     NoteTableSheet { id: tableSheet; z: 92
         onInsert: function (r, c) { win.insertTable(r, c); }
         onClosed: if (win.selectedPath.length > 0) editor.forceActiveFocus() }
