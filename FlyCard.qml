@@ -1058,8 +1058,8 @@ Item {
                             readonly property string gid: "notif-clear:" + String(modelData.app)
                             width: col.width; spacing: Theme.s2
                             Item { width: parent.width; height: 20
-                                SubLabel { text: String(ng.modelData.app) }
-                                Link { anchors.right: parent.right; anchors.rightMargin: Theme.s4; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
+                                SubLabel { text: String(ng.modelData.app); width: Math.max(0, parent.width - ngClear.width - Theme.s4 * 2); elide: Text.ElideRight }
+                                Link { id: ngClear; anchors.right: parent.right; anchors.rightMargin: Theme.s4; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
                                     font.pixelSize: Theme.tCaption
                                     onTapped: { if (fly.confirmStep(ng.gid) && fly.host) fly.host.notifClearGroup(ng.modelData.items); } } }
                             Repeater { model: ng.modelData.items

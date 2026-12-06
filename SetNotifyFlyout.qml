@@ -335,6 +335,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: String(appBlock.modelData)
+                                textFormat: Text.PlainText
                                 color: Theme.text
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
