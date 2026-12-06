@@ -1503,6 +1503,7 @@ Item {
     property int _vsCount: 0
     property double _vsLastMs: 0
     property double _vsStepMs: 0
+    property int _vsSortTick: 0
     property var _vsIv: []               // recent frame intervals, ms
     on_VsRunChanged: {
         root._vsCount = 0; root._vsLastMs = 0; root._vsStepMs = Date.now();
@@ -1519,7 +1520,7 @@ Item {
             const iv = now - _vsLastMs;
             if (iv > 0 && iv < 50) {
                 const a = _vsIv; a.push(iv); if (a.length > 24) a.shift();
-                if (a.length >= 12 && (_vsCount === 0 || a.length === 24)) {
+                if (a.length >= 12 && (_vsCount === 0 || (a.length === 24 && ++_vsSortTick % 12 === 0))) {   // perf2 12-06: re-sort every 12th frame, not every frame (165 slice+sorts a second)
                     const srt = a.slice().sort(function (x, y) { return x - y; });
                     const per = srt[srt.length >> 1] / 1000;
                     if (Math.abs(per - _vsPeriod) > 0.0004) _vsPeriod = per;
