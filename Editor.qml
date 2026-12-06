@@ -1638,7 +1638,7 @@ AppWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 38
                 radius: Theme.r1
-                color: Theme.elevated
+                color: Theme.sheetInk
                 border.width: Theme.hair
                 border.color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warn : Theme.seamInk
                 RowLayout {
@@ -1874,7 +1874,7 @@ AppWindow {
                     Layout.fillHeight: true
                     Layout.preferredWidth: Math.round(pane.width * 0.44)
                     radius: Theme.r2
-                    color: Theme.elevated
+                    color: Theme.sheetInk
                     border.width: Theme.hair
                     border.color: Theme.seamInk
                     clip: true
@@ -1921,7 +1921,7 @@ AppWindow {
             width: Math.min(parent.width - Theme.s8 * 2, 720)
             height: Math.min(parent.height - Theme.s8 * 2, keysCol.implicitHeight + Theme.s6 * 2)
             radius: Theme.r3
-            color: Theme.elevated
+            color: Theme.sheetInk
             border.width: Theme.hair
             border.color: Theme.seamInk
             TapHandler { }   // a click on the card does not close it

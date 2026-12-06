@@ -407,7 +407,7 @@ Item {
         width: Math.min(parent.width - Theme.s8 * 2, 920)
         height: Math.min(parent.height - Theme.s6 * 2, 700)
         radius: Theme.r3
-        color: Theme.elevated
+        color: Theme.sheetInk
         border.width: Theme.hair
         border.color: Theme.seamInk
         Keys.onPressed: function (ev) { ev.accepted = cmp.onKey(ev); }
@@ -594,7 +594,7 @@ Item {
                     width: Math.min(parent.width - Theme.s8, 520)
                     height: hitCol.implicitHeight + Theme.s2 * 2
                     radius: Theme.r1
-                    color: Theme.elevated
+                    color: Theme.sheetInk
                     border.width: Theme.hair
                     border.color: Theme.litLook[4]
                     z: 5

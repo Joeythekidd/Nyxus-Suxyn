@@ -193,7 +193,7 @@ Item {
                 anchors.right: art.right
                 anchors.bottom: art.bottom
                 height: Theme.s3
-                color: Theme.elevated
+                color: Theme.sheetInk
                 Rectangle {
                     width: Math.round(parent.width * Math.max(0, Math.min(1, card.watched)))
                     height: parent.height
@@ -290,7 +290,7 @@ Item {
                 CutRect {
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.elevated
+                    color: Theme.sheetInk
                     borderWidth: Theme.lookOutlineW
                     borderColor: Theme.soften(Theme.icePlumGlow, backHov.hovered ? 0.90 : 0.45)
                 }

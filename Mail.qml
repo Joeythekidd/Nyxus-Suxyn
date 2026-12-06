@@ -1882,7 +1882,7 @@ AppWindow {
                             Layout.fillWidth: true
                             Layout.preferredHeight: errCol.implicitHeight + Theme.s3 * 2
                             radius: Theme.r1
-                            color: Theme.elevated
+                            color: Theme.sheetInk
                             border.width: Theme.hair
                             border.color: Theme.warn
                             RowLayout {
@@ -1973,7 +1973,7 @@ AppWindow {
                                         Rectangle {
                                             visible: row.m.count > 1
                                             implicitWidth: cnt.implicitWidth + 10; implicitHeight: 16; radius: 8
-                                            color: Theme.elevated; border.width: Theme.hair; border.color: Theme.seamInk
+                                            color: Theme.sheetInk; border.width: Theme.hair; border.color: Theme.seamInk
                                             Text { textFormat: Text.PlainText; id: cnt; anchors.centerIn: parent; text: String(row.m.count); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                         }
                                         NyxIcon { visible: row.m.muted; name: "sound"; size: 12; color: Theme.textDim; opacity: 0.7 }
@@ -2243,7 +2243,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 40
                                 radius: Theme.r1
-                                color: Theme.elevated
+                                color: Theme.sheetInk
                                 border.width: Theme.hair
                                 border.color: Theme.seamInk
                                 RowLayout {
@@ -2262,7 +2262,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 40
                                 radius: Theme.r1
-                                color: Theme.elevated
+                                color: Theme.sheetInk
                                 border.width: Theme.hair
                                 border.color: Theme.seamInk
                                 RowLayout {
@@ -2436,7 +2436,7 @@ AppWindow {
         width: Math.min(280, ghostText.implicitWidth + Theme.s4 * 2 + 20)
         height: 34
         radius: Theme.r1
-        color: Theme.elevated
+        color: Theme.sheetInk
         border.width: Theme.hair
         border.color: Theme.litLook[4]
         Drag.keys: ["nyxus-mail-msg"]
@@ -2460,7 +2460,7 @@ AppWindow {
         width: undoRow.implicitWidth + Theme.s5 * 2
         height: 48
         radius: Theme.r2
-        color: Theme.elevated
+        color: Theme.sheetInk
         border.width: Theme.hair
         border.color: Theme.litLook[4]
         RowLayout {
@@ -2485,7 +2485,7 @@ AppWindow {
         width: moveUndoRow.implicitWidth + Theme.s5 * 2
         height: 48
         radius: Theme.r2
-        color: Theme.elevated
+        color: Theme.sheetInk
         border.width: Theme.hair
         border.color: Theme.litLook[4]
         RowLayout {
@@ -2514,7 +2514,7 @@ AppWindow {
             width: Math.min(parent.width - Theme.s8 * 2, win.sheet === "prefs" || win.sheet === "rules" || win.sheet === "keys" || win.sheet === "templates" ? 820 : win.sheet === "when" ? 700 : 660)
             height: Math.min(parent.height - Theme.s8 * 2, sheetFlick.contentHeight + Theme.s6 * 2)
             radius: Theme.r3
-            color: Theme.elevated
+            color: Theme.sheetInk
             border.width: Theme.hair
             border.color: Theme.seamInk
             MouseArea { anchors.fill: parent }

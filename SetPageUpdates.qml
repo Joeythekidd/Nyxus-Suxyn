@@ -1284,7 +1284,7 @@ SetPage {
             // stays — a live pacman console is an instrument body (the
             // Hardware page's own vocabulary), not chrome that must blend.
             radius: Theme.r2
-            color: Theme.elevated
+            color: Theme.sheetInk
             border.width: Theme.hair
             border.color: Theme.seamInk
 

@@ -18,7 +18,7 @@ Rectangle {
     width: Math.min(parent.width - 40, noticeRow.implicitWidth + 28)
     height: 38
     radius: Theme.r2
-    color: Theme.elevated
+    color: Theme.sheetInk
     border.width: 1
     border.color: Theme.soften(win.accentFocus, 0.5)
     RowLayout {

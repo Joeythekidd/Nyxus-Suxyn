@@ -185,7 +185,7 @@ Item {
                 CutRect {
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.elevated
+                    color: Theme.sheetInk
                     borderWidth: Theme.lookOutlineW
                     borderColor: Theme.soften(Theme.iceCyan, backHov.hovered ? 0.90 : 0.45)
                 }

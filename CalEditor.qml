@@ -562,7 +562,7 @@ FocusScope {
             SmoothRect {
                 anchors.fill: parent
                 radius: Theme.r2
-                color: Theme.elevated
+                color: Theme.sheetInk
                 border.width: Theme.hair
                 border.color: Theme.soften(Theme.accFill, Theme.aBorder)
             }

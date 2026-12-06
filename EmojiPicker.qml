@@ -378,13 +378,23 @@ PanelWindow {
             }
 
             // ── search ───────────────────────────────────────────────────
-            Pane {
+            Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 44
-                elevation: 1
-                radius: Theme.r2
-                fill: Theme.soften(Theme.void_, 0.62)
-                focusLevel: field.activeFocus ? 1.0 : 0.0
+                Pane {
+                    visible: !Theme.rose
+                    anchors.fill: parent
+                    elevation: 1
+                    radius: Theme.r2
+                    fill: Theme.soften(Theme.void_, 0.62)
+                    focusLevel: field.activeFocus ? 1.0 : 0.0
+                }
+                RoseFace {
+                    visible: Theme.rose
+                    anchors.fill: parent
+                    asField: true; roseRadius: Theme.rPlate; hot: field.activeFocus
+                    edgeInkW: 2; edgeInk: field.activeFocus ? Theme.roseBlush : "transparent"
+                }
 
                 RowLayout {
                     anchors.fill: parent

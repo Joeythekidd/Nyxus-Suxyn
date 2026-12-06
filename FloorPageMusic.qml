@@ -349,7 +349,7 @@ Item {
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: Theme.r2
-                                        color: Theme.elevated
+                                        color: Theme.sheetInk
                                         visible: cover.length === 0 || parent.children[0].status !== Image.Ready
                                         Text {
                                             renderType: Theme.textCrisp
@@ -505,7 +505,7 @@ Item {
                                 width: 160
                                 height: 160
                                 radius: Theme.r2
-                                color: Theme.elevated
+                                color: Theme.sheetInk
                                 Text {
                                     renderType: Theme.textCrisp
                                     anchors.centerIn: parent
@@ -584,7 +584,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         visible: MediaSource.artUrl.length === 0
-                        color: Theme.elevated
+                        color: Theme.sheetInk
                         radius: Theme.r1
                     }
                 }
@@ -735,7 +735,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 2
-                            color: Theme.elevated
+                            color: Theme.sheetInk
                             Rectangle {
                                 width: Math.round(parent.width * page.progress)
                                 height: parent.height

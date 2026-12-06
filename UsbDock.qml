@@ -67,7 +67,7 @@ PanelWindow {
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
         radius: Theme.r3
-        color: Theme.elevated
+        color: Theme.sheetInk
         antialiasing: true
     }
 

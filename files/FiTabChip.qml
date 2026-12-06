@@ -32,7 +32,7 @@ Item {
         x: tc.dragged ? Math.max(-tc.idx * strip.slot, Math.min((win.tabs.length - 1 - tc.idx) * strip.slot, strip.dragDx)) : tc.asideNow
     }
     // the held tab is lifted off the row: an opaque floor, so the tabs it passes over do not show through
-    SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: tc.dragged; color: Theme.elevated }
+    SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: tc.dragged; color: Theme.sheetInk }
     RoseFace {
         small: true; spillA: 0; ignite: false; sink: false; on: tc.current || tc.dragged || tcDrop.containsDrag; hot: tcHov.hovered; pressed: tcMouse.pressed
         anchors.fill: parent

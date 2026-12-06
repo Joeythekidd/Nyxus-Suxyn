@@ -198,7 +198,7 @@ Item {
         width: Math.min(360, parent.width - 2 * Theme.s4)
         height: compCol.height + 2 * Theme.s2
         radius: Theme.r2
-        color: Theme.elevated
+        color: Theme.sheetInk
         border.width: Theme.hair
         border.color: Theme.soften(Theme.seamInk, 0.8)
         Column {

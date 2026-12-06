@@ -239,7 +239,7 @@ ColumnLayout {
             SmoothRect {
                 anchors.fill: parent
                 radius: Theme.r2
-                color: Theme.elevated
+                color: Theme.sheetInk
                 border.width: 1
                 border.color: Theme.soften(win.accentFocus, 0.45)
             }

@@ -29,7 +29,7 @@ Item {
     SmoothRect {
         visible: em.error
         anchors.fill: parent; radius: Theme.r2
-        color: Theme.soften(Theme.danger, Theme.gVeil)
+        color: Theme.rose ? Theme.soften(Theme.roseInk, 0.72) : Theme.soften(Theme.danger, Theme.gVeil)      // ROSE: the line says it, not a red sheet
         border.width: 1; border.color: Theme.soften(Theme.danger, Theme.aRule)
     }
 

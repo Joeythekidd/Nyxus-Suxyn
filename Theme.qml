@@ -2933,6 +2933,7 @@ Singleton {
     readonly property color weaveDeep:  rose ? roseIndigo : copperDeep                // the cool start of a fill
     readonly property color seamInk:    rose ? (highContrast ? "#B9B2FF" : "#6C63D9") : lookSeam                   // a hairline inside a surface (soften() it)
     readonly property color ringInk:    rose ? roseBlush : tokenAccentInteractive     // keyboard focus
+    readonly property color sheetInk:   rose && !highContrast ? roseInk : elevated    // the opaque ground of a sheet or a popover
     readonly property color washInk:    rose ? roseLavender : text                    // a quiet ground that used to be a grey wash of text
     readonly property color washDim:    rose ? roseLavender : textDim                 // the same, of textDim
     // the seven-rung ladder (bright, dark x3, hairline, pale, peak) for the surfaces that index a layer: same slots, rose light
