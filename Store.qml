@@ -1098,13 +1098,13 @@ AppWindow {
         if (!d && a && win.txOpen && win.txOpen.id === a.id) d = win.txOpen.desktop;
         if (!d) { win.status = qsTr("%1 has no window to open.").arg((a && (a.name || a.id)) || ""); return; }
         if (win.testMode) { win.status = qsTr("Test mode: would open %1").arg(d); return; }
-        Quickshell.execDetached(["gtk-launch", d.replace(/\.desktop$/, "")]);
+        WinCtl.spawn(["gtk-launch", d.replace(/\.desktop$/, "")], d);   // Q-033: its window (or the running app) comes forward
         win.status = qsTr("Opening %1…").arg((a && (a.label || a.name)) || d);
     }
     function openUrl(u) {
         if (!u) return;
         if (win.testMode) { win.status = qsTr("Test mode: would open %1").arg(u); return; }
-        Quickshell.execDetached(["xdg-open", u]);
+        WinCtl.spawn(["xdg-open", u], "browser");
     }
     function copyText(t) {
         Run.cmd(["wl-copy", "--", String(t)], function () { win.status = qsTr("Copied “%1”.").arg(t); },
