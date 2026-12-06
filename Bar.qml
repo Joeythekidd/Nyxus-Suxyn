@@ -136,6 +136,7 @@ PanelWindow {
     // Owner 2026-12-02: the launcher tiles sat 13 px above the Start sigil / clock / tray centre line. The tile row
     // (BarInlay tileCy, this slot's icon, the caption anchor) drops by this much onto the sigil's centre.
     readonly property int dockDrop: 13
+    readonly property int inlayTile: 40     // InlayTile's size: launcher tiles and the Start button share it
     // Same air between every icon and its fall. s4 (8px) is the gap the
     // ICE bar shipped with — s5 butted the fall into the stone.
     // TRK-4125 — s4 (8) -> 6. The bar bottom is the screen bottom, so every
@@ -1320,7 +1321,7 @@ PanelWindow {
             // image drawn at x = 317.4 is resampled across the pixel grid, which
             // smears every vertical edge in it. That is the other half of "the
             // pixels in them look messed up".
-            width: Math.ceil(wordmark.width)
+            width: Math.ceil(wordmark.width) + Theme.s6 * 2   // [barrefl2-1206] the button: wordmark + padding
             // 34 px was the drawn row; the TapHandler lived on it, so the
             // Start hit target was shorter than Theme.barHeight (52). The
             // disc stays 28. Extra height is empty hit pad, not a bigger mark.
@@ -1340,25 +1341,14 @@ PanelWindow {
             }
 
             Binding { target: BarGeo; property: "sigilX"; value: sigil.x }
+            Binding { target: BarGeo; property: "sigilW"; value: sigil.width }
             Binding { target: BarGeo; property: "sigilLit"; value: sigil.lit }
             Binding { target: BarGeo; property: "sigilEngaged"; value: Bus.launcherOpen }
-            // [barrefl-1206] The alien mark is gone: the wordmark IS Start. `floorLine` is
-            // the 28 px box the mark used to occupy (centred on the bar row), kept as the
-            // wordmark's and its reflection's baseline so neither moves vertically.
-            Item {
-                id: floorLine
-                width: 0
-                height: 28
-                anchors.verticalCenter: parent.verticalCenter
-            }
-
             Text {
                 renderType: Theme.textCrisp
                 id: wordmark
-                anchors {
-                    left: parent.left
-                    bottom: floorLine.bottom
-                }
+                // centred in the button, on the row's centre line (= the tile centre, tileCy)
+                anchors.centerIn: parent
                 text: "NYXUS"
                 // The product signature, and the one place `fMark` belongs.
                 // Two things had to change with the face: a marker's letters
@@ -1376,49 +1366,19 @@ PanelWindow {
                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
             }
 
-            // ── Start's reflection ─────────────────────────── TRK-3826 ──
-            // Owner, 2026-09-07: "the sigil and nyxys ... dont have the
-            // mirrored imaige underneath it". They were the two loudest
-            // things on the bar standing on nothing.
-            //
-            // ⚠ ONE MIRROR LINE FOR THE PAIR, NOT ONE EACH, and that is the
-            // difference between a reflection and two decorations. The disc
-            // and the wordmark are centred on the same line and have
-            // different heights, so mirroring each about its OWN bottom
-            // would put their reflections at two different depths — which
-            // no surface does. The box is the DISC's height with its top at
-            // the disc's base, so both are flipped about one plane. The
-            // copies keep their original vertical centring inside it, which
-            // (box height = disc height, both centred) lands each element's
-            // mirror exactly as far below the line as the element is above.
-            //
-            // ⚠ A COPY, NOT A LIVE MIRROR OF THE SIBLINGS. Reflection.qml's
-            // header carries the reason: a ShaderEffectSource of an item the
-            // component does not own is the segfault class WIP-245 records.
-            // A second Sigil is cheap — no timers, no shaders, four
-            // Behaviors — and it is BOUND to the same `lit`, so the
-            // reflection lights up with the real one instead of drifting.
-            Reflection {
-                visible: bar.barMirrors
+            // ── Start's reflection · [barrefl2-1206] the button's fall is the tiles' fall, same TileFall
+            // (one constant strength). The old standalone wordmark reflection is gone.
+            TileFall {
+                visible: bar.barMirrors && bar.inlayOn
                 x: 0
-                anchors.top: floorLine.bottom
-                anchors.topMargin: bar.reflectGap
-                width: sigil.width
-                height: floorLine.height
-                gain: 1.35
-                Text {
-                    renderType: Theme.textCrisp
-                    anchors {
-                        left: parent.left
-                        bottom: parent.bottom
-                    }
-                    // Bound to the wordmark, never retyped: the product
-                    // signature exists once in this file.
-                    textFormat: Text.PlainText
-                    text: wordmark.text
-                    font: wordmark.font
-                    color: wordmark.color
-                }
+                y: (sigil.height + bar.inlayTile) / 2 + bar.reflectGap
+                tileW: sigil.width
+                tileH: bar.inlayTile
+                hot: false
+                lift: sigil.lit ? 2 : 0
+                label: wordmark.text
+                labelFont: wordmark.font
+                labelColor: wordmark.color
             }
 
             HoverHandler { id: sigilHover; cursorShape: Qt.PointingHandCursor
@@ -1436,7 +1396,7 @@ PanelWindow {
             // Widening the two sigil rails and tightening dockSlot (Theme.qml) puts
             // the left half at 3.11 without touching an icon, the magnification or
             // the mirrored Reflection.
-            anchors { left: sigil.right; leftMargin: Theme.s9; bottom: parent.bottom; bottomMargin: 24 }
+            anchors { left: sigil.right; leftMargin: Math.floor(((Theme.dockSlot - bar.inlayTile) + Theme.s1) / 2); bottom: parent.bottom; bottomMargin: 24 }  // [barrefl2-1206] rail mid-gap; gap button->first tile = gap between tiles
             height: 26
             opacity: bar.reveal
             tone: 0.05
@@ -1461,7 +1421,8 @@ PanelWindow {
             z: bar.zChrome
             anchors {
                 left: sigilRail.right
-                leftMargin: Theme.s9
+                // [barrefl2-1206] first tile sits one tile-gap (dockSlot-tile + s1) from the button
+                leftMargin: (Theme.dockSlot - bar.inlayTile) / 2 + Theme.s1 - Math.floor(((Theme.dockSlot - bar.inlayTile) + Theme.s1) / 2) - 1
                 bottom: parent.bottom
             }
             height: Theme.chromeH + bar.captionAir
@@ -1698,45 +1659,16 @@ PanelWindow {
                     // cannot draw inside the hidden capture, so the glyph is the plain etch image).
                     // This also replaces the old "root" pip line: running / focused is shown by how
                     // bright that fall is (idle dim, running brighter, focused brightest).
-                    Reflection {
-                        id: tileFall
+                    TileFall {
                         visible: bar.barMirrors && bar.inlayOn
-                        readonly property real tileSize: 40            // InlayTile's default size
-                        readonly property real lift: slot.hovered ? 3 : 0
                         anchors.horizontalCenter: parent.horizontalCenter
                         // contact line = the tile's bottom edge (BarInlay tileCy + size / 2)
-                        y: slot.height - (16 + Theme.barHeight / 2 - tileSize / 2) - lift + bar.reflectGap
-                        width: tileSize
-                        height: tileSize
-                        gain: 1.35
-                        strength: slot.rv * (slot.modelData.focused ? 1.0
-                                           : (slot.hovered ? 0.85
-                                           : (slot.modelData.running ? 0.70 : 0.34)))
-                        Behavior on strength { NumberAnimation { duration: Theme.durQuick } }
-                        transform: Scale {
-                            origin.x: tileFall.tileSize / 2
-                            origin.y: 0
-                            xScale: slot.hovered ? 1.08 : 1.0
-                            yScale: slot.hovered ? 1.08 : 1.0
-                        }
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 11
-                            gradient: Gradient {
-                                GradientStop { position: 0.0; color: Theme.soften(slot.tone, 0.40) }
-                                GradientStop { position: 0.55; color: Theme.soften(Theme.text, 0.10) }
-                                GradientStop { position: 1.0; color: Theme.soften(Theme.copper, 0.45) }
-                            }
-                            border.width: 1
-                            border.color: Theme.soften(slot.tone, 0.70)
-                        }
-                        Image {
-                            anchors.centerIn: parent
-                            width: 26; height: 26
-                            sourceSize: Qt.size(104, 104)
-                            smooth: true; mipmap: true
-                            source: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), "#ffffff", Theme.aGlyphFaint)
-                        }
+                        y: slot.height - (16 + Theme.barHeight / 2 - bar.inlayTile / 2) - lift + bar.reflectGap
+                        tileW: bar.inlayTile
+                        tileH: bar.inlayTile
+                        hot: slot.hovered
+                        strength: slot.rv            // the reveal only; no running/focused/hover steps
+                        glyphUrl: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), "#ffffff", Theme.aGlyphFaint)
                     }
                     // The legacy (inlay off) fall: the gem itself, as before.
                     Reflection {

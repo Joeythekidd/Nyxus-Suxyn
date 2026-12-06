@@ -71,4 +71,28 @@ Item {
             Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint } }
         }
     }
+
+    // Start: the NYXUS button, the SAME InlayTile as the launcher tiles, widened to fit the wordmark.
+    // [barrefl2-1206] The wordmark text itself is drawn by Bar.qml (Top window) centred on this.
+    InlayTile {
+        id: start
+        readonly property color slotTone: Theme.lookMagma
+            ? Theme.emberLaneAt((BarGeo.sigilX + width / 2) / Math.max(inlay.width, 1))
+            : Theme.sweepAt((BarGeo.sigilX + width / 2) / Math.max(inlay.width, 1))
+        width: BarGeo.sigilW
+        x: BarGeo.sigilX
+        y: inlay.tileCy - height / 2
+        px: x
+        py: y - inlay.paintY
+        paintTex: tex
+        paintFade: inlay.paintFade
+        paintW: Math.max(1, inlay.paintItem ? inlay.paintItem.width : inlay.width)
+        paintH: Math.max(1, inlay.paintItem ? inlay.paintItem.height : 168)
+        cool: slotTone
+        tone: slotTone
+        hot: BarGeo.sigilLit
+        on: BarGeo.sigilEngaged
+        rv: BarGeo.reveal
+        lift: BarGeo.sigilLit ? 2 : 0
+    }
 }
