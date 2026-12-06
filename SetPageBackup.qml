@@ -1542,11 +1542,19 @@ SetPage {
     SetCard {
         heading: qsTr("Encrypted backup")
         tone: page.tone
-        visible: page.rbProbed && page.rbStatus !== null
+        // shown while the first status read is still out (an ssh backup place can take seconds to answer)
+        visible: !page.rbProbed || page.rbStatus !== null
         note: qsTr("A locked, versioned copy of your home folder on your backup drive. Only your password opens it. Old copies are kept 7 days, 4 weeks and 12 months, then tidied automatically.")
 
         SetRow {
-            visible: !page.rbConfigured
+            visible: !page.rbProbed
+            icon: "clock"
+            title: qsTr("Looking at your backup…")
+            sub: qsTr("Checking the backup drive and your keyring")
+        }
+
+        SetRow {
+            visible: page.rbProbed && !page.rbConfigured
             icon: "lock"
             title: qsTr("Not set up yet")
             sub: qsTr("Choose where the backup lives and set its password below")
