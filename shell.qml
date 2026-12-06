@@ -572,11 +572,14 @@ ShellRoot {
     // until the first pull; at rest it is one 2 px strip and no timer.
     PullGlance {}
     PowerMenu {}
+    RunDialog {}
     // audit G1: Log out / Restart / Shut down close apps first (the card that lists what is still open)
     SessionEnd {}
     SecurityScreen {}
     // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
     PolkitSheet {}
+    // Q-033: "<App> is not responding" (the stand-in for Hyprland's stock dialog; nyxus-hyprland-dialog asks it)
+    AnrDialog { id: anrDialog }
     // audit B2: Bluetooth pairing codes / PIN / authorize (bt-agent.py behind it; setting bt_pair_agent)
     BtPair {}
     Welcome {}
@@ -637,6 +640,8 @@ ShellRoot {
         }
     }
     Toasts {}
+    // set-coverage-1205: Accessibility ▸ Flash the screen for alerts (nothing mapped while idle)
+    ScreenFlash {}
     // Volume / mic / brightness OSD. Self-driving: Pipewire for volume+mic,
     // udev+brightnessctl for the backlight. No hyprland.conf edit — the keys
     // already change the values; this surface reads them. See Osd.qml.
@@ -727,28 +732,34 @@ ShellRoot {
     // header of `Settings.qml` for why a control center is a FloatingWindow
     // and everything else here is not.
     //
-    // Declared here rather than behind a Loader because a FloatingWindow costs
-    // nothing while `visible` is false: no surface, no buffer, no frames. The
-    // Loader would only move where the same object is built.
+    // perf-memory 12-05: a hidden FloatingWindow still costs its whole object tree, and once
+    // shown it keeps its scene graph, GL context and textures (25-80 MB per app, measured in the
+    // fence; never given back on close). Apps with no work of their own while closed are built
+    // by an AppSlot only while open (+ a short linger) and their IPC target still answers.
+    // Kept always-built, on purpose: Settings (its singletons must live), Calculator (the sum being
+    // typed is not in its state file, and closing must never lose it), Notes (autosave and
+    // no-lost-keystrokes), Media (playback and the mini player), Files (the file picker every
+    // app calls), Calendar (alerts every 15 min), Clock (the focus session feeds the bar),
+    // Screenshot (a Scope, no window).
     Settings {}
-    Condition {}
+    AppSlot { target: "condition"; want: Bus.conditionOpen; Condition {} }
     Notes {}
-    Cards {}
+    AppSlot { target: "cards"; want: Bus.cardsOpen; Cards {} }
     Calculator {}
     Media {}
     Files {}
-    Store {}
-    Reader {}
+    AppSlot { target: "store"; want: Bus.storeOpen; Store {} }
+    AppSlot { target: "reader"; want: Bus.readerOpen; Reader {} }
     CalendarApp {}
-    Viewer {}
-    Archive {}
-    Weather {}
+    AppSlot { target: "viewer"; want: Bus.viewerOpen; Viewer {} }
+    AppSlot { target: "archive"; want: Bus.archiveOpen; Archive {} }
+    AppSlot { target: "weather"; want: Bus.weatherOpen; Weather {} }
     ClockApp {}
     Screenshot {}
-    Help {}
-    Brain {}
-    Hardware {}
-    Sysmon {}
+    AppSlot { target: "help"; want: Bus.helpOpen; Help {} }
+    AppSlot { target: "brain"; want: Bus.brainOpen; Brain {} }
+    AppSlot { target: "hardware"; want: Bus.hardwareOpen; Hardware {} }
+    AppSlot { target: "sysmon"; want: Bus.sysmonOpen; Sysmon {} }
 
     // ── the two settings singletons that must be ALIVE, not merely present ──
     // A QML singleton is constructed on FIRST USE. Both of these do their work
@@ -843,6 +854,10 @@ ShellRoot {
         }
         function power(): void { Bus.togglePower(); }
         function taskview(): void { Bus.toggleTaskView(); }
+        // Super+Shift+D: the Run dialog (Super+R stays the clipboard, decision #43). With a command it runs that line through the same checks (and says what
+        // went wrong); `rundialog` alone opens the empty box.
+        function rundialog(): void { Bus.toggleRun(); }
+        function run(command: string): void { Bus.openRun(command, true); }
         // Owner 2026-11-27. `barHold` keeps the quiet bar's icons on show
         // until it is called again, and answers with the state it left.
         function barHold(): string { Bus.barHeld = !Bus.barHeld; return Bus.barHeld ? "held" : "released"; }
@@ -943,6 +958,31 @@ ShellRoot {
     // `nyxus-alttab` (the Alt+Tab binds) and `nyxus-snap-window` (Super+arrows) call these; every function
     // returns a string so the caller can tell "done" from "the shell is not answering" and fall back.
     // Recovery probe: `qs ipc call recovery state` → what the start-up crash check decided and what is open now.
+    // Q-033: not-responding dialog. `qs ipc call anr ask <address> <name> <token> <wrapper-pid>` (what
+    // nyxus-hyprland-dialog sends: one token per question, the cards queue), `hide <token|address>`,
+    // `answer keep|close` (the card on screen), `has <token>` (the wrapper's "is my question still up?"),
+    // `demo <name>` (no compositor needed), `state`.
+    IpcHandler {
+        target: "anr"
+        function ask(address: string, name: string, token: string, pid: int): string { return anrDialog.show(address, name, token, pid); }
+        function hide(key: string): string { return anrDialog.hide(key); }
+        function answer(kind: string): string { return anrDialog.answer(kind); }
+        function has(token: string): string { return anrDialog.has(token); }
+        function demo(name: string): string { return anrDialog.demo(name); }
+        function state(): string { return anrDialog.stateLine(); }
+    }
+    // Q-033: the virtual desktops. `state` = what is shown; add / remove / rename / move are what Task View does.
+    IpcHandler {
+        target: "desktops"
+        function state(): string {
+            return JSON.stringify({ shown: Desktops.shown, active: Desktops.active, names: Desktops.names,
+                                    counts: Desktops.counts, autoclean: Desktops.autoclean, canAdd: Desktops.canAdd });
+        }
+        function add(): string { return "added " + Desktops.add(); }
+        function remove(id: string): string { return Desktops.remove(parseInt(id)) ? "removed" : "refused"; }
+        function rename(id: string, name: string): string { Desktops.rename(parseInt(id), name); return "renamed"; }
+        function move(id: string, dir: string): string { return Desktops.move(parseInt(id), parseInt(dir)) ? "moved" : "refused"; }
+    }
     IpcHandler {
         target: "recovery"
         function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(",")
