@@ -29,6 +29,7 @@ singleton Prefs 1.0 Prefs.qml
 # bar's toggle never makes the shell a second writer of settings.json.
 singleton TapeState 1.0 TapeState.qml
 singleton Tasks 1.0 Tasks.qml
+singleton Desktops 1.0 Desktops.qml
 singleton Reminders 1.0 Reminders.qml
 singleton Holidays 1.0 Holidays.qml
 singleton Menu  1.0 Menu.qml
@@ -90,9 +91,11 @@ PullDown      1.0 PullDown.qml
 PullGlance    1.0 PullGlance.qml
 DropGlance    1.0 DropGlance.qml
 PowerMenu     1.0 PowerMenu.qml
+RunDialog     1.0 RunDialog.qml
 SessionEnd    1.0 SessionEnd.qml
 SecurityScreen 1.0 SecurityScreen.qml
 PolkitSheet   1.0 PolkitSheet.qml
+AnrDialog     1.0 AnrDialog.qml
 BtPair        1.0 BtPair.qml
 TaskView      1.0 TaskView.qml
 Toasts        1.0 Toasts.qml

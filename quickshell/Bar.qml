@@ -1745,11 +1745,21 @@ PanelWindow {
                                     var multi = slot.modelData.windows
                                                 && slot.modelData.windows.length > 1;
                                     if (slot.modelData.focused) return multi ? 13 : 28;
+                                    if (slot.modelData.attention) return multi ? 11 : 22;
                                     if (slot.modelData.running) return multi ? 7 : 14;
                                     return slot.hovered ? 8 : 0;
                                 }
-                                color: slot.tone
-                                opacity: slot.modelData.focused ? 1.0 : 0.62
+                                color: slot.modelData.attention ? Theme.copper : slot.tone
+                                opacity: slot.modelData.focused ? 1.0 : (slot.modelData.attention ? attnPulse : 0.62)
+                                // Q-033: a program asked for attention and was not let take focus: copper, it flashes
+                                // three times and then stays lit (like Windows), so an idle bar never keeps repainting
+                                property real attnPulse: 1.0
+                                SequentialAnimation on attnPulse {
+                                    running: slot.modelData.attention === true
+                                    loops: 3
+                                    NumberAnimation { from: 1.0; to: 0.35; duration: 700; easing.type: Easing.InOutSine }
+                                    NumberAnimation { from: 0.35; to: 1.0; duration: 700; easing.type: Easing.InOutSine }
+                                }
                                 Behavior on width {
                                     NumberAnimation {
                                         duration: Theme.durBase

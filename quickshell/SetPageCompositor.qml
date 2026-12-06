@@ -243,6 +243,42 @@ SetPage {
         }
     }
 
+    // ── FOCUS AND DESKTOPS (Q-033) ───────────────────────────────────────
+    // New windows take focus; one you did not start does not take it from what you are typing in. Desktops are
+    // added, named, reordered and removed in Task View (Super+Tab): right-click or double-click a desktop.
+    SetCard {
+        heading: qsTr("Focus and desktops")
+        tone: page.tone
+        note: qsTr("A window you open yourself always gets focus. Desktops are managed in Task View: right-click or double-click a desktop to rename, reorder or remove it.")
+
+        SetRow {
+            icon: "win"
+            title: qsTr("Don't let other windows steal focus")
+            sub: SettingsStore.boolValue("win_no_steal", true)
+                 ? qsTr("On · a program that asks for attention flashes its taskbar button; it does not jump in front of you")
+                 : qsTr("Off · a program can bring itself to the front, even while you type")
+            SetSwitch { key: "win_no_steal"; defaultValue: true; tone: page.tone }
+        }
+        SetRow {
+            icon: "trash"
+            title: qsTr("Clean up empty desktops")
+            sub: SettingsStore.boolValue("desktops_autoclean", false)
+                 ? qsTr("On · a desktop with no windows disappears when you leave it")
+                 : qsTr("Off · empty desktops stay until you remove them")
+            SetSwitch { key: "desktops_autoclean"; defaultValue: false; tone: page.tone }
+        }
+        SetRow {
+            icon: "win"
+            title: qsTr("Desktops")
+            sub: Desktops.shown.length === 1 ? qsTr("1 desktop") : qsTr("%1 desktops").arg(Desktops.shown.length)
+            SetButton {
+                text: qsTr("Open Task View")
+                tone: page.tone
+                onClicked: Bus.taskViewOpen = true
+            }
+        }
+    }
+
     // ── THE FROST ────────────────────────────────────────────────────────
     // The owner's ask, in his words: "blurred out so you couldn't read or see
     // what was on a window … you see the outlines of stuff but its blurred
@@ -301,7 +337,7 @@ SetPage {
     SetResetRow {
         what: qsTr("Windowing")
         keys: ["frost_enabled", "frost_strength", "alttab_on", "alttab_thumbs", "alttab_all_desktops",
-               "win_snap_drag", "win_snap_layouts", "win_remember",
+               "win_snap_drag", "win_snap_layouts", "win_remember", "win_no_steal", "desktops_autoclean",
                "win_bars", "win_bars_always", "win_bars_never"]
     }
 }

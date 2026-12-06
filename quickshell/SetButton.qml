@@ -207,11 +207,22 @@ Item {
                                    : btn._armed ? btn.confirmText
                                    : btn.text
 
+    // Opt-in (default 0 = unchanged): an armed danger button confirms only on a press that comes at least this long
+    // after the press before it, so a double- or triple-click can never arm AND confirm in one go (every quick
+    // repeat is ignored and restarts the wait). Q-033c-fix defect 1, the not-responding card's "Close the app".
+    property int confirmGapMs: 0
+    property double _lastPress: 0
     function press() {
         if (!btn.enabled || btn.busy)
             return;
+        var now = Date.now(), since = now - btn._lastPress;
+        btn._lastPress = now;
         if (btn.danger && !btn._armed) {
             btn._armed = true;
+            disarm.restart();
+            return;
+        }
+        if (btn.danger && btn.confirmGapMs > 0 && since < btn.confirmGapMs) {
             disarm.restart();
             return;
         }

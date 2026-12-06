@@ -156,12 +156,20 @@ FloatingWindow {
             { label: qsTr("Snap to the right half"), check: win.snapZone === "right", action: function () { win.winDo("snap", "right"); } },
             { separator: true }
         ];
-        for (var i = 1; i <= 10; i++) {   // B-F13: the same ten desktops Task View has
+        for (var i = 0; i < Desktops.shown.length; i++) {   // the desktops that exist (Desktops.qml)
             (function (n) {
-                rows.push({ label: qsTr("Move to desktop %1").arg(n), check: win.onDesktop === n,
+                rows.push({ label: Desktops.label(n) === String(n) ? qsTr("Move to desktop %1").arg(n)
+                                                                    : qsTr("Move to %1 (desktop %2)").arg(Desktops.label(n)).arg(n),
+                            check: win.onDesktop === n,
                             action: function () { win.winDo("ws", String(n)); } });
-            })(i);
+            })(Desktops.shown[i]);
         }
+        if (Desktops.canAdd)
+            rows.push({ label: qsTr("Move to a new desktop"),
+                        action: function () {
+                            var n = Desktops.add();
+                            if (n > 0) win.winDo("ws", String(n));
+                        } });
         rows.push({ separator: true },
                   { label: qsTr("Always on top"), check: win.alwaysOnTop, action: function () { win.winDo("top"); } },
                   { separator: true },
