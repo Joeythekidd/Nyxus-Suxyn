@@ -1600,7 +1600,7 @@ AppWindow {
             anchors.centerIn: parent
             text: win.initials(av.name, av.email)
             color: Theme.text
-            font.family: Theme.uiFont(Math.round(av.size * 0.38))
+            font.family: Theme.fUi
             font.pixelSize: Math.round(av.size * 0.38)
             font.weight: Font.DemiBold
             renderType: Theme.textCrisp
