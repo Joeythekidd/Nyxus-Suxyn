@@ -13,6 +13,7 @@ RowLayout {
     Layout.preferredHeight: 28
     spacing: Theme.s3
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         text: {
             var pn = win.ap;

@@ -72,6 +72,7 @@ SmoothRect {
         border.width: Theme.hair
         border.color: Theme.soften(Theme.danger, 0.7)
         Text {
+            textFormat: Text.PlainText
             id: neErr
             anchors.centerIn: parent
             text: pn.editErr

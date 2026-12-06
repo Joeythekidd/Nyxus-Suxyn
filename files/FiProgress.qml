@@ -31,6 +31,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: (win.xferPaused ? qsTr("Paused") + ": " : "")
                           + (win.xferPhase === "verify" ? qsTr("Checking the copy of") : win.xferVerb())
@@ -42,6 +43,7 @@ Item {
                     renderType: Theme.textCrisp
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: Math.round(win.xferProgress * 100) + "%"
                     color: Theme.text
                     font.family: Theme.fNum
@@ -62,6 +64,7 @@ Item {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: {
                     var s = win.fmtBytes(win.xferBytes) + " " + qsTr("of") + " " + win.fmtBytes(win.xferTotal);

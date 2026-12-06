@@ -739,6 +739,7 @@ Item {
                                  : (!pn.virtualView && !pn.searchMode ? qsTr("Drop files here, paste with Ctrl+V, or right-click for New.") : ""))
                     }
                     Text {
+                        textFormat: Text.PlainText
                         visible: pn.listing && pn.shown.length === 0
                         anchors.centerIn: parent
                         text: qsTr("Reading this folder…")

@@ -156,6 +156,7 @@ ListView {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 Layout.minimumWidth: 96
                 text: rowItem.modelData.name
@@ -187,6 +188,7 @@ ListView {
                 color: Theme.textDim
             }
             Text {
+                textFormat: Text.PlainText
                 visible: rowItem.modelData.via === "contents" && !rowItem.compact
                 text: qsTr("text match")
                 color: Theme.accent
@@ -195,6 +197,7 @@ ListView {
                 renderType: Theme.textCrisp
             }
             Text {
+                textFormat: Text.PlainText
                 visible: pn.showWhere && !rowItem.compact
                 Layout.preferredWidth: 190
                 text: pn.inTrash ? win.tildify(rowItem.modelData.orig || "") : (rowItem.modelData.where || "")
@@ -205,6 +208,7 @@ ListView {
                 renderType: Theme.textCrisp
             }
             Text {
+                textFormat: Text.PlainText
                 visible: !rowItem.compact && pn.showSize
                 Layout.preferredWidth: win.colW.size
                 horizontalAlignment: Text.AlignRight
@@ -216,6 +220,7 @@ ListView {
                 renderType: Theme.textCrisp
             }
             Text {
+                textFormat: Text.PlainText
                 visible: pn.showKind && !rowItem.compact
                 Layout.preferredWidth: win.colW.kind
                 Layout.leftMargin: Theme.s5
@@ -227,6 +232,7 @@ ListView {
                 renderType: Theme.textCrisp
             }
             Text {
+                textFormat: Text.PlainText
                 visible: !rowItem.compact && pn.showDate
                 Layout.preferredWidth: win.colW.date
                 horizontalAlignment: Text.AlignRight

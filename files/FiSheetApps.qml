@@ -14,6 +14,7 @@ Column {
     Layout.fillWidth: true
     spacing: Theme.s1
     Text {
+        textFormat: Text.PlainText
         visible: !!win.sheetData.loading || (win.sheetData.apps || []).length === 0
         text: win.sheetData.loading ? qsTr("Looking for apps…") : qsTr("No app is registered for %1").arg(win.sheetData.mime || qsTr("this file"))
         color: Theme.textMuted
@@ -39,6 +40,7 @@ Column {
                 source: Quickshell.iconPath(String(appRow.modelData.id).replace(/\.desktop$/, ""), "application-x-executable")
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.left: appIcon.right
                 anchors.leftMargin: Theme.s4
                 anchors.right: parent.right

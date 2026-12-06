@@ -56,6 +56,7 @@ Item {
                     color: win.sheet === "confirm" ? Theme.danger : Theme.accent
                 }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: win.sheetTitle
                     color: Theme.text
@@ -105,6 +106,7 @@ Item {
                 spacing: Theme.s3
                 SetGlyph { name: "info"; size: 14; color: Theme.danger }
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: win.sheetErr
                     color: Theme.danger
@@ -115,6 +117,7 @@ Item {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 visible: win.sheet === "prompt" && win.sheetAction === "connect"
                 Layout.fillWidth: true
                 text: qsTr("smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or davs://host/path. Leave the name and password empty to try the server without signing in; if it asks, the sign-in fields below are used.")
@@ -124,8 +127,20 @@ Item {
                 wrapMode: Text.WordWrap
                 renderType: Theme.textCrisp
             }
+            Text {
+                textFormat: Text.PlainText
+                visible: win.sheet === "prompt" && win.sheetAction === "selmatch"
+                Layout.fillWidth: true
+                text: qsTr("* is any text and ? one character, e.g. *.jpg or photo ?.png. Several patterns: separate them with commas. Upper and lower case are the same.")
+                color: Theme.textDim
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tCaption
+                wrapMode: Text.WordWrap
+                renderType: Theme.textCrisp
+            }
             // what the server asked for, then the sign-in fields
             Text {
+                textFormat: Text.PlainText
                 visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnNote.length > 0
                 Layout.fillWidth: true
                 text: win.cnNote
@@ -138,6 +153,7 @@ Item {
             // >> ConnectFields: files/FiConnectFields.qml
             FiConnectFields { id: stConnect; win: sheetLayer.win; promptInput: promptInput }
             Text {
+                textFormat: Text.PlainText
                 visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnErr.length > 0
                 Layout.fillWidth: true
                 text: win.cnErr
@@ -152,7 +168,7 @@ Item {
                 visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnQuestion.length > 0
                 Layout.fillWidth: true
                 spacing: Theme.s4
-                Text { Layout.fillWidth: true; text: win.cnQuestion; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
+                Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: win.cnQuestion; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.s4
@@ -175,6 +191,7 @@ Item {
                 }
             }
             Text {
+                textFormat: Text.PlainText
                 visible: win.sheet === "compress"
                 Layout.fillWidth: true
                 text: qsTr("Made next to the first item. An existing archive is never replaced — a free name is picked.")
@@ -187,6 +204,7 @@ Item {
 
             // confirm (delete for good / empty trash)
             Text {
+                textFormat: Text.PlainText
                 visible: win.sheet === "confirm"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
@@ -217,6 +235,7 @@ Item {
 
             // extract clash
             Text {
+                textFormat: Text.PlainText
                 visible: win.sheet === "xclash"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
@@ -258,6 +277,7 @@ Item {
                     visible: win.sheet === "prompt"
                     primary: true
                     text: win.sheetAction === "rename" || win.sheetAction === "relabel" ? qsTr("Rename")
+                          : win.sheetAction === "selmatch" ? qsTr("Select")
                           : (win.sheetAction === "connect" ? qsTr("Connect") : qsTr("Create"))
                     onClicked: win.submitPrompt(promptInput.text)
                     busy: win.sheetAction === "connect" && win.cnBusy

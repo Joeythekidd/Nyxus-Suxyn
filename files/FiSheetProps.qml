@@ -42,6 +42,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.s5
             Text {
+                textFormat: Text.PlainText
                 Layout.preferredWidth: 104
                 text: prow.modelData[0]
                 color: Theme.textDim
@@ -50,6 +51,7 @@ ColumnLayout {
                 renderType: Theme.textCrisp
             }
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: prow.modelData[1]
                 color: Theme.text
@@ -82,6 +84,7 @@ ColumnLayout {
                     anchors.fill: parent
                     spacing: Theme.s6
                     Text {
+                        textFormat: Text.PlainText
                         Layout.preferredWidth: 104
                         text: permRow.modelData[0]
                         color: Theme.textDim
@@ -114,6 +117,7 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: Theme.s4
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: (win.sheetData.mode || "") + "   " + ((win.sheetData.perm || 0) | 0).toString(8).padStart(3, "0")
                   + (win.sheetData.perm !== win.sheetData.permOrig ? "   " + qsTr("(not applied yet)") : "")

@@ -35,6 +35,7 @@ import QtQuick
 import QtQuick.Layouts
 import "./appkit"
 import "files"
+import "files/FiMatch.js" as FiMatch
 
 AppWindow {
     id: win
@@ -368,6 +369,7 @@ AppWindow {
     property string sheetTitle: ""
     property string sheetTarget: ""
     property string sheetSeed: ""
+    property string lastMatch: ""                // the last "Select matching" pattern (offered again)
     property string sheetErr: ""                // why the name in the prompt was refused: shown IN the sheet, which stays open
     property bool sheetBusy: false
     onSheetChanged: { win.sheetErr = ""; win.sheetBusy = false; }
@@ -1436,6 +1438,30 @@ AppWindow {
         if (pn.selPaths.length === 1) win.askRename(pn.selPaths[0]);
         else win.askBatch(pn.selPaths);
     }
+    // Select matching (Ctrl+S, folder menu): a glob like *.jpg (several: comma) selects every shown item it fits
+    function askSelectMatching() {
+        var pn = win.ap;
+        if (!pn || !pn.shown.length || win.sheet.length) return;
+        win.sheetAction = "selmatch";
+        win.sheetTitle = qsTr("Select matching");
+        win.sheetTarget = pn.currentPath;
+        win.sheetSeed = win.lastMatch;
+        win.sheet = "prompt";
+    }
+    function selectMatching(pattern) {
+        var pn = win.ap;
+        if (!pn) { win.closeSheet(); return; }
+        var idx = FiMatch.matchIndexes(pn.shown.map(function (e) { return e.name; }), pattern);
+        if (!idx.length) { win.sheetErr = qsTr("Nothing here matches “%1”.").arg(pattern); return; }
+        var s = {};
+        for (var i = 0; i < idx.length; i++) s[pn.shown[idx[i]].path] = true;
+        pn.sel = s;
+        pn.anchorIdx = idx[0];
+        pn.cursorIdx = idx[0];
+        win.lastMatch = pattern;
+        win.closeSheet();
+        win.say(idx.length === 1 ? qsTr("Selected 1 item") : qsTr("Selected %1 items").arg(idx.length));
+    }
     function askRelabel(info) {
         win.sheetAction = "relabel";
         win.sheetTitle = qsTr("Rename bookmark");
@@ -1498,6 +1524,7 @@ AppWindow {
         if (!name.length) return;
         var act = win.sheetAction, target = win.sheetTarget;
         if (act === "connect") { win.connectServer(name); return; }
+        if (act === "selmatch") { win.selectMatching(name); return; }
         if (act === "relabel") {
             win.closeSheet();
             win.runOp(["bookmark", "rename", target, name], function (r) {
@@ -1986,6 +2013,7 @@ AppWindow {
         }
         rows.push({ label: qsTr("Select all"), hint: "Ctrl+A", enabled: pn.shown.length > 0, action: function () { pn.selectAll(); } });
         rows.push({ label: qsTr("Invert selection"), hint: "Ctrl+Shift+I", enabled: pn.shown.length > 0, action: function () { pn.invertSel(); } });
+        rows.push({ label: qsTr("Select matching…"), hint: "Ctrl+S", enabled: pn.shown.length > 0, action: function () { win.askSelectMatching(); } });
         rows.push({ separator: true });
         rows.push({ label: qsTr("View"), icon: "grid", items: win.viewSubEntries(pn) });
         rows.push({ label: qsTr("Sort by"), icon: "list", items: win.sortSubEntries(pn) });
@@ -2248,6 +2276,7 @@ AppWindow {
         case Qt.Key_L: if (ctrl) { pn.startPathEdit(); return true; } break;
         case Qt.Key_G: if (ctrl) { pn.setView(g ? "list" : "grid"); return true; } break;
         case Qt.Key_A: if (ctrl) { pn.selectAll(); return true; } break;
+        case Qt.Key_S: if (ctrl && !shift && !win.pickMode) { win.askSelectMatching(); return true; } break;
         case Qt.Key_I:
             if (ctrl && shift) { pn.invertSel(); return true; }
             if (ctrl && pn.selPaths.length) { win.showProps(pn.selPaths); return true; }

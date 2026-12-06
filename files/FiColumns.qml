@@ -40,6 +40,7 @@ Flickable {
                     color: Theme.soften(Theme.lookSeam, Theme.aRule)
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: colItem.modelData.entries === null
                     anchors.centerIn: parent
                     text: qsTr("Reading…")
@@ -82,6 +83,7 @@ Flickable {
                             color: colRowItem.modelData.dir ? Theme.accent : Theme.textMuted
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.left: colGlyph.right
                             anchors.leftMargin: Theme.s3
                             anchors.right: colChevron.left

@@ -141,6 +141,7 @@ GridView {
             }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.top: tileBox.bottom
             anchors.topMargin: Theme.s2
             x: Theme.s3

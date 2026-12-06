@@ -3752,3 +3752,11 @@ That bookmark cannot move further.	Ce signet ne peut pas aller plus loin.
 That name cannot be used.	Ce nom ne peut pas être utilisé.
 Up one folder	Dossier parent
 nothing is written until you resume	rien n’est écrit avant la reprise
+Select matching	Sélectionner par motif
+Select matching…	Sélectionner par motif…
+Select	Sélectionner
+Nothing here matches “%1”.	Rien ici ne correspond à « %1 ».
+Selected 1 item	1 élément sélectionné
+Selected %1 items	%1 éléments sélectionnés
+Select matching (*.jpg)	Sélectionner par motif (*.jpg)
+* is any text and ? one character, e.g. *.jpg or photo ?.png. Several patterns: separate them with commas. Upper and lower case are the same.	* remplace n’importe quel texte et ? un caractère, p. ex. *.jpg ou photo ?.png. Plusieurs motifs : séparez-les par des virgules. Majuscules et minuscules sont équivalentes.

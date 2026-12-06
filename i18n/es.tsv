@@ -3752,3 +3752,11 @@ That bookmark cannot move further.	Ese marcador no puede moverse más.
 That name cannot be used.	Ese nombre no se puede usar.
 Up one folder	Subir una carpeta
 nothing is written until you resume	no se escribe nada hasta que reanudes
+Select matching	Seleccionar coincidencias
+Select matching…	Seleccionar coincidencias…
+Select	Seleccionar
+Nothing here matches “%1”.	Nada aquí coincide con «%1».
+Selected 1 item	1 elemento seleccionado
+Selected %1 items	%1 elementos seleccionados
+Select matching (*.jpg)	Seleccionar coincidencias (*.jpg)
+* is any text and ? one character, e.g. *.jpg or photo ?.png. Several patterns: separate them with commas. Upper and lower case are the same.	* es cualquier texto y ? un carácter, p. ej. *.jpg o foto ?.png. Varios patrones: sepáralos con comas. Mayúsculas y minúsculas son iguales.

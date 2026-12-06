@@ -55,6 +55,7 @@ Item {
             color: tc.current ? Theme.accent : Theme.textMuted
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: !tc.face ? "" : (tc.face.searchMode ? qsTr("Search: %1").arg(tc.face.filter || "…") : (tc.face.crumb || qsTr("Loading…")))
                   + (tc.split ? "  ⇆" : "")
