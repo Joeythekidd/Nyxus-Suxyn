@@ -321,6 +321,7 @@ PanelWindow {
         }
         Row {
             id: keys
+            z: 2                          // the keys' tooltips over the lines
             anchors { right: parent.right; rightMargin: Theme.s2 }
             y: Math.round((nw.headH - 24) / 2)
             spacing: 0
@@ -336,8 +337,8 @@ PanelWindow {
                 MouseArea { id: dotArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: nw.openMenu(nw.colourRows(), qsTr("Colour")) }
             }
-            WidgetColumn.IconKey { name: "more"; onTapped: nw.openMenu(nw.noteMenu(), nw.name) }
-            WidgetColumn.IconKey { name: "x"; onTapped: nw.call("notePutBack", nw.name) }
+            WidgetColumn.IconKey { name: "more"; tip: qsTr("Note menu"); onTapped: nw.openMenu(nw.noteMenu(), nw.name) }
+            WidgetColumn.IconKey { name: "x"; tip: qsTr("Put back on the pad"); onTapped: nw.call("notePutBack", nw.name) }
         }
 
         // ── the lines ────────────────────────────────────────────────────────────────────────────────
@@ -388,6 +389,7 @@ PanelWindow {
                     readonly property bool hot: nrHov.hovered
                     readonly property bool editing: nw.editIdx === nr.modelData.idx
                     x: nw.pad; y: nr.index * nw.rowH
+                    z: nr.hot ? 1 : 0             // its tooltips over the line below
                     width: flick.width - 2 * nw.pad; height: nw.rowH
                     HoverHandler { id: nrHov }
                     Rectangle { x: 0; y: nr.height - Theme.hair; width: nr.width; height: Theme.hair
@@ -462,9 +464,9 @@ PanelWindow {
                         visible: nr.hot && !nr.editing
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         spacing: 0
-                        WidgetColumn.IconKey { visible: !nr.head && !nr.modelData.done; name: "cal"; on: nr.modelData.due !== ""; onTapped: nw.call("noteDue", nr.modelData.idx) }
-                        WidgetColumn.IconKey { visible: !nr.head; name: "star"; on: nr.modelData.pin === true; onTapped: nw.call("notePin", nr.modelData.idx) }
-                        WidgetColumn.IconKey { name: "pen"; onTapped: nw.startEdit(nr.modelData.idx) }
+                        WidgetColumn.IconKey { visible: !nr.head && !nr.modelData.done; name: "cal"; tip: qsTr("Due day"); on: nr.modelData.due !== ""; onTapped: nw.call("noteDue", nr.modelData.idx) }
+                        WidgetColumn.IconKey { visible: !nr.head; name: "star"; tip: nr.modelData.pin === true ? qsTr("Unpin") : qsTr("Pin"); on: nr.modelData.pin === true; onTapped: nw.call("notePin", nr.modelData.idx) }
+                        WidgetColumn.IconKey { name: "pen"; tip: qsTr("Edit"); onTapped: nw.startEdit(nr.modelData.idx) }
                     }
                 }
             }
