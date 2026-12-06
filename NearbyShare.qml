@@ -166,8 +166,8 @@ Singleton {
             (function (d) {
                 // the warning comes FIRST after the name (a narrow menu elides the end), with a warning
                 // icon: a copy of a trusted device's name, "unencrypted" (asks first) or "not verified".
-                // A marked device says "trusted" (Q-034c D3)
-                rows.push({ label: d.alias + "  ·  " + L.menuWord(d, ctx), icon: L.menuIcon(d, ctx),
+                // A marked device says "trusted". The word is the row's own hint element, never part of the name (Q-034d D3)
+                rows.push({ label: d.alias, hint: L.menuHint(d, ctx), icon: L.menuIcon(d, ctx),
                             action: function () { if (text !== undefined && text !== null) ns.sendText(d.fingerprint, text); else ns.sendFiles(d.fingerprint, paths); } });
             })(list[i]);
         }
