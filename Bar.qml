@@ -1668,7 +1668,7 @@ PanelWindow {
                         tileH: bar.inlayTile
                         hot: slot.hovered
                         strength: slot.rv            // the reveal only; no running/focused/hover steps
-                        glyphUrl: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), "#ffffff", Theme.aGlyphFaint)
+                        glyphUrl: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), String(Theme.textBase), Theme.aGlyphFaint)
                     }
                     // The legacy (inlay off) fall: the gem itself, as before.
                     Reflection {
