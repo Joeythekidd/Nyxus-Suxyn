@@ -1877,7 +1877,7 @@ def _uidvalidity(m: imaplib.IMAP4) -> int:
 
 def _same(fp: dict, got: dict, strict: bool) -> bool:
     if strict:
-        return fp.get("mid", "") == got.get("mid", "") and fp.get("size", -1) == got.get("size", -2) \
+        return (not fp.get("mid") or fp.get("mid") == got.get("mid", "")) and fp.get("size", -1) == got.get("size", -2) \
             and fp.get("idate", "") == got.get("idate", "") and bool(fp.get("mid") or fp.get("idate"))
     if fp.get("mid"):
         return fp["mid"] == got.get("mid", "")
@@ -1895,6 +1895,11 @@ def _pick(fps: list, cands: dict) -> list:
             taken.append(hit[0]); free.pop(hit[0]); continue
         left.append(fp)
     for fp in left:
+        # a record that holds size AND internal date only ever matches strictly: a MOVE keeps the internal date
+        # (RFC 3501 6.4.7/6.4.8), so a compliant server always gives a strict match, and an older copy with the
+        # same Message-ID that someone else put in its place is never taken for it (Gate 2 r1 D4c, case V7-N)
+        if fp.get("idate") and isinstance(fp.get("size"), int) and fp.get("size", -1) >= 0:
+            continue
         hit = [u for u, g in sorted(free.items()) if _same(fp, g, False)]
         if len(hit) == 1:
             taken.append(hit[0]); free.pop(hit[0])
@@ -1958,7 +1963,7 @@ def _undo_args(blob: str):
             continue
         mid = str(f.get("mid") or "")
         if mid and not re.fullmatch(r"<[^<>\s\"]{1,400}>", mid):
-            continue
+            mid = ""        # odd (but legal) Message-ID: never searched by id, still matched by size + internal date
         idate = str(f.get("idate") or "")
         if not re.fullmatch(r"[0-9A-Za-z :+-]{0,40}", idate):
             continue

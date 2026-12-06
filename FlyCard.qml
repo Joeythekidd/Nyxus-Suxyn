@@ -200,6 +200,7 @@ Item {
 
     // text on the whole-pixel baseline grid (FxT)
     component T: Text {
+        textFormat: Text.PlainText
         property bool mono: false
         color: Theme.text
         font.family: mono ? Theme.fNum : Theme.fUi
@@ -1095,7 +1096,7 @@ Item {
                                                     color: xHov.hovered ? Theme.text : Theme.textDim }
                                                 HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
                                                 TapHandler { onTapped: { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); } } } }
-                                        T { visible: !!nc.modelData.body; width: parent.width; wrapMode: Text.WordWrap
+                                        T { visible: !!nc.modelData.body; width: parent.width; wrapMode: Text.Wrap   // breaks a body with no spaces (D1-g)
                                             maximumLineCount: 4; elide: Text.ElideRight; textFormat: Text.PlainText
                                             text: nc.modelData.body || ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                                         Row { visible: nc.acts.length > 0; spacing: Theme.s6; topPadding: 2

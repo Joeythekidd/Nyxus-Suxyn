@@ -15120,6 +15120,10 @@ msgid "That can't be undone any more."
 msgstr ""
 
 msgctxt "Mail|"
+msgid "their folders"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "This account has no Archive folder. Use Move instead."
 msgstr ""
 

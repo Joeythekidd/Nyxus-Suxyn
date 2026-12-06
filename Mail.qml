@@ -683,12 +683,19 @@ AppWindow {
     }
     function runMoveUndo(u) {
         if (!u.ops.length) { win.say(qsTr("That can't be undone any more.")); win.sync(); return; }
-        var left = u.ops.length, bad = "", moved = 0, missing = 0, where = win.folderNameLabel(u.ops[0].acct, u.ops[0].from);
+        var left = u.ops.length, bad = "", moved = 0, missing = 0, places = {};
+        u.ops.forEach(function (op) { places[win.folderNameLabel(op.acct, op.from)] = true; });
+        // one folder: name it; messages from several folders: say so, never just the first one (Gate 2 r1 nit)
+        var where = Object.keys(places).length === 1 ? Object.keys(places)[0] : qsTr("their folders");
         win.say(qsTr("Undoing…"));
         u.ops.forEach(function (op) {
+            // how many this op should bring back: an op that fails without a count still counts as missing
+            var want = Math.max(op.rec.fp.length, op.rec.back.length, op.rec.mids.length);
             net.run(["unmove", op.acct, op.to, op.from, JSON.stringify(op.rec)], function (r) {
-                if (r && r.ok) { moved += r.moved || 0; missing += r.missing || 0; }
-                else { bad = (r && r.error) || qsTr("That can't be undone any more."); missing += (r && r.missing) || 0; }
+                var got = (r && r.ok) ? (r.moved || 0) : 0;
+                moved += got;
+                missing += (r && typeof r.missing === "number") ? Math.max(r.missing, want - got) : Math.max(0, want - got);
+                if (!(r && r.ok)) bad = (r && r.error) || qsTr("That can't be undone any more.");
                 win.loadFolders(op.acct);
                 if (--left === 0) { win.say(win.undoWords(moved, missing, bad, where)); win.sync(); }
             });
@@ -1467,7 +1474,14 @@ AppWindow {
     // ══ IPC ═════════════════════════════════════════════════════════════════════════════════════
     Connections {
         target: Bus
-        function onMailOpenChanged() { if (Bus.mailOpen) win.firstOpen(); }
+        function onMailOpenChanged() {
+            if (!Bus.mailOpen) return;
+            var again = win.started;
+            win.firstOpen();
+            // mail-fix2 HF3: a background check or push may have brought mail in (and toasted it) while the window was
+            // closed; opening Mail brings the open folder up to date instead of showing the old list for minutes
+            if (again && win.booted && win.curAcct && !win.serverResults) win.sync();
+        }
     }
     IpcHandler {
         target: "mail"

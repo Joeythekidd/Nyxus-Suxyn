@@ -320,7 +320,9 @@ Item {
                 color: Theme.textMuted
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
-                wrapMode: Text.WordWrap
+                // Wrap, not WordWrap: a body with no spaces (a 10 000-character token) breaks anywhere
+                // instead of running past the card's edge (Q-039f D1-g)
+                wrapMode: Text.Wrap
                 maximumLineCount: card.expanded ? 14 : 3
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
@@ -330,7 +332,7 @@ Item {
                     visible: false
                     width: parent.width
                     text: card.body
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     font: parent.font
                 }
             }

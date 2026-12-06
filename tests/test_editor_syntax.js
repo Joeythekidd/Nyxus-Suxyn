@@ -35,14 +35,23 @@ const lines = ['def f(a, b=2): return a+b  # x', 'const s = `x ${y}` // c', 'int
 for (const L of E.LANGS) for (const ln of lines) { const r = E.scan(ln, L.id, ""); eq(r.toks.map(t => t[1]).join(""), ln, "lossless " + L.id + " " + ln.slice(0, 12)); }
 // Q-039f D1: the Markdown preview never passes raw HTML or a picture through (no remote fetch, no foreign markup)
 const SM = E.safeMarkdown;
-eq(SM('Hi <img src="http://127.0.0.1:1/x.png"> there'), 'Hi &lt;img src="http://127.0.0.1:1/x.png"> there', "md raw img tag -> text");
-eq(SM("![pixel](http://127.0.0.1:1/p.png)"), "&#33;[pixel](http://127.0.0.1:1/p.png)", "md picture -> link");
-eq(SM("![a][r]\n\n[r]: http://x/y.png"), "&#33;[a][r]\n\n[r]: http://x/y.png", "md reference picture -> link");
-eq(SM("\\<b>bold</b>"), "\\&lt;b>bold&lt;/b>", "md backslash before < stays text");
-eq(SM("<font color=red><b>RED</b></font>"), "&lt;font color=red>&lt;b>RED&lt;/b>&lt;/font>", "md font/bold tags -> text");
-eq(SM("use `a<b` and ``x ` <y>`` here <i>"), "use `a<b` and ``x ` <y>`` here &lt;i>", "md code spans untouched, rest escaped");
-eq(SM("```html\n<img src=x>\n```\n<img src=y>"), "```html\n<img src=x>\n```\n&lt;img src=y>", "md fenced block untouched, after it escaped");
-eq(SM("~~~~\n<b>\n~~~\n<b>\n~~~~\n<i>"), "~~~~\n<b>\n~~~\n<b>\n~~~~\n&lt;i>", "md shorter closing fence does not close");
+const W = "\u2060";
+// no "<" may be followed by a tag/autolink/comment start, no "!" by "[" (a picture), whatever the code guess would be
+const tagFree = s => !/<[A-Za-z\/!?]/.test(s) && !/!\[/.test(s);
+eq(SM('Hi <img src="http://127.0.0.1:1/x.png"> there'), 'Hi <' + W + 'img src="http://127.0.0.1:1/x.png"> there', "md raw img tag -> text");
+eq(SM("![pixel](http://127.0.0.1:1/p.png)"), "!" + W + "[pixel](http://127.0.0.1:1/p.png)", "md picture -> link");
+eq(SM("![a][r]\n\n[r]: http://x/y.png"), "!" + W + "[a][r]\n\n[r]: http://x/y.png", "md reference picture -> link");
 eq(SM("# Title\n\n**bold** [link](https://example.org) - item"), "# Title\n\n**bold** [link](https://example.org) - item", "md ordinary markdown unchanged");
 eq(SM(""), "", "md empty");
+eq(SM("a < b and c<d").split(W).join(""), "a < b and c<d", "md only invisible joiners are added");
+// the Gate 2 r1 bypasses (D1-d) and the old cases: every one must come out tag-free and picture-free
+const attacks = [
+  'five \\`<img src="http://127.0.0.1:8099/sm-close.png"></img>` six',          // escaped backtick before a "code span"
+  '```a`b\n<img src="http://127.0.0.1:8099/f.png">\n```',                       // backtick in a backtick fence info string
+  '- item\n  ```\n  code\n- next\n<img src=http://127.0.0.1:8099/l.png>',        // fence ends with its list item
+  '<font size=7 color=red>BIG</font> <b>unbalanced',                            // big red word, text after vanishing
+  "\\<b>bold</b>", "use `a<b` and ``x ` <y>`` here <i>", "```html\n<img src=x>\n```\n<img src=y>",
+  "~~~~\n<b>\n~~~\n<b>\n~~~~\n<i>", "<!-- c --> <?php ?> <![CDATA[x]]> <http://127.0.0.1:8099/auto>",
+  "!![x](http://127.0.0.1:8099/d.png) !\\[x] ![\n](http://127.0.0.1:8099/n.png)", "<\n img src=x>", "&lt;img src=x&gt; &#60;b&#62;"];
+for (const a of attacks) eq(tagFree(SM(a)), true, "md tag-free: " + a.slice(0, 40).replace(/\n/g, "\\n"));
 console.log(fail ? `editor-syntax: ${fail}/${n} FAILED` : `editor-syntax: ${n} checks PASS`); process.exit(fail ? 1 : 0);

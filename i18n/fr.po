@@ -15185,7 +15185,11 @@ msgstr ""
 
 msgctxt "Mail|"
 msgid "That can't be undone any more."
-msgstr ""
+msgstr "Cela ne peut plus être annulé."
+
+msgctxt "Mail|"
+msgid "their folders"
+msgstr "leurs dossiers"
 
 msgctxt "Mail|"
 msgid "This account has no Archive folder. Use Move instead."

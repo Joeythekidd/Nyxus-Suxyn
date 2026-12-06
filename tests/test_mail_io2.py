@@ -318,6 +318,18 @@ try:
             ok(u["ok"] and u.get("moved") == 1 and u.get("missing") == 0, "D4 %s: undo moved exactly one" % label, u)
             ok(subj_in("INBOX") == inbox0, "D4 %s: the Inbox is exactly as before (the new copy is back, nothing else)" % label, subj_in("INBOX"))
             ok(subj_in("Trash") == trash0 and ("OLD self copy " + k) in trash0, "D4 %s: the OLD copy with the same Message-ID stayed in Trash" % label, subj_in("Trash"))
+            # D4c (Gate 2 r1 V7-N): ours is expunged from Trash elsewhere AND another client puts an OLDER copy with the
+            # same Message-ID (different size, different internal date) into Trash before Undo: it must not come back
+            k4 = k + "x"
+            append(21143, "sam@example.org", "Archive", raw_dup("Other copy " + k4, "<%s@example.net>" % k4, " kept in Archive, longer body"))
+            time.sleep(1.1)     # a different INTERNALDATE (second resolution)
+            append(21143, "sam@example.org", "INBOX", raw_dup("Mine " + k4, "<%s@example.net>" % k4))
+            t4 = run("trash", sa, "INBOX", str(uid_in("INBOX", "Mine " + k4)))
+            imap_move("Trash", "Mine " + k4, "")
+            imap_move("Archive", "Other copy " + k4, "Trash")
+            u4 = run("unmove", sa, t4["to"], t4["from"], json.dumps(t4))
+            ok(not u4["ok"] and u4.get("moved") == 0 and "Other copy " + k4 not in subj_in("INBOX") and "Other copy " + k4 in subj_in("Trash"),
+               "D4c %s: an older same-ID copy put in Trash by another client never comes back as ours" % label, u4)
             # D4b: someone else moved it out of Trash (or emptied Trash) before Undo: refuse in plain words, move nothing
             for how, dest in (("moved on to Archive", "Archive"), ("deleted from Trash", "")):
                 k2 = k + ("a" if dest else "e")

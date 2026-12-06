@@ -247,30 +247,17 @@ function scan(line, lang, state) {
 // Markdown preview of a file that may come from anyone (a mail attachment, a download). Qt's Markdown
 // renderer passes raw HTML through and loads pictures, so `<img src=http://…>` or `![](http://…)` in a file
 // would fetch from the internet the moment the preview opens (a read receipt) and draw foreign markup.
-// Outside fenced code and `code spans`: every "<" becomes the entity (shown as text, never a tag) and a
-// picture "![" becomes "!" + an ordinary link (the user can still click it to open it in the browser).
+// Gate 2 r1 (D1-d) showed that guessing what is code (to leave code alone) can be fooled: an escaped
+// backtick, a backtick in a fence's info string, a fence inside a list item. So there is no guessing:
+// EVERY "<" gets a WORD JOINER (U+2060, invisible, zero width) after it and EVERY "![" becomes "!" + joiner +
+// "[". A "<" not directly followed by a letter, "/", "!" or "?" can never start an HTML tag, autolink or
+// comment, and "!" not directly followed by "[" can never start a picture: in text, in code spans and in
+// fenced code alike. What the reader sees is unchanged ("<b>" still reads "<b>"); a picture is an ordinary
+// link the user can click to open in the browser.
+var _WJ = "\u2060";
 function safeMarkdown(md) {
-    var lines = String(md || "").split("\n"), out = [], fence = "";
-    for (var i = 0; i < lines.length; i++) {
-        var ln = lines[i], m = /^ {0,3}(`{3,}|~{3,})/.exec(ln);
-        if (fence) {
-            if (m && m[1].charAt(0) === fence.charAt(0) && m[1].length >= fence.length && /^ {0,3}(`+|~+)\s*$/.test(ln)) fence = "";
-            out.push(ln); continue;
-        }
-        if (m) { fence = m[1]; out.push(ln); continue; }
-        out.push(_mdInlineSafe(ln));
-    }
-    return out.join("\n");
+    return String(md || "").replace(/</g, "<" + _WJ).replace(/!\[/g, "!" + _WJ + "[");
 }
-function _mdInlineSafe(ln) {
-    var res = "", re = /(`+)(?:(?!\1)[\s\S])*?\1(?!`)/g, at = 0, m;
-    while ((m = re.exec(ln)) !== null) {
-        res += _mdTextSafe(ln.substring(at, m.index)) + m[0];
-        at = m.index + m[0].length;
-    }
-    return res + _mdTextSafe(ln.substring(at));
-}
-function _mdTextSafe(t) { return t.replace(/</g, "&lt;").replace(/!\[/g, "&#33;["); }
 
 function step(line, lang, state) { return scan(line, lang, state).state; }
 
