@@ -855,6 +855,7 @@ Item {
                         SetGlyph { name: fr.modelData.kind === "dir" ? "folder" : "file"; size: 14
                                    color: fr.modelData.readable ? (fr.modelData.kind === "dir" ? Theme.copperGlow : Theme.textMuted) : Theme.textDim }
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideMiddle
+                               textFormat: Text.PlainText
                                text: fr.modelData.name + (fr.modelData.kind === "link" ? "  →  " + fr.modelData.target : "")
                                color: fr.modelData.readable ? Theme.text : Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                         Text { renderType: Theme.textCrisp; Layout.preferredWidth: 76; horizontalAlignment: Text.AlignRight
@@ -942,6 +943,7 @@ Item {
                 spacing: Theme.s5
                 SetGlyph { name: "history"; size: 14; color: Theme.textMuted }
                 Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideMiddle
+                       textFormat: Text.PlainText
                        text: qsTr("Restored “%1” on %2").arg(rr.modelData.name).arg(Qt.formatDateTime(new Date(rr.modelData.when * 1000), "d MMM, HH:mm"))
                              + (rr.modelData.mode === "replace" ? " · " + qsTr("replaced the one there") : "")
                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
@@ -960,6 +962,7 @@ Item {
                 spacing: Theme.s5
                 SetGlyph { name: "warn"; size: 14; color: Theme.warn }
                 Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                       textFormat: Text.PlainText
                        text: qsTr("Restoring “%1” on %2 did not finish").arg(fr2.modelData.name).arg(Qt.formatDateTime(new Date(fr2.modelData.when * 1000), "d MMM, HH:mm"))
                              + (fr2.modelData.canClean ? " · " + (fr2.modelData.partialSize > 0 ? qsTr("a half-made copy uses %1").arg(br.human(fr2.modelData.partialSize)) : qsTr("a half-made copy is kept"))
                                                         : "")
