@@ -847,5 +847,11 @@ PanelWindow {
         function demoCaps(on: string): string { pk.demoCaps = on === "on"; return pk.demoCaps ? "caps on" : "caps off"; }
         function details(): string { pk.showDetails = !pk.showDetails; return pk.showDetails ? "shown" : "hidden"; }
         function dismiss(): string { pk.cancel(); return "dismissed"; }
+        // demo only: the asking app gives up (polkitd cancels the request) = the "withdrawn" state
+        function withdraw(): string {
+            if (!pk.demoFlow) return "no demo request";
+            pk.demoFlow.cancelAuthenticationRequest();
+            return "withdrawn";
+        }
     }
 }
