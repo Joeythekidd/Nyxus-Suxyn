@@ -13,6 +13,7 @@ RowLayout {
     Layout.fillWidth: true
     spacing: Theme.s3
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         text: win.pickHint
         color: win.pickClash ? Theme.copperGlow : Theme.textMuted

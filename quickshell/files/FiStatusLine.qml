@@ -13,6 +13,7 @@ RowLayout {
     Layout.preferredHeight: 28
     spacing: Theme.s3
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         text: {
             var pn = win.ap;
@@ -31,6 +32,7 @@ RowLayout {
             if (pn.selPaths.length && !win.pickMode)
                 s += "  ·  " + qsTr("%1 selected").arg(pn.selPaths.length) + (pn.selBytes > 0 ? " (" + win.fmtBytes(pn.selBytes) + ")" : "");
             if (!pn.searchMode && pn.freeText.length) s += "  ·  " + pn.freeText;
+            if (win.roPane(pn)) s += "  ·  " + qsTr("Read-only");
             if (!pn.searchMode && !win.showHidden && pn.hiddenCount > 0) s += "  ·  " + qsTr("%1 hidden").arg(pn.hiddenCount);
             if (win.xferQueue.length && !win.xferShow) s += "  ·  " + qsTr("%1 queued").arg(win.xferQueue.length);
             if (win.notice.length) s += "  ·  " + win.notice;

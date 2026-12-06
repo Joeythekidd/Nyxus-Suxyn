@@ -3739,3 +3739,24 @@ What swiping on the touchpad does. These come from the desktop's configuration a
 Wired IP settings	Paramètres IP filaires
 exit %1	code de sortie %1
 The language of the desktop's own menus, settings and labels. Español, Français, English.	La langue des menus, réglages et libellés du bureau. Español, Français, English.
+“%1” is read-only: you can open and copy from it, but not change it.	« %1 » est en lecture seule : vous pouvez l’ouvrir et en copier, mais pas le modifier.
+Add bookmark	Ajouter un signet
+A name cannot contain “/”.	Un nom ne peut pas contenir « / ».
+Drop to bookmark	Déposer pour ajouter un signet
+New file	Nouveau fichier
+New folder or file	Nouveau dossier ou fichier
+Read-only	Lecture seule
+Reset column widths	Réinitialiser la largeur des colonnes
+Resize column	Redimensionner la colonne
+That bookmark cannot move further.	Ce signet ne peut pas aller plus loin.
+That name cannot be used.	Ce nom ne peut pas être utilisé.
+Up one folder	Dossier parent
+nothing is written until you resume	rien n’est écrit avant la reprise
+Select matching	Sélectionner par motif
+Select matching…	Sélectionner par motif…
+Select	Sélectionner
+Nothing here matches “%1”.	Rien ici ne correspond à « %1 ».
+Selected 1 item	1 élément sélectionné
+Selected %1 items	%1 éléments sélectionnés
+Select matching (*.jpg)	Sélectionner par motif (*.jpg)
+* is any text and ? one character, e.g. *.jpg or photo ?.png. Several patterns: separate them with commas. Upper and lower case are the same.	* remplace n’importe quel texte et ? un caractère, p. ex. *.jpg ou photo ?.png. Plusieurs motifs : séparez-les par des virgules. Majuscules et minuscules sont équivalentes.

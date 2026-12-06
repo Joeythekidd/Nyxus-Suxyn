@@ -23,10 +23,10 @@ GridLayout {
                 "Ctrl+Tab", qsTr("Next tab"), "Ctrl+Shift+PgUp / PgDn", qsTr("Move tab left / right"), "F6", qsTr("Other pane"), "F3 / Tab", qsTr("Split view / other pane"),
                 "Ctrl+1 / 2 / 3", qsTr("List / grid / columns"), "Ctrl + / -", qsTr("Zoom"),
                 "Ctrl+L", qsTr("Type a path (Tab completes)"), "Ctrl+F", qsTr("Search"),
-                "Ctrl+A / Shift+I", qsTr("Select all / invert"), "Ctrl+H", qsTr("Hidden files"),
+                "Ctrl+A / Shift+I", qsTr("Select all / invert"), "Ctrl+S", qsTr("Select matching (*.jpg)"), "Ctrl+H", qsTr("Hidden files"),
                 "Ctrl+Shift+N", qsTr("New folder"), "Ctrl+M", qsTr("Make link"),
                 "Alt+Enter", qsTr("Properties"), "Menu / Shift+F10", qsTr("Context menu"),
-                "Alt+← → ↑", qsTr("Back / forward / up"), "Ctrl+D", qsTr("Bookmark folder")]
+                "Alt+← → ↑", qsTr("Back / forward / up"), "Backspace", qsTr("Up one folder"), "Ctrl+D", qsTr("Bookmark folder")]
         delegate: Text {
             required property var modelData
             required property int index

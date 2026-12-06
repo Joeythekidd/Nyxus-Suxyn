@@ -43,6 +43,7 @@ GridView {
         property bool banding: false
         property var base: ({})
         onPressed: function (mouse) {
+            pn.endEdit();
             win.focusPane(pn);
             body.forceActiveFocus();
             if (mouse.button === Qt.BackButton) { pn.back(); return; }
@@ -89,6 +90,7 @@ GridView {
         readonly property string thumbSrc: win.thumbFor(cell.modelData)
         readonly property int tile: pn.cellBase - 28
         opacity: win.isCut(cell.modelData.path) ? 0.5 : 1
+        z: pn.editPath === cell.modelData.path ? 5 : 0          // the name box and its "why not" line sit above the next rows
         Accessible.role: Accessible.ListItem
         Accessible.name: cell.modelData.name + ((cell.modelData.dir) ? ", " + qsTr("folder") : "")
         Accessible.selectable: true
@@ -139,6 +141,7 @@ GridView {
             }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.top: tileBox.bottom
             anchors.topMargin: Theme.s2
             x: Theme.s3
@@ -152,12 +155,23 @@ GridView {
             maximumLineCount: 2
             elide: Text.ElideRight
             renderType: Theme.textCrisp
+            FiNameEdit {
+                win: gridView.win
+                pn: gridView.pn
+                path: cell.modelData.path
+                centred: true
+                anchors.top: parent.top
+                anchors.topMargin: -4
+                x: -Theme.s2
+                width: parent.width + 2 * Theme.s2
+            }
         }
         HoverHandler { id: cellHov; cursorShape: Qt.PointingHandCursor }
         // dragged OUT through the pane's one drag source (paneDrag, in Pane)
         MouseArea {
             id: cellMouse
             anchors.fill: parent
+            enabled: pn.editPath !== cell.modelData.path
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
             drag.target: pn.inTrash ? null : paneDrag
             drag.threshold: 10
@@ -166,6 +180,7 @@ GridView {
                 cell.thumbSrc.length ? "file://" + cell.thumbSrc
                     : Quickshell.iconPath(cell.modelData.dir ? "folder" : "text-x-generic", true))
             onPressed: function (mouse) {
+                pn.endEdit();
                 win.focusPane(pn);
                 body.forceActiveFocus();
                 if (mouse.button === Qt.BackButton) { pn.back(); return; }

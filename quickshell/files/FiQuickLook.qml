@@ -40,6 +40,7 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.s3
                 Text {
+                    textFormat: Text.PlainText
                     Layout.fillWidth: true
                     text: qsTr("Click the picture to see it full size  ·  arrow keys step to the next file  ·  Enter opens  ·  Space or Esc closes")
                     color: Theme.textDim

@@ -35,6 +35,7 @@ import QtQuick
 import QtQuick.Layouts
 import "./appkit"
 import "files"
+import "files/FiMatch.js" as FiMatch
 
 AppWindow {
     id: win
@@ -75,6 +76,34 @@ AppWindow {
     property int prefZoom: 1                    // 0..3
     property bool previewPane: false
     property bool foldersFirst: true
+    // list-view columns (Explorer / Finder): widths dragged on the header, columns hidden from its right-click menu
+    readonly property var colDefault: ({ "size": 84, "kind": 112, "date": 128 })
+    property var colW: ({ "size": 84, "kind": 112, "date": 128 })
+    property var colHide: ({})
+    function setColW(key, w) {
+        var c = Object.assign({}, win.colW);
+        c[key] = Math.max(56, Math.min(360, Math.round(w)));
+        win.colW = c;
+        win.savePrefs();
+    }
+    function toggleCol(key) {
+        var h = Object.assign({}, win.colHide);
+        if (h[key]) delete h[key]; else h[key] = true;
+        win.colHide = h;
+        win.savePrefs();
+    }
+    function headerEntries(pn) {
+        var rows = [], names = [["size", qsTr("Size")], ["kind", qsTr("Kind")], ["date", pn.inTrash ? qsTr("Deleted") : qsTr("Modified")]];
+        for (var i = 0; i < names.length; i++)
+            (function (k, lbl) { rows.push({ label: lbl, check: !win.colHide[k], action: function () { win.toggleCol(k); } }); })(names[i][0], names[i][1]);
+        rows.push({ separator: true });
+        rows.push({ label: qsTr("Reset column widths"), icon: "refresh",
+                    enabled: win.colW.size !== win.colDefault.size || win.colW.kind !== win.colDefault.kind || win.colW.date !== win.colDefault.date,
+                    action: function () { win.colW = Object.assign({}, win.colDefault); win.savePrefs(); } });
+        rows.push({ separator: true });
+        rows = rows.concat(win.sortSubEntries(pn));
+        return rows;
+    }
 
     // ── tabs and panes ───────────────────────────────────────────────
     // tabs: [{ left: Pane, right: Pane | null, focus: 0 | 1 }]. P = the pane keys and the toolbar act on.
@@ -281,6 +310,19 @@ AppWindow {
     property int xferCount: 0
     property string xferOp: ""
     property bool xferCancelling: false
+    // Pause / Resume (app-files deep 12-05): SIGUSR1 / SIGUSR2 to the helper, which parks at its next safe
+    // point (between items or inside a file's copy) and writes nothing until Resume; Cancel still works while
+    // paused, and a helper whose window goes away resumes by itself (files-io.py _wait_paused). Offered only once
+    // the helper has spoken (its handlers are set before anything else). Paused time is left out of the speed.
+    property bool xferPaused: false
+    property bool xferHeard: false
+    property real xferPausedAt: 0
+    property real xferPausedMs: 0
+    onXferActiveChanged: {
+        win.xferPausedMs = 0;
+        win.xferPaused = false;
+        win.xferHeard = false;
+    }
     property real xferT0: 0
     property real xferSpeed: 0                  // bytes / s, smoothed
     property var xferQueue: []                  // [{op, dest, paths}]
@@ -296,7 +338,7 @@ AppWindow {
     // A queued job keeps the hold too, so the instant between one job's end and the next one's start never lets a
     // log-out through (Q-017c round 2, D2).
     readonly property string _holdReason: win.xferActive
-        ? qsTr("%1 %2 · %3 %").arg(win.xferVerb())
+        ? (win.xferPaused ? qsTr("Paused") + ": " : "") + qsTr("%1 %2 · %3 %").arg(win.xferVerb())
               .arg(win.xferCount === 1 ? qsTr("1 item") : qsTr("%1 items").arg(win.xferCount))
               .arg(Math.round(win.xferProgress * 100))
         : win.xferQueue.length ? qsTr("%1 more waiting").arg(win.xferQueue.length) : ""
@@ -304,7 +346,10 @@ AppWindow {
         if (win._holdReason !== "") Bus.holdSession("files-xfer", qsTr("Files"), win._holdReason, "nyxus-files");
         else Bus.releaseSession("files-xfer");
     }
-    Component.onDestruction: Bus.releaseSession("files-xfer")
+    Component.onDestruction: {
+        if (win.xferPaused) transferProc.signal(12);       // a closed window never leaves a paused helper
+        Bus.releaseSession("files-xfer");
+    }
     Connections {
         target: Bus
         function onShowSessionHold(key) {
@@ -324,6 +369,7 @@ AppWindow {
     property string sheetTitle: ""
     property string sheetTarget: ""
     property string sheetSeed: ""
+    property string lastMatch: ""                // the last "Select matching" pattern (offered again)
     property string sheetErr: ""                // why the name in the prompt was refused: shown IN the sheet, which stays open
     property bool sheetBusy: false
     onSheetChanged: { win.sheetErr = ""; win.sheetBusy = false; }
@@ -474,6 +520,13 @@ AppWindow {
             if (p.zoom !== undefined) win.prefZoom = p.zoom;
             if (p.previewPane !== undefined) win.previewPane = p.previewPane;
             if (p.foldersFirst !== undefined) win.foldersFirst = p.foldersFirst;
+            if (p.cols) {
+                win.colW = ({ "size": p.cols.size || win.colDefault.size, "kind": p.cols.kind || win.colDefault.kind,
+                              "date": p.cols.date || win.colDefault.date });
+                var h = {};
+                (p.cols.hide || []).forEach(function (k) { h[k] = true; });
+                win.colHide = h;
+            }
             win.prefsLoaded = true;
             for (var i = 0; i < win.tabs.length; i++) {
                 var t = win.tabs[i];
@@ -491,7 +544,9 @@ AppWindow {
         if (pn) { win.prefView = pn.viewMode; win.prefSort = pn.sortKey; win.prefDesc = pn.sortDesc; win.prefZoom = pn.zoom; }
         win.runOp(["prefs", "set", JSON.stringify({ "viewMode": win.prefView, "sortKey": win.prefSort,
                    "sortDesc": win.prefDesc, "showHidden": win.showHidden, "zoom": win.prefZoom,
-                   "previewPane": win.previewPane, "foldersFirst": win.foldersFirst })], function () { });
+                   "previewPane": win.previewPane, "foldersFirst": win.foldersFirst,
+                   "cols": { "size": win.colW.size, "kind": win.colW.kind, "date": win.colW.date, "hide": Object.keys(win.colHide) } })],
+                   function () { });
     }
 
     // ── tabs and panes ───────────────────────────────────────────────
@@ -968,9 +1023,25 @@ AppWindow {
             win.refreshAll();
         });
     }
+    // ── read-only folders (a read-only mount, a folder he may not write to) ──
+    // The listing says `writable`; a read-only pane offers no write actions (GRAMMAR 9c: not shown), and the
+    // keys / drops that would write there say why instead of failing half-way in the helper.
+    function roPane(pn) { return !!pn && !pn.virtualView && pn.currentPath.length > 0 && !pn.loadError.length && pn.writable === false; }
+    function roDir(path) {
+        for (var i = 0; i < win.tabs.length; i++) {
+            var t = win.tabs[i];
+            if (t.left && t.left.currentPath === path && win.roPane(t.left)) return true;
+            if (t.right && t.right.currentPath === path && win.roPane(t.right)) return true;
+        }
+        return false;
+    }
+    function roSay(path) {
+        win.say(qsTr("“%1” is read-only: you can open and copy from it, but not change it.").arg(win.baseName(path) || path));
+    }
     function trashSelected(pn) {
         pn = pn || win.ap;
         if (!pn || pn.inTrash || pn.virtualView && !pn.searchMode && !pn.inRecent && !pn.inStarred) return;
+        if (win.roPane(pn)) { if (pn.selPaths.length) win.roSay(pn.currentPath); return; }
         win.trashPaths(pn.selPaths);
     }
     function restorePaths(paths) {
@@ -1012,6 +1083,7 @@ AppWindow {
         var pn = win.ap;
         var p = paths || (pn ? pn.selPaths : []);
         if (!p.length || (pn && pn.inTrash)) return;
+        if (op === "cut" && !paths && win.roPane(pn)) { win.roSay(pn.currentPath); return; }
         win.clipPaths = p;
         win.clipOp = op;
         win.runOp(["clipset", op].concat(p), function (r) {
@@ -1041,6 +1113,7 @@ AppWindow {
     }
     function paste(dest) {
         if (!dest || dest.indexOf(":///") > 0) { win.say(qsTr("Open a folder to paste into")); return; }
+        if (win.roDir(dest)) { win.roSay(dest); return; }
         win.runOp(["clipget"], function (r) {
             var paths = r.paths || [];
             var op = r.op === "move" ? "move" : "copy";
@@ -1056,6 +1129,8 @@ AppWindow {
     // ── copy / move: a queue, Replace / Skip / Keep both, progress, Cancel ──
     function transfer(op, dest, paths) {
         if (!paths || !paths.length || !dest || dest.indexOf(":///") > 0) return;
+        if (win.roDir(dest)) { win.roSay(dest); return; }
+        if (op === "move" && paths.length && win.roDir(win.parentOf(paths[0]))) { win.roSay(win.parentOf(paths[0])); return; }
         var clean = [];
         for (var i = 0; i < paths.length; i++)
             if (paths[i] && paths[i] !== dest) clean.push(paths[i]);
@@ -1150,16 +1225,29 @@ AppWindow {
     function cancelTransfer() {
         if (!win.xferActive || win.xferCancelling) return;
         win.xferCancelling = true;
-        transferProc.signal(15);
+        transferProc.signal(15);                             // heard while paused too
+    }
+    function pauseTransfer() {
+        if (!win.xferActive || !win.xferHeard || !transferProc.running || win.xferCancelling) return;
+        if (win.xferPaused) {
+            transferProc.signal(12);                         // SIGUSR2: resume
+            win.xferPausedMs += Date.now() - win.xferPausedAt;
+            win.xferPaused = false;
+        } else {
+            transferProc.signal(10);                         // SIGUSR1: pause at the next safe point
+            win.xferPausedAt = Date.now();
+            win.xferPaused = true;
+        }
     }
     function xferLine(line) {
         var j;
         try { j = JSON.parse(String(line)); } catch (e) { return; }
         if (j.final) { win.stepDone(j); return; }       // the last line of an Undo / Redo
         if (j.progress !== undefined) {
+            win.xferHeard = true;
             var now = Date.now();
             if (j.bytes !== undefined && j.phase === "copy") {
-                var dt = (now - win.xferT0) / 1000;
+                var dt = (now - win.xferT0 - win.xferPausedMs) / 1000;
                 if (dt > 0.5) {
                     var inst = j.bytes / dt;
                     win.xferSpeed = win.xferSpeed > 0 ? win.xferSpeed * 0.7 + inst * 0.3 : inst;
@@ -1197,11 +1285,16 @@ AppWindow {
             if (p.length && p !== dest) paths.push(p);
         }
         if (!paths.length) return;
-        var copy;
-        if (win.ownDrag) copy = drop.proposedAction === Qt.CopyAction;      // Ctrl held
-        else copy = !(drop.supportedActions & Qt.MoveAction);
+        if (win.roDir(dest)) { drop.accepted = false; win.roSay(dest); return; }
+        // Ctrl held = copy. Otherwise a drag MOVES on the same drive and COPIES to another drive (a USB stick,
+        // a network folder), as Explorer / Finder / Nautilus do: the helper compares the drives first.
+        // A source that cannot be moved (a read-only app's drag) is always copied.
+        var copy = win.ownDrag ? drop.proposedAction === Qt.CopyAction : !(drop.supportedActions & Qt.MoveAction);
         drop.accept(copy ? Qt.CopyAction : Qt.MoveAction);
-        win.transfer(copy ? "copy" : "move", dest, paths);
+        if (copy) { win.transfer("copy", dest, paths); return; }
+        win.runOp(["samedev", dest].concat(paths), function (r) {
+            win.transfer(r.ok && r.same ? "move" : "copy", dest, paths);
+        });
     }
     function dropToTrash(drop) {
         var ps = [];
@@ -1260,9 +1353,69 @@ AppWindow {
     }
 
     // ── sheets: new / rename / batch rename / connect / relabel ──────
+    // ── inline names (Explorer / Finder): the name is typed in the row itself ──
+    // List and grid views edit in place; the columns view (its rows are not the pane's own list) keeps the sheet.
+    function inlineOk(pn) { return !!pn && !pn.virtualView && (pn.viewMode === "list" || pn.viewMode === "grid") && !win.pickMode; }
+    function startInline(pn, path) {
+        if (!pn || !pn.entryOf(path)) return false;
+        for (var i = 0; i < pn.shown.length; i++)
+            if (pn.shown[i].path === path) { pn.selectOnly(path, i); pn.reveal(i); break; }
+        pn.editErr = "";
+        pn.editText = win.baseName(path);
+        pn.editFresh = true;
+        pn.editPath = path;
+        return true;
+    }
+    function cancelInline(pn) {
+        if (!pn) return;
+        pn.editPath = ""; pn.editErr = ""; pn.editText = ""; pn.editBusy = false;
+        body.forceActiveFocus();
+    }
+    function commitInline(pn) {
+        if (!pn || !pn.editPath.length || pn.editBusy) return;
+        var path = pn.editPath, name = String(pn.editText || "").trim();
+        if (!name.length || name === win.baseName(path)) { win.cancelInline(pn); return; }
+        if (name.indexOf("/") >= 0 || name === "." || name === "..") {
+            pn.editErr = name.indexOf("/") >= 0 ? qsTr("A name cannot contain “/”.") : qsTr("That name cannot be used.");
+            return;
+        }
+        pn.editBusy = true;
+        win.runOp(["rename", path, name], function (r) {
+            pn.editBusy = false;
+            if (!r.ok) { pn.editErr = r.error || qsTr("That did not work."); return; }   // stays open: fix it in place
+            pn.editPath = ""; pn.editErr = ""; pn.editText = "";
+            win.say(qsTr("Renamed to “%1”").arg(name), true);
+            pn.selectAfter = r.path;
+            win.refreshAll();
+            body.forceActiveFocus();
+        });
+    }
+    // New folder / New file: made at once with a free name ("New folder", "New folder (2)" …), then its name box opens.
+    function freeName(pn, kind) {
+        var base = kind === "mkdir" ? qsTr("New folder") : qsTr("New file"), ext = kind === "mkdir" ? "" : ".txt";
+        var taken = {};
+        for (var i = 0; i < pn.entries.length; i++) taken[String(pn.entries[i].name).toLowerCase()] = true;
+        var n = base + ext;
+        for (var k = 2; taken[n.toLowerCase()] && k < 1000; k++) n = base + " (" + k + ")" + ext;
+        return n;
+    }
     function askNew(kind) {
         var pn = win.ap;
         if (!pn || pn.virtualView || !pn.currentPath.length) { win.say(qsTr("Open a folder first")); return; }
+        if (win.roPane(pn)) { win.roSay(pn.currentPath); return; }
+        if (win.inlineOk(pn)) {
+            pn.endEdit();
+            var name = win.freeName(pn, kind);
+            var dest = (pn.currentPath === "/" ? "" : pn.currentPath) + "/" + name;
+            win.runOp([kind, dest], function (r) {
+                if (!r.ok) { win.say(r.error || qsTr("That did not work.")); return; }
+                win.say(kind === "mkdir" ? qsTr("Folder “%1” made").arg(name) : qsTr("File “%1” made").arg(name), true);
+                pn.selectAfter = r.path;
+                pn.editAfter = r.path;
+                win.refreshAll();
+            });
+            return;
+        }
         win.sheetAction = kind;
         win.sheetTitle = kind === "mkdir" ? qsTr("New folder") : qsTr("New empty file");
         win.sheetTarget = pn.currentPath;
@@ -1271,6 +1424,7 @@ AppWindow {
     }
     function askRename(path) {
         if (!path || (win.ap && win.ap.inTrash)) return;
+        if (win.inlineOk(win.ap) && win.startInline(win.ap, path)) return;
         win.sheetAction = "rename";
         win.sheetTitle = qsTr("Rename");
         win.sheetTarget = path;
@@ -1280,8 +1434,33 @@ AppWindow {
     function askRenameSel() {
         var pn = win.ap;
         if (!pn || pn.inTrash || !pn.selPaths.length) return;
+        if (win.roPane(pn)) { win.roSay(pn.currentPath); return; }
         if (pn.selPaths.length === 1) win.askRename(pn.selPaths[0]);
         else win.askBatch(pn.selPaths);
+    }
+    // Select matching (Ctrl+S, folder menu): a glob like *.jpg (several: comma) selects every shown item it fits
+    function askSelectMatching() {
+        var pn = win.ap;
+        if (!pn || !pn.shown.length || win.sheet.length) return;
+        win.sheetAction = "selmatch";
+        win.sheetTitle = qsTr("Select matching");
+        win.sheetTarget = pn.currentPath;
+        win.sheetSeed = win.lastMatch;
+        win.sheet = "prompt";
+    }
+    function selectMatching(pattern) {
+        var pn = win.ap;
+        if (!pn) { win.closeSheet(); return; }
+        var idx = FiMatch.matchIndexes(pn.shown.map(function (e) { return e.name; }), pattern);
+        if (!idx.length) { win.sheetErr = qsTr("Nothing here matches “%1”.").arg(pattern); return; }
+        var s = {};
+        for (var i = 0; i < idx.length; i++) s[pn.shown[idx[i]].path] = true;
+        pn.sel = s;
+        pn.anchorIdx = idx[0];
+        pn.cursorIdx = idx[0];
+        win.lastMatch = pattern;
+        win.closeSheet();
+        win.say(idx.length === 1 ? qsTr("Selected 1 item") : qsTr("Selected %1 items").arg(idx.length));
     }
     function askRelabel(info) {
         win.sheetAction = "relabel";
@@ -1345,6 +1524,7 @@ AppWindow {
         if (!name.length) return;
         var act = win.sheetAction, target = win.sheetTarget;
         if (act === "connect") { win.connectServer(name); return; }
+        if (act === "selmatch") { win.selectMatching(name); return; }
         if (act === "relabel") {
             win.closeSheet();
             win.runOp(["bookmark", "rename", target, name], function (r) {
@@ -1616,6 +1796,22 @@ AppWindow {
             win.loadPlaces();
         });
     }
+    // Bookmarks keep his order: Move up / down (menu) re-orders them in the GTK bookmarks files.
+    function moveBookmark(path, dir) {
+        win.runOp(["bookmark", dir < 0 ? "up" : "down", path], function (r) {
+            if (!r.ok) win.say(r.error || qsTr("That bookmark cannot move further."));
+            win.loadPlaces();
+        });
+    }
+    // Folders dropped on the rail's "Add bookmark" row each become a bookmark (files are refused by the helper).
+    function dropBookmarks(drop) {
+        var n = 0;
+        for (var i = 0; i < drop.urls.length; i++) {
+            var p = win.uriPath(drop.urls[i]);
+            if (p.length) { win.addBookmark(p); n++; }
+        }
+        if (n) drop.accept(Qt.LinkAction);
+    }
     function removeBookmark(path) {
         win.runOp(["bookmark", "remove", path], function (r) {
             win.say(r.ok ? r.message : (r.error || qsTr("Could not remove it")));
@@ -1697,6 +1893,7 @@ AppWindow {
             ];
         }
         var ent = pn.entryOf(path) || win.entOf(path);
+        var rw = !win.roPane(pn);                 // a read-only folder: open / copy / properties only
         var rows = [];
         rows.push({ label: many ? qsTr("Open %1 items").arg(n) : qsTr("Open"), icon: "folder", hint: "Enter",
                     action: function () { many ? win.openSelected(pn) : win.openEntry(pn, { "path": path, "dir": isDir }); } });
@@ -1716,34 +1913,34 @@ AppWindow {
             rows.push({ label: qsTr("Open terminal here"), icon: "term",
                         action: function () { Quickshell.execDetached(win.actCmd("open-terminal", path)); } });
         rows.push({ separator: true });
-        rows.push({ label: qsTr("Cut"), icon: "x", hint: "Ctrl+X", action: function () { win.clipSet("cut", sel); } });
+        rows.push({ label: qsTr("Cut"), icon: "x", hint: "Ctrl+X", enabled: rw, action: function () { win.clipSet("cut", sel); } });
         rows.push({ label: qsTr("Copy"), icon: "copy", hint: "Ctrl+C", action: function () { win.clipSet("copy", sel); } });
         if (isDir && !many)
-            rows.push({ label: qsTr("Paste into folder"), icon: "clip", enabled: win.clipHas, action: function () { win.paste(path); } });
-        rows.push({ label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicate(sel); } });
+            rows.push({ label: qsTr("Paste into folder"), icon: "clip", enabled: win.clipHas && rw, action: function () { win.paste(path); } });
+        rows.push({ label: qsTr("Duplicate"), icon: "copy", enabled: rw, action: function () { win.duplicate(sel); } });
         if (win.split && win.otherPane && !win.otherPane.virtualView) {
-            rows.push({ label: qsTr("Copy to other pane"), icon: "swap",
+            rows.push({ label: qsTr("Copy to other pane"), icon: "swap", enabled: !win.roPane(win.otherPane),
                         action: function () { win.transfer("copy", win.otherPane.currentPath, sel); } });
-            rows.push({ label: qsTr("Move to other pane"), icon: "swap",
+            rows.push({ label: qsTr("Move to other pane"), icon: "swap", enabled: rw && !win.roPane(win.otherPane),
                         action: function () { win.transfer("move", win.otherPane.currentPath, sel); } });
         }
         rows.push({ separator: true });
-        rows.push({ label: many ? qsTr("Rename %1 items…").arg(n) : qsTr("Rename…"), icon: "pen", hint: "F2",
+        rows.push({ label: many ? qsTr("Rename %1 items…").arg(n) : qsTr("Rename…"), icon: "pen", hint: "F2", enabled: rw,
                     action: function () { many ? win.askBatch(sel) : win.askRename(path); } });
         rows.push({ label: win.allStarred(sel) ? qsTr("Remove from Starred") : qsTr("Add to Starred"), icon: "star",
                     action: function () { win.star(sel, !win.allStarred(sel)); } });
         if (isDir && !many)
             rows.push({ label: qsTr("Add to sidebar"), icon: "bookmark", action: function () { win.addBookmark(path); } });
-        rows.push({ label: many ? qsTr("Make links") : qsTr("Make link"), icon: "share", hint: "Ctrl+M",
+        rows.push({ label: many ? qsTr("Make links") : qsTr("Make link"), icon: "share", hint: "Ctrl+M", enabled: rw,
                     action: function () { win.makeLink(sel); } });
         if (!(isDir && !many))
             rows.push({ label: qsTr("Send to a nearby device…"), icon: "phone",
                         action: function () { NearbyShare.openSendMenu(sel, null); } });
         rows.push({ separator: true });
-        rows.push({ label: qsTr("Compress…"), icon: "box", action: function () { win.askCompress(sel); } });
+        rows.push({ label: qsTr("Compress…"), icon: "box", enabled: rw, action: function () { win.askCompress(sel); } });
         if (win.allArchives(sel)) {
-            rows.push({ label: qsTr("Extract here"), icon: "box", action: function () { win.extract("here", sel); } });
-            rows.push({ label: qsTr("Extract to folder"), icon: "folder", action: function () { win.extract("folder", sel); } });
+            rows.push({ label: qsTr("Extract here"), icon: "box", enabled: rw, action: function () { win.extract("here", sel); } });
+            rows.push({ label: qsTr("Extract to folder"), icon: "folder", enabled: rw, action: function () { win.extract("folder", sel); } });
             if (!many)
                 rows.push({ label: qsTr("Open in Archive"), icon: "box", action: function () { win.openInArchive(path); } });
         }
@@ -1753,9 +1950,9 @@ AppWindow {
         if (pn.virtualView)
             rows.push({ label: qsTr("Show in folder"), icon: "folder", enabled: !many, action: function () { pn.showInFolder(path); } });
         rows.push({ separator: true });
-        rows.push({ label: many ? qsTr("Move %1 items to Trash").arg(n) : qsTr("Move to Trash"), icon: "trash", hint: "Del",
+        rows.push({ label: many ? qsTr("Move %1 items to Trash").arg(n) : qsTr("Move to Trash"), icon: "trash", hint: "Del", enabled: rw,
                     danger: true, confirm: false, why: "recoverable", action: function () { win.trashPaths(sel); } });
-        rows.push({ label: many ? qsTr("Delete %1 items permanently…").arg(n) : qsTr("Delete permanently…"), icon: "x",
+        rows.push({ label: many ? qsTr("Delete %1 items permanently…").arg(n) : qsTr("Delete permanently…"), icon: "x", enabled: rw,
                     danger: true, confirm: false, why: "asks-itself", action: function () { win.askDelPerm(sel); } });
         rows.push({ separator: true });
         rows.push({ label: many ? qsTr("Properties of %1 items").arg(n) : qsTr("Properties"), icon: "info", hint: "Alt+Enter",
@@ -1810,12 +2007,13 @@ AppWindow {
                         enabled: pn.entries.length > 0, action: function () { win.askEmptyTrash(); } });
             rows.push({ separator: true });
         } else if (!pn.virtualView) {
-            rows.push({ label: qsTr("New"), icon: "plus", items: win.newEntries() });
-            rows.push({ label: qsTr("Paste"), icon: "clip", hint: "Ctrl+V", enabled: win.clipHas, action: function () { win.paste(pn.currentPath); } });
+            rows.push({ label: qsTr("New"), icon: "plus", enabled: !win.roPane(pn), items: win.newEntries() });
+            rows.push({ label: qsTr("Paste"), icon: "clip", hint: "Ctrl+V", enabled: win.clipHas && !win.roPane(pn), action: function () { win.paste(pn.currentPath); } });
             rows.push({ separator: true });
         }
         rows.push({ label: qsTr("Select all"), hint: "Ctrl+A", enabled: pn.shown.length > 0, action: function () { pn.selectAll(); } });
         rows.push({ label: qsTr("Invert selection"), hint: "Ctrl+Shift+I", enabled: pn.shown.length > 0, action: function () { pn.invertSel(); } });
+        rows.push({ label: qsTr("Select matching…"), hint: "Ctrl+S", enabled: pn.shown.length > 0, action: function () { win.askSelectMatching(); } });
         rows.push({ separator: true });
         rows.push({ label: qsTr("View"), icon: "grid", items: win.viewSubEntries(pn) });
         rows.push({ label: qsTr("Sort by"), icon: "list", items: win.sortSubEntries(pn) });
@@ -1873,7 +2071,12 @@ AppWindow {
                         action: function () { win.openInOtherPane(info.path); } });
         }
         if (section === "bookmark") {
+            var bi = -1;
+            for (var b = 0; b < win.bookmarks.length; b++) if (win.bookmarks[b].path === info.path) { bi = b; break; }
             rows.push({ separator: true });
+            rows.push({ label: qsTr("Move up"), icon: "up", enabled: bi > 0, action: function () { win.moveBookmark(info.path, -1); } });
+            rows.push({ label: qsTr("Move down"), icon: "chevd", enabled: bi >= 0 && bi < win.bookmarks.length - 1,
+                        action: function () { win.moveBookmark(info.path, 1); } });
             rows.push({ label: qsTr("Rename bookmark…"), icon: "pen", action: function () { win.askRelabel(info); } });
             rows.push({ label: qsTr("Remove from sidebar"), icon: "x", danger: true, confirm: false, why: "reference",
                         action: function () { win.removeBookmark(info.path); } });
@@ -1926,7 +2129,7 @@ AppWindow {
             { label: qsTr("Reopen closed tab"), icon: "undo", hint: "Ctrl+Shift+T", enabled: win.closedTabs.length > 0, action: function () { win.reopenTab(); } },
             { separator: true }
         ];
-        if (!pn.virtualView) rows.push({ label: qsTr("New"), icon: "plus", items: win.newEntries() });
+        if (!pn.virtualView && !win.roPane(pn)) rows.push({ label: qsTr("New"), icon: "plus", items: win.newEntries() });
         rows = rows.concat(win.viewEntries(pn).filter(function (r) { return r.label !== qsTr("New"); }));
         rows.push({ separator: true });
         rows.push({ label: qsTr("Connect to server…"), icon: "globe", action: function () { win.askConnect(); } });
@@ -1988,6 +2191,7 @@ AppWindow {
             if (ev.key === Qt.Key_Escape) { win.closeSheet(); return true; }
             return false;
         }
+        if (pn && pn.editPath.length) return true;          // a name is being typed in a row: its box owns the keys
         if (win.previewPath.length) {                       // quick look owns the keys
             switch (ev.key) {
             case Qt.Key_Space: case Qt.Key_Escape: win.closePreview(); return true;
@@ -2072,6 +2276,7 @@ AppWindow {
         case Qt.Key_L: if (ctrl) { pn.startPathEdit(); return true; } break;
         case Qt.Key_G: if (ctrl) { pn.setView(g ? "list" : "grid"); return true; } break;
         case Qt.Key_A: if (ctrl) { pn.selectAll(); return true; } break;
+        case Qt.Key_S: if (ctrl && !shift && !win.pickMode) { win.askSelectMatching(); return true; } break;
         case Qt.Key_I:
             if (ctrl && shift) { pn.invertSel(); return true; }
             if (ctrl && pn.selPaths.length) { win.showProps(pn.selPaths); return true; }
@@ -2084,7 +2289,7 @@ AppWindow {
         case Qt.Key_V: if (ctrl) { win.paste(pn.currentPath); return true; } break;
         case Qt.Key_H: if (ctrl) { win.toggleHidden(); return true; } break;
         case Qt.Key_D: if (ctrl && !pn.virtualView) { win.addBookmark(pn.currentPath); return true; } break;
-        case Qt.Key_M: if (ctrl && pn.selPaths.length && !pn.inTrash) { win.makeLink(pn.selPaths); return true; } break;
+        case Qt.Key_M: if (ctrl && pn.selPaths.length && !pn.inTrash) { if (win.roPane(pn)) win.roSay(pn.currentPath); else win.makeLink(pn.selPaths); return true; } break;
         case Qt.Key_P:
             if (alt) { win.togglePreviewPane(); return true; }
             if (ctrl && !win.pickMode) {
@@ -2106,6 +2311,7 @@ AppWindow {
         case Qt.Key_F5: pn.refresh(); win.loadPlaces(); return true;
         case Qt.Key_F2: win.askRenameSel(); return true;
         case Qt.Key_Delete:
+            if (win.roPane(pn)) { if (pn.selPaths.length) win.roSay(pn.currentPath); return true; }
             if (shift || pn.inTrash) { win.askDelPerm(pn.selPaths); return true; }
             win.trashSelected(pn);
             return true;
@@ -2114,7 +2320,12 @@ AppWindow {
             if (alt && pn.selPaths.length) { win.showProps(pn.selPaths); return true; }
             win.openSelected(pn, ctrl);
             return true;
-        case Qt.Key_Backspace: if (pn.typeBuf.length) { pn.typeBuf = pn.typeBuf.slice(0, -1); return true; } pn.back(); return true;
+        // Backspace goes UP one folder (the parent), like Alt+Up; Alt+Left is Back. In a search or a virtual view
+        // (Trash / Recent / Starred) there is no parent, so it goes Back instead.
+        case Qt.Key_Backspace:
+            if (pn.typeBuf.length) { pn.typeBuf = pn.typeBuf.slice(0, -1); return true; }
+            if (pn.virtualView) pn.back(); else pn.up();
+            return true;
         case Qt.Key_Left:
             if (alt) { pn.back(); return true; }
             if (g) { pn.moveCursor(-1, shift); return true; }
@@ -2265,10 +2476,10 @@ AppWindow {
                                     "previewPane": win.previewPane, "sheet": win.sheet,
                                     "devices": win.devices.length, "bookmarks": win.bookmarks.length,
                                     "thumbs": Object.keys(win.thumbs).length, "notice": win.notice,
-                                    "xfer": win.xferActive, "xferShown": win.xferShow, "xferOp": win.xferOp, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
+                                    "xfer": win.xferActive, "xferShown": win.xferShow, "paused": win.xferPaused, "xferOp": win.xferOp, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
                                     "cursor": (pn && pn.cursorIdx >= 0 && pn.cursorIdx < pn.shown.length) ? pn.shown[pn.cursorIdx].name : "",
                                     "preview": win.previewPath, "network": win.network.length,
-                                    "sel": pn ? pn.selPaths.map(function (x) { return win.baseName(x); }) : [],
+                                    "sel": pn ? pn.selPaths.slice(0, 40).map(function (x) { return win.baseName(x); }) : [],
                                     "clipHas": win.clipHas, "inTrash": win.inTrash,
                                     "undo": win.undoLabel, "redo": win.redoLabel,
                                     "order": win.tabs.map(function (t) { return win.baseName(t.left.currentPath); }),
