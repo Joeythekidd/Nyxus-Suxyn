@@ -30,6 +30,8 @@ Item {
     property color tone: Qt.color(Theme.lookLayer[0])   // the top rule's accent
     property bool hot: false
     property bool pressed: false
+    property real logoPx: -1              // override the logo size (a notification keeps its own 20 px); -1 = the Start rule
+    readonly property int logoStatus: logoImg.status
     signal loadFailed()                   // the logo file would not load: the caller falls back to the initial
 
     readonly property real plateW: chip.width - chip.inset
@@ -40,7 +42,7 @@ Item {
     readonly property bool plateOn: !(chip.source !== "" && chip.ownPlate)
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     // brand logos are filled shapes: one step smaller than the line glyphs, so a row keeps one optical weight
-    readonly property real logo: chip.ownPlate ? chip.height : (chip.height >= Theme.s10 ? Theme.s7 : Theme.s6)
+    readonly property real logo: chip.logoPx > 0 ? chip.logoPx : chip.ownPlate ? chip.height : (chip.height >= Theme.s10 ? Theme.s7 : Theme.s6)
     readonly property real glyphPx: Math.round(chip.plateMin * 0.62)
     width: size; height: size
     implicitWidth: width; implicitHeight: height
@@ -82,6 +84,7 @@ Item {
         source: chip.glyph !== "" ? SetIcons.glyphEtchUrl(chip.glyph, String(Theme.textBase), Theme.aGlyphFaint) : ""
     }
     Image {
+        id: logoImg
         visible: chip.source !== ""
         anchors.centerIn: parent; width: chip.logo; height: chip.logo
         source: chip.source

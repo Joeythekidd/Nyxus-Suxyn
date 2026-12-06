@@ -43,9 +43,20 @@ Item {
         }
         return SetIcons.discUrl(d.glyph, d.pal);
     }
-    Image {
+    // [iconchip-1206] above the small tier a disc is the flat IconChip carrying the house glyph of the same
+    // subject (decision #95). A state-bearing drawing (wifi-N signal bars) keeps its drawn disc.
+    readonly property bool asChip: !d.small && d.disc.indexOf("wifi-") !== 0
+    IconChip {
+        visible: d.asChip
         anchors.fill: parent
-        source: d.src
+        size: d.size
+        inset: 0
+        glyph: d.asChip ? SetIcons.resolve(d.disc !== "" ? d.disc : d.glyph).glyph : ""
+    }
+    Image {
+        visible: !d.asChip
+        anchors.fill: parent
+        source: d.asChip ? "" : d.src
         sourceSize: Qt.size(Math.round(d.size * d.dpr), Math.round(d.size * d.dpr))
         fillMode: Image.PreserveAspectFit
         smooth: true; mipmap: true

@@ -654,13 +654,13 @@ PanelWindow {
                                                     readonly property var topl: root.thumbsOn && Bus.taskViewOpen
                                                                                 ? root.toplFor(slot.modelData.address) : null
                                                     property bool has: false
-                                                    Image {
+                                                    // [iconchip-1206] the no-thumbnail app icon is the flat IconChip (decision #95)
+                                                    SetAppIcon {
                                                         anchors.centerIn: parent
                                                         visible: !thumb.has
-                                                        width: 40; height: 40
-                                                        sourceSize.width: 80; sourceSize.height: 80
-                                                        source: Quickshell.iconPath(slot.modelData.icon, "application-x-executable")
-                                                        fillMode: Image.PreserveAspectFit
+                                                        size: 40
+                                                        icon: String(slot.modelData.icon || "")
+                                                        name: String(slot.modelData.title || slot.modelData.icon || "")
                                                     }
                                                     Loader {
                                                         anchors.fill: parent

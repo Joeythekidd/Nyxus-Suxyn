@@ -84,7 +84,7 @@ Item {
     readonly property bool dwellRunning: dwellRun.running
     readonly property bool dwellPaused: dwellRun.paused
     readonly property real swipeX: face.x
-    readonly property bool plateUp: plateImg.status === Image.Ready && card.iconSrc !== ""
+    readonly property bool plateUp: plate.logoStatus === Image.Ready && card.iconSrc !== ""
 
     // ── geometry. Tokens where the grammar has one; the rest are the approved render's own
     // numbers (StToastProbe.qml) and have NO token — listed in REPORT.md.
@@ -264,33 +264,16 @@ Item {
         }
 
         // ── the sender plate: only when the sender sent an icon or image ─────────────────
-        Item {
+        // [iconchip-1206] the flat IconChip (decision #95); the sender's picture keeps its 20 px logo
+        IconChip {
             id: plate
             visible: card.plateUp
             x: card.padL
             y: card.padT
-            width: card.plateSize
-            height: card.plateSize
-            CutRectFine {
-                anchors.fill: parent
-                radius: Theme.rPlate
-                gradTop: Theme.plateTop
-                gradMid: Theme.plateMid
-                gradFoot: Theme.plateFoot
-                borderWidth: 1
-                borderColor: Theme.plateEdge
-            }
-            Image {
-                id: plateImg
-                anchors.centerIn: parent
-                width: Theme.s7
-                height: Theme.s7
-                source: card.iconSrc
-                sourceSize: Qt.size(Math.round(Theme.s7 * Theme.dpr), Math.round(Theme.s7 * Theme.dpr))
-                fillMode: Image.PreserveAspectFit
-                asynchronous: true
-                smooth: true
-            }
+            size: card.plateSize
+            inset: 0
+            source: card.iconSrc
+            logoPx: Theme.s7
         }
 
         // ── title, body, buttons ─────────────────────────────────────────────────────────
