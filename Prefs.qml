@@ -136,20 +136,28 @@ Singleton {
     // 2026-11-19 · Qt follows too. `nyxus-qt-look "$6"` (~/.local/bin) points
     // qt5ct/qt6ct at colors/nyxus-magma.conf + qss/nyxus-magma.qss under MAGMA
     // and back to nyxus-galaxy under ICE; before this Qt apps stayed ICE in both.
+    //
+    // 2026-12-06 · ROSE (decision #97). With `material_rose` on, GTK's accent, the icon theme and Qt/KDE follow the rose;
+    // off = the ICE arm exactly as it was. Window borders stay glacier and $6 (the login screen's look) stays "ice":
+    // only $9 says rose. Each rose part is used only if it is installed: no NYXUS-Rose icons = NYXUS-Dark, a
+    // nyxus-qt-look without a rose arm (it exits 2) = ice.
     function applyHyprLook() {
         const magma = prefs.lookSet === "magma";
+        const rose = !magma && prefs.materialRose;
+        const roseGtk3Css = "@define-color accent_color #FFA6D0;\n@define-color accent_bg_color #100b26;\n@define-color theme_selected_bg_color rgba(155, 77, 255, 0.42);";
+        const roseGtk4Css = ":root { --accent-color: #FFA6D0; --accent-fg-color: #ffffff; }\n" + roseGtk3Css;
         const magmaGtk3Css = "@define-color accent_color #ff4500;\n@define-color accent_bg_color #0d0b0a;\n@define-color theme_selected_bg_color #4a2318;\n@define-color window_bg_color #0d0b0a;\n@define-color view_bg_color #1a1513;\n@define-color headerbar_bg_color #1a1513;";
         const iceGtk3Css = "@define-color accent_color #7fe8ff;\n@define-color accent_bg_color #040b0e;\n@define-color theme_selected_bg_color #274b7a;";
         const magmaGtk4Css = ":root { --accent-color: #ff4500; --accent-fg-color: #0d0b0a; }\n" + magmaGtk3Css;
         const iceGtk4Css = ":root { --accent-color: #7fe8ff; --accent-fg-color: #020506; }\n" + iceGtk3Css;
-        const applyScript = "gtk3_css=\"$1\"; gtk4_css=\"$2\"; icon=\"$3\"; active=\"$4\"; inactive=\"$5\"; if [ \"$7\" = lua ]; then hyprctl eval \"$8\" >/dev/null 2>&1 || true; else hyprctl keyword general:col.active_border \"$active\" >/dev/null 2>&1 || true; hyprctl keyword general:col.inactive_border \"$inactive\" >/dev/null 2>&1 || true; fi; for gtk in gtk-3.0 gtk-4.0; do dir=\"$HOME/.config/$gtk\"; settings=\"$dir/settings.ini\"; mkdir -p \"$dir\"; if [ \"$gtk\" = gtk-3.0 ]; then css=\"$gtk3_css\"; else css=\"$gtk4_css\"; fi; printf '%s\\n' \"$css\" > \"$dir/look-override.css\"; if [ -f \"$settings\" ]; then awk -v icon=\"$icon\" 'BEGIN{done=0; seen=0} /^\\[Settings\\]$/{seen=1; in_s=1} /^\\[.*\\]$/{if ($0 != \"[Settings]\") in_s=0} in_s && /^gtk-icon-theme-name=/{if (!done) { print \"gtk-icon-theme-name=\" icon; done=1 } next} {print} END{if (!seen) print \"[Settings]\"; if (!done) print \"gtk-icon-theme-name=\" icon}' \"$settings\" > \"$settings.nyxus.$$\" && mv \"$settings.nyxus.$$\" \"$settings\"; else printf '[Settings]\\ngtk-icon-theme-name=%s\\n' \"$icon\" > \"$settings\"; fi; done; command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface icon-theme \"$icon\" 2>/dev/null || true; command -v nyxus-publish-look >/dev/null 2>&1 && nyxus-publish-look \"$6\" || true; command -v nyxus-qt-look >/dev/null 2>&1 && nyxus-qt-look \"$6\" || true";
+        const applyScript = "gtk3_css=\"$1\"; gtk4_css=\"$2\"; icon=\"$3\"; active=\"$4\"; inactive=\"$5\"; if [ \"$9\" = rose ] && [ ! -f \"$HOME/.local/share/icons/$icon/index.theme\" ] && [ ! -f \"/usr/share/icons/$icon/index.theme\" ]; then icon=NYXUS-Dark; fi; if [ \"$7\" = lua ]; then hyprctl eval \"$8\" >/dev/null 2>&1 || true; else hyprctl keyword general:col.active_border \"$active\" >/dev/null 2>&1 || true; hyprctl keyword general:col.inactive_border \"$inactive\" >/dev/null 2>&1 || true; fi; for gtk in gtk-3.0 gtk-4.0; do dir=\"$HOME/.config/$gtk\"; settings=\"$dir/settings.ini\"; mkdir -p \"$dir\"; if [ \"$gtk\" = gtk-3.0 ]; then css=\"$gtk3_css\"; else css=\"$gtk4_css\"; fi; printf '%s\\n' \"$css\" > \"$dir/look-override.css\"; if [ -f \"$settings\" ]; then awk -v icon=\"$icon\" 'BEGIN{done=0; seen=0} /^\\[Settings\\]$/{seen=1; in_s=1} /^\\[.*\\]$/{if ($0 != \"[Settings]\") in_s=0} in_s && /^gtk-icon-theme-name=/{if (!done) { print \"gtk-icon-theme-name=\" icon; done=1 } next} {print} END{if (!seen) print \"[Settings]\"; if (!done) print \"gtk-icon-theme-name=\" icon}' \"$settings\" > \"$settings.nyxus.$$\" && mv \"$settings.nyxus.$$\" \"$settings\"; else printf '[Settings]\\ngtk-icon-theme-name=%s\\n' \"$icon\" > \"$settings\"; fi; done; command -v gsettings >/dev/null 2>&1 && gsettings set org.gnome.desktop.interface icon-theme \"$icon\" 2>/dev/null || true; command -v nyxus-publish-look >/dev/null 2>&1 && nyxus-publish-look \"$6\" || true; command -v nyxus-qt-look >/dev/null 2>&1 && { nyxus-qt-look \"$9\" 2>/dev/null || nyxus-qt-look \"$6\"; } || true";
         hyprLook.command = [
             "sh", "-c",
             applyScript,
             "sh",
-            magma ? magmaGtk3Css : iceGtk3Css,
-            magma ? magmaGtk4Css : iceGtk4Css,
-            magma ? "NYXUS-Magma" : "NYXUS-Dark",
+            magma ? magmaGtk3Css : rose ? roseGtk3Css : iceGtk3Css,
+            magma ? magmaGtk4Css : rose ? roseGtk4Css : iceGtk4Css,
+            magma ? "NYXUS-Magma" : rose ? "NYXUS-Rose" : "NYXUS-Dark",
             magma ? "rgba(ff4500ff) rgba(ffa500ff) 45deg" : "rgba(4f7fa6a6)",
             magma ? "rgba(4a2318a6)" : "rgba(4f7fa673)",
             // $6 — TRK-4231. This function is already documented above as the
@@ -164,12 +172,15 @@ Singleton {
             HyprCompat.configLua({
                 "general.col.active_border": magma ? "rgba(ff4500ff) rgba(ffa500ff) 45deg" : "rgba(4f7fa6a6)",
                 "general.col.inactive_border": magma ? "rgba(4a2318a6)" : "rgba(4f7fa673)"
-            })
+            }),
+            // $9 — what GTK icons and Qt/KDE wear: rose is a material over ICE, not a look of its own
+            magma ? "magma" : rose ? "rose" : "ice"
         ];
         hyprLook.running = false;
         hyprLook.running = true;
     }
     onLookSetChanged: prefs.applyHyprLook()
+    onMaterialRoseChanged: prefs.applyHyprLook()
     Component.onCompleted: prefs.applyHyprLook()
     Process { id: hyprLook }
 
