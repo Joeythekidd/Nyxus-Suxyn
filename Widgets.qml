@@ -1413,7 +1413,10 @@ Scope {
     PanelWindow {
         id: win
         screen: Prefs.primaryScreen
-        visible: root.shownSlugs.length > 0
+        // Q-010f: an unplugged main screen closes this surface; the keeper shows it again on the new main one
+        // (until then `live` is false, so every card's clock and poll would have stopped for good)
+        SurfaceKeeper { id: winKeep; window: win }
+        visible: winKeep.gen >= 0 && root.shownSlugs.length > 0
         anchors { top: true; right: true }
         margins { top: Theme.s8; right: Theme.s8 }
         implicitWidth: Theme.wWidget
