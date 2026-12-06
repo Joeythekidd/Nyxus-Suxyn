@@ -1201,6 +1201,21 @@ Singleton {
         "#FF6FAE"    // peak: rose, not blush white
     ]
 
+    // ── the BAR's rose dye (Joseph 12-06 ~5 PM: the bar swirls still read "too white") · measured on the live bar:
+    // where the full-strength rose dye piles up, the display's exposure curve tops out red and blue and lifts green, so the
+    // dense bed came out near-white and, at the bar's 0.40 paint opacity, flat grey (median 90,92,95). The same hues at about
+    // half the light: dense paint now saturates to rose/violet instead of white. Bar only; Start and the power menu keep
+    // paintRoseLight.
+    readonly property var paintRoseBar: [
+        "#B0306E",   // BRIGHT: deep rose
+        "#14246A",   // dark: deep cobalt
+        "#260A5E",   // dark: deep violet
+        "#521A84",   // mid violet
+        "#2A48B4",   // seam: cobalt
+        "#8E2C9E",   // filament: magenta
+        "#C23A7C"    // peak: rose
+    ]
+
     readonly property var paintPaleGlacier: [
         paintLayers.glacier[5],  // #F2B5FF pale BRIGHT
         paintLayers.glacier[1],  // dark

@@ -1147,7 +1147,7 @@ PanelWindow {
         // string the ladder resolves to 0, which is what puts the display on
         // the colour branch. Both halves have to agree or the rung wins.
         shadowGlow: seam.occluder ? 18 * (1.0 + 1.15 * Beat.kick) : -1
-        ramp: PaintMood.ramp     // his live bar's own ramp: plum/periwinkle, not pale wine
+        ramp: Theme.rose ? Theme.paintRoseBar : PaintMood.ramp     // rose: the deep bar dye (Theme.paintRoseBar); else his live bar's own ramp
         sweepLo: 0
         sweepHi: 1.0
         // TRK-3703 — 1.35 is `Swirl`'s default and therefore what the power
