@@ -17,11 +17,13 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 import urllib.parse
 from pathlib import Path
@@ -443,6 +445,65 @@ class Archives(Hostile):
                 self.victim_ok()
                 self.assertFalse((self.home / "escape.txt").exists())
                 self.assertFalse(Path("/abs.txt").exists())
+
+
+# ── Pause / Resume: what the window does (SIGSTOP / SIGCONT, Cancel = SIGCONT then SIGTERM) ──
+class Pause(Hostile):
+    """Six files, the helper's own slow-copy hook (NYXUS_FILES_SLOW: a pause before each item), so the
+    copy is mid-way when it is stopped. (One big file is no good here: on a reflink drive it is instant.)"""
+    def setUp(self):
+        super().setUp()
+        self.srcs = []
+        for i in range(6):
+            f = self.a / f"part-{i}.bin"
+            f.write_bytes(os.urandom(200_000))
+            self.srcs.append(f)
+        self.hashes = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in self.srcs}
+
+    def start(self, op):
+        env = dict(self.env, NYXUS_FILES_SLOW="0.4")
+        return subprocess.Popen([sys.executable, "-I", str(IO), "xfer", op, str(self.b), "{}", *map(str, self.srcs)],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+
+    def wait_index(self, p, idx):
+        for line in p.stdout:
+            j = json.loads(line)
+            if j.get("index", 0) >= idx:
+                return j
+        self.fail("no progress line")
+
+    def test_paused_copy_writes_nothing_then_resumes_byte_exact(self):
+        p = self.start("copy")
+        self.wait_index(p, 2)
+        p.send_signal(signal.SIGSTOP)
+        time.sleep(0.2)
+        seen = sorted(os.listdir(self.b))
+        time.sleep(1.5)                                          # longer than 3 items would take
+        self.assertEqual(sorted(os.listdir(self.b)), seen)       # paused: nothing new written
+        self.assertLess(len(seen), 6)
+        self.assertIsNone(p.poll())
+        p.send_signal(signal.SIGCONT)
+        r = json.loads(p.communicate(timeout=120)[0].strip().splitlines()[-1])
+        self.assertTrue(r["ok"], r)
+        self.assertEqual({n: hashlib.sha256((self.b / n).read_bytes()).hexdigest() for n in os.listdir(self.b)},
+                         self.hashes)
+        self.assertTrue(all(f.exists() for f in self.srcs))
+
+    def test_cancel_while_paused_stops_cleanly_and_keeps_every_original(self):
+        p = self.start("move")
+        self.wait_index(p, 2)
+        p.send_signal(signal.SIGSTOP)
+        time.sleep(0.3)
+        p.send_signal(signal.SIGCONT)                            # the window wakes it first, then asks it to stop
+        p.send_signal(signal.SIGTERM)
+        r = json.loads(p.communicate(timeout=120)[0].strip().splitlines()[-1])
+        self.assertTrue(r["cancelled"], r)
+        here = {n: hashlib.sha256((self.a / n).read_bytes()).hexdigest() for n in os.listdir(self.a)}
+        there = {n: hashlib.sha256((self.b / n).read_bytes()).hexdigest() for n in os.listdir(self.b)}
+        self.assertEqual(len(here) + len(there), 6)              # every file exactly once
+        self.assertEqual({**here, **there}, self.hashes)          # all whole
+        self.assertGreater(len(here), 0)                         # the rest was not touched
+        self.assertEqual(sorted(os.path.basename(m) for m in r["made"]), sorted(there))
 
 
 if __name__ == "__main__":

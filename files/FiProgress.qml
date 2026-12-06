@@ -32,7 +32,8 @@ Item {
                 Layout.fillWidth: true
                 Text {
                     Layout.fillWidth: true
-                    text: (win.xferPhase === "verify" ? qsTr("Checking the copy of") : win.xferVerb())
+                    text: (win.xferPaused ? qsTr("Paused") + ": " : "")
+                          + (win.xferPhase === "verify" ? qsTr("Checking the copy of") : win.xferVerb())
                           + " " + (win.xferName || "…") + (win.xferCount > 1 ? "  ·  " + qsTr("%1 of %2").arg(Math.max(1, win.xferIndex)).arg(win.xferCount) : "")
                     color: Theme.text
                     font.family: Theme.fUi
@@ -56,7 +57,7 @@ Item {
                     width: Math.max(4, Math.round(parent.width * Math.min(1, win.xferProgress)))
                     height: parent.height
                     radius: 2
-                    color: win.xferPhase === "verify" ? Theme.ok : Theme.accent
+                    color: win.xferPaused ? Theme.textDim : win.xferPhase === "verify" ? Theme.ok : Theme.accent
                     Behavior on width { NumberAnimation { duration: 140 } }
                 }
             }
@@ -64,7 +65,8 @@ Item {
                 Layout.fillWidth: true
                 text: {
                     var s = win.fmtBytes(win.xferBytes) + " " + qsTr("of") + " " + win.fmtBytes(win.xferTotal);
-                    if (win.xferPhase === "verify") s += "  ·  " + qsTr("verifying before the original is removed");
+                    if (win.xferPaused) s += "  ·  " + qsTr("nothing is written until you resume");
+                    else if (win.xferPhase === "verify") s += "  ·  " + qsTr("verifying before the original is removed");
                     else if (win.xferSpeed > 0) {
                         s += "  ·  " + win.fmtBytes(win.xferSpeed) + "/s";
                         var left = (win.xferTotal - win.xferBytes) / win.xferSpeed;
@@ -79,6 +81,11 @@ Item {
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
             }
+        }
+        SetButton {
+            text: win.xferPaused ? qsTr("Resume") : qsTr("Pause")
+            visible: !win.xferCancelling
+            onClicked: win.pauseTransfer(false)
         }
         SetButton {
             text: win.xferCancelling ? qsTr("Stopping…") : qsTr("Cancel")

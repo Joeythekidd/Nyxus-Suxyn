@@ -309,6 +309,17 @@ AppWindow {
     property int xferCount: 0
     property string xferOp: ""
     property bool xferCancelling: false
+    // Pause / Resume (app-files deep 12-05): the helper is stopped with SIGSTOP and woken with SIGCONT, so a
+    // paused copy holds its place mid-file and nothing is written or removed until Resume. Cancel wakes it
+    // first (a stopped helper cannot clean up). Paused time is left out of the speed / time-left estimate.
+    property bool xferPaused: false
+    property real xferPausedAt: 0
+    property real xferPausedMs: 0
+    onXferActiveChanged: {
+        if (win.xferActive) { win.xferPausedMs = 0; return; }
+        if (win.xferPaused) transferProc.signal(18);       // never leave a stopped helper behind
+        win.xferPaused = false;
+    }
     property real xferT0: 0
     property real xferSpeed: 0                  // bytes / s, smoothed
     property var xferQueue: []                  // [{op, dest, paths}]
@@ -324,7 +335,7 @@ AppWindow {
     // A queued job keeps the hold too, so the instant between one job's end and the next one's start never lets a
     // log-out through (Q-017c round 2, D2).
     readonly property string _holdReason: win.xferActive
-        ? qsTr("%1 %2 · %3 %").arg(win.xferVerb())
+        ? (win.xferPaused ? qsTr("Paused") + ": " : "") + qsTr("%1 %2 · %3 %").arg(win.xferVerb())
               .arg(win.xferCount === 1 ? qsTr("1 item") : qsTr("%1 items").arg(win.xferCount))
               .arg(Math.round(win.xferProgress * 100))
         : win.xferQueue.length ? qsTr("%1 more waiting").arg(win.xferQueue.length) : ""
@@ -332,7 +343,10 @@ AppWindow {
         if (win._holdReason !== "") Bus.holdSession("files-xfer", qsTr("Files"), win._holdReason, "nyxus-files");
         else Bus.releaseSession("files-xfer");
     }
-    Component.onDestruction: Bus.releaseSession("files-xfer")
+    Component.onDestruction: {
+        if (win.xferPaused) transferProc.signal(18);       // a closed window never leaves a stopped helper
+        Bus.releaseSession("files-xfer");
+    }
     Connections {
         target: Bus
         function onShowSessionHold(key) {
@@ -1207,7 +1221,20 @@ AppWindow {
     function cancelTransfer() {
         if (!win.xferActive || win.xferCancelling) return;
         win.xferCancelling = true;
+        if (win.xferPaused) win.pauseTransfer(true);       // wake it so it can stop cleanly
         transferProc.signal(15);
+    }
+    function pauseTransfer(force) {
+        if (!win.xferActive || !transferProc.running || (win.xferCancelling && !force)) return;
+        if (win.xferPaused) {
+            transferProc.signal(18);                         // SIGCONT
+            win.xferPausedMs += Date.now() - win.xferPausedAt;
+            win.xferPaused = false;
+        } else {
+            transferProc.signal(19);                         // SIGSTOP
+            win.xferPausedAt = Date.now();
+            win.xferPaused = true;
+        }
     }
     function xferLine(line) {
         var j;
@@ -1216,7 +1243,7 @@ AppWindow {
         if (j.progress !== undefined) {
             var now = Date.now();
             if (j.bytes !== undefined && j.phase === "copy") {
-                var dt = (now - win.xferT0) / 1000;
+                var dt = (now - win.xferT0 - win.xferPausedMs) / 1000;
                 if (dt > 0.5) {
                     var inst = j.bytes / dt;
                     win.xferSpeed = win.xferSpeed > 0 ? win.xferSpeed * 0.7 + inst * 0.3 : inst;
@@ -2418,7 +2445,7 @@ AppWindow {
                                     "previewPane": win.previewPane, "sheet": win.sheet,
                                     "devices": win.devices.length, "bookmarks": win.bookmarks.length,
                                     "thumbs": Object.keys(win.thumbs).length, "notice": win.notice,
-                                    "xfer": win.xferActive, "xferShown": win.xferShow, "xferOp": win.xferOp, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
+                                    "xfer": win.xferActive, "xferShown": win.xferShow, "paused": win.xferPaused, "xferOp": win.xferOp, "queued": win.xferQueue.length, "typeBuf": pn ? pn.typeBuf : "",
                                     "cursor": (pn && pn.cursorIdx >= 0 && pn.cursorIdx < pn.shown.length) ? pn.shown[pn.cursorIdx].name : "",
                                     "preview": win.previewPath, "network": win.network.length,
                                     "sel": pn ? pn.selPaths.slice(0, 40).map(function (x) { return win.baseName(x); }) : [],
