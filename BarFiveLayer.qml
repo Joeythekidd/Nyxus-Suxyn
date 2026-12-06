@@ -1,86 +1,35 @@
-// Nyxus Suxyn - BarFiveLayer: the bar body as EXACTLY the glass the desktop Clock widget wears (r3, 2026-12-06).
-// Every layer, component, parameter and token below is Clock.qml:297-395 (69d8ca9), nothing added, nothing dropped, same Theme.r3
-// radii on all four corners. The one structural fact: Clock draws these as children of ONE Pane over its text; the bar has to
-// put its living paint (Swirl) between the glass body and the glass front face, so the same layers are split in two Items,
-// with identical geometry (front: false = Pane, SkyBehind, swell; front: true = GlassEdge, ReactiveEdge, MirrorEdge, seam).
-// Used only when `bar_five_layer` = "on" (BarSeam.qml); then GlassBody's body/veil/gloss and Bar.qml's own GlassEdge are not drawn.
+// Nyxus Suxyn - BarFiveLayer: the bar body as EXACTLY the card the desktop widgets (Weather / Calendar / Notes) wear (r3, 2026-12-06).
+// It IS WidgetColumn.qml's `Glass` (StartSlab { cornerRadius: Theme.r2; seam: true }, NO floor: "a widget only ever has wallpaper
+// behind it"), the same component the Start menu and the flyout stand on: Pane panelMid, swell ramp, GlassEdge body 0 / wash 0 /
+// edging 0.85, MirrorEdge 10 / 0.46, the 1 px seam, and PaneFine's own plum bloom along the foot. Nothing is re-drawn here.
+// Plus ONE layer under it: SkyBehind, exactly as MediaCrest.qml places it (anchors.fill, live, screen-aligned paneScreenX/Y,
+// screenW/H, radius = the glass corner radius). It goes in StartSlab's own `floorData` slot (between floor and paint).
+// The bar's living paint (BarSeam's Swirl) is CONTENT: BarSeam re-parents it into `dock` (StartSlab's content layer, above all
+// five glass layers, the way a widget's face sits on its card). Used only when `bar_five_layer` = "on".
 import QtQuick
 
-Item {
-    id: fl
-    property bool front: false
+StartSlab {
+    id: slab
     property real paneScreenY: 0
     property int screenW: 1920
     property int screenH: 1080
+    readonly property alias dock: dockItem
 
-    Pane {
-        id: pane
-        visible: !fl.front
-        anchors.fill: parent
-        elevation: 2
-        bloomAtRest: false
-        fill: Theme.panelMid
-        radiusTL: Theme.r3
-        radiusTR: Theme.r3
-        radiusBL: Theme.r3
-        radiusBR: Theme.r3
+    cornerRadius: Theme.r2
+    seam: true
+    floorOn: false
 
+    floorData: [
         SkyBehind {
-            z: -1
             anchors.fill: parent
             live: true
             paneScreenX: 0
-            paneScreenY: fl.paneScreenY
-            screenW: fl.screenW
-            screenH: fl.screenH
-            radius: Theme.r3
+            paneScreenY: slab.paneScreenY
+            screenW: slab.screenW
+            screenH: slab.screenH
+            radius: Theme.r2
         }
+    ]
 
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-            }
-        }
-    }
-
-    Item {
-        visible: fl.front
-        anchors.fill: parent
-
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r3
-            radiusTR: Theme.r3
-            radiusBL: Theme.r3
-            radiusBR: Theme.r3
-            body: 0
-            wash: 0
-            edging: 0.85
-        }
-        ReactiveEdge {
-            haloAtRest: false
-            radiusTL: Theme.r3
-            radiusTR: Theme.r3
-            radiusBL: Theme.r3
-            radiusBR: Theme.r3
-        }
-        MirrorEdge {
-            radiusTL: Theme.r3; radiusTR: Theme.r3
-            radiusBL: Theme.r3; radiusBR: Theme.r3
-            depth: 10
-            strength: 0.46
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
-        }
-    }
+    Item { id: dockItem; anchors.fill: parent }
 }

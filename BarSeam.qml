@@ -642,10 +642,11 @@ PanelWindow {
     // bar_five_layer (preview, default off): the real five-layer stack added UNDER (floor/paint/swell) and OVER (edge/seam) his bar
     readonly property bool fiveOn: SettingsStore.stringValue("bar_five_layer", "off") === "on"
     Loader {
+        id: fiveLoader
         active: seam.fiveOn && seam.ownBody
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
-        sourceComponent: BarFiveLayer { front: false; paneScreenY: seam.screen ? seam.screen.height - Theme.chromeH : 996; screenW: seam.screen ? seam.screen.width : 1920; screenH: seam.screen ? seam.screen.height : 1080 }
+        sourceComponent: BarFiveLayer { paneScreenY: seam.screen ? seam.screen.height - Theme.chromeH : 996; screenW: seam.screen ? seam.screen.width : 1920; screenH: seam.screen ? seam.screen.height : 1080 }
     }
     GlassBody {
         id: glassBase
@@ -655,6 +656,8 @@ PanelWindow {
     }
     Swirl {
         id: paint
+        // bar_five_layer on: the paint is content ON the widget card (above its five layers); off: where it always was
+        parent: fiveLoader.item ? fiveLoader.item.dock : seam.contentItem
         opaque: false
         clip: false
         // open-top: the fog thins itself, so no dissolve layer over this (it would also cut a tall item at the window top)
@@ -1720,12 +1723,6 @@ PanelWindow {
         visible: seam.ownBody && !seam.fiveOn
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
-    }
-    Loader {
-        active: seam.fiveOn && seam.ownBody
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.chromeH
-        sourceComponent: BarFiveLayer { front: true }
     }
 
     // ── THE TILES SEE THE PAINT THROUGH ITS OWN LAYER (bar-fog-perf 2026-12-01) ──
