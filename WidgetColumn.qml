@@ -544,7 +544,11 @@ Flickable {
         property bool theme: false        // true: a symbolic icon by path (Glyph), false: NyxIcon
         signal tapped()
         Accessible.role: Accessible.Button
-        Accessible.name: ik.name          // an icon-only key still says what it is (check-esc-tooltips)
+        property string tip: ""           // what it does: the hover tooltip and the screen reader's name
+        property string tipSide: "below"
+        property bool tipEnd: true        // these keys sit at a card's right edge: the tip grows to the left
+        Accessible.name: ik.tip !== "" ? ik.tip : ik.name          // an icon-only key still says what it is (check-esc-tooltips)
+        z: ikArea.containsMouse ? 1 : 0   // its tip over the key beside it
         property bool round: false        // ROSE: the play key (a round plate, ON while it plays)
         property bool lit: ik.on
         width: 24; height: 24
@@ -563,6 +567,7 @@ Flickable {
             opacity: Theme.rose ? 1 : (ikArea.pressed ? Theme.aStrong : (ikArea.containsMouse ? 1 : Theme.aFocus)) }
         MouseArea { id: ikArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
             cursorShape: Qt.PointingHandCursor; onClicked: ik.tapped() }
+        KitTip { hovered: ikArea.containsMouse && !ikArea.pressed; text: ik.tip; side: ik.tipSide; alignEnd: ik.tipEnd }
     }
 
     // ══ the canonical widget glass (LAYOUT_GRAMMAR 1b: the live classic chip, Widgets.qml:733-888) ═══
@@ -1836,7 +1841,7 @@ Flickable {
                     id: plusKey
                     visible: sf.nameEdit === -2
                     anchors { right: tearKey.left; verticalCenter: parent.verticalCenter }
-                    name: "plus"; glyph: 16
+                    name: "plus"; glyph: 16; tip: qsTr("New note")
                     onTapped: sf.startNameEdit(-1)
                 }
                 // the note on show goes onto the desktop (the same as dragging its tab off the pad)
@@ -1844,7 +1849,7 @@ Flickable {
                     id: tearKey
                     visible: sf.nameEdit === -2
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    name: "share"; glyph: 16
+                    name: "share"; glyph: 16; tip: qsTr("Put on the desktop")
                     onTapped: col.call("noteTearOff", sf.page)
                 }
                 // typing a note's name takes the strip's place
@@ -1903,6 +1908,7 @@ Flickable {
                     readonly property bool editing: sf.editIdx === nr.modelData.idx
                     onHotChanged: if (!nr.hot && nr.armed) col.stickyDisarm()   // the pointer left the line
                     x: Theme.s6; y: sf.firstY + index * sf.pitch
+                    z: nr.hot ? 1 : 0             // its tooltips over the line below
                     width: sf.width - 2 * Theme.s6; height: Theme.s9
                     HoverHandler { id: nrHov }
                     // right-click anywhere on the line: its menu. Left clicks fall through to the card.
@@ -1989,9 +1995,9 @@ Flickable {
                         visible: nr.hot
                         anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 0 }
                         spacing: 0
-                        IconKey { visible: !nr.head && !nr.modelData.done; name: "cal"; on: nr.modelData.due !== ""; onTapped: col.call("noteDue", nr.modelData.idx) }
-                        IconKey { visible: !nr.head; name: "star"; on: nr.modelData.pin === true; onTapped: col.call("notePin", nr.modelData.idx) }
-                        IconKey { name: "x"; on: nr.armed; onColor: Theme.danger
+                        IconKey { visible: !nr.head && !nr.modelData.done; name: "cal"; tip: qsTr("Due day"); on: nr.modelData.due !== ""; onTapped: col.call("noteDue", nr.modelData.idx) }
+                        IconKey { visible: !nr.head; name: "star"; tip: nr.modelData.pin === true ? qsTr("Unpin") : qsTr("Pin"); on: nr.modelData.pin === true; onTapped: col.call("notePin", nr.modelData.idx) }
+                        IconKey { name: "x"; tip: nr.armed ? qsTr("Press again to remove") : qsTr("Remove"); on: nr.armed; onColor: Theme.danger
                             onTapped: col.stickyPress(col.lineKey(nr.modelData), function () { col.call("noteRemove", nr.modelData.idx); }) }
                     }
                 }
@@ -2436,7 +2442,7 @@ Flickable {
                     width: parent.width; height: Theme.lhLabel
                     Label { id: wxLbl; text: qsTr("Weather") }
                     IconKey { visible: Theme.rose && cityFlow.visible && !cityFlow.plusFits; anchors { left: wxLbl.right; leftMargin: Theme.s2 } y: col.mid(parent.height, height)
-                        name: "plus"; onTapped: col.call("openApp", "weather") }
+                        name: "plus"; tip: qsTr("Add a city"); tipEnd: false; onTapped: col.call("openApp", "weather") }
                     T { visible: wf.rich && wf.v.updated !== ""; anchors.right: parent.right; y: col.mid(parent.height, height)
                         text: wf.rich ? qsTr("Updated %1").arg(wf.v.updated) : ""; mono: true; font.pixelSize: Theme.tCaption
                         color: wf.rich && wf.v.stale ? Theme.goldGlow : Theme.textDim }
@@ -3044,21 +3050,21 @@ Flickable {
                         visible: np.has && col.h("mpCanRepeat", false)
                         anchors { left: parent.left; leftMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
                         width: Theme.s9; height: Theme.s9
-                        IconKey { anchors.fill: parent; name: "refresh"; on: np.repeatMode !== "Off"; onTapped: col.call("mpCycleRepeat") }
+                        IconKey { anchors.fill: parent; name: "refresh"; tip: np.repeatMode === "One" ? qsTr("Repeating this song") : np.repeatMode !== "Off" ? qsTr("Repeating all") : qsTr("Repeat"); tipSide: "above"; tipEnd: false; on: np.repeatMode !== "Off"; onTapped: col.call("mpCycleRepeat") }
                         T { visible: np.repeatMode === "One"; text: "1"; mono: true; font.pixelSize: Theme.tMicro; font.weight: Font.DemiBold; color: col.hot
                             anchors { right: parent.right; rightMargin: Theme.s2; top: parent.top; topMargin: Theme.s2 } }
                     }
                     Row {
                         anchors.centerIn: parent
                         spacing: Theme.s2
-                        IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpPrev") }
-                        IconKey { visible: col.h("mpCanToggle", false); theme: true; name: np.playing ? "pause" : "play"; glyph: 20
+                        IconKey { visible: col.h("mpCanPrev", false); theme: true; name: "prev"; tip: qsTr("Previous"); tipSide: "above"; tipEnd: false; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpPrev") }
+                        IconKey { visible: col.h("mpCanToggle", false); theme: true; name: np.playing ? "pause" : "play"; glyph: 20; tip: np.playing ? qsTr("Pause") : qsTr("Play"); tipSide: "above"; tipEnd: false
                             round: true; lit: np.playing
                             width: Theme.s9; height: Theme.s9; onTapped: col.call("mpToggle") }
-                        IconKey { visible: col.h("mpCanNext", false); theme: true; name: "next"; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpNext") }
+                        IconKey { visible: col.h("mpCanNext", false); theme: true; name: "next"; tip: qsTr("Next"); tipSide: "above"; tipEnd: false; width: Theme.s9; height: Theme.s9; onTapped: col.call("mpNext") }
                     }
                     IconKey { anchors { right: parent.right; rightMargin: -parent.edgePull; verticalCenter: parent.verticalCenter }
-                        name: "list"; width: Theme.s9; height: Theme.s9; onTapped: col.call("openApp", "nowplaying") }
+                        name: "list"; tip: qsTr("Open Media"); tipSide: "above"; width: Theme.s9; height: Theme.s9; onTapped: col.call("openApp", "nowplaying") }
                 }
 
                 // QUEUE PEEK: what is next, where the player says (the media app's own queue); otherwise

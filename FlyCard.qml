@@ -953,7 +953,7 @@ Item {
                                     anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
                                     verticalAlignment: TextInput.AlignVCenter; clip: true
                                     color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
-                                    selectionColor: Theme.soften(Theme.accent, Theme.aBorder); selectedTextColor: Theme.text
+                                    selectionColor: Theme.rose ? Theme.soften(Theme.roseViolet, 0.60) : Theme.soften(Theme.accent, Theme.aBorder); selectedTextColor: Theme.text
                                     echoMode: fly.h("wifiShowPass", false) ? TextInput.Normal : TextInput.Password
                                     text: fly.h("wifiJoinPass", "")
                                     onTextEdited: if (fly.host) fly.host.wifiJoinPass = text
