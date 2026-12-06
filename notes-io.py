@@ -900,9 +900,11 @@ def _sniff(head: bytes) -> str:
 
 
 def _plain_name(name: str, cap: int = 80) -> str:
-    """A file name as it may appear INSIDE a note's Markdown: no brackets/parens (they would end the link), no
-    angle brackets, no control characters or new lines. Shown as plain text everywhere."""
-    s = re.sub(r"[\[\]()<>\x00-\x1f\x7f]+", " ", name)
+    """A file name as it may appear INSIDE a note's Markdown: square brackets (they would end the link text) become
+    round ones, angle brackets become ‹ › (no markup in any Markdown reader), control characters / new lines go.
+    Shown as plain text everywhere."""
+    s = name.replace("[", "(").replace("]", ")").replace("<", "\u2039").replace(">", "\u203a")
+    s = re.sub(r"[\x00-\x1f\x7f]+", " ", s)
     s = " ".join(s.split())[:cap].strip()
     return s or "file"
 
