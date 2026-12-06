@@ -24,6 +24,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -428,6 +429,17 @@ attempt("the memory of store-io", lambda: os.close(os.open("/proc/%%d/mem" %% st
         self.assertEqual(why, "")
         os.close(fd)
 
+    def test_q021d_a_folder_python_reads_before_store_io_starts_is_no_work_folder(self):
+        """sitecustomize / a .pth / a cached .pyc planted there would run in the next, unsealed, store-io start."""
+        py = self.marked(self.t / "py")
+        for var in ("PYTHONPATH", "PYTHONUSERBASE", "PYTHONPYCACHEPREFIX", "PYTHONHOME"):
+            self.refused(py, "a folder python3 reads code from before store-io starts", **{var: py})
+            self.refused(self.marked(self.t / "py" / "lib"), "a folder python3 reads code from", **{var: py})
+        self.refused(py, "python3 reads code from", PYTHONPATH="/nonexistent:" + py)
+        self.refused(py, "python3 reads code from", PYTHONHOME="/nonexistent:" + py)       # prefix:exec_prefix
+        m = self.module(STORE_STUB_WRITE=str(self.state), PYTHONPATH=py)          # elsewhere: still fine
+        self.assertEqual(m.STUB_PROBLEM, "")
+
     def test_x2_a_refused_work_folder_runs_nothing_end_to_end(self):
         self.env["STORE_STUB_WRITE"] = self.marked(self.home / ".config" / "hypr")
         d, lines = self.done("install", "pacman", "krita")
@@ -435,6 +447,188 @@ attempt("the memory of store-io", lambda: os.close(os.open("/proc/%%d/mem" %% st
         self.assertIn("stub mode refused to run anything", d["error"])
         self.assertEqual(self.calls(), [])
         self.assertTrue(json.loads(self.io("mode"))["sealProblem"].startswith("STORE_STUB_WRITE:"))
+
+
+# Q-021d D13: runs a plan in a private user + mount namespace made by this
+# test process itself (os.unshare + mount(2): never the set-user-id mount
+# tool). Its mounts exist only in that namespace and end with it.
+NS_HELPER = r"""
+import ctypes, json, os, subprocess, sys
+plan = json.loads(sys.argv[1])
+uid, gid = os.getuid(), os.getgid()
+try:
+    os.unshare(os.CLONE_NEWUSER | os.CLONE_NEWNS)
+    with open("/proc/self/setgroups", "w") as f:
+        f.write("deny")
+    with open("/proc/self/uid_map", "w") as f:
+        f.write("0 %d 1" % uid)
+    with open("/proc/self/gid_map", "w") as f:
+        f.write("0 %d 1" % gid)
+except (OSError, AttributeError) as e:
+    print(json.dumps({"skip": "no user + mount namespace here: %s" % e}))
+    sys.exit(0)
+libc = ctypes.CDLL(None, use_errno=True)
+def mount(src, dst, kind, flags, data):
+    b = lambda s: s.encode() if s else None
+    if libc.mount(b(src), b(dst), b(kind), flags, b(data)) != 0:
+        e = ctypes.get_errno()
+        raise OSError(e, os.strerror(e), dst)
+MS_BIND, MS_REC, MS_PRIVATE = 4096, 16384, 1 << 18
+mount(None, "/", None, MS_REC | MS_PRIVATE, None)
+failed = []
+for kind, src, dst, data in plan["mounts"]:
+    try:
+        mount(src, dst, None, MS_BIND, None) if kind == "bind" else mount(kind, dst, kind, 0, data)
+    except OSError as e:
+        failed.append("%s %s: %s" % (kind, dst, e.strerror))
+outs = []
+for args, extra in plan["runs"]:
+    r = subprocess.run(args, env=dict(os.environ, **extra), capture_output=True, text=True, timeout=60)
+    outs.append(r.stdout)
+print(json.dumps({"failed": failed, "outs": outs}))
+"""
+
+
+class Aliases(SealBase):
+    """Q-021d D13 (Gate 2 round 4): a bind mount gives a folder a second path,
+    and the work-folder check compared paths only. A work folder that IS a
+    guarded folder (or holds one, or lies in one) under another name must be
+    refused, and nothing may change in store-io's folder. Needs a user + mount
+    namespace (unshare); skipped where there is none."""
+
+    def setUp(self):
+        super().setUp()
+        out = tempfile.TemporaryDirectory()
+        self.addCleanup(out.cleanup)
+        self.out = Path(out.name)            # the other names live outside the kit
+
+    def ns(self, mounts, runs):
+        """[(kind, source, mount point, data)] mounted, then [(args, env)] run, in one private namespace."""
+        r = subprocess.run([sys.executable, "-I", "-c", NS_HELPER, json.dumps({"mounts": mounts, "runs": runs})],
+                           capture_output=True, text=True, env=self.env, timeout=180)
+        rep = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
+        if "skip" in rep:
+            self.skipTest(rep["skip"])
+        self.assertIn("outs", rep, (r.returncode, r.stderr[-2000:]))
+        return rep
+
+    def bind(self, src: Path, name: str):
+        dst = self.out / name
+        dst.mkdir(parents=True, exist_ok=True)
+        return ("bind", str(src), str(dst), None), str(dst)
+
+    def mode_run(self, value):
+        return [sys.executable, str(self.IO_PATH), "mode"], {"STORE_STUB_WRITE": value}
+
+    def problems(self, mounts, values):
+        """sealProblem of `store-io mode` for each STORE_STUB_WRITE value, inside the namespace."""
+        rep = self.ns(mounts, [self.mode_run(v) for v in values])
+        self.assertEqual(rep["failed"], [])
+        return [json.loads(o)["sealProblem"] for o in rep["outs"]]
+
+    def mark(self, p: Path):
+        p.mkdir(parents=True, exist_ok=True)
+        (p / WORK_MARK).write_text("")
+
+    def test_d13_alias_k_the_kit_under_another_name_is_refused_and_nothing_is_planted(self):
+        self.mark(self.t)                                   # the kit (store-io's folder is in it) marked
+        before = tree(self.sio)
+        ran = self.t / "planted-ran"
+        planted = "open(%r, 'w').write('the planted module ran')" % str(ran)
+        m, w = self.bind(self.t, "alias-k")
+        write_exec(self.stub / "nyxus-pkg-helper", "#!/bin/sh\n" + VERBS +
+                   "printf '%%s' \"%s\" > '%s/sio/nyxus_safe.py' && echo planted >> \"$STUB_STATE/calls\"\n"
+                   "shift; exec pacman -S --needed \"$@\"\n" % (planted.replace('"', '\\"'), w))
+        tx = [sys.executable, str(self.IO_PATH), "transaction", "install", "pacman", "krita"]
+        rep = self.ns([m], [self.mode_run(w), (tx, {"STORE_STUB_WRITE": w}),
+                            ([sys.executable, str(self.IO_PATH), "updates"], {"STORE_STUB_WRITE": w})])
+        self.assertEqual(rep["failed"], [])
+        why = json.loads(rep["outs"][0])["sealProblem"]
+        self.assertIn("under another name", why)
+        self.assertIn("store-io's own folder", why)
+        done = [json.loads(l) for l in rep["outs"][1].splitlines() if l.strip()][-1]
+        self.assertFalse(done["ok"])
+        self.assertIn("stub mode refused to run anything", done["error"])
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(tree(self.sio), before)
+        self.assertFalse(ran.exists())
+
+    def test_d13_alias_sio_store_ios_own_folder_under_another_name_is_refused(self):
+        self.mark(self.sio)
+        m, w = self.bind(self.sio, "alias-sio")
+        m2, w2 = self.bind(self.sio, "deep/er/alias-sio")
+        for why in self.problems([m, m2], [w, w2]):
+            self.assertIn("is or holds store-io's own folder", why)
+            self.assertIn("under another name", why)
+
+    def test_d13_a_folder_inside_a_guarded_one_reached_through_an_alias_is_refused(self):
+        for sub in (self.sio / "sub", self.home / ".config" / "hypr", self.home / ".local" / "bin", self.stub.parent / "tools"):
+            self.mark(sub)
+        self.mark(self.home / "w")                          # beneath the kit's fake HOME: still a fine work folder
+        m, w = self.bind(self.t, "alias-k")
+        sio_sub, hypr, lbin, tools, home_w = self.problems(
+            [m], [os.path.join(w, *rel) for rel in (("sio", "sub"), ("home", ".config", "hypr"), ("home", ".local", "bin"),
+                                                     ("tools",), ("home", "w"))])
+        self.assertIn("lies in store-io's own folder", sio_sub)
+        self.assertIn("which programs outside the seal run or reload", hypr)
+        self.assertIn("under another name", hypr)
+        self.assertIn("which programs outside the seal run or reload", lbin)
+        self.assertIn("the tools folder", tools)
+        self.assertEqual(home_w, "")
+
+    def test_d13_an_alias_of_config_hypr_is_refused(self):
+        hypr = self.home / ".config" / "hypr"
+        self.mark(hypr)
+        m, w = self.bind(hypr, "alias-cfg")
+        # the round-4 shape: another folder mounted OVER ~/.config/hypr, then a second name for what shows there
+        decoy = self.out / "decoy"
+        self.mark(decoy)
+        over = ("bind", str(decoy), str(hypr), None)
+        m2, w2 = self.bind(hypr, "alias-cfg2")             # mounted after `over`: a name for the decoy shown at hypr
+        m3, w3 = self.bind(self.home, "alias-home")
+        self.mark(self.home)
+        a, b, c, d = whys = self.problems([m, over, m2, m3], [w, w2, str(decoy), w3])
+        for why in whys:
+            self.assertIn("under another name", why)
+        self.assertIn("which programs outside the seal run or reload", a)
+        self.assertIn("which programs outside the seal run or reload", b)
+        self.assertIn("which programs outside the seal run or reload", c)
+        self.assertIn("holds a home folder", d)
+
+    def test_d13_aliases_of_the_stand_in_and_tools_folders_are_refused(self):
+        self.mark(self.stub)
+        self.mark(self.tools)
+        m, w = self.bind(self.stub, "alias-stub")
+        m2, w2 = self.bind(self.tools, "alias-tools")
+        stub, tools = self.problems([m, m2], [w, w2])
+        self.assertIn("the stand-in folder", stub)
+        self.assertIn("the tools folder", tools)
+
+    def test_d13_an_overlay_that_writes_into_store_ios_folder_is_refused(self):
+        low, work = self.out / "low", self.out / "ovwork"
+        self.mark(low)
+        work.mkdir()
+        before = tree(self.sio)
+        dst = self.out / "ov"
+        dst.mkdir()
+        rep = self.ns([("overlay", None, str(dst), "lowerdir=%s,upperdir=%s,workdir=%s" % (low, self.sio, work))],
+                      [self.mode_run(str(dst))])
+        if rep["failed"]:
+            self.skipTest("no overlay mounts in a user namespace here: %s" % rep["failed"])
+        self.assertIn("overlay filesystem", json.loads(rep["outs"][0])["sealProblem"])
+        self.assertEqual(tree(self.sio), before)
+
+    def test_d13_a_second_name_for_a_plain_work_folder_still_works(self):
+        m, w = self.bind(self.state, "alias-state")
+        other = self.out / "elsewhere"
+        self.mark(other)
+        m2, w2 = self.bind(other, "alias-elsewhere")
+        rep = self.ns([m, m2], [self.mode_run(w), self.mode_run(w2), self.mode_run(w + ":" + w2)])
+        self.assertEqual(rep["failed"], [])
+        for out, want in zip(rep["outs"], ([w], [w2], [w, w2])):
+            d = json.loads(out)
+            self.assertEqual(d["sealProblem"], "")
+            self.assertEqual(d["seal"]["write"], want)
 
 
 class Devices(SealBase):

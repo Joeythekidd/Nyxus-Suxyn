@@ -789,13 +789,141 @@ def _mounts_beneath(rp: str) -> str:
     return ""
 
 
+# filesystems whose files ARE other folders' files (overlay's upper folder, a FUSE program's, a share's):
+# a work folder on one could be a guarded folder under another name, so none is ever a work folder
+_WRITE_RELAY_FS = ("overlay", "aufs", "fuse", "fuseblk", "nfs", "nfs4", "cifs", "smb3", "9p", "virtiofs", "ceph", "sshfs")
+
+
+def _mount_rows() -> list:
+    """/proc/self/mountinfo as [(mount id, device, the mount's root inside
+    its filesystem, mount point, filesystem type)]. Raises OSError when it
+    cannot be read."""
+    def plain(s: str) -> str:
+        return _re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), s)
+    rows = []
+    with open("/proc/self/mountinfo") as fh:
+        for ln in fh:
+            a = ln.split(" ")
+            if len(a) > 4 and "-" in a[6:]:
+                rows.append((a[0], a[2], plain(a[3]), plain(a[4]), a[a.index("-", 6) + 1]))
+    return rows
+
+
+def _fs_place(fd: int, rp: str, rows: list) -> tuple[str, str, str]:
+    """(device, path from the top of its own filesystem, filesystem type) of the open file fd,
+    whose real path is rp. Q-021d D13: every name of one folder (its path, a
+    bind mount of it or of a folder above it) has this ONE place; the mount
+    the open file sits on is the kernel's own (fdinfo mnt_id), and its root
+    column says which folder of the filesystem is shown there. Raises OSError
+    when the place cannot be told."""
+    import errno
+    mnt = ""
+    with open(f"/proc/self/fdinfo/{fd}") as fh:
+        for ln in fh:
+            if ln.startswith("mnt_id:"):
+                mnt = ln.split()[1]
+    for mid, dev, root, mp, kind in rows:
+        if mid == mnt and root.startswith("/") and not root.endswith("//deleted") and _within(rp, mp):
+            rest = rp[len(mp):] if mp != "/" else rp
+            return dev, (root.rstrip("/") + "/" + rest.strip("/")).rstrip("/") or "/", kind
+    raise OSError(errno.ESTALE, f"where {rp} lies in its filesystem cannot be told")
+
+
+def _guard_place(path: str, rows: list) -> tuple[set, tuple, list]:
+    """(ids, place, inner) of one folder a work folder must stay apart from:
+    the (device, inode) of that folder and of every folder above it, its
+    place (see _fs_place), and the place of every mount beneath it (in this
+    mount namespace those show inside it). A folder that is not there, or
+    that cannot be searched, counts through its nearest parent that can be
+    opened, plus the names that are missing."""
+    import errno
+    rp, missing = os.path.realpath(path), []
+    while True:
+        try:
+            fd = os.open(rp, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+            break
+        except OSError as e:
+            if e.errno not in (errno.ENOENT, errno.ENOTDIR, errno.EACCES) or rp == "/":
+                raise
+            missing.insert(0, os.path.basename(rp))
+            rp = os.path.dirname(rp)
+    try:
+        real = os.readlink(f"/proc/self/fd/{fd}")
+        if not real.startswith("/") or real.endswith(" (deleted)"):
+            raise OSError(errno.ESTALE, f"the real path of {path} cannot be told")
+        dev, fsp, _kind = _fs_place(fd, real, rows)
+        ids, cur = set(), real
+        st = os.fstat(fd)
+        ids.add((st.st_dev, st.st_ino))
+        while cur != "/":                        # the real path's parents ARE its '..' chain
+            cur = os.path.dirname(cur)
+            st = os.stat(cur)
+            ids.add((st.st_dev, st.st_ino))
+    finally:
+        os.close(fd)
+    full = os.path.join(real, *missing)
+    place = (dev, (fsp.rstrip("/") + "/" + "/".join(missing)).rstrip("/") or "/") if missing else (dev, fsp)
+    inner = [(d, root) for _mid, d, root, mp, _kind in rows if root.startswith("/") and _within(mp, full)]
+    return ids, place, inner
+
+
+def _apart_by_identity(fd: int, rp: str, st, apart: list) -> str:
+    """Q-021d D13: the work-folder checks before this one compare PATHS, and a
+    bind mount gives a folder a second path (round 4: an alias of store-io's
+    own folder, of the kit above it, of ~/.config/hypr). This compares the
+    folders THEMSELVES: the work folder must not be, or hold, any guarded
+    folder (its (device, inode) is not one of a guarded folder's or of the
+    folders above it, and its place in its filesystem holds no guarded
+    place), and must not lie in one that is guarded both ways (its place is
+    not beneath a guarded place). For a folder guarded both ways, what is
+    mounted beneath it counts as part of it: the work folder must neither
+    lie in nor hold the folder shown there. '' = apart."""
+    name = "STORE_STUB_WRITE"
+    guards = [(what, p, True) for what, p in apart if p]
+    for home in _home_folders():
+        guards.append(("a home folder", home, False))     # beneath one is fine (the kit's own fake HOME)
+        guards += [(f"{os.path.join(home, keep)}, which programs outside the seal run or reload",
+                    os.path.join(home, keep), True) for keep in _WRITE_HOME_KEEP]
+    for var in ("XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"):
+        x = os.environ.get(var, "")
+        if x and os.path.isabs(x) and os.path.realpath(x) != "/":
+            guards.append((f"${var}", x, True))
+    # where the next python3 start (store-io's own, unsealed) reads code before store-io's first line
+    # (PYTHONHOME may be prefix:exec_prefix)
+    py = [x for v in ("PYTHONPATH", "PYTHONHOME") for x in os.environ.get(v, "").split(os.pathsep)]
+    py += [os.environ.get(v, "") for v in ("PYTHONUSERBASE", "PYTHONPYCACHEPREFIX")]
+    guards += [("a folder python3 reads code from before store-io starts", os.path.abspath(x), True)
+               for x in py if x and os.path.realpath(os.path.abspath(x)) != "/"]
+    guards += [("a system folder", d, True) for d in _WRITE_SYSTEM]
+    try:
+        rows = _mount_rows()
+        wdev, wfs, kind = _fs_place(fd, rp, rows)
+        if kind.split(".")[0] in _WRITE_RELAY_FS:
+            return (f"{name}: {rp} is on a {kind} filesystem, which hands writes on to other folders "
+                    f"(they cannot be told apart from the guarded ones)")
+        for what, path, both_ways in guards:
+            ids, (dev, fsp), inner = _guard_place(path, rows)
+            if (st.st_dev, st.st_ino) in ids:
+                return f"{name}: {rp} is or holds {what} ({path}) under another name (a bind mount)"
+            for d, p in ((dev, fsp), *(inner if both_ways else ())):
+                if d == wdev and _within(p, wfs):
+                    return f"{name}: {rp} is or holds {what} ({path}) under another name (a bind mount)"
+                if both_ways and d == wdev and _within(wfs, p):
+                    return f"{name}: {rp} lies in {what} ({path}) under another name (a bind mount)"
+    except OSError as e:
+        return f"{name}: whether {rp} is a guarded folder under another name cannot be told ({e.strerror or e})"
+    return ""
+
+
 def _vet_write_folder(raw: str, apart: list) -> tuple[str, int, str]:
     """(problem, open folder, real path) of one STORE_STUB_WRITE entry. The
     folder is opened ONCE and every check looks at that open folder (its real
     path is the kernel's own, read back from the open file), and that same
     open folder becomes the Landlock rule: what was checked is what is
     writable, whatever a link or a rename does afterwards. `apart` is
-    [(what, real path)]: folders it must not be, hold, or lie in."""
+    [(what, real path)]: folders it must not be, hold, or lie in. Each
+    guarded folder is compared by its path AND by identity, so a second
+    name for it (a bind mount, Q-021d D13) is refused too."""
     name = "STORE_STUB_WRITE"
     if not raw or any(c in raw for c in "\0\n") or not os.path.isabs(raw):
         return f"{name} must name absolute folders (':' between them, none empty): {raw!r}", -1, ""
@@ -845,6 +973,8 @@ def _vet_write_folder(raw: str, apart: list) -> tuple[str, int, str]:
             mp = _mounts_beneath(rp)
             if mp:
                 why = f"{name}: {rp} holds a mount point ({mp})"
+        if not why:
+            why = _apart_by_identity(fd, rp, st, apart)
     except OSError as e:
         why = f"{name}: {raw} cannot be checked ({e.strerror})"
     if why:
