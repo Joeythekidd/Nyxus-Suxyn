@@ -757,6 +757,8 @@ PanelWindow {
     // Line they were also being washed out by it at exactly the alpha where
     // the top edge is doing all the work.
     GlassEdge {
+        // bar_five_layer on: the real stack (BarFiveLayer, in the seam window) owns the edge; this one stands down
+        visible: SettingsStore.stringValue("bar_five_layer", "off") !== "on"
         // Pinned to the chrome, not filling the window. The Lip and Sheen
         // positions inside GlassEdge are pixel distances expressed as
         // fractions of the HOST's height, so letting this grow with the

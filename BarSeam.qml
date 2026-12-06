@@ -169,7 +169,10 @@ PanelWindow {
     readonly property real colHoleFade: 28
     readonly property vector4d colHoleRect: {
         const r = seam.width - BarGeo.colRight, l = r - BarGeo.colW;
-        return Qt.vector4d(l - paint.x, r - paint.x, (seam.height - BarGeo.colBottom) - paint.y, seam.colHoleFade);
+        // paint.x/y are relative to the paint's PARENT: the window normally, the five-layer card's dock when bar_five_layer is on
+        // (the dock sits at fiveLoader.x/y in the window), so the window-px hole is shifted back by that offset.
+        const ox = fiveLoader.item ? fiveLoader.x : 0, oy = fiveLoader.item ? fiveLoader.y : 0;
+        return Qt.vector4d(l - (paint.x + ox), r - (paint.x + ox), (seam.height - BarGeo.colBottom) - (paint.y + oy), seam.colHoleFade);
     }
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
@@ -639,14 +642,25 @@ PanelWindow {
         }
     }
 
+    // bar_five_layer (Joseph approved 12-06, decision #93/#94): when "on" the bar body IS the widget card (BarFiveLayer = WidgetColumn Glass: StartSlab r2, seam, no floor); GlassBody base/veil/gloss are not drawn and the Swirl sits on the card as content
+    readonly property bool fiveOn: SettingsStore.stringValue("bar_five_layer", "off") === "on"
+    Loader {
+        id: fiveLoader
+        active: seam.fiveOn && seam.ownBody
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Theme.chromeH
+        sourceComponent: BarFiveLayer { }
+    }
     GlassBody {
         id: glassBase
-        visible: seam.ownBody
+        visible: seam.ownBody && !seam.fiveOn
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
     }
     Swirl {
         id: paint
+        // bar_five_layer on: the paint is content ON the widget card (above its five layers); off: where it always was
+        parent: fiveLoader.item ? fiveLoader.item.dock : seam.contentItem
         opaque: false
         clip: false
         // open-top: the fog thins itself, so no dissolve layer over this (it would also cut a tall item at the window top)
@@ -1699,7 +1713,7 @@ PanelWindow {
 
     GlassBody {
         id: glassVeil
-        visible: seam.fluidFog && seam.ownBody && paint.visible && seam.fluidVeil > 0
+        visible: seam.fluidFog && seam.ownBody && !seam.fiveOn && paint.visible && seam.fluidVeil > 0
         opacity: seam.fluidVeil * (fogMusic.busy ? 0.5 : 1.0)   // lyrics live in the fog: ease off while one shows
         Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
@@ -1709,7 +1723,7 @@ PanelWindow {
     GlassBody {
         id: glassGloss
         gloss: true
-        visible: seam.ownBody
+        visible: seam.ownBody && !seam.fiveOn
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
     }
