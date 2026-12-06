@@ -19,7 +19,7 @@ import "CalendarLayout.js" as CL
 //                question, the same rule the month grid already has)
 //
 // What it DOES with the pointer, so the window needs no maths of its own:
-//   tap an event            eventTapped(ev)        right-click: eventMenu(ev)
+//   tap an event            eventTapped(ev) (choose), double-tap: eventOpened(ev)   right-click: eventMenu(ev)
 //   tap an empty slot       dayTapped(iso)
 //   double-click a slot     createRequested(iso, start, start + 60)
 //   drag across empty slots createRequested(iso, start, end)   (15 min steps)
@@ -49,7 +49,9 @@ Item {
     property string tz2Abbr: ""                                  // a second zone beside the hours ("" = none)
     property int tz2Offset: 0                                    // minutes it is ahead of this machine
 
-    signal eventTapped(var ev)
+    signal eventTapped(var ev)               // one click: choose it
+    signal eventOpened(var ev)               // double click: open it
+    property string chosenKey: ""            // "id|occurrence" of the chosen event (drawn with a focus ring)
     signal eventMenu(var ev)
     signal dayTapped(string iso)
     signal dayDoubleTapped(string iso)
@@ -150,6 +152,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: hd.modelData.d
                             color: hd.today || hd.sel ? Theme.text : Theme.textMuted
                             font.family: Theme.fNum
@@ -163,6 +166,7 @@ Item {
                         width: tg.colW - 2 * Theme.s2
                         horizontalAlignment: Text.AlignHCenter
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: hd.notes.join(" · ")
                         color: Theme.tokenAccentPrimary
                         font.family: Theme.fUi
@@ -186,6 +190,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignRight
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: tg.weekLabel
             color: Theme.tokenAccentPrimary
             font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
@@ -194,8 +199,8 @@ Item {
             visible: tg.twoZones
             anchors.right: parent.right
             spacing: Theme.s3
-            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; text: tg.tz2Abbr; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
-            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; text: tg.zoneAbbr; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.tz2Abbr; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.zoneAbbr; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
         }
     }
     Rectangle {
@@ -260,6 +265,7 @@ Item {
                                 anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
                                 verticalAlignment: Text.AlignVCenter
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: pill.inL && bc.index > 0 ? "" : (pill.ev.banded && !pill.inL ? pill.ev.start + "  " : "") + pill.ev.title
                                 color: pill.ev.done ? Theme.textDim : Theme.text
                                 font.family: Theme.fUi
@@ -269,7 +275,9 @@ Item {
                                 elide: Text.ElideRight
                             }
                             HoverHandler { cursorShape: tg.canMoveDay(pill.ev) ? Qt.OpenHandCursor : Qt.PointingHandCursor }
-                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(pill.ev) }
+                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(pill.ev); onDoubleTapped: tg.eventOpened(pill.ev) }
+                            Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; visible: tg.chosenKey === pill.ev.id + "|" + (pill.ev.occ || pill.ev.iso)
+                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(pill.ev) }
                             // drag a bar sideways onto another day (whole days; the times and the length stay)
                             DragHandler {
@@ -295,6 +303,7 @@ Item {
                     Text {
                         visible: bc.modelData.allDay.length > (tg.allDayMax > 3 ? 2 : 3)
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: qsTr("+%1 more").arg(bc.modelData.allDay.length - (tg.allDayMax > 3 ? 2 : 3))
                         color: Theme.textMuted
                         font.family: Theme.fUi
@@ -390,6 +399,7 @@ Item {
                         Text {
                             x: Theme.s3; y: Theme.s2
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: CL.spanLabel(createDh.s, createDh.e, tg.ap)
                             color: Theme.text
                             font.family: Theme.fNum
@@ -413,6 +423,7 @@ Item {
                         horizontalAlignment: Text.AlignRight
                         renderType: Theme.textCrisp
                         readonly property int t2: (((hr.index * 60 + tg.tz2Offset) % 1440) + 1440) % 1440
+                        textFormat: Text.PlainText
                         text: t2 % 60 === 0 ? CL.hourLabel(t2 / 60, tg.ap) : CL.timeLabel(t2, tg.ap)
                         color: Theme.textDim
                         opacity: 0.7
@@ -426,6 +437,7 @@ Item {
                         y: -Math.round(height / 2)
                         horizontalAlignment: Text.AlignRight
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: CL.hourLabel(hr.index, tg.ap)
                         color: Theme.textDim
                         font.family: Theme.fNum
@@ -504,6 +516,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.ev.title + (blk.height < 34 && blk.width > 150
                                           ? "   " + CL.timeLabel(blk.shownS, tg.ap) : "")
                                     color: blk.done ? Theme.textDim : Theme.text
@@ -518,6 +531,7 @@ Item {
                                     visible: blk.height >= 34 || blk.busy
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.width < (tg.ap ? 142 : 118) ? CL.timeLabel(blk.shownS, tg.ap)
                                                                           : CL.spanLabel(blk.shownS, blk.shownE, tg.ap)
                                     color: Theme.textMuted
@@ -531,6 +545,7 @@ Item {
                                     visible: blk.height >= 62 && String(blk.ev.location || "").length > 0
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.ev.location || ""
                                     color: Theme.textDim
                                     font.family: Theme.fUi
@@ -540,7 +555,9 @@ Item {
                                 }
                             }
                             HoverHandler { id: bh; cursorShape: blk.movable ? Qt.OpenHandCursor : Qt.PointingHandCursor }
-                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(blk.ev) }
+                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(blk.ev); onDoubleTapped: tg.eventOpened(blk.ev) }
+                            Rectangle { anchors.fill: parent; radius: 6; color: "transparent"; visible: tg.chosenKey === blk.ev.id + "|" + (blk.ev.occ || blk.ev.iso)
+                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(blk.ev) }
 
                             // the move zone: the whole block but its bottom edge, which is the resize grip. Two handlers on
@@ -633,6 +650,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: CL.timeLabel(tg.nowMin, tg.ap).replace(/ (AM|PM)$/, "")
                         color: Theme.void_
                         font.family: Theme.fNum
