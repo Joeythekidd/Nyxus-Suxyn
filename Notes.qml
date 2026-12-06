@@ -1061,6 +1061,12 @@ AppWindow {
         if (editor.text.trim().length === 0) { editor.text = qsTr("Untitled") + "\n\n"; editor.cursorPosition = editor.text.length; }
         var t = String(editor.text), pos = editor.cursorPosition;
         if (t.trim() === String(qsTr("Untitled"))) pos = t.length;     // a fresh note: the table / picture goes AFTER the title line
+        // dropped / pasted while reading (the editor is not in use): it goes at the END of the note
+        if (!editor.activeFocus && win.mode === "read") pos = t.length;
+        // never above or inside the title line (the first line IS the note's title)
+        var firstEnd = t.indexOf("\n");
+        if (firstEnd < 0) firstEnd = t.length;
+        if (pos <= firstEnd) pos = firstEnd;
         var pre = (pos > 0 && t.charAt(pos - 1) !== "\n") ? "\n" : "";
         var post = (pos < t.length && t.charAt(pos) !== "\n") ? "\n" : "";
         var chunk = pre + md + "\n" + post;
@@ -1163,6 +1169,7 @@ AppWindow {
         if (!u || u.path !== win.selectedPath || win.noteLocked) { win.say(qsTr("Nothing to undo here.")); return; }
         var at = Math.min(u.at, String(editor.text).length);
         if (at > 0 && String(editor.text).charAt(at - 1) !== "\n") { editor.insert(at, "\n"); at += 1; }
+        render.refocusLine = String(editor.text).substring(0, at).split("\n").length - 1;
         editor.insert(at, u.text);
         win.dirty = true;
         Qt.callLater(win.flush);
