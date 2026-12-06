@@ -319,8 +319,7 @@ Flickable {
         property bool warm: false
         property real value: 0
         height: 8
-        SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
-            border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+        FlatInset { anchors.fill: parent; radius: height / 2; shadow: false; rule: false }   // flat track (decision #96)
         Rectangle {
             x: Theme.hair; y: Theme.hair; antialiasing: true
             width: Theme.px(Math.max(parent.height - 2 * Theme.hair, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, b.value))))
@@ -953,6 +952,13 @@ Flickable {
                                     }
                                 }
                             }
+                            // the graph well: a flat inset under the chart (decision #96); one per graph, static
+                            FlatInset {
+                                y: gd.headH; width: parent.width; height: gd.chartH
+                                radius: Theme.r1
+                                shadow: false
+                                rule: false
+                            }
                             Canvas {
                                 id: ch
                                 y: gd.headH; width: parent.width; height: gd.chartH
@@ -1047,8 +1053,8 @@ Flickable {
                             T { text: mr.it ? mr.it.label : ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 14; anchors { left: parent.left; top: parent.top } }
                             T { text: mr.it ? mr.it.val : ""; mono: true; font.pixelSize: Theme.tCaption; lineHeight: 14; anchors { right: parent.right; top: parent.top }
                                 color: vf.bandColor(mr.it ? mr.it.band : 0, Theme.text) }
-                            SmoothRect { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
-                                radius: 3; antialiasing: true; color: Theme.soften(Theme.void_, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07)
+                            FlatInset { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
+                                radius: 3; shadow: false; rule: false
                                 Rectangle {
                                     x: Theme.hair; y: Theme.hair; antialiasing: true; height: parent.height - 2 * Theme.hair; radius: height / 2
                                     width: Theme.px(Math.max(height, (parent.width - 2 * Theme.hair) * Math.max(0, Math.min(1, mr.it ? mr.it.v : 0))))
@@ -1377,11 +1383,11 @@ Flickable {
                                 width: Math.min(132, Math.ceil(tb.want)); height: sf.tabsH
                                 onOnChanged: if (tb.on) tabFlick.reveal(tb.x, tb.width)
                                 Component.onCompleted: if (tb.on) tabFlick.reveal(tb.x, tb.width)
-                                SmoothRect {
-                                    anchors.fill: parent; radius: Theme.r1; antialiasing: true
-                                    color: tb.on ? Theme.soften(Theme.accent, 0.32) : "transparent"
-                                    border.width: 1
-                                    border.color: tb.on ? Theme.lookSeam : Theme.soften(Theme.text, tbArea.containsMouse ? 0.22 : 0.10)
+                                FlatInset {   // a flat tab (decision #96)
+                                    anchors.fill: parent; radius: Theme.r1
+                                    shadow: false; rule: false
+                                    checked: tb.on
+                                    hot: tbArea.containsMouse
                                 }
                                 HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: tbArea.containsMouse && !tb.on; pressed: tbArea.pressed }
                                 T {
@@ -1537,14 +1543,14 @@ Flickable {
                     // The card now gets both: a still click puts the caret in the line (clickAt), a drag
                     // pulls the note off. Found with the real pointer in the test fence, 2026-12-01.)
                     // the box (a thing to do); a plain note gets a quiet dot; a heading neither
-                    SmoothRect {
+                    FlatInset {   // a flat checkbox (decision #96)
                         id: box
                         visible: !nr.head && nr.modelData.task === true
                         x: 0; y: Theme.s9 - 4 - 16
-                        width: 16; height: 16; radius: Theme.s2; antialiasing: true
-                        color: nr.modelData.done ? Theme.soften(Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.text, 0.10) : "transparent")
-                        border.width: Theme.hair
-                        border.color: nr.modelData.done ? Theme.lookSeam : Theme.soften(Theme.text, boxArea.containsMouse ? 0.60 : 0.35)
+                        width: 16; height: 16; radius: Theme.s2
+                        shadow: false; rule: false
+                        checked: nr.modelData.done === true
+                        hot: boxArea.containsMouse
                         NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.text }
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
@@ -1791,13 +1797,13 @@ Flickable {
                             readonly property var mk: inMonth ? (cf.marks[String(d)] || null) : null
                             readonly property var cd: inMonth ? (cf.dots[String(d)] || []) : []
                             width: grid.cw; height: 26
-                            SmoothRect {
+                            FlatInset {   // the day's flat plate, drawn only for today / selected / hovered (decision #96)
                                 visible: cell.today || cell.sel || (cell.inMonth && dayArea.containsMouse)
-                                anchors.centerIn: parent; width: 24; height: 24; radius: Theme.r2; antialiasing: true
-                                color: cell.today ? Theme.soften(Theme.accent, 0.55)
-                                     : Theme.soften(Theme.text, dayArea.pressed ? 0.14 : (cell.sel ? 0.08 : 0.06))
-                                border.width: cell.today || cell.sel ? Theme.hair : 0
-                                border.color: cell.today ? Theme.lookSeam : Theme.soften(Theme.accent, Theme.aStrong)
+                                anchors.centerIn: parent; width: 24; height: 24; radius: Theme.r2
+                                shadow: false; rule: false
+                                checked: cell.today || cell.sel
+                                hot: dayArea.containsMouse
+                                pressed: dayArea.pressed
                             }
                             T { anchors.centerIn: parent; visible: cell.inMonth; text: cell.d; mono: true
                                 font.pixelSize: Theme.tBody; font.weight: cell.today ? Font.DemiBold : Font.Normal }
@@ -2022,10 +2028,9 @@ Flickable {
                             required property var modelData
                             readonly property bool sel: modelData.sel
                             width: Math.min(wf.cw, Math.ceil(chipRow.implicitWidth) + 2 * Theme.s4); height: 22
-                            SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
-                                color: Theme.soften(Theme.text, chip.sel ? 0.10 : (chipArea.pressed ? 0.12 : (chipArea.containsMouse ? 0.08 : 0.05)))
-                                border.width: Theme.hair
-                                border.color: chip.sel ? Theme.soften(Theme.accent, Theme.aStrong) : Theme.soften(Theme.text, 0.07) }
+                            FlatInset { anchors.fill: parent; radius: Theme.r1   // flat chip (decision #96)
+                                shadow: false; rule: false
+                                checked: chip.sel; hot: chipArea.containsMouse; pressed: chipArea.pressed }
                             Row {
                                 id: chipRow
                                 x: col.mid(parent.width, width); y: col.mid(parent.height, height)
@@ -2043,9 +2048,9 @@ Flickable {
                     }
                     Item {
                         width: 22; height: 22
-                        SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
-                            color: Theme.soften(Theme.text, addArea.pressed ? 0.12 : (addArea.containsMouse ? 0.08 : 0.05))
-                            border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+                        FlatInset { anchors.fill: parent; radius: Theme.r1   // flat button (decision #96)
+                            shadow: false; rule: false
+                            hot: addArea.containsMouse; pressed: addArea.pressed }
                         Glyph { anchors.centerIn: parent; name: "plus"; size: 16; color: Theme.textMuted }
                         MouseArea { id: addArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
                             cursorShape: Qt.PointingHandCursor; onClicked: col.call("openApp", "weather") }
@@ -2068,9 +2073,10 @@ Flickable {
                 Item {
                     visible: wf.alert !== null
                     width: parent.width; height: wf.alertNote !== "" ? 38 : 28
-                    SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
-                        color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, alArea.containsMouse ? 0.20 : 0.12)
-                        border.width: Theme.hair; border.color: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
+                    FlatInset { anchors.fill: parent; radius: Theme.r1   // flat banner, tone-edged (decision #96)
+                        shadow: false; rule: false
+                        tint: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, alArea.containsMouse ? 0.20 : 0.12)
+                        edge: Theme.soften(wf.alert ? wf.alert.tone : Theme.textMuted, Theme.aBorder) }
                     Glyph { x: Theme.s3; y: col.mid(parent.height, 16); name: "weather-severe-alert-symbolic"; size: 16
                         color: wf.alert ? wf.alert.tone : Theme.textMuted }
                     T { x: Theme.s3 + 16 + Theme.s3; y: wf.alertNote !== "" ? Theme.s1 : col.mid(parent.height, height)
@@ -2090,9 +2096,10 @@ Flickable {
                 Item {
                     visible: wf.rain !== null && wf.rain !== undefined
                     width: parent.width; height: rainSub.visible ? 34 : 26
-                    SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
-                        color: Theme.soften(Theme.tealGlow, 0.10)
-                        border.width: Theme.hair; border.color: Theme.soften(Theme.tealGlow, 0.32) }
+                    FlatInset { anchors.fill: parent; radius: Theme.r1   // flat banner, teal-edged (decision #96)
+                        shadow: false; rule: false
+                        tint: Theme.soften(Theme.tealGlow, 0.10)
+                        edge: Theme.soften(Theme.tealGlow, 0.32) }
                     Glyph { x: Theme.s3; y: col.mid(parent.height, 18); size: 18; color: Theme.tealGlow
                         name: wf.rain ? wf.rain.icon : "weather-showers-symbolic" }
                     Column {
@@ -2242,13 +2249,14 @@ Flickable {
                             required property var modelData
                             required property int index
                             width: wf.cw; height: 22
-                            SmoothRect {
+                            FlatInset {   // the picked / hovered day's flat plate (decision #96)
                                 visible: dr.modelData.sel || drArea.containsMouse
                                 anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }
-                                radius: Theme.r1; antialiasing: true
-                                color: Theme.soften(Theme.text, drArea.pressed ? 0.14 : (dr.modelData.sel ? 0.08 : 0.06))
-                                border.width: dr.modelData.sel ? Theme.hair : 0
-                                border.color: Theme.soften(Theme.accent, Theme.aStrong)
+                                radius: Theme.r1
+                                shadow: false; rule: false
+                                checked: dr.modelData.sel === true
+                                hot: drArea.containsMouse
+                                pressed: drArea.pressed
                             }
                             T { x: 0; width: 56; anchors.verticalCenter: parent.verticalCenter; text: dr.modelData.label
                                 font.weight: dr.index === 0 ? Font.DemiBold : Font.Normal }
@@ -2259,8 +2267,7 @@ Flickable {
                                 text: dr.modelData.lo; color: Theme.textMuted }
                             Item {
                                 x: 170; width: parent.width - 170 - 34 - Theme.s4; height: 6; anchors.verticalCenter: parent.verticalCenter
-                                SmoothRect { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
-                                    border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+                                FlatInset { anchors.fill: parent; radius: height / 2; shadow: false; rule: false }   // flat range track (decision #96)
                                 Rectangle {
                                     antialiasing: true; height: parent.height; radius: height / 2
                                     x: Math.round(dr.modelData.f0 * (parent.width - height))
@@ -2307,8 +2314,7 @@ Flickable {
                                 id: tl
                                 required property var modelData
                                 width: Math.floor((wf.cw - 2 * Theme.s3) / 3); height: 40
-                                SmoothRect { anchors.fill: parent; radius: Theme.r1; antialiasing: true
-                                    color: Theme.soften(Theme.text, 0.045); border.width: Theme.hair; border.color: Theme.soften(Theme.text, 0.07) }
+                                FlatInset { anchors.fill: parent; radius: Theme.r1; shadow: false; rule: false }   // flat mini stat tile (decision #96)
                                 Column {
                                     x: Theme.s3; y: Theme.s2; width: parent.width - 2 * Theme.s3
                                     spacing: 0

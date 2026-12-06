@@ -67,59 +67,16 @@ RowLayout {
             row.moved(v);
         }
 
-        Rectangle {
+        // the track is a flat inset (decision #96): it sits inside the glass; 14 px high, so no shadow
+        FlatInset {
             id: track
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             height: 14
             radius: height / 2
-            // Was `soften(text, 0.08)` -- white at 8%, which is a GREY, and
-            // §4.5 is explicit that a dark in this palette is a saturated
-            // colour and never a grey. The groove is now thin glass: the same
-            // body the bar uses, so the light below sits IN something rather
-            // than on top of a pale smear.
-            color: Theme.shelfDeep
-
-            SwirlChip {
-                anchors.fill: parent
-                z: 0
-                bare: true
-                cornerRadius: track.radius
-                hostHovered: laneHov.hovered
-                hostPressed: lane.pressing
-            }
-
-            // Quiet edge only. A 14 px groove is the thin pane, not a slab, so
-            // the Glaze is off -- it already has a body of its own, which is
-            // the condition GlassEdge documents for glaze 0.
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: track.radius
-                radiusTR: track.radius
-                radiusBR: track.radius
-                radiusBL: track.radius
-                edging: lane.pressing ? 0.70 : 0.45
-                glaze: 0.0
-                wash: 0
-            }
-
-            // Inner well — the cut inside the glass. 4 px at the top of the
-            // groove, above GlassEdge so the sheen cannot hide it. Not a
-            // 1 px hairline (Calendar: 2 px was invisible).
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                height: 4
-                radius: 2
-                gradient: Gradient {
-                    GradientStop {
-                        position: 0.0
-                        color: Theme.soften(Theme.void_, 0.55)
-                    }
-                    GradientStop { position: 1.0; color: Theme.shelfNone }
-                }
-            }
+            shadow: false
+            rule: false
+            hot: laneHov.hovered || lane.pressing
 
             Item {
                 anchors.fill: parent

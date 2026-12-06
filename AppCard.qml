@@ -35,11 +35,13 @@ Item {
 
     // v2 (2026-11-25): an etched tile (cut 12) with a caps label, a SetNum
     // value and a SetPips bar. Same API as before.
-    SetEtch {
+    // the instrument card is a flat inset (decision #96); no shadow, a grid of them repeats
+    FlatInset {
         anchors.fill: parent
-        cut: Theme.instChamferTile
-        edge: card.hot ? FaceKit.instLine : FaceKit.instLineSoft
-        fill: card.hot ? FaceKit.instWashHot : FaceKit.instWash
+        radius: Theme.r2
+        shadow: false
+        hot: cardHov.hovered
+        checked: card.selected
     }
     ColumnLayout {
         anchors.fill: parent

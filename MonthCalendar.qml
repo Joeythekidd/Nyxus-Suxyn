@@ -118,10 +118,14 @@ Item {
         property string glyphName: "chevronLeft"
         signal tapped()
         width: 24; height: 24
-        Rectangle {
+        FlatInset {   // the arrow's flat plate (decision #96), only while hovered / pressed
+            visible: arrowHov.hovered || arrowTap.pressed
             anchors.fill: parent
             radius: Theme.s2
-            color: Theme.soften(Theme.stateLayer[5], arrowTap.pressed ? 0.26 : (arrowHov.hovered ? 0.16 : 0))
+            shadow: false
+            rule: false
+            hot: arrowHov.hovered
+            pressed: arrowTap.pressed
         }
         ChipGlyph {
             x: 4; y: 4
@@ -262,20 +266,25 @@ Item {
 
                     // Today only is a stone. Rest days stay open — 42 elevated
                     // discs read as a waffle, not a month.
-                    Rectangle {
+                    Item {
                         x: Math.floor((cell.width - calRoot.stone) / 2)
                         y: 0
                         width: calRoot.stone
                         height: calRoot.stone
-                        radius: calRoot.stone / 2
                         visible: cell.inMonth
-                        color: cellTap.pressed ? Theme.soften(calRoot.iceHover, 0.30)
-                             : (cell.isToday ? calRoot.iceElevated
-                             : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.14)
-                             : (cellHov.hovered ? Theme.soften(calRoot.iceHover, 0.18) : "transparent")))
-                        border.width: (cell.isToday || cell.isSelected || cellHov.hovered) ? 1 : 0
-                        border.color: cell.isToday ? Theme.soften(Theme.copper, 0.85)     // copper weave: today's edge
-                                    : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.70) : calRoot.iceHover)
+
+                        // the day's flat plate (decision #96), drawn only for today / selected / hovered; no shadow (42 cells)
+                        FlatInset {
+                            visible: cell.isToday || cell.isSelected || cellHov.hovered || cellTap.pressed
+                            anchors.fill: parent
+                            radius: calRoot.stone / 2
+                            shadow: false
+                            rule: false
+                            checked: cell.isToday || cell.isSelected
+                            hot: cellHov.hovered
+                            pressed: cellTap.pressed
+                            edge: cell.isToday ? Theme.soften(Theme.copper, 0.85) : "transparent"   // copper weave: today's edge
+                        }
 
                         Rectangle {
                             visible: cell.isToday
