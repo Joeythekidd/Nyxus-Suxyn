@@ -85,7 +85,6 @@ Item {
             Behavior on hv { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint } }
             size: Theme.grow(40, hv)
             glyphPx: Theme.grow(26, hv)
-            still: hv === 1.0                   // Q-002d: the still-layer cache only while the tile is not growing
         }
     }
 
@@ -106,7 +105,6 @@ Item {
         on: BarGeo.sigilEngaged
         rv: BarGeo.reveal
         lift: BarGeo.sigilLit ? 2 : 0
-        overPad: 22                             // Q-002d: the sigil's glow reaches 21 px past the tile
         SigilMark {
             anchors.centerIn: parent
             width: 36; height: 36
