@@ -1303,11 +1303,11 @@ PanelWindow {
         // point of 0.9; ours measured 130 with a floor of 45). The fog is the whole
         // image now, so the plate's darkness is not doing any of the work.
         exposure: seam.airBar && !seam.fluidFog ? (Theme.lookMagma ? 0.80 : 0.98)   // was 0.28 after the 'widget proportions' round: that is what hid the rise
-                              : (Theme.lookMagma ? 0.92 : (seam.occluder ? 1.30 : 1.15))
+                              : (Theme.lookMagma ? 0.92 : (seam.occluder ? 1.30 : (Theme.rose ? 0.95 : 1.15)))   // rose: magma's colour-keeping exposure
         // ref 50 measures 0.561 mean saturation against our 0.334: coral that is coral
         // and teal that is teal, not pale mint.
         saturation: seam.airBar && !seam.fluidFog ? 1.10
-                                : (Theme.lookMagma ? 1.22 : (seam.occluder ? 1.45 : 1.22))
+                                : (Theme.lookMagma ? 1.22 : (seam.occluder ? 1.45 : (Theme.rose ? 1.32 : 1.22)))
         sheen: seam.airBar && !seam.fluidFog ? 0.12 : (Theme.lookMagma ? 0.35 : (seam.occluder ? 0.12 : 0.18))
         // ── TRK-3396 · THE TOP EDGE FADES · owner 2026-08-28 ────────────
         // "almost like this, I tried to get it better as fading and darker."
@@ -1358,7 +1358,9 @@ PanelWindow {
         // DUPLICATE properties beside paintMode and broke the whole config
         // load — "Property value set multiple times"; the caged
         // shell-load-check caught it, the live shell rode the old config.)
-        injectGain: Theme.lookMagma ? 0.70 : 1.75
+        // ROSE (Joseph 12-06 ~5 PM "too white"): 1.75 was tuned for the PALE glacier dye; with saturated rose dye it over-fills the
+        // tank until every channel tops out = a flat pale-grey bed (measured 88,88,96). Magma's colour-keeping amount instead.
+        injectGain: Theme.lookMagma ? 0.70 : (Theme.rose ? 0.80 : 1.75)
         // TRK-3484 — the stirrers sweep at constant speed instead of
         // dwelling at their turning points. Sine dwell was pooling the field
         // at both ends of a 22.9:1 bar and starving the middle, which is what
