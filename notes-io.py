@@ -53,6 +53,7 @@ def _title_snip(path: Path) -> tuple[str, str, int, bool]:
     got = False
     for ln in lines:
         s = re.sub(r"!\[([^\]]*)\]\([^)]*\)", lambda m: "[picture]" if not _alt(m.group(1)) else "[" + _alt(m.group(1)) + "]", ln.lstrip("#").strip())
+        s = re.sub(r"\[([^\]]+)\]\(" + MEDIA + r"/[^)]*\)", r"[\1]", s)
         if not s:
             continue
         if not got:
