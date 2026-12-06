@@ -1488,17 +1488,17 @@ PanelWindow {
         shadowHaloFloor: 0.12
         bloom: Theme.lookMagma ? 0.80 : (seam.occluder ? 0.38 : 0.45)
         introStrength: 0.55
-        audioBass: Beat.bass
-        audioMid: Beat.mid
-        audioHigh: Beat.high
-        audioPulse: Beat.pulse
+        audioBass: seam.fogHeld ? 0 : Beat.bass   // perf2 12-06: not tracked while the fog is out of sight
+        audioMid: seam.fogHeld ? 0 : Beat.mid   // perf2 12-06: not tracked while the fog is out of sight
+        audioHigh: seam.fogHeld ? 0 : Beat.high   // perf2 12-06: not tracked while the fog is out of sight
+        audioPulse: seam.fogHeld ? 0 : Beat.pulse   // perf2 12-06: not tracked while the fog is out of sight
         // ── TRK-3494 · owner 2026-08-31 ──────────────────────────────────
         // "drive it a lot harder so you can actually see it to the music."
         // The shipped boost was a nudge (1 + 0.7*bass + 0.5*pulse); 4.5x the
         // AC term makes a track unmistakable in the field's speed. Only the
         // music-dependent part is scaled, so when the audio stops the bar
         // returns to exactly its resting motion — there is no state to reset.
-        audioKick: Beat.kick
+        audioKick: seam.fogHeld ? 0 : Beat.kick   // perf2 12-06: not tracked while the fog is out of sight
         // 4.5 was set for a swirl that stands down while music plays. The fog
         // bar does not stand down — it IS the bar — and at 4.5 each kick
         // threw the roll off the bed and showed its flat top. The lightning
@@ -1680,8 +1680,8 @@ PanelWindow {
         title: MediaSource.title
         posBase: MediaSource._posBase
         posBaseMs: MediaSource._posBaseMs
-        energy: Beat.energy
-        kick: Beat.kick
+        energy: seam.fogHeld ? 0 : Beat.energy   // perf2 12-06
+        kick: seam.fogHeld ? 0 : Beat.kick
     }
     property double _lastStrike: 0
     property bool _kickUp: false

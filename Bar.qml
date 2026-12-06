@@ -737,10 +737,10 @@ PanelWindow {
         // whole sweep — and every one of those is already Swirl.qml's ported
         // default. The 0.30 / 0.88 / 0.58 that used to sit here were tuned
         // against the analytic-noise version that had no solver in it.
-        audioBass: Beat.bass
-        audioMid: Beat.mid
-        audioHigh: Beat.high
-        audioPulse: Beat.pulse
+        audioBass: line.visible ? Beat.bass : 0   // perf2 12-06: `line` is never visible; do not track the beat for it
+        audioMid: line.visible ? Beat.mid : 0   // perf2 12-06: `line` is never visible; do not track the beat for it
+        audioHigh: line.visible ? Beat.high : 0   // perf2 12-06: `line` is never visible; do not track the beat for it
+        audioPulse: line.visible ? Beat.pulse : 0   // perf2 12-06: `line` is never visible; do not track the beat for it
         musicActive: Beat.hot
     }
 
