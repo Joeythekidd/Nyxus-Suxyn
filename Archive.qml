@@ -34,6 +34,7 @@ AppWindow {
 
     titleText: qsTr("Archive")
     iconName: "nyxus-archive"
+    escCloses: false                      // a working app: Esc cancels menus, sheets, filter and selection, never the window
     subtitleText: win.hasArch ? win.stackNames() : qsTr("Open, look inside, unpack and make archives")
     open: Bus.archiveOpen
     onDismissed: Bus.archiveOpen = false

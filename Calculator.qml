@@ -892,6 +892,7 @@ AppWindow {
         else if (t === "\u221A") win.press("\u221A(");
         else if (t === "\u00B2" || t === "\u00B3") win.press(t);
         else if ("0123456789.+^()%!=E".indexOf(t) >= 0) win.press(t);
+        else if (t === "C" || (t === "c" && win.mode === "standard")) win.pressClear();   // C clears like the C key; Standard has no typed names, Sci keeps lowercase c for cos / cbrt / ceil
         else if (/[a-z]/.test(t)) { win.errText = ""; win.pushLiteral(t); }
         else return;
         e.accepted = true;
@@ -1331,14 +1332,6 @@ AppWindow {
                     value: win.mode
                     onSelected: function (v) { win.setMode(v); }
                 }
-                trailing: [
-                    AppGhost {
-                        icon: "history"
-                        on: win.panelOpen
-                        enabled: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph" && win.mode !== "graph"
-                        onTapped: win.togglePanel("history")
-                    }
-                ]
             }
 
             // ── display (standard / scientific) ─────────────────────────────
@@ -1392,6 +1385,9 @@ AppWindow {
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
                     }
+                    // the history tape: it lives with the display (it is only there in the modes that have a tape), not on
+                    // the six-mode row, where a button at the right end covered "Graph"
+                    DispChip { text: qsTr("HISTORY"); quiet: !win.panelOpen; on: win.panelOpen; onTapped: win.togglePanel("history") }
                     DispChip { text: qsTr("COPY"); quiet: true; onTapped: win.copyResult() }
                 }
 

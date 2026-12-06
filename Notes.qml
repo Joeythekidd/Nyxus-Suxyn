@@ -103,6 +103,9 @@ AppWindow {
     // the full figure strip needs height; at the stock 640 the summary is its one row and the foot carries the counts
     readonly property bool roomy: win.height >= 700
     readonly property bool wide: edCol.width >= 600
+    // the toolbar carries picture / print / export as buttons only where all seven fit beside Write / Split / Read;
+    // narrower, those three live in the "…" menu so the mode toggle is never covered
+    readonly property bool fullBar: edCol.width >= 720
     readonly property string mode: !win.markdownOn ? "write"
         : (win.viewMode === "" ? (win.wide ? "split" : "write")
            : (win.viewMode === "split" && !win.wide ? "write" : win.viewMode))
@@ -1018,13 +1021,15 @@ AppWindow {
     function openMoreMenu() {
         var n = win.currentNote;
         if (!n) return;
-        var rows = [{ label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicateCurrent(); } },
-                    { label: qsTr("Lock the note"), icon: "lock", action: function () { win.lockCurrent(); } }];
-        // at the stock window width the toolbar has no room for these two buttons: they live here instead
-        if (!win.wide) {
-            rows.splice(0, 0, { label: qsTr("Insert a picture"), icon: "img", action: function () { win.pickPicture(); } },
-                              { label: qsTr("Print"), icon: "printer", action: function () { win.printNote(); } });
+        var rows = [];
+        if (!win.fullBar) {
+            rows.push({ label: qsTr("Insert a picture…"), icon: "img", action: function () { win.pickPicture(); } });
+            rows.push({ label: qsTr("Print…"), icon: "printer", hint: "Ctrl+P", action: function () { win.printNote(); } });
+            rows.push({ label: qsTr("Export…"), icon: "dl", action: function () { Qt.callLater(win.openExportMenu); } });
+            rows.push({ separator: true });
         }
+        rows.push({ label: qsTr("Duplicate"), icon: "copy", action: function () { win.duplicateCurrent(); } });
+        rows.push({ label: qsTr("Lock the note"), icon: "lock", action: function () { win.lockCurrent(); } });
         for (var i = 0; i < win.books.length; i++) {
             (function (b) {
                 if (b !== String(n.book || "Notes"))
@@ -2194,9 +2199,9 @@ AppWindow {
                 trailing: [
                     Ghost { icon: "star"; on: win.currentNote ? win.currentNote.pinned === true : false; onTapped: win.togglePin("") },
                     Ghost { icon: "lock"; visible: win.noteLocked; on: true; onTapped: win.unlockCurrent() },
-                    Ghost { icon: "img"; visible: !win.noteLocked && win.wide; onTapped: win.pickPicture() },
-                    Ghost { icon: "printer"; visible: !win.noteLocked && win.wide; onTapped: win.printNote() },
-                    Ghost { icon: "dl"; tip: qsTr("Export"); visible: !win.noteLocked; onTapped: win.openExportMenu() },
+                    Ghost { icon: "img"; visible: win.fullBar && !win.noteLocked; onTapped: win.pickPicture() },
+                    Ghost { icon: "printer"; visible: win.fullBar && !win.noteLocked; onTapped: win.printNote() },
+                    Ghost { icon: "dl"; tip: qsTr("Export"); visible: win.fullBar && !win.noteLocked; onTapped: win.openExportMenu() },
                     Ghost { icon: "more"; visible: !win.noteLocked; onTapped: win.openMoreMenu() },
                     AppDiv {},
                     Ghost { icon: "trash"; danger: true; onTapped: win.trashCurrent() }

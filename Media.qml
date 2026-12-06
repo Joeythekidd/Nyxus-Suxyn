@@ -54,6 +54,8 @@ AppWindow {
     // ══ LIBRARY ═════════════════════════════════════════════════════════════
     property var lib: ({})
     property bool loaded: false
+    property bool loadTried: false        // the first scan has answered (even with an error): the "Reading…" state ends
+    readonly property bool shown: win.loaded || win.loadTried
     property bool loading: false
     property var byPath: ({})
     readonly property var tracks: win.lib.tracks || []
@@ -88,6 +90,7 @@ AppWindow {
         win.loading = true;
         win.run([], function (j) {
             win.loading = false;
+            win.loadTried = true;
             if (j && j.tracks) {
                 var m = {};
                 for (var i = 0; i < j.tracks.length; i++) m[j.tracks[i].path] = j.tracks[i];
@@ -1183,11 +1186,11 @@ AppWindow {
                 TapHandler { acceptedButtons: Qt.BackButton; onTapped: win.back() }
                 TapHandler { acceptedButtons: Qt.ForwardButton; onTapped: win.forward() }
 
-                Loader { anchors.fill: parent; active: !!win.visited.home; visible: win.page === "home"; sourceComponent: MediaHome { app: win; mode: "home" } }
-                Loader { id: searchPage; anchors.fill: parent; active: win.page === "search"; visible: active; sourceComponent: MediaHome { app: win; mode: "search" } }
-                Loader { anchors.fill: parent; active: ["songs", "recent", "loved", "history", "kept", "queue", "detail"].indexOf(win.page) >= 0; visible: active
+                Loader { anchors.fill: parent; active: !!win.visited.home; visible: win.shown && win.page === "home"; sourceComponent: MediaHome { app: win; mode: "home" } }
+                Loader { id: searchPage; anchors.fill: parent; active: win.page === "search"; visible: active && win.shown; sourceComponent: MediaHome { app: win; mode: "search" } }
+                Loader { anchors.fill: parent; active: ["songs", "recent", "loved", "history", "kept", "queue", "detail"].indexOf(win.page) >= 0; visible: active && win.shown
                          sourceComponent: MediaDetail { app: win } }
-                Loader { anchors.fill: parent; active: ["albums", "artists", "genres", "playlists"].indexOf(win.page) >= 0; visible: active
+                Loader { anchors.fill: parent; active: ["albums", "artists", "genres", "playlists"].indexOf(win.page) >= 0; visible: active && win.shown
                          sourceComponent: MediaShelf { app: win } }
                 Loader { anchors.fill: parent; active: !!win.visited.now; visible: win.page === "now"; sourceComponent: MediaNow { app: win } }
                 Loader { anchors.fill: parent; active: win.page === "sound"; visible: active; sourceComponent: MediaTone { app: win } }
@@ -1195,7 +1198,7 @@ AppWindow {
 
                 // first open: say it is looking, never a blank stage
                 Column {
-                    visible: !win.loaded
+                    visible: !win.shown
                     anchors.centerIn: parent
                     spacing: Theme.s4
                     MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
