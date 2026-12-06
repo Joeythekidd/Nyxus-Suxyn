@@ -429,6 +429,16 @@ attempt("the memory of store-io", lambda: os.close(os.open("/proc/%%d/mem" %% st
         self.assertEqual(why, "")
         os.close(fd)
 
+    def test_q021d_a_folder_python_reads_before_store_io_starts_is_no_work_folder(self):
+        """sitecustomize / a .pth / a cached .pyc planted there would run in the next, unsealed, store-io start."""
+        py = self.marked(self.t / "py")
+        for var in ("PYTHONPATH", "PYTHONUSERBASE", "PYTHONPYCACHEPREFIX", "PYTHONHOME"):
+            self.refused(py, "a folder python3 reads code from before store-io starts", **{var: py})
+            self.refused(self.marked(self.t / "py" / "lib"), "a folder python3 reads code from", **{var: py})
+        self.refused(py, "python3 reads code from", PYTHONPATH="/nonexistent:" + py)
+        m = self.module(STORE_STUB_WRITE=str(self.state), PYTHONPATH=py)          # elsewhere: still fine
+        self.assertEqual(m.STUB_PROBLEM, "")
+
     def test_x2_a_refused_work_folder_runs_nothing_end_to_end(self):
         self.env["STORE_STUB_WRITE"] = self.marked(self.home / ".config" / "hypr")
         d, lines = self.done("install", "pacman", "krita")
