@@ -19,9 +19,11 @@ Item {
     implicitHeight: b.size
     width: implicitWidth
     height: implicitHeight
-    readonly property color ink: b.primary ? Theme.void_ : (b.on ? (b.warm ? Theme.weaveGlow : Theme.accInk) : Theme.text)
+    readonly property color ink: Theme.rose ? (b.primary || b.on ? Theme.roseWhite : Theme.text) : b.primary ? Theme.void_ : (b.on ? (b.warm ? Theme.weaveGlow : Theme.accInk) : Theme.text)
 
-    SmoothRect {
+    RoseFace {
+        visible: !Theme.rose || b.primary || b.on
+        small: true; roseRadius: height / 2; on: b.primary || b.on; hot: hh.hovered; pressed: tap.pressed; spill: 0.6
         anchors.fill: parent
         radius: height / 2
         color: b.primary ? Theme.accInk : (b.on ? Theme.soften(b.warm ? Theme.weave : Theme.accInk, 0.2) : "transparent")

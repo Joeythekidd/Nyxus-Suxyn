@@ -131,7 +131,7 @@ Item {
                     border.width: 1; border.color: Theme.soften(Theme.text, 0.25)
                     Behavior on color { ColorAnimation { duration: Theme.durHover } }
                 }
-                MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: deck.a.isPlaying ? 0 : 1; name: deck.a.isPlaying ? "pause" : "play"; size: 18; color: Theme.void_ }
+                MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: deck.a.isPlaying ? 0 : 1; name: deck.a.isPlaying ? "pause" : "play"; size: 18; color: Theme.rose ? Theme.roseWhite : Theme.void_ }
                 HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: deck.a.toggle() }
             }

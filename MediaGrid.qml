@@ -150,7 +150,7 @@ Item {
                     anchors.margins: cell.round ? grid.tile * 0.12 : Theme.s4
                     color: playHov.hovered ? Theme.tealInk : Theme.soften(Theme.icePrime, 0.92)
                     border.width: 1; border.color: Theme.soften(Theme.text, 0.35)
-                    MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "play"; size: 16; color: Theme.void_ }
+                    MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "play"; size: 16; color: Theme.rose ? Theme.roseWhite : Theme.void_ }
                     HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: grid.app.playCollection(cell.k, cell.it, false) }
                 }

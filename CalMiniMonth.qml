@@ -200,7 +200,9 @@ Item {
                     readonly property real t: Math.min(1, c.h / Math.max(1, mm.heatMax))
                     color: Theme.soften(Qt.tint(Theme.weaveDeep, Theme.soften(Theme.weaveGlow, t)), 0.30 + 0.45 * t)
                 }
-                Rectangle {
+                RoseFace {
+                    plain: true; small: true; roseRadius: width / 2; spill: c.today ? 0.6 : 0; rimRest: 0
+                    body: c.today || c.sel || cHov.hovered; on: c.today; hot: cHov.hovered || c.sel
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) - 4; height: width; radius: width / 2
                     color: c.today ? Theme.accInk : (cHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
@@ -213,7 +215,7 @@ Item {
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: c.dt.getDate()
-                    color: c.today ? Theme.void_ : (c.inMonth ? (c.sel ? Theme.text : Theme.textMuted) : Theme.textDim)
+                    color: c.today ? (Theme.rose ? Theme.roseWhite : Theme.void_) : (c.inMonth ? (c.sel ? Theme.text : Theme.textMuted) : Theme.textDim)
                     opacity: c.inMonth ? 1 : 0.45
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption + (mm.cellH >= 22 ? 1 : 0)
@@ -228,7 +230,7 @@ Item {
                     spacing: 2
                     Repeater {
                         model: Math.min(2, c.n)
-                        Rectangle { width: 3; height: 3; radius: 1.5; color: c.today ? Theme.void_ : Theme.icePrime }
+                        Rectangle { width: 3; height: 3; radius: 1.5; color: c.today ? (Theme.rose ? Theme.roseWhite : Theme.void_) : Theme.icePrime }
                     }
                 }
                 HoverHandler { id: cHov; cursorShape: Qt.PointingHandCursor }
