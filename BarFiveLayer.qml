@@ -15,5 +15,7 @@ StartSlab {
     seam: true
     floorOn: false
 
-    Item { id: dockItem; anchors.fill: parent }
+    // Joseph 12-06 3:46 PM: "my swirls need to stay inside the bottom bar". The paint keeps the open-top renderer (the one that
+    // shows on this card) but is cut at the card, so nothing rises over the wallpaper.
+    Item { id: dockItem; anchors.fill: parent; clip: true }
 }
