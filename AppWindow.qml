@@ -279,6 +279,7 @@ FloatingWindow {
         anchors.fill: parent
         cornerRadius: Theme.r2
         seam: true
+        floorOn: true      // recipe rule: floating surfaces true (StartSlab.qml:154); blur is off, so without it windows behind read through
     }
 
     // ── chrome ───────────────────────────────────────────────────────
