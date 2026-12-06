@@ -99,6 +99,7 @@ AppWindow {
     property int editRot0: 0
     property string editFlip0: ""
     readonly property bool editDirty: win.editing && (win.ed.changed || win.rot !== win.editRot0 || win.flip !== win.editFlip0)
+    readonly property bool unsavedWork: win.editDirty     // AppSlot: never destroyed with unsaved edits
     property bool editBusy: false
     property bool saveSheetOn: false
     property bool helpOn: false

@@ -63,6 +63,11 @@ PanelWindow {
     // flyout (Exclusive) lets go, nothing did, and typing in a freshly opened Start went nowhere.
     // So Start takes an Exclusive claim for the first moments of every open, then settles to OnDemand.
     property bool kbClaim: false
+    // The click-outside grab only arms once the Exclusive claim is over. Hyprland (LayerSurface
+    // onCommit, 0.56) drops EVERY seat grab when a mapped layer turns Exclusive, so a grab that
+    // reached the compositor before the claim's commit was cleared at once and shut Start in ~0.1 s
+    // (12-05 after the 9:16 PM reboot: open, then closed, every time). See grabArmed / kbClaimOff.
+    property bool grabArmed: false
     WlrLayershell.keyboardFocus: root.kbClaim ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     // Held OnDemand once settled. Binding Exclusive to launcherOpen remapped the
     // layer — nested grim of nyxus-launcher was wallpaper only.
@@ -2290,15 +2295,27 @@ PanelWindow {
                 // caret and a 1 px rest ring, i.e. a field that does not
                 // look focused. One tick later, after the grab, put the
                 // caret in the field that is actually showing.
+                root.grabArmed = false;
                 root.kbClaim = true;
                 kbClaimOff.restart();
                 searchFocusSoon.restart();
             } else {
+                kbClaimOff.stop();
                 root.kbClaim = false;
+                root.grabArmed = false;
             }
         }
     }
-    Timer { id: kbClaimOff; interval: 350; onTriggered: root.kbClaim = false }
+    // Claim over (OnDemand from here on, which Hyprland does not answer by dropping grabs) — now
+    // the click-outside grab can take hold and stay.
+    Timer {
+        id: kbClaimOff
+        interval: 350
+        onTriggered: {
+            root.kbClaim = false;
+            root.grabArmed = Bus.launcherOpen;
+        }
+    }
     Timer {
         id: searchFocusSoon
         interval: 80
@@ -2547,7 +2564,8 @@ PanelWindow {
     // Windows keeps Start open for those. Launching still closes Start (launch() / openPath() do it).
     HyprlandFocusGrab {
         windows: [root]
-        active: Bus.launcherOpen && !Menu.open
+        // grabArmed: not while the Exclusive keyboard claim is still up (see kbClaim above).
+        active: Bus.launcherOpen && root.grabArmed && !Menu.open
         onCleared: if (!Menu.open) Bus.launcherOpen = false
     }
     Shortcut {

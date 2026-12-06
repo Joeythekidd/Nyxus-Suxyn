@@ -47,6 +47,7 @@ Item {
                     required property string modelData
                     Layout.fillWidth: true; Layout.preferredHeight: 16
                     horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
                     text: modelData
                     font.family: FaceKit.fNum; font.pixelSize: Theme.instTLabel; font.weight: Font.DemiBold
                     font.letterSpacing: 1.6; color: FaceKit.instFaint
@@ -69,6 +70,7 @@ Item {
                         renderType: Theme.textCrisp
                         anchors.fill: parent
                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
                         text: cell.modelData.n
                         font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12)
                         font.weight: cell.modelData.today ? Font.Bold : Font.Medium
@@ -94,6 +96,7 @@ Item {
             renderType: Theme.textCrisp
             visible: face.holidays !== ""
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: face.holidays
             elide: Text.ElideRight
             font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted

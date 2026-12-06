@@ -345,6 +345,7 @@ SkyForeground 1.0 SkyForeground.qml
 
 # Next Cut — one FloatingWindow chrome for migrated GTK apps.
 AppWindow     1.0 AppWindow.qml
+AppSlot       1.0 AppSlot.qml
 Notes         1.0 Notes.qml
 Cards         1.0 Cards.qml
 singleton CardsTheme 1.0 cards/Theme.qml

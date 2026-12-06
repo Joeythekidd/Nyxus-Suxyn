@@ -290,6 +290,7 @@ Flickable {
 
     // text on a whole-pixel baseline grid (FxT)
     component T: Text {
+        textFormat: Text.PlainText
         property bool mono: false
         color: Theme.text
         font.family: mono ? Theme.fNum : Theme.fUi

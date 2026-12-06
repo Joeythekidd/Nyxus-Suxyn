@@ -44,10 +44,11 @@ AppWindow {
     subtitleText: win.pickMode ? win.pickHeadline : (win.ap ? win.ap.crumb : "")
     open: Bus.filesOpen
     onDismissed: {
-        if (win.pickMode) {                        // a dialog: Cancel, and his own window comes back as it was
-            win.finishPick(false);
-            return;
-        }
+        // A dialog closed (close button, Ctrl+W/Alt+F4 or the compositor's Super+Q) is a Cancel, and the window
+        // closes with it — never put back to "it was open" (Q-001f 2026-12-05: a compositor close of his own
+        // Files window during a Save left Bus.filesOpen true behind a window that could never show again,
+        // so every later Save dialog was invisible and the browser waited for ever).
+        if (win.pickMode) win.finishPick(false);
         Bus.filesOpen = false;
     }
     implicitWidth: 1180
@@ -114,6 +115,43 @@ AppWindow {
     property var pickTab: null                // the dialog's own tab; his tabs are left exactly as they were
     property int pickBackTab: -1
     property bool pickWasOpen: false
+    // Q-001f: a dialog always comes to the front, focused, on the desktop the asking app is on. His own Files
+    // window, if it was open on another desktop (or minimised), is brought here for the dialog and sent back after.
+    property bool pickRaise: false            // waiting for the window's compositor address to raise it
+    property string pickHomeWs: ""            // the desktop his window was on before the dialog brought it here
+    property string pickHomeAddr: ""
+    property string pickBusyFrom: ""          // HF1: the waiting request already raised the dialog that is up
+    onHyprAddressChanged: if (win.pickRaise && win.hyprAddress !== "") win.raisePick()
+    function raisePick() {
+        if (!win.pickMode) { win.pickRaise = false; return; }
+        if (win.hyprAddress === "") { win.pickRaise = true; return; }    // not mapped yet: onHyprAddressChanged
+        win.pickRaise = false;
+        var a = win.hyprAddress;
+        WinCtl.sync(function () {
+            if (!win.pickMode || win.hyprAddress !== a) return;
+            var w = WinCtl.win(a), m = WinCtl.focusedMon();
+            if (w && m) {
+                var away = w.special || (m.wsId > 0 && w.wsId > 0 && w.wsId !== m.wsId);
+                if (away && win.pickWasOpen && win.pickHomeWs === "") {
+                    win.pickHomeWs = w.special ? String(w.wsName) : String(w.wsId);    // e.g. special:minimized
+                    win.pickHomeAddr = a;
+                }
+                if (away && !w.special) WinCtl.toDesktop(a, String(m.wsId));
+            }
+            WinCtl.focus(a);                  // focus.special: pulls a minimised window to this desktop first
+        });
+    }
+    // the real on-screen state for the portal: shown and known to the compositor (or no compositor to ask)
+    readonly property bool pickMapped: win.visible && (win.hyprAddress !== "" || !WinCtl.haveHypr || win.pickToplevelSeen)
+    readonly property bool pickToplevelSeen: {
+        if (!win.visible) return false;
+        var t = String(win.title || "").trim();
+        for (var i = 0; i < WinCtl.wins.length; i++) {
+            var w = WinCtl.wins[i];
+            if (String(w.cls).toLowerCase() === "org.quickshell" && (w.title === t || w.initTitle === t)) return true;
+        }
+        return false;
+    }
     // A file-type filter is a list of shell globs (`*.png`, `*.[jJ][pP][gG]`, `report-??.txt`); case is ignored,
     // as in every other file dialog. `*` alone (or `*.*`) means everything.
     function globRx(glob) {
@@ -738,6 +776,8 @@ AppWindow {
             finishProc.running = true;
         }
         var tab = win.pickTab, back = win.pickBackTab, wasOpen = win.pickWasOpen;
+        var homeWs = win.pickHomeWs, homeAddr = win.pickHomeAddr;
+        win.pickRaise = false; win.pickHomeWs = ""; win.pickHomeAddr = ""; win.pickBusyFrom = "";
         win.pickMode = false;
         win.pickOut = "";
         win.picked = [];
@@ -753,10 +793,19 @@ AppWindow {
             if (back >= 0 && back < win.tabs.length && back !== win.tabIndex) win.switchTab(back);
         }
         Bus.filesOpen = wasOpen;
+        // his window goes back to the desktop it was on before the dialog brought it over
+        if (wasOpen && homeWs !== "" && homeAddr !== "" && win.hyprAddress === homeAddr && win.visible)
+            WinCtl.toDesktop(homeAddr, homeWs);
     }
     // A dialog starts (IPC pickx / pick). o: { dir, kind, multiple, name, title, accept, filters, filter, fallback }
     function startPick(outPath, o) {
-        if (win.pickMode) { Bus.filesOpen = true; return "busy"; }      // one dialog at a time: show the one that is up
+        // one dialog at a time: show the one that is up. Q-001g HF1: raise it ONCE per waiting request — the portal
+        // asks again every 150 ms, and raising on every retry stole focus from every other window (focus trap).
+        if (win.pickMode) {
+            Bus.filesOpen = true;
+            if (String(outPath) !== win.pickBusyFrom) { win.pickBusyFrom = String(outPath); win.raisePick(); }
+            return "busy";
+        }
         if (!outPath || !String(outPath).length) return "no answer file";
         win.firstOpen();
         win.pickWasOpen = Bus.filesOpen;
@@ -785,7 +834,9 @@ AppWindow {
         win.pickTab = win.tabs[win.tabIndex];
         win.pickOut = String(outPath);
         win.pickMode = true;
+        win.pickHomeWs = ""; win.pickHomeAddr = "";
         Bus.filesOpen = true;
+        win.raisePick();                      // to the front and focused, also when his window was already open elsewhere
         if (win.pickKind === "save") Qt.callLater(win.pickFocusName);
         return "pick " + win.pickKind;
     }
@@ -2137,7 +2188,7 @@ AppWindow {
         target: "files"
         function ready(): string { return "ready"; }
         function engage(): string {
-            if (win.pickMode) { Bus.filesOpen = true; return "dialog"; }
+            if (win.pickMode) { Bus.filesOpen = true; win.raisePick(); return "dialog"; }
             Bus.filesOpen = true;
             win.firstOpen();
             if (win.ap && win.ap.currentPath.length === 0) win.ap.go(win.homePath);
@@ -2194,7 +2245,10 @@ AppWindow {
             return "cancelled";
         }
         function pickstate(): string {
-            return JSON.stringify({ "on": win.pickMode, "kind": win.pickKind, "multiple": win.pickMultiple, "dir": win.pickDir,
+            // mapped / out (Q-001f): the portal answers Cancel when the dialog is up but not really on screen,
+            // or is not its own, so no app can wait for ever on a dialog nobody can see
+            return JSON.stringify({ "on": win.pickMode, "mapped": win.pickMode && win.pickMapped, "out": win.pickOut,
+                                    "visible": win.visible, "address": win.hyprAddress, "kind": win.pickKind, "multiple": win.pickMultiple, "dir": win.pickDir,
                                     "name": win.pickName, "list": win.pickList, "ready": win.pickReady, "clash": win.pickClash,
                                     "button": win.pickButton, "headline": win.pickHeadline, "hint": win.pickHint,
                                     "filters": win.pickFilters.map(function (f) { return f.name; }), "filter": win.pickFilterAt,

@@ -276,6 +276,7 @@ AppWindow {
     property bool formBusy: false
     readonly property bool hasForm: win.isPdf && win.formFields.length > 0
     readonly property int formEdits: Object.keys(win.formVals).length
+    readonly property bool unsavedWork: win.formEdits > 0 || win.formBusy   // AppSlot: never destroyed with unsaved form edits
     function formValue(f) { return win.formVals[f.id] !== undefined ? win.formVals[f.id] : f.value; }
     function formSet(f, v) {
         var m = Object.assign({}, win.formVals);

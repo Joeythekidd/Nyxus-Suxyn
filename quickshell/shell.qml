@@ -732,28 +732,34 @@ ShellRoot {
     // header of `Settings.qml` for why a control center is a FloatingWindow
     // and everything else here is not.
     //
-    // Declared here rather than behind a Loader because a FloatingWindow costs
-    // nothing while `visible` is false: no surface, no buffer, no frames. The
-    // Loader would only move where the same object is built.
+    // perf-memory 12-05: a hidden FloatingWindow still costs its whole object tree, and once
+    // shown it keeps its scene graph, GL context and textures (25-80 MB per app, measured in the
+    // fence; never given back on close). Apps with no work of their own while closed are built
+    // by an AppSlot only while open (+ a short linger) and their IPC target still answers.
+    // Kept always-built, on purpose: Settings (its singletons must live), Calculator (the sum being
+    // typed is not in its state file, and closing must never lose it), Notes (autosave and
+    // no-lost-keystrokes), Media (playback and the mini player), Files (the file picker every
+    // app calls), Calendar (alerts every 15 min), Clock (the focus session feeds the bar),
+    // Screenshot (a Scope, no window).
     Settings {}
-    Condition {}
+    AppSlot { target: "condition"; want: Bus.conditionOpen; Condition {} }
     Notes {}
-    Cards {}
+    AppSlot { target: "cards"; want: Bus.cardsOpen; Cards {} }
     Calculator {}
     Media {}
     Files {}
-    Store {}
-    Reader {}
+    AppSlot { target: "store"; want: Bus.storeOpen; Store {} }
+    AppSlot { target: "reader"; want: Bus.readerOpen; Reader {} }
     CalendarApp {}
-    Viewer {}
-    Archive {}
-    Weather {}
+    AppSlot { target: "viewer"; want: Bus.viewerOpen; Viewer {} }
+    AppSlot { target: "archive"; want: Bus.archiveOpen; Archive {} }
+    AppSlot { target: "weather"; want: Bus.weatherOpen; Weather {} }
     ClockApp {}
     Screenshot {}
-    Help {}
-    Brain {}
-    Hardware {}
-    Sysmon {}
+    AppSlot { target: "help"; want: Bus.helpOpen; Help {} }
+    AppSlot { target: "brain"; want: Bus.brainOpen; Brain {} }
+    AppSlot { target: "hardware"; want: Bus.hardwareOpen; Hardware {} }
+    AppSlot { target: "sysmon"; want: Bus.sysmonOpen; Sysmon {} }
 
     // ── the two settings singletons that must be ALIVE, not merely present ──
     // A QML singleton is constructed on FIRST USE. Both of these do their work

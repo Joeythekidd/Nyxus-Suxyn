@@ -12,6 +12,13 @@ sub-add), so it is shown beside the local ones, refreshed on the same timer, kep
   nyxus_accounts.py remove ID
 Passwords travel on stdin only, never on a command line. No OAuth / cloud-provider sign-in is offered:
 this is plain CalDAV (Nextcloud, Radicale, Baikal, Fastmail, iCloud app passwords ...).
+
+HTTPS ONLY. A password is never sent in the clear: a plain http:// server is refused, and so is a redirect
+that leaves https. Certificates are checked the normal way (the system's trust store).
+
+TWO-WAY. A calendar the server lets us write (`writable` on its subscription) is edited in place: Calendar
+saves an event by PUTting its resource (If-Match: the ETag we last saw, so a change made elsewhere in the
+meantime is never overwritten) and deletes with DELETE (also If-Match). See put_resource / delete_resource.
 """
 from __future__ import annotations
 
@@ -49,8 +56,11 @@ def save(accts: list[dict]) -> str:
     try:
         STORE.parent.mkdir(parents=True, exist_ok=True)
         tmp = STORE.with_suffix(".tmp%d" % os.getpid())
-        tmp.write_text(json.dumps({"version": 1, "accounts": accts}, indent=2) + "\n", encoding="utf-8")
-        os.chmod(tmp, 0o600)
+        # created 0600 from the first byte (never world-readable, not even for a moment)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(fd, 0o600)                             # a leftover tmp file of an older run gets 0600 too
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(json.dumps({"version": 1, "accounts": accts}, indent=2) + "\n")
         os.replace(tmp, STORE)
         return ""
     except OSError as e:
@@ -100,16 +110,131 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
-def _dav(method: str, url: str, auth: str, body: str = "", depth: str = "0", timeout: int = 20) -> tuple[int, str, str]:
-    """(status, body, final url). Follows redirects by hand (urllib will not for PROPFIND/REPORT)."""
+class NotHttps(OSError):
+    """A request (or a redirect) that would leave https: refused before anything is sent."""
+
+
+def is_https(url: str) -> bool:
+    return bool(re.match(r"^https://[^/\s]+", str(url or ""), re.I))
+
+
+class OtherOrigin(OSError):
+    """A redirect to a different scheme, host or port: refused, so the password never follows it there."""
+    def __init__(self, url: str):
+        super().__init__(url)
+        self.url = url
+
+
+def origin(url: str) -> tuple[str, str, int] | None:
+    """(scheme, host, port) of an absolute http(s) URL, None when it is not one (or carries a user:password@)."""
+    try:
+        u = urllib.parse.urlsplit(str(url or "").strip())
+        if u.scheme.lower() not in ("https", "http") or not u.hostname or u.username is not None or u.password is not None:
+            return None
+        return (u.scheme.lower(), u.hostname.lower().rstrip("."), u.port or (443 if u.scheme.lower() == "https" else 80))
+    except ValueError:                                   # a bad port number, a broken [IPv6] host
+        return None
+
+
+def same_origin(a: str, b: str) -> bool:
+    oa = origin(a)
+    return oa is not None and oa == origin(b)
+
+
+def _segments(path: str) -> list[str] | None:
+    """The decoded path segments, None when one of them is "." or ".." (a way out of the collection)."""
+    segs = [urllib.parse.unquote(x) for x in path.split("/")]
+    if any(x in (".", "..") or "/" in x or "\\" in x for x in segs):
+        return None
+    return segs
+
+
+def inside(href: str, coll: str) -> bool:
+    """True when href is a resource INSIDE the collection coll: same scheme/host/port and under its path
+    (no "..", no user:password@, no fragment). The collection itself is not inside itself."""
+    if not same_origin(href, coll):
+        return False
+    try:
+        h, c = urllib.parse.urlsplit(href.strip()), urllib.parse.urlsplit(coll.strip())
+    except ValueError:
+        return False
+    if h.fragment or h.query:
+        return False
+    hs, cs = _segments(h.path), _segments(c.path.rstrip("/") + "/")
+    if hs is None or cs is None:
+        return False
+    cs = cs[:-1]                                         # the trailing "" of "/coll/"
+    return len(hs) > len(cs) and hs[:len(cs)] == cs and any(hs[len(cs):])
+
+
+def collections(aid: str) -> list[str]:
+    """Every calendar collection URL this account owns: the ones saved with the account and the subscriptions
+    made from it. A write (PUT/DELETE) with the account's password may only go inside one of these."""
+    out = []
+    for a in load():
+        if a["id"] == aid:
+            out += [str(c.get("url") or "") for c in a.get("calendars", []) if isinstance(c, dict)]
+    try:
+        import nyxus_calendars as cl
+        out += [str(c["sub"].get("url") or "") for c in cl.load()["calendars"]
+                if isinstance(c.get("sub"), dict) and c["sub"].get("account") == aid]
+    except Exception:                                    # the calendar store unreadable: the account list alone
+        pass
+    return [u for u in dict.fromkeys(x.strip() for x in out) if is_https(u)]
+
+
+OUTSIDE = "That event points outside this account's calendars, so nothing was sent to it."
+
+
+def in_account(aid: str, href: str) -> bool:
+    return any(inside(href, c) for c in collections(aid))
+
+
+_UNFORGEABLE = re.compile(r"^X-NYXUS-(?!INVITEE[;:])", re.I)
+
+
+def strip_private(text: str) -> str:
+    """Server or feed text with every X-NYXUS-* property removed, BEFORE anything reads it. Those names are this
+    computer's own bookkeeping (where an event lives on the server, its version, its calendar), so a server or a
+    feed must never be able to set them. Works on the unfolded lines, split exactly the way parse_ics splits
+    them (CRLF, LF and a bare CR), so a folded or CR-hidden name is caught too. X-NYXUS-INVITEE is kept: it is an
+    invitee without an e-mail address (what this computer writes for one), read exactly like an ATTENDEE."""
+    out: list[str] = []
+    for ln in str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        if ln[:1] in (" ", "\t") and out:
+            out[-1] += ln[1:]
+        else:
+            out.append(ln)
+    return "\r\n".join(ln for ln in out if not _UNFORGEABLE.match(ln))
+
+
+LAST_HEADERS: dict = {}
+
+
+def _dav(method: str, url: str, auth: str, body: str = "", depth: str = "0", timeout: int = 20,
+         ctype: str = "application/xml; charset=utf-8", extra: dict | None = None) -> tuple[int, str, str]:
+    """(status, body, final url). Follows redirects by hand (urllib will not for PROPFIND/REPORT), never off https
+    and never to another origin: a redirect to a different scheme, host or port is refused (OtherOrigin) before
+    anything is sent there, so the password only ever goes to the server it was given for.
+    The response headers of the last answer are kept in LAST_HEADERS (lower-case names)."""
+    LAST_HEADERS.clear()
+    first = url
     for _ in range(5):
-        req = urllib.request.Request(url, data=body.encode("utf-8") if body else None, method=method,
-                                     headers={"Authorization": auth, "Depth": depth, "Content-Type": "application/xml; charset=utf-8",
-                                              "User-Agent": "Nyxus-Accounts"})
+        if not is_https(url):
+            raise NotHttps(url)
+        if not same_origin(url, first):
+            raise OtherOrigin(url)
+        h = {"Authorization": auth, "Content-Type": ctype, "User-Agent": "Nyxus-Accounts"}
+        if depth is not None:
+            h["Depth"] = depth
+        h.update(extra or {})
+        req = urllib.request.Request(url, data=body.encode("utf-8") if body else None, method=method, headers=h)
         try:
             with _OPENER.open(req, timeout=timeout) as r:
+                LAST_HEADERS.update({k.lower(): v for k, v in r.headers.items()})
                 return r.status, r.read(12 * 1024 * 1024).decode("utf-8", "replace"), url
         except urllib.error.HTTPError as e:
+            LAST_HEADERS.update({k.lower(): v for k, v in (e.headers or {}).items()})
             if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
                 url = urllib.parse.urljoin(url, e.headers["Location"])
                 continue
@@ -134,9 +259,21 @@ def _href_of(root, path: str) -> str:
     return (e.text or "").strip() if e is not None else ""
 
 
+HTTPS_ONLY = "Only secure (https://) servers can be used, so your password is never sent in the clear."
+
+
+def _elsewhere(e: OtherOrigin) -> str:
+    o = origin(e.url)
+    where = ("%s:%d" % (o[1], o[2])) if o else "another address"
+    return ("The server tried to send your sign-in on to a different server (%s), so it was stopped. "
+            "If you trust that server, enter its address instead." % where)
+
+
 def discover(server: str, user: str, pw: str) -> dict:
     server = server.strip()
-    if not re.match(r"^https?://", server, re.I):
+    if re.match(r"^http://", server, re.I):
+        return {"ok": False, "error": HTTPS_ONLY}
+    if not re.match(r"^https://", server, re.I):
         server = "https://" + server
     auth = _auth(user, pw)
     try:
@@ -154,14 +291,19 @@ def discover(server: str, user: str, pw: str) -> dict:
         home = urllib.parse.urljoin(url2, _href_of(ET.fromstring(body), ".//c:calendar-home-set/d:href") or url2)
         st, body, url3 = _dav("PROPFIND", home, auth,
                               '<d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav" xmlns:a="http://apple.com/ns/ical/">'
-                              '<d:prop><d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/></d:prop></d:propfind>',
+                              '<d:prop><d:displayname/><d:resourcetype/><a:calendar-color/><c:supported-calendar-component-set/>'
+                              '<d:current-user-privilege-set/></d:prop></d:propfind>',
                               depth="1")
         if st not in (200, 207):
             return {"ok": False, "error": _problem(st)}
     except (ET.ParseError, ValueError):
         return {"ok": False, "error": "That address did not answer like a calendar server."}
-    except OSError:
-        return {"ok": False, "error": "Could not reach the server. Is this computer online?"}
+    except NotHttps:
+        return {"ok": False, "error": "The server tried to send the sign-in to an insecure (http) address, so it was stopped."}
+    except OtherOrigin as e:
+        return {"ok": False, "error": _elsewhere(e)}
+    except OSError as e:
+        return {"ok": False, "error": _net_problem(e)}
     cals = []
     for r in ET.fromstring(body).findall("d:response", NS):
         if r.find(".//d:resourcetype/c:calendar", NS) is None:
@@ -171,20 +313,38 @@ def discover(server: str, user: str, pw: str) -> dict:
             continue                                     # a task list, not a calendar
         href = urllib.parse.urljoin(url3, _href_of(r, "d:href"))
         name = (r.findtext(".//d:displayname", default="", namespaces=NS) or "").strip() or href.rstrip("/").rsplit("/", 1)[-1]
-        cals.append({"url": href, "name": name[:60], "colour": SLOTS[len(cals) % len(SLOTS)]})
+        # RFC 3744 current-user-privilege-set: a calendar shared read-only says so before the first write is refused
+        # (no privilege set at all = unknown: treat as writable; the first 403 still marks it read-only)
+        privs = r.find(".//d:current-user-privilege-set", NS)
+        writable = True
+        if privs is not None:
+            names = {p.tag.rsplit("}", 1)[-1] for p in privs.findall("d:privilege/*", NS)}
+            writable = bool(names & {"all", "write", "write-content", "bind"})
+        cals.append({"url": href, "name": name[:60], "colour": SLOTS[len(cals) % len(SLOTS)], "writable": writable})
     if not cals:
         return {"ok": False, "error": "Signed in, but this account has no calendars."}
     return {"ok": True, "calendars": cals}
 
 
+def _net_problem(e: BaseException) -> str:
+    import ssl
+    r = getattr(e, "reason", e)
+    if isinstance(r, ssl.SSLCertVerificationError) or isinstance(e, ssl.SSLCertVerificationError):
+        return "The server's security certificate could not be verified, so nothing was sent."
+    return "Could not reach the server. Is this computer online?"
+
+
 def fetch_caldav(aid: str, url: str) -> tuple[str | None, str]:
-    """All events of one calendar as one .ics text, or (None, a sentence)."""
+    """All events of one calendar as one .ics text, or (None, a sentence). Each VEVENT carries where it lives
+    on the server (X-NYXUS-HREF) and its version (X-NYXUS-ETAG), so an edit can be written back to it."""
+    if not is_https(url):
+        return None, HTTPS_ONLY
     auth = basic_header(aid)
     if not auth:
         return None, "The saved password for this account is missing. Remove the account and add it again."
     a, b = datetime.now() - timedelta(days=365), datetime.now() + timedelta(days=730)
     body = ('<?xml version="1.0" encoding="utf-8"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">'
-            '<d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">'
+            '<d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">'
             '<c:time-range start="%s" end="%s"/></c:comp-filter></c:comp-filter></c:filter></c:calendar-query>'
             % (a.strftime("%Y%m%dT000000Z"), b.strftime("%Y%m%dT000000Z")))
     try:
@@ -192,14 +352,85 @@ def fetch_caldav(aid: str, url: str) -> tuple[str | None, str]:
         if st not in (200, 207):
             return None, _problem(st)
         events = []
-        for cd in ET.fromstring(text).iter("{urn:ietf:params:xml:ns:caldav}calendar-data"):
-            for m in re.finditer(r"BEGIN:VEVENT.*?END:VEVENT", cd.text or "", re.S):
-                events.append(m.group(0))
+        for resp in ET.fromstring(text).findall("d:response", NS):
+            href = urllib.parse.urljoin(url, _href_of(resp, "d:href"))
+            if not inside(href, url):                    # an answer about something outside this calendar: ignored
+                continue
+            etag = (resp.findtext(".//d:getetag", default="", namespaces=NS) or "").strip()
+            cd = resp.find(".//c:calendar-data", NS)
+            data = strip_private((cd.text if cd is not None else "") or "")   # the server can never set our X-NYXUS-*
+            for m in re.finditer(r"BEGIN:VEVENT.*?END:VEVENT", data, re.S):
+                ev = m.group(0)
+                tag = "X-NYXUS-HREF:%s\r\n" % href.replace("\r", "").replace("\n", "")
+                if etag:
+                    tag += "X-NYXUS-ETAG:%s\r\n" % etag.replace("\r", "").replace("\n", "")
+                events.append(ev[: -len("END:VEVENT")] + tag + "END:VEVENT")
     except (ET.ParseError, ValueError):
         return None, "The server sent something unreadable."
-    except OSError:
-        return None, "Could not reach the server. Is this computer online?"
+    except NotHttps:
+        return None, "The server redirected to an insecure (http) address, so nothing was sent."
+    except OtherOrigin as e:
+        return None, _elsewhere(e)
+    except OSError as e:
+        return None, _net_problem(e)
     return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Nyxus//CalDAV//EN\r\n" + "\r\n".join(events) + "\r\nEND:VCALENDAR\r\n", ""
+
+
+def put_resource(aid: str, href: str, ics: str, etag: str = "") -> dict:
+    """Write one calendar object. etag "" = it is new (If-None-Match: *, never overwrites one that exists);
+    else If-Match: etag (never overwrites a change made elsewhere). -> {ok, etag} | {ok: False, status, error}."""
+    if not is_https(href):
+        return {"ok": False, "status": 0, "error": HTTPS_ONLY}
+    if not in_account(aid, href):
+        return {"ok": False, "status": 0, "error": OUTSIDE}
+    auth = basic_header(aid)
+    if not auth:
+        return {"ok": False, "status": 0, "error": "The saved password for this account is missing. Remove the account and add it again."}
+    cond = {"If-Match": etag} if etag else {"If-None-Match": "*"}
+    try:
+        st, _body, _u = _dav("PUT", href, auth, ics, depth=None, ctype="text/calendar; charset=utf-8", extra=cond)
+    except NotHttps:
+        return {"ok": False, "status": 0, "error": "The server redirected to an insecure (http) address, so nothing was sent."}
+    except OtherOrigin as e:
+        return {"ok": False, "status": 0, "error": _elsewhere(e)}
+    except OSError as e:
+        return {"ok": False, "status": 0, "error": _net_problem(e)}
+    if st in (200, 201, 204):
+        return {"ok": True, "etag": LAST_HEADERS.get("etag", "")}
+    return {"ok": False, "status": st, "error": _write_problem(st)}
+
+
+def delete_resource(aid: str, href: str, etag: str = "") -> dict:
+    if not is_https(href):
+        return {"ok": False, "status": 0, "error": HTTPS_ONLY}
+    if not in_account(aid, href):
+        return {"ok": False, "status": 0, "error": OUTSIDE}
+    auth = basic_header(aid)
+    if not auth:
+        return {"ok": False, "status": 0, "error": "The saved password for this account is missing. Remove the account and add it again."}
+    try:
+        st, _body, _u = _dav("DELETE", href, auth, "", depth=None, extra={"If-Match": etag} if etag else {})
+    except NotHttps:
+        return {"ok": False, "status": 0, "error": "The server redirected to an insecure (http) address, so nothing was sent."}
+    except OtherOrigin as e:
+        return {"ok": False, "status": 0, "error": _elsewhere(e)}
+    except OSError as e:
+        return {"ok": False, "status": 0, "error": _net_problem(e)}
+    if st in (200, 204, 404):                            # 404: already gone, which is what was asked
+        return {"ok": True}
+    return {"ok": False, "status": st, "error": _write_problem(st)}
+
+
+def _write_problem(st: int) -> str:
+    if st == 412:
+        return "This event was changed on the server in the meantime. The calendar has been refreshed: look at it again and redo your change."
+    if st in (401,):
+        return "The server refused the saved user name or password."
+    if st in (403, 405):
+        return "The server does not let you change this calendar."
+    if st == 507:
+        return "The server is out of space."
+    return _problem(st)
 
 
 # ── commands ─────────────────────────────────────────────────────────────────
@@ -217,6 +448,8 @@ def add(p: dict) -> dict:
     chosen = [c for c in p.get("calendars", []) if isinstance(c, dict) and c.get("url")]
     if not (server and user and pw):
         return {"ok": False, "error": "Fill in the server, user name and password."}
+    if re.match(r"^http://", server, re.I):
+        return {"ok": False, "error": HTTPS_ONLY}
     if not chosen:
         return {"ok": False, "error": "Tick at least one calendar to add."}
     aid = "dav-" + uuid.uuid4().hex[:8]
@@ -224,7 +457,7 @@ def add(p: dict) -> dict:
     e = _secret_store(aid, name, pw)
     if e:
         return {"ok": False, "error": e}
-    if not re.match(r"^https?://", server, re.I):
+    if not re.match(r"^https://", server, re.I):
         server = "https://" + server
     accts = load()
     accts.append({"id": aid, "kind": "caldav", "name": name[:60], "server": server, "user": user,
@@ -236,7 +469,7 @@ def add(p: dict) -> dict:
     done, failed = [], []
     for c in chosen:
         r = _calio("sub-add", json.dumps({"url": c["url"], "name": c.get("name", ""), "colour": c.get("colour"),
-                                          "interval": 360, "account": aid}))
+                                          "interval": 15, "account": aid, "writable": c.get("writable", True) is not False}))
         (done if r.get("ok") else failed).append({"url": c["url"], "name": c.get("name", ""), "id": (r.get("calendar") or {}).get("id", ""),
                                                   "error": r.get("error", "")})
     accts = load()

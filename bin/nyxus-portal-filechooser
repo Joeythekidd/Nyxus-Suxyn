@@ -14,7 +14,10 @@ portals.conf had to keep FileChooser=gtk and every Save dialog was the plain GTK
 
 Requests are answered asynchronously (the bus is never blocked while a dialog is open), one dialog at a
 time (a second request waits its turn), and a request the app takes back (Request.Close) closes the dialog.
-If the shell goes away while a dialog is up, the app gets "cancelled" instead of waiting for ever.
+If the shell goes away while a dialog is up, the app gets "cancelled" instead of waiting for ever. The same
+happens when the dialog is up but not really on screen ("mapped" false in `files pickstate`), or the dialog
+that is up is not this request's (another answer file) — two checks in a row (Q-001f, 2026-12-05: a Files
+window closed by the compositor under a Save dialog left Chromium waiting for ever).
 
 Environment (tests only): NYXUS_PORTAL_QS = the `qs ipc … call` prefix, e.g. "qs ipc --pid 123 call".
 """
@@ -307,6 +310,32 @@ def qs_call(*args: str, timeout: float = 8.0) -> tuple[int, str]:
         return 1, str(e)
 
 
+def dialog_trouble(rc: int, out: str, answer_file: str) -> str:
+    """Why the dialog for answer_file is NOT up and on screen, from a `files pickstate` reply; "" = all good.
+
+    "no shell"      the call failed (shell gone, restarting, Files not loaded)
+    "unreadable"    the reply is not the state object
+    "not up"        no dialog (the shell restarted under it, or it was closed without an answer)
+    "not ours"      a dialog is up, but for another answer file
+    "not on screen" the dialog is up but its window is not mapped (closed by the compositor, never shown)
+    An older shell without "mapped" / "out" is judged on "on" alone, as before."""
+    if rc != 0:
+        return "no shell"
+    try:
+        st = json.loads(out)
+    except ValueError:
+        return "unreadable"
+    if not isinstance(st, dict):
+        return "unreadable"
+    if not st.get("on"):
+        return "not up"
+    if "out" in st and str(st.get("out") or "") not in ("", answer_file):
+        return "not ours"
+    if "mapped" in st and not st.get("mapped"):
+        return "not on screen"
+    return ""
+
+
 # ── one request ──────────────────────────────────────────────────────────────
 class Job:
     def __init__(self, svc: "Service", invocation, method: str, handle: str, title: str, options: dict):
@@ -321,6 +350,7 @@ class Job:
         self.done = False
         self.next_alive = 0.0
         self.misses = 0
+        self.last_why = ""
 
     # the Request object the frontend closes when the app takes its request back
     def export(self) -> None:
@@ -371,18 +401,22 @@ class Job:
             self.answer(text)
             return
         now = time.monotonic()
-        if now >= self.next_alive:                         # the shell crashed / was restarted under the dialog
+        if now >= self.next_alive:                         # the shell crashed / was restarted / the dialog is not on screen
             self.next_alive = now + ALIVE_EVERY
             rc, out = qs_call("files", "pickstate", timeout=4)
-            up = False
-            if rc == 0:
-                try:
-                    up = bool(json.loads(out).get("on"))
-                except ValueError:
-                    up = False
-            self.misses = 0 if up else self.misses + 1
+            why = dialog_trouble(rc, out, str(self.out))
+            if why and why != self.last_why:
+                log("dialog check:", why, self.handle)
+            self.last_why = why
+            self.misses = self.misses + 1 if why else 0
             if self.misses >= 2 and not self.out.is_file():
-                log("the dialog is gone without an answer:", self.handle)
+                log("the dialog is gone without an answer (" + why + "):", self.handle)
+                # the shell may still hold it: take it down there too. Q-001g HF2: also when the shell did not
+                # answer ("no shell": hung or restarting) or answered garbage, so a shell that comes back is not
+                # left with an orphan dialog that saves nowhere and says "busy" to the next request. Harmless when
+                # the shell is really gone (the call just fails); pickcancel only acts on this request's own file.
+                if why in ("not on screen", "no shell", "unreadable"):
+                    qs_call("files", "pickcancel", str(self.out), timeout=4)
                 self.finish(1, {})
 
     def answer(self, text: str) -> None:

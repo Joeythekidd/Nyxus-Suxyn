@@ -224,6 +224,15 @@ FloatingWindow {
             }
         } catch (e) { }
         if (win.visible) WinCtl.claim(win);
+        // Built already open (an AppSlot builds an app only when it is wanted): the app's own
+        // onOpenChanged / onVisibleChanged never saw the change, so replay them once everything is
+        // complete. That is where apps load their data, take keys and arm the size memory.
+        if (win.open) Qt.callLater(win.replayOpen);
+    }
+    function replayOpen() {
+        if (!win.open) return;
+        win.openChanged();
+        if (win.visible) win.visibleChanged();
     }
     Component.onDestruction: WinCtl.release(win)
 
@@ -269,15 +278,58 @@ FloatingWindow {
     // goes invisible without anyone clearing its Bus.*Open flag, so `open`
     // stayed true and its pollers (Hardware/Sysmon/HardwareCaps) kept
     // spawning helpers behind a window nobody could see. Treat that like the
-    // close button. If the consumer cleared `open`, put the visibility
-    // binding back so the next open shows the window again.
+    // close button.
+    // Q-001f (2026-12-05): the visibility binding is ALWAYS put back afterwards, whatever the consumer did.
+    // The compositor's close assigned `visible` and so broke `visible: win.open`; it used to be restored only
+    // when the consumer cleared `open`, so a consumer that left `open` true (Files during a Save dialog put
+    // Bus.filesOpen back to "was open") left a window that could never show again — and the browser that
+    // asked for the dialog waited for ever. Now:
+    //   · the consumer cleared `open` (every app's close)  -> the window stays closed and opens again normally;
+    //   · the consumer kept `open` on purpose (an unsaved-changes question, Viewer / ShotEditor) -> the window
+    //     comes straight back with its question, as a close with unsaved work does on Windows and macOS.
+    // `open` itself is never assigned here: that would cut the consumer's binding to its Bus flag.
+    // Q-001g (2026-12-05): the kept-open re-show waits for the compositor to FINISH the close. Re-showing
+    // from Qt.callLater ran while the old surface was still being torn down, so the request was lost and the
+    // window stayed open-but-invisible for good (Gate 2 run vq001f-G: Viewer with an unsaved edit). Now a
+    // timer re-shows it once the old surface is gone, from a clean hidden state (visible=false, then the
+    // binding), and a check after that tries again (at most 3 times) if the window still is not up.
+    property bool _rebinding: false
+    property int _reshowTries: 0
+    function _rebindVisible() {
+        win._rebinding = false;
+        win.visible = Qt.binding(function () { return win.open; });
+    }
+    function _reshow() {
+        if (!win.open) { win._reshowTries = 0; win._rebindVisible(); return; }   // closed meanwhile: plain rebind
+        win.visible = false;            // from a clean hidden state, so the binding below really maps a new surface
+        win._rebindVisible();
+        reshowCheck.restart();
+    }
+    Timer { id: reshowTimer; interval: 220; onTriggered: win._reshow() }
+    Timer {
+        id: reshowCheck
+        interval: 450
+        onTriggered: {
+            if (win.open && !win.visible && win._reshowTries < 3) {
+                win._reshowTries += 1;
+                console.warn("AppWindow: '" + win.titleText + "' did not come back; trying again (" + win._reshowTries + ")");
+                win._rebinding = true;
+                reshowTimer.restart();
+            } else win._reshowTries = 0;
+        }
+    }
     onVisibleChanged: {
         if (win.visible) { win.sizeReady = false; sizeArm.restart(); WinCtl.claim(win); }
         else { sizeSettle.stop(); layoutsHover.stop(); WinCtl.release(win); win.maxFlag = false; }
-        if (!win.visible && win.open) {
+        if (!win.visible && win.open && !win._rebinding) {
             win.dismissed();
-            if (!win.open)
-                win.visible = Qt.binding(function () { return win.open; });
+            if (!win.open) win._rebindVisible();
+            else {
+                // kept open: show it again once this close has finished (not from inside the change handler)
+                console.info("AppWindow: '" + win.titleText + "' kept open after a compositor close; showing it again");
+                win._rebinding = true;
+                reshowTimer.restart();
+            }
         }
     }
 
