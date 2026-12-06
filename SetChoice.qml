@@ -465,8 +465,8 @@ Item {
                         // ROSE: a quiet row (PORT.md 3.6); the chosen one is lit
                         HoverWash { visible: Theme.rose; anchors.fill: parent; radius: Theme.r1 - 2; rose: Theme.rose
                             hovered: (optHov.hovered || opt.index === menu.hi) && !opt.on; pressed: optTap.pressed }
-                        RimLight { visible: Theme.rose && opt.on; anchors.fill: parent; radius: Theme.r1 - 2; small: true
-                            on: opt.on; ignite: false; spill: 0; hot: optHov.hovered || opt.index === menu.hi }
+                        Loader { active: Theme.rose && opt.on; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.r1 - 2; small: true
+                            on: opt.on; ignite: false; spill: 0; hot: optHov.hovered || opt.index === menu.hi } }
                         StateEdge {
                             visible: !Theme.rose
                             hovered: optHov.hovered || opt.index === menu.hi

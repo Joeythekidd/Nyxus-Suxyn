@@ -495,8 +495,8 @@ Item {
                     }
 
                     // the hover / keyboard tint
-                    RimLight { visible: Theme.rose && !row.sep && row.danger; anchors.fill: parent; radius: Theme.rIn; heat: true
-                        body: false; spill: 0; rimRest: 0; hot: row.hot; litHover: 0.34 }
+                    Loader { active: Theme.rose && !row.sep && row.danger; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rIn; heat: true
+                        body: false; spill: 0; rimRest: 0; hot: row.hot; litHover: 0.34 } }
                     RoseFace {
                         asRow: true; hot: row.hot && !row.danger
                         visible: !row.sep

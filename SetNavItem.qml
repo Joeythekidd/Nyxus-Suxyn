@@ -21,8 +21,8 @@ Item {
     Layout.fillWidth: true
     implicitHeight: 38
 
-    RimLight { visible: Theme.rose && nav.selected; anchors.fill: parent; radius: Theme.rPlate; small: true; on: nav.selected
-        ignite: false; spill: 0.7; hot: hov.hovered }
+    Loader { active: Theme.rose && nav.selected; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rPlate; small: true; on: nav.selected
+        ignite: false; spill: 0.7; hot: hov.hovered } }
     HoverWash { visible: Theme.rose; rose: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; hovered: hov.hovered && !nav.selected }
     Rectangle {
         anchors.fill: parent

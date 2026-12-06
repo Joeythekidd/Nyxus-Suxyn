@@ -84,8 +84,8 @@ Item {
         anchors.fill: parent
 
         // ROSE: as the Settings index: the current entry is a plate that is ON
-        RimLight { visible: Theme.rose && n.current; anchors.fill: parent; radius: Theme.rPlate; small: true; on: n.current
-            ignite: false; spill: 0.7; hot: hh.hovered }
+        Loader { active: Theme.rose && n.current; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rPlate; small: true; on: n.current
+            ignite: false; spill: 0.7; hot: hh.hovered } }
         SmoothRect {
             visible: !Theme.rose
             anchors.fill: parent

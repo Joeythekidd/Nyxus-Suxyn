@@ -68,8 +68,13 @@ Item {
     readonly property string roseRole: et.edgeWidth <= 0 ? "bare"
                                      : et.fill.a === 0 && et.edgeWidth > Theme.hair ? "ring"
                                      : et.fill.a >= 0.9 ? "sheet" : et._voidFill ? "well" : "plate"
+    // made the first time it can be seen, then kept (as RoseFace)
+    readonly property bool _onScreen: et.visible && et.Window.window !== null && et.Window.window.visible
+    property bool _made: false
+    on_OnScreenChanged: if (et._onScreen) et._made = true
+    Component.onCompleted: if (et._onScreen) et._made = true
     Loader {
-        active: Theme.rose
+        active: Theme.rose && et._made
         anchors.fill: parent
         sourceComponent: et.roseRole === "well" ? roseWell : et.roseRole === "plate" ? rosePlate : roseFlat
     }

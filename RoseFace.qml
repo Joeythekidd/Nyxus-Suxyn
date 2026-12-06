@@ -30,6 +30,12 @@ Item {
     property real litHover: f.heat ? 0.55 : Theme.litHover
     property real rimFloor: 0
 
+    // The shell builds every app window at start-up. The faces (either look) are made the first time they can be SEEN (the item
+    // and its window are both up) and then kept: thousands of plates for windows nobody opened cost 200 MB.
+    readonly property bool _onScreen: f.visible && f.Window.window !== null && f.Window.window.visible
+    property bool _made: false
+    on_OnScreenChanged: if (f._onScreen) f._made = true
+
     transform: Translate { y: Theme.rose && f.sink && !f.asField && f.pressed && !f.still ? 1 : 0 }
     // asWell: a surface that HOLDS data (a list, a page, a log): the carved well, light pooled on its floor
     property bool asWell: false
@@ -38,11 +44,6 @@ Item {
     property bool asField: false
     property color edgeInk: "transparent"
     property int edgeInkW: 1
-    Loader {
-        anchors.fill: parent
-        active: Theme.rose && f.asWell
-        sourceComponent: RoseWell { radius: f.roseRadius; poolA: f.poolA }
-    }
     // asRow: a list row. Nothing at rest; hover = the lavender wash and the rim (HoverWash); chosen = the rim
     // and `rowLit` of the light, so the small print on the row still reads
     property bool asRow: false
@@ -50,37 +51,39 @@ Item {
     property bool _woke: false
     onHotChanged: if (f.hot) f._woke = true
     onOnChanged: if (f.on) f._woke = true
-    Component.onCompleted: if (f.hot || f.on) f._woke = true
+    Component.onCompleted: {
+        if (f.hot || f.on) f._woke = true;
+        if (f._onScreen) f._made = true;
+    }
+    // ONE loader holds whichever face is worn
     Loader {
         anchors.fill: parent
-        active: Theme.rose && f.asRow && f._woke      // made the first time it is needed
-        sourceComponent: Item {
-            HoverWash { anchors.fill: parent; rose: true; radius: f.roseRadius; hovered: f.hot && !f.on; pressed: f.pressed }
-            RimLight { visible: f.on; anchors.fill: parent; radius: f.roseRadius; small: true; spill: 0; ignite: false; hot: f.on; pressed: f.pressed; litHover: f.rowLit }
-        }
+        active: f._made && (!Theme.rose || !f.asRow || f._woke)       // a rose row has nothing until it is first touched
+        sourceComponent: !Theme.rose ? (f.plain ? plainFace : smoothFace) : f.asRow ? rowFace : f.asWell ? wellFace : plateFace
     }
     Loader {
         anchors.fill: parent
-        active: Theme.rose && !f.asRow && !f.asWell
-        sourceComponent: RimLight {
-            radius: f.roseRadius
-            on: f.on; hot: f.hot; pressed: f.pressed; still: f.still; heat: f.heat
-            small: f.small || f.asField; well: f.carved || f.asField; body: f.inkBody; ignite: f.ignite; spill: f.asField ? 0 : f.spillA
-            rimRest: f.rimRest; litHover: f.asField ? 0 : f.litHover; rimFloor: f.asField ? 0.34 : f.rimFloor
-        }
-    }
-    Loader {
-        anchors.fill: parent
-        active: Theme.rose && f.edgeInk.a > 0
-        sourceComponent: SmoothRect { radius: f.roseRadius; color: "transparent"; border.width: f.edgeInkW; border.color: f.edgeInk }
-    }
-    Loader {
-        anchors.fill: parent
-        active: !Theme.rose
-        sourceComponent: f.plain ? plainFace : smoothFace
+        active: Theme.rose && f._made && f.edgeInk.a > 0
+        sourceComponent: edgeFace
     }
     Component { id: smoothFace
         SmoothRect { radius: f.radius; color: f.color; border.width: f.border.width; border.color: f.border.color } }
     Component { id: plainFace
         Rectangle { radius: f.radius; color: f.color; border.width: f.border.width; border.color: f.border.color } }
+    Component { id: wellFace
+        RoseWell { radius: f.roseRadius; poolA: f.poolA } }
+    Component { id: rowFace
+        Item {
+            HoverWash { anchors.fill: parent; rose: true; radius: f.roseRadius; hovered: f.hot && !f.on; pressed: f.pressed }
+            RimLight { visible: f.on; anchors.fill: parent; radius: f.roseRadius; small: true; spill: 0; ignite: false; hot: f.on; pressed: f.pressed; litHover: f.rowLit }
+        } }
+    Component { id: plateFace
+        RimLight {
+            radius: f.roseRadius
+            on: f.on; hot: f.hot; pressed: f.pressed; still: f.still; heat: f.heat
+            small: f.small || f.asField; well: f.carved || f.asField; body: f.inkBody; ignite: f.ignite; spill: f.asField ? 0 : f.spillA
+            rimRest: f.rimRest; litHover: f.asField ? 0 : f.litHover; rimFloor: f.asField ? 0.34 : f.rimFloor
+        } }
+    Component { id: edgeFace
+        SmoothRect { radius: f.roseRadius; color: "transparent"; border.width: f.edgeInkW; border.color: f.edgeInk } }
 }

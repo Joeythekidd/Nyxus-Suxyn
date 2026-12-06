@@ -58,7 +58,7 @@ Item {
 
     // ROSE (PORT.md 3.6): a quiet row: lavender wash and the rim on hover; the chosen row is lit
     HoverWash { visible: Theme.rose; rose: Theme.rose; anchors.fill: parent; radius: Theme.rIn; hovered: hh.hovered && r.tappable && !r.selected; pressed: rowTap.pressed }
-    RimLight { visible: Theme.rose && r.selected; anchors.fill: parent; radius: Theme.rIn; on: r.selected; ignite: false; spill: 0; small: true; hot: hh.hovered; opacity: 0.8 }
+    Loader { active: Theme.rose && r.selected; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rIn; on: r.selected; ignite: false; spill: 0; small: true; hot: hh.hovered; opacity: 0.8 } }
     Rectangle {
         visible: !Theme.rose
         anchors.fill: parent

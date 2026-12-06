@@ -72,7 +72,7 @@ Flickable {
                 Layout.fillHeight: true
                 HoverHandler { id: heroHov }
                 RoseFace {
-                    asWell: true; roseRadius: Theme.rPlate; edgeInk: heroHov.hovered ? Theme.soften(Theme.roseLavender, 0.55) : "transparent"
+                    asWell: true; poolA: heroImg.status === Image.Ready ? 0 : 0.22; roseRadius: Theme.rPlate; edgeInk: heroHov.hovered ? Theme.soften(Theme.roseLavender, 0.55) : "transparent"
                     anchors.fill: parent
                     radius: Theme.r3
                     color: Theme.soften(Theme.void_, 0.55)
@@ -101,6 +101,7 @@ Flickable {
                     }
                     // fade the shot into the card so the text side stays calm
                     Rectangle {
+                        visible: !Theme.rose || heroImg.status === Image.Ready      // no shot: no fade, or its edge cuts the pool
                         anchors.fill: heroImg
                         gradient: Gradient {
                             orientation: Gradient.Horizontal

@@ -46,8 +46,8 @@ Item {
     Keys.onDownPressed: function (e) { e.accepted = nav._step(true); }
 
     // ROSE: the current section is a plate that is ON (the light comes up from its foot); the others are quiet rows
-    RimLight { visible: Theme.rose && nav.current; anchors.fill: parent; radius: Theme.rPlate; small: true; on: nav.current
-        ignite: false; spill: 0.7; hot: hov.hovered }
+    Loader { active: Theme.rose && nav.current; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rPlate; small: true; on: nav.current
+        ignite: false; spill: 0.7; hot: hov.hovered } }
     SmoothRect {
         visible: !Theme.rose
         anchors.fill: parent; radius: Theme.r2
