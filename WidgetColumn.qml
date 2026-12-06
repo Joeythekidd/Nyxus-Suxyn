@@ -539,7 +539,7 @@ Flickable {
         property bool lit: ik.on
         width: 24; height: 24
         // ROSE (PORT.md 3.1): a small plate, r 6 (the play key round); a transport key's plate shows only on hover
-        RimLight { visible: Theme.rose && (!ik.theme || ik.round || ikArea.containsMouse); anchors.fill: parent; small: true
+        RimLight { visible: Theme.rose && (ik.round || ik.lit || ikArea.containsMouse); anchors.fill: parent; small: true
             radius: ik.round ? width / 2 : Theme.rIn; on: ik.lit; hot: ikArea.containsMouse; pressed: ikArea.pressed; spill: ik.round ? 1 : 0.55 }
         transform: Translate { y: Theme.rose && ikArea.pressed ? 1 : 0 }
         HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: ikArea.containsMouse; pressed: ikArea.pressed }
@@ -1503,7 +1503,7 @@ Flickable {
             id: sf
             readonly property int sz: col.sz("sticky")
             readonly property int minH: sf.sz === 1 ? 300 : 0
-            readonly property int pitch: Theme.s9 + Theme.s4          // a ruled row and the gap under it
+            readonly property int pitch: Theme.rose ? Theme.s9 : Theme.s9 + Theme.s4   // a ruled row and the gap under it (ROSE: the 32 px pitch)
             readonly property int maxRows: sf.sz === 0 ? 4 : (sf.sz === 2 ? 16 : 10)                         // more than this folds behind "Show N more"
             readonly property int tabsY: Theme.s6 + Theme.lhLabel + Theme.s4
             readonly property int tabsH: 28
@@ -1952,8 +1952,12 @@ Flickable {
                         anchors { right: parent.right; bottom: parent.bottom; bottomMargin: 4 }
                         spacing: Theme.s2
                         T { visible: nr.modelData.due !== "" && !nr.modelData.done; text: nr.modelData.due; mono: true
-                            font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
-                            color: nr.modelData.dueHot ? col.hot : Theme.textMuted }
+                            font.pixelSize: Theme.tLabel; lineHeight: Theme.rose ? 18 : Theme.lhLabel
+                            leftPadding: Theme.rose ? Theme.s3 : 0; rightPadding: Theme.rose ? Theme.s3 : 0
+                            color: nr.modelData.dueHot ? col.hot : Theme.textMuted
+                            // ROSE: the due day is a small carved pill
+                            Rectangle { visible: Theme.rose; z: -1; anchors.fill: parent; radius: height / 2
+                                color: Theme.soften(Theme.roseInk, 0.5); border.width: 1; border.color: Theme.soften(Theme.roseLavender, 0.18) } }
                         NyxIcon { visible: nr.modelData.pin === true; name: "star"; size: 16; color: col.hot }
                     }
                     // pointing at a row shows what you can do to it: set the day, pin, remove
@@ -2291,7 +2295,7 @@ Flickable {
                     }
                     T { visible: !Theme.rose && !!cf.ag && cf.ag.day.length === 0; width: parent.width; height: col.rowTight
                         text: qsTr("Nothing scheduled"); color: Theme.textDim }
-                    RoseEmpty { visible: Theme.rose && !!cf.ag && cf.ag.day.length === 0; icon: "cal"; text: qsTr("Nothing scheduled") }
+                    RoseEmpty { visible: Theme.rose && !!cf.ag && cf.ag.day.length === 0; icon: "cal"; pixelSize: Theme.tBody; text: qsTr("Nothing scheduled") }
                 }
 
                 // ── what is coming up ──
@@ -2502,7 +2506,8 @@ Flickable {
                 T { anchors.horizontalCenter: parent.horizontalCenter; lineHeight: Theme.lhLabel
                     width: Math.min(Math.ceil(implicitWidth), wf.cw); elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.tLabel; color: Theme.textMuted
-                    text: col.h("wxCond", "") + (col.h("wxFeels", "") !== "" ? "  ·  " + col.h("wxFeels", "") : "")
+                    text: (Theme.rose && wf.rich && wf.v.text !== "" ? wf.v.text : col.h("wxCond", ""))      // ROSE: the hero says the temperature
+                          + (col.h("wxFeels", "") !== "" ? "  ·  " + col.h("wxFeels", "") : "")
                           + (Theme.rose ? (wf.rich && wf.v.windNow ? "  ·  " + wf.v.windNow : "")      // ROSE: the floor says the high and low
                                         : (wf.rich && wf.v.hiLo !== "" ? "  ·  " + wf.v.hiLo : "")) }
 
@@ -2582,8 +2587,33 @@ Flickable {
                                 required property int index
                                 width: Math.round((hr.index + 1) * wf.cw / 6) - Math.round(hr.index * wf.cw / 6)
                                 spacing: 0
-                                T { x: col.mid(parent.width, width); text: hr.modelData.label
-                                    font.pixelSize: Theme.tCaption; lineHeight: 13; color: hr.index === 0 ? Theme.text : Theme.textMuted }
+                                T { id: hrLab; x: col.mid(parent.width, width); text: hr.modelData.label
+                                    font.pixelSize: Theme.tCaption; lineHeight: 13; color: hr.index === 0 ? Theme.text : Theme.textMuted
+                                    // ROSE: the hour that is now stands on a small pool with a lit floor (drawn under the column)
+                                    Item {
+                                        id: nowPool
+                                        visible: Theme.rose && hr.index === 0
+                                        z: -1
+                                        x: 4 - hrLab.x; y: 0; width: hr.width - 8; height: hr.height
+                                        Shape {
+                                            anchors.fill: parent
+                                            preferredRendererType: Shape.CurveRenderer
+                                            ShapePath {
+                                                strokeColor: "transparent"
+                                                fillGradient: RadialGradient { centerX: nowPool.width / 2; centerY: nowPool.height; focalX: nowPool.width / 2; focalY: nowPool.height
+                                                    centerRadius: nowPool.height * 0.7
+                                                    GradientStop { position: 0; color: Theme.soften(Theme.roseNowGlow, 0.30) }
+                                                    GradientStop { position: 1; color: Theme.soften(Theme.roseNowGlow, 0) } }
+                                                PathRectangle { x: 0; y: 0; width: nowPool.width; height: nowPool.height; radius: Theme.rIn }
+                                            }
+                                        }
+                                        Rectangle { x: 0; y: nowPool.height - 1; width: nowPool.width; height: 1
+                                            gradient: Gradient { orientation: Gradient.Horizontal
+                                                GradientStop { position: 0; color: Theme.soften(Theme.roseCobalt, 0) }
+                                                GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, 0.90) }
+                                                GradientStop { position: 1; color: Theme.soften(Theme.rosePink, 0) } } }
+                                    }
+                                }
                                 Glyph { x: col.mid(parent.width, width); name: hr.modelData.icon; size: 16 }
                                 T { x: col.mid(parent.width, width); text: hr.modelData.temp; mono: true; lineHeight: 16 }
                                 T { x: col.mid(parent.width, width); mono: true

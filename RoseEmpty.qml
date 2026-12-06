@@ -6,6 +6,7 @@ Item {
     id: e
     property string icon: "bell"
     property string text: ""
+    property int pixelSize: Theme.tCaption      // the calendar's day line reads at body size
     implicitWidth: 24 + Theme.s4 + Math.ceil(eT.implicitWidth)
     implicitHeight: 24
     width: parent ? parent.width : implicitWidth
@@ -18,7 +19,7 @@ Item {
         x: 24 + Theme.s4; width: Math.min(Math.ceil(implicitWidth), e.width - x); height: 24
         textFormat: Text.PlainText
         text: e.text; elide: Text.ElideRight
-        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: e.pixelSize
         verticalAlignment: Text.AlignVCenter; renderType: Theme.textCrisp
     }
 }
