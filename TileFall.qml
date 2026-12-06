@@ -8,6 +8,7 @@ import QtQuick
 
 Reflection {
     id: f
+    property color tone: Qt.color(Theme.lookLayer[0])   // the chip top rule accent (same rule as IconChip)
     property real tileW: 40
     property real tileH: 40
     property string glyphUrl: ""        // launcher tile: the etch glyph
@@ -42,9 +43,9 @@ Reflection {
             x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(Qt.color(Theme.lookLayer[0]), 0) }
-                GradientStop { position: 0.5; color: Theme.soften(Qt.color(Theme.lookLayer[0]), Theme.aFocus) }
-                GradientStop { position: 1.0; color: Theme.soften(Qt.color(Theme.lookLayer[0]), 0) }
+                GradientStop { position: 0.0; color: Theme.soften(f.tone, 0) }
+                GradientStop { position: 0.5; color: Theme.soften(f.tone, Theme.aFocus) }
+                GradientStop { position: 1.0; color: Theme.soften(f.tone, 0) }
             }
         }
     }

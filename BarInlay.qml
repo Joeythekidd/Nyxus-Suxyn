@@ -44,6 +44,8 @@ Item {
             y: inlay.tileCy - height / 2
             glyph: inlay.glyphFor(modelData)
             name: String(modelData.name || "")
+            // the same accent rule as the Start menu chip (StartCard.qml AppIcon), decision #95
+            tone: { var i = String(modelData.icon || ""); return i === "chromium" ? Qt.color(Theme.plumGlow) : i === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0]); }
             hot: isHot
             opacity: rvv
             visible: rvv > 0.004

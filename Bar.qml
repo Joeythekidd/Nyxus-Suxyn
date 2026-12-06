@@ -1656,8 +1656,7 @@ PanelWindow {
                     // same Reflection.qml recipe as the wordmark's (gain 1.35, reflectGap, squash,
                     // reflectAlpha), poured from a COPY of the tile (glass body + glyph; a shader
                     // cannot draw inside the hidden capture, so the glyph is the plain etch image).
-                    // This also replaces the old "root" pip line: running / focused is shown by how
-                    // bright that fall is (idle dim, running brighter, focused brightest).
+                    // This also replaces the old "root" pip line. One constant strength for every tile (Joseph 12-06: everything matches).
                     TileFall {
                         visible: bar.barMirrors && bar.inlayOn
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -1666,6 +1665,7 @@ PanelWindow {
                         tileW: bar.inlayTile
                         tileH: bar.inlayTile
                         hot: slot.hovered
+                        tone: { var i = String(slot.modelData.icon || ""); return i === "chromium" ? Qt.color(Theme.plumGlow) : i === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0]); }
                         strength: slot.rv            // the reveal only; no running/focused/hover steps
                         glyphUrl: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), String(Theme.textBase), Theme.aGlyphFaint)
                     }
