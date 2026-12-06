@@ -65,3 +65,6 @@ console.log("fleet filter: OK");
         throw new Error("HF2: own toast not dropped");
     console.log("head HF1/HF2: OK");
 })();
+if (!ctx.isOwnFleetUrgent("FleetMonitor", "⚠ FLEET URGENT — Alienware", "• Disk / 95% full (>=95) on Alienware", "nyxus-alienware")) { console.error("FAIL FleetMonitor own toast not dropped"); process.exit(1); }
+if (ctx.isOwnFleetUrgent("FleetMonitor", "⚠ FLEET URGENT — MSI", "• Disk / 95% full on MSI", "nyxus-alienware")) { console.error("FAIL MSI toast dropped"); process.exit(1); }
+console.log("FleetMonitor app name: OK");
