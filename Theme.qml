@@ -1192,7 +1192,7 @@ Singleton {
     // built from the rose ramp: deep indigo/plum darks so the swirls sit IN the glass, an indigo seam,
     // magenta filaments and a blush peak, so the paint reads as the rose light, not white.
     readonly property var paintRoseLight: [
-        roseRose,    // BRIGHT: rose #FF4F9E (Joseph 3:50 PM "to white or bright": no pale stop anywhere)
+        rosePink,    // BRIGHT: rose #FF4F9E (Joseph 3:50 PM "to white or bright": no pale stop anywhere)
         "#1E3A9E",   // dark: deep cobalt  (glacier #123C80's weight)
         "#3A0F8C",   // dark: deep violet  (glacier #2B0C80)
         "#7A2AC0",   // mid violet         (glacier #6A2EC8)
