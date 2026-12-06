@@ -1161,8 +1161,31 @@ def _on_stop(signum, frame):
 
 
 def _check_cancel() -> None:
+    _wait_paused()
     if _CANCEL["flag"]:
         raise _Cancelled()
+
+
+# Pause / Resume (app-files deep 12-05): SIGUSR1 pauses, SIGUSR2 resumes. It is cooperative, never SIGSTOP:
+# the helper parks at its next safe point (between items, or inside a file copy's progress callback) and
+# still answers Cancel (SIGTERM) while paused. If the window that paused it goes away (the parent changes),
+# it resumes on its own, so a paused helper can never sit stopped forever.
+_PAUSE = {"on": False, "ppid": os.getppid()}
+
+
+def _on_pause(signum, frame):
+    _PAUSE["on"] = signum == signal.SIGUSR1
+
+
+def _wait_paused() -> None:
+    if not _PAUSE["on"] or _CANCEL["flag"]:
+        return
+    out({"paused": True})
+    while _PAUSE["on"] and not _CANCEL["flag"]:
+        time.sleep(0.1)
+        if os.getppid() != _PAUSE["ppid"]:
+            _PAUSE["on"] = False
+    out({"paused": False})
 
 
 def _copy_tree(src: Path, dst: Path, prog: _Progress, man: list = None, rel: str = "") -> None:
@@ -1189,6 +1212,7 @@ def _copy_tree(src: Path, dst: Path, prog: _Progress, man: list = None, rel: str
     size = st.st_size if stat.S_ISREG(st.st_mode) else 0
 
     def tick(cur, tot, *_):
+        _wait_paused()
         prog.tick(cur)
         if THROTTLE_TEST:
             time.sleep(THROTTLE_TEST)
@@ -4406,6 +4430,8 @@ def cmd_prefs(action: str, raw: str) -> None:
 
 
 def main() -> None:
+    signal.signal(signal.SIGUSR1, _on_pause)         # first thing: a Pause can never kill the helper
+    signal.signal(signal.SIGUSR2, _on_pause)
     a = sys.argv[1:]
     op = a[0] if a else "places"
     arg = a[1] if len(a) > 1 else ""

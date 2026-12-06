@@ -447,7 +447,7 @@ class Archives(Hostile):
                 self.assertFalse(Path("/abs.txt").exists())
 
 
-# ── Pause / Resume: what the window does (SIGSTOP / SIGCONT, Cancel = SIGCONT then SIGTERM) ──
+# ── Pause / Resume: what the window does (SIGUSR1 pause / SIGUSR2 resume, Cancel = SIGTERM) ──
 class Pause(Hostile):
     """Six files, the helper's own slow-copy hook (NYXUS_FILES_SLOW: a pause before each item), so the
     copy is mid-way when it is stopped. (One big file is no good here: on a reflink drive it is instant.)"""
@@ -472,19 +472,27 @@ class Pause(Hostile):
                 return j
         self.fail("no progress line")
 
+    def wait_key(self, p, key):
+        for line in p.stdout:
+            j = json.loads(line)
+            if key in j:
+                return j[key]
+        self.fail(f"no {key} line")
+
     def test_paused_copy_writes_nothing_then_resumes_byte_exact(self):
         p = self.start("copy")
         self.wait_index(p, 2)
-        p.send_signal(signal.SIGSTOP)
-        time.sleep(0.2)
+        p.send_signal(signal.SIGUSR1)
+        self.assertEqual(self.wait_key(p, "paused"), True)      # parked at its next safe point
         seen = sorted(os.listdir(self.b))
         time.sleep(1.5)                                          # longer than 3 items would take
         self.assertEqual(sorted(os.listdir(self.b)), seen)       # paused: nothing new written
         self.assertLess(len(seen), 6)
         self.assertIsNone(p.poll())
-        p.send_signal(signal.SIGCONT)
+        p.send_signal(signal.SIGUSR2)
         r = json.loads(p.communicate(timeout=120)[0].strip().splitlines()[-1])
         self.assertTrue(r["ok"], r)
+        self.assertFalse(r.get("cancelled"))
         self.assertEqual({n: hashlib.sha256((self.b / n).read_bytes()).hexdigest() for n in os.listdir(self.b)},
                          self.hashes)
         self.assertTrue(all(f.exists() for f in self.srcs))
@@ -492,10 +500,9 @@ class Pause(Hostile):
     def test_cancel_while_paused_stops_cleanly_and_keeps_every_original(self):
         p = self.start("move")
         self.wait_index(p, 2)
-        p.send_signal(signal.SIGSTOP)
-        time.sleep(0.3)
-        p.send_signal(signal.SIGCONT)                            # the window wakes it first, then asks it to stop
-        p.send_signal(signal.SIGTERM)
+        p.send_signal(signal.SIGUSR1)
+        self.assertEqual(self.wait_key(p, "paused"), True)
+        p.send_signal(signal.SIGTERM)                            # Cancel while paused
         r = json.loads(p.communicate(timeout=120)[0].strip().splitlines()[-1])
         self.assertTrue(r["cancelled"], r)
         here = {n: hashlib.sha256((self.a / n).read_bytes()).hexdigest() for n in os.listdir(self.a)}
@@ -504,6 +511,32 @@ class Pause(Hostile):
         self.assertEqual({**here, **there}, self.hashes)          # all whole
         self.assertGreater(len(here), 0)                         # the rest was not touched
         self.assertEqual(sorted(os.path.basename(m) for m in r["made"]), sorted(there))
+
+    def test_a_paused_helper_whose_window_is_gone_resumes_by_itself(self):
+        """The window pauses, then disappears (its process dies): the helper must not wait forever."""
+        sh = (f'"{sys.executable}" -I "{IO}" xfer copy "{self.b}" "{{}}" ' + " ".join(f'"{f}"' for f in self.srcs)
+              + f' > "{self.home / "orphan.out"}" 2>&1 & echo $!; wait')
+        env = dict(self.env, NYXUS_FILES_SLOW="0.4")
+        parent = subprocess.Popen(["/bin/sh", "-c", sh], stdout=subprocess.PIPE, text=True, env=env)
+        pid = int(parent.stdout.readline())
+        time.sleep(1.0)
+        os.kill(pid, signal.SIGUSR1)
+        time.sleep(0.6)
+        parent.kill()                                            # the window's process is gone
+        parent.wait()
+        for _ in range(200):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+        else:
+            os.kill(pid, signal.SIGTERM)
+            self.fail("the orphaned paused helper never finished")
+        lines = [json.loads(x) for x in (self.home / "orphan.out").read_text().splitlines() if x.startswith("{")]
+        self.assertIn({"paused": True}, lines)
+        self.assertTrue(lines[-1]["ok"], lines[-1])
+        self.assertEqual(sorted(os.listdir(self.b)), sorted(self.hashes))
 
 
 if __name__ == "__main__":

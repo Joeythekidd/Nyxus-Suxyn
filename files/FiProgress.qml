@@ -85,7 +85,8 @@ Item {
         SetButton {
             text: win.xferPaused ? qsTr("Resume") : qsTr("Pause")
             visible: !win.xferCancelling
-            onClicked: win.pauseTransfer(false)
+            enabled: win.xferHeard
+            onClicked: win.pauseTransfer()
         }
         SetButton {
             text: win.xferCancelling ? qsTr("Stopping…") : qsTr("Cancel")

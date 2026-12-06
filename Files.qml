@@ -309,16 +309,18 @@ AppWindow {
     property int xferCount: 0
     property string xferOp: ""
     property bool xferCancelling: false
-    // Pause / Resume (app-files deep 12-05): the helper is stopped with SIGSTOP and woken with SIGCONT, so a
-    // paused copy holds its place mid-file and nothing is written or removed until Resume. Cancel wakes it
-    // first (a stopped helper cannot clean up). Paused time is left out of the speed / time-left estimate.
+    // Pause / Resume (app-files deep 12-05): SIGUSR1 / SIGUSR2 to the helper, which parks at its next safe
+    // point (between items or inside a file's copy) and writes nothing until Resume; Cancel still works while
+    // paused, and a helper whose window goes away resumes by itself (files-io.py _wait_paused). Offered only once
+    // the helper has spoken (its handlers are set before anything else). Paused time is left out of the speed.
     property bool xferPaused: false
+    property bool xferHeard: false
     property real xferPausedAt: 0
     property real xferPausedMs: 0
     onXferActiveChanged: {
-        if (win.xferActive) { win.xferPausedMs = 0; return; }
-        if (win.xferPaused) transferProc.signal(18);       // never leave a stopped helper behind
+        win.xferPausedMs = 0;
         win.xferPaused = false;
+        win.xferHeard = false;
     }
     property real xferT0: 0
     property real xferSpeed: 0                  // bytes / s, smoothed
@@ -344,7 +346,7 @@ AppWindow {
         else Bus.releaseSession("files-xfer");
     }
     Component.onDestruction: {
-        if (win.xferPaused) transferProc.signal(18);       // a closed window never leaves a stopped helper
+        if (win.xferPaused) transferProc.signal(12);       // a closed window never leaves a paused helper
         Bus.releaseSession("files-xfer");
     }
     Connections {
@@ -1221,17 +1223,16 @@ AppWindow {
     function cancelTransfer() {
         if (!win.xferActive || win.xferCancelling) return;
         win.xferCancelling = true;
-        if (win.xferPaused) win.pauseTransfer(true);       // wake it so it can stop cleanly
-        transferProc.signal(15);
+        transferProc.signal(15);                             // heard while paused too
     }
-    function pauseTransfer(force) {
-        if (!win.xferActive || !transferProc.running || (win.xferCancelling && !force)) return;
+    function pauseTransfer() {
+        if (!win.xferActive || !win.xferHeard || !transferProc.running || win.xferCancelling) return;
         if (win.xferPaused) {
-            transferProc.signal(18);                         // SIGCONT
+            transferProc.signal(12);                         // SIGUSR2: resume
             win.xferPausedMs += Date.now() - win.xferPausedAt;
             win.xferPaused = false;
         } else {
-            transferProc.signal(19);                         // SIGSTOP
+            transferProc.signal(10);                         // SIGUSR1: pause at the next safe point
             win.xferPausedAt = Date.now();
             win.xferPaused = true;
         }
@@ -1241,6 +1242,7 @@ AppWindow {
         try { j = JSON.parse(String(line)); } catch (e) { return; }
         if (j.final) { win.stepDone(j); return; }       // the last line of an Undo / Redo
         if (j.progress !== undefined) {
+            win.xferHeard = true;
             var now = Date.now();
             if (j.bytes !== undefined && j.phase === "copy") {
                 var dt = (now - win.xferT0 - win.xferPausedMs) / 1000;
