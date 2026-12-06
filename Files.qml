@@ -120,6 +120,7 @@ AppWindow {
     property bool pickRaise: false            // waiting for the window's compositor address to raise it
     property string pickHomeWs: ""            // the desktop his window was on before the dialog brought it here
     property string pickHomeAddr: ""
+    property string pickBusyFrom: ""          // HF1: the waiting request already raised the dialog that is up
     onHyprAddressChanged: if (win.pickRaise && win.hyprAddress !== "") win.raisePick()
     function raisePick() {
         if (!win.pickMode) { win.pickRaise = false; return; }
@@ -776,7 +777,7 @@ AppWindow {
         }
         var tab = win.pickTab, back = win.pickBackTab, wasOpen = win.pickWasOpen;
         var homeWs = win.pickHomeWs, homeAddr = win.pickHomeAddr;
-        win.pickRaise = false; win.pickHomeWs = ""; win.pickHomeAddr = "";
+        win.pickRaise = false; win.pickHomeWs = ""; win.pickHomeAddr = ""; win.pickBusyFrom = "";
         win.pickMode = false;
         win.pickOut = "";
         win.picked = [];
@@ -798,7 +799,13 @@ AppWindow {
     }
     // A dialog starts (IPC pickx / pick). o: { dir, kind, multiple, name, title, accept, filters, filter, fallback }
     function startPick(outPath, o) {
-        if (win.pickMode) { Bus.filesOpen = true; win.raisePick(); return "busy"; }   // one dialog at a time: show the one that is up
+        // one dialog at a time: show the one that is up. Q-001g HF1: raise it ONCE per waiting request — the portal
+        // asks again every 150 ms, and raising on every retry stole focus from every other window (focus trap).
+        if (win.pickMode) {
+            Bus.filesOpen = true;
+            if (String(outPath) !== win.pickBusyFrom) { win.pickBusyFrom = String(outPath); win.raisePick(); }
+            return "busy";
+        }
         if (!outPath || !String(outPath).length) return "no answer file";
         win.firstOpen();
         win.pickWasOpen = Bus.filesOpen;
