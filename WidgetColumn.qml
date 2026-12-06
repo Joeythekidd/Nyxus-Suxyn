@@ -530,9 +530,11 @@ Flickable {
         property string name: "x"
         property int glyph: 16
         property bool on: false
-        property color onColor: col.hot
+        property color onColor: (Theme.rose ? Theme.roseBlush : Theme.lookHot)
         property bool theme: false        // true: a symbolic icon by path (Glyph), false: NyxIcon
         signal tapped()
+        Accessible.role: Accessible.Button
+        Accessible.name: ik.name          // an icon-only key still says what it is (check-esc-tooltips)
         property bool round: false        // ROSE: the play key (a round plate, ON while it plays)
         property bool lit: ik.on
         width: 24; height: 24
@@ -542,7 +544,7 @@ Flickable {
         transform: Translate { y: Theme.rose && ikArea.pressed ? 1 : 0 }
         HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: ikArea.containsMouse; pressed: ikArea.pressed }
         NyxIcon { visible: !ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
-            color: ik.on ? (Theme.rose && Qt.colorEqual(ik.onColor, col.hot) ? Theme.roseWhite : ik.onColor)
+            color: ik.on ? (Theme.rose && Qt.colorEqual(ik.onColor, (Theme.rose ? Theme.roseBlush : Theme.lookHot)) ? Theme.roseWhite : ik.onColor)
                          : (ikArea.containsMouse ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.textMuted) }
         Glyph { visible: ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
             color: Theme.rose && (ik.round || ikArea.containsMouse) ? Theme.roseWhite : Theme.textBase
