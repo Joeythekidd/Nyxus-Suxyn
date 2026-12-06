@@ -868,10 +868,15 @@ Flickable {
                     spacing: Theme.s5
                     width: parent.width
                     Repeater {
-                        model: col.h("vitRings", [])
+                        // perf-diag 12-06: a COUNT, not the array. `vitRings` is a fresh array on every 2 s
+                        // vitals poll, and an array model rebuilt both gauge delegates (two Canvas rings,
+                        // ~125 ms each) every time: a ~150 ms UI stall every 2 s. The count never changes,
+                        // so the delegates live on and only their text/arc bindings update.
+                        model: col.h("vitRings", []).length
                         delegate: Item {
                             id: rgw
-                            required property var modelData
+                            required property int index
+                            readonly property var modelData: col.h("vitRings", [])[rgw.index] || ({})
                             readonly property int dia: 84
                             readonly property real grpW: rgw.dia + Theme.s3 + Math.ceil(rgTxt.implicitWidth)
                             width: Math.floor((rings.width - Theme.s5) / 2)

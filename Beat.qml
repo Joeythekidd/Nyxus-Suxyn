@@ -415,8 +415,12 @@ Singleton {
         interval: 40
         onTriggered: {
             proc.running = false;
-            if (beat.enabled && beat.haveAudioCandidate && beat._liveReady && !beat.engineOk)
-                proc.running = true;
+            // perf-diag 12-06: re-arm the BINDING, not `= true`. An imperative assignment broke
+            // `proc.running`'s binding for good, so after the first sink/route restart cava ran for the
+            // whole session next to the engine (45 fps of parsed frames overwriting the engine's own).
+            proc.running = Qt.binding(function () {
+                return beat.enabled && beat.haveAudioCandidate && beat._liveReady && !beat.engineOk;
+            });
         }
     }
     Timer {
@@ -829,7 +833,9 @@ Singleton {
     }
 
     function _frame(line) {
-        if (!beat.haveAudioCandidate)
+        // perf-diag 12-06: cava is only the FALLBACK ear ("never both ears at once", see `proc`); while the
+        // engine delivers, its frames are not read.
+        if (beat.engineOk || !beat.haveAudioCandidate)
             return;
         // one raw ascii frame: "12;340;…;0;" — 12 bars, 0..1000
         const parts = line.split(";");
