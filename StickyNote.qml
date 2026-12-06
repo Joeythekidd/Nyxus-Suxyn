@@ -453,8 +453,8 @@ PanelWindow {
                             font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel; color: Theme.textMuted }
                         WidgetColumn.T { visible: !nr.head && nr.modelData.due !== "" && !nr.modelData.done; text: nr.modelData.due; mono: true
                             font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
-                            color: nr.modelData.dueHot ? Theme.lookHot : Theme.textMuted }
-                        NyxIcon { visible: !nr.head && nr.modelData.pin === true; name: "star"; size: 16; color: Theme.lookHot }
+                            color: nr.modelData.dueHot ? (Theme.rose ? Theme.copperGlow : Theme.lookHot) : Theme.textMuted }
+                        NyxIcon { visible: !nr.head && nr.modelData.pin === true; name: "star"; size: 16; color: Theme.rose ? Theme.copperGlow : Theme.lookHot }
                     }
                     // pointing at a line shows what you can do to it
                     Row {

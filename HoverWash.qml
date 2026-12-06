@@ -4,11 +4,13 @@
 // ROSE (decision #97, PORT.md 3.6): a call site in the widget column / flyout sets `rose: Theme.rose`; the wash is
 // then lavender (.085 top -> .035 foot) and the sheen becomes the rose rim at .62 (press: wash .55, rim .95).
 // Everywhere else `rose` stays false and nothing changes.
+pragma ComponentBehavior: Bound
 import QtQuick
 
 Item {
     id: hw
     property real radius: Theme.r1
+    property real radiusL: -1        // ROSE: the left corners when they differ (the flyout's avatar: round on its side)
     property bool hovered: false
     property bool pressed: false
     property bool rose: false
@@ -31,14 +33,24 @@ Item {
         anchors.fill: parent
         sourceComponent: Item {
             CutRectFine {
+                visible: hw.radiusL < 0
                 anchors.fill: parent; radius: hw.radius
                 gradTop: Theme.soften(Theme.roseLavender, 0.085)
                 gradMid: Theme.soften(Theme.roseLavender, 0.06)
                 gradFoot: Theme.soften(Theme.roseLavender, 0.035)
                 opacity: hw._lit * (1 - 0.45 * hw._dim)
             }
+            Rectangle {
+                visible: hw.radiusL >= 0
+                anchors.fill: parent; antialiasing: true
+                topLeftRadius: Math.max(0, hw.radiusL); bottomLeftRadius: topLeftRadius; topRightRadius: hw.radius; bottomRightRadius: hw.radius
+                gradient: Gradient {
+                    GradientStop { position: 0; color: Theme.soften(Theme.roseLavender, 0.085) }
+                    GradientStop { position: 1; color: Theme.soften(Theme.roseLavender, 0.035) } }
+                opacity: hw._lit * (1 - 0.45 * hw._dim)
+            }
             RimLight {
-                anchors.fill: parent; radius: hw.radius
+                anchors.fill: parent; radius: hw.radius; radiusL: hw.radiusL
                 body: false; spill: 0; ignite: false; still: true
                 rimRest: 1
                 opacity: hw._lit * (0.62 + 0.33 * hw._dim)
