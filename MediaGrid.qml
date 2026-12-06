@@ -141,7 +141,8 @@ Item {
                     }
                 }
                 // ▶ on hover
-                Rectangle {
+                RoseFace {
+                    plain: true; roseRadius: height / 2; small: true; on: true; hot: playHov.hovered
                     id: playBtn
                     visible: tileHov.hovered || dropArea.containsDrag
                     width: 40; height: 40; radius: 20

@@ -26,7 +26,8 @@ Item {
     HoverHandler { id: llHov }
     TapHandler { onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: ll.menu() }
-    Rectangle {
+    RoseFace {
+        plain: true; row: true; on: ll.selected; hot: llHov.hovered
         anchors.fill: parent
         anchors.topMargin: 1
         anchors.bottomMargin: 1

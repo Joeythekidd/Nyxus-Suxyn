@@ -31,7 +31,8 @@ Item {
     Keys.onRightPressed: { var n = tile.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); }
     Keys.onLeftPressed: { var n = tile.nextItemInFocusChain(false); if (n) n.forceActiveFocus(); }
 
-    SmoothRect {
+    RoseFace {
+        roseRadius: Theme.rPlate; hot: hov.hovered; pressed: tap.pressed
         anchors.fill: parent
         radius: Theme.r2
         color: Theme.soften(Theme.void_, tile.hot ? 0.50 : 0.34)
@@ -39,7 +40,7 @@ Item {
         border.color: tile.hot ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
         Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
     }
-    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: hov.hovered; pressed: tap.pressed }
+    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: hov.hovered; pressed: tap.pressed }
     Rectangle {
         anchors.fill: parent
         anchors.margins: -2

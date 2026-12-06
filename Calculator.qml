@@ -1141,7 +1141,8 @@ AppWindow {
         readonly property int rad: key.role === "chip" || key.role === "mem" ? Theme.r1
                                  : key.height <= 40 ? Theme.r1 : Theme.r2
 
-        SmoothRect {
+        RoseFace {
+            on: key.prize || key.on; hot: keyHov.hovered && !key.dim; pressed: tap.pressed || key.lit; roseRadius: key.height <= 40 ? Theme.rIn : Theme.rPlate; small: key.height <= 40
             id: face
             anchors.fill: parent
             radius: key.rad
@@ -1159,7 +1160,7 @@ AppWindow {
             opacity: key.dim ? 0.4 : 1
         }
         HoverWash {
-            rose: Theme.rose
+            visible: !Theme.rose
             anchors.fill: parent
             radius: key.rad
             hovered: keyHov.hovered && !key.dim
@@ -1253,7 +1254,8 @@ AppWindow {
         readonly property real bw: 1                // the kit's control border (see CalcKey)
         implicitWidth: Theme.up4(label.implicitWidth + 2 * Theme.s4)
         implicitHeight: 22
-        SmoothRect {
+        RoseFace {
+            small: true; on: chip.on; hot: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed; visible: !Theme.rose || !chip.quiet || chip.on
             anchors.fill: parent
             radius: Theme.r1
             color: chip.on ? Theme.soften(Theme.accFill, 0.30) : chip.quiet ? "transparent" : Theme.soften(Theme.washDim, 0.08)
@@ -1261,7 +1263,7 @@ AppWindow {
             border.color: chip.on ? Theme.soften(Theme.accFill, 0.9)
                         : chip.quiet ? "transparent" : Theme.soften(Theme.seamInk, chipHov.hovered ? Theme.aFocus : 0.6)
         }
-        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed }
+        HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed }
         Text {
             id: label
             anchors.centerIn: parent
@@ -1462,14 +1464,15 @@ AppWindow {
                             readonly property bool picked: brow.modelData.b === win.pgBase
                             width: baseBlock.width
                             height: brow.modelData.b === 2 ? baseBlock.binH : baseBlock.rowH
-                            SmoothRect {
+                            RoseFace {
+                                row: true; on: brow.picked; rowLit: 0.35
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: brow.picked ? Theme.soften(Theme.weave, 0.10) : "transparent"
                                 HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
                             }
                             Rectangle {
-                                visible: brow.picked
+                                visible: !Theme.rose && (brow.picked)
                                 x: 0
                                 y: 4
                                 width: 3
@@ -1851,7 +1854,8 @@ AppWindow {
                             height: 56
                             readonly property string answerRaw: trow.modelData.raw || String(trow.modelData.result).replace(/,/g, "")
 
-                            SmoothRect {
+                            RoseFace {
+                                pan: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.washInk, Theme.aFaint)
@@ -1966,7 +1970,8 @@ AppWindow {
                             required property int index
                             width: memList.width
                             height: 56
-                            SmoothRect {
+                            RoseFace {
+                                pan: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.washInk, Theme.aFaint)
@@ -2098,7 +2103,8 @@ AppWindow {
                                 width: cards.width
                                 height: conv.cardH
 
-                                SmoothRect {
+                                RoseFace {
+                                    roseRadius: Theme.rPlate; on: false; hot: cardHov.hovered || card.picked; pressed: cardTap.pressed
                                     anchors.fill: parent
                                     radius: Theme.r2
                                     color: card.picked ? Theme.soften(Theme.accFill, Theme.aHover) : Theme.soften(Theme.washInk, Theme.aFaint)
@@ -2107,7 +2113,7 @@ AppWindow {
                                     HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
                                 }
                                 Rectangle {
-                                    visible: card.picked
+                                    visible: !Theme.rose && (card.picked)
                                     x: 0
                                     y: Theme.r2
                                     width: 4
@@ -2364,7 +2370,8 @@ AppWindow {
                         Item {
                             width: parent.width
                             height: noFeedBody.implicitHeight + 2 * Theme.s5
-                            SmoothRect {
+                            RoseFace {
+                                pan: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
                                 color: Theme.soften(Theme.washInk, Theme.aFaint)

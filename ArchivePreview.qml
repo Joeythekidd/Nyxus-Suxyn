@@ -22,7 +22,8 @@ Item {
     readonly property bool locked: !!pv.entry && pv.entry.e === 1 && pv.host && pv.host.pw.length === 0
 
     // the window floor this pane sits on: one hairline frame, like the list beside it
-    SmoothRect {
+    RoseFace {
+        pan: true; roseRadius: Theme.rPlate
         anchors.fill: parent
         radius: Theme.r2
         color: Theme.soften(Theme.void_, 0.34)
@@ -75,7 +76,8 @@ Item {
             Layout.fillHeight: true
             Layout.minimumHeight: 80
             clip: true
-            SmoothRect {
+            RoseFace {
+                pan: true
                 anchors.fill: parent
                 radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.42)

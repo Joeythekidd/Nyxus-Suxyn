@@ -30,7 +30,8 @@ Item {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: iv.big ? Math.max(200, iv.height - 150) : Math.round(Math.min(220, Math.max(140, iv.width * 0.72)))
-                SmoothRect {
+                RoseFace {
+                    pan: true; roseRadius: Theme.rPlate
                     anchors.fill: parent
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.40)

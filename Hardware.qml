@@ -2249,7 +2249,8 @@ AppWindow {
                         Drag.onDragFinished: { lrDrag.x = 0; lrDrag.y = 0; }
                     }
                     DragHandler { id: lrDragH; target: lrDrag; dragThreshold: 8 }
-                    Rectangle {
+                    RoseFace {
+                        plain: true; hot: lrHov.hovered
                         anchors.fill: parent
                         radius: 5
                         color: lrHov.hovered ? FaceKit.instWashHot : FaceKit.instWash

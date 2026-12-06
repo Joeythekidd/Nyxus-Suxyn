@@ -44,7 +44,8 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.s3
-        Rectangle {
+        RoseFace {
+            plain: true; field: true; hot: filtHov.hovered
             Layout.fillWidth: true
             Layout.preferredHeight: 32
             radius: Theme.r1

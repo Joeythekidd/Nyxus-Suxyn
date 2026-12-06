@@ -50,7 +50,8 @@ Item {
             width: 48; height: 48
             anchors.verticalCenter: parent.verticalCenter
             x: arrow.modelData.x === 0 ? Theme.s6 : lb.width - width - Theme.s6
-            SmoothRect {
+            RoseFace {
+                roseRadius: height / 2; small: true; hot: ah.hovered
                 anchors.fill: parent; radius: Theme.rFull
                 color: Theme.soften(Theme.elevated, ah.hovered ? 0.95 : 0.75)
                 border.width: Theme.hair; border.color: Theme.soften(Theme.seamInk, ah.hovered ? Theme.aFocus : 0.5)

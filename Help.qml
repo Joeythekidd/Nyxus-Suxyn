@@ -908,7 +908,8 @@ AppWindow {
                                 HoverHandler { id: kHov }
                                 TapHandler { enabled: !krow.modelData.head; onTapped: { win.keySel = krow.index; keyHost.forceActiveFocus(); } onDoubleTapped: { win.copy(krow.modelData.keys); win.note = qsTr("Shortcut copied"); } }
                                 TapHandler { enabled: !krow.modelData.head; acceptedButtons: Qt.RightButton; onTapped: { win.keySel = krow.index; win.keyMenu(krow.modelData); } }
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; row: true; on: win.keySel === krow.index; hot: kHov.hovered
                                     visible: !krow.modelData.head
                                     anchors.fill: parent
                                     anchors.topMargin: 1

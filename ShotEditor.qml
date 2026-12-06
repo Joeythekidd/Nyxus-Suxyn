@@ -694,12 +694,13 @@ AppWindow {
     // ══════════════════════════════════════════════════════════════
     // LAYOUT
     // ══════════════════════════════════════════════════════════════
-    component ToolBtn: SmoothRect {
+    component ToolBtn: RoseFace {
+        small: true; hot: tbHov.hovered; pressed: tbTap.pressed; rimRest: 0
         id: tb
         property string glyph: ""
         property string tip: ""
         property string tool: ""
-        property bool on: false
+        
         property bool off: false
         signal tapped()
         implicitWidth: 34
@@ -1022,7 +1023,8 @@ AppWindow {
             }
 
             // ── the well ────────────────────────────────────────────────
-            SmoothRect {
+            RoseFace {
+                pan: true; roseRadius: Theme.rPlate; poolA: 0.45
                 id: well
                 Layout.fillWidth: true
                 Layout.fillHeight: true

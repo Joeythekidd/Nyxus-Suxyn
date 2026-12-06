@@ -101,7 +101,10 @@ Item {
             y: Math.round((row.height - height) / 2)
             width: row.width - x - card.valueW - Theme.s4
             height: Theme.s4
+            RoseGroove { visible: Theme.rose && !card.silenced; anchors.fill: parent; slider: true
+                fillW: card.value > 0.004 ? Math.round(osdFill.width + 2) : 0 }
             SmoothRect {
+                visible: !Theme.rose || card.silenced
                 anchors.fill: parent
                 radius: height / 2
                 color: Theme.soften(Theme.void_, 0.9)
@@ -109,6 +112,8 @@ Item {
                 border.color: Theme.soften(Theme.washInk, 0.07)
             }
             Rectangle {
+                id: osdFill
+                opacity: Theme.rose && !card.silenced ? 0 : 1
                 x: 1
                 y: 1
                 visible: card.value > 0.004

@@ -17,7 +17,8 @@ Item {
     HoverHandler { id: plHov }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(pl.label, pl.value) }
     TapHandler { onDoubleTapped: win.copyText(pl.value) }
-    Rectangle {
+    RoseFace {
+        plain: true; row: true; hot: plHov.hovered
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2

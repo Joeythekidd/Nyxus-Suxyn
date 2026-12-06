@@ -202,13 +202,14 @@ ColumnLayout {
             width: lv.width - Theme.s5
             height: 52
 
-            SmoothRect {
+            RoseFace {
+                roseRadius: Theme.rPlate; hot: rh.hovered || row.picked; litHover: row.picked ? 0.5 : 0.18; rimRest: 0.28
                 anchors.fill: parent; radius: Theme.r2
                 color: row.picked ? Theme.soften(Theme.accFill, 0.18) : Theme.soften(Theme.void_, rh.hovered ? 0.44 : 0.24)
                 border.width: Theme.hair
                 border.color: row.picked || row.cur ? Theme.soften(Theme.seamInk, 0.8) : Theme.soften(Theme.washInk, Theme.aWash)
             }
-            Rectangle { visible: row.picked; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accInk }
+            Rectangle { visible: !Theme.rose && (row.picked); anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accInk }
             Rectangle {
                 anchors.fill: parent; radius: Theme.r2; color: "transparent"; visible: row.cur
                 border.width: 2; border.color: Theme.soften(Theme.ringInk, Theme.aFocus)

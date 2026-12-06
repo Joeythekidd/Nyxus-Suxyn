@@ -373,7 +373,8 @@ AppWindow {
         Layout.preferredWidth: 1
         Layout.preferredHeight: 76
         opacity: hub.busy ? 0.5 : 1
-        SmoothRect {
+        RoseFace {
+            pan: true; roseRadius: Theme.rPlate
             id: face
             anchors.fill: parent
             radius: Theme.r2
@@ -415,7 +416,8 @@ AppWindow {
         Layout.preferredWidth: 1
         Layout.preferredHeight: Theme.instBtnH
         opacity: hub.busy ? 0.5 : 1
-        SmoothRect {
+        RoseFace {
+            hot: mnHov.hovered
             id: mface
             anchors.fill: parent
             radius: Theme.r1

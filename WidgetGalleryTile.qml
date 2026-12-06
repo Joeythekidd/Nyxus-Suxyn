@@ -38,7 +38,8 @@ Item {
         spacing: Theme.s4
 
         // ── the preview ──
-        Rectangle {
+        RoseFace {
+            plain: true; pan: true
             id: pv
             Layout.fillWidth: true
             Layout.preferredHeight: 112

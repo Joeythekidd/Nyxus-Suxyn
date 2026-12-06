@@ -461,7 +461,8 @@ AppWindow {
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        SmoothRect {
+                        RoseFace {
+                            pan: true; roseRadius: Theme.rPlate
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.soften(Theme.void_, 0.34)
@@ -490,7 +491,8 @@ AppWindow {
                                 readonly property bool isCur: row.modelData.ref === win.cur
                                 width: list.width
                                 height: 58
-                                SmoothRect {
+                                RoseFace {
+                                    row: true; on: row.chosen
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     radius: Theme.r1
@@ -623,7 +625,8 @@ AppWindow {
                     Item {
                         Layout.preferredWidth: 320
                         Layout.fillHeight: true
-                        SmoothRect {
+                        RoseFace {
+                            pan: true; roseRadius: Theme.rPlate
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.soften(Theme.void_, 0.26)

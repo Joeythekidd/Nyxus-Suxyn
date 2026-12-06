@@ -123,7 +123,8 @@ Item {
                     }
                 }
                 // the "New album" card
-                SmoothRect {
+                RoseFace {
+                    roseRadius: Theme.rPlate; hot: cd.hot
                     visible: cd.isNew
                     anchors.fill: parent
                     radius: Theme.r3
@@ -144,7 +145,8 @@ Item {
                     }
                 }
                 // a smart album: a glyph card
-                SmoothRect {
+                RoseFace {
+                    roseRadius: Theme.rPlate; hot: cd.hot
                     visible: cd.isSmart
                     anchors.fill: parent
                     radius: Theme.r3
@@ -161,7 +163,8 @@ Item {
                     }
                 }
                 // an empty album
-                SmoothRect {
+                RoseFace {
+                    pan: true; roseRadius: Theme.rPlate
                     visible: !cards.people && !cd.isNew && !cd.isSmart && cd.pths.length === 0
                     anchors.fill: parent
                     radius: Theme.r3

@@ -658,7 +658,8 @@ Item {
             id: well
             Layout.fillWidth: true
             Layout.fillHeight: true
-            SmoothRect {
+            RoseFace {
+                pan: true; roseRadius: Theme.rPlate; poolA: 0.45; ring: pn.isActive && win.split ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.34)

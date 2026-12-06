@@ -78,7 +78,8 @@ Item {
                         id: bt
                         required property var modelData
                         width: 22; height: 22
-                        SmoothRect {
+                        RoseFace {
+                            row: true; hot: btHov.hovered
                             anchors.fill: parent
                             radius: Theme.r1 - 2
                             color: Theme.soften(Theme.textDim, btHov.hovered ? Theme.aRim : 0)

@@ -308,7 +308,8 @@ FocusScope {
                                     readonly property int day: (wd.index + (ed.app.weekStart === 0 ? 6 : 0)) % 7      // Mon=0
                                     readonly property bool on: ed.app.weekdayOn(wd.day)
                                     width: 30; height: 30
-                                    Rectangle {
+                                    RoseFace {
+                                        plain: true; roseRadius: height / 2; small: true; on: wd.on; hot: wdHov.hovered
                                         anchors.fill: parent; radius: 15
                                         color: wd.on ? Theme.soften(Theme.accFill, Theme.aFocus) : (wdHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : Theme.soften(Theme.washInk, Theme.aFaint))
                                         border.width: Theme.hair

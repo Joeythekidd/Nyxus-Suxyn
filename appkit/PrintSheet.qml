@@ -335,7 +335,8 @@ Item {
                             id: pvArea
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Rectangle {
+                            RoseFace {
+                                plain: true; pan: true
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: Theme.soften(Theme.void_, 0.55)

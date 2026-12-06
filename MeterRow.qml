@@ -100,11 +100,15 @@ ColumnLayout {
         // meter has no cap and stays a short track. The 4 px well + 4 px fill
         // catch-light are the cut-glass that fits, and none of the part that
         // does not.
-        color: Theme.shelfDeep
+        color: Theme.rose ? "transparent" : Theme.shelfDeep
+        // ROSE: the one groove; copper only when the caller says it is hot
+        RoseGroove { visible: Theme.rose; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6
+            warm: meter.hot || meter.warn; fillW: Math.round(width * Math.max(0, Math.min(1, meter.value))) }
 
         // Inner well — the cut inside the glass. 4 px at the top of the
         // groove. Not a 1 px hairline (Calendar: 2 px was invisible).
         Rectangle {
+            visible: !Theme.rose
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -120,6 +124,7 @@ ColumnLayout {
         }
 
         Item {
+            visible: !Theme.rose
             anchors.fill: parent
             clip: true
 

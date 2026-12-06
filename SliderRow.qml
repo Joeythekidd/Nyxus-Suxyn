@@ -69,6 +69,7 @@ RowLayout {
 
         Rectangle {
             id: track
+            opacity: Theme.rose ? 0 : 1
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             height: 14
@@ -81,6 +82,7 @@ RowLayout {
             color: Theme.shelfDeep
 
             SwirlChip {
+                visible: !Theme.rose
                 anchors.fill: parent
                 z: 0
                 bare: true
@@ -93,6 +95,7 @@ RowLayout {
             // the Glaze is off -- it already has a body of its own, which is
             // the condition GlassEdge documents for glaze 0.
             GlassEdge {
+                visible: !Theme.rose
                 anchors.fill: parent
                 radiusTL: track.radius
                 radiusTR: track.radius
@@ -173,6 +176,12 @@ RowLayout {
             }
         }
 
+        // ROSE: the one groove and the pearl
+        RoseGroove { visible: Theme.rose; slider: true; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6
+            fillW: Math.round(Math.max(0, Math.min(1, row.value)) * width) }
+        RosePearl { visible: Theme.rose; anchors.verticalCenter: parent.verticalCenter
+            x: Math.round(Math.max(0, Math.min(1, row.value)) * (lane.width - 16)); hot: laneHov.hovered; held: lane.pressing }
+
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
@@ -216,7 +225,7 @@ RowLayout {
             radius: height / 2
             color: "transparent"
             border.width: 2
-            border.color: row.markFocus
+            border.color: Theme.rose ? Theme.roseBlush : row.markFocus
             visible: lane.activeFocus
         }
     }

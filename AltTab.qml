@@ -476,7 +476,8 @@ Scope {
                         width: cardSlot.cell.w
                         height: cardSlot.cell.h
 
-                        Rectangle {
+                        RoseFace {
+                            plain: true; roseRadius: Theme.rPlate; on: false; hot: cardHov.hovered || cardSlot.picked; litHover: cardSlot.picked ? 0.55 : 0.18
                             id: card
                             anchors.fill: parent
                             Accessible.role: Accessible.Button
@@ -548,7 +549,8 @@ Scope {
                                 readonly property var htop: (root.thumbsOn && root.open) ? WinCtl.topFor(cardSlot.modelData.address) : null
                                 readonly property var src: thumb.htop ? thumb.htop.wayland : null
                                 property bool has: false
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; pan: true
                                     anchors.fill: parent
                                     radius: 8
                                     color: Theme.soften(Theme.void_, 0.45)
@@ -578,7 +580,8 @@ Scope {
                                     }
                                 }
                                 // where it is, when it is not on this desktop
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; small: true; still: true; roseRadius: 9; spill: 0
                                     visible: !cardSlot.modelData.onCur
                                     anchors.left: parent.left
                                     anchors.bottom: parent.bottom

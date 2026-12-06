@@ -2085,7 +2085,8 @@ AppWindow {
                 }
             }
 
-            SmoothRect {
+            RoseFace {
+                hot: scopeHov.hovered
                 id: scopeChip
                 visible: win.query.trim() === "" && (win.scope === "folder" || win.scope === "tag" || win.scope === "pinned")
                 Layout.fillWidth: true
@@ -2190,7 +2191,8 @@ AppWindow {
                         visible: !row.isCap
                         anchors.fill: parent
 
-                        SmoothRect {
+                        RoseFace {
+                            row: true; on: row.current; roseRadius: Theme.rPlate
                             anchors.fill: parent
                             radius: Theme.r2
                             color: row.current ? Theme.soften(Theme.accFill, 0.20) : "transparent"
@@ -2198,7 +2200,7 @@ AppWindow {
                             border.color: Theme.soften(Theme.weave, 0.7)
                         }
                         Rectangle {
-                            visible: row.current
+                            visible: !Theme.rose && (row.current)
                             anchors.verticalCenter: parent.verticalCenter
                             width: 4; height: 20; radius: 2
                             color: Theme.weave
@@ -2421,7 +2423,8 @@ AppWindow {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
-                SmoothRect {
+                RoseFace {
+                    pan: true; roseRadius: Theme.rPlate; poolA: 0.45
                     anchors.fill: parent
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.34)
@@ -2828,7 +2831,8 @@ AppWindow {
                 // text: thumbnails (decoded at thumbnail size) and file chips. Click = view larger / open;
                 // right-click or Menu = the same menu as in Read; Delete removes (with Undo). Split / Read draw
                 // them inline instead, so the shelf hides there.
-                Rectangle {
+                RoseFace {
+                    plain: true; pan: true; roseRadius: Theme.rPlate
                     id: shelf
                     readonly property var items: {
                         var out = [], bl = render.blocks || [];
@@ -3043,7 +3047,8 @@ AppWindow {
                         }
                         Repeater {
                             model: win.backlinks
-                            delegate: SmoothRect {
+                            delegate: RoseFace {
+                                small: true; hot: blHov.hovered
                                 id: bl
                                 required property var modelData
                                 Layout.alignment: Qt.AlignVCenter
@@ -3078,7 +3083,8 @@ AppWindow {
                         }
                         Repeater {
                             model: win.outLinks
-                            delegate: SmoothRect {
+                            delegate: RoseFace {
+                                small: true; hot: olHov.hovered; still: !ol.modelData.note; heat: false
                                 id: ol
                                 required property var modelData
                                 Layout.alignment: Qt.AlignVCenter
@@ -3132,7 +3138,8 @@ AppWindow {
                     maximumLineCount: 1
                 }
                 // Undo for a removed picture / attachment (10 s; Ctrl+Z in the editor works too)
-                Rectangle {
+                RoseFace {
+                    plain: true; roseRadius: height / 2; small: true; hot: undoHov.hovered
                     id: undoBtn
                     visible: win.undoRemove !== null && win.flash.length > 0
                     implicitWidth: undoT.implicitWidth + Theme.s5
@@ -3223,7 +3230,8 @@ AppWindow {
             Repeater {
                 model: [{ k: "prev", t: "‹", tip: qsTr("Previous picture") }, { k: "open", t: qsTr("Open in viewer"), tip: qsTr("Open in viewer") },
                         { k: "next", t: "›", tip: qsTr("Next picture") }, { k: "close", t: qsTr("Close"), tip: qsTr("Close (Esc)") }]
-                delegate: Rectangle {
+                delegate: RoseFace {
+                    plain: true; roseRadius: height / 2; small: true; hot: lbHov.hovered
                     id: lbb
                     required property var modelData
                     visible: (lbb.modelData.k !== "prev" && lbb.modelData.k !== "next") || win.notePictures().length > 1

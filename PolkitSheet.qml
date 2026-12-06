@@ -443,7 +443,8 @@ PanelWindow {
             }
 
             // what will run
-            Rectangle {
+            RoseFace {
+                plain: true; pan: true
                 Layout.fillWidth: true
                 Layout.preferredHeight: 30
                 visible: pk.vProgram !== ""
@@ -534,7 +535,8 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 40
                 visible: pk.needsResponse || pk.busy
-                SmoothRect {
+                RoseFace {
+                    field: true; hot: pass.activeFocus; ringW: 2; ring: pk.attempts > 0 && pass.text === "" ? Theme.danger : pass.activeFocus ? Theme.roseBlush : "transparent"
                     anchors.fill: parent
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, Theme.aBorder)

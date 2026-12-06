@@ -56,7 +56,8 @@ Item {
         flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, iy * ns + ny - cy));
     }
 
-    SmoothRect {
+    RoseFace {
+        pan: true; roseRadius: Theme.rPlate; poolA: 0.3
         visible: pane.showWell
         anchors.fill: parent
         radius: Theme.r2

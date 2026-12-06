@@ -32,7 +32,8 @@ ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
             implicitHeight: 44
-            SmoothRect {
+            RoseFace {
+                pan: true; roseRadius: Theme.rPlate
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.35)

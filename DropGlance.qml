@@ -245,7 +245,8 @@ Item {
     }
 
     // a recessed well the lists and the editor sit in
-    component Well: Rectangle {
+    component Well: RoseFace {
+        plain: true; pan: true; roseRadius: Theme.rPlate
         radius: Theme.r1
         color: Theme.soften(Theme.washInk, 0.035)
         border.width: 1
@@ -260,7 +261,8 @@ Item {
         signal clicked()
         implicitWidth: lab.implicitWidth + Theme.s4
         implicitHeight: 20
-        Rectangle {
+        RoseFace {
+            plain: true; small: true; on: mini.on; hot: mh.hovered; visible: !Theme.rose || mini.on || mh.hovered; roseRadius: 4; spill: 0
             anchors.fill: parent
             radius: 4
             color: mini.on ? Theme.soften(Theme.icePrime, 0.22) : (mh.hovered ? Theme.soften(Theme.washInk, 0.10) : "transparent")
@@ -673,7 +675,8 @@ Item {
                                 required property int index
                                 readonly property bool cur: sf.modelData.path === pathField.text
                                 readonly property bool kb: scratchList.activeFocus && scratchList.currentIndex === sf.index
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; row: true; on: sf.cur; hot: sfh.hovered || sf.kb; rowLit: 0.35
                                     anchors.fill: parent
                                     radius: 4
                                     color: sf.cur ? Theme.soften(Theme.icePrime, 0.16) : (sfh.hovered || sf.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent")
@@ -984,7 +987,8 @@ Item {
                         readonly property bool kb: fileList.activeFocus && fileList.currentIndex === fr.index
                         width: fileList.width
                         height: 38
-                        Rectangle {
+                        RoseFace {
+                            plain: true; row: true; hot: frh.hovered || fr.kb
                             anchors.fill: parent
                             radius: 4
                             color: frh.hovered || fr.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent"
@@ -1108,7 +1112,8 @@ Item {
                         function blink() { cr.flash = true; flashOff.restart(); }
                         width: clipList.width
                         height: 36
-                        Rectangle {
+                        RoseFace {
+                            plain: true; row: true; on: cr.flash; hot: crh.hovered || cr.kb
                             anchors.fill: parent
                             radius: 4
                             color: cr.flash ? Theme.soften(Theme.icePrime, 0.28) : (crh.hovered || cr.kb ? Theme.soften(Theme.washInk, 0.08) : "transparent")
@@ -1251,7 +1256,8 @@ Item {
                         Item {
                             visible: nr.modelData.kind === "row"
                             anchors.fill: parent
-                            Rectangle {
+                            RoseFace {
+                                plain: true; row: true; hot: nrh.hovered || nr.kb || nr.opened
                                 anchors.fill: parent
                                 radius: 4
                                 color: nrh.hovered || nr.kb || nr.opened ? Theme.soften(Theme.washInk, 0.06) : "transparent"

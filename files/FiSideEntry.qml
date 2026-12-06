@@ -26,7 +26,8 @@ Item {
     implicitWidth: 200
     implicitHeight: Theme.gramRowCompact + 4 + (se.meter >= 0 ? 6 : 0)
     opacity: se.dimmed ? 0.55 : 1
-    SmoothRect {
+    RoseFace {
+        on: se.current || seDrop.containsDrag; visible: !Theme.rose || on; spill: 0.7
         anchors.fill: parent
         radius: Theme.r2
         color: seDrop.containsDrag ? Theme.soften(Theme.accFill, 0.30) : (se.current ? Theme.soften(Theme.accFill, 0.20) : "transparent")
@@ -34,7 +35,7 @@ Item {
         border.color: Theme.soften(seDrop.containsDrag ? Theme.accInk : Theme.seamInk, 0.8)
     }
     Rectangle {
-        visible: se.current
+        visible: !Theme.rose && (se.current)
         x: 0
         anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2

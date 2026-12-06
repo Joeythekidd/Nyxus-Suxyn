@@ -1239,13 +1239,14 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.rightMargin: Theme.s4
                     implicitHeight: 28
-                    Rectangle {
+                    RoseFace {
+                        plain: true; row: true; on: node.here; hot: nodeHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: node.here ? FaceKit.instWashHot : nodeHov.hovered ? FaceKit.instWash : "transparent"
                     }
                     Rectangle {
-                        visible: node.here
+                        visible: !Theme.rose && (node.here)
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         width: 2; height: parent.height - 10; radius: 1
                         color: Theme.accInk
@@ -1358,7 +1359,8 @@ AppWindow {
                                 height: parent.height
                                 spacing: Theme.s1
                                 NyxIcon { visible: crumb.index > 0; anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 10; color: FaceKit.instMuted }
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; row: true; hot: crumbHov.hovered && !last
                                     anchors.verticalCenter: parent.verticalCenter
                                     height: 24
                                     width: (crumbText.visible ? crumbText.implicitWidth : 14) + 2 * Theme.s3
@@ -1420,7 +1422,8 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    SmoothRect {
+                    RoseFace {
+                        pan: true; roseRadius: Theme.rPlate
                         anchors.fill: parent
                         visible: win.hasArch
                         radius: Theme.r2
@@ -1524,12 +1527,13 @@ AppWindow {
                                     readonly property bool isCur: win.cur === row.index
                                     width: fl.width
                                     height: win.rowH
-                                    Rectangle {
+                                    RoseFace {
+                                        plain: true; row: true; on: row.chosen; hot: rowMouse.containsMouse
                                         anchors.fill: parent
                                         color: row.chosen ? FaceKit.instWashHot : rowMouse.containsMouse ? FaceKit.instWash : "transparent"
                                     }
                                     Rectangle {
-                                        visible: row.chosen || row.isCur
+                                        visible: !Theme.rose && (row.chosen || row.isCur)
                                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                                         width: 2; height: parent.height - 8; radius: 1
                                         color: row.chosen ? Theme.accInk : Theme.soften(Theme.accFill, 0.45)
@@ -1703,7 +1707,8 @@ AppWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredWidth: 3
-                            SmoothRect {
+                            RoseFace {
+                                pan: true; roseRadius: Theme.rPlate; ring: win.dropOver ? Theme.roseBlush : "transparent"
                                 anchors.fill: parent
                                 radius: Theme.r3
                                 color: Theme.soften(Theme.void_, 0.30)

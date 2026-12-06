@@ -99,8 +99,8 @@ Item {
     function showAll()   { launcher.activeCat = "allapps"; launcher.query = ""; dSearch.text = ""; }
 
     // Theme.lookLayer[] holds hex STRINGS; Theme.soften() needs a colour
-    readonly property color hot0: Qt.color(Theme.lookLayer[0])
-    readonly property color ink5: Qt.color(Theme.lookLayer[5])
+    readonly property color hot0: Qt.color(Theme.litLook[0])
+    readonly property color ink5: Qt.color(Theme.litLook[5])
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
 
     // ---- real content ------------------------------------------------------------------------
@@ -318,12 +318,13 @@ Item {
     // the look's accent wash and edge, fading in and out over Theme.durHover. The POINTER
     // is the shared HoverWash (soft wash + 1 px sheen, press dims) - hover and the keyboard
     // cursor each have exactly one treatment.
-    component Wash: SmoothRect {
+    component Wash: RoseFace {
         property bool lit: true
+        on: lit; row: true; roseRadius: Theme.rPlate; rowLit: 0.42
         radius: Theme.r2
         color: Theme.soften(start.hot0, Theme.aWash)
         border.width: 1
-        border.color: Theme.soften(Theme.copper, 0.55)     // copper weave: the keyboard cursor's edge is warm
+        border.color: Theme.soften(Theme.weave, 0.55)     // copper weave: the keyboard cursor's edge is warm
         opacity: lit ? 1 : 0
         visible: opacity > 0.001
         Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
@@ -370,7 +371,7 @@ Item {
         opacity: tl.dragging ? Theme.aFocus : 1
         transform: Translate { x: tl.dragX; y: tl.dragY }
         Wash { anchors.fill: parent; lit: tl.hot || tl.dragging }
-        HoverWash { anchors.fill: parent; radius: Theme.r2
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2
             hovered: tlHov.hovered && !tl.dragging; pressed: tlTap.pressed }
         AppIcon { icon: tl.app ? tl.app.icon : ""; name: tl.app ? tl.app.name : ""; size: Theme.s10
             x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
@@ -431,7 +432,7 @@ Item {
         readonly property int iconSize: ar.rh >= start.gramRowRoomy ? Theme.s10 : Theme.s9
         width: body.colW; height: rh
         Wash { anchors.fill: parent; lit: ar.hot }
-        HoverWash { anchors.fill: parent; radius: Theme.r2
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2
             hovered: arHov.hovered && !ar.dragging; pressed: arTap.pressed }
         AppIcon {
             visible: ar.sysGlyph === "" && !ar.isFile
@@ -587,9 +588,13 @@ Item {
                     // typed. The well keeps its rest edge; the lit FocusRing (below) is the one focus
                     // treatment, fading in over Theme.durQuick. Start opens with the caret in the field
                     // (Launcher.searchFocusSoon), so the opened card shows the ring.
-                    readonly property color wellEdge: Theme.soften(Theme.lookSeam, Theme.aBorder)
+                    readonly property color wellEdge: Theme.soften(Theme.seamInk, Theme.aBorder)
                     // [startglass-1206] nested glass = the recipe (WidgetColumn nests StartSlab r2 seam, no floor)
-                    StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; seam: true }
+                    StartSlab { visible: !Theme.rose; anchors.fill: parent; cornerRadius: Theme.r2; seam: true }
+                    // ROSE: a field is a carved well with the light pooled on its floor; the rim wakes on hover
+                    RoseWell { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate }
+                    RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; body: false; spill: 0; hot: searchHov.hovered; litHover: 0 }
+                    HoverHandler { id: searchHov }
                     FocusRing { anchors.fill: parent; radius: Theme.r2; active: dSearch.activeFocus }
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
@@ -728,7 +733,7 @@ Item {
                                         required property int index
                                         width: (body.colW - Theme.s6) / 2; height: start.gramRowCompact
                                         Wash { anchors.fill: parent; lit: launcher.kbIs("recent", rc.index) }
-                                        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered; pressed: rcTap.pressed }
+                                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered; pressed: rcTap.pressed }
                                         // GRAMMAR 9c2: a recent FILE is a system item, so it is a glyph in a row - no tile
                                         FileMark { name: rc.modelData.name; anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4 - Theme.s2; anchors.verticalCenter: parent.verticalCenter
@@ -767,7 +772,7 @@ Item {
                                         required property int index
                                         width: ((body.colW - Theme.s6) / 2 - Theme.s2) / 2; height: start.gramRowCompact
                                         Wash { anchors.fill: parent; lit: launcher.kbIs("places", pl.index) }
-                                        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered; pressed: plTap.pressed }
+                                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered; pressed: plTap.pressed }
                                         // GRAMMAR 9c2: tiles/plates are for APPS. A folder is a glyph in a row and follows the look
                                         LookGlyph { name: start.placeGlyph(pl.modelData.name); anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4; anchors.verticalCenter: parent.verticalCenter
@@ -815,7 +820,7 @@ Item {
                                         font.weight: Font.DemiBold; font.letterSpacing: Theme.trackLabel; renderType: Theme.textCrisp }
                                     Rectangle { anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2 + 6
                                         x: Theme.s4 + Theme.s9 + Theme.s4 + Theme.s8; width: parent.width - x; height: 1
-                                        color: Theme.soften(Theme.lookSeam, Theme.aHover) }
+                                        color: Theme.soften(Theme.seamInk, Theme.aHover) }
                                 }
                                 AppRow {
                                     id: azRow
@@ -971,18 +976,18 @@ Item {
                 visible: start.view === "start"
                 x: body.gut; width: body.colW; height: Theme.s10
                 y: body.height - height - Theme.s8
-                Rectangle { y: -Theme.s6; width: parent.width; height: 1; color: Theme.soften(Theme.lookSeam, Theme.aRule) }
+                Rectangle { y: -Theme.s6; width: parent.width; height: 1; color: Theme.soften(Theme.seamInk, Theme.aRule) }
 
                 Item {
                     id: account
                     width: Theme.s10 + Theme.s4 + Math.max(nameText.implicitWidth, hostText.implicitWidth) + Theme.s4
                     height: parent.height
                     Wash { anchors.fill: parent; anchors.margins: -Theme.s2; lit: launcher.kbIs("foot", 0) }
-                    HoverWash { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2
                         hovered: acctHov.hovered; pressed: acctTap.pressed }
                     CutRectFine { id: av; width: Theme.s10; height: Theme.s10; radius: Theme.s10 / 2; anchors.verticalCenter: parent.verticalCenter
-                        gradTop: Theme.violetBody; gradMid: Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder)); gradFoot: Theme.violetDeep
-                        borderWidth: 1; borderColor: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                        gradTop: Theme.rose ? Theme.inkTop : Theme.violetBody; gradMid: Theme.rose ? Theme.inkTop : Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder)); gradFoot: Theme.rose ? Theme.roseIndigo : Theme.violetDeep
+                        borderWidth: 1; borderColor: Theme.soften(Theme.seamInk, Theme.aStrong)
                         Text { anchors.centerIn: parent; visible: face.status !== Image.Ready
                             textFormat: Text.PlainText
                             text: String(launcher.userName).charAt(0).toUpperCase(); color: start.ink5
@@ -1018,19 +1023,20 @@ Item {
                         // ring-less house glyph at the one small-tier size in Theme.textBase. Only
                         // Power is accented: its edge and glyph take the look's interactive accent.
                         // Hover / press are the shared HoverWash; the keyboard cursor lights the edge.
-                        SmoothRect {
+                        RoseFace {
                             id: fb
+                            heat: fb.accent; pressed: fbTap.pressed
                             required property var modelData
                             required property int index
                             readonly property bool kb: launcher.kbIs("foot", index + 1)
-                            readonly property bool hot: fb.kb || fbHov.hovered
+                            hot: fb.kb || fbHov.hovered
                             readonly property bool accent: fb.modelData.key === "power"
                             width: Theme.s10; height: Theme.s10; radius: Theme.r2
                             color: Theme.soften(start.hot0, Theme.aFaint)
                             border.width: 1
                             border.color: fb.accent ? Theme.soften(Theme.copper, fb.kb ? 0.9 : 0.7)
-                                                    : Theme.soften(fb.kb ? start.hot0 : Theme.lookSeam, Theme.aBorder)
-                            HoverWash { anchors.fill: parent; radius: fb.radius
+                                                    : Theme.soften(fb.kb ? start.hot0 : Theme.seamInk, Theme.aBorder)
+                            HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: fb.radius
                                 hovered: fbHov.hovered; pressed: fbTap.pressed }
                             SetGlyph { anchors.centerIn: parent
                                 name: fb.modelData.key === "settings" ? "gear" : (fb.modelData.key === "lock" ? "lock" : "power")

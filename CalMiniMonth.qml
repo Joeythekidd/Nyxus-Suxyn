@@ -96,7 +96,8 @@ Item {
                     id: arr
                     required property var modelData
                     width: 22; height: 22
-                    Rectangle {
+                    RoseFace {
+                        plain: true; row: true; hot: arrHov.hovered
                         anchors.fill: parent; radius: 6
                         color: arrHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent"
                     }

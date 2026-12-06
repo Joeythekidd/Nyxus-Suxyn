@@ -100,7 +100,8 @@ ColumnLayout {
                 HoverHandler { id: srHov }
                 TapHandler { onTapped: { sensList.forceActiveFocus(); win.sensSel = sr.modelData.key; } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.sensSel = sr.modelData.key; win.sensMenu(sr.modelData); } }
-                Rectangle {
+                RoseFace {
+                    plain: true; row: true; on: win.sensSel === sr.modelData.key; hot: srHov.hovered
                     anchors.fill: parent
                     anchors.topMargin: 1
                     anchors.bottomMargin: 1

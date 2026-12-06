@@ -189,7 +189,8 @@ Flickable {
                     required property int index
                     height: shots.height
                     width: Math.round(height * 16 / 10)
-                    SmoothRect {
+                    RoseFace {
+                        pan: true; roseRadius: Theme.rPlate
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, 0.5)
                         border.width: Theme.hair
@@ -507,7 +508,7 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: planCol.implicitHeight + 2 * Theme.s5
                     visible: dt.src !== "aur" || dt.inst
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+                    RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
                     ColumnLayout {
                         id: planCol
                         anchors.fill: parent; anchors.margins: Theme.s5
@@ -579,7 +580,7 @@ Flickable {
                             required property string modelData
                             readonly property string pkg: dep.modelData.split(/[<>=:]/)[0]
                             width: dl.implicitWidth + Theme.s5; height: 20
-                            SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.textDim, dh.hovered ? 0.22 : 0.10) }
+                            RoseFace { roseRadius: height / 2; small: true; hot: dh.hovered; anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.textDim, dh.hovered ? 0.22 : 0.10) }
                             Text { id: dl; anchors.centerIn: parent; renderType: Theme.textCrisp; text: dep.modelData
                                    color: dt.s.installedIndex[dep.pkg] ? Theme.text : Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
                             HoverHandler { id: dh; cursorShape: Qt.PointingHandCursor }

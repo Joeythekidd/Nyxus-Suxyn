@@ -671,7 +671,8 @@ AppWindow {
         default property alias body: inner.data
         Layout.fillWidth: true
         implicitHeight: Theme.up4(pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight)
-        SmoothRect {
+        RoseFace {
+            pan: true; roseRadius: Theme.rPlate
             anchors.fill: parent
             radius: Theme.r2
             color: Theme.soften(Theme.washInk, Theme.aFaint)
@@ -943,7 +944,8 @@ AppWindow {
         property bool first: false
         width: 60
         height: 104
-        SmoothRect {
+        RoseFace {
+            hot: hcHov.hovered || hc.first; litHover: hc.first ? 0.6 : Theme.litHover
             anchors.fill: parent
             radius: Theme.r1
             color: hc.first ? Theme.soften(Theme.accFill, 0.22) : Theme.soften(Theme.text, hcHov.hovered ? Theme.aWash : Theme.aFaint)
@@ -1071,7 +1073,8 @@ AppWindow {
                         anchors.right: parent.right; anchors.rightMargin: Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22; height: 22
-                        SmoothRect {
+                        RoseFace {
+                            row: true; hot: xHov.hovered; roseRadius: 11
                             anchors.fill: parent
                             radius: 11
                             color: xHov.hovered ? Theme.soften(Theme.washInk, Theme.aHover) : Theme.soften(Theme.washInk, Theme.aWash)
@@ -1662,7 +1665,8 @@ AppWindow {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 44
                                     readonly property bool sel: dr.index === win.selDay
-                                    SmoothRect {
+                                    RoseFace {
+                                        row: true; on: dr.sel; hot: drHov.hovered; rowLit: 0.4
                                         anchors.fill: parent
                                         radius: Theme.r1
                                         color: dr.sel ? Theme.soften(Theme.accFill, 0.20) : (drHov.hovered ? Theme.soften(Theme.washInk, Theme.aFaint) : "transparent")

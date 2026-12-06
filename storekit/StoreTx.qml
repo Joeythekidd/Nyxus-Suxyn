@@ -240,7 +240,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 170
             visible: tx.expanded
-            SmoothRect {
+            RoseFace {
+                pan: true
                 anchors.fill: parent; radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.55)
                 border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash)

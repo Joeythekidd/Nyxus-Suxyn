@@ -344,9 +344,12 @@ Item {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width; height: 4; radius: 2
-                    color: Theme.soften(Theme.washDim, Theme.aWash)
+                    color: Theme.rose ? "transparent" : Theme.soften(Theme.washDim, Theme.aWash)
+                    RoseGroove { visible: Theme.rose; anchors.fill: parent; slider: true
+                        fillW: card.progress >= 0 && card.progress < 1 ? Math.round(progFill.width) : 0 }
                     Rectangle {
                         id: progFill
+                        opacity: Theme.rose && card.progress < 1 ? 0 : 1
                         height: parent.height; radius: 2
                         visible: card.progress >= 0
                         width: parent.width * Math.max(0.02, Math.min(1, card.progress))
@@ -372,7 +375,8 @@ Item {
                 width: parent.width
                 height: card.replyable ? (card.replyOpen ? Theme.instBtnHSm + Theme.s2 : Theme.instBtnHSm + Theme.s2) : 0
                 visible: card.replyable
-                SmoothRect {
+                RoseFace {
+                    hot: replyMa.containsMouse; pressed: replyMa.pressed
                     visible: !card.replyOpen
                     y: Theme.s2
                     width: replyLbl.implicitWidth + Theme.s5 * 2; height: Theme.instBtnHSm
@@ -381,14 +385,15 @@ Item {
                     border.width: 1
                     border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                     Text { textFormat: Text.PlainText; id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
+                    MouseArea { id: replyMa; hoverEnabled: Theme.rose; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                         onClicked: { card.replyOpen = true; Qt.callLater(function () { replyInput.forceActiveFocus(); }); } }
                 }
                 Row {
                     visible: card.replyOpen
                     y: Theme.s2
                     spacing: Theme.s3
-                    SmoothRect {
+                    RoseFace {
+                        well: true; small: true; sink: false; spill: 0; rimFloor: 0.34; litHover: 0; hot: replyInput.activeFocus
                         width: textCol.width - sendPill.width - Theme.s3; height: Theme.instBtnHSm
                         radius: Theme.r1
                         color: Theme.soften(Theme.void_, 0.6)
@@ -410,15 +415,16 @@ Item {
                             Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; visible: !parent.text.length; text: card.replyHint.length ? card.replyHint : qsTr("Type a reply…"); color: Theme.textDim; font: parent.font; renderType: Theme.textCrisp }
                         }
                     }
-                    SmoothRect {
+                    RoseFace {
                         id: sendPill
+                        on: replyInput.text.trim().length > 0; hot: sendMa.containsMouse; pressed: sendMa.pressed
                         width: sendLbl.implicitWidth + Theme.s5 * 2; height: Theme.instBtnHSm
                         radius: Theme.r1
                         color: Theme.soften(Theme.accFill, replyInput.text.trim().length ? 0.55 : 0.15)
                         border.width: 1
                         border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                         Text { textFormat: Text.PlainText; id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
+                        MouseArea { id: sendMa; hoverEnabled: Theme.rose; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                             onClicked: if (replyInput.text.trim().length) card.replySent(replyInput.text.trim()) }
                     }
                 }
@@ -448,7 +454,8 @@ Item {
                             }
                             width: Math.min(btn.maxW, Math.ceil(lbl.implicitWidth) + Theme.s5 * 2)
                             height: Theme.instBtnHSm
-                            SmoothRect {
+                            RoseFace {
+                                hot: btnArea.containsMouse; pressed: btnArea.pressed
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: Theme.soften(Theme.washDim, Theme.aWash)
@@ -457,7 +464,7 @@ Item {
                             }
                             // hover = soft wash + fine sheen over Theme.durHover; press dims (the shared HoverWash)
                             HoverWash {
-                                rose: Theme.rose
+                                visible: !Theme.rose
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 hovered: btnArea.containsMouse
@@ -499,7 +506,8 @@ Item {
             opacity: card.hovered ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: card.ms(Theme.durQuick) } }
-            SmoothRect {
+            RoseFace {
+                row: true; roseRadius: width / 2; hot: closeArea.containsMouse; pressed: closeArea.pressed
                 anchors.fill: parent
                 radius: width / 2
                 color: Theme.soften(Theme.textDim, closeArea.containsMouse ? Theme.aRim : 0)

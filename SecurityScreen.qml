@@ -331,7 +331,8 @@ PanelWindow {
                     Accessible.description: row.modelData.desc
                     Accessible.focusable: !row.off
                     Accessible.onPressAction: if (!row.off) sec.act(row.modelData.id)
-                    SmoothRect {
+                    RoseFace {
+                        row: true; hot: !row.off && (rh.hovered || row.kb)
                         anchors.fill: parent
                         radius: Theme.r2
                         color: !row.off && (rh.hovered || row.kb) ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
@@ -458,7 +459,8 @@ PanelWindow {
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Cancel")
         Accessible.onPressAction: sec.close()
-        SmoothRect {
+        RoseFace {
+            roseRadius: height / 2; small: true; hot: ch.hovered || cancelBtn.kb
             anchors.fill: parent
             radius: height / 2
             color: ch.hovered || cancelBtn.kb ? Theme.soften(Theme.litState[0], 0.12) : Theme.soften(Theme.litState[0], 0.05)
@@ -492,7 +494,8 @@ PanelWindow {
         Accessible.name: qsTr("Power")
         Accessible.description: qsTr("Sleep, restart or shut down")
         Accessible.onPressAction: sec.act("power")
-        SmoothRect {
+        RoseFace {
+            roseRadius: height / 2; small: true; hot: ph.hovered || powerBtn.kb || sec.powerOpen; heat: true
             anchors.fill: parent
             radius: width / 2
             color: ph.hovered || powerBtn.kb || sec.powerOpen ? Theme.soften(Theme.litState[0], 0.14) : Theme.soften(Theme.litState[0], 0.05)
@@ -528,7 +531,8 @@ PanelWindow {
                     Accessible.role: Accessible.MenuItem
                     Accessible.name: pr.modelData.label
                     Accessible.onPressAction: sec.act(pr.modelData.id)
-                    SmoothRect {
+                    RoseFace {
+                        row: true; hot: prh.hovered || pr.kb
                         anchors.fill: parent
                         radius: Theme.r1
                         color: prh.hovered || pr.kb ? Theme.soften(Theme.litState[0], 0.12) : "transparent"

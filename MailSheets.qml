@@ -91,7 +91,8 @@ ColumnLayout {
         Row2 {
             label: qsTr("Quick replies")
             hint: qsTr("One-tap answers under a message, one per line")
-            Rectangle {
+            RoseFace {
+                plain: true; pan: true; roseRadius: Theme.rPlate; ring: qr.activeFocus ? Theme.roseBlush : "transparent"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 84
                 radius: Theme.r1
@@ -274,7 +275,8 @@ ColumnLayout {
                 Lbl { text: qsTr("Subject (used when the message has none)") }
                 SetField { Layout.fillWidth: true; text: sh.tplIdx >= 0 ? (sh.tpls[sh.tplIdx].subject || "") : ""; onEdited: function (t) { sh.setTpl("subject", t); } }
                 Lbl { text: qsTr("Text") }
-                Rectangle {
+                RoseFace {
+                    plain: true; pan: true; roseRadius: Theme.rPlate; ring: tplText.activeFocus ? Theme.roseBlush : "transparent"
                     Layout.fillWidth: true; Layout.preferredHeight: 140; radius: Theme.r1; color: Theme.surface; border.width: Theme.hair
                     border.color: tplText.activeFocus ? Theme.litLook[4] : Theme.seamInk
                     TextEdit {
@@ -406,10 +408,11 @@ ColumnLayout {
             spacing: Theme.s2
             Repeater {
                 model: sh.kind === "when" ? ML.nextDays(Date.now(), 14) : []
-                delegate: Rectangle {
+                delegate: RoseFace {
+                    plain: true; hot: dcHov.hovered
                     id: dc
                     required property var modelData
-                    readonly property bool on: dc.modelData.ms === sh.whenDay
+                    on: dc.modelData.ms === sh.whenDay
                     width: 74; height: 58; radius: Theme.r1
                     color: dc.on ? Theme.soften(Theme.accFill, Theme.aRim) : dcHov.hovered ? Theme.soften(Theme.accFill, Theme.aWash) : Theme.surface
                     border.width: Theme.hair

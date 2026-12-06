@@ -1564,7 +1564,8 @@ AppWindow {
                 // Theme.void_ and only the SHAPE joins the system (Theme.r2,
                 // the radius every card and row in the shell takes, instead of
                 // the instrument's TL/BR chamfer).
-                SmoothRect {
+                RoseFace {
+                    pan: true; roseRadius: Theme.rPlate; poolA: 0.3
                     anchors.fill: parent
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.94)      // the immersive well: near-black, content colour

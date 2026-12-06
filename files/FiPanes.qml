@@ -24,7 +24,8 @@ RowLayout {
         visible: win.previewPane
         Layout.preferredWidth: 288
         Layout.fillHeight: true
-        SmoothRect {
+        RoseFace {
+            pan: true; roseRadius: Theme.rPlate; poolA: 0.45
             anchors.fill: parent
             radius: Theme.r2
             color: Theme.soften(Theme.void_, 0.26)

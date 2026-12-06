@@ -118,7 +118,8 @@ Item {
         property string glyphName: "chevronLeft"
         signal tapped()
         width: 24; height: 24
-        Rectangle {
+        RoseFace {
+            plain: true; row: true; hot: arrowHov.hovered; pressed: arrowTap.pressed
             anchors.fill: parent
             radius: Theme.s2
             color: Theme.soften(Theme.litState[5], arrowTap.pressed ? 0.26 : (arrowHov.hovered ? 0.16 : 0))
@@ -262,7 +263,11 @@ Item {
 
                     // Today only is a stone. Rest days stay open — 42 elevated
                     // discs read as a waffle, not a month.
-                    Rectangle {
+                    RoseFace {
+                        // ROSE (PORT.md 3.5): today is a lit disc, the chosen day a woken rim
+                        plain: true; small: true; roseRadius: calRoot.stone / 2; spill: cell.isToday ? 0.6 : 0
+                        rimRest: 0; body: cell.isToday || cell.isSelected || cellHov.hovered
+                        on: cell.isToday; hot: cellHov.hovered || cell.isSelected; pressed: cellTap.pressed
                         x: Math.floor((cell.width - calRoot.stone) / 2)
                         y: 0
                         width: calRoot.stone
@@ -278,7 +283,7 @@ Item {
                                     : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.70) : calRoot.iceHover)
 
                         Rectangle {
-                            visible: cell.isToday
+                            visible: cell.isToday && !Theme.rose
                             x: 6; y: 3
                             width: 8
                             height: 1
@@ -295,7 +300,7 @@ Item {
                             font.pixelSize: Theme.tCaption
                             font.weight: cell.isToday ? Font.DemiBold
                                        : (cell.isHoliday ? Font.Medium : Font.Normal)
-                            color: cell.isToday ? Theme.teal
+                            color: cell.isToday ? (Theme.rose ? Theme.roseWhite : Theme.teal)
                                  : (cell.isHoliday ? Theme.tealInk : Theme.textMuted)
                         }
                     }
@@ -317,7 +322,7 @@ Item {
                         Rectangle {
                             visible: cell.isHoliday || cell.isSeason
                             width: 3; height: 3; radius: 1
-                            color: Theme.teal
+                            color: Theme.rose ? Theme.rosePink : Theme.teal
                         }
                         Rectangle {
                             visible: cell.isDst

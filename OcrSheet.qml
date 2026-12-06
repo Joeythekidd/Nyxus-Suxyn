@@ -147,7 +147,8 @@ FocusScope {
                 }
             }
 
-            Rectangle {
+            RoseFace {
+                plain: true; pan: true; roseRadius: Theme.rPlate; ring: ed.activeFocus ? Theme.roseBlush : "transparent"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Theme.r2

@@ -58,9 +58,9 @@ Item {
     readonly property int gpx: Math.max(12, 2 * Math.round(pl.size * 0.55 / 2))
 
     // ---- the ice ramp, never the look
-    readonly property color body: Qt.darker(Theme.iceLayer[1], 2.4)
-    readonly property color lit:  Theme.iceLayer[0]
-    readonly property color ink:  Theme.iceLayer[5]
+    readonly property color body: Theme.rose ? Theme.inkTop : Qt.darker(Theme.iceLayer[1], 2.4)
+    readonly property color lit:  Theme.litIce[0]
+    readonly property color ink:  Theme.litIce[5]
     readonly property real rad: Math.min(Theme.rPlate, pl.size / 2.5)
 
     // contact shadow

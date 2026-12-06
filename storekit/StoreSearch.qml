@@ -173,7 +173,8 @@ ColumnLayout {
             Item {
                 visible: !row.isCap
                 anchors.fill: parent
-                SmoothRect {
+                RoseFace {
+                    roseRadius: Theme.rPlate; hot: rh.hovered || row.cur; litHover: row.cur ? 0.45 : 0.18; rimRest: 0.28
                     anchors.fill: parent; radius: Theme.r2
                     color: row.cur ? Theme.soften(Theme.accFill, 0.16) : Theme.soften(Theme.void_, rh.hovered ? 0.46 : 0.26)
                     border.width: Theme.hair

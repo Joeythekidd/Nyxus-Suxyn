@@ -96,7 +96,7 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true
         Layout.preferredHeight: auCol.implicitHeight + 2 * Theme.s5
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
+        RoseFace { pan: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash) }
         RowLayout {
             id: auCol
             anchors.fill: parent
@@ -173,7 +173,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: up.lu && up.lu.ok !== undefined
         Layout.preferredHeight: luCol.implicitHeight + 2 * Theme.s5
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
+        RoseFace { pan: true; roseRadius: Theme.rPlate; ring: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : "transparent"; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
                      border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : Theme.soften(Theme.washInk, Theme.aWash) }
         ColumnLayout {
             id: luCol
@@ -327,7 +327,8 @@ ColumnLayout {
             Item {
                 visible: !row.isG
                 anchors.fill: parent
-                SmoothRect {
+                RoseFace {
+                    roseRadius: Theme.rPlate; hot: rh.hovered || row.cur; litHover: row.cur ? 0.4 : 0.18; rimRest: 0.28
                     anchors.fill: parent; radius: Theme.r2
                     color: row.cur ? Theme.soften(Theme.accFill, 0.14) : Theme.soften(Theme.void_, rh.hovered || row.open_ ? 0.44 : 0.24)
                     border.width: Theme.hair

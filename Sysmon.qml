@@ -1690,10 +1690,11 @@ AppWindow {
             columnSpacing: Theme.s2
             Repeater {
                 model: win.affSel.length
-                Rectangle {
+                RoseFace {
+                    plain: true; small: true; hot: acHov.hovered
                     id: ac
                     required property int index
-                    readonly property bool on: !!win.affSel[ac.index]
+                    on: !!win.affSel[ac.index]
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
                     radius: Theme.r1

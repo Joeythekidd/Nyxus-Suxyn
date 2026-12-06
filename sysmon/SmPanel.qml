@@ -18,7 +18,8 @@ Item {
     Layout.fillWidth: true
     clip: true
     implicitHeight: pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight
-    SmoothRect {
+    RoseFace {
+        pan: true; roseRadius: Theme.rPlate
         anchors.fill: parent
         radius: Theme.r2
         color: Theme.soften(Theme.washInk, Theme.aFaint)

@@ -70,7 +70,7 @@ ColumnLayout {
                         implicitHeight: 26
                         HoverHandler { id: ccHov; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: win.devCat = "" }
-                        Rectangle { anchors.fill: parent; radius: 13; color: ccHov.hovered ? FaceKit.instWashHot : FaceKit.instWash; border.width: 1; border.color: FaceKit.instLine }
+                        RoseFace { plain: true; roseRadius: height / 2; small: true; hot: ccHov.hovered; anchors.fill: parent; radius: 13; color: ccHov.hovered ? FaceKit.instWashHot : FaceKit.instWash; border.width: 1; border.color: FaceKit.instLine }
                         Row {
                             anchors.centerIn: parent
                             spacing: Theme.s2

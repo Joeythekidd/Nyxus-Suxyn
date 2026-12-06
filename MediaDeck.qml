@@ -27,7 +27,8 @@ Item {
         property string tip: ""
         signal tapped()
         implicitWidth: 34; implicitHeight: 34
-        Rectangle {
+        RoseFace {
+            plain: true; row: true; hot: bHov.hovered; roseRadius: 16
             anchors.centerIn: parent
             width: 32; height: 32; radius: 16
             color: bHov.hovered ? Theme.soften(Theme.washInk, 0.08) : "transparent"
@@ -123,7 +124,8 @@ Item {
             Btn { glyph: "prev"; tip: qsTr("Back — the start of this song, then the one before (Ctrl+←)"); onTapped: deck.a.prev() }
             Item {
                 implicitWidth: 42; implicitHeight: 42
-                Rectangle {
+                RoseFace {
+                    plain: true; roseRadius: height / 2; small: true; on: true; hot: playHov.hovered
                     anchors.fill: parent; radius: width / 2
                     color: playHov.hovered ? Theme.tealInk : Theme.soften(Theme.icePrime, deck.a.isPlaying ? 0.95 : 0.85)
                     border.width: 1; border.color: Theme.soften(Theme.text, 0.25)

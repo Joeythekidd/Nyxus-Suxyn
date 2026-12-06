@@ -284,7 +284,8 @@ Item {
                     required property int index
                     width: list.width - Theme.s5
                     height: 64
-                    Rectangle {
+                    RoseFace {
+                        plain: true; row: true; on: lr.index === sh.current; hot: lHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: lr.index === sh.current ? Theme.soften(Theme.accFill, 0.2)

@@ -255,7 +255,8 @@ Item {
                     }
                 }
             }
-            Rectangle {
+            RoseFace {
+                plain: true; pan: true
                 id: codeWell
                 Layout.fillWidth: true
                 visible: sh.code.length > 0

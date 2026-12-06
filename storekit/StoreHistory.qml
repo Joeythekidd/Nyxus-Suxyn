@@ -140,7 +140,8 @@ ColumnLayout {
             Item {
                 visible: !row.modelData.cap
                 anchors.fill: parent
-                SmoothRect {
+                RoseFace {
+                    row: true; on: row.cur; hot: rh.hovered
                     anchors.fill: parent; radius: Theme.r1
                     color: row.cur ? Theme.soften(Theme.accFill, 0.14) : (rh.hovered ? Theme.soften(Theme.void_, 0.40) : "transparent")
                 }

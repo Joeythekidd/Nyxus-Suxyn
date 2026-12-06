@@ -379,11 +379,12 @@ PanelWindow {
                     maskSource: artMask
                 }
 
+                RoseWell { visible: Theme.rose && art.status !== Image.Ready; anchors.fill: parent; radius: Theme.rPlate }
                 Rectangle {
                     visible: art.status !== Image.Ready
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.soften(root.iceHairline, 0.22)
+                    color: Theme.rose ? "transparent" : Theme.soften(root.iceHairline, 0.22)
                     MediaGlyph {
                         anchors.centerIn: parent
                         name: "note"
@@ -399,7 +400,9 @@ PanelWindow {
                     color: "transparent"
                     border.width: 1
                     border.color: Theme.soften(root.icePeak, 0.45)
+                    visible: !Theme.rose
                 }
+                RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; body: false; spill: 0; still: true; rimRest: 0.56 }
 
                 // Progress as a floor hairline on the sleeve, not a ring
                 // that escaped the card. Absent with no known length.
@@ -411,8 +414,10 @@ PanelWindow {
                     anchors.margins: 6
                     height: 3
                     radius: 1
-                    color: Theme.soften(Theme.washInk, 0.16)
+                    color: Theme.rose ? "transparent" : Theme.soften(Theme.washInk, 0.16)
+                    RoseGroove { visible: Theme.rose; anchors.fill: parent; slider: true; fillW: Math.round(parent.width * root.frac) }
                     Rectangle {
+                        visible: !Theme.rose
                         width: parent.width * root.frac
                         height: parent.height
                         radius: 1
@@ -447,7 +452,9 @@ PanelWindow {
                     Layout.preferredHeight: 18
                     Layout.preferredWidth: srcLabel.implicitWidth + Theme.s5
                     radius: 9
-                    color: Theme.soften(root.iceInteractive, 0.14)
+                    color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(root.iceInteractive, 0.14)
+                    border.width: Theme.rose ? 1 : 0
+                    border.color: Theme.soften(Theme.roseLavender, 0.20)
                     Text {
                         renderType: Theme.textCrisp
                         id: srcLabel
@@ -518,7 +525,11 @@ PanelWindow {
                     readonly property bool hot: TapeState.phase === "keeping"
                     readonly property bool warm: TapeState.phase === "waiting" || TapeState.phase === "saved"
                     readonly property bool broke: TapeState.phase === "stopped"
-                    color: hot ? Theme.soften(Theme.spectrumTip, 0.20)
+                    // ROSE: copper is heat only, so the tape lamp is pink and the chip is a badge
+                    readonly property color lamp: Theme.rose ? Theme.rosePink : Theme.spectrumTip
+                    border.width: Theme.rose ? 1 : 0
+                    border.color: hot ? Theme.soften(Theme.roseBlush, 0.55) : Theme.soften(Theme.roseLavender, 0.20)
+                    color: Theme.rose ? Theme.roseBadgeInk : hot ? Theme.soften(Theme.spectrumTip, 0.20)
                            : broke ? Theme.soften(Theme.spectrumTip, 0.12)
                            : Theme.soften(root.iceInteractive, 0.14)
                     opacity: keepHov.hovered ? 1.0
@@ -539,12 +550,12 @@ PanelWindow {
                             width: 8
                             height: 8
                             radius: 4
-                            color: keepChip.hot ? Theme.spectrumTip
+                            color: keepChip.hot ? keepChip.lamp
                                                 : "transparent"
                             border.width: keepChip.warm ? 1.5 : 1
                             border.color: (keepChip.hot || keepChip.warm
                                            || keepChip.broke)
-                                          ? Theme.spectrumTip : Theme.textDim
+                                          ? keepChip.lamp : Theme.textDim
                             opacity: keepChip.broke ? 0.75 : 1.0
                         }
                         Text {
@@ -697,8 +708,10 @@ PanelWindow {
                         width: parent.width
                         height: 4
                         radius: 2
-                        color: Theme.soften(Theme.washInk, 0.14)
+                        color: Theme.rose ? "transparent" : Theme.soften(Theme.washInk, 0.14)
+                        RoseGroove { visible: Theme.rose; anchors.fill: parent; slider: true; fillW: Math.round(parent.width * root.frac) }
                         Rectangle {
+                            visible: !Theme.rose
                             width: parent.width * root.frac
                             height: parent.height
                             radius: 2
@@ -712,9 +725,17 @@ PanelWindow {
                         height: 10
                         radius: 5
                         color: root.iceInteractive
-                        visible: MediaSource.canSeek
+                        visible: MediaSource.canSeek && !Theme.rose
+                    }
+                    RosePearl {
+                        visible: Theme.rose && MediaSource.canSeek
+                        x: Math.round(Math.max(0, Math.min(track.width - 16, track.width * root.frac - 8)))
+                        anchors.verticalCenter: parent.verticalCenter
+                        hot: trackMa.containsMouse; held: trackMa.pressed
                     }
                     MouseArea {
+                        id: trackMa
+                        hoverEnabled: Theme.rose
                         anchors.fill: parent
                         enabled: MediaSource.canSeek
                         cursorShape: Qt.PointingHandCursor
@@ -756,7 +777,8 @@ PanelWindow {
                     // ON is a FILLED GROUND, per the 2026-08-22 ladder — the
                     // one control on this card that is "engaged" wears
                     // glacier[3]; hover lifts it, it does not recolour it.
-                    Rectangle {
+                    RoseFace {
+                        plain: true; roseRadius: 24; on: MediaSource.playing; hot: playHov.hovered; pressed: playTap.pressed; rimRest: 0.62
                         anchors.centerIn: parent
                         width: 48
                         height: 48
@@ -773,7 +795,7 @@ PanelWindow {
                         color: root.icePeak
                     }
                     HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: MediaSource.togglePlaying() }
+                    TapHandler { id: playTap; onTapped: MediaSource.togglePlaying() }
                 }
 
                 Item {
@@ -828,8 +850,9 @@ PanelWindow {
                 // ON is a FILLED GROUND -- the same 2026-08-22 ladder the
                 // play button above obeys, so "open" reads the same way
                 // "playing" does.
-                Rectangle {
+                RoseFace {
                     id: lyricPill
+                    plain: true; small: true; roseRadius: 12; on: root.lyricsOpen; hot: lyricHov.hovered
                     Layout.preferredHeight: 24
                     Layout.preferredWidth: lyricWord.implicitWidth + Theme.s6
                     radius: 12

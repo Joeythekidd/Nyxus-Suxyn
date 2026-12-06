@@ -20,7 +20,8 @@ Item {
     signal menuWanted()
     readonly property bool sorted: hc.sortKey === hc.col.id
     implicitHeight: 26
-    Rectangle {
+    RoseFace {
+        plain: true; row: true; hot: hcHov.hovered
         anchors.fill: parent
         radius: Theme.r1 - 2
         color: hcHov.hovered ? Theme.soften(Theme.washInk, Theme.aFaint) : "transparent"

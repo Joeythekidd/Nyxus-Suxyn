@@ -514,7 +514,8 @@ AppWindow {
         HoverHandler { id: llHov }
         TapHandler { onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: ll.menu() }
-        Rectangle {
+        RoseFace {
+            plain: true; row: true; on: ll.selected; hot: llHov.hovered
             anchors.fill: parent
             anchors.topMargin: 1
             anchors.bottomMargin: 1
@@ -600,7 +601,8 @@ AppWindow {
         HoverHandler { id: plHov }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(pl.label, pl.value) }
         TapHandler { onDoubleTapped: win.copyText(pl.value) }
-        Rectangle {
+        RoseFace {
+            plain: true; row: true; hot: plHov.hovered
             anchors.fill: parent
             anchors.leftMargin: -Theme.s2
             anchors.rightMargin: -Theme.s2
@@ -1199,7 +1201,7 @@ AppWindow {
                                     HoverHandler { id: hrHov }
                                     TapHandler { onTapped: histList.open = hr.expanded ? "" : hr.modelData.when }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([{ label: qsTr("Copy this change"), icon: "clip", action: function () { win.copyText(win.txText(hr.modelData)); } }], null, win.when(hr.modelData.when), 0, 0) }
-                                    Rectangle { anchors.fill: parent; radius: 5; color: hr.expanded ? FaceKit.instWashHot : (hrHov.hovered ? FaceKit.instWash : "transparent") }
+                                    RoseFace { plain: true; row: true; on: hr.expanded; hot: hrHov.hovered; rowLit: 0.2; anchors.fill: parent; radius: 5; color: hr.expanded ? FaceKit.instWashHot : (hrHov.hovered ? FaceKit.instWash : "transparent") }
                                     ColumnLayout {
                                         id: hrCol
                                         anchors.left: parent.left
@@ -1300,7 +1302,8 @@ AppWindow {
                             HoverHandler { id: hcHov }
                             TapHandler { onTapped: { healthList.forceActiveFocus(); healthList.sel = hcr.index; } }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { healthList.sel = hcr.index; win.checkMenu(hcr.modelData); } }
-                            Rectangle {
+                            RoseFace {
+                                plain: true; row: true; on: healthList.sel === hcr.index; hot: hcHov.hovered
                                 anchors.fill: parent
                                 anchors.topMargin: 1
                                 anchors.bottomMargin: 1
@@ -1789,7 +1792,8 @@ AppWindow {
                                         { label: qsTr("Copy this day"), icon: "clip", action: function () { win.copyText(win.dayText(dayCol.modelData)); } }
                                     ], null, dayCol.modelData.day, 0, 0) }
                                     SetTooltip { visible: dayHov.hovered; side: "above"; text: win.dayText(dayCol.modelData); y: -height - 6; z: 100 }
-                                    Rectangle {
+                                    RoseFace {
+                                        plain: true; row: true; on: dayCol.picked; hot: dayHov.hovered; rowLit: 0.25
                                         anchors.fill: parent
                                         radius: 4
                                         color: dayCol.picked ? FaceKit.instWashHot : (dayHov.hovered ? FaceKit.instWash : "transparent")
@@ -1990,7 +1994,8 @@ AppWindow {
                                 HoverHandler { id: srHov }
                                 TapHandler { onTapped: { secList.forceActiveFocus(); secList.sel = srow.index; } onDoubleTapped: if (srow.modelData.settings) win.settings(srow.modelData.settings) }
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { secList.sel = srow.index; win.secMenu(srow.modelData); } }
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; row: true; on: secList.sel === srow.index; hot: srHov.hovered
                                     anchors.fill: parent
                                     anchors.topMargin: 1
                                     anchors.bottomMargin: 1

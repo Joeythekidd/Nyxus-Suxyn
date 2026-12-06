@@ -68,7 +68,8 @@ FocusScope {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 96
-                Rectangle {
+                RoseFace {
+                    plain: true; pan: true; roseRadius: Theme.rPlate
                     anchors.fill: parent
                     radius: Theme.r2
                     color: Theme.soften(Theme.void_, 0.5)

@@ -169,7 +169,8 @@ Item {
                         readonly property real pad: blk.b.indent * Theme.s7
 
                         // the box
-                        SmoothRect {
+                        RoseFace {
+                            roseRadius: 4; small: true; well: true; rimFloor: 0.66; on: tk.done; hot: boxHov.hovered
                             id: box
                             x: tk.pad
                             y: Math.round((Theme.s8 - height) / 2)
@@ -287,7 +288,8 @@ Item {
                     Item {
                         width: blk.width
                         height: cd.implicitHeight + Theme.s5 * 2
-                        SmoothRect {
+                        RoseFace {
+                            pan: true
                             anchors.fill: parent
                             radius: Theme.r1
                             color: Theme.soften(Theme.washInk, Theme.aFaint)
@@ -429,10 +431,11 @@ Item {
                                 Repeater {
                                     model: r.editable ? [{ k: "small", t: qsTr("S"), tip: qsTr("Small") }, { k: "medium", t: qsTr("M"), tip: qsTr("Medium") },
                                                          { k: "full", t: qsTr("Full"), tip: qsTr("Full width") }] : []
-                                    delegate: Rectangle {
+                                    delegate: RoseFace {
+                                        plain: true; roseRadius: height / 2; small: true; hot: szHov.hovered
                                         id: szb
                                         required property var modelData
-                                        readonly property bool on: pic.size === szb.modelData.k
+                                        on: pic.size === szb.modelData.k
                                         width: Math.max(26, szt.implicitWidth + Theme.s4); height: 26; radius: 13
                                         color: szb.on ? Theme.soften(Theme.weave, 0.88) : Theme.soften(Theme.void_, szHov.hovered ? 0.92 : 0.80)
                                         border.width: Theme.hair
@@ -440,12 +443,13 @@ Item {
                                         Accessible.role: Accessible.Button
                                         Accessible.name: szb.modelData.tip
                                         Text { id: szt; anchors.centerIn: parent; text: szb.modelData.t; textFormat: Text.PlainText
-                                               color: szb.on ? Theme.void_ : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                                               color: szb.on && !Theme.rose ? Theme.void_ : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         HoverHandler { id: szHov; cursorShape: Qt.PointingHandCursor }
                                         TapHandler { onTapped: r.imageSize(blk.b.line, szb.modelData.k) }
                                     }
                                 }
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; roseRadius: height / 2; small: true; hot: moreHov.hovered
                                     width: 26; height: 26; radius: 13
                                     color: Theme.soften(Theme.void_, moreHov.hovered ? 0.92 : 0.80)
                                     border.width: Theme.hair; border.color: Theme.soften(Theme.text, moreHov.hovered ? Theme.aHover : Theme.aWash)
@@ -489,7 +493,8 @@ Item {
                             var m = String(blk.b.src).match(/\.([A-Za-z0-9]{1,6})$/);
                             return m ? m[1].toUpperCase() : qsTr("FILE");
                         }
-                        Rectangle {
+                        RoseFace {
+                            plain: true; hot: chipHov.hovered
                             id: chip
                             width: Math.min(chipRow.width, 380)
                             height: 48

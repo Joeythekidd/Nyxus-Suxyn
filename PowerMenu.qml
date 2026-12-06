@@ -625,7 +625,7 @@ PanelWindow {
                     radius: Theme.r2
                     color: "transparent"
                     border.width: 2
-                    border.color: act.armed ? Theme.danger : Theme.copper     // copper weave: the active tile ring is warm
+                    border.color: act.armed ? Theme.danger : Theme.rose ? Theme.roseBlush : Theme.copper     // copper weave: the active tile ring is warm
                     visible: act.kbOn
                 }
 
@@ -646,6 +646,10 @@ PanelWindow {
                     // the glassFill wash: the tiles now stand on the same
                     // slab as every widget. Hover is a wash OVER the stack.
                     fill: Theme.elevated
+                    // ROSE: the tile is a plate. Power, restart and log out are the copper ramp (heat and power);
+                    // lock and sleep are the rose one
+                    RimLight { visible: Theme.rose; z: 6; anchors.fill: parent; radius: Theme.r2; spill: 0; body: !act.armed
+                        heat: !act.restIce; hot: hov.hovered || act.kbOn || act.armed; pressed: tap.pressed; rimRest: act.restIce ? Theme.rimRest : 0.62 }
                     focusLevel: tap.pressed ? 1.0 : (hov.hovered || act.armed ? 1.0 : 0.35)
 
                     Rectangle {
@@ -665,6 +669,7 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r2
+                        opacity: Theme.rose ? 0 : 1
                         // Qt.color: paintLayers holds hex STRINGS and soften() reads .r/.g/.b (GAPS D-1), so the
                         // hover wash was a black 10 % instead of the pale glacier one it was written to be.
                         color: Theme.soften(Qt.color(Theme.litLook[5]), 0.10)
@@ -711,6 +716,7 @@ PanelWindow {
                     // the ruling (2026-08-14, "complete … system wide").
                     // Card weight, SetCard's own numbers.
                     MirrorEdge {
+                        visible: !Theme.rose
                         radiusTL: Theme.r2; radiusTR: Theme.r2
                         radiusBR: Theme.r2; radiusBL: Theme.r2
                         depth: 12
@@ -719,6 +725,8 @@ PanelWindow {
                     // 1 px glacier[4] seam (widget chips). glacier[0] is the
                     // hover rim, never a fill. Theme.danger only while armed.
                     CutRect {
+                        visible: !Theme.rose || act.armed
+                        z: 7
                         anchors.fill: parent
                         radius: Theme.r2
                         color: "transparent"
@@ -743,6 +751,7 @@ PanelWindow {
                     }
 
                     Column {
+                        z: 8
                         anchors.centerIn: parent
                         width: parent.width - Theme.s5 * 2
                         spacing: Theme.s4
@@ -784,7 +793,7 @@ PanelWindow {
                     height: 3
                     radius: 1.5
                     width: act.armed ? 74 : (hov.hovered || tap.pressed ? 46 : 0)
-                    color: act.tone
+                    color: Theme.rose && !act.armed ? (act.restIce ? Theme.rosePink : Theme.copperGlow) : act.tone
                     opacity: act.fade
                     Behavior on width {
                         NumberAnimation {

@@ -233,7 +233,8 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     width: card.tileW; height: card.tileH
-                    Rectangle {
+                    RoseFace {
+                        plain: true; roseRadius: Theme.rPlate; still: true; ring: (root.keyMode && root.kLay === tile.index) ? Theme.roseBlush : "transparent"
                         anchors.fill: parent
                         radius: 8
                         color: Theme.soften(Theme.void_, 0.35)
@@ -243,11 +244,12 @@ PanelWindow {
                     }
                     Repeater {
                         model: tile.modelData
-                        delegate: Rectangle {
+                        delegate: RoseFace {
+                            plain: true; small: true; litHover: 0.8; spill: 0; roseRadius: 5
                             id: cell
                             required property var modelData
                             required property int index
-                            readonly property bool hot: cellHov.hovered
+                            hot: cellHov.hovered
                                 || (root.keyMode && root.kLay === tile.index && root.kCell === cell.index)
                             readonly property int pad: 4
                             readonly property int g: 3

@@ -191,7 +191,7 @@ Item {
                             visible: lastRow.last !== null
                             x: Theme.s5; y: nowTop.y + 104 + Theme.s4
                             width: parent.width - 2 * Theme.s5; height: 30
-                            Rectangle { anchors.fill: parent; radius: Theme.r1; color: lastHov.hovered ? Theme.soften(Theme.washInk, 0.06) : "transparent" }
+                            RoseFace { plain: true; row: true; hot: lastHov.hovered; anchors.fill: parent; radius: Theme.r1; color: lastHov.hovered ? Theme.soften(Theme.washInk, 0.06) : "transparent" }
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width

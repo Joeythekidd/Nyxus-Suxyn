@@ -421,7 +421,8 @@ ColumnLayout {
             AppSeg { small: true; options: [{ value: true, label: qsTr("Notify me") }, { value: false, label: qsTr("Quiet for this account") }]; value: su.notify; onSelected: function (v) { su.notify = v; } }
         }
         Lbl { text: qsTr("Signature") }
-        Rectangle {
+        RoseFace {
+            plain: true; pan: true; roseRadius: Theme.rPlate; ring: aSig.activeFocus ? Theme.roseBlush : "transparent"
             Layout.fillWidth: true
             Layout.preferredHeight: 96
             radius: Theme.r1
@@ -442,7 +443,8 @@ ColumnLayout {
         Lbl { visible: !su.ids.length; color: Theme.textDim; text: qsTr("Aliases (like hide-my-email or a second domain) can be chosen in From when you write. A reply goes out from the address it was sent to.") }
         Repeater {
             model: su.ids
-            delegate: Rectangle {
+            delegate: RoseFace {
+                plain: true; pan: true; roseRadius: Theme.rPlate
                 id: idr
                 required property var modelData
                 required property int index

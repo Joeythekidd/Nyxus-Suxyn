@@ -95,7 +95,8 @@ Item {
         width: map.stageW
         height: map.height
         clip: true
-        SmoothRect {
+        RoseFace {
+            pan: true; roseRadius: Theme.rPlate
             anchors.fill: parent
             radius: Theme.r3
             color: Theme.soften(Theme.void_, 0.62)
@@ -312,7 +313,8 @@ Item {
                     spacing: Theme.s2
                     Repeater {
                         model: map.lib.countries
-                        delegate: Rectangle {
+                        delegate: RoseFace {
+                            plain: true; roseRadius: height / 2; small: true; hot: chipH.hovered
                             id: chip
                             required property var modelData
                             width: chipT.implicitWidth + 2 * Theme.s3

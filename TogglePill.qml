@@ -61,6 +61,7 @@ Item {
     readonly property color swirlPeak: Theme.mix(Theme.icePeak, Theme.tealInk, 0.30)
 
     Pool {
+        visible: !Theme.rose
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         width: parent.width
@@ -301,6 +302,8 @@ Item {
                                 : (hov.hovered ? 0.42 : 0.32))))
         }
 
+        // ROSE: the rose plate covers the glass chip: rim at rest, light rising when the pill is on
+        RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; on: pill.active; hot: hov.hovered; pressed: tap.pressed; still: !pill.enabled }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s5
@@ -441,7 +444,7 @@ Item {
         color: "transparent"
         visible: pill.activeFocus && pill.enabled
         border.width: 1
-        border.color: Theme.soften(pill.markFocus, 0.55)
+        border.color: Theme.rose ? Theme.roseBlush : Theme.soften(pill.markFocus, 0.55)
         radius: Theme.r2
     }
 }

@@ -71,7 +71,8 @@ Flickable {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 HoverHandler { id: heroHov }
-                SmoothRect {
+                RoseFace {
+                    pan: true; roseRadius: Theme.rPlate; ring: heroHov.hovered ? Theme.soften(Theme.roseLavender, 0.55) : "transparent"
                     anchors.fill: parent
                     radius: Theme.r3
                     color: Theme.soften(Theme.void_, 0.55)
@@ -224,7 +225,8 @@ Flickable {
             Item {
                 Layout.preferredWidth: 300
                 Layout.fillHeight: true
-                SmoothRect {
+                RoseFace {
+                    pan: true; roseRadius: Theme.rPlate
                     anchors.fill: parent
                     radius: Theme.r3
                     color: Theme.soften(Theme.void_, 0.34)
@@ -340,13 +342,14 @@ Flickable {
                     Layout.preferredHeight: 116
                     activeFocusOnTab: true
                     Keys.onReturnPressed: home.s.browse("collection", cc.modelData.id, cc.modelData.name)
-                    SmoothRect {
+                    RoseFace {
+                        roseRadius: Theme.rPlate; hot: ccHov.hovered
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, ccHov.hovered ? 0.50 : 0.34)
                         border.width: Theme.hair
                         border.color: ccHov.hovered || cc.activeFocus ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                     }
-                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: ccHov.hovered }
+                    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: ccHov.hovered }
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.s5
@@ -416,13 +419,14 @@ Flickable {
                     activeFocusOnTab: true
                     Keys.onReturnPressed: home.s.openDetail(rc.modelData)
                     Keys.onMenuPressed: home.s.appMenu(rc.modelData, "home")
-                    SmoothRect {
+                    RoseFace {
+                        roseRadius: Theme.rPlate; hot: rcHov.hovered
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, rcHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
                         border.color: rcHov.hovered || rc.activeFocus ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                     }
-                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered }
+                    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
@@ -474,7 +478,8 @@ Flickable {
                     Layout.preferredHeight: 52
                     activeFocusOnTab: true
                     Keys.onReturnPressed: home.s.browse("category", ct.modelData.id, ct.modelData.name)
-                    SmoothRect {
+                    RoseFace {
+                        roseRadius: Theme.rPlate; hot: ctHov.hovered
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, ctHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
@@ -532,7 +537,8 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 112
                     Layout.preferredWidth: 1
-                    SmoothRect {
+                    RoseFace {
+                        roseRadius: Theme.rPlate; hot: nwHov.hovered
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, nwHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair

@@ -806,7 +806,8 @@ FloatingWindow {
                             font.pixelSize: Theme.tBody
                         }
                     }
-                    SmoothRect {
+                    RoseFace {
+                        small: true; still: true; spill: 0
                         id: keycap
                         visible: search.text === "" && !search.activeFocus
                         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
@@ -980,7 +981,8 @@ FloatingWindow {
                         }
                     }
 
-                    SmoothRect {
+                    RoseFace {
+                        hot: closeHov.hovered
                         id: closeBtn
                         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
                         width: 32; height: 32; radius: Theme.r2
@@ -1175,7 +1177,8 @@ FloatingWindow {
                         Layout.fillWidth: true
                         implicitHeight: 46
 
-                        Rectangle {
+                        RoseFace {
+                            plain: true; row: true; on: hit.on; hot: hitHov.hovered
                             anchors.fill: parent
                             radius: Theme.r1
                             visible: hit.on || hitHov.hovered

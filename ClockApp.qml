@@ -1154,7 +1154,7 @@ AppWindow {
                                         required property var modelData
                                         required property int index
                                         width: sugCol.width; height: 34
-                                        Rectangle { anchors.fill: parent; radius: Theme.r1; color: win.sugSel === sg.index || sgHov.hovered ? Theme.soften(Theme.accFill, 0.18) : "transparent" }
+                                        RoseFace { plain: true; row: true; on: win.sugSel === sg.index; hot: sgHov.hovered; anchors.fill: parent; radius: Theme.r1; color: win.sugSel === sg.index || sgHov.hovered ? Theme.soften(Theme.accFill, 0.18) : "transparent" }
                                         Text {
                                             renderType: Theme.textCrisp
                                             x: Theme.s4; anchors.verticalCenter: parent.verticalCenter

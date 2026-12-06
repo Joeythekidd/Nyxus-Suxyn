@@ -615,7 +615,8 @@ PanelWindow {
                                             width: cardCol.width
                                             height: root.tvCardH
 
-                                            Rectangle {
+                                            RoseFace {
+                                                plain: true; roseRadius: Theme.rPlate; hot: wcHov.hovered || (colItem.kbHere && root.kbRow === slot.index); litHover: 0.35
                                                 id: wcard
                                                 property var client: slot.modelData
                                                 width: slot.width

@@ -304,7 +304,8 @@ Item {
             spacing: Theme.s3
             Repeater {
                 model: det.kind === "genre" && det.coll ? (det.coll.artists || []).slice(0, 18) : []
-                delegate: Rectangle {
+                delegate: RoseFace {
+                    plain: true; roseRadius: height / 2; small: true; hot: acHov.hovered
                     id: ac
                     required property var modelData
                     height: 28; radius: 14

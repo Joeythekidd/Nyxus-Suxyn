@@ -183,7 +183,8 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.preferredHeight: 52
-                        SmoothRect {
+                        RoseFace {
+                            roseRadius: Theme.rPlate; hot: mh.hovered
                             anchors.fill: parent; radius: Theme.r2
                             color: Theme.soften(Theme.void_, mh.hovered ? 0.44 : 0.24)
                             border.width: Theme.hair

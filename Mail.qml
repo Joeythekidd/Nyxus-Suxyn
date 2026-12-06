@@ -1921,7 +1921,8 @@ AppWindow {
                                 readonly property bool unread: !row.m.seen || (row.m.count > 1 && row.m.threadUnread)
                                 width: list.width
                                 height: win.rowH
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; row: true; on: row.current || row.picked; hot: rowHov.hovered; pressed: rowTap.pressed; rowLit: row.current ? 0.45 : 0.28
                                     anchors.fill: parent
                                     anchors.topMargin: 1; anchors.bottomMargin: 1
                                     radius: Theme.r1
@@ -2083,7 +2084,8 @@ AppWindow {
                 }
 
                 // ── the reading pane ──
-                Rectangle {
+                RoseFace {
+                    plain: true; pan: true; roseRadius: Theme.rPlate; poolA: 0.45
                     id: readBox
                     visible: win.prefs.pane !== "off" || win.readOpen
                     Layout.fillWidth: true
@@ -2235,7 +2237,8 @@ AppWindow {
                                 }
                             }
                             // pictures blocked
-                            Rectangle {
+                            RoseFace {
+                                plain: true; still: true; spill: 0
                                 visible: !!win.body && win.body.blocked > 0 && !win.showRemote
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 40
@@ -2253,7 +2256,8 @@ AppWindow {
                                 }
                             }
                             // a mailing list
-                            Rectangle {
+                            RoseFace {
+                                plain: true; still: true; spill: 0
                                 visible: !!win.body && !!win.body.unsub && win.body.unsub.how.length > 0
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 40
@@ -2304,7 +2308,8 @@ AppWindow {
                                 spacing: Theme.s2
                                 Repeater {
                                     model: win.body ? win.body.attachments : []
-                                    delegate: Rectangle {
+                                    delegate: RoseFace {
+                                        plain: true; hot: chipHov.hovered
                                         id: chip
                                         required property var modelData
                                         readonly property string staged: win.attPath(chip.modelData)

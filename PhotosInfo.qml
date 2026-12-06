@@ -83,7 +83,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 118
             clip: true
-            SmoothRect {
+            RoseFace {
+                pan: true; roseRadius: Theme.rPlate
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, 0.6)
@@ -158,7 +159,8 @@ Item {
             spacing: Theme.s2
             Repeater {
                 model: pi.info.albums || []
-                delegate: Rectangle {
+                delegate: RoseFace {
+                    plain: true; roseRadius: height / 2; small: true; hot: chipH.hovered
                     id: chip
                     required property var modelData
                     width: chipRow.implicitWidth + 2 * Theme.s3
@@ -175,7 +177,8 @@ Item {
                     TapHandler { onTapped: pi.openAlbum(chip.modelData.id, chip.modelData.name) }
                 }
             }
-            Rectangle {
+            RoseFace {
+                plain: true; roseRadius: height / 2; small: true; hot: addH.hovered
                 id: addChip
                 width: addRow.implicitWidth + 2 * Theme.s3
                 height: 26; radius: 13

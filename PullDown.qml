@@ -232,7 +232,8 @@ Scope {
         width: 32
         height: 32
         opacity: gb.enabled ? 1.0 : 0.4
-        Rectangle {
+        RoseFace {
+            plain: true; row: true; hot: gbHov.hovered; pressed: gbTap.pressed
             anchors.fill: parent
             radius: Theme.r1
             color: Theme.soften(Theme.text, gbTap.pressed ? 0.14 : (gbHov.hovered ? 0.07 : 0))
@@ -471,7 +472,8 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                         onActivated: Bus.openFlyoutAt("quick")
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
-                        Rectangle {
+                        RoseFace {
+                            plain: true; row: true; hot: moreHov.hovered; pressed: moreTap.pressed
                             x: -Theme.s4
                             width: moreRow.width + Theme.s4 * 2
                             height: parent.height
@@ -645,7 +647,8 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.preferredHeight: 32
-                            Rectangle {
+                            RoseFace {
+                                plain: true; row: true; hot: noteHov.hovered; pressed: noteTap.pressed
                                 x: -Theme.s4
                                 width: parent.width + Theme.s4 * 2
                                 height: parent.height

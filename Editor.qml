@@ -1676,7 +1676,8 @@ AppWindow {
                 spacing: Theme.s3
 
                 // the text well
-                Rectangle {
+                RoseFace {
+                    plain: true; pan: true; roseRadius: Theme.rPlate; poolA: 0.45; ring: edit.activeFocus ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
                     id: well
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -1867,7 +1868,8 @@ AppWindow {
                 }
 
                 // Markdown preview
-                Rectangle {
+                RoseFace {
+                    plain: true; pan: true; roseRadius: Theme.rPlate; poolA: 0.45
                     visible: win.prefs.preview && pane.lang === "md"
                     Layout.fillHeight: true
                     Layout.preferredWidth: Math.round(pane.width * 0.44)

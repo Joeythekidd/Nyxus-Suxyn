@@ -264,7 +264,8 @@ Item {
             Accessible.selected: row.chosen
             Accessible.focusable: true
 
-            Rectangle {
+            RoseFace {
+                plain: true; row: true; on: row.chosen
                 anchors.fill: parent
                 anchors.leftMargin: 2; anchors.rightMargin: 2
                 radius: Theme.r1

@@ -42,10 +42,11 @@ Item {
             readonly property real openW: Math.max(iconW, width - (sd.tabs.length - 1) * (iconW + spacing))
             Repeater {
                 model: sd.tabs
-                delegate: SmoothRect {
+                delegate: RoseFace {
+                    small: true; hot: tbHov.hovered
                     id: tb
                     required property var modelData
-                    readonly property bool on: tb.modelData.value === sd.tab
+                    on: tb.modelData.value === sd.tab
                     width: tb.on ? tabRow.openW : tabRow.iconW
                     height: tabRow.height
                     radius: Theme.r1
@@ -305,7 +306,8 @@ Item {
                     required property var modelData
                     width: noteList.width - Theme.s5
                     height: nCol.implicitHeight + Theme.s4 * 2
-                    Rectangle {
+                    RoseFace {
+                        plain: true; row: true; hot: nHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: nHov.hovered ? Theme.soften(Theme.washDim, Theme.aRim) : Theme.soften(Theme.washDim, 0.05)
@@ -448,14 +450,15 @@ Item {
         signal tapped()
         signal context(real gx, real gy)
         height: row.tall || row.sub.length ? Math.max(48, rCol.implicitHeight + Theme.s4 * 2) : 34
-        Rectangle {
+        RoseFace {
+            plain: true; row: true; on: row.current; hot: rHov.hovered
             anchors.fill: parent
             radius: Theme.r1
             color: row.current ? Theme.soften(Theme.accFill, 0.20)
                  : rHov.hovered ? Theme.soften(Theme.washDim, Theme.aRim) : "transparent"
         }
         Rectangle {
-            visible: row.current
+            visible: !Theme.rose && (row.current)
             x: 0; y: Theme.s3
             width: 2; height: parent.height - 2 * Theme.s3
             radius: 1

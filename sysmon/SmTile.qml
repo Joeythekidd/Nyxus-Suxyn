@@ -25,7 +25,8 @@ Item {
     Layout.preferredWidth: 1
     implicitHeight: 118
     readonly property bool hot: tlHov.hovered
-    SmoothRect {
+    RoseFace {
+        roseRadius: Theme.rPlate; hot: tl.hot; heat: tl.level > 0
         anchors.fill: parent
         radius: Theme.r2
         color: Theme.soften(Theme.text, tl.hot ? Theme.aWash : Theme.aFaint)

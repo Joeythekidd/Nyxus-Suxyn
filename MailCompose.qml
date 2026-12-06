@@ -510,7 +510,8 @@ Item {
                 }
             }
             // ── the text ──
-            Rectangle {
+            RoseFace {
+                plain: true; pan: true; roseRadius: Theme.rPlate; poolA: 0.45; ring: body.activeFocus ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Theme.r2
@@ -602,7 +603,8 @@ Item {
                         anchors.margins: Theme.s2
                         Repeater {
                             model: cmp.hits
-                            delegate: Rectangle {
+                            delegate: RoseFace {
+                                plain: true; row: true; on: hr.index === cmp.hitIdx; hot: hrHov.hovered
                                 id: hr
                                 required property var modelData
                                 required property int index
@@ -629,7 +631,8 @@ Item {
                 spacing: Theme.s2
                 Repeater {
                     model: cmp.files
-                    delegate: Rectangle {
+                    delegate: RoseFace {
+                        plain: true; hot: acHov.hovered
                         id: ac
                         required property var modelData
                         width: Math.min(300, acRow.implicitWidth + Theme.s4 * 2); height: 32; radius: Theme.r1

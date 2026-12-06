@@ -482,10 +482,11 @@ PanelWindow {
                         spacing: Theme.s2
                         Repeater {
                             model: ["all", "recent"].concat(EmojiData.groups)
-                            delegate: Rectangle {
+                            delegate: RoseFace {
+                                plain: true; roseRadius: height / 2; small: true; hot: chipHov.hovered
                                 id: chip
                                 required property string modelData
-                                readonly property bool on: root.tab === chip.modelData && !root.searching
+                                on: root.tab === chip.modelData && !root.searching
                                 width: chipText.implicitWidth + Theme.s4 * 2
                                 height: 24
                                 radius: height / 2
@@ -567,7 +568,8 @@ PanelWindow {
                     width: grid.cellWidth
                     height: grid.cellHeight
 
-                    Rectangle {
+                    RoseFace {
+                        plain: true; row: true; on: cell.index === root.cursor; hot: cellHov.hovered
                         anchors.fill: parent
                         anchors.margins: 2
                         radius: Theme.r1

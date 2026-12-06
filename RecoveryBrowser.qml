@@ -685,7 +685,8 @@ Item {
                     width: listView.width - Theme.s4
                     height: 44
                     readonly property bool on: pr.index === br.cur
-                    Rectangle {
+                    RoseFace {
+                        plain: true; row: true; on: pr.on; hot: pHov.hovered; rowLit: listView.activeFocus ? 0.5 : 0.28
                         anchors.fill: parent
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
@@ -1031,7 +1032,7 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: optCol.implicitHeight + 2 * Theme.s3
                     readonly property bool on: br.sheetMode === opt.modelData.v
-                    Rectangle { anchors.fill: parent; radius: Theme.r1
+                    RoseFace { plain: true; row: true; on: opt.on; hot: oHov.hovered; anchors.fill: parent; radius: Theme.r1
                                 color: opt.on ? Theme.soften(Theme.weave, 0.16) : (oHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
                                 border.width: opt.on ? 1 : 0; border.color: Theme.soften(Theme.weaveGlow, 0.5) }
                     Rectangle { x: Theme.s4; y: Theme.s4; width: 14; height: 14; radius: Theme.rFull; color: "transparent"

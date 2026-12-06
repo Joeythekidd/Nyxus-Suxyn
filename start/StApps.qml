@@ -148,10 +148,11 @@ ColumnLayout {
 
         Repeater {
             model: root.categories
-            delegate: Rectangle {
+            delegate: RoseFace {
+                plain: true; roseRadius: height / 2; small: true; hot: chipHover.hovered
                 id: chip
                 required property var modelData
-                readonly property bool on: root.activeCat === chip.modelData.key
+                on: root.activeCat === chip.modelData.key
                                            && !root.searching
                 implicitWidth: chipText.implicitWidth + Theme.s7
                 implicitHeight: 26

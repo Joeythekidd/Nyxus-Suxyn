@@ -1274,7 +1274,8 @@ SetPage {
         visible: log.count > 0
         note: qsTr("This is the installer's own output as it happens. Nothing is hidden.")
 
-        Rectangle {
+        RoseFace {
+            plain: true; pan: true; roseRadius: Theme.rPlate
             Layout.fillWidth: true
             Layout.preferredHeight: 180
             Layout.leftMargin: Theme.s4

@@ -15,7 +15,8 @@ Item {
     HoverHandler { id: nrHov; cursorShape: (nr.nt.go || "").length ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler { onTapped: win.goNotice(nr.nt) }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([{ label: qsTr("Copy"), icon: "clip", action: function () { win.copyText(nr.nt.text); } }], null, qsTr("Health"), 0, 0) }
-    Rectangle {
+    RoseFace {
+        plain: true; row: true; hot: nrHov.hovered && (nr.nt.go || "").length > 0
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2

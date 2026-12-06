@@ -96,7 +96,8 @@ GridView {
         Accessible.selectable: true
         Accessible.selected: cell.chosen
         Accessible.focusable: true
-        SmoothRect {
+        RoseFace {
+            row: true; on: cell.chosen || cellDrop.containsDrag; roseRadius: Theme.rPlate; rowLit: pn.isActive ? 0.5 : 0.25
             anchors.fill: parent
             anchors.margins: 4
             radius: Theme.r2

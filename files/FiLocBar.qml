@@ -15,7 +15,8 @@ Item {
     property alias pathInput: pathInput
     Layout.fillWidth: true
     Layout.preferredHeight: 36
-    SmoothRect {
+    RoseFace {
+        field: true; ring: pn.pathEdit ? Theme.roseBlush : "transparent"
         anchors.left: parent.left
         anchors.right: filterField.left
         anchors.rightMargin: Theme.s3
