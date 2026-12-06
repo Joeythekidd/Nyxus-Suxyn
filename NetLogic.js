@@ -188,7 +188,7 @@ function _mapCps(t, fn) {
 var LOOKALIKE = { "ı": "i", "ɡ": "g", "ο": "o", "0": "o", "1": "l", "|": "l" };
 function _nfc(t, form) { return typeof t.normalize === "function" ? t.normalize(form) : t; }
 // a "dot" or separator that could stand in for the " · " the menu draws between a name and its status word
-var _SEPS = "\\s '\\u2019`\".\\u00b7\\u2022\\u2219\\u22c5\\u2027\\u2024\\u30fb\\uff65\\u0387\\u16eb\\u2e31\\u2e30_\\-()\\[\\]{}<>";
+var _SEPS = "\\s '\\u2019`\".\\u00b7\\u2022\\u2219\\u22c5\\u2027\\u2024\\u30fb\\uff65\\u0387\\u16eb\\u2e31\\u2e30_\\-()\\[\\]{}<>:/\\\\|!,;\\u2713\\u2714\\u2611\\u2023";  // HF1 r2: ":" "/" "\\" "|" "!" "," ";" and check marks
 var _SEPRE = new RegExp("[" + _SEPS + "]+", "g");
 function _skeleton(s, fold) {
     _tables();
