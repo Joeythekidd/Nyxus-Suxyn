@@ -17,6 +17,7 @@ import Quickshell.Services.Notifications
 import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
+import "HealthGate.js" as HealthGate
 import "BtModel.js" as BtModel
 import "NotifyRules.js" as NotifyRules
 
@@ -404,6 +405,14 @@ Singleton {
         }
     }
 
+    readonly property string hostName: hostNameFile.text().trim()
+    FileView {
+        id: hostNameFile
+        path: "/etc/hostname"
+        blockLoading: true
+        printErrors: false
+    }
+
     NotificationServer {
         id: notifServer
         keepOnReload: false
@@ -437,6 +446,10 @@ Singleton {
             // Critical alerts are never silenced by a per-app switch or Block all
             // (Q-038 D1): they are the system's way of saying something is wrong.
             if (!crit && !sys.appNotifyAllowed(a))
+                return;
+            // "FLEET URGENT" from Home Base about THIS machine: the bar's HEALTH line already says it.
+            // Kept in the history above; no toast, no chime.
+            if (HealthGate.isOwnFleetUrgent(a, s, b, sys.hostName))
                 return;
             sys.notified(s, b, a);
             if (crit)
@@ -952,6 +965,8 @@ Singleton {
     property bool ambientVitals: false
     property int cpuPercent: 0
     property int memPercent: 0
+    property real memAvailGiB: -1      // -1 = not read yet (HealthGate stays quiet)
+    property int swapPercent: 0        // 0 when the machine has no swap
     property string memText: ""
     property string uptimeText: ""
     property real _prevBusy: -1
@@ -1065,6 +1080,7 @@ Singleton {
     property int netIfaces: 0
     property int netUp: 0
     property string _healthToastKey: ""
+    property var _healthGate: HealthGate.newState()   // last RAM / disk toast: once per 4 h per kind
     // Wi-Fi roaming can briefly clear operstate while connectivity still works.
     property real _netDownSinceMs: 0
     property real _netAlertAtMs: 0
@@ -1093,14 +1109,6 @@ Singleton {
             key = "thermal"; crit = sys.tempC >= 95;
             sum = "Machine is hot";
             body = sys.tempC + " °C — if you wait, clocks drop then the machine may shut down";
-        } else if (sys.memPercent >= 90) {
-            key = "ram"; crit = sys.memPercent >= 95;
-            sum = "Memory is tight";
-            body = sys.memPercent + "% in use — if you wait, the kernel may kill apps (including the shell)";
-        } else if (sys.diskPercent >= 90) {
-            key = "disk"; crit = sys.diskPercent >= 98;
-            sum = "Disk is filling";
-            body = sys.diskPercent + "% used — if you wait, updates and snapshots start failing";
         } else if (networkDown
                    && now - sys._netDownSinceMs >= sys._netAlertGraceMs
                    && (sys._netAlertAtMs === 0
@@ -1108,6 +1116,17 @@ Singleton {
             key = "nic"; crit = true;
             sum = "Network is down";
             body = "No interface is up — if you wait, updates and time-sync stay stuck";
+        }
+        // RAM and disk are quiet: the bar's HEALTH line already shows them. A toast only for really low
+        // memory or a really full disk, once per 4 h each (HealthGate.js has the rules and the tests).
+        var g = HealthGate.decide(sys._healthGate, {
+            memAvailGiB: sys.memAvailGiB, swapPercent: sys.swapPercent, diskPercent: sys.diskPercent }, now);
+        sys._healthGate = g.state;
+        for (var i = 0; i < g.events.length; i++) {
+            var ev = g.events[i];
+            sys.announce(ev.sum, ev.body, "Health", ev.crit ? "alert" : "notification", ev.crit);
+            if (ev.crit)
+                sys.urgent(ev.sum, ev.body, "Health");
         }
         if (key === "") {
             sys._healthToastKey = "";
@@ -1138,7 +1157,7 @@ Singleton {
     //   · Wi-Fi has no usable `speed`, so carry SIGNAL instead: link quality out of 70 from
     //     /proc/net/wireless. A file read, not an `iw` spawn.
     readonly property string _vitalsCore:
-        "awk 'FILENAME==\"/proc/stat\" && /^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8} FILENAME==\"/proc/meminfo\" && /^MemTotal:/{t=$2} FILENAME==\"/proc/meminfo\" && /^MemAvailable:/{a=$2} FILENAME==\"/proc/uptime\"{print t, a; print int($1)}' /proc/stat /proc/meminfo /proc/uptime; "
+        "awk 'FILENAME==\"/proc/stat\" && /^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8} FILENAME==\"/proc/meminfo\" && /^MemTotal:/{t=$2} FILENAME==\"/proc/meminfo\" && /^MemAvailable:/{a=$2} FILENAME==\"/proc/meminfo\" && /^SwapTotal:/{st=$2} FILENAME==\"/proc/meminfo\" && /^SwapFree:/{sf=$2} FILENAME==\"/proc/uptime\"{print t, a, st+0, sf+0; print int($1)}' /proc/stat /proc/meminfo /proc/uptime; "
         + "df -P / | awk 'NR==2{print $3, $2}'; "
         + "awk -F'[: ]+' '/:/ && $2 !~ /^(lo|veth|virbr|docker|br-)/ {rx+=$3; tx+=$11} END{print rx+tx}' /proc/net/dev; "
         + "rd() { r=; read -r r 2>/dev/null < \"$1\"; }; "
@@ -1298,7 +1317,10 @@ Singleton {
                 var m = L[1].split(" ");
                 var tot = parseFloat(m[0]) / 1048576.0;     // kB → GiB
                 var avail = parseFloat(m[1]) / 1048576.0;
+                var swT = parseFloat(m[2]), swF = parseFloat(m[3]);
+                sys.swapPercent = (swT > 0 && swF >= 0) ? Math.round(100 * (swT - swF) / swT) : 0;
                 if (tot > 0) {
+                    sys.memAvailGiB = avail;
                     sys.memPercent = Math.round(100 * (tot - avail) / tot);
                     sys.memText = (tot - avail).toFixed(1) + " / " + tot.toFixed(1) + " GiB";   // 1024-based (QA 2026-11-20)
                 }
