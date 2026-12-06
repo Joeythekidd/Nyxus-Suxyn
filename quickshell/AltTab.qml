@@ -306,7 +306,11 @@ Scope {
     // (Alt already up) before anything could see the release.
     PanelWindow {
         id: catcher
-        visible: WinCtl.haveHypr && root.enabledSetting
+        // Q-010f: on the main screen, and mapped again after an unplug closes it (see SurfaceKeeper.qml);
+        // without it Alt+Tab had no keys for the rest of the session once the screen it sat on went
+        screen: Prefs.primaryScreen
+        SurfaceKeeper { id: catcherKeep; window: catcher }
+        visible: catcherKeep.gen >= 0 && WinCtl.haveHypr && root.enabledSetting
         color: "transparent"
         implicitWidth: 1
         implicitHeight: 1

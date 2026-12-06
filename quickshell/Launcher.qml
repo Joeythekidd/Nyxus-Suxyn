@@ -76,7 +76,12 @@ PanelWindow {
     WlrLayershell.namespace: "nyxus-launcher"
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    visible: !Prefs.arcadeMode
+    // Q-010f: Start lives on the main screen, so it follows it through an unplug and back (it used to stay
+    // wherever the compositor first put it, and was closed for good when that screen went). The keeper maps
+    // it again after the compositor closes it with its screen. See SurfaceKeeper.qml.
+    screen: Prefs.primaryScreen
+    SurfaceKeeper { id: surfKeep; window: root }
+    visible: surfKeep.gen >= 0 && !Prefs.arcadeMode
 
     // The real login name — the same call the Flyout's user card uses, so
     // the two surfaces cannot disagree about who is logged in.

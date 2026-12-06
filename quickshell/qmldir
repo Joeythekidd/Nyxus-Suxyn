@@ -518,6 +518,7 @@ AppField        1.0 AppField.qml
 SetChromeBtn    1.0 SetChromeBtn.qml
 SetTab          1.0 SetTab.qml
 SurfaceFloor 1.0 SurfaceFloor.qml
+SurfaceKeeper 1.0 SurfaceKeeper.qml
 # icon tiers: AppPlate (app tier, also the old slab) + GlyphIcon (system tier)
 GlyphIcon       1.0 GlyphIcon.qml
 # SmoothRect: SDF rounded rect (needs SmoothBorder + shaders/smooth.frag.qsb); AppPlate/GlyphIcon draw with it

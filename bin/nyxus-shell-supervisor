@@ -185,6 +185,22 @@ else
   log "no ${NYXUS_TRANSLATOR_PLUGIN} — the shell renders its source language (English)"
 fi
 
+# ── the shell's memory allocator (Q-010f, 2026-12-05) ─────────────────────────
+# quickshell links jemalloc. Every window renders on its own thread, and each
+# thread allocates from its own arena. When a screen is unplugged its windows
+# and their render threads go, but jemalloc only gives an arena's freed pages
+# back to the system while that arena is still being used — and a dead render
+# thread's arena is never used again. So the shell's resident memory climbed
+# with every plug/unplug and never came down. `background_thread:true` lets
+# jemalloc's own purge thread return those pages on its normal 10 s timer.
+# Fence, 36 hot-plug cycles, resident size after a JS garbage collect and a
+# minute idle, against the same before the cycles (Q-010f, 2026-12-05):
+# default +100 MiB; with this -90 MiB (back below where it started).
+# Set only when nothing else has chosen allocator options.
+if [[ -z "${MALLOC_CONF:-}" ]]; then
+  export MALLOC_CONF="${NYXUS_SHELL_MALLOC_CONF:-background_thread:true}"
+fi
+
 # ── the crash-storm brake ────────────────────────────────────────────────────
 # A shell that dies on a condition the restart cannot clear (WIP-643: opening
 # the launcher with zero outputs kills quickshell) would otherwise respawn

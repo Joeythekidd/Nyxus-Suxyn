@@ -31,7 +31,7 @@ cat > "$T/bin/fakeshell" <<EOF
 #!/bin/bash
 echo \$\$ > "$T/shell.pid"
 mode=\$(head -1 "$T/ctl" 2>/dev/null)
-echo "\$(date +%s.%N) start \$mode" >> "$T/shell.events"
+echo "\$(date +%s.%N) start \$mode malloc=\${MALLOC_CONF:-unset}" >> "$T/shell.events"
 case "\$mode" in
   crash) sleep 0.2; exit 139 ;;
   *) exec sleep 600 ;;
@@ -66,7 +66,7 @@ jget() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get(sys
 
 start_sup() {
   env -i PATH="$T/bin:/usr/bin:/bin" HOME="$T" XDG_RUNTIME_DIR="$T/run" XDG_CACHE_HOME="$T/cache" \
-      XDG_STATE_HOME="$T/state" WAYLAND_DISPLAY=wayland-q009 \
+      XDG_STATE_HOME="$T/state" WAYLAND_DISPLAY=wayland-q009 ${X_MALLOC:+MALLOC_CONF=$X_MALLOC} \
       NYXUS_TRANSLATOR_PLUGIN=/nonexistent NYXUS_SHELL_FALLBACK="$T/bin/fakecard" \
       NYXUS_SHELL_BACKOFF_INITIAL="${B_INIT:-1}" NYXUS_SHELL_BACKOFF_MAX="${B_MAX:-4}" \
       NYXUS_SHELL_HEALTHY_RESET="${B_HEALTHY:-6}" NYXUS_SHELL_FALLBACK_AFTER=2 NYXUS_SHELL_FALLBACK_HIDE_AFTER=2 \
@@ -83,6 +83,10 @@ sleep 0.3
 wait_for 'fallback card shown' "$LOG" 6 && ok "2 quick crashes -> card shown" || bad "no card after 2 crashes"
 [[ "$(jget phase)" == waiting && "$(jget rc)" == 139 && "$(jget streak)" -ge 2 && "$(jget sup)" == "$SUPPID" ]] \
   && ok "state file: phase=waiting rc=139 streak>=2 sup=$SUPPID" || bad "state file wrong: $(cat "$STATE" 2>&1)"
+
+# Q-010f: the supervised shell gets jemalloc's purge thread (and an explicit MALLOC_CONF is never overridden)
+grep -q 'malloc=background_thread:true$' "$T/shell.events" && ok "shell started with MALLOC_CONF=background_thread:true" \
+  || bad "shell env MALLOC_CONF: $(head -1 "$T/shell.events")"
 
 # ── 2. backoff ladder unchanged (1,2,4,4 capped) and the card is not re-raised ─
 wait_count 'shell exited 139' "$LOG" 4 15 || bad "crash loop stalled"
@@ -180,6 +184,12 @@ sleep 0.3; tp=$(timer_pid)
 [[ -n "$tp" ]] && ok "7c: hide timer running (pid $tp)" || bad "7c: no hide timer found: $(kids "$SUPPID")"
 kill "$SUPPID"; wait "$SUPPID" 2>/dev/null; SUPPID=0; sleep 0.3
 [[ -n "$tp" ]] && ! kill -0 "$tp" 2>/dev/null && ok "7c: supervisor exit ended the hide timer" || bad "7c: hide timer $tp left running"
+# ── 7d. (Q-010f) a MALLOC_CONF set by the caller is passed through untouched ──
+echo live > "$T/ctl"; : > "$T/shell.events"
+X_MALLOC=narenas:2 start_sup
+wait_for 'start live' "$T/shell.events" 5
+grep -q 'malloc=narenas:2$' "$T/shell.events" && ok "7d: caller's MALLOC_CONF kept" || bad "7d: MALLOC_CONF overridden: $(head -1 "$T/shell.events")"
+kill "$SUPPID"; wait "$SUPPID" 2>/dev/null; SUPPID=0; sleep 0.3
 B_HEALTHY=6 start_sup   # back to the section-8 setup
 echo crash > "$T/ctl"; wait_for shown "$T/card.events" 8
 

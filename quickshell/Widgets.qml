@@ -679,7 +679,11 @@ Scope {
         function state(): string {
             return JSON.stringify({ shown: column.shownNow(), y: Math.round(column.contentY),
                 contentH: Math.round(column.contentHeight), viewH: Math.round(column.height),
-                dimmed: column.dimmed, editing: column.editing, dragging: column.dragSlug });
+                dimmed: column.dimmed, editing: column.editing, dragging: column.dragSlug,
+                // Q-010f unplug harness: is the main column mapped, on which screen, are the cards live,
+                // what minute the clock holds, how many other screens carry a column
+                visible: win.visible, screen: win.screen ? String(win.screen.name || "") : "",
+                live: root.live, now: Qt.formatDateTime(root.now, "hh:mm"), mirrors: root.mirrorScreens.length });
         }
         function scroll(y: int): string {
             var hi = Math.max(-Theme.s6, column.contentHeight - column.height + Theme.s6);
@@ -1413,7 +1417,10 @@ Scope {
     PanelWindow {
         id: win
         screen: Prefs.primaryScreen
-        visible: root.shownSlugs.length > 0
+        // Q-010f: an unplugged main screen closes this surface; the keeper shows it again on the new main one
+        // (until then `live` is false, so every card's clock and poll would have stopped for good)
+        SurfaceKeeper { id: winKeep; window: win }
+        visible: winKeep.gen >= 0 && root.shownSlugs.length > 0
         anchors { top: true; right: true }
         margins { top: Theme.s8; right: Theme.s8 }
         implicitWidth: Theme.wWidget
