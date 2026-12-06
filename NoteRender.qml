@@ -531,7 +531,7 @@ Item {
                                     elide: Text.ElideMiddle
                                     maximumLineCount: 1
                                     color: chipRow.missing ? Theme.textDim : Theme.text
-                                    font.family: Theme.uiFont(r.fontSize); font.pixelSize: r.fontSize; font.strikeout: chipRow.missing
+                                    font.family: Theme.fUi; font.pixelSize: r.fontSize; font.strikeout: chipRow.missing
                                     renderType: Theme.textCrisp
                                 }
                                 Text {
