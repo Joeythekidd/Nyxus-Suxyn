@@ -839,6 +839,10 @@ def cmd_list(raw: str, hidden: bool) -> None:
 
 def cmd_mkdir(raw: str) -> None:
     p = Path(os.path.expanduser(raw))
+    why = _valid_name(p.name)
+    if why:
+        out({"ok": False, "error": why})
+        return
     try:
         p.mkdir(parents=False, exist_ok=False)
     except OSError as e:
@@ -850,6 +854,10 @@ def cmd_mkdir(raw: str) -> None:
 
 def cmd_touch(raw: str) -> None:
     p = Path(os.path.expanduser(raw))
+    why = _valid_name(p.name)
+    if why:
+        out({"ok": False, "error": why})
+        return
     try:
         fd = os.open(p, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o666)
     except OSError as e:
@@ -863,24 +871,41 @@ def cmd_touch(raw: str) -> None:
 def cmd_rename(raw: str, new: str) -> None:
     p = Path(raw)
     new = new.strip()
-    if not new or "/" in new or new in (".", ".."):
-        out({"ok": False, "error": "That name cannot be used"})
+    if new == p.name:                    # unchanged (even an old name the rule below would refuse)
+        out({"ok": True, "path": str(p)})
+        return
+    why = _valid_name(new)
+    if why:
+        out({"ok": False, "error": why})
         return
     dest = p.parent / new
     if dest == p:
         out({"ok": True, "path": str(p)})
         return
-    if os.path.lexists(dest) and not os.path.samefile(dest, p):
+    if os.path.lexists(dest) and not _same(dest, p):
         out({"ok": False, "error": f"“{new}” already exists."})
         return
     try:
-        os.rename(p, dest)
+        _rename_safe(p, dest)
+    except FileExistsError:
+        out({"ok": False, "error": f"“{new}” already exists."})
+        return
     except OSError as e:
         out({"ok": False, "error": plain(e, p.name)})
         return
     journal_add({"t": "rename", "old": str(p), "new": str(dest),
                  "label": f"Renamed “{p.name}” to “{dest.name}”"})
     out({"ok": True, "path": str(dest), "old": str(p)})
+
+
+def _rename_safe(src: Path, dst: Path) -> None:
+    """Rename that never replaces anything: one step (renameat2 NOREPLACE), so a file that
+    appears under the new name after the check is kept. A case-only change on a drive that
+    ignores case (dst is src itself) is the one plain rename."""
+    if os.path.lexists(dst) and _same(src, dst):
+        os.rename(src, dst)
+    else:
+        _rename_noreplace(src, dst)
 
 
 _LAST_TRASH_NAME = ""
@@ -1415,6 +1440,11 @@ def cmd_xfer(op: str, dest_raw: str, policy_raw: str, paths: list[str]) -> None:
             if op == "move" and src.parent.resolve() == dest_dir.resolve():
                 prog.base += _tree_size(src)
                 continue  # moving into the folder it is already in: nothing
+            if op == "move" and not os.access(src.parent, os.W_OK | os.X_OK):
+                prog.base += _tree_size(src)        # it could only be copied: say so, touch nothing
+                failed.append(f"“{src.name}” is in a read-only folder, so it can't be moved out of it. "
+                              "Copy it instead.")
+                continue
             want = dest_dir / src.name
             pol = str(policy.get(src.name) or "both")
             clash = os.path.lexists(want) and not _same(src, want)
@@ -2410,6 +2440,7 @@ def cmd_samedev(dest_raw: str, paths: list) -> None:
 
 def cmd_bookmark(action: str, path: str, label: str = "") -> None:
     path = os.path.normpath(path) if path else ""
+    label = " ".join(_CTRL.sub(" ", label or "").split())        # one line: a label can never add a bookmark
     files = _bm_files()
     changed = 0
     if action in ("up", "down"):
@@ -3825,6 +3856,9 @@ def _preview_dict(raw: str) -> dict:
 AIO = Path(__file__).resolve().parent / "archive-io.py"     # the Archive app's helper (same tree)
 
 
+_CTRL = re.compile(r"[\x00-\x1f\x7f]")
+
+
 def _valid_name(name: str) -> str:
     """'' if `name` can be a file name here, else why not (one sentence)."""
     if not name or not name.strip():
@@ -3833,7 +3867,9 @@ def _valid_name(name: str) -> str:
         return "A name cannot contain “/”."
     if name in (".", ".."):
         return "That name cannot be used."
-    if len(name.encode("utf-8")) > 255:
+    if _CTRL.search(name):
+        return "A name cannot contain a line break, tab or other control character."
+    if len(name.encode("utf-8", "surrogateescape")) > 255:
         return "That name is too long."
     return ""
 
@@ -3879,9 +3915,7 @@ def cmd_renames(raw_json: str) -> None:
     done = []
     for src, dst in plan:
         try:
-            if os.path.lexists(dst) and not _same(src, dst):        # appeared meanwhile: stop, never overwrite
-                raise FileExistsError(errno.EEXIST, "exists")
-            os.rename(src, dst)
+            _rename_safe(src, dst)                                  # appeared meanwhile: stop, never overwrite
             done.append([str(src), str(dst)])
         except OSError as e:
             if done:
