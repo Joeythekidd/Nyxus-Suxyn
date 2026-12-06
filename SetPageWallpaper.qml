@@ -182,6 +182,68 @@ SetPage {
         }
     }
 
+    // ── Starlight (the MSI's stars) ──────────────────────────────────────
+    readonly property bool starlightOn: page.skyMode === "headliner" && !SettingsStore.boolValue("living_wallpaper", false)
+    function applyStarlight() {
+        SettingsStore.setValues({ sky_mode: "headliner", living_wallpaper: false });
+        SettingsStore.flush();
+    }
+
+    // ── delete (to the Trash, never rm) ───────────────────────────────────
+    property var delTarget: null         // record awaiting the in-app confirm
+    property var trashedFiles: []        // original paths of the last trash, for Undo
+    property string trashedLabel: ""
+    // A system picture lives under /usr/share and can't be trashed by the user.
+    function deleteBlock(rec) {
+        if (!rec) return "";
+        if (rec.path === page.currentPath) return qsTr("In use right now. Pick another picture first.");
+        if (rec.source === "system") return qsTr("Part of the system. It can't be removed here.");
+        return "";
+    }
+    function askDelete(rec) {
+        if (page.deleteBlock(rec) !== "" || trashProc.running) return;
+        page.delTarget = rec;
+    }
+    function confirmDelete() {
+        var rec = page.delTarget;
+        if (!rec || trashProc.running || page.deleteBlock(rec) !== "") { page.delTarget = null; return; }
+        page.delTarget = null;
+        var stem = String(rec.path).replace(/\.[^.\/]+$/, "");
+        var files = [rec.path, stem + "-bg.png", stem + "-fg.png"];
+        page._pendingTrash = files;
+        page.trashedLabel = rec.label;
+        trashProc.command = ["sh", "-c",
+            'for f in "$@"; do [ -e "$f" ] && gio trash -- "$f" && echo "trashed	$f"; done; true', "sh"].concat(files);
+        trashProc.running = true;
+    }
+    property var _pendingTrash: []
+    Process {
+        id: trashProc
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var lines = String(this.text).split("\n"), got = [];
+                for (var i = 0; i < lines.length; ++i)
+                    if (lines[i].indexOf("trashed\t") === 0) got.push(lines[i].slice(8));
+                page.trashedFiles = got;
+                if (got.length > 0) { page.lastNote = qsTr("Moved to Trash."); page.lastError = ""; }
+                else page.lastError = qsTr("Couldn't move that picture to the Trash.");
+                if (page.previewPath !== "" && got.indexOf(page.previewPath) >= 0) page.previewPath = "";
+            }
+        }
+        onExited: page.refresh()
+    }
+    // Undo: put each file back from ~/.local/share/Trash/files (only if nothing took its place).
+    Process {
+        id: undoProc
+        onExited: { page.trashedFiles = []; page.lastNote = qsTr("Restored."); page.refresh(); }
+    }
+    function undoDelete() {
+        if (page.trashedFiles.length === 0 || undoProc.running) return;
+        undoProc.command = ["sh", "-c",
+            'T="${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files"; for f in "$@"; do b="${f##*/}"; [ -e "$T/$b" ] && [ ! -e "$f" ] && mv -n -- "$T/$b" "$f" && rm -f -- "$T/../info/$b.trashinfo"; done; true', "sh"].concat(page.trashedFiles);
+        undoProc.running = true;
+    }
+
     // ── apply ─────────────────────────────────────────────────────────────
     function layeredBaseFor(path) {
         var r = page.recFor(path);
@@ -486,7 +548,7 @@ SetPage {
                 checked: page.liveOn
                 onToggled: function (v) {
                     if (v) {
-                        SettingsStore.setValue("sky_mode", "headliner");
+                        SettingsStore.setValues({ sky_mode: "headliner", living_wallpaper: false });
                     } else {
                         page.applySkyFor(page.layeredBaseFor(page.currentPath));
                         return;
@@ -543,6 +605,29 @@ SetPage {
             }
         }
 
+        SetBanner {
+            visible: page.delTarget !== null
+            kind: "warn"
+            icon: "warn"
+            text: page.delTarget ? qsTr("Move %1 to Trash?").arg(page.delTarget.label) : ""
+            Row {
+                spacing: Theme.s3
+                SetButton { text: qsTr("Cancel"); tone: page.tone; onClicked: page.delTarget = null }
+                SetButton { text: qsTr("Move to Trash"); danger: true; tone: page.tone; onClicked: page.confirmDelete() }
+            }
+        }
+        SetBanner {
+            visible: page.trashedFiles.length > 0 && page.delTarget === null
+            kind: "warn"
+            icon: "info"
+            text: qsTr("Moved %1 to Trash.").arg(page.trashedLabel)
+            Row {
+                spacing: Theme.s3
+                SetButton { text: qsTr("Undo"); tone: page.tone; onClicked: page.undoDelete() }
+                SetButton { text: qsTr("Dismiss"); ghost: true; tone: page.tone; onClicked: page.trashedFiles = [] }
+            }
+        }
+
         Item {
             id: gridHost
             Layout.fillWidth: true
@@ -568,6 +653,98 @@ SetPage {
                 columnSpacing: Theme.s4
                 rowSpacing: Theme.s4
 
+                Item {
+                    id: starTile
+                    visible: page.filter !== "mine" && (page.query.trim() === "" || "starlight".indexOf(page.query.trim().toLowerCase()) >= 0)
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: visible ? 104 : 0
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.RadioButton
+                    Accessible.name: qsTr("Starlight, live stars")
+                    Accessible.checked: page.starlightOn
+                    Keys.onReturnPressed: page.applyStarlight()
+                    Keys.onEnterPressed: page.applyStarlight()
+                    Keys.onSpacePressed: page.applyStarlight()
+
+                    Rectangle { anchors.fill: parent; radius: Theme.r2; color: starHov.hovered && !page.starlightOn ? Theme.surface : Theme.void_ }
+                    // a small Headliner-style sky: fibre stars on black
+                    Item {
+                        id: skyThumb
+                        anchors.fill: parent
+                        anchors.margins: Theme.s1
+                        anchors.bottomMargin: Theme.s8
+                        clip: true
+                        Rectangle { anchors.fill: parent; color: Theme.void_ }
+                        Repeater {
+                            model: 46
+                            delegate: Rectangle {
+                                required property int index
+                                readonly property real r1: Math.abs(Math.sin(index * 12.9898) * 43758.5453) % 1
+                                readonly property real r2: Math.abs(Math.sin(index * 78.233) * 24634.6345) % 1
+                                readonly property real r3: Math.abs(Math.sin(index * 39.425) * 17321.1234) % 1
+                                x: r1 * (skyThumb.width - width)
+                                y: r2 * (skyThumb.height - height)
+                                width: r3 > 0.85 ? 3 : 2
+                                height: width
+                                radius: width / 2
+                                color: Theme.text
+                                opacity: 0.35 + r3 * 0.65
+                            }
+                        }
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.r2
+                        color: "transparent"
+                        border.width: Theme.hair
+                        border.color: page.iceFocus
+                        visible: page.starlightOn
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        z: 5
+                        radius: Theme.r2
+                        color: "transparent"
+                        border.width: 2
+                        border.color: Theme.rose ? Theme.ringInk : Theme.iceInk
+                        visible: starTile.activeFocus
+                    }
+                    Rectangle {
+                        visible: page.starlightOn
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.margins: Theme.s2
+                        width: starLab.implicitWidth + 12
+                        height: 18
+                        radius: 4
+                        color: Theme.void_
+                        Text {
+                            id: starLab
+                            anchors.centerIn: parent
+                            text: qsTr("In use")
+                            color: page.iceFocus
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tMicro
+                            renderType: Theme.textCrisp
+                        }
+                    }
+                    Text {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: Theme.s3
+                        textFormat: Text.PlainText
+                        text: qsTr("Starlight (live stars)")
+                        color: page.starlightOn ? page.iceFocus : Theme.text
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                        elide: Text.ElideRight
+                        renderType: Theme.textCrisp
+                    }
+                    HoverHandler { id: starHov }
+                    TapHandler { onTapped: { starTile.forceActiveFocus(); page.applyStarlight(); } }
+                }
+
                 Repeater {
                     model: page.shown
 
@@ -590,6 +767,7 @@ SetPage {
                         Keys.onReturnPressed: page.previewPath = tile.modelData.path
                         Keys.onEnterPressed: page.previewPath = tile.modelData.path
                         Keys.onSpacePressed: page.previewPath = tile.modelData.path
+                        Keys.onDeletePressed: page.askDelete(tile.modelData)
 
                         // the well the picture sits in: sunk, lifts a rung on hover
                         Rectangle {
@@ -665,6 +843,23 @@ SetPage {
                             anchors.margins: Theme.s3
                             kind: tile.waiting ? (applyMark.failed ? "amber" : "ice") : "off"
                             pulse: tile.waiting
+                        }
+
+                        SetButton {
+                            id: delBtn
+                            z: 6
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: Theme.s2
+                            icon: "trash"
+                            small: true
+                            ghost: true
+                            tone: page.tone
+                            opacity: (hov.hovered || delBtn._lit || tile.activeFocus) ? 1 : 0
+                            enabled: page.deleteBlock(tile.modelData) === ""
+                            tip: page.deleteBlock(tile.modelData) !== "" ? page.deleteBlock(tile.modelData) : qsTr("Move to Trash")
+                            Accessible.name: qsTr("Move %1 to Trash").arg(tile.modelData.label)
+                            onClicked: page.askDelete(tile.modelData)
                         }
 
                         HoverHandler { id: hov }
