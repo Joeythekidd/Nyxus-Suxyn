@@ -70,6 +70,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: tile.app.name || tile.app.id || ""
                     color: Theme.text
                     font.family: Theme.fUi
@@ -80,6 +81,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: tile.app.summary || ""
                     color: Theme.textMuted
                     font.family: Theme.fUi
@@ -108,6 +110,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: tile.upd === null
+                textFormat: Text.PlainText
                 text: tile.inst ? qsTr("Installed") : (tile.store ? tile.store.fmtBytes(tile.app.instSize) : "")
                 color: tile.inst ? Theme.ok : Theme.textDim
                 font.family: Theme.fNum

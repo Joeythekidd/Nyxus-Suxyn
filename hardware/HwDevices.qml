@@ -74,7 +74,7 @@ ColumnLayout {
                         Row {
                             anchors.centerIn: parent
                             spacing: Theme.s2
-                            Text { renderType: Theme.textCrisp; id: catChip; text: win.catOf(win.devCat).label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; anchors.verticalCenter: parent.verticalCenter }
+                            Text { renderType: Theme.textCrisp; id: catChip; textFormat: Text.PlainText; text: win.catOf(win.devCat).label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; anchors.verticalCenter: parent.verticalCenter }
                             GlyphIcon { size: 10; name: "x"; color: FaceKit.instMuted; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }
@@ -176,6 +176,7 @@ ColumnLayout {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: win.selDev ? win.selDev.name : (win.devKey.indexOf("head:") === 0 ? win.catOf(win.devKey.slice(5)).label : qsTr("Pick a device"))
                 color: Theme.text
                 font.family: FaceKit.fTech

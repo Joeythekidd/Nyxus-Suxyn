@@ -17,6 +17,7 @@ Item {
     Text {
         renderType: Theme.textCrisp
         id: lb
+        textFormat: Text.PlainText
         text: ro.label.toUpperCase()
         height: 16
         verticalAlignment: Text.AlignVCenter

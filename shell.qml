@@ -685,6 +685,8 @@ ShellRoot {
     Files {}
     Store {}
     Reader {}
+    Editor {}
+    Mail {}
     CalendarApp {}
     Viewer {}
     Archive {}
@@ -822,6 +824,8 @@ ShellRoot {
         function files(): string { Bus.openFiles(); return "files"; }
         function store(): string { Bus.openStore(); return "store"; }
         function reader(): string { Bus.openReader(); return "reader"; }
+        function editor(): string { Bus.openEditor(); return "editor"; }
+        function mail(): string { Bus.openMail(); return "mail"; }
         function calendar(): string { Bus.openCalendar(); return "calendar"; }
         function viewer(): string { Bus.openViewer(); return "viewer"; }
         function archive(): string { Bus.openArchive(); return "archive"; }

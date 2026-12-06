@@ -55,7 +55,7 @@ Flickable {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: modelData.name === "nyxus" ? qsTr("nyxus (signed Nyxus channel)") : modelData.name
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.name === "nyxus" ? qsTr("nyxus (signed Nyxus channel)") : modelData.name
                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
                             Text { renderType: Theme.textCrisp; text: qsTr("%1 packages").arg(modelData.packages)
                                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
@@ -85,9 +85,11 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: 0
                         Text { renderType: Theme.textCrisp
+                               textFormat: Text.PlainText
                                text: so.d.aurHelper && so.d.aurHelper.name ? qsTr("Helper: %1").arg(so.d.aurHelper.version || so.d.aurHelper.name) : qsTr("No AUR helper installed")
                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true
+                               textFormat: Text.PlainText
                                text: so.d.aurHelper && so.d.aurHelper.name ? qsTr("Community recipes, built on this computer.") : qsTr("Install paru or yay to search and install from the AUR. Until then the AUR stays hidden.")
                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                     }
@@ -111,9 +113,9 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: modelData.name + "  ·  " + qsTr("%1 apps").arg(modelData.apps)
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.name + "  ·  " + qsTr("%1 apps").arg(modelData.apps)
                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
-                            Text { renderType: Theme.textCrisp; text: modelData.url + (modelData.options ? "  (" + modelData.options + ")" : "")
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.url + (modelData.options ? "  (" + modelData.options + ")" : "")
                                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.fillWidth: true }
                         }
                     }
@@ -144,8 +146,8 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
-                            Text { renderType: Theme.textCrisp; text: modelData.sub; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.sub; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.fillWidth: true }
                         }
                         SetSwitch { key: modelData.key; defaultValue: modelData.def }
                     }
@@ -254,6 +256,7 @@ Flickable {
                             Text { renderType: Theme.textCrisp; Layout.preferredWidth: 84; text: Qt.formatDateTime(new Date(modelData.ts * 1000), "d MMM HH:mm")
                                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true
+                                   textFormat: Text.PlainText
                                    text: (modelData.selfcheck === "failed" ? qsTr("self-check failed · ") : "") + modelData.text.replace(/\s*Self-check FAILED.*$/, "").replace(/ — see .*$/, "").replace(/; undo with.*$/, "")
                                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                         }

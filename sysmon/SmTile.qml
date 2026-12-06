@@ -66,6 +66,7 @@ Item {
         }
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: tl.sub
             color: FaceKit.instMuted
             font.family: Theme.fNum

@@ -1165,6 +1165,7 @@ AppWindow {
         }
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: key.caption
             color: key.cu && key.on ? Theme.copperGlow
                  : key.role === "op" ? Theme.accent
@@ -1264,6 +1265,7 @@ AppWindow {
             anchors.centerIn: parent
             width: Math.min(implicitWidth, chip.width - 2 * Theme.s4)
             elide: Text.ElideMiddle
+            textFormat: Text.PlainText
             text: chip.text
             color: chip.on ? Theme.text : Theme.textMuted
             font.family: Theme.fNum
@@ -1385,6 +1387,7 @@ AppWindow {
                     }
                     Item { Layout.fillWidth: true }
                     Text {
+                        textFormat: Text.PlainText
                         text: win.notice
                         visible: win.notice !== ""
                         color: Theme.textMuted
@@ -1481,6 +1484,7 @@ AppWindow {
                                 x: Theme.s5
                                 y: 0
                                 height: parent.height
+                                textFormat: Text.PlainText
                                 text: brow.modelData.name
                                 color: brow.picked ? Theme.copperGlow : Theme.textMuted
                                 font.family: Theme.fNum
@@ -1495,6 +1499,7 @@ AppWindow {
                                 anchors.rightMargin: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 2 * Theme.s5 - 44
+                                textFormat: Text.PlainText
                                 text: brow.modelData.text
                                 color: brow.picked ? Theme.text : Theme.textMuted
                                 font.family: Theme.fNum
@@ -1876,6 +1881,7 @@ AppWindow {
                                 y: parent.height - height - Theme.s4
                                 width: parent.width - 2 * Theme.s5 - editBtn.width - Theme.s4 - (trow.modelData.pg ? tagText.implicitWidth + Theme.s3 : 0)
                                 height: Theme.lhTitle - Theme.s2
+                                textFormat: Text.PlainText
                                 text: trow.modelData.result
                                 color: Theme.text
                                 font.family: Theme.fNum
@@ -1893,6 +1899,7 @@ AppWindow {
                                 anchors.right: editBtn.left
                                 anchors.rightMargin: Theme.s4
                                 y: parent.height - height - Theme.s4 - 2
+                                textFormat: Text.PlainText
                                 text: trow.modelData.pg ? Pg.baseName(trow.modelData.pg.base) + " \u00B7 " + Pg.wordName(trow.modelData.pg.word) : ""
                                 color: Theme.copper
                                 font.family: Theme.fNum
@@ -2123,6 +2130,7 @@ AppWindow {
                                     anchors.rightMargin: Theme.s5
                                     y: Theme.s4
                                     height: Theme.lhLabel
+                                    textFormat: Text.PlainText
                                     text: Units.unit(win.cvCat, card.isFrom ? win.cvFrom : win.cvTo)
                                           ? Units.unit(win.cvCat, card.isFrom ? win.cvFrom : win.cvTo).name : ""
                                     color: Theme.textMuted
@@ -2160,6 +2168,7 @@ AppWindow {
                                     Text {
                                         id: cardSym
                                         anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
                                         text: win.unitName(card.isFrom ? win.cvFrom : win.cvTo)
                                         color: Theme.accent
                                         font.family: Theme.fNum
@@ -2291,6 +2300,7 @@ AppWindow {
                                 x: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width * 0.5
+                                textFormat: Text.PlainText
                                 text: urow.modelData.name
                                 color: urow.isFrom || urow.isTo ? Theme.text : Theme.textMuted
                                 font.family: Theme.fUi

@@ -24,6 +24,7 @@ Pane {
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: poster.title
             color: poster.neon
             font.pixelSize: Theme.typePx(11)

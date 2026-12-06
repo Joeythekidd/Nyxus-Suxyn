@@ -260,6 +260,7 @@ ColumnLayout {
                         spacing: 0
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: dcol.d && dcol.d.name ? dcol.d.name : (dcol.p ? dcol.p.name : qsTr("Process %1").arg(win.detailPid))
                             color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead + 2; font.weight: Theme.wTitle
                             elide: Text.ElideRight; renderType: Theme.textCrisp
@@ -388,6 +389,7 @@ ColumnLayout {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: win.selProc
                   ? qsTr("%1 · PID %2 · %3 · started %4").arg(win.selProc.name).arg(win.selProc.pid).arg(win.niceWord(win.selProc.nice)).arg(win.startText(win.selProc.startEpoch))
                   : qsTr("Select a process. Enter shows details, Delete ends it (you are always asked first), right-click for more.")

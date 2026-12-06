@@ -39,6 +39,7 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.topMargin: 4
+        textFormat: Text.PlainText
         text: nr.nt.text || ""
         color: nr.nt.level >= 1 ? Theme.text : FaceKit.instMuted
         font.family: Theme.fUi

@@ -32,6 +32,7 @@ Item {
                 Layout.fillWidth: true
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: (win.xferPhase === "verify" ? qsTr("Checking the copy of") : (win.xferOp === "move" ? qsTr("Moving") : qsTr("Copying")))
                           + " " + (win.xferName || "…") + (win.xferCount > 1 ? "  ·  " + qsTr("%1 of %2").arg(win.xferIndex).arg(win.xferCount) : "")
                     color: Theme.text
@@ -41,6 +42,7 @@ Item {
                     renderType: Theme.textCrisp
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: Math.round(win.xferProgress * 100) + "%"
                     color: Theme.text
                     font.family: Theme.fNum
@@ -62,6 +64,7 @@ Item {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: {
                     var s = win.fmtBytes(win.xferBytes) + " " + qsTr("of") + " " + win.fmtBytes(win.xferTotal);
                     if (win.xferPhase === "verify") s += "  ·  " + qsTr("verifying before the original is removed");

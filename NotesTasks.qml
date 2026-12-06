@@ -225,6 +225,7 @@ Item {
                                         spacing: 1
                                         Text {
                                             width: parent.width
+                                            textFormat: Text.PlainText
                                             text: NM.plainInline(row.t.text)
                                             color: row.t.done ? Theme.textDim : Theme.text
                                             font.family: Theme.fUi
@@ -237,6 +238,7 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
+                                            textFormat: Text.PlainText
                                             text: String(row.note.title || row.note.name) + (row.note.book && row.note.book !== "Notes" ? "  ·  " + row.note.book : "")
                                             color: Theme.textMuted
                                             font.family: Theme.fUi

@@ -85,6 +85,7 @@ Item {
                 Text {
                     visible: cards.people && !(cd.modelData.avatar || "").length
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: String(cd.modelData.name || "?").split(" ").map(function (w) { return w.charAt(0); }).join("").substring(0, 2).toUpperCase()
                     color: Theme.textMuted
                     font.family: Theme.fUiTitle
@@ -189,6 +190,7 @@ Item {
                     visible: !cd.isNew
                     horizontalAlignment: cards.people ? Text.AlignHCenter : Text.AlignLeft
                     elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: cd.modelData.name || ""
                     color: Theme.text
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
@@ -199,6 +201,7 @@ Item {
                     visible: !cd.isNew
                     horizontalAlignment: cards.people ? Text.AlignHCenter : Text.AlignLeft
                     elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: cards.people ? (cd.modelData.faces === 1 ? qsTr("1 face") : qsTr("%1 faces").arg(cd.modelData.faces))
                                        : (cd.modelData.n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(cd.modelData.n || 0))
                                          + (cd.modelData.from ? "  ·  " + cards.span(cd.modelData.from, cd.modelData.to) : "")

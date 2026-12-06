@@ -110,6 +110,7 @@ Item {
                 // the grid with an empty room showed the name sitting 2 px
                 // high when nothing was below it.
                 y: Math.round((cell.height - height) / 2) - (cell.wins > 0 ? 3 : 0)
+                textFormat: Text.PlainText
                 text: cell.name
                 color: cell.here ? Theme.text : Theme.textMuted
                 font.family: Theme.fUi

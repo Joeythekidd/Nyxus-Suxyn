@@ -47,6 +47,7 @@ Item {
                     renderType: Theme.textCrisp
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: shelf.pg === "albums" ? qsTr("%1 albums · %2 songs · %3").arg(shelf.items.length).arg(shelf.app.lib.trackCount || 0).arg(ML.fmtLong(shelf.app.lib.totalSec || 0))
                         : shelf.pg === "artists" ? qsTr("%1 artists · sorted by %2").arg(shelf.items.length).arg(({ name: qsTr("name"), count: qsTr("songs"), plays: qsTr("plays"), added: qsTr("date added") })[shelf.app.artistsSort] || "")
                         : shelf.pg === "genres" ? qsTr("%1 genres · files without a genre tag are filed by their artist, then Untagged").arg(shelf.items.length)

@@ -260,6 +260,7 @@ Item {
                                 anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
                                 verticalAlignment: Text.AlignVCenter
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: pill.inL && bc.index > 0 ? "" : (pill.ev.banded && !pill.inL ? pill.ev.start + "  " : "") + pill.ev.title
                                 color: pill.ev.done ? Theme.textDim : Theme.text
                                 font.family: Theme.fUi
@@ -504,6 +505,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.ev.title + (blk.height < 34 && blk.width > 150
                                           ? "   " + CL.timeLabel(blk.shownS, tg.ap) : "")
                                     color: blk.done ? Theme.textDim : Theme.text

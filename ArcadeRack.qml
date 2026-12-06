@@ -239,6 +239,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         x: -parent.x
+                        textFormat: Text.PlainText
                         text: titleText.text
                         font: titleText.font
                         color: {
@@ -480,6 +481,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
+                        textFormat: Text.PlainText
                         text: String(sign.modelData.name).toUpperCase()
                         color: sign.sel ? rack.brightText : rack.softText
                         // Each machine in its own lettering. Six signs in
@@ -671,6 +673,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: rack.current
                                 ? String(rack.current.name).toUpperCase() : ""
                             color: rack.brightText
@@ -831,6 +834,7 @@ Item {
                             Text {
                                 renderType: Theme.textCrisp
                                 anchors.horizontalCenter: parent.horizontalCenter
+                                textFormat: Text.PlainText
                                 text: rack.current
                                     ? String(rack.current.name).toUpperCase()
                                     : ""

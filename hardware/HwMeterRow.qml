@@ -23,6 +23,7 @@ RowLayout {
     Text {
         renderType: Theme.textCrisp
         Layout.preferredWidth: meterRow.labelW
+        textFormat: Text.PlainText
         text: meterRow.label
         color: FaceKit.instDim
         font.family: Theme.fNum

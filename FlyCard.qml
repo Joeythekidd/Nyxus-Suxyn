@@ -1103,6 +1103,9 @@ Item {
                                                 delegate: Link { id: na
                                                     required property var modelData
                                                     text: String(na.modelData.text); color: Theme.text
+                                                    // Q-039f defect 2: a sender-supplied label never runs past the card
+                                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                                    width: Math.min(implicitWidth, Math.max(48, (ncCol.width - Theme.s6 * Math.max(0, nc.acts.length - 1)) / Math.max(1, nc.acts.length)))
                                                     onTapped: { nc.ctlStamp = Date.now(); try { na.modelData.invoke(); } catch (e) { } } } } }
                                     }
                                     // what the sender asks for on a click is its "default" action

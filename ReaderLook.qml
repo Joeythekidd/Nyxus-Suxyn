@@ -82,6 +82,7 @@ Item {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
+                        textFormat: Text.PlainText
                         text: sw.t.label
                         color: sw.on ? Theme.text : Theme.textMuted
                         font.family: Theme.fUi
@@ -253,6 +254,7 @@ Item {
         spacing: Theme.s3
         Text {
             Layout.preferredWidth: 78
+            textFormat: Text.PlainText
             text: r2.label
             color: Theme.textMuted
             font.family: Theme.fUi

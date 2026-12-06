@@ -58,6 +58,7 @@ ColumnLayout {
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: gauge.readout
             color: Theme.text
             font.family: Theme.fUi
@@ -68,6 +69,7 @@ ColumnLayout {
         Text {
         renderType: Theme.textCrisp
         Layout.alignment: Qt.AlignHCenter
+        textFormat: Text.PlainText
         text: gauge.label
         color: Theme.textDim
         font.family: Theme.fUi

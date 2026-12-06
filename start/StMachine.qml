@@ -144,6 +144,7 @@ SetSlab {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: place.modelData.name
                             color: placeHover.hovered ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi
@@ -230,12 +231,14 @@ SetSlab {
                         spacing: 0
                         Text {
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: rec.modelData.name; color: Theme.text
                             font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight; clip: true; Layout.fillWidth: true
                         }
                         Text {
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: rec.modelData.sub; color: Theme.textDim
                             font.family: Theme.fUi; font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight; clip: true; Layout.fillWidth: true

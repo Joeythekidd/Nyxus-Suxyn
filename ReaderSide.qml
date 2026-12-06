@@ -60,6 +60,7 @@ Item {
                         Text {
                             visible: tb.on
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: tb.modelData.label
                             color: Theme.text
                             font.family: Theme.fNum
@@ -323,6 +324,7 @@ Item {
                         spacing: Theme.s2
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: "“" + String(nr.modelData.text || "").replace(/\s+/g, " ") + "”"
                             color: Theme.text
                             font.family: Theme.fUi
@@ -335,6 +337,7 @@ Item {
                         Text {
                             visible: !!(nr.modelData.note && nr.modelData.note.length)
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: nr.modelData.note || ""
                             color: Theme.tokenAccentPrimary
                             font.family: Theme.fUi
@@ -347,6 +350,7 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: nr.modelData.where || ""
                             color: Theme.textMuted
                             font.family: Theme.fNum
@@ -474,7 +478,7 @@ Item {
             spacing: 1
             Text {
                 Layout.fillWidth: true
-                text: row.title
+                text: row.title   // plaintext-ok: rich only when the caller sets rich: true and escapes (Reader.markSnip uses win.esc)
                 textFormat: row.rich ? Text.StyledText : Text.PlainText
                 color: row.current ? Theme.text : (row.strong ? Theme.text : Theme.textMuted)
                 font.family: Theme.fUi
@@ -488,6 +492,7 @@ Item {
             Text {
                 visible: row.sub.length > 0
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: row.sub
                 color: Theme.textMuted
                 font.family: Theme.fUi

@@ -435,6 +435,7 @@ AppWindow {
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(statLine.label, win.n(statLine.value)) }
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: statLine.label
             color: FaceKit.instDim
             font.family: Theme.fUi
@@ -481,6 +482,7 @@ AppWindow {
             renderType: Theme.textCrisp
             id: ctLab
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: parent.text
             color: parent.on ? Theme.text : FaceKit.instDim
             font.family: Theme.fUi
@@ -544,6 +546,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: ll.title
                     color: ll.head ? FaceKit.instDim : Theme.text
                     font.family: ll.head ? Theme.fUi : Theme.fUi
@@ -556,6 +559,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: ll.sub.length > 0
+                    textFormat: Text.PlainText
                     text: ll.sub
                     color: FaceKit.instMuted
                     font.family: Theme.fUi
@@ -610,6 +614,7 @@ AppWindow {
             anchors.top: parent.top
             anchors.topMargin: 2
             width: Math.min(150, parent.width * 0.36)
+            textFormat: Text.PlainText
             text: pl.label
             color: FaceKit.instDim
             font.family: Theme.fUi
@@ -646,6 +651,7 @@ AppWindow {
             Layout.fillWidth: true
             Text {
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: ph.title
                 color: Theme.text
                 font.family: Theme.fUiTitle
@@ -656,6 +662,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: ph.line.length > 0
+                textFormat: Text.PlainText
                 text: ph.line
                 color: FaceKit.instMuted
                 font.family: Theme.fUi
@@ -818,6 +825,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: win.note.length > 0
+                    textFormat: Text.PlainText
                     text: win.note
                     color: FaceKit.instMuted
                     font.family: Theme.fUi
@@ -1060,6 +1068,7 @@ AppWindow {
                             spacing: Theme.s3
                             Text { renderType: Theme.textCrisp; text: qsTr("WHAT CHANGED"); color: Theme.copperGlow; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: 1.2 }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                textFormat: Text.PlainText
                                 text: UpdateReport.has ? UpdateReport.title(UpdateReport.report) + " · " + win.when(UpdateReport.report.when) : ""
                                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
                             IceBtn { text: qsTr("Copy"); onTapped: win.copyText((UpdateReport.has ? UpdateReport.title(UpdateReport.report) + "\n" : "") + (UpdateReport.has ? UpdateReport.report.packages.map(function (p) { return p.name + " " + p.from + " -> " + p.to; }).join("\n") : "")) }
@@ -1321,6 +1330,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     Text {
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: String(hcr.modelData.name || "")
                                         color: Theme.text
                                         font.family: Theme.fUi
@@ -2011,6 +2021,7 @@ AppWindow {
                                         spacing: Theme.s3
                                         Text {
                                             renderType: Theme.textCrisp
+                                            textFormat: Text.PlainText
                                             text: String(srow.modelData.label || "")
                                             color: Theme.text
                                             font.family: Theme.fUi

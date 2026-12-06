@@ -34,6 +34,7 @@ Rectangle {
 
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: badge.label
                     + (badge.confidence === "low" ? "  ·  LOW LIQ"
                        : (badge.sampleCount != null && Number(badge.sampleCount) > 0
@@ -65,6 +66,7 @@ Rectangle {
                 Text {
                     renderType: Theme.textCrisp
                     visible: badge.note.length > 0
+                    textFormat: Text.PlainText
                     text: badge.note
                     color: CardsTheme.neonAmber
                     font.pixelSize: 8

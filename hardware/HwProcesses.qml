@@ -196,6 +196,7 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: win.n(prow.modelData.name)
                             color: Theme.text
                             font.family: Theme.fUi

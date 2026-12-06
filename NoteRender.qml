@@ -68,7 +68,7 @@ Item {
                         readonly property int lv: blk.b.level
                         width: blk.width
                         topPadding: blk.b.title ? 0 : Theme.s4
-                        text: NM.inlineHtml(blk.b.text, r.pal)
+                        text: NM.inlineHtml(blk.b.text, r.pal)   // plaintext-ok: NotesModel.inlineHtml escapes first (esc), then adds its own tags
                         textFormat: Text.RichText
                         wrapMode: Text.Wrap
                         color: Theme.text
@@ -87,7 +87,7 @@ Item {
                     id: cPara
                     Text {
                         width: blk.width
-                        text: NM.inlineHtml(blk.b.text, r.pal)
+                        text: NM.inlineHtml(blk.b.text, r.pal)   // plaintext-ok: NotesModel.inlineHtml escapes first (esc), then adds its own tags
                         textFormat: Text.RichText
                         wrapMode: Text.Wrap
                         lineHeight: 1.3
@@ -122,7 +122,7 @@ Item {
                             id: itemText
                             x: parent.pad + Theme.s7
                             width: parent.width - x
-                            text: NM.inlineHtml(blk.b.text, r.pal)
+                            text: NM.inlineHtml(blk.b.text, r.pal)   // plaintext-ok: NotesModel.inlineHtml escapes first (esc), then adds its own tags
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
                             lineHeight: 1.25
@@ -215,7 +215,7 @@ Item {
                             y: 0
                             height: Theme.s8
                             verticalAlignment: Text.AlignVCenter
-                            text: NM.inlineHtml(blk.b.text, r.pal)
+                            text: NM.inlineHtml(blk.b.text, r.pal)   // plaintext-ok: NotesModel.inlineHtml escapes first (esc), then adds its own tags
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
                             color: tk.done ? Theme.textDim : Theme.text
@@ -246,7 +246,7 @@ Item {
                             x: Theme.s6
                             y: Theme.s2
                             width: parent.width - x
-                            text: NM.inlineHtml(blk.b.text, r.pal)
+                            text: NM.inlineHtml(blk.b.text, r.pal)   // plaintext-ok: NotesModel.inlineHtml escapes first (esc), then adds its own tags
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
                             lineHeight: 1.25

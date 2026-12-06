@@ -412,6 +412,7 @@ Item {
                             anchors.bottomMargin: Theme.s3 + 2
                             spacing: Theme.s4
                             Text {
+                                textFormat: Text.PlainText
                                 text: rowItem.modelData.title || ""
                                 color: Theme.text
                                 font.family: Theme.fUiTitle
@@ -421,6 +422,7 @@ Item {
                             }
                             Text {
                                 anchors.baseline: parent.children[0].baseline
+                                textFormat: Text.PlainText
                                 text: rowItem.modelData.sub || ""
                                 color: Theme.textMuted
                                 font.family: Theme.fUi
@@ -823,6 +825,7 @@ Item {
                 visible: index === 0 || (modelData.f - scrub.marks[index - 1].f) * scrub.height > 16
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.min(scrub.height - height, modelData.f * scrub.height)
+                textFormat: Text.PlainText
                 text: modelData.label
                 color: Theme.textMuted
                 font.family: Theme.fNum
@@ -852,6 +855,7 @@ Item {
             Text {
                 id: tipText
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: {
                     var cy = scrubMa.mouseY / Math.max(1, scrub.height) * g.totalH, ri = g.rowAtY(cy);
                     for (var i = ri; i >= 0; i--) {

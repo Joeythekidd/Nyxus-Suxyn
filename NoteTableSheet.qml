@@ -120,6 +120,7 @@ FocusScope {
         spacing: Theme.s3
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: st.label
             color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }

@@ -23,6 +23,7 @@ Item {
             renderType: Theme.textCrisp
             Layout.preferredWidth: il.labelW
             Layout.maximumWidth: il.labelW
+            textFormat: Text.PlainText
             text: il.label
             color: FaceKit.instDim
             font.family: Theme.fUi
@@ -43,6 +44,7 @@ Item {
             renderType: Theme.textCrisp
             visible: il.sub.length > 0
             Layout.maximumWidth: 200
+            textFormat: Text.PlainText
             text: il.sub
             color: FaceKit.instMuted
             font.family: Theme.fUi

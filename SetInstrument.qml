@@ -105,6 +105,7 @@ Item {
             spacing: Theme.s4
             Text {
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: inst.label.toUpperCase()
                 font.family: FaceKit.fNum
                 font.pixelSize: Theme.instTLabel
@@ -144,6 +145,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 visible: inst.subtitle !== ""
+                textFormat: Text.PlainText
                 text: inst.subtitle
                 font.family: FaceKit.fNum
                 color: FaceKit.instMuted

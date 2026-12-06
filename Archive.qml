@@ -1273,6 +1273,7 @@ AppWindow {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: node.modelData.name
                             color: node.here ? FaceKit.text : FaceKit.instDim
                             font.family: Theme.fUi; font.pixelSize: Theme.instTCap
@@ -1375,6 +1376,7 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         anchors.centerIn: parent
                                         visible: !(crumb.index === 0 && !win.flat && !win.filter.length && win.crumbs.length > 1)
+                                        textFormat: Text.PlainText
                                         text: crumb.modelData.name
                                         color: parent.last ? FaceKit.text : FaceKit.instDim
                                         font.family: Theme.fUi; font.pixelSize: Theme.instTCap
@@ -1939,6 +1941,7 @@ AppWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: win.notice.length ? win.notice
                               : !win.hasArch ? ""
                               : win.picked.length ? qsTr("%1 chosen · %2").arg(win.picked.length).arg(win.sizeText(win.chosenBytes()))
@@ -2000,6 +2003,7 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: hc.label
                 color: hc.on ? FaceKit.text : FaceKit.instDim
                 font.family: Theme.fUi; font.pixelSize: Theme.instTCap
@@ -2308,6 +2312,7 @@ AppWindow {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+            textFormat: Text.PlainText
             text: win.exMode === "smart" ? qsTr("One item lands as itself; several land in a new folder named “%1”. Nothing is ever overwritten.").arg(win.stemOf(String(win.arch.name || "")))
                   : win.exMode === "folder" ? qsTr("Everything lands in a new folder named “%1”. Nothing is ever overwritten.").arg(win.stemOf(String(win.arch.name || "")))
                   : win.exPolicy === "replace" ? qsTr("Files that are already there are replaced; the old ones go to the Trash.")

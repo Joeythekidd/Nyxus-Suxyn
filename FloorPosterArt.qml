@@ -25,6 +25,7 @@ Rectangle {
             spacing: 14
             Text {
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: card.title
                 color: "#fff4ff"
                 font.pixelSize: 28

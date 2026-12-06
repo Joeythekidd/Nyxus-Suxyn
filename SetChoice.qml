@@ -249,6 +249,7 @@ Item {
                     renderType: Theme.textCrisp
                     id: segText
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: choice.shown(seg.modelData.label)
                     color: Theme.text
                     font.family: Theme.fNum
@@ -473,6 +474,7 @@ Item {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
+                            textFormat: Text.PlainText
                             text: choice.shown(opt.modelData.label)
                             color: Theme.text
                             font.family: Theme.fUi
@@ -484,6 +486,7 @@ Item {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: opt.modelData.sub !== ""
+                            textFormat: Text.PlainText
                             text: opt.modelData.sub
                             color: Theme.textDim
                             font.family: Theme.fUi

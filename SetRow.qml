@@ -180,13 +180,13 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - tail.width - Theme.s6 - Theme.s4
         spacing: Theme.s2
-        Text { width: parent.width; text: row._sep(row.title); elide: Text.ElideRight; color: Theme.text
+        Text { width: parent.width; textFormat: Text.PlainText; text: row._sep(row.title); elide: Text.ElideRight; color: Theme.text
             font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
             renderType: Theme.textCrisp }
         // ONE caption line, as approved: every row with a caption is the same height. A caption
         // too long for the line is cut with an ellipsis and shown in full when the pointer rests
         // on the row (and it is what Copy takes).
-        Text { id: capText; visible: row.caption !== ""; width: parent.width; text: row.caption
+        Text { id: capText; visible: row.caption !== ""; width: parent.width; textFormat: Text.PlainText; text: row.caption
             color: Theme.textMuted
             elide: Text.ElideRight; maximumLineCount: 1
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }

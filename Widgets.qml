@@ -894,6 +894,7 @@ Scope {
             Text {
                 x: Theme.s6; y: 0; height: root.ghostHome ? 44 : 34; width: parent.width - 2 * Theme.s6
                 verticalAlignment: Text.AlignVCenter
+                textFormat: Text.PlainText
                 text: root.ghostHome ? (root.ghostWord !== "" ? root.ghostWord : qsTr("Let go: back on the pad")) : root.ghostName
                 color: Theme.text; elide: Text.ElideRight
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold

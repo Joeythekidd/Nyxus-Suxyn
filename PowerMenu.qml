@@ -539,6 +539,7 @@ PanelWindow {
         Text {
             renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: root.pendingAction ? root.pendingAction.label.toUpperCase() : qsTr("POWER")
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
@@ -553,6 +554,7 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 520
             elide: Text.ElideNone
+            textFormat: Text.PlainText
             text: root.pendingAction
                   ? qsTr("%1? Press again to confirm.").arg(root.pendingAction.label) + "\n"
                     + qsTr("Your session is saved to disk.")
@@ -748,6 +750,7 @@ PanelWindow {
                             renderType: Theme.textCrisp
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: act.modelData.label
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel

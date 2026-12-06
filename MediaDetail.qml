@@ -190,6 +190,7 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: det.title
                     color: Theme.text
                     font.family: Theme.fUiTitle; font.pixelSize: Math.round((det.isCollection ? 30 : Theme.tDisplay) * det.a.ui); font.weight: Font.DemiBold
@@ -398,7 +399,7 @@ Item {
                         anchors.left: mbArt.right; anchors.leftMargin: Theme.s4
                         anchors.right: parent.right; anchors.rightMargin: Theme.s2
                         anchors.verticalCenter: parent.verticalCenter
-                        Text { width: parent.width; text: mb.modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { width: parent.width; textFormat: Text.PlainText; text: mb.modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
                         Text { width: parent.width; text: (mb.modelData.year ? mb.modelData.year + "  ·  " : "") + (mb.modelData.count === 1 ? qsTr("1 song") : qsTr("%1 songs").arg(mb.modelData.count)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: mbHov; cursorShape: Qt.PointingHandCursor }

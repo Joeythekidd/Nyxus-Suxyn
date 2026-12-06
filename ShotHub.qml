@@ -393,6 +393,7 @@ AppWindow {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: mt.label
                 color: Theme.text
                 font.family: Theme.fUi
@@ -429,6 +430,7 @@ AppWindow {
             SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: mn.glyph; size: 16; color: mnHov.hovered ? Theme.text : Theme.textMuted }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: mn.label
                 color: Theme.text
                 font.family: Theme.fNum

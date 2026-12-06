@@ -151,6 +151,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.modelData.name
                         color: Theme.text
                         font.family: Theme.fUi

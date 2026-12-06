@@ -929,6 +929,7 @@ SetPage {
                     renderType: Theme.textCrisp
                     required property string line
                     width: logView.width
+                    textFormat: Text.PlainText
                     text: line
                     color: /error|failed|cannot/i.test(line) ? Theme.danger
                          : /warning/i.test(line) ? Theme.warn

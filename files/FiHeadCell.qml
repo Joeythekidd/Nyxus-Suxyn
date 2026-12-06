@@ -21,6 +21,7 @@ Item {
         anchors.left: hc.alignRight ? undefined : parent.left
         anchors.right: hc.alignRight ? (hcArrow.visible ? hcArrow.left : parent.right) : undefined
         anchors.rightMargin: hc.alignRight && hcArrow.visible ? Theme.s1 : 0
+        textFormat: Text.PlainText
         text: hc.label.toUpperCase()
         color: hc.on ? Theme.text : Theme.textMuted
         font.family: Theme.fNum

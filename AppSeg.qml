@@ -82,6 +82,7 @@ FocusScope {
                 Text {
                     id: chipText
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: chip.modelData.label
                     color: Theme.text
                     font.family: Theme.fNum

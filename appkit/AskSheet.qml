@@ -129,7 +129,7 @@ Item {
             anchors.fill: parent
             anchors.margins: Theme.s6
             spacing: Theme.s4
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: sh.title
@@ -137,7 +137,7 @@ Item {
                 font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.body.length > 0
@@ -146,7 +146,7 @@ Item {
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 wrapMode: Text.Wrap
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.detail.length > 0
@@ -157,7 +157,7 @@ Item {
                 maximumLineCount: 14
                 elide: Text.ElideRight
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.warn.length > 0

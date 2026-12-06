@@ -324,6 +324,7 @@ Item {
                     anchors.centerIn: parent
                     visible: !row.playing
                     opacity: rowHov.hovered ? 0 : 1
+                    textFormat: Text.PlainText
                     text: tbl.mode === "album" ? (row.t.track > 0 ? String(row.t.track) : "–") : String(row.index + 1)
                     color: Theme.textDim
                     font.family: Theme.fNum
@@ -385,6 +386,7 @@ Item {
                 visible: tbl.has("title")
                 x: tbl.cx("title"); width: tbl.cw("title")
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.t.title + (row.t.edited ? "  ·" : "")
                 color: row.playing ? Theme.tealGlow : Theme.text
                 font.family: Theme.fUi
@@ -397,6 +399,7 @@ Item {
                 visible: tbl.has("artist")
                 x: tbl.cx("artist"); width: tbl.cw("artist")
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.t.artist || qsTr("Unknown artist")
                 color: artHov.hovered ? Theme.text : Theme.textMuted
                 font.family: Theme.fUi
@@ -411,6 +414,7 @@ Item {
                 visible: tbl.has("album")
                 x: tbl.cx("album"); width: tbl.cw("album")
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.t.album || qsTr("Unknown album")
                 color: albHov.hovered ? Theme.text : Theme.textMuted
                 font.family: Theme.fUi
@@ -459,6 +463,7 @@ Item {
                     visible: tbl.has(dCell.modelData)
                     x: tbl.cx(dCell.modelData); width: tbl.cw(dCell.modelData)
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    textFormat: Text.PlainText
                     text: dCell.modelData === "added" ? ML.dateStr(row.t.added)
                         : dCell.modelData === "last" ? ML.ago(row.t.last, tbl.app.nowTs)
                         : ML.ago(row.t._when || 0, tbl.app.nowTs)

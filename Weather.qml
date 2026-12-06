@@ -684,6 +684,7 @@ AppWindow {
             AppCap { Layout.fillWidth: true; label: pnl.title }
             Text {
                 visible: pnl.note.length > 0
+                textFormat: Text.PlainText
                 text: pnl.note
                 color: Theme.textDim
                 font.family: Theme.fUi
@@ -1016,6 +1017,7 @@ AppWindow {
                 }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: (ab.a.headline && ab.a.headline.length ? ab.a.headline : (ab.a.sender || ""))
                     color: Theme.textMuted
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
@@ -1296,6 +1298,7 @@ AppWindow {
                                 spacing: 0
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: win.shownName
                                     color: Theme.text
                                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
@@ -1325,6 +1328,7 @@ AppWindow {
                                     }
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: win.now.text || ""
                                         color: Theme.text
                                         font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
@@ -1340,6 +1344,7 @@ AppWindow {
                                 }
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: win.rainWords().text
                                     color: win.rainWords().wet ? Theme.tealGlow : Theme.textDim
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
@@ -1363,6 +1368,7 @@ AppWindow {
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     y: 92
+                                    textFormat: Text.PlainText
                                     text: win.moon().name
                                     color: Theme.text
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
@@ -1666,11 +1672,11 @@ AppWindow {
                                         ColumnLayout {
                                             Layout.preferredWidth: 92
                                             spacing: 0
-                                            Text { text: win.dayName(dr.modelData.date, dr.index); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Text { textFormat: Text.PlainText; text: win.dayName(dr.modelData.date, dr.index); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.fillWidth: true }
                                             Text { text: win.dayDate(dr.modelData.date); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                         }
                                         NyxIcon { name: win.glyph(dr.modelData.kind, true); size: 20; color: Theme.textMuted }
-                                        Text { Layout.preferredWidth: win.wide ? 118 : 0; visible: win.wide; text: dr.modelData.text; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp; elide: Text.ElideRight }
+                                        Text { Layout.preferredWidth: win.wide ? 118 : 0; visible: win.wide; textFormat: Text.PlainText; text: dr.modelData.text; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp; elide: Text.ElideRight }
                                         PopBar { Layout.preferredWidth: 80; pop: dr.modelData.pop }
                                         Text {
                                             Layout.preferredWidth: 52

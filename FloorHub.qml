@@ -268,6 +268,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
                             text: String(door.modelData.title)
                             color: door.modelData.ink
                             font.family: Theme.fUiTitle
@@ -291,6 +292,7 @@ Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
+                            textFormat: Text.PlainText
                             text: String(door.modelData.sub)
                             color: Theme.textMuted
                             font.family: Theme.fUi

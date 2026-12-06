@@ -45,6 +45,7 @@ Column {
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.s4
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: appRow.modelData.name + (appRow.modelData["default"] ? "  ·  " + qsTr("default") : "")
                 color: Theme.text
                 font.family: Theme.fUi

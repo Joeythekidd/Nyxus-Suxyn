@@ -25,6 +25,7 @@ Rectangle {
         id: ttText
         x: 8; y: 5
         width: 284
+        textFormat: Text.PlainText
         text: tt.text
         wrapMode: Text.WordWrap
         color: Theme.text

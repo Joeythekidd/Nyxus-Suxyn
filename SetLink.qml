@@ -4,6 +4,7 @@ import QtQuick
 
 Text {
     renderType: Theme.textCrisp
+    textFormat: Text.PlainText
     id: link
     signal activated()
     color: Theme.tokenAccentInteractive

@@ -70,6 +70,7 @@ FocusScope {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: card.title
                     color: Theme.text
                     font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
@@ -79,6 +80,7 @@ FocusScope {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: card.subtitle.length > 0
+                    textFormat: Text.PlainText
                     text: card.subtitle
                     color: Theme.textMuted
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody

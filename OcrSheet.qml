@@ -211,6 +211,7 @@ FocusScope {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: sh.note !== "" ? sh.note : qsTr("Fix misread words, then copy.")
                     color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight

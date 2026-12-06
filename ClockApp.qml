@@ -839,6 +839,7 @@ AppWindow {
                         spacing: 0
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                            textFormat: Text.PlainText
                             text: ringRow.modelData.text; color: Theme.text
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                         }
@@ -857,6 +858,7 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 Layout.alignment: Qt.AlignVCenter
+                textFormat: Text.PlainText
                 text: win.pageList.filter(function (p) { return p.key === win.page; })[0].label
                 color: Theme.text
                 font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
@@ -1213,6 +1215,7 @@ AppWindow {
                                         spacing: 1
                                         Text {
                                             renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                            textFormat: Text.PlainText
                                             text: al.a.text || qsTr("Alarm"); color: al.a.done ? Theme.textMuted : Theme.text
                                             font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold
                                         }
@@ -1652,7 +1655,7 @@ AppWindow {
                         id: undoRow
                         anchors.centerIn: parent
                         spacing: Theme.s4
-                        Text { renderType: Theme.textCrisp; text: win.undo ? win.undo.text : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                        Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: win.undo ? win.undo.text : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                         Ghost { mark: qsTr("Undo  Ctrl+Z"); on: true; onTapped: win.doUndo() }
                     }
                 }
@@ -1720,6 +1723,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
                 text: win.soundName(Reminders.soundChoices[win.edSound])
                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
             }

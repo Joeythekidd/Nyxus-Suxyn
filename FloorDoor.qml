@@ -62,6 +62,7 @@ Pane {
         Text {
             renderType: Theme.textCrisp
             width: parent.width
+            textFormat: Text.PlainText
             text: door.title
             color: door.accent
             font.family: Theme.fUiTitle

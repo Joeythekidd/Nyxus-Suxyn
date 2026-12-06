@@ -23,8 +23,8 @@ RowLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 0
-        Text { text: st.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp; Layout.fillWidth: true }
-        Text { visible: st.sub.length > 0; text: st.sub; color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight }
+        Text { textFormat: Text.PlainText; text: st.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp; Layout.fillWidth: true }
+        Text { visible: st.sub.length > 0; textFormat: Text.PlainText; text: st.sub; color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight }
     }
     SmBtn { mark: "−"; onTapped: SettingsStore.setValue(st.key, Math.max(st.lo, st.val - st.step)) }
     Text {

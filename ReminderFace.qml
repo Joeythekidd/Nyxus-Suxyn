@@ -172,6 +172,7 @@ Item {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
+            textFormat: Text.PlainText
             text: face.armed ? qsTr("Delete this reminder? Press again") : face.caption
             color: face.armed ? Theme.danger : (face.done ? Theme.textDim : Theme.text)
             font.family: Theme.fUi

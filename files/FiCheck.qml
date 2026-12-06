@@ -28,6 +28,7 @@ Item {
         anchors.left: ckBox.right
         anchors.leftMargin: Theme.s3
         anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
         text: ck.label
         color: Theme.textMuted
         font.family: Theme.fUi

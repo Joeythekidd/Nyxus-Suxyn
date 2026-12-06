@@ -3570,3 +3570,5 @@ The password helper gave no answer. Nothing was changed.	L’assistant de mot de
 The password you sign in and unlock with.	Le mot de passe pour vous connecter et déverrouiller.
 The two new passwords do not match.	Les deux nouveaux mots de passe ne correspondent pas.
 Type your current password.	Tapez votre mot de passe actuel.
+Only %1 of %2 came back to %3: the rest was moved or deleted after you moved it.	Seuls %1 sur %2 sont revenus dans %3 : le reste a été déplacé ou supprimé après votre déplacement.
+Nothing came back: those messages were moved or deleted after you moved them.	Rien n'est revenu : ces messages ont été déplacés ou supprimés après votre déplacement.

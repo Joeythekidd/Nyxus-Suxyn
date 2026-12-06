@@ -34,6 +34,7 @@ Item {
         AppCap { Layout.fillWidth: true; label: pnl.title }
         Text {
             visible: pnl.note.length > 0
+            textFormat: Text.PlainText
             text: pnl.note
             color: pnl.noteColor
             font.family: Theme.fNum

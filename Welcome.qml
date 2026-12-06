@@ -259,6 +259,7 @@ PanelWindow {
                     Text {
                         Layout.fillWidth: true
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: root.steps[root.step].title
                         color: Theme.text
                         font.family: Theme.fUiTitle
@@ -474,6 +475,7 @@ PanelWindow {
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: qsTr("Used in greetings. The login name stays %1.").arg(root.userName)
                         color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
@@ -523,6 +525,7 @@ PanelWindow {
                 spacing: Theme.s4
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: !Sys.hasWifi ? qsTr("This computer has no Wi-Fi adapter. If it is on a cable, it is already online; you can carry on.")
                          : !Sys.wifiOn ? qsTr("Wi-Fi is off. Turn it on from the quick settings (the flyout) any time.")
                          : qsTr("Pick your network. A new one asks for its password here and remembers it.")
@@ -581,6 +584,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     visible: text !== ""
+                    textFormat: Text.PlainText
                     text: Sys.wifiBusy ? qsTr("Connecting to %1…").arg(Sys.wifiBusyName) : (Sys.wifiErr !== "" ? Sys.wifiErr : Sys.wifiNote)
                     color: Sys.wifiErr !== "" && !Sys.wifiBusy ? Theme.danger : Theme.textMuted
                     font.family: Theme.fUi; font.pixelSize: Theme.tLabel

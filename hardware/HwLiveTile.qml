@@ -77,6 +77,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: lt.sub
             color: FaceKit.instMuted
             font.family: Theme.fUi

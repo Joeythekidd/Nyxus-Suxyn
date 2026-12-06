@@ -249,7 +249,7 @@ ShellRoot {
         color: ma.containsMouse ? Theme.glassFill : "transparent"
         border.color: Qt.rgba(root.pale.r, root.pale.g, root.pale.b, ma.containsMouse ? 0.45 : 0)
         border.width: 1
-        Text { renderType: Theme.textCrisp; id: t; anchors.centerIn: parent; text: parent.label; color: Theme.textDim; font.pixelSize: 13 }
+        Text { renderType: Theme.textCrisp; id: t; anchors.centerIn: parent; textFormat: Text.PlainText; text: parent.label; color: Theme.textDim; font.pixelSize: 13 }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor; onClicked: parent.tap() }
     }

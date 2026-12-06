@@ -73,6 +73,7 @@ Item {
                     StatusPip { kind: ar.modelData.sev === "hot" ? "magma" : "amber"; pulse: true }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: ar.modelData.label
                         color: ar.modelData.sev === "hot" ? win.cHot : win.cWarmGlow
                         font.family: Theme.fUi

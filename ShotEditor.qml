@@ -844,6 +844,7 @@ AppWindow {
         Text {
             x: tm.padX
             y: tm.padY
+            textFormat: Text.PlainText
             text: tm.g ? tm.g.text : ""
             font.family: Theme.fUi
             font.weight: Font.Medium
@@ -1327,6 +1328,7 @@ AppWindow {
                 spacing: Theme.s5
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: ed.note !== "" && ed.hint === "" ? ed.note : (ed.hint !== "" ? ed.hint : (ed.toolHints[ed.tool] || ""))
                     color: Theme.textMuted
                     font.family: Theme.fUi

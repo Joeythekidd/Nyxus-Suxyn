@@ -1755,7 +1755,7 @@ AppWindow {
                             anchors.centerIn: parent
                             spacing: Theme.s3
                             Text { text: "A"; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                            Text { text: win.currentName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                            Text { textFormat: Text.PlainText; text: win.currentName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                         }
                     }
                 }
@@ -1781,6 +1781,7 @@ AppWindow {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
+                        textFormat: Text.PlainText
                         text: win.loadError.length ? win.loadError
                               : qsTr("%1 needs a quick conversion before it can be shown.").arg(win.currentName)
                         color: Theme.textMuted
@@ -1804,6 +1805,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: win.notice
+                        textFormat: Text.PlainText
                         color: Theme.text
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
@@ -1840,7 +1842,7 @@ AppWindow {
                         anchors.centerIn: parent
                         spacing: Theme.s3
                         Text { text: "A"; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                        Text { text: win.currentName + (win.imgW ? "  ·  " + win.imgW + "×" + win.imgH : ""); width: Math.min(implicitWidth, stage.width - 100); elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; text: win.currentName + (win.imgW ? "  ·  " + win.imgW + "×" + win.imgH : ""); width: Math.min(implicitWidth, stage.width - 100); elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                     }
                 }
 

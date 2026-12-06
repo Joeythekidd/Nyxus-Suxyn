@@ -73,6 +73,7 @@ Item {
                     renderType: Theme.textCrisp
                     visible: tile.icon === ""
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: tile.glyph
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.tBody
@@ -89,6 +90,7 @@ Item {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: tile.title
             font.family: Theme.fUi
             font.pixelSize: Theme.instTBody

@@ -23,6 +23,7 @@ RowLayout {
     }
     Text {
         renderType: Theme.textCrisp
+        textFormat: Text.PlainText
         text: lg.label
         color: FaceKit.instMuted
         font.family: Theme.fUi
