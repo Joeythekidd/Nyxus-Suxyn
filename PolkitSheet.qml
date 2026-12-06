@@ -22,7 +22,7 @@
 // scripts/nyxus-polkit-agent-start: if it does not register, stops answering IPC, or exits, the
 // launcher ends it and starts the stock hyprpolkitagent, so the session is never without a prompt.
 // The copy in the main shell (standalone: false) never registers; it only answers `demo` for previews.
-// The live switch (exec-once) is a Joseph-present step with a one-step undo
+// The live switch (exec-once) is an owner-present step with a one-step undo
 // (`nyxus-polkit-agent-start --stock`).
 //
 // States: asking → (wrong password, retry) → approved | cancelled (Esc / Cancel) | timed out (no
