@@ -73,7 +73,7 @@ Reflection {
         onStatusChanged: if (status === Image.Error) rule.dead = true
     }
     Text {   // the app's initial: icon named but the file is dead (as IconChip)
-        visible: f.icon !== "" && rule.src === ""
+        visible: f.icon !== "" && rule.src === "" && f.glyphUrl === ""
         anchors.centerIn: parent
         textFormat: Text.PlainText
         text: f.name.charAt(0).toUpperCase()
@@ -84,7 +84,7 @@ Reflection {
         renderType: Theme.textCrisp
     }
     Image {
-        visible: f.icon === "" && f.glyphUrl !== ""
+        visible: rule.src === "" && f.glyphUrl !== ""
         anchors.centerIn: parent
         width: Math.round(f.tileH * 0.62); height: width
         sourceSize: Qt.size(Math.round(width * 4), Math.round(width * 4))

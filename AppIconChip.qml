@@ -22,7 +22,7 @@ Item {
         inset: ai.inset
         source: rule.src
         ownPlate: rule.ownPlate
-        glyph: ai.icon === "" ? ai.glyph : ""
+        glyph: (ai.icon === "" || rule.src === "") ? ai.glyph : ""   // no art (no icon, or a name no theme draws): the house glyph if the caller gave one, else the initial
         name: ai.name
         tone: rule.tone
         hot: ai.hot

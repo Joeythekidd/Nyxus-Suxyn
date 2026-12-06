@@ -1668,7 +1668,7 @@ PanelWindow {
                         icon: String(slot.modelData.icon || "")
                         name: String(slot.modelData.name || "")
                         strength: slot.rv            // the reveal only; no running/focused/hover steps
-                        glyphUrl: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), String(Theme.textBase), Theme.aGlyphFaint)
+                        glyphUrl: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), String(Theme.chipInk), 1)
                     }
                     // The legacy (inlay off) fall: the gem itself, as before.
                     Reflection {
