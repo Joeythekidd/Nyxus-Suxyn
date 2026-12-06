@@ -1193,12 +1193,12 @@ Singleton {
     // magenta filaments and a blush peak, so the paint reads as the rose light, not white.
     readonly property var paintRoseLight: [
         roseBlush,   // pale BRIGHT
-        "#1c1244",   // dark: deep indigo
-        "#160c34",   // dark: ink violet
-        "#26103f",   // dark: plum
-        roseIndigo,  // mid seam
-        roseMagenta, // bright filament
-        "#ffd0e6"    // peak: blush white
+        "#1E3A9E",   // dark: deep cobalt  (glacier #123C80's weight; 3:40 PM darker stops vanished into the bar)
+        "#3A0F8C",   // dark: deep violet  (glacier #2B0C80)
+        "#8A2ED0",   // mid violet         (glacier #6A2EC8)
+        roseCobalt,  // seam               (glacier #2E92E8)
+        "#FF7AB8",   // rose filament      (glacier #F7A2FF)
+        "#FFE3F0"    // peak: blush white
     ]
 
     readonly property var paintPaleGlacier: [
