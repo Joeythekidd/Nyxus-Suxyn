@@ -26,7 +26,6 @@ Item {
             textFormat: Text.PlainText   // calendar r2 HF1: event text is never markup
             renderType: Theme.textCrisp
             visible: nx.caption !== ""
-            textFormat: Text.PlainText
             text: nx.caption
             anchors.verticalCenter: parent.verticalCenter
             font.family: FaceKit.fNum; font.pixelSize: Theme.typePx(12); color: FaceKit.instMuted
@@ -34,7 +33,6 @@ Item {
         Text {
             textFormat: Text.PlainText   // calendar r2 HF1: event text is never markup
             renderType: Theme.textCrisp
-            textFormat: Text.PlainText
             text: nx.title
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, nx.width - 16 - nx.caption.length * 8 - valueText.implicitWidth - 24)
