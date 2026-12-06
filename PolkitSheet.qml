@@ -152,8 +152,10 @@ PanelWindow {
             pk.finish();
         }
     }
+    property string vSelName: ""      // snapshot: the card still names the account after the flow has gone
     onSelNameChanged: {
         if (pk.selName === "") return;
+        pk.vSelName = pk.selName;
         whoProc.command = ["python3", pk.io(), "who", pk.selName];
         whoProc.running = false;
         whoProc.running = true;
@@ -550,7 +552,7 @@ PanelWindow {
                 SetAvatar {
                     size: 44
                     source: pk.whoAvatar
-                    initials: (pk.whoReal || pk.selName || "?").charAt(0).toUpperCase()
+                    initials: (pk.whoReal || pk.vSelName || "?").charAt(0).toUpperCase()
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -558,7 +560,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
-                        text: pk.whoReal !== "" ? pk.whoReal.charAt(0).toUpperCase() + pk.whoReal.slice(1) : pk.selName
+                        text: pk.whoReal !== "" ? pk.whoReal.charAt(0).toUpperCase() + pk.whoReal.slice(1) : pk.vSelName
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
@@ -568,7 +570,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
-                        text: pk.selName + " · " + qsTr("Administrator")
+                        text: pk.vSelName + " · " + qsTr("Administrator")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                         color: Theme.textDim
@@ -604,7 +606,7 @@ PanelWindow {
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, Theme.aBorder)
                     border.width: pass.activeFocus || pk.attempts > 0 ? 2 : 1
-                    border.color: pk.attempts > 0 && pass.text === "" ? Theme.danger
+                    border.color: pk.attempts > 0 && pass.text === "" && !pk.busy ? Theme.danger
                                 : pass.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                                 : Theme.soften(Theme.lookSeam, Theme.aStrong)
                 }
@@ -685,7 +687,7 @@ PanelWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s2
-                visible: pk.capsOn || pk.attempts > 0 || pk.pamMsg !== ""
+                visible: pk.outcome === "" && (pk.capsOn || pk.attempts > 0 || pk.pamMsg !== "")
                 RowLayout {
                     visible: pk.capsOn && !pk.echoVisible
                     spacing: Theme.s3

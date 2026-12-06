@@ -114,7 +114,8 @@ command -v qs >/dev/null 2>&1 || fallback "qs not installed"
 # unit, so stopping it never asks for a password
 systemctl --user stop hyprpolkitagent.service
 setstate "starting"
-qs -n -p "$QML" >> "$LOG" 2>&1 &
+# NYXUS_BEAT_OFF: the agent borrows the Theme but never runs the music tap (Beat.qml)
+NYXUS_BEAT_OFF=1 qs -n -p "$QML" >> "$LOG" 2>&1 &
 AGENT=$!
 log "agent pid $AGENT ($QML)"
 
