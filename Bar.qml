@@ -1551,16 +1551,15 @@ PanelWindow {
                         y: slot.height - (28 - bar.dockDrop) - height - (slot.hovered ? Theme.dockLift : 0)
                         width: bar.barIconPx + 12
                         height: bar.barIconPx + 12
-                        CrystalGem {
+                        // [iconchip-1206] the legacy (inlay off) tile is the same flat IconChip
+                        IconChip {
                             visible: !bar.inlayOn
                             anchors.fill: parent
+                            size: bar.barIconPx + 12
+                            inset: 0
                             hot: slot.hovered
-                            on: slot.modelData.focused || slot.modelData.running
-                            tint: slot.tone
-                            lookX: slot.lookX
-                            lookY: slot.lookY
-                            iconName: slot.modelData.icon
-                            iconPx: Math.round(bar.barIconPx * 0.62)
+                            glyph: SetIcons.dockGlyph(slot.modelData)
+                            name: String(slot.modelData.name || "")
                             // § THE QUIET BAR. On the stone, not on `icon`:
                             // `icon.opacity` has its own Behavior (the idle
                             // dim), and an animated value chasing an animated

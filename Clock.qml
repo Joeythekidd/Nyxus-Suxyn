@@ -402,11 +402,12 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s3
-                CrystalGem {
+                // [iconchip-1206] the widget's header mark is the flat IconChip (decision #95)
+                IconChip {
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
-                    hot: false
-                    on: Bus.clockOpen
+                    size: 28
+                    glyph: "clock"
                 }
                 Text {
                     renderType: Theme.textCrisp
