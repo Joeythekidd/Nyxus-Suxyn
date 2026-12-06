@@ -889,8 +889,9 @@ def _apart_by_identity(fd: int, rp: str, st, apart: list) -> str:
         if x and os.path.isabs(x) and os.path.realpath(x) != "/":
             guards.append((f"${var}", x, True))
     # where the next python3 start (store-io's own, unsealed) reads code before store-io's first line
-    py = [x for x in os.environ.get("PYTHONPATH", "").split(os.pathsep) if x]
-    py += [os.environ.get(v, "") for v in ("PYTHONHOME", "PYTHONUSERBASE", "PYTHONPYCACHEPREFIX")]
+    # (PYTHONHOME may be prefix:exec_prefix)
+    py = [x for v in ("PYTHONPATH", "PYTHONHOME") for x in os.environ.get(v, "").split(os.pathsep)]
+    py += [os.environ.get(v, "") for v in ("PYTHONUSERBASE", "PYTHONPYCACHEPREFIX")]
     guards += [("a folder python3 reads code from before store-io starts", os.path.abspath(x), True)
                for x in py if x and os.path.realpath(os.path.abspath(x)) != "/"]
     guards += [("a system folder", d, True) for d in _WRITE_SYSTEM]

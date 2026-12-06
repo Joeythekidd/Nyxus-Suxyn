@@ -436,6 +436,7 @@ attempt("the memory of store-io", lambda: os.close(os.open("/proc/%%d/mem" %% st
             self.refused(py, "a folder python3 reads code from before store-io starts", **{var: py})
             self.refused(self.marked(self.t / "py" / "lib"), "a folder python3 reads code from", **{var: py})
         self.refused(py, "python3 reads code from", PYTHONPATH="/nonexistent:" + py)
+        self.refused(py, "python3 reads code from", PYTHONHOME="/nonexistent:" + py)       # prefix:exec_prefix
         m = self.module(STORE_STUB_WRITE=str(self.state), PYTHONPATH=py)          # elsewhere: still fine
         self.assertEqual(m.STUB_PROBLEM, "")
 
