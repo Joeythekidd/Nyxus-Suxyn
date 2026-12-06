@@ -80,6 +80,7 @@ Item {
                 renderType: Theme.textCrisp
                 visible: st.icon === "" && st.glyph !== ""
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: st.glyph
                 font.family: Theme.fIcon
                 font.pixelSize: Theme.tBody
@@ -92,6 +93,7 @@ Item {
             spacing: Theme.s2
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: st.title
                 font.family: Theme.fUi
                 font.pixelSize: Theme.instTBody
@@ -103,6 +105,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: (st.selected && st.selectedTag !== "" ? st.selectedTag + " · " : "") + st.sub
                 font.family: FaceKit.fNum
                 font.pixelSize: Theme.instTCap

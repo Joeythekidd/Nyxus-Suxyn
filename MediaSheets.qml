@@ -185,7 +185,7 @@ FocusScope {
             x: Theme.s7; y: Theme.s7
             width: sc.width - 2 * Theme.s7
             spacing: Theme.s4
-            Text { text: sc.title; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; text: sc.title; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
         }
     }
     component Label: Text {

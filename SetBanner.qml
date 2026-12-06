@@ -40,6 +40,7 @@ Item {
         x: disc.x + disc.width + Theme.s5
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - Theme.s6 - (act.width > 0 ? act.width + Theme.s5 : 0)
+        textFormat: Text.PlainText
         text: bn.text
         wrapMode: Text.WordWrap
         color: Theme.text

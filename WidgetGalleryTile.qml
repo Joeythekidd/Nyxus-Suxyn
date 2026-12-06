@@ -74,9 +74,9 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Text { Layout.fillWidth: true; text: tile.title; color: Theme.text; font.pixelSize: Theme.tHead
+            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: tile.title; color: Theme.text; font.pixelSize: Theme.tHead
                    font.family: Theme.fUiTitle; font.weight: Font.Medium; elide: Text.ElideRight; renderType: Theme.textCrisp }
-            Text { Layout.fillWidth: true; text: tile.sub; color: Theme.textMuted; font.pixelSize: Theme.tCaption
+            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: tile.sub; color: Theme.textMuted; font.pixelSize: Theme.tCaption
                    wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; renderType: Theme.textCrisp
                    Layout.preferredHeight: Math.ceil(Theme.tCaption * 1.4) * 2; verticalAlignment: Text.AlignTop }
         }

@@ -39,6 +39,7 @@ Rectangle {
         spacing: 2
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: badge.mark + "  " + (badge.compact ? badge.shortLabel : badge.label)
             color: badge.tone
             font.pixelSize: badge.compact ? 9 : 11

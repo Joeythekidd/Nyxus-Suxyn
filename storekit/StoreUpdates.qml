@@ -262,7 +262,7 @@ ColumnLayout {
                 spacing: Theme.s4
                 SetGlyph { name: "warn"; size: 14; color: Theme.warn }
                 Text { renderType: Theme.textCrisp; text: qsTr("Arch news since your last update:"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
-                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 SetButton { small: true; ghost: true; text: qsTr("Read"); onClicked: up.s.openUrl(modelData.link) }
             }
         }
@@ -312,7 +312,7 @@ ColumnLayout {
                         AppCap { label: row.isG ? row.modelData.g.label : "" }
                         Text { renderType: Theme.textCrisp; text: row.isG ? String(row.modelData.g.rows.length) : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
                     }
-                    Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: row.isG ? row.modelData.g.note : ""
+                    Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: row.isG ? row.modelData.g.note : ""
                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                 }
                 SetButton {
@@ -349,9 +349,9 @@ ColumnLayout {
                         spacing: 0
                         RowLayout {
                             spacing: Theme.s3
-                            Text { renderType: Theme.textCrisp; text: row.isG ? "" : (row.u.label || row.u.name)
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: row.isG ? "" : (row.u.label || row.u.name)
                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 240 }
-                            Text { renderType: Theme.textCrisp; visible: !row.isG && !!row.u.label && row.u.label !== row.u.name; text: row.isG ? "" : row.u.name
+                            Text { renderType: Theme.textCrisp; visible: !row.isG && !!row.u.label && row.u.label !== row.u.name; textFormat: Text.PlainText; text: row.isG ? "" : row.u.name
                                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.maximumWidth: 200 }
                             StoreChip { visible: !row.isG && row.u.restart === true; text: qsTr("Restart"); tone: Theme.copper }
                             StoreChip { visible: !row.isG && row.u.nyxus === true; text: qsTr("Nyxus"); tone: Theme.plum }
@@ -361,6 +361,7 @@ ColumnLayout {
                     }
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: row.isG ? "" : ((row.u.from || "?") + "  →  " + (row.u.to || "?"))
                         color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                         Layout.preferredWidth: 230; horizontalAlignment: Text.AlignRight; elide: Text.ElideMiddle
@@ -421,6 +422,7 @@ ColumnLayout {
                         delegate: Text {
                             required property var modelData
                             renderType: Theme.textCrisp; Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: String(modelData.date || "").substring(0, 10) + "  " + (modelData.subject || "")
                             color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
                         }

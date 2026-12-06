@@ -229,11 +229,13 @@ PanelWindow {
                 }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: root.cur.title
                     color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                 }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
+                    textFormat: Text.PlainText
                     text: root.cur.body
                     color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }

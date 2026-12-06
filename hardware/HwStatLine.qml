@@ -21,6 +21,7 @@ RowLayout {
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(statLine.label, win.n(statLine.value)) }
     Text {
         renderType: Theme.textCrisp
+        textFormat: Text.PlainText
         text: statLine.label
         color: FaceKit.instDim
         font.family: Theme.fUi

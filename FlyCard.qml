@@ -201,6 +201,7 @@ Item {
 
     // text on the whole-pixel baseline grid (FxT)
     component T: Text {
+        textFormat: Text.PlainText
         property bool mono: false
         color: Theme.text
         font.family: mono ? Theme.fNum : Theme.fUi
@@ -1058,8 +1059,8 @@ Item {
                             readonly property string gid: "notif-clear:" + String(modelData.app)
                             width: col.width; spacing: Theme.s2
                             Item { width: parent.width; height: 20
-                                SubLabel { text: String(ng.modelData.app) }
-                                Link { anchors.right: parent.right; anchors.rightMargin: Theme.s4; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
+                                SubLabel { text: String(ng.modelData.app); width: Math.max(0, parent.width - ngClear.width - Theme.s4 * 2); elide: Text.ElideRight }
+                                Link { id: ngClear; anchors.right: parent.right; anchors.rightMargin: Theme.s4; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
                                     font.pixelSize: Theme.tCaption
                                     onTapped: { if (fly.confirmStep(ng.gid) && fly.host) fly.host.notifClearGroup(ng.modelData.items); } } }
                             Repeater { model: ng.modelData.items
@@ -1096,7 +1097,7 @@ Item {
                                                     color: xHov.hovered ? Theme.text : Theme.textDim }
                                                 HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
                                                 TapHandler { onTapped: { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); } } } }
-                                        T { visible: !!nc.modelData.body; width: parent.width; wrapMode: Text.WordWrap
+                                        T { visible: !!nc.modelData.body; width: parent.width; wrapMode: Text.Wrap   // breaks a body with no spaces (D1-g)
                                             maximumLineCount: 4; elide: Text.ElideRight; textFormat: Text.PlainText
                                             text: nc.modelData.body || ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                                         Row { visible: nc.acts.length > 0; spacing: Theme.s6; topPadding: 2
@@ -1104,6 +1105,9 @@ Item {
                                                 delegate: Link { id: na
                                                     required property var modelData
                                                     text: String(na.modelData.text); color: Theme.text
+                                                    // Q-039f defect 2: a sender-supplied label never runs past the card
+                                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                                    width: Math.min(implicitWidth, Math.max(48, (ncCol.width - Theme.s6 * Math.max(0, nc.acts.length - 1)) / Math.max(1, nc.acts.length)))
                                                     onTapped: { nc.ctlStamp = Date.now(); try { na.modelData.invoke(); } catch (e) { } } } } }
                                     }
                                     // what the sender asks for on a click is its "default" action

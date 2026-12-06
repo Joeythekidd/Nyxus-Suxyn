@@ -382,6 +382,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 anchors.centerIn: parent
                                 visible: !face.visible
+                                textFormat: Text.PlainText
                                 text: dock.initialsOf(dock.userName)
                                 color: Theme.text
                                 // TRK-3431: fUi — Inter Display is
@@ -419,6 +420,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: dock.userName !== "" ? dock.userName : qsTr("Reading…")
                             color: Theme.text
                             font.family: Theme.fUi
@@ -429,6 +431,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: dock.hostName
                             visible: dock.hostName !== ""
                             color: Theme.textDim
@@ -806,6 +809,7 @@ Item {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: driveRow.modelData.name
                                           + (driveRow.modelData.size !== ""
                                              ? "  ·  " + driveRow.modelData.size : "")
@@ -977,6 +981,7 @@ Item {
             anchors.verticalCenterOffset: -2
             width: parent.width - 4
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: stone.label.toUpperCase()
             color: stone.on ? FaceKit.instInk : Theme.textMuted
             font.family: FaceKit.fNum
@@ -1028,6 +1033,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: fact.label
             color: Theme.textDim
             font.family: Theme.fUi

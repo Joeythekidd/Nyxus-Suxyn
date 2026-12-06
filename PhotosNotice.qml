@@ -24,6 +24,7 @@ Rectangle {
             id: label
             renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: nt.text
             color: Theme.text
             font.family: Theme.fUi

@@ -83,6 +83,7 @@ Item {
                     AppCap { label: qsTr("Continue reading") }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: sh.hero ? sh.hero.title : ""
                         color: Theme.text
                         font.family: Pal.fonts.serif.family
@@ -209,6 +210,7 @@ Item {
                     x: cv.x
                     y: cv.y + cv.height + Theme.s3 - (tHov.hovered ? -3 : 0)
                     width: cv.width
+                    textFormat: Text.PlainText
                     text: tile.modelData.title
                     color: tile.modelData.missing ? Theme.textMuted : Theme.text
                     font.family: Theme.fUi
@@ -307,6 +309,7 @@ Item {
                             spacing: 2
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: lr.modelData.title
                                 color: Theme.text
                                 font.family: Theme.fUi
@@ -317,6 +320,7 @@ Item {
                             }
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: lr.modelData.author || lr.modelData.path
                                 color: Theme.textMuted
                                 font.family: Theme.fUi
@@ -448,6 +452,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: cov.book.title || ""
                     color: Pal.coverInk
                     font.family: Pal.fonts.serif.family

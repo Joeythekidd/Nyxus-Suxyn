@@ -131,6 +131,7 @@ Item {
             x: row.width - width
             width: card.valueW
             height: row.height
+            textFormat: Text.PlainText
             text: card.readout
             color: card.silenced ? card.markHot : Theme.textMuted
             font.family: Theme.fNum

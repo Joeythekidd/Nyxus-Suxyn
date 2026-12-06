@@ -20,6 +20,7 @@ RowLayout {
     spacing: Theme.s4
     Text {
         renderType: Theme.textCrisp
+        textFormat: Text.PlainText
         text: ph.title
         color: Theme.text
         font.family: Theme.fUiTitle
@@ -30,6 +31,7 @@ RowLayout {
         renderType: Theme.textCrisp
         Layout.fillWidth: true
         Layout.alignment: Qt.AlignBaseline
+        textFormat: Text.PlainText
         text: ph.sub
         color: ph.subColor
         font.family: Theme.fNum

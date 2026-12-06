@@ -546,6 +546,7 @@ AppWindow {
                                         spacing: 2
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: row.modelData.kind === "image" ? qsTr("Picture") + (row.modelData.dims ? "  " + row.modelData.dims : "") : row.modelData.text
                                             color: Theme.text
                                             font.family: row.modelData.kind === "code" || row.modelData.kind === "color" ? Theme.fNum : Theme.fUi
@@ -556,6 +557,7 @@ AppWindow {
                                         }
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: win.kindLabel(row.modelData.kind) + (row.modelData.time ? "  ·  " + win.ago(row.modelData.time) : "")
                                                   + (row.modelData.url ? "  ·  " + row.modelData.url.replace(/^https?:\/\//, "").split("/")[0] : "")
                                             color: Theme.textDim
@@ -791,6 +793,7 @@ AppWindow {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: (win.notice.length ? win.notice : (win.entries.length - win.pinnedCount) + " " + qsTr("in history") + "  ·  "
                            + win.pinnedCount + " " + qsTr("pinned") + "  ·  " + qsTr("Enter copies and closes · Shift+Enter pastes · 1–9 quick copy"))
                     color: win.notice.length ? Theme.text : Theme.textDim

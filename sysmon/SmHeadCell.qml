@@ -29,6 +29,7 @@ Item {
         anchors.fill: parent
         anchors.leftMargin: 6
         anchors.rightMargin: 8
+        textFormat: Text.PlainText
         text: hc.col.label + (hc.sorted ? (hc.desc ? "  ▾" : "  ▴") : "")
         color: hc.sorted ? Theme.text : FaceKit.instDim
         font.family: Theme.fUi

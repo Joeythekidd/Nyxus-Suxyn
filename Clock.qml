@@ -582,6 +582,7 @@ PanelWindow {
                     delegate: Text {
                         renderType: Theme.textCrisp
                         required property var modelData
+                        textFormat: Text.PlainText
                         text: modelData.label
                         color: root.clockPane === modelData.id ? root.iceFocus : Theme.textDim
                         font.family: Theme.fUi

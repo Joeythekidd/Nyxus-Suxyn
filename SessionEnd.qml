@@ -725,6 +725,7 @@ Scope {
                                     Text {
                                         renderType: Theme.textCrisp
                                         anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
                                         text: chip.modelData.hold ? chip.modelData.name + " · " + chip.modelData.reason
                                               : chip.modelData.windows.length > 1 ? qsTr("%1 · %2 windows").arg(chip.modelData.name).arg(chip.modelData.windows.length)
                                               : chip.modelData.name
@@ -775,6 +776,7 @@ Scope {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: qsTr("%1 is running").arg(ib.modelData.who)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
@@ -917,6 +919,7 @@ Scope {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: se.titleText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
@@ -1017,6 +1020,7 @@ Scope {
                                     Text {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: row.modelData.name
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tBody
@@ -1027,6 +1031,7 @@ Scope {
                                     Text {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: row.modelData.hold
                                               ? (se.phase === "blocked" ? qsTr("Waiting for %1 — %2").arg(row.modelData.name).arg(row.modelData.reason) : row.modelData.reason)
                                               : se.phase === "blocked"

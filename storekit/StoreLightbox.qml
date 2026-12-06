@@ -35,6 +35,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: Theme.s8
+        textFormat: Text.PlainText
         text: (lb.shot && lb.shot.caption ? lb.shot.caption + "   ·   " : "") + (lb.s ? (lb.s.lightboxAt + 1) + " / " + lb.n : "")
         color: Theme.textMuted
         font.family: Theme.fUi

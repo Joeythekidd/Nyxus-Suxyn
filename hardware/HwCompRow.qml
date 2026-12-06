@@ -46,6 +46,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: cr.cat.label || ""
             color: Theme.text
             font.family: Theme.fUi

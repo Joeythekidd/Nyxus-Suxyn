@@ -190,6 +190,7 @@ Item {
                 visible: win.sheet === "confirm"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: {
                     if (win.sheetAction === "delperm") {
                         var dn = win.sheetData.count || 0;
@@ -220,6 +221,7 @@ Item {
                 visible: win.sheet === "xclash"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: qsTr("%1 of the files in “%2” already exist here (%3). Keep both renames the new ones; Skip leaves the existing ones and adds the rest. Nothing is overwritten.")
                       .arg(win.sheetData.count || 0).arg(win.baseName(win.sheetData.archive || "")).arg((win.sheetData.names || []).slice(0, 4).join(", "))
                 color: Theme.textMuted

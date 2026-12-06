@@ -2028,6 +2028,7 @@ AppWindow {
                                 }
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: !row.isCap ? (row.n.locked ? row.n.name : (row.n.title || row.n.name)) : ""
                                     color: Theme.text
                                     font.family: Theme.fUi
@@ -2066,6 +2067,7 @@ AppWindow {
                             Text {
                                 width: parent.width
                                 height: 14
+                                textFormat: Text.PlainText
                                 text: {
                                     if (row.isCap || row.n.locked) return "";
                                     var p = [];
@@ -2110,6 +2112,7 @@ AppWindow {
                     }
                     Text {
                         width: parent.width
+                        textFormat: Text.PlainText
                         text: win.query.length > 0 ? qsTr("No note matches “%1”").arg(win.query)
                               : win.scope === "pinned" ? qsTr("Nothing pinned yet. Press Ctrl+P on a note.")
                               : qsTr("Nothing here yet.")
@@ -2727,6 +2730,7 @@ AppWindow {
                                     anchors.centerIn: parent
                                     width: parent.width - Theme.s6 * 2
                                     horizontalAlignment: Text.AlignHCenter
+                                    textFormat: Text.PlainText
                                     text: "↩ " + String(bl.modelData.title || bl.modelData.name)
                                     color: Theme.text
                                     font.family: Theme.fUi
@@ -2761,6 +2765,7 @@ AppWindow {
                                     anchors.centerIn: parent
                                     width: parent.width - Theme.s6 * 2
                                     horizontalAlignment: Text.AlignHCenter
+                                    textFormat: Text.PlainText
                                     text: (ol.modelData.note ? "→ " : "+ ") + ol.modelData.target
                                     color: ol.modelData.note ? Theme.text : Theme.warn
                                     font.family: Theme.fUi
@@ -2783,6 +2788,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: {
                         if (win.flash.length) return win.flash;
                         var n = win.currentNote;

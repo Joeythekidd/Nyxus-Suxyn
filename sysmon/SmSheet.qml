@@ -45,6 +45,7 @@ Item {
             width: parent.width - 2 * Theme.s7
             spacing: Theme.s4
             Text {
+                textFormat: Text.PlainText
                 text: shx.title
                 color: Theme.text
                 font.family: Theme.fUiTitle
@@ -55,6 +56,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: shx.body.length > 0
+                textFormat: Text.PlainText
                 text: shx.body
                 wrapMode: Text.WordWrap
                 color: FaceKit.instMuted

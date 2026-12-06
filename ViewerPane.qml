@@ -149,6 +149,7 @@ Item {
                 renderType: Theme.textCrisp
             }
             Text {
+                textFormat: Text.PlainText
                 text: pane.name + (pane.sub.length ? "  ·  " + pane.sub : "")
                 width: Math.min(implicitWidth, pane.width - 100)
                 elide: Text.ElideMiddle

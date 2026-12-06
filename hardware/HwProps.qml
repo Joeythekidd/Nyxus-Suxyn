@@ -49,6 +49,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: win.selDev ? win.selDev.name : ""
                         color: Theme.text
                         font.family: Theme.fUiTitle
@@ -59,6 +60,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: win.selDev ? [win.catOf(win.selDev.cat).label, win.selDev.vendor, win.selDev.bus + (win.selDev.addr ? " " + win.selDev.addr : "")].filter(function (x) { return x && x.length; }).join(" · ") : ""
                         color: FaceKit.instMuted
                         font.family: Theme.fUi

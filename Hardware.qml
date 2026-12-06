@@ -2277,6 +2277,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: win.note.length > 0
+                    textFormat: Text.PlainText
                     text: win.note
                     color: FaceKit.instMuted
                     font.family: Theme.fUi

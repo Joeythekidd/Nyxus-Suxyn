@@ -693,6 +693,7 @@ PanelWindow {
                                                         Text {
                                                             renderType: Theme.textCrisp
                                                             width: parent.width
+                                                            textFormat: Text.PlainText
                                                             text: slot.modelData.title
                                                             color: Theme.text
                                                             font.family: Theme.fUi
@@ -702,6 +703,7 @@ PanelWindow {
                                                         Text {
                                                             renderType: Theme.textCrisp
                                                             width: parent.width
+                                                            textFormat: Text.PlainText
                                                             text: slot.modelData.app
                                                             color: Theme.textDim
                                                             font.family: Theme.fUi

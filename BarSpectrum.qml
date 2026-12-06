@@ -1479,6 +1479,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     anchors.fill: parent
+                    textFormat: Text.PlainText
                     text: note.text
                     font: note.font
                     elide: note.elide

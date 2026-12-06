@@ -223,6 +223,7 @@ Item {
         spacing: Theme.s4
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: head.text
             color: Theme.textDim
             font.family: Theme.fUi
@@ -270,6 +271,7 @@ Item {
             id: lab
             anchors.centerIn: parent
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: mini.text
             color: mini.on ? Theme.text : (mh.hovered ? Theme.text : Theme.textMuted)
             font.family: Theme.fUi
@@ -686,6 +688,7 @@ Item {
                                         width: parent.width
                                         elide: Text.ElideRight
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: sf.modelData.name
                                         font.family: g.monoFamily
                                         font.pixelSize: Theme.typePx(11)
@@ -786,7 +789,7 @@ Item {
                                 font.pixelSize: g.monoPx
                                 font.kerning: false
                                 color: Theme.text
-                                text: Syn.highlight(ed.text, g.lang, g.pal)
+                                text: Syn.highlight(ed.text, g.lang, g.pal)   // plaintext-ok: ScratchSyntax escapes every token (_esc)
                             }
                             TextEdit {
                                 id: ed
@@ -996,6 +999,7 @@ Item {
                                 width: parent.width
                                 elide: Text.ElideMiddle
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: fr.modelData.name
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
@@ -1005,6 +1009,7 @@ Item {
                                 width: parent.width
                                 elide: Text.ElideRight
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: fr.modelData.sub
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
@@ -1117,6 +1122,7 @@ Item {
                             width: parent.width - Theme.s3 * 2 - pinBtn.width - Theme.s2
                             elide: Text.ElideRight
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: cr.flash ? qsTr("Copied") : g.clipLabel(cr.modelData.text)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
@@ -1224,6 +1230,7 @@ Item {
                             spacing: Theme.s3
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: String(nr.modelData.app).toUpperCase()
                                 color: Theme.textDim
                                 font.family: Theme.fUi
@@ -1263,6 +1270,7 @@ Item {
                                     width: parent.width
                                     elide: Text.ElideRight
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: nr.modelData.summary || ""
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
@@ -1276,6 +1284,7 @@ Item {
                                     wrapMode: nr.opened ? Text.Wrap : Text.NoWrap
                                     maximumLineCount: nr.opened ? 12 : 1
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: nr.opened ? String(nr.modelData.body || "") : String(nr.modelData.body || "").replace(/\s+/g, " ")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro + 1
@@ -1300,6 +1309,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             x: Theme.s5
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: qsTr("+ %1 older from %2 — show").arg(nr.modelData.count || 0).arg(nr.modelData.app || "")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro

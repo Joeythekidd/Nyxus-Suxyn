@@ -131,6 +131,7 @@ Item {
             visible: face.caption !== ""
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignHCenter
+            textFormat: Text.PlainText
             text: face.caption
             color: face.lit ? Theme.text : Theme.textMuted
             font.family: Theme.fUi

@@ -36,6 +36,7 @@ AppBar {
         Layout.fillWidth: true
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: hd.where
             color: Theme.text
             font.family: Theme.fUi

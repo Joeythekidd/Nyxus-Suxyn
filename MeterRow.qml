@@ -63,6 +63,7 @@ ColumnLayout {
         x: 0
         y: 0
         width: Math.max(0, meterReadout.x - Theme.s5)
+        textFormat: Text.PlainText
         text: meter.label
         color: Theme.textMuted
         font.family: Theme.fUi
@@ -75,6 +76,7 @@ ColumnLayout {
         renderType: Theme.textCrisp
         x: Math.round(meterHead.width - implicitWidth)
         y: Math.round(meterLabel.y + meterLabel.baselineOffset - baselineOffset)
+        textFormat: Text.PlainText
         text: meter.readout
         color: (meter.hot || meter.warn) ? meter.markPeak : Theme.tokenAccentPrimary
         font.family: Theme.fNum

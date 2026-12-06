@@ -18,7 +18,7 @@ SmoothRect {
         id: chipRow
         anchors.centerIn: parent; spacing: Theme.s2 + 2
         Rectangle { width: 6; height: 6; radius: 3; color: c.tc; anchors.verticalCenter: parent.verticalCenter }
-        Text { text: c.text; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+        Text { textFormat: Text.PlainText; text: c.text; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter }
     }
 }

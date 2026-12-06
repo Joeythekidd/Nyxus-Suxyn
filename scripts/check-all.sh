@@ -42,7 +42,8 @@ GATED="check-esc-tooltips check-deps check-display-features check-gtk-css check-
 if [ -d scripts ] && ls scripts/check-*.py >/dev/null 2>&1; then
   for l in scripts/check-*.py; do
     b=$(basename "$l" .py)
-    if [[ " $GATED " == *" $b "* ]]; then
+    if [ "$b" = check-plaintext ]; then :   # run as step 4d with the qml root
+    elif [[ " $GATED " == *" $b "* ]]; then
       python3 -I -X pycache_prefix="$TMP/pyc" "$l" >"$TMP/out" 2>&1 </dev/null || { fail "$l: $(tail -1 "$TMP/out")"; }
     else echo "   (not gated, fails on baseline) $b"; fi
   done
@@ -50,6 +51,15 @@ else echo "   no scripts/check-*.py in this tree (they live in the build source)
 
 echo "== 4. qml: qmldir + IPC-hidden functions"
 python3 -I -X pycache_prefix="$TMP/pyc" "$HERE/check_qml.py" "$QROOT" || FAIL=$((FAIL+1))
+
+echo "== 4d. untrusted text never renders as rich text (Q-039f: notification/app/mail/window strings are PlainText)"
+if [ -f "$HERE/check-plaintext.py" ]; then
+  python3 -I "$HERE/check-plaintext.py" "$QROOT" || fail "check-plaintext: a Text shows outside text without textFormat: Text.PlainText"
+  if [ -f "$HERE/../tests/test_check_plaintext.py" ]; then
+    TMPDIR="$TMP" python3 -I "$HERE/../tests/test_check_plaintext.py" >"$TMP/ptest" 2>&1 && tail -1 "$TMP/ptest" \
+      || { cat "$TMP/ptest"; fail "check-plaintext self-test (planted holes + real-tree mutations must fail)"; }
+  fi
+else echo "   check-plaintext.py missing"; FAIL=$((FAIL+1)); fi
 
 if [ "$FENCE" = 1 ]; then
   echo "== 5. fence cold-load"

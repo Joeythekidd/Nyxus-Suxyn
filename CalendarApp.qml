@@ -2047,6 +2047,7 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: cr.modelData.name
                 color: cr.on ? Theme.text : Theme.textDim
                 font.family: Theme.fUi
@@ -2171,6 +2172,7 @@ AppWindow {
         Text {
             renderType: Theme.textCrisp
             Layout.preferredWidth: 170
+            textFormat: Text.PlainText
             text: fr.label
             color: Theme.textMuted
             font.family: Theme.fUi
@@ -2213,6 +2215,7 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 width: parent.width
+                textFormat: Text.PlainText
                 text: evRow.ev.title
                 color: evRow.ev.done ? Theme.textDim : Theme.text
                 font.family: Theme.fUi
@@ -2683,6 +2686,7 @@ AppWindow {
                                                     verticalAlignment: Text.AlignVCenter
                                                     renderType: Theme.textCrisp
                                                     // a span says its name where it starts and at each week's start; the rest is the bar
+                                                    textFormat: Text.PlainText
                                                     text: pill.inL && !cell.weekFirst ? ""
                                                         : (!pill.ev.allDay && !pill.ev.banded && pill.ev.start && cell.width > 104 && !pill.inL ? pill.ev.start + " " : "")
                                                           + (pill.ev.source === "reminders" ? "⏰ " : "") + pill.ev.title
@@ -2988,6 +2992,7 @@ AppWindow {
             anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 8
             verticalAlignment: Text.AlignVCenter
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: win.dragEv ? win.dragEv.title + (win.dragTargetIso.length ? "  →  " + Qt.formatDate(new Date(win.dragTargetIso + "T00:00"), "ddd d") : "") : ""
             color: Theme.text
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold
@@ -3113,6 +3118,7 @@ AppWindow {
                     anchors.fill: parent; anchors.leftMargin: 10
                     verticalAlignment: Text.AlignVCenter
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: (win.calName.trim().length ? win.calName.trim() : qsTr("Calendar")) + "  ·  " + qsTr("an event looks like this")
                     color: Theme.text
                     font.family: Theme.fUi
@@ -3603,6 +3609,7 @@ AppWindow {
         Text {
             Layout.fillWidth: true
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: qsTr("This machine's time zone: %1%2. The window reopens on the view you leave it on.")
                   .arg(win.tzCity(win.zone.name) || "?").arg(win.zone.abbr ? " (" + win.zone.abbr + ")" : "")
             color: Theme.textDim

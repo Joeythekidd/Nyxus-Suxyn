@@ -190,6 +190,7 @@ Item {
                         Text {
                             anchors.bottom: parent.bottom
                             anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
                             text: sw.modelData.label
                             color: sw.on ? Theme.text : Theme.textMuted
                             font.family: Theme.fUi

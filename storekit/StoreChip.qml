@@ -31,6 +31,7 @@ Item {
         }
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: chip.text
             color: Theme.text
             font.family: Theme.fNum

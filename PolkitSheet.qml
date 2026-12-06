@@ -422,6 +422,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: pk.titleText
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle
@@ -490,6 +491,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: pk.whoReal !== "" ? pk.whoReal.charAt(0).toUpperCase() + pk.whoReal.slice(1) : pk.selName
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
@@ -500,6 +502,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: pk.selName + " · " + qsTr("Administrator")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel

@@ -108,6 +108,7 @@ ColumnLayout {
                         height: Theme.tMicro + 4
                         spacing: Theme.s2
                         Text {
+                            textFormat: Text.PlainText
                             text: qsTr("cpu%1").arg(cc.index)
                             color: FaceKit.instDim; font.family: Theme.fNum; font.pixelSize: Theme.tMicro
                             renderType: Theme.textCrisp
@@ -116,12 +117,14 @@ ColumnLayout {
                         }
                         Text {
                             visible: cc.roomy && win.hasNum(cc.f)
+                            textFormat: Text.PlainText
                             text: win.hasNum(cc.f) ? (cc.f / 1000).toFixed(1) + " GHz" : ""
                             color: FaceKit.instDim
                             font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 })
                             renderType: Theme.textCrisp
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: win.pctInt(win.cores[cc.index])
                             color: win.hasNum(win.cores[cc.index]) && win.cores[cc.index] >= 85 ? win.cWarmGlow : FaceKit.instMuted
                             font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.features: ({ "tnum": 1 })

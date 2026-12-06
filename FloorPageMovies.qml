@@ -226,6 +226,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 width: parent.width
+                textFormat: Text.PlainText
                 text: String(card.show.title || "")
                 color: card.hot ? Theme.icePlumGlow : Theme.textMuted
                 font.family: Theme.fUi
@@ -239,6 +240,7 @@ Item {
                 renderType: Theme.textCrisp
                 width: parent.width
                 visible: String(card.show.sub || "").length > 0
+                textFormat: Text.PlainText
                 text: String(card.show.sub || "")
                 color: Theme.textDim
                 font.family: Theme.fUi
@@ -270,6 +272,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: page.featured
                           ? (page.featured.title + "  ·  " + page.featured.sub)
                           : qsTr("Midnight Society  ·  official playlists")
@@ -326,6 +329,7 @@ Item {
                     spacing: Theme.s4
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: String(shelf.modelData.name || "")
                         color: Theme.icePlumGlow
                         font.family: Theme.fUiTitle

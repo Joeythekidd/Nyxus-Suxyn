@@ -264,6 +264,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             required property var modelData
+                            textFormat: Text.PlainText
                             text: modelData.label
                             color: page.tab === modelData.id ? Theme.magmaGold : Theme.icePlumGlow
                             opacity: page.tab === modelData.id ? 1 : 0.7
@@ -353,6 +354,7 @@ Item {
                                         Text {
                                             renderType: Theme.textCrisp
                                             anchors.centerIn: parent
+                                            textFormat: Text.PlainText
                                             text: page.initial(modelData.title)
                                             color: Theme.icePlumGlow
                                             font.family: Theme.fUiTitle
@@ -373,6 +375,7 @@ Item {
                                     width: page.coverPx
                                     horizontalAlignment: Text.AlignHCenter
                                     visible: PathView.isCurrentItem
+                                    textFormat: Text.PlainText
                                     text: String(modelData.title || "")
                                     color: Theme.magmaGold
                                     font.family: Theme.fUiTitle
@@ -385,6 +388,7 @@ Item {
                                     width: page.coverPx
                                     horizontalAlignment: Text.AlignHCenter
                                     visible: PathView.isCurrentItem
+                                    textFormat: Text.PlainText
                                     text: String(modelData.artist || "")
                                     color: Theme.icePlumGlow
                                     font.family: Theme.fUi
@@ -449,6 +453,7 @@ Item {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: String(modelData.title || "")
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
                                 font.family: Theme.fUi
@@ -457,6 +462,7 @@ Item {
                             }
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: String(modelData.artist || "")
                                 color: Theme.icePlumGlow
                                 font.family: Theme.fUi
@@ -513,6 +519,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 width: 160
                                 horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
                                 text: String(modelData.name || modelData.title || qsTr("Mix"))
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
                                 font.family: Theme.fUi

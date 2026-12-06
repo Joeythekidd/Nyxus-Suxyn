@@ -1243,7 +1243,7 @@ AppWindow {
             id: toastRow
             anchors.centerIn: parent
             spacing: Theme.s5
-            Text { anchors.verticalCenter: parent.verticalCenter; text: win.note; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+            Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: win.note; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
             Text {
                 visible: win.noteUndo !== null
                 anchors.verticalCenter: parent.verticalCenter

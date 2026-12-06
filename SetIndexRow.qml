@@ -62,6 +62,7 @@ Item {
     SetDisc { x: Theme.s6; anchors.verticalCenter: parent.verticalCenter; disc: nav.disc; glyph: nav.glyph; size: 22 }
     Text { x: Theme.s6 + 22 + Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - cnt.width - Theme.s6 - Theme.s4; elide: Text.ElideRight
+        textFormat: Text.PlainText
         text: nav.label; color: nav.current ? Theme.text : Theme.textMuted
         font.family: Theme.fUi; font.pixelSize: Theme.tBody
         font.weight: nav.current ? Font.DemiBold : Font.Normal; renderType: Theme.textCrisp }

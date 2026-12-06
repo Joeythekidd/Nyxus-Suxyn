@@ -125,6 +125,7 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s2
             Layout.rightMargin: Theme.s2
+            textFormat: Text.PlainText
             text: card.note
             color: Theme.textDim
             font.family: Theme.fUi

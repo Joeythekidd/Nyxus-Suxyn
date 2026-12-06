@@ -24,6 +24,7 @@ Item {
         renderType: Theme.textCrisp
         id: ctLab
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: parent.text
         color: parent.on ? Theme.text : FaceKit.instDim
         font.family: Theme.fUi

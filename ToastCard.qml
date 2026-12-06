@@ -302,7 +302,7 @@ Item {
             width: card.width - x - card.padR - card.closeSize + Theme.s2
             spacing: Theme.s2
 
-            Text {
+            Text { textFormat: Text.PlainText;
                 id: title
                 width: parent.width
                 text: card.summary
@@ -313,28 +313,30 @@ Item {
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 width: parent.width
                 visible: card.body !== ""
                 text: card.body
                 color: Theme.textMuted
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
-                wrapMode: Text.WordWrap
+                // Wrap, not WordWrap: a body with no spaces (a 10 000-character token) breaks anywhere
+                // instead of running past the card's edge (Q-039f D1-g)
+                wrapMode: Text.Wrap
                 maximumLineCount: card.expanded ? 14 : 3
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
                 // the same text, unclamped and unseen: it says whether a click can show more (E3)
-                Text {
+                Text { textFormat: Text.PlainText;
                     id: bodyFull
                     visible: false
                     width: parent.width
                     text: card.body
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     font: parent.font
                 }
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 id: moreLink
                 visible: bodyFull.lineCount > 3
                 text: card.expanded ? qsTr("Show less") : qsTr("Show more")
@@ -395,7 +397,7 @@ Item {
                     color: Theme.soften(Theme.textDim, Theme.aWash)
                     border.width: 1
                     border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
-                    Text { id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                         onClicked: { card.replyOpen = true; Qt.callLater(function () { replyInput.forceActiveFocus(); }); } }
                 }
@@ -422,7 +424,7 @@ Item {
                             Keys.onReturnPressed: { if (text.trim().length) card.replySent(text.trim()); }
                             Keys.onEnterPressed: { if (text.trim().length) card.replySent(text.trim()); }
                             Keys.onEscapePressed: { text = ""; card.replyOpen = false; }
-                            Text { anchors.verticalCenter: parent.verticalCenter; visible: !parent.text.length; text: card.replyHint.length ? card.replyHint : qsTr("Type a reply…"); color: Theme.textDim; font: parent.font; renderType: Theme.textCrisp }
+                            Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; visible: !parent.text.length; text: card.replyHint.length ? card.replyHint : qsTr("Type a reply…"); color: Theme.textDim; font: parent.font; renderType: Theme.textCrisp }
                         }
                     }
                     SmoothRect {
@@ -432,7 +434,7 @@ Item {
                         color: Theme.soften(Theme.accent, replyInput.text.trim().length ? 0.55 : 0.15)
                         border.width: 1
                         border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
-                        Text { id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                             onClicked: if (replyInput.text.trim().length) card.replySent(replyInput.text.trim()) }
                     }
@@ -477,7 +479,7 @@ Item {
                                 hovered: btnArea.containsMouse
                                 pressed: btnArea.pressed
                             }
-                            Text {
+                            Text { textFormat: Text.PlainText;
                                 id: lbl
                                 anchors.centerIn: parent
                                 width: Math.min(implicitWidth, btn.width - Theme.s5 * 2)

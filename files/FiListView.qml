@@ -156,6 +156,7 @@ ListView {
             Text {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 96
+                textFormat: Text.PlainText
                 text: rowItem.modelData.name
                 color: rowItem.modelData.hidden ? Theme.textMuted : Theme.text
                 font.family: Theme.fUi
@@ -187,6 +188,7 @@ ListView {
             Text {
                 visible: pn.showWhere && !rowItem.compact
                 Layout.preferredWidth: 190
+                textFormat: Text.PlainText
                 text: pn.inTrash ? win.tildify(rowItem.modelData.orig || "") : (rowItem.modelData.where || "")
                 color: Theme.textDim
                 font.family: Theme.fUi

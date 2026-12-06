@@ -208,6 +208,7 @@ Item {
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: -1
+                            textFormat: Text.PlainText
                             text: g.sub(row.index); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: g.toggle(row.index) }
@@ -226,6 +227,7 @@ Item {
                 Text {
                     Layout.fillWidth: true; Layout.leftMargin: 30 + Theme.s3
                     visible: fld.invalid
+                    textFormat: Text.PlainText
                     text: row.cc.error; color: Theme.danger; elide: Text.ElideRight
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                 }
@@ -351,6 +353,7 @@ Item {
         Text {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.tBody + 8
+            textFormat: Text.PlainText
             text: g.readout
             elide: Text.ElideRight
             color: g.traceOn ? Theme.text : Theme.textMuted

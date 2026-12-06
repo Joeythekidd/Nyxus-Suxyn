@@ -209,6 +209,7 @@ Item {
                             readonly property bool cur: np.a.lyricSynced && line.index === np.a.lyricIdx
                             readonly property bool past: np.a.lyricSynced && line.index < np.a.lyricIdx
                             width: lyr.width
+                            textFormat: Text.PlainText
                             text: String(line.modelData[1] || "") || " "
                             wrapMode: Text.WordWrap
                             color: line.cur ? Theme.text : (lineHov.hovered && np.a.lyricSynced ? Theme.textMuted

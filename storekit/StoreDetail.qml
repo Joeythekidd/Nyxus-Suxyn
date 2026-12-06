@@ -113,6 +113,7 @@ Flickable {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: dt.a ? (dt.as_.name || dt.a.name || dt.a.id) : ""
                     color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
                     elide: Text.ElideRight
@@ -120,6 +121,7 @@ Flickable {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: dt.as_.summary || (dt.a ? dt.a.summary : "") || dt.info.desc || ""
                     color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tHead
                     wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
@@ -318,10 +320,11 @@ Flickable {
                             Layout.fillWidth: true
                             spacing: 0
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                   textFormat: Text.PlainText
                                    text: (modelData.summary || qsTr("Review")) + "  ·  " + (modelData.rating / 20).toFixed(1) + " / 5" + (modelData.who ? "  ·  " + modelData.who : "")
                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
-                                   visible: modelData.text !== ""; text: modelData.text
+                                   visible: modelData.text !== ""; textFormat: Text.PlainText; text: modelData.text
                                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                         }
                     }
@@ -410,6 +413,7 @@ Flickable {
                         required property var modelData
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: qsTr("Nyxus channel (verified): %1").arg(modelData.summary || modelData.text || JSON.stringify(modelData))
                         color: Theme.plum; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
                     }
@@ -428,6 +432,7 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: modelData.subject || ""
                             color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
@@ -523,7 +528,7 @@ Flickable {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: Theme.s3
-                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: modelData.name + (modelData.note ? "  (" + modelData.note + ")" : "")
+                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.name + (modelData.note ? "  (" + modelData.note + ")" : "")
                                        color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                                 Text { renderType: Theme.textCrisp; text: dt.s.fmtBytes(modelData.installed)
                                        color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
@@ -546,7 +551,7 @@ Flickable {
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: Theme.s4
-                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 104; text: modelData.label
+                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 104; textFormat: Text.PlainText; text: modelData.label
                                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true

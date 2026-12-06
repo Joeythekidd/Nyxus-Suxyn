@@ -93,6 +93,7 @@ Item {
             spacing: 0
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: r.title
                 color: FaceKit.text
                 font.family: Theme.fUi
@@ -106,6 +107,7 @@ Item {
             Text {
                 visible: r.sub.length > 0
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: r.sub
                 color: FaceKit.instDim
                 font.family: Theme.fUi

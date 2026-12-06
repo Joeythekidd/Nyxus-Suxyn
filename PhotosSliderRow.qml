@@ -15,6 +15,7 @@ RowLayout {
     spacing: Theme.s3
     Text {
         Layout.preferredWidth: 80
+        textFormat: Text.PlainText
         text: row.label
         elide: Text.ElideRight
         color: row.cur !== 0 ? Theme.text : Theme.textMuted

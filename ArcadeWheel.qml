@@ -397,6 +397,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     x: -band.x
+                    textFormat: Text.PlainText
                     text: titleMetrics.text
                     font: titleMetrics.font
                     color: {
@@ -428,6 +429,7 @@ Item {
             renderType: Theme.textCrisp
             id: marqueeText
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: wheel.current ? String(wheel.current.name).toUpperCase()
                                 : qsTr("LOADING")
             color: "#fff6ff"
@@ -439,6 +441,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: marqueeText
+            textFormat: Text.PlainText
             text: marqueeText.text
             color: wash.c
             font: marqueeText.font
@@ -666,6 +669,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: String(cab.modelData.name).toUpperCase()
                     color: cab.sel ? "#ffffff" : "#7a6e8c"
                     font.family: Theme.fUiTitle
@@ -678,6 +682,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
+                    textFormat: Text.PlainText
                     text: {
                         var c = Number(cab.modelData.count) || 0
                         var sh = Number(cab.modelData.shelves) || 0
@@ -761,6 +766,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: {
                 if (!wheel.loaded) return qsTr("READING THE LIBRARY…")
                 if (wheel.error) return wheel.error.toUpperCase()

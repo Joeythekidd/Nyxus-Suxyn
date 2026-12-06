@@ -143,6 +143,7 @@ GridView {
             anchors.topMargin: Theme.s2
             x: Theme.s3
             width: cell.width - 2 * Theme.s3
+            textFormat: Text.PlainText
             text: cell.modelData.name
             color: cell.modelData.hidden ? Theme.textMuted : Theme.text
             font.family: Theme.fUi

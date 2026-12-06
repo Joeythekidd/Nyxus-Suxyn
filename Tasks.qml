@@ -394,7 +394,8 @@ Singleton {
         "brain": "nyxus-brain", "hardware": "nyxus-control", "clock": "nyxus-clock",
         "monitor": "nyxus-sysmon-gtk", "calculator": "nyxus-calculator",
         "archive": "nyxus-archive", "cards": "nyxus-cards",
-        "screenshot": "nyxus-screenshot", "settings": "nyxus-settings"
+        "screenshot": "nyxus-screenshot", "settings": "nyxus-settings",
+        "text editor": "nyxus-editor", "mail": "nyxus-mail"
     })
     function qsIconFor(key) {
         return tasks.qsIcons[key] || ("nyxus-" + String(key).replace(/\s+/g, "-"));

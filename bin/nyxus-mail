@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Nyxus Suxyn — raise the glass Mail (Q-039a; Q-039a2 the default-mail-app side).
+#   nyxus-mail                         open Mail
+#   nyxus-mail 'mailto:a@x.org?cc=b@y.org&subject=Hi&body=…'   a new message with To, Cc, Bcc, Subject and Body filled in
+#   nyxus-mail message.eml | file:///…/message.eml             open a saved message (message/rfc822)
+# The mailto: link goes to Mail whole; MailLogic.js parses it (RFC 6068), so nothing here decodes it.
+set -u
+if ! command -v qs >/dev/null 2>&1; then
+  echo "Mail needs the desktop shell (qs)." >&2
+  exit 2
+fi
+arg="${1:-}"
+case "${arg}" in
+  mailto:*|MAILTO:*)
+    out="$(qs ipc call mail compose "${arg}" 2>&1)" || true ;;
+  "")
+    out="$(qs ipc call mail engage 2>&1)" || true ;;
+  *)
+    path="${arg}"
+    if [[ "${path}" == file://* ]]; then
+      path="${path#file://}"
+      path="$(printf '%b' "${path//%/\\x}")"            # %20 → space
+    fi
+    if [[ -f "${path}" ]]; then
+      path="$(realpath -- "${path}")"
+      out="$(qs ipc call mail openeml "${path}" 2>&1)" || true
+    else
+      echo "nyxus-mail: no such file: ${arg}" >&2
+      out="$(qs ipc call mail engage 2>&1)" || true
+    fi ;;
+esac
+if [[ "${out}" == *"Target not found."* ]]; then
+  echo "Mail is not in the running shell." >&2
+  exit 2
+fi
+printf '%s\n' "${out}"

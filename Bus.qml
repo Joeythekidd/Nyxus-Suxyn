@@ -391,6 +391,16 @@ Singleton {
     function openReader() { readerOpen = true; }
     function toggleReader() { readerOpen = !readerOpen; }
 
+    property bool editorOpen: false
+    function openEditor() { editorOpen = true; }
+    function toggleEditor() { editorOpen = !editorOpen; }
+
+    property bool mailOpen: false
+    // Q-039a2: unread mail in every Inbox (Mail sets it; 0 when the count is turned off). The taskbar draws it.
+    property int mailUnread: 0
+    function openMail() { mailOpen = true; }
+    function toggleMail() { mailOpen = !mailOpen; }
+
     property bool calendarOpen: false
     function openCalendar() { calendarOpen = true; }
     function toggleCalendar() { calendarOpen = !calendarOpen; }

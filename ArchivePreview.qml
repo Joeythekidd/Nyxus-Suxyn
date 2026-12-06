@@ -143,6 +143,7 @@ Item {
                     wrapMode: Text.Wrap
                     color: FaceKit.instDim
                     font.family: Theme.fUi; font.pixelSize: Theme.instTCap
+                    textFormat: Text.PlainText
                     text: pv.loading ? qsTr("Looking inside…")
                           : pv.locked ? qsTr("This file is locked. Type the archive's password to look inside it.")
                           : pv.isDir ? (pv.host ? pv.host.folderLine(pv.entry) : "")
@@ -190,6 +191,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: fact.modelData.label
                         color: FaceKit.instDim
                         font.family: Theme.fUi; font.pixelSize: Theme.instTCap

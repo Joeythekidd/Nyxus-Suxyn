@@ -244,6 +244,7 @@ Item {
                     spacing: 6
                     Rectangle { width: 7; height: 7; radius: 2; color: tr.modelData.color; anchors.verticalCenter: parent.verticalCenter }
                     Text {
+                        textFormat: Text.PlainText
                         text: (tr.modelData.label || "") + "  " + ch.f(ch.hoverIdx >= 0 && win.hist[tr.modelData.key] ? win.hist[tr.modelData.key][ch.hoverIdx] : null)
                         color: Theme.text
                         font.family: Theme.fNum; font.pixelSize: Theme.tCaption

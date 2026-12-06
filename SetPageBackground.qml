@@ -593,6 +593,7 @@ SetPage {
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         anchors.margins: Theme.s3
+                        textFormat: Text.PlainText
                         text: card.modelData.label
                         color: card.on ? page.iceFocus : Theme.text
                         font.family: Theme.fUi

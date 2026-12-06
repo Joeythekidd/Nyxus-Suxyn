@@ -86,7 +86,7 @@ Item {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: chip.width - 40 - 3 * Theme.s3 - Theme.s4
-                Text { width: parent.width; text: chip.it ? chip.it.name : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                Text { width: parent.width; textFormat: Text.PlainText; text: chip.it ? chip.it.name : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
                 Text {
                     width: parent.width
                     text: chip.it ? ((chip.k === "smart" ? qsTr("Smart · ") : chip.k === "mix" ? qsTr("Mix · ") : chip.k === "genre" ? qsTr("Genre · ") : "") + qsTr("%1 songs").arg(chip.it.count)) : ""
@@ -195,6 +195,7 @@ Item {
                             Text {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width
+                                textFormat: Text.PlainText
                                 text: lastRow.last ? qsTr("Last played  ·  %1 — %2  ·  %3").arg(lastRow.last.title).arg(lastRow.last.artist || qsTr("Unknown artist")).arg(ML.ago(lastRow.last._when, home.a.nowTs)) : ""
                                 color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
                             }
@@ -401,8 +402,8 @@ Item {
                             width: parent.width - 88 - Theme.s5
                             spacing: 3
                             Text { text: home.best ? (home.best.kind === "artist" ? qsTr("ARTIST") : qsTr("ALBUM")) : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
-                            Text { width: parent.width; text: home.best ? (home.best.it.title || home.best.it.name) : ""; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                            Text { width: parent.width; text: home.best ? (home.best.kind === "artist" ? qsTr("%1 songs").arg(home.best.it.count) : home.best.it.artist) : ""; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                            Text { width: parent.width; textFormat: Text.PlainText; text: home.best ? (home.best.it.title || home.best.it.name) : ""; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                            Text { width: parent.width; textFormat: Text.PlainText; text: home.best ? (home.best.kind === "artist" ? qsTr("%1 songs").arg(home.best.it.count) : home.best.it.artist) : ""; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
                         }
                     }
                     HoverHandler { id: bestHov; cursorShape: Qt.PointingHandCursor }

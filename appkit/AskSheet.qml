@@ -200,7 +200,7 @@ Item {
             anchors.fill: parent
             anchors.margins: Theme.s6
             spacing: Theme.s4
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: sh.title
@@ -208,7 +208,7 @@ Item {
                 font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.body.length > 0
@@ -217,7 +217,7 @@ Item {
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 wrapMode: Text.Wrap
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.detail.length > 0
@@ -304,6 +304,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.code.length > 0 && sh.codeNote.length > 0
+                textFormat: Text.PlainText
                 text: sh.codeNote
                 color: Theme.text
                 font.family: Theme.fNum; font.pixelSize: Theme.tCaption
@@ -319,7 +320,7 @@ Item {
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                 wrapMode: Text.Wrap
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.warn.length > 0

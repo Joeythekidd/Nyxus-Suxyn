@@ -125,7 +125,7 @@ PanelWindow {
     readonly property var shippedRoster: [
         { name: qsTr("Files"),          icon: "nyxus-files"        ,      exec: "@files",                 cat: "apps"   },
         { name: qsTr("Web Browser"),    icon: "chromium",                 exec: "chromium",               cat: "apps"   },
-        { name: qsTr("Mail"),           icon: "thunderbird",              exec: "thunderbird",            cat: "apps"   },
+        { name: qsTr("Mail"),           icon: "nyxus-mail",               exec: "@mail",                  cat: "apps"   },
         // nyxus-notes, NOT nyxus-notepad. WIP-450 made nyxus-notes.desktop
         // the visible "Notes" and hid/renamed Notepad, but this array was
         // not moved with it — so the Start Menu tile called Notes went on
@@ -133,6 +133,9 @@ PanelWindow {
         // freedesktop layer opened the SPEC §2 workstation. Two rosters,
         // one name, two different apps: the exact WIP-459 hazard.
         { name: qsTr("Notes"),          icon: "nyxus-notes"            ,  exec: "@notes",                 cat: "apps"   },
+        // Q-039a (2026-12-04): the glass Text Editor. Q-039a2 (owner decision #35): the "Mail" tile above is
+        // Nyxus Mail now ("@mail"); Thunderbird stays installed and is still found by searching its name.
+        { name: qsTr("Text Editor"),    icon: "nyxus-editor"           ,  exec: "@editor",                cat: "apps", keys: "text code notepad txt editor gedit kate" },
         { name: qsTr("Calendar"),       icon: "nyxus-calendar" ,          exec: "@calendar",              cat: "apps"   },
         { name: qsTr("Weather"),        icon: "nyxus-weather"     ,       exec: "@weather",               cat: "apps"   },
         { name: qsTr("Store"),          icon: "nyxus-store"            ,  exec: "@store",                 cat: "apps"   },
@@ -485,7 +488,7 @@ PanelWindow {
         if (s.indexOf("calendar") >= 0) return Theme.tokenAccentPrimary;
         if (s.indexOf("settings") >= 0) return Theme.azureGlow;
         if (s.indexOf("chromium") >= 0) return Theme.azure;
-        if (s.indexOf("thunderbird") >= 0) return Theme.plumGlow;
+        if (s.indexOf("thunderbird") >= 0 || s.indexOf("nyxus-mail") >= 0 || s === "@mail") return Theme.plumGlow;
         if (s.indexOf("ghostty") >= 0) return Theme.tokenAccentHairline;
         if (s.indexOf("helm") >= 0) return Theme.plum;
         if (s.indexOf("nyxus-cards") >= 0) return Theme.goldGlow;
@@ -513,7 +516,7 @@ PanelWindow {
     // This is only the DEFAULT: `start_pins` in settings.json, once the owner pins
     // or unpins anything, wins.
     readonly property var pinDefault: [
-        "@files", "chromium", "thunderbird", "@settings", "ghostty", "@store",
+        "@files", "chromium", "@mail", "@settings", "ghostty", "@store",
         "@notes", "@calendar", "@weather", "nyxus-media", "@calculator", "@clockapp"
     ]
     readonly property var pinnedExecs: {
@@ -1498,6 +1501,18 @@ PanelWindow {
                 || String(cmd || "").indexOf("nyxus_store") !== -1) {
             Bus.launcherOpen = false;
             Bus.openStore();
+            Bus.appLaunched();
+            return;
+        }
+        if (cmd === "@editor" || String(cmd || "").indexOf("nyxus-editor") !== -1) {
+            Bus.launcherOpen = false;
+            Bus.openEditor();
+            Bus.appLaunched();
+            return;
+        }
+        if (cmd === "@mail" || String(cmd || "").indexOf("nyxus-mail") !== -1) {
+            Bus.launcherOpen = false;
+            Bus.openMail();
             Bus.appLaunched();
             return;
         }

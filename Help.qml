@@ -556,6 +556,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: tile.title
                     color: Theme.text
                     font.family: Theme.fUi
@@ -568,6 +569,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                textFormat: Text.PlainText
                 text: tile.sub
                 color: FaceKit.instMuted
                 font.family: Theme.fUi
@@ -727,6 +729,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: win.note
                     color: FaceKit.instMuted
                     font.family: Theme.fUi
@@ -1001,7 +1004,7 @@ AppWindow {
                             readOnly: true
                             selectByMouse: true
                             persistentSelection: true
-                            text: win.shownBody
+                            text: win.shownBody   // plaintext-ok: bundled help pages (nyxus_help_content.py), never outside text
                             color: FaceKit.text
                             selectionColor: Theme.soften(Theme.accent, 0.40)
                             selectedTextColor: Theme.text

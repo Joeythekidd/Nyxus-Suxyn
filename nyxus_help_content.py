@@ -1383,7 +1383,8 @@ every NYXUS app behaves*.
 
 * **Chromium** — the web browser links open in by default. Streaming
   sites need Widevine fetched on this machine; see *Installing apps*.
-* **Thunderbird** — email.
+* **Thunderbird** — the big desktop mail program. The built-in **Mail** covers
+  everyday mail and can be made the default in Settings ▸ Apps & defaults.
 * **Steam** — games, including a great many Windows games through Proton. It is
   installed from the Store; it is not on every machine.
 * **mpv** — video playback.
@@ -2238,25 +2239,159 @@ Settings ▸ **Apps** ▸ **Notes** has the type size, the sidebar and autosave.
 
     Topic(
         "reader-app", "Reader", "Apps",
-        "Open and read PDF files.",
-        "reader,pdf,document,read,print,find,page,contents,bookmarks",
+        "Read PDF, EPUB, Markdown and text books, with a library, highlights and notes.",
+        "reader,pdf,epub,ebook,book,document,read,print,find,page,contents,bookmarks,highlight,notes,library",
         """
 # Reader
 
-Open **Reader** from the Start menu, then use **Open a PDF**. Reader reads
-**PDF** files.
+Open **Reader** from the Start menu. It reads **PDF**, **EPUB**, **Markdown**
+and plain **text** files. **Open** (Ctrl+O) uses the Nyxus Open dialog.
+
+## The library
+
+Every book you open goes on the **library shelf**, with its cover, how far you
+have read and when. **Continue reading** takes you back to the exact place.
+Sort by recent, title, author or progress, or add a whole folder of books.
 
 ## Getting around
 
-A strip of pages runs down the side, with **Pages**, **Contents** and
-**Marks** tabs. Type a page number and press **Go** to jump to it. **Fit
-width** and **Fit page** change the zoom.
+The side panel (F9) has the **Contents**, your **Bookmarks** and your
+**Notes**. The arrow keys, Page Up / Page Down and Space turn pages; Home and
+End go to the start and end. The bottom bar shows the chapter, how far through
+the book you are and the reading time left.
+
+## Highlights and notes
+
+Select text to highlight it in a colour (Ctrl+H) or add a note to it (N).
+Ctrl+B bookmarks the place you are reading. Notes can be copied or exported.
+
+## Type and page
+
+**Aa** sets the page colour (Paper, Sepia, Night), the typeface, size, line
+spacing, width and margins, and scroll or page layout.
 
 ## Find and print
 
-**Find** searches the whole document and tells you how many matches there are
-and which page each is on. **Print** sends the document to a printer (see
-*Printers and scanners*).
+**Find** (Ctrl+F) searches the whole book and shows each match. **Print**
+(Ctrl+P) sends it to a printer (see *Printers and scanners*).
+""",
+    ),
+
+    Topic(
+        "text-editor-app", "Text Editor", "Apps",
+        "Edit text and code with tabs, colours, find and replace.",
+        "text,editor,code,notepad,txt,tabs,find,replace,syntax,save,encoding",
+        """
+# Text Editor
+
+Open **Text Editor** from the Start menu, or open any text or code file from
+Files. **New** (Ctrl+N) starts a new tab; **Open** (Ctrl+O) and **Save as**
+use the Nyxus dialogs.
+
+## Never lose an edit
+
+Unsaved text is kept safe as you type, even if the window or the computer
+closes; it comes back the next time. Turn on **Save files automatically** in
+the More menu to save as you go. If another program changes a file you have
+open, the editor says so and lets you load theirs or keep yours.
+
+## Code
+
+Python, JavaScript, QML, JSON, shell, C, Rust, Go, CSS, HTML, Markdown, INI,
+YAML, Lua, SQL and diff files are coloured. Line numbers, the current line and
+matching brackets are shown. Ctrl+/ comments lines, Ctrl+D duplicates,
+Alt+Up / Alt+Down move them, Tab / Shift+Tab indent.
+
+## Find and replace
+
+Ctrl+F finds (match case, whole word, regular expressions); Ctrl+H replaces;
+Ctrl+G goes to a line. The status bar shows the line and column, the
+language, the indentation, the encoding and the line endings; click any of
+them to change it. Ctrl+? lists every shortcut.
+""",
+    ),
+
+    Topic(
+        "mail-app", "Mail", "Apps",
+        "Read and send email from all your accounts in one place.",
+        "mail,email,inbox,imap,smtp,gmail,outlook,icloud,yahoo,aol,fastmail,proton,app password,compose,reply,attachments,snooze,schedule,send later,undo send,undo delete,trash,archive,rules,filters,vip,signature,unsubscribe,mailto,eml,default mail app",
+        """
+# Mail
+
+Open **Mail** and type your address. Mail knows the big providers (iCloud,
+Gmail, Outlook and Hotmail, Yahoo, AOL, Fastmail, Proton through its Bridge)
+and fills in their servers by itself. For any other address it asks only
+that address's own domain where its mail lives, and says so while it looks.
+Adding an account takes well under a minute.
+
+## Passwords
+
+* **iCloud** — make an *app-specific password* at account.apple.com
+  (Sign-In and Security ▸ App-Specific Passwords) and use your full iCloud
+  address as the user name. The sign-in sheet links straight to that page.
+* **Gmail** — turn on 2-Step Verification, then make an *app password*.
+  Archive in Gmail means *All Mail*, and your labels are listed under
+  **Labels**.
+* **Outlook / Hotmail** — Microsoft only allows its own sign-in page. Mail
+  shows a short code and the page to type it on.
+
+Passwords stay in the system keyring (or a private file only you can read);
+they never appear in settings or logs. Connections are always checked
+(TLS), and Mail warns before using a server without encryption.
+
+## Many accounts
+
+Every account gets its own colour. **All inboxes** shows them together, and
+**VIP**, **Flagged**, **Snoozed**, **Follow-ups**, **Drafts** and
+**Scheduled** gather mail across them all. Right-click an account to rename
+it, change its colour, signature or extra *From* addresses, move it up or
+down, or remove it.
+
+## Reading
+
+Choose the reading pane on the right, below or off, the list density and
+how many preview lines show (More ▸ Preferences). Conversations are grouped,
+or switch that off. Pictures from the internet are blocked until you choose
+**Show pictures**. A link whose text names one site but goes to another is
+flagged before it opens, and every link's real address shows at the bottom
+of the window first. Risky attachments ask before they open. Mailing lists
+get a one-click **Unsubscribe**.
+
+## Writing
+
+**New** (Ctrl+N), **Reply** (Ctrl+R), **Reply all** (Ctrl+Shift+R) and
+**Forward** (Ctrl+Shift+F). Write in rich text (bold, lists, links,
+pictures) or plain text; spelling is underlined as you type. Addresses
+complete from people you have written to. Drop files in to attach them, and
+drag attachments out to save them. Mail warns if the message says
+"attached" but nothing is, or if the files are too big for your provider.
+After **Send** you have a few seconds to **Undo**; **Send later** picks a
+time, and **Follow up** reminds you if nobody answers. Templates hold the
+replies you send often.
+
+## Staying on top of it
+
+* **Delete** (Del) moves a message to the Trash, **Archive** (E) files it
+  away and **Move** (V) puts it in any folder. Each one shows an **Undo**
+  button for ten seconds (or press Ctrl+Z), and the message goes back where
+  it was.
+* **Snooze** (B) hides a message until later; **Remind me** brings it back.
+* **Flag** in seven colours, **star** (S), **mute** a noisy conversation (M).
+* **VIP** senders get their own list and can be the only ones that notify.
+* **Block** a sender, or make a **rule** from any message (More ▸ Rules)
+  to file, flag, mark read or forward mail as it arrives.
+* **Search** understands from:, to:, subject:, has:attachment, is:unread,
+  before: and after:; save any search to the side list.
+
+New mail arrives instantly (push), notifications have **Reply** and
+**Archive** buttons, and the taskbar shows how many are unread. Mail keeps
+working with its window closed, and reconnects by itself after a drop.
+
+## Default mail app
+
+Settings ▸ Apps & defaults ▸ Email makes Mail open *mailto:* links and saved
+*.eml* messages; switching back to Thunderbird is the same place. Press **?**
+in Mail for every keyboard shortcut.
 """,
     ),
 

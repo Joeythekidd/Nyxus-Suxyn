@@ -16,6 +16,7 @@ Rectangle {
         renderType: Theme.textCrisp
         id: label
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: pill.text
         font.family: pill.mono ? Theme.fNum : Theme.fUi
         font.pixelSize: Theme.tMicro

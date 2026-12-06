@@ -77,6 +77,7 @@ Item {
         Text {
             id: tipLabel
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: b.tip
             color: Theme.text
             font.family: Theme.fUi

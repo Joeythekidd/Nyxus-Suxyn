@@ -128,6 +128,7 @@ FocusScope {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: sh.title
                 color: Theme.text
                 font.family: Theme.fUi
@@ -139,6 +140,7 @@ FocusScope {
                 renderType: Theme.textCrisp
                 visible: sh.body.length > 0
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: sh.body
                 color: Theme.textMuted
                 font.family: Theme.fUi

@@ -161,6 +161,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: (row.note ? "★  " : (row.modelData.source === "reminders" ? "⏰  " : "")) + row.modelData.title
                                     color: row.note ? Theme.tokenAccentPrimary : (row.done ? Theme.textDim : Theme.text)
                                     font.family: Theme.fUi
@@ -172,6 +173,7 @@ Item {
                                     visible: text.length > 0
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: {
                                         var bits = [];
                                         if (row.modelData.location) bits.push(row.modelData.location);
@@ -204,6 +206,7 @@ Item {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: row.modelData.calName || ""
                                     color: Theme.textMuted
                                     font.family: Theme.fUi
