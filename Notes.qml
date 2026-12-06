@@ -1120,7 +1120,7 @@ AppWindow {
         var spec = mode === "picture"
             ? JSON.stringify({ kind: "open", title: qsTr("Insert a picture"), accept: qsTr("Insert"),
                                filters: [{ name: qsTr("Pictures"), globs: ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.tif", "*.tiff"] }] })
-            : JSON.stringify({ kind: "open", title: qsTr("Attach a file"), accept: qsTr("Attach") });
+            : JSON.stringify({ kind: "open", title: qsTr("Attach a file"), accept: qsTr("Attach"), multiple: true });
         pickProc.command = ["sh", "-c",
             'out="$1"; rm -f "$out"; r=$(qs ipc call files pickx "$out" "$2"); case "$r" in "pick open") ;; *) echo "__ERR__ $r"; exit 0;; esac; ' +
             'n=0; while [ ! -s "$out" ] && [ $n -lt 4500 ]; do sleep 0.2; n=$((n+1)); done; cat "$out"; rm -f "$out"', "sh", out, spec];
@@ -2804,6 +2804,114 @@ AppWindow {
                             }
                         }
                     }
+                // Write mode shows Markdown, so the note's pictures and attachments also sit on a shelf under the
+                // text: thumbnails (decoded at thumbnail size) and file chips. Click = view larger / open;
+                // right-click or Menu = the same menu as in Read; Delete removes (with Undo). Split / Read draw
+                // them inline instead, so the shelf hides there.
+                Rectangle {
+                    id: shelf
+                    readonly property var items: {
+                        var out = [], bl = render.blocks || [];
+                        for (var i = 0; i < bl.length; i++) if (bl[i].type === "image" || bl[i].type === "file") out.push(bl[i]);
+                        return out;
+                    }
+                    visible: win.mode === "write" && shelf.items.length > 0 && !win.noteLocked
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 96
+                    radius: Theme.r1
+                    color: Theme.soften(Theme.text, Theme.aFaint)
+                    border.width: Theme.hair
+                    border.color: Theme.soften(Theme.copper, Theme.aRim)
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.margins: Theme.s3
+                        spacing: Theme.s4
+                        Column {
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.preferredWidth: 92
+                            spacing: 2
+                            Text { text: qsTr("IN THIS NOTE"); textFormat: Text.PlainText; color: Theme.textMuted; font.family: Theme.fUi
+                                   font.pixelSize: Theme.tCaption; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
+                            Text {
+                                width: 92
+                                text: {
+                                    var p = 0, f = 0;
+                                    for (var i = 0; i < shelf.items.length; i++) { if (shelf.items[i].type === "image") p++; else f++; }
+                                    return (p ? qsTr("%1 picture(s)").arg(p) : "") + (p && f ? "\n" : "") + (f ? qsTr("%1 file(s)").arg(f) : "");
+                                }
+                                textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                                wrapMode: Text.Wrap; renderType: Theme.textCrisp
+                            }
+                        }
+                        ListView {
+                            id: shelfList
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            orientation: ListView.Horizontal
+                            spacing: Theme.s3
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: shelf.items
+                            delegate: Rectangle {
+                                id: si
+                                required property var modelData
+                                readonly property bool isPic: si.modelData.type === "image"
+                                readonly property string full: si.isPic ? (si.modelData.src.indexOf("/") === 0 ? si.modelData.src : win.mediaRoot + "/" + si.modelData.src) : ""
+                                width: si.isPic ? 112 : 176
+                                height: shelfList.height
+                                radius: Theme.r1
+                                activeFocusOnTab: true
+                                color: siHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : Theme.soften(Theme.void_, 0.5)
+                                border.width: si.activeFocus ? Theme.focusW : Theme.hair
+                                border.color: si.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
+                                            : Theme.soften(si.isPic ? Theme.text : Theme.copper, siHov.hovered ? Theme.aHover : Theme.aRim)
+                                Accessible.role: Accessible.Button
+                                Accessible.name: si.isPic ? qsTr("Picture: %1").arg(si.modelData.alt || qsTr("picture")) : qsTr("Attachment: %1").arg(si.modelData.name)
+                                Accessible.onPressAction: si.activate()
+                                function activate() { if (si.isPic) win.viewPicture(si.full); else win.openAttachment(si.modelData.src); }
+                                function menu() { if (si.isPic) win.openImageMenu(si.modelData.line, si.modelData.src); else win.openFileMenu(si.modelData.line, si.modelData.src); }
+                                Keys.onPressed: function (e) {
+                                    if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { si.activate(); e.accepted = true; }
+                                    else if (e.key === Qt.Key_Delete || e.key === Qt.Key_Backspace) { win.removeLine(si.modelData.line, si.isPic ? "picture" : "file"); e.accepted = true; }
+                                    else if (e.key === Qt.Key_Menu || (e.key === Qt.Key_F10 && (e.modifiers & Qt.ShiftModifier))) { si.menu(); e.accepted = true; }
+                                }
+                                Image {
+                                    visible: si.isPic
+                                    anchors.fill: parent
+                                    anchors.margins: 3
+                                    source: si.isPic ? "file://" + si.full : ""
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectCrop
+                                    sourceSize.width: 224
+                                    sourceSize.height: 160
+                                    smooth: true
+                                }
+                                Rectangle {
+                                    id: sib
+                                    visible: !si.isPic
+                                    x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.max(34, sibT.implicitWidth + Theme.s3); height: 28; radius: Theme.r1 - 2
+                                    color: Theme.soften(Theme.copper, Theme.aStrong)
+                                    Text { id: sibT; anchors.centerIn: parent; textFormat: Text.PlainText; color: Theme.void_
+                                           text: { var m = String(si.modelData.src).match(/\.([A-Za-z0-9]{1,6})$/); return m ? m[1].toUpperCase() : qsTr("FILE"); }
+                                           font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.Bold; renderType: Theme.textCrisp }
+                                }
+                                Text {
+                                    visible: !si.isPic
+                                    anchors.left: sib.right; anchors.leftMargin: Theme.s2; anchors.right: parent.right; anchors.rightMargin: Theme.s3
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: si.isPic ? "" : si.modelData.name
+                                    textFormat: Text.PlainText
+                                    wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
+                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp
+                                }
+                                HoverHandler { id: siHov; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { si.forceActiveFocus(); si.activate(); } }
+                                TapHandler { acceptedButtons: Qt.RightButton; onTapped: { si.forceActiveFocus(); si.menu(); } }
+                            }
+                        }
+                    }
+                }
                 }
 
                 // nothing open
