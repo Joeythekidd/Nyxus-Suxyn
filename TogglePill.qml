@@ -72,15 +72,18 @@ Item {
                 : (pill.active ? 0.8 : (hov.hovered ? 0.3 : 0)))
     }
 
-    // the pill is a flat inset (decision #96): it sits inside the glass flyout. The Pool below stays (state glow).
-    FlatInset {
+    Pane {
         anchors.fill: parent
         anchors.bottomMargin: 4
+        elevation: 1
         radius: Theme.r2
-        shadow: false
-        checked: pill.active
-        hot: hov.hovered && pill.enabled
-        pressed: tap.pressed
+        // TRK-3022 — OFF was void@0.50, same dark plate as every idle
+        // neighbour. Deeper well so the ice facet above it reads as a cut
+        // chip, not six identical rectangles. ON stays 0.34 (lit, open).
+        fill: Theme.soften(Theme.void_, pill.active ? 0.34 : 0.82)
+        focusLevel: !pill.enabled ? 0
+                  : (tap.pressed ? 0.70
+                  : (pill.active ? 1.0 : (hov.hovered ? 0.35 : 0.0)))
 
         // Settings Home tiles: lift the chip, never Item.scale.
         transform: Translate {
@@ -92,6 +95,210 @@ Item {
                     easing.bezierCurve: Theme.curveRise
                 }
             }
+        }
+
+        // The pill is a CHIP of the build's glass, not a rounded rectangle
+        // that happens to sit on it. `edging` is what GlassEdge documents for
+        // exactly this — an inline card is a chip of the same glass, not
+        // another slab — so the Lip and Sheen stay quieter than a Swell's and
+        // the pill never competes with the panel hosting it.
+        //
+        // The edge is present in BOTH states on purpose. §4.3's rule is one
+        // object with the light turned up or down, so what changes with
+        // `active` is how much light stands in the pane, not whether the pane
+        // is made of glass. A pill that gained an edge only when lit would be
+        // two different objects.
+        GlassEdge {
+            anchors.fill: parent
+            radiusTL: Theme.r2
+            radiusTR: Theme.r2
+            radiusBR: Theme.r2
+            radiusBL: Theme.r2
+            wash: 0
+            edging: !pill.enabled ? 0.22
+                  : (tap.pressed ? 0.95
+                  : (pill.active ? 0.80 : (hov.hovered ? 0.52 : 0.30)))
+            glaze:  !pill.enabled ? 0.18
+                  : (tap.pressed ? 0.85
+                  : (pill.active ? 0.70 : (hov.hovered ? 0.45 : 0.28)))
+            Behavior on edging { NumberAnimation { duration: Theme.durQuick } }
+            Behavior on glaze  { NumberAnimation { duration: Theme.durQuick } }
+        }
+
+        // ── THE SWIRLS · the reason this control exists in this palette ──
+        // Owner, 2026-08-23: "there suppose to be swirls inside them"; and
+        // then, on being shown the static version: "thats why we built the
+        // mock up swirl button so why didnt we use it and apply it to this
+        // build." Both correct. `SwirlChip` had been built, previewed and
+        // then left instantiated nowhere, and the recolour that followed
+        // painted this pill flat while sitting in the very file the paint was
+        // meant to live in.
+        //
+        // ⚠ IT IS `SwirlChip` ITSELF, IN `bare` MODE — NOT A COPY OF ITS
+        // SWIRL BLOCK. That block carries a dozen tuned constants
+        // (impulseRadius, exposure, bloom, injectGain, ambientDye, ambientAmp,
+        // the wake policy). Pasting them here and again into SetSwitch would
+        // put one material in three files, which is the exact drift that
+        // produced "the bar is rose and the flyout is glacier" — the thing
+        // the shared ramp layer was introduced to end. One tuned paint, three
+        // hosts.
+        //
+        // UNDER the wash and the content, over the Pane: the paint is light
+        // inside the chip, not a sheet laid on top of it, and the label must
+        // stay readable across it (accent.json _swirl rule 5 — colour never
+        // goes behind text).
+        SwirlChip {
+            id: swirl
+            anchors.fill: parent
+            anchors.margins: 1
+            z: 0
+            bare: true
+            cornerRadius: Math.max(0, Theme.r2 - 1)
+            active: pill.active
+            enabled: pill.enabled
+            hostHovered: hov.hovered
+            hostPressed: tap.pressed
+            liveWhileLatched: true
+        }
+
+        // ── the content scrim ────────────────────────────────────────
+        // §4.2's layer stack, at pill scale: body → paint → SCRIM → content.
+        // The bar has carried one of these for exactly this reason; the pill
+        // did not need one while its ON state was a flat wash, and needs one
+        // now that a live field runs under the label.
+        //
+        // Sized to the TYPE, not to the pane: transparent at the very bottom
+        // where the Pool's light comes up and there is nothing to read, and
+        // thickening through the two text lines. That direction is the one
+        // Bar.qml had to correct — the first cut of its scrim was heaviest at
+        // the top "because the type lives there", and measurement showed it
+        // does not.
+        //
+        // ⚠ It is ABOVE the paint and BELOW the RowLayout, which is what
+        // makes it a scrim rather than a veil (WIP-783): it is bounded by the
+        // pill, it exists to make text legible, and nothing is hidden beneath
+        // it that anyone needs to inspect.
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Theme.r2
+            visible: pill.active || hov.hovered || tap.pressed
+            gradient: Gradient {
+                GradientStop { position: 0.00; color: Theme.soften(Theme.void_, 0.05) }
+                GradientStop { position: 0.72; color: Theme.soften(Theme.void_, 0.06) }
+                GradientStop { position: 1.00; color: Theme.soften(Theme.void_, 0.0) }
+            }
+        }
+
+        // The wash. Only present when the toggle is on, and only at the top
+        // corner, so the body under the label stays dark enough to read
+        // against (accent.json _swirl rule 5: colour never goes behind text).
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Theme.r2
+            visible: pill.active || hov.hovered || tap.pressed
+            // TRK-2989: a full-strength wash over a frozen field is why
+            // latched pills looked faint next to the bar. Tint, do not cover.
+            opacity: tap.pressed ? 0.22 : (pill.active ? 0.0 : 0.28)
+            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+            gradient: Gradient {
+                GradientStop {
+                    position: 0.0
+                    color: Theme.soften(pill.active ? pill.markOn : pill.markFocus, 0.24)
+                }
+                GradientStop { position: 1.0; color: Theme.shelfNone }
+            }
+        }
+
+        // TRK-3022 — cut ice chip. 1px crowns failed the Calendar lesson.
+        // Sibling Rectangles around SwirlChip (knobs untouched). Peak sits
+        // on the pane, lip directly under it. Inset Theme.r2 so the bands
+        // stay on the straight, same as GlassEdge / Settings Home.
+        //
+        // ── TRK-3685 · THREE CONTROLS COMPUTED THIS BAND, ONE HARD-CODED IT ──
+        // SetButton, SetChoice's dropdown and SetSwitch all derive the crown
+        // from the body's height — `min(5, round(h * 0.14))` for the sheen and
+        // `min(3, round(h * 0.10))` for the lip. This one wrote 4 and 3 flat.
+        // On a 52 px pane that is proportionally the THINNEST crown in the kit
+        // while sitting on the LARGEST face: 0.14 * 52 = 7, clamped to the
+        // shared ceiling of 5, so the pill was drawing 4 where its own family
+        // rule asks for 5. Not a big number, and exactly the kind of drift that
+        // makes a grid of controls read as "close but not the same object".
+        //
+        // The other two changes are the ones you actually see:
+        //   · `y: 0` -> `y: 1`. It sat ON the Pane's top edge and covered it.
+        //     Every sibling starts at 1, INSIDE the rim, and the icon tiles do
+        //     the same thing — the tile's rim is visible above the brow, which
+        //     is what makes the brow look inlaid instead of stuck on.
+        //   · capsule ends. The icons' brow is a rounded bar; a square-ended
+        //     band inside a rounded body is the tell.
+        Rectangle {
+            id: pillSheen
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Theme.r2
+            anchors.rightMargin: Theme.r2
+            y: 1
+            height: Math.min(5, Math.max(2, Math.round(parent.height * 0.14)))
+            radius: height / 2
+            color: Theme.soften(pill.swirlPeak,
+                                !pill.enabled ? 0.22
+                                : (tap.pressed ? 0.95
+                                : (pill.active ? 0.90
+                                : (hov.hovered ? 0.48 : 0.30))))
+            // ── TRK-4141 · THE BROW WAS LIT WHETHER OR NOT ANYTHING WAS ON ──
+            // Owner, 2026-09-15, on the theme reading same-y everywhere.
+            // Measured the flyout brows straight off a screenshot:
+            //
+            //   Wi-Fi    ON   R235 G153 B79   lum 160
+            //   Airplane OFF  R161 G106 B53   lum 116
+            //
+            // Same hue, 1.45x apart — which is this ladder's 0.90 over 0.62.
+            // Brightness alone is the weakest channel there is, so eight tiles
+            // in a grid all wore what looked like the same lit brow and the
+            // state had to be read off the word "Off" in 11 px type.
+            //
+            // It was worse on the way past: hover was 0.82 against active's
+            // 0.90. Hovering an OFF tile lit its brow to within 9% of ON, so
+            // the pointer made things look like they had switched on.
+            //
+            // Idle 0.62 -> 0.30 and hover 0.82 -> 0.48. Active is untouched at
+            // 0.90, so ON does not get dimmer — OFF gets quieter, which is the
+            // half of the pair that was lying.
+            //
+            // Measured back off the same screenshot afterwards, mean luminance
+            // across the whole brow band rather than its peak row:
+            //
+            //   ON    153.9 -> 154.0   (unmoved, as intended)
+            //   OFF   105.4 ->  73.1   (-31%)
+            //   ratio  1.46x -> 2.11x
+            //
+            // Not the 3x the alphas imply — soften() composites over a lit
+            // ground, so the floor never reaches the alpha ratio. 2.11x is the
+            // number that is actually on screen.
+            //
+            // This also takes five of the eight brightest ember bars out of
+            // the flyout, which is most of the repetition the owner was
+            // seeing: the ember that is left is on the tiles that earned it.
+            //
+            // The cool lip below keeps its own ladder — hue AND brightness now
+            // both report state, so the pair survives a bad angle or a
+            // washed-out panel where either alone would not.
+        }
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Theme.r2
+            anchors.rightMargin: Theme.r2
+            y: pillSheen.y + pillSheen.height
+            height: Math.min(3, Math.max(2, Math.round(parent.height * 0.10)))
+            radius: height / 2
+            color: Theme.soften(pill.markFocus,
+                                !pill.enabled ? 0.12
+                                : (tap.pressed ? 0.55
+                                : (pill.active ? 0.48
+                                : (hov.hovered ? 0.42 : 0.32))))
         }
 
         RowLayout {
@@ -210,6 +417,8 @@ Item {
             if (pill.more && pill.editMark === "" && pt.position.x >= pill.width - pill.moreW)
                 return;
             pill.toggled();
+            if (pill.editMark === "")
+                swirl.ignite();
         }
     }
 

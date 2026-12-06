@@ -24,13 +24,21 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: tile.title + " " + tile.value
 
-    // the tile is a flat inset (decision #96: it sits inside the glass page); no shadow, it repeats
-    FlatInset {
+    SetEtch {
         anchors.fill: parent
-        radius: Theme.r2
-        shadow: false
-        hot: tileHov.hovered
-        focused: tile.activeFocus
+        anchors.margins: -(Theme.hair * 4)
+        cut: Theme.instChamferTile + Theme.hair * 4
+        visible: tile.activeFocus
+        edge: FaceKit.instFocus
+        edgeWidth: Theme.hair * 2
+        fill: "transparent"
+        hi: "transparent"; lip: "transparent"
+    }
+    SetEtch {
+        anchors.fill: parent
+        cut: Theme.instChamferTile
+        fill: tileHov.hovered ? FaceKit.instWash : Qt.rgba(0, 0, 0, 0.20)
+        edge: tileHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
     }
     HoverHandler { id: tileHov; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: { tile.forceActiveFocus(); tile.activated(); } }
@@ -48,12 +56,12 @@ Item {
             Item {
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 32
-                FlatInset {
+                SetEtch {
                     anchors.fill: parent
-                    radius: Theme.r2
-                    shadow: false
-                    rule: false
-                    checked: tile.on
+                    cut: Theme.instChamferSm
+                    edge: tile.on ? FaceKit.instLine : FaceKit.instLineSoft
+                    fill: tile.on ? FaceKit.instWashHot : "transparent"
+                    hi: "transparent"; lip: "transparent"
                 }
                 NyxIcon {
                     visible: tile.icon !== ""

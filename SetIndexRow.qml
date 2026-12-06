@@ -45,14 +45,11 @@ Item {
     Keys.onUpPressed: function (e) { e.accepted = nav._step(false); }
     Keys.onDownPressed: function (e) { e.accepted = nav._step(true); }
 
-    // the current page is a flat inset (decision #96); a repeated row, so no shadow
-    FlatInset {
-        visible: nav.current
+    SmoothRect {
         anchors.fill: parent; radius: Theme.r2
-        shadow: false
-        rule: false
-        checked: true
-        edge: Theme.soften(Theme.copper, 0.7)
+        color: nav.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
+        border.width: nav.current ? 1 : 0
+        border.color: Theme.soften(Theme.copper, 0.7)
     }
     Rectangle { visible: nav.current; x: 0; anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2; color: Theme.copper }

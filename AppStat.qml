@@ -57,14 +57,15 @@ Item {
     implicitWidth: Theme.up4(Math.max(96, Math.max(capText.implicitWidth,
                                                    valRow.implicitWidth) + 2 * s.padX))
 
-    // the stat tile is a flat inset (decision #96); no shadow, a strip of them repeats
-    FlatInset {
+    SmoothRect {
         id: face
         anchors.fill: parent
         radius: Theme.r2
-        shadow: false
-        checked: s.lit
-        hot: s.tappable && hov.hovered
+        color: s.lit ? Theme.soften(Theme.accent, Theme.aHover)
+                     : Theme.soften(Theme.text, Theme.aFaint)
+        border.width: 1
+        border.color: s.lit ? Theme.soften(Theme.lookSeam, Theme.aFocus)
+                            : Theme.soften(Theme.text, Theme.aWash)
 
         HoverWash {
             anchors.fill: parent

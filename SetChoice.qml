@@ -231,7 +231,7 @@ Item {
 
         Repeater {
             model: choice.segmented ? choice._opts : []
-            delegate: FlatInset {
+            delegate: SmoothRect {
                 id: seg
                 required property var modelData
                 required property int index
@@ -240,10 +240,11 @@ Item {
                 width: 2 * Math.ceil((segText.implicitWidth + (choice.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
                 height: segRow.height
                 radius: Theme.r1
-                // flat material (decision #96): the chosen segment = accent tint + copper edge
-                hot: seg.lit
-                tint: seg.on ? Theme.soften(Theme.accent, 0.30) : "transparent"
-                edge: seg.on ? Theme.soften(Theme.copper, 0.8) : "transparent"
+                color: seg.on ? Theme.soften(Theme.accent, 0.30)
+                              : Theme.soften(Theme.textDim, seg.lit ? Theme.aRim : 0.08)
+                border.width: 1
+                border.color: seg.on ? Theme.soften(Theme.copper, 0.8)     // copper weave
+                                     : Theme.soften(Theme.lookSeam, seg.lit ? Theme.aFocus : 0.6)
                 Text {
                     renderType: Theme.textCrisp
                     id: segText
@@ -285,7 +286,7 @@ Item {
     // are not this block.
     // ── many options: the value pill with a chevron (approved StChoice) ─────
     // It replaces the 26 px glass capsule with its living-paint chip, sheen and lip.
-    FlatInset {
+    SmoothRect {
         id: btn
         visible: !choice.segmented
         anchors.right: parent.right
@@ -295,12 +296,12 @@ Item {
         width: implicitWidth
         height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
         radius: Theme.r1
-        // flat material (decision #96); an empty list shows no plate
-        plate: choice._opts.length !== 0
-        shadow: choice._opts.length !== 0
-        hot: (btnHov.hovered || menu.open) && !choice.activeFocus
-        focused: choice.activeFocus && choice._opts.length !== 0
-        checked: false
+        color: choice._opts.length === 0 ? "transparent"
+             : Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
+        border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? Theme.focusW : 1)
+        border.color: choice.activeFocus ? Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
+                    : (btnHov.hovered || menu.open) ? Theme.soften(Theme.copper, 0.5)
+                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         Text {
             renderType: Theme.textCrisp

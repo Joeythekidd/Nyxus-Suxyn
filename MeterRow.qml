@@ -84,13 +84,40 @@ ColumnLayout {
     }
     }
 
-    // the groove is a flat inset (decision #96: it sits inside the glass); 12 px high, so no shadow
-    FlatInset {
+    Rectangle {
         Layout.fillWidth: true
         Layout.preferredHeight: 12
         radius: height / 2
-        shadow: false
-        rule: false
+        // Was `soften(text, 0.10)` -- white at 10%, a GREY, which §4.5 bans:
+        // a dark in this palette is a saturated colour. Same defect the slider
+        // groove carried.
+        //
+        // Deliberately NO GlassEdge here, and the reason is arithmetic rather
+        // than taste. `edging` scales the Lip's OPACITY, never its height:
+        // GlassEdge fixes the Lip at Theme.glassLipH (3 px). On a 12 px groove
+        // that Lip is a quarter of the height and would eat the inner well.
+        // Sliders at 14 px carry GlassEdge because they also have a cap; a
+        // meter has no cap and stays a short track. The 4 px well + 4 px fill
+        // catch-light are the cut-glass that fits, and none of the part that
+        // does not.
+        color: Theme.shelfDeep
+
+        // Inner well — the cut inside the glass. 4 px at the top of the
+        // groove. Not a 1 px hairline (Calendar: 2 px was invisible).
+        Rectangle {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: 4
+            radius: 2
+            gradient: Gradient {
+                GradientStop {
+                    position: 0.0
+                    color: Theme.soften(Theme.void_, 0.55)
+                }
+                GradientStop { position: 1.0; color: Theme.shelfNone }
+            }
+        }
 
         Item {
             anchors.fill: parent

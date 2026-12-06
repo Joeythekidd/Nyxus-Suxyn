@@ -28,14 +28,22 @@ Item {
     Accessible.checkable: true
     Accessible.checked: st.selected
 
-    // the stone is a flat inset (decision #96); no shadow, it repeats
-    FlatInset {
+    SetEtch {
         anchors.fill: parent
-        radius: Theme.r1
-        shadow: false
-        hot: hov.hovered
-        checked: st.selected
-        focused: st.activeFocus
+        anchors.margins: -(Theme.hair * 4)
+        cut: 8 + Theme.hair * 4
+        visible: st.activeFocus
+        edge: FaceKit.instFocus
+        edgeWidth: Theme.hair * 2
+        fill: "transparent"
+        hi: "transparent"; lip: "transparent"
+    }
+    SetEtch {
+        anchors.fill: parent
+        cut: 8
+        fill: st.selected ? FaceKit.instWashHot : (hov.hovered ? FaceKit.instWash : Qt.rgba(0, 0, 0, 0.20))
+        edge: st.selected ? FaceKit.instLit : hov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+        hi: st.selected ? FaceKit.instHi : "transparent"
     }
     Rectangle {
         visible: st.selected
@@ -55,12 +63,12 @@ Item {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
             Layout.alignment: Qt.AlignVCenter
-            FlatInset {
+            SetEtch {
                 anchors.fill: parent
-                radius: Theme.r2
-                shadow: false
-                rule: false
-                checked: st.selected
+                cut: Theme.instChamferSm
+                edge: st.selected ? FaceKit.instLit : FaceKit.instLineSoft
+                fill: st.selected ? FaceKit.instAcc : "transparent"
+                hi: "transparent"; lip: "transparent"
             }
             NyxIcon {
                 visible: st.icon !== ""
