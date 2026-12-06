@@ -44,8 +44,12 @@ Scope {
     }
     function drop() {
         if (!ld.active || slot.want) return;
-        ld.active = false;           // the app (and its IpcHandler) is destroyed first ...
-        slot._stubOn = true;         // ... then the stand-in answers the target again
+        // hand the target over BEFORE the app goes: the app's handler is only deleteLater()'d, so re-arming
+        // the stand-in after `active = false` registered it while the old one still held the target.
+        const h = slot._appHandler();
+        if (h) h.enabled = false;    // the app's handler leaves the target now ...
+        slot._stubOn = true;         // ... the stand-in takes it (exactly one handler, no gap) ...
+        ld.active = false;           // ... then the app is destroyed
         console.info("[AppSlot] " + slot.target + " released");
     }
 
@@ -59,6 +63,7 @@ Scope {
     function _busy(o, depth, seen) {
         if (!o || depth > 14 || seen.n > 6000) return false;
         seen.n++;
+        if (o.slotIgnore === true) return false;   // HF1: a long-lived watcher (Photos library) never pins the app
         if (o.running === true && (o.command !== undefined || (o.interval !== undefined && o.repeat === false)))
             return true;
         var kids = o.data;
@@ -73,7 +78,7 @@ Scope {
         onTriggered: {
             if (slot.want || !ld.active) return;
             const it = ld.item;
-            if (it && (it.busy === true || it.unsavedWork === true || it.open === true || slot._busy(it, 0, { n: 0 }))) { linger.restart(); return; }
+            if (it && (!!it.busy || it.unsavedWork === true || it.open === true || slot._busy(it, 0, { n: 0 }))) { linger.restart(); return; }
             slot.drop();
         }
     }
@@ -96,14 +101,18 @@ Scope {
         }
         return null;
     }
-    function forward(fn, args) {
-        slot.build();
-        if (!slot.want) linger.restart();            // built hidden for this call: let it go again afterwards
+    function _appHandler() {
         // an AppWindow's own children (the IpcHandler among them) live in its `content` slot
         const it = ld.item;
         const top = it && it.content !== undefined ? it.content : (it ? it.data : null);
         var h = null;
         if (top) for (var i = 0; i < top.length && !h; i++) h = slot._handler(top[i], 0);
+        return h;
+    }
+    function forward(fn, args) {
+        slot.build();
+        if (!slot.want) linger.restart();            // built hidden for this call: let it go again afterwards
+        const h = slot._appHandler();
         if (!h || typeof h[fn] !== "function") return "error: " + slot.target + " has no " + fn;
         return String(h[fn].apply(h, args));
     }
