@@ -1048,6 +1048,7 @@ Item {
                             // no mystery icons: every button names itself on hover and under the keyboard cursor
                             Rectangle {
                                 visible: fb.hot
+                                color: Theme.rose ? "transparent" : "white"      // a bare Rectangle is white: its corners showed past the slab
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.top; anchors.bottomMargin: Theme.s4
                                 width: tipText.implicitWidth + 2 * Theme.s4; height: start.lhLabel + Theme.s2
@@ -1065,6 +1066,7 @@ Item {
             // while an app is held outside the card: say what letting go will do
             Rectangle {
                 visible: start.dragHint !== ""
+                color: Theme.rose ? "transparent" : "white"
                 z: 30
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: body.height - height - Theme.s8

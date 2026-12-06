@@ -51,7 +51,10 @@ Item {
     // TRK-3370 — the ground is the widgets' own stack (SetSlab: floor +
     // panelMid paint + swellGround ramp), not a flat iceElevated fill. The
     // Canvas keeps only STATE. seam false: the Canvas draws its own ladder.
+    // ROSE: a desktop is a plate: lit when it is the one you are on
+    RimLight { visible: Theme.rose; anchors.fill: parent; anchors.margins: 1; radius: Theme.rPlate; on: face.lit; hot: face.hovered; ignite: false; spill: 0.6 }
     SetSlab {
+        visible: !Theme.rose
         anchors.fill: parent
         anchors.margins: 1.5
         cornerRadius: 16
@@ -61,6 +64,7 @@ Item {
 
     Canvas {
         id: plate
+        visible: !Theme.rose
         anchors.fill: parent
         onPaint: {
             var ctx = getContext("2d");
@@ -109,9 +113,9 @@ Item {
                 implicitHeight: Math.max(36, lensTxt.implicitHeight + 12)
                 implicitWidth: Math.max(implicitHeight, lensTxt.implicitWidth + 24)
                 radius: height / 2
-                color: Theme.soften(face.iceFocus, face.lit ? 0.22 : 0.14)
-                border.width: 1.6
-                border.color: face.iceFocus
+                color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(face.iceFocus, face.lit ? 0.22 : 0.14)
+                border.width: Theme.rose ? 1 : 1.6
+                border.color: Theme.rose ? (face.lit ? Theme.soften(Theme.roseBlush, 0.55) : Theme.soften(Theme.roseLavender, 0.20)) : face.iceFocus
 
                 Text {
                     renderType: Theme.textCrisp

@@ -684,6 +684,7 @@ PanelWindow {
                     }
 
                     GlassEdge {
+                        visible: !Theme.rose          // the rose plate covers it; only its corner glow would show
                         anchors.fill: parent
                         radiusTL: Theme.r2
                         radiusTR: Theme.r2
@@ -741,6 +742,7 @@ PanelWindow {
                     }
 
                     StatusPip {
+                        visible: !Theme.rose
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.rightMargin: Theme.s3
@@ -763,7 +765,7 @@ PanelWindow {
                             size: Theme.iconSmallMax
                             color: act.armed ? Theme.danger
                                  : (hov.hovered || tap.pressed
-                                    ? root.icePrimary
+                                    ? (Theme.rose ? (act.restIce ? Theme.roseWhite : Theme.copperGlow) : root.icePrimary)
                                     : Theme.textMuted)
                         }
                         Text {
