@@ -1,8 +1,7 @@
 // FlatInset.qml: THE flat material (owner decision #96, 12-06). "Holds things = glass, sits inside = flat."
 // Glass (StartSlab) is the shell; everything that SITS INSIDE it (icon chips, data wells, fields,
 // buttons, switches, slider rails, segments, badges, small inner tiles) is this plate: the Start icon
-// chip's plate (IconChip, decision #95): a CutRectFine Theme.plateTop/Mid/Foot gradient, a 1 px
-// Theme.plateEdge border, a fine top-highlight rule, and a soft contact shadow. ONE implementation:
+// chip's plate (IconChip, decision #95): the NYXUS icon-set plate (Theme.chip*: ground, bloom, top arc, ring), and a soft contact shadow. ONE implementation:
 // IconChip's plate is a FlatInset.
 //
 //   FlatInset { anchors.fill: parent }                                     // a well / field / button face
@@ -18,6 +17,7 @@
 // plate inside its shape. `plate: false` draws only the shadow (art that carries its own plate).
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 
 Item {
     id: fi
@@ -39,7 +39,7 @@ Item {
                                  : fi.focused ? Theme.soften(Theme.copper, 0.9)
                                  : fi.checked ? Theme.soften(Theme.accent, Theme.aFocus)
                                  : fi.hot ? Theme.soften(fi.litColor, Theme.aBorder)
-                                 : Theme.plateEdge
+                                 : Theme.chipRing
     readonly property int _edgeW: fi.edgeWidth > 0 ? fi.edgeWidth : fi.focused ? Theme.focusW : 1
 
     // contact shadow: a soft pool under the plate, in the deepest ground
@@ -55,26 +55,51 @@ Item {
         visible: fi.plate
         anchors.fill: parent
         opacity: fi.pressed ? Theme.aLogo : 1
+        // [barart-1206] the NYXUS icon-set plate (Theme.chip*): ground (diagonal in the art, here top-to-foot), the
+        // edge ring, then (plates >= Theme.chipSmall high) the top bloom and the top arc line.
         CutRectFine {
             id: body
             anchors.fill: parent; radius: fi.radius
-            gradTop: Theme.plateTop; gradMid: Theme.plateMid; gradFoot: Theme.plateFoot
+            gradTop: Theme.chipGroundTop
+            gradMid: Qt.tint(Theme.chipGroundTop, Qt.rgba(Theme.chipGroundFoot.r, Theme.chipGroundFoot.g, Theme.chipGroundFoot.b, 0.5))
+            gradFoot: Theme.chipGroundFoot
             borderWidth: fi._edgeW; borderColor: fi._edge
+        }
+        Shape {   // the top bloom: a static radial gradient, no per-frame work
+            visible: fi.rule && fi.height >= Theme.chipSmall && fi.plate
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: fi.width * 0.5; centerY: fi.height * 0.16
+                    focalX: centerX; focalY: centerY
+                    centerRadius: Math.min(fi.width, fi.height) * 0.7
+                    GradientStop { position: 0.0; color: Theme.chipBloom }
+                    GradientStop { position: 1.0; color: Theme.soften(Theme.chipBloom, 0) }
+                }
+                PathRectangle { x: 0; y: 0; width: fi.width; height: fi.height; radius: Math.min(fi.radius, Math.min(fi.width, fi.height) / 2) }
+            }
         }
         CutRectFine {
             visible: fi._tint.a > 0
             anchors.fill: parent; radius: fi.radius
             color: fi._tint
         }
-        // the fine top highlight: a 1 px rule a hair inside the top edge, fading out at both ends
+        // the top arc line, as the art: inset and stroke scale with the plate (min 1 px); a wide control keeps it
+        // as a line along its top edge, inset by the corner radius
         Rectangle {
-            visible: fi.rule && fi.height >= Theme.s6
-            x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
+            readonly property real k: Math.min(fi.width, fi.height)
+            visible: fi.rule && fi.height >= Theme.chipSmall
+            x: Math.max(Math.min(fi.width * Theme.chipArcInsetK, fi.radius), fi.radius * 0.5)
+            y: Math.max(1, Math.round(fi.height * Theme.chipArcYK - height / 2))
+            width: fi.width - 2 * x
+            height: Math.max(1, Math.round(k * Theme.chipArcWK))
+            radius: height / 2
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(fi.litColor, 0) }
-                GradientStop { position: 0.5; color: Theme.soften(fi.litColor, Theme.aFocus) }
-                GradientStop { position: 1.0; color: Theme.soften(fi.litColor, 0) }
+                GradientStop { position: 0.0; color: fi.hot ? fi.litColor : Theme.chipArcA }
+                GradientStop { position: 1.0; color: Theme.chipArcB }
             }
         }
     }

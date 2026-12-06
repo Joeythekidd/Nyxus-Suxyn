@@ -557,6 +557,8 @@ singleton BarGeo 1.0 BarGeo.qml
 BarInlay 1.0 BarInlay.qml
 FlatInset 1.0 FlatInset.qml
 IconChip 1.0 IconChip.qml
+AppIconRule 1.0 AppIconRule.qml
+AppIconChip 1.0 AppIconChip.qml
 InlayTile 1.0 InlayTile.qml
 TileFall 1.0 TileFall.qml
 SigilMark 1.0 SigilMark.qml

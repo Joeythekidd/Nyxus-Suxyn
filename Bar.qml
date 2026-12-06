@@ -1665,7 +1665,8 @@ PanelWindow {
                         tileW: bar.inlayTile
                         tileH: bar.inlayTile
                         hot: slot.hovered
-                        tone: { var i = String(slot.modelData.icon || ""); return i === "chromium" ? Qt.color(Theme.plumGlow) : i === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0]); }
+                        icon: String(slot.modelData.icon || "")
+                        name: String(slot.modelData.name || "")
                         strength: slot.rv            // the reveal only; no running/focused/hover steps
                         glyphUrl: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), String(Theme.textBase), Theme.aGlyphFaint)
                     }

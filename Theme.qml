@@ -2968,6 +2968,22 @@ Singleton {
     readonly property color plateEdge: lookMagma ? soften(tealGlow, aWash)
                                                  : soften(Qt.color(iceLayer[4]), aWash)
 
+    // THE FLAT PLATE (owner 12-06: "different tints ... I like the way those look, system wide"). Every value below is
+    // read off the NYXUS icon-set plate (NYXUS-Dark/scalable/apps/nyxus-archive.svg, viewBox 512, plate 460 at rx 116),
+    // so a drawn plate (FlatInset / IconChip) and the house art are the same material. They do not follow the look.
+    readonly property color chipGroundTop:  "#071318"                 // icon plate ground, diagonal start (top-left)
+    readonly property color chipGroundFoot: "#020506"                 // icon plate ground, diagonal end (bottom-right)
+    readonly property color chipBloom:      Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.30)  // top bloom: #52a0ea 0.30 -> 0, radial at (0.5, 0.16), r 0.7
+    readonly property color chipArcA:       "#52a0ea"                 // the top arc line, left end
+    readonly property color chipArcB:       "#064f95"                 // the top arc line, right end
+    readonly property color chipRing:       Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.22)  // the edge ring: #52a0ea at 0.22
+    readonly property color chipInk:        "#b7e6f2"                 // the glyph ink of the icon art
+    readonly property real  chipRadiusK:    0.25                      // plate radius / plate size (116 / 460)
+    readonly property real  chipArcInsetK:  0.117                     // arc inset from the plate side / plate width (54 / 460)
+    readonly property real  chipArcYK:      0.074                     // arc centre below the plate top / plate height (34 / 460)
+    readonly property real  chipArcWK:      0.030                     // arc stroke / plate size (14 / 460)
+    readonly property int   chipSmall:      16                        // below this height a plate is ground + ring only (no bloom, no arc)
+
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
     // surfaces sit over app windows and need a floor or the window reads

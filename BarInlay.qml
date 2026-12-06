@@ -28,7 +28,7 @@ Item {
 
     Repeater {
         model: Tasks.entries
-        delegate: IconChip {
+        delegate: AppIconChip {
             id: tile
             required property var modelData
             required property int index
@@ -42,10 +42,11 @@ Item {
             inset: 0
             x: BarGeo.rowX + tile.index * (Theme.dockSlot + Theme.s1) + (Theme.dockSlot - width) / 2
             y: inlay.tileCy - height / 2
+            // [barart-1206] the Start menu's own icon rule (AppIconRule): the app's real art, plate and accent;
+            // only an entry with NO icon falls back to the house glyph
+            icon: String(modelData.icon || "")
             glyph: inlay.glyphFor(modelData)
             name: String(modelData.name || "")
-            // the same accent rule as the Start menu chip (StartCard.qml AppIcon), decision #95
-            tone: { var i = String(modelData.icon || ""); return i === "chromium" ? Qt.color(Theme.plumGlow) : i === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0]); }
             hot: isHot
             opacity: rvv
             visible: rvv > 0.004

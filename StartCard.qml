@@ -124,23 +124,7 @@ Item {
     ]
 
     // ---- icons -----------------------------------------------------------------------------------
-    function iconSrc(icon) {
-        var s = String(icon || "");
-        if (s === "") return "";
-        // by look: on Magma the house app icons come from the Magma overlay theme (LookIcons.qml)
-        return LookIcons.path(s);
-    }
-    // App tier: every app renders on a squircle plate. The NYXUS app icons carry their own plate;
-    // a logo that arrives as bare artwork (a disc, a bird, a game mark, anything from outside the
-    // house theme) gets one here: same radius, same gradient, same padding, its colours untouched.
-    // The rule is the grammar's (9c2), with no exceptions: an app is ALWAYS on a squircle plate.
-    // So the only icons that go without one drawn here are the NYXUS app icons, which already
-    // are one; everything else - a brand logo, a themed disc, a generic launcher icon - gets it.
-    readonly property var bareNyxus: ["nyxus-cards"]      // NYXUS-named, but bare artwork
-    function isPlated(icon, src) {
-        var s = String(icon || "");
-        return s.indexOf("nyxus-") !== 0 || bareNyxus.indexOf(s) >= 0;
-    }
+    // [barart-1206] icon name -> art, plated or own-plate: AppIconRule.qml (shared with the bar).
     // GRAMMAR 9b: a system glyph is a HOUSE glyph, by SetGlyph name (SetIcons.js), never an icon-theme
     // file loaded by path. The place names are SetIcons aliases for the house drawings of each folder.
     function placeGlyph(n) {
@@ -347,40 +331,7 @@ Item {
 
     // an app icon: the NYXUS plate, or a plate drawn here for a bare logo, or the app's
     // initial on that plate. APPS ONLY: a file is a system item (FileMark, below).
-    component AppIcon: Item {
-        id: ai
-        property string icon: ""
-        property string name: ""
-        property int size: Theme.s10
-        readonly property string found: start.iconSrc(ai.icon)
-        // An icon theme can name a file that is not there (a dead link, e.g. Humanity's
-        // devices/48/printer.svg). That is "no icon", not an empty plate: fall through to
-        // the letter tile.
-        //
-        // `dead` is SET by the Image, not read from it. Binding src to appImg.status was a
-        // real loop - src decides `plated`, `plated` decides `logo`, `logo` is the Image's
-        // width and sourceSize, and resizing the Image re-runs its load and moves `status`
-        // (qs: "Binding loop detected for property src", StartCard.qml:355). One imperative
-        // assignment on the way out breaks the cycle; `found` changing clears it, so an
-        // icon that later resolves is not written off forever.
-        property bool dead: false
-        onFoundChanged: ai.dead = false
-        readonly property string src: ai.dead ? "" : ai.found
-        readonly property bool plated: ai.src !== "" && start.isPlated(ai.icon, ai.src)
-        width: size; height: size
-        // [iconchip-1206] the flat chip is the shared IconChip (the 9303e1f look, unchanged): NYXUS icons carry
-        // their own plate (ownPlate), any other logo gets the plate drawn, no icon = the initial.
-        IconChip {
-            anchors.fill: parent
-            size: ai.size
-            source: ai.src
-            ownPlate: ai.src !== "" && !ai.plated
-            name: ai.name
-            tone: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
-                : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
-            onLoadFailed: ai.dead = true
-        }
-    }
+    component AppIcon: AppIconChip {}   // [barart-1206] the shared AppIconChip (rule + chip), also used by the bar tiles
 
     // a system glyph: a HOUSE glyph (SetGlyph), ring-less at Theme.s7 (20, the small tier),
     // in the look's ink, centred in a Theme.s9 box

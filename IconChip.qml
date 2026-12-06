@@ -50,7 +50,7 @@ Item {
     // (art that carries its own plate) keeps the shadow only, as before.
     FlatInset {
         anchors.centerIn: parent; width: chip.plateW; height: chip.plateH
-        radius: Theme.rPlate
+        radius: Math.round(chip.plateMin * Theme.chipRadiusK)
         plate: chip.plateOn
         hot: chip.hot; pressed: chip.pressed; litColor: chip.tone
     }
@@ -59,7 +59,7 @@ Item {
         anchors.centerIn: parent; width: chip.glyphPx; height: chip.glyphPx
         sourceSize: Qt.size(Math.round(chip.glyphPx * 4), Math.round(chip.glyphPx * 4))
         smooth: true; mipmap: true
-        source: chip.glyph !== "" ? SetIcons.glyphEtchUrl(chip.glyph, String(Theme.textBase), Theme.aGlyphFaint) : ""
+        source: chip.glyph !== "" ? SetIcons.glyphEtchUrl(chip.glyph, String(Theme.chipInk), 1) : ""
     }
     Image {
         id: logoImg
