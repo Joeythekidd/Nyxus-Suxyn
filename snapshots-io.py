@@ -14,7 +14,14 @@ Settings > Updates (bak-restore-ui, upd-rollback). Never root; every verb prints
                                  to-folder). Home items inside your own home folder, and system items to a folder
                                  of your choice; putting a SYSTEM item back in its place goes through the recovery
                                  helper (root) and is refused here with needs_admin
-    restores                     the restores made from here, newest first, with whether each can be undone
+    restores                     the restores made from here, newest first, with whether each can be undone;
+                                 restores that did not finish and still hold a half-made copy (or an item that
+                                 could not be moved back) are listed too, with canClean
+    restore-clean ID             remove ONLY the half-made copy of one restore that did not finish (asked for by
+                                 the person; an item that was moved aside is never touched). sys-ID: note that
+                                 the recovery helper removed it
+    record-system-failed ID CONFIG NUM REL MODE
+                                 note a system restore that did not finish and left a half-made copy with the helper
     restore-undo ID              undo one: the restored copy is moved aside into its journal folder, the item it
                                  replaced is moved back (nothing is ever deleted)
     record-system ID CONFIG NUM REL MODE DEST
@@ -453,6 +460,36 @@ def _move_aside(p: Path, into: Path) -> Path:
     return dst
 
 
+def _stash_part(part: Path, jdir: Path, journal: dict) -> str:
+    """A failed restore: move the half-made .part into the journal folder (listed, removed only when asked). If it
+    cannot go there (another disk, or full), remove it: it is only a copy of what is still in the restore point.
+    Returns "" or the path it was left at (then the message must say so, never "nothing was changed")."""
+    if not os.path.lexists(part):
+        return ""
+    try:
+        _move_aside(part, jdir / "partial")
+        return ""
+    except (OSError, shutil.Error):
+        pass
+    try:
+        if os.path.isdir(part) and not os.path.islink(part):
+            shutil.rmtree(part)
+        else:
+            os.unlink(part)
+        journal["partialRemoved"] = str(part)
+        return ""
+    except OSError:
+        journal["partialLeft"] = str(part)
+        return str(part)
+
+
+def _nothing(left: str, name: str) -> str:
+    if not left:
+        return "Nothing was changed: %s is as it was." % name
+    return ("%s itself is as it was, but a half-made hidden copy is left at %s (Earlier restores can remove it)."
+            % (name, left))
+
+
 def _keep_both_name(parent: Path, name: str, when: str) -> Path:
     stem, ext = name, ""
     if "." in name[1:]:
@@ -581,35 +618,35 @@ def cmd_restore(a) -> int:
         try:
             _copy_any(src, part)
         except OSError as e:
-            if os.path.lexists(part):
-                _move_aside(part, jdir / "partial")
+            left = _stash_part(part, jdir, journal)
             journal["state"] = "failed"
             journal["error"] = nice_error(e)
             _journal_write(jdir, journal)
             return out({"ok": False, "id": rid, "diskFull": e.errno in (errno.ENOSPC, errno.EDQUOT),
-                        "error": "%s Nothing was changed: %s is as it was." % (nice_error(e), name)})
+                        "error": "%s %s" % (nice_error(e), _nothing(left, name))})
         except shutil.Error as e:
-            if os.path.lexists(part):
-                _move_aside(part, jdir / "partial")
+            left = _stash_part(part, jdir, journal)
             journal["state"] = "failed"
             journal["error"] = str(e)[:400]
             _journal_write(jdir, journal)
             first = e.args[0][0][2] if e.args and e.args[0] and isinstance(e.args[0], list) else str(e)
             return out({"ok": False, "id": rid,
-                        "error": "Some files could not be read (%s). Nothing was changed." % str(first)[:160]})
+                        "error": "Some files could not be read (%s). %s" % (str(first)[:160], _nothing(left, name))})
         if mode == "replace" and os.path.lexists(target):
             kept = _move_aside(target, jdir / "replaced")
             journal["replaced"] = str(kept)
             _journal_write(jdir, journal)
         if os.path.lexists(target):
-            _move_aside(part, jdir / "partial")
+            left = _stash_part(part, jdir, journal)
             journal["state"] = "failed"
             _journal_write(jdir, journal)
-            return out({"ok": False, "id": rid, "error": "Something appeared at that place meanwhile. Nothing was changed."})
+            return out({"ok": False, "id": rid,
+                        "error": "Something appeared at that place meanwhile. " + _nothing(left, name)})
         os.rename(part, target)
         journal["state"] = "done"
         _journal_write(jdir, journal)
     except OSError as e:
+        left = _stash_part(part, jdir, journal) if "part" in locals() else ""
         # put a moved-aside item back if the swap itself failed
         if journal.get("replaced") and not os.path.lexists(target) and os.path.lexists(journal["replaced"]):
             try:
@@ -623,8 +660,11 @@ def cmd_restore(a) -> int:
             _journal_write(jdir, journal)
         except OSError:
             pass
+        msg = _nothing(left, name).replace("Nothing was changed: ", "")
+        if journal.get("replaced"):
+            msg = "The item that was there is kept safe at %s." % journal["replaced"]
         return out({"ok": False, "id": rid, "diskFull": e.errno in (errno.ENOSPC, errno.EDQUOT),
-                    "error": "%s %s is as it was." % (nice_error(e), name)})
+                    "error": "%s %s" % (nice_error(e), msg)})
     return out({"ok": True, "id": rid, "dest": str(target), "name": target.name, "replaced": journal["replaced"],
                 "made": journal["made"], "size": size, "files": files})
 
@@ -653,11 +693,83 @@ def cmd_restores(_a) -> int:
         names = []
     for n in names[:200]:
         j = _read_journal(STATE / n)
-        if not j or j.get("state") not in ("done", "undone", "system-done", "system-undone"):
+        if not j:
             continue
-        j["canUndo"] = j.get("state") in ("done", "system-done")
+        st = j.get("state")
+        j["canUndo"] = st in ("done", "system-done")
+        j["canClean"] = False
+        if st in ("failed", "cleaned"):
+            # a restore that did not finish: listed while it still holds something (HF4)
+            part = STATE / n / "partial"
+            left = j.get("partialLeft") or ""
+            j["partial"] = st == "failed" and (os.path.lexists(part) or bool(left and os.path.lexists(left)))
+            j["partialSize"] = tree_size(part)[0] if j["partial"] and os.path.lexists(part) else 0
+            rep_ = j.get("replaced") or ""
+            j["kept"] = rep_ if rep_ and os.path.lexists(rep_) else ""
+            if not j["partial"] and not j["kept"]:
+                continue
+            j["canClean"] = j["partial"]
+        elif st == "system-failed":
+            j["partial"] = True
+            j["canClean"] = True
+        elif st not in ("done", "undone", "system-done", "system-undone"):
+            continue
         rows.append(j)
     return out({"ok": True, "restores": rows})
+
+
+def cmd_restore_clean(a) -> int:
+    if len(a) != 1 or not re.fullmatch(r"(sys-)?\d{8}-\d{6}-\d{1,9}", a[0]):
+        return out({"ok": False, "error": "usage: restore-clean ID"})
+    jdir = STATE / a[0]
+    j = _read_journal(jdir)
+    if not j:
+        return out({"ok": False, "error": "That restore has no record."})
+    if a[0].startswith("sys-"):
+        if j.get("state") != "system-failed":
+            return out({"ok": False, "error": "That restore did not fail."})
+        j["state"] = "system-cleaned"
+        _journal_write(jdir, j)
+        return out({"ok": True, "id": a[0], "removed": 0})
+    if j.get("state") != "failed":
+        return out({"ok": False, "error": "That restore did not fail, so there is no half-made copy to remove."})
+    removed = 0
+    try:
+        part = jdir / "partial"
+        if os.path.lexists(part):
+            if os.path.isdir(part) and not os.path.islink(part):
+                shutil.rmtree(part)
+            else:
+                os.unlink(part)
+            removed += 1
+        left = j.get("partialLeft") or ""
+        if left:
+            lp = Path(left)
+            # only at the exact hidden name this restore used, next to where it was going
+            if (lp.name.startswith(".") and lp.name.endswith(".nyxus-restore-%s.part" % a[0])
+                    and str(lp.parent) == os.path.dirname(j.get("dest", "")) and os.path.lexists(lp)):
+                if lp.is_dir() and not lp.is_symlink():
+                    shutil.rmtree(lp)
+                else:
+                    os.unlink(lp)
+                removed += 1
+    except OSError as e:
+        return out({"ok": False, "error": nice_error(e)})
+    j["state"] = "cleaned"
+    _journal_write(jdir, j)
+    rep_ = j.get("replaced") or ""
+    return out({"ok": True, "id": a[0], "removed": removed, "kept": rep_ if rep_ and os.path.lexists(rep_) else ""})
+
+
+def cmd_record_system_failed(a) -> int:
+    if len(a) != 5 or not re.fullmatch(r"\d{8}-\d{6}-\d{1,9}", a[0]):
+        return out({"ok": False, "error": "usage: record-system-failed ID CONFIG NUM REL MODE"})
+    rid, config, num, rel, mode = a
+    jdir = STATE / ("sys-" + rid)
+    _journal_write(jdir, {"id": "sys-" + rid, "helperId": rid, "when": int(time.time()), "config": config,
+                          "num": int(num) if num.isdigit() else 0, "rel": rel, "name": os.path.basename(rel),
+                          "mode": mode, "dest": "", "replaced": "", "state": "system-failed"})
+    return out({"ok": True, "id": "sys-" + rid})
 
 
 def cmd_restore_undo(a) -> int:
@@ -812,7 +924,8 @@ def cmd_cache_check(a) -> int:
 
 VERBS = {"list": cmd_list, "ls": cmd_ls, "info": cmd_info, "restore": cmd_restore, "restores": cmd_restores,
          "restore-undo": cmd_restore_undo, "record-system": cmd_record_system,
-         "mark-system-undone": cmd_mark_system_undone, "pick-folder": cmd_pick_folder,
+         "mark-system-undone": cmd_mark_system_undone, "restore-clean": cmd_restore_clean,
+         "record-system-failed": cmd_record_system_failed, "pick-folder": cmd_pick_folder,
          "cache-check": cmd_cache_check}
 
 if __name__ == "__main__":

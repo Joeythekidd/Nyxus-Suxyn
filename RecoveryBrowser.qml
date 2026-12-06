@@ -381,7 +381,11 @@ Item {
             } else {
                 br.done = br.done.concat([{ ok: false, error: br.helperWords(sysProc.errText, code) }]);
                 br.queue = [];
-                br.next();
+                if (v && v.ok === false && v.partial && /^\d{8}-\d{6}-\d{1,9}$/.test(String(v.id))) {
+                    // the helper kept a half-made copy: note it so Earlier restores can offer to remove it (HF4)
+                    recordProc.command = ["python3", br.io, "record-system-failed", String(v.id), "root", String(br.openPt.num), sysProc.item, br.sheetMode];
+                    recordProc.running = true;
+                } else br.next();
             }
         }
     }
@@ -458,6 +462,44 @@ Item {
         }
     }
     Process { id: markProc; running: false }
+
+    // a restore that did not finish: remove ONLY its half-made copy, when the person asks (HF4). Home items by
+    // snapshots-io; system items by the helper (password), then the note is marked
+    function cleanRec(r) {
+        if (cleanProc.running || !r || !r.canClean) return;
+        if (r.state === "system-failed") {
+            cleanProc.sysId = String(r.id);
+            cleanProc.command = ["env", br.rootPath, "timeout", "-k", "5", "300", "/usr/bin/pkexec", br.helper, "restore-root-clean", String(r.helperId)];
+        } else {
+            cleanProc.sysId = "";
+            cleanProc.command = ["python3", br.io, "restore-clean", String(r.id)];
+        }
+        cleanProc.running = true;
+    }
+    Process {
+        id: cleanProc
+        running: false
+        property string sysId: ""
+        property string outText: ""
+        property string errText: ""
+        onRunningChanged: if (running) { outText = ""; errText = ""; }
+        stdout: StdioCollector { onStreamFinished: cleanProc.outText = String(this.text) }
+        stderr: StdioCollector { onStreamFinished: cleanProc.errText = String(this.text) }
+        onExited: function (code) {
+            var v = null;
+            try { var ls = cleanProc.outText.trim().split("\n"); v = JSON.parse(ls[ls.length - 1]); } catch (e) { v = null; }
+            br.resultOk = code === 0 && v !== null && v.ok === true;
+            if (br.resultOk) {
+                br.resultText = qsTr("The half-made copy was removed. Nothing else was touched.")
+                                + (v.kept === true || (v.kept && v.kept !== "") ? " " + qsTr("The item that was there is still kept safe.") : "");
+                if (cleanProc.sysId !== "") { markProc.command = ["python3", br.io, "restore-clean", cleanProc.sysId]; markProc.running = true; }
+            } else {
+                br.resultText = cleanProc.sysId !== "" ? br.helperWords(cleanProc.errText, code) : (v && v.error ? String(v.error) : br.exitWords(code));
+            }
+            restoresTimer.restart();
+        }
+    }
+    Timer { id: restoresTimer; interval: 400; onTriggered: restoresProc.running = true }
 
     // home restore points: allow this account to open them (one password, kept)
     function unlockHome() {
@@ -801,7 +843,7 @@ Item {
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s4
                         Rectangle {
-                            Layout.preferredWidth: 14; Layout.preferredHeight: 14; radius: 3
+                            Layout.preferredWidth: 14; Layout.preferredHeight: 14; radius: Theme.rTick
                             color: fr.marked ? Theme.copper : "transparent"
                             border.width: 1; border.color: fr.marked ? Theme.copperGlow : Theme.soften(Theme.text, 0.35)
                             SetGlyph { anchors.centerIn: parent; visible: fr.marked; name: "check"; size: 10; color: Theme.void_ }
@@ -907,6 +949,26 @@ Item {
                             onClicked: br.undoIds([rr.modelData.state === "system-done" ? rr.modelData.id + "|" + rr.modelData.helperId : rr.modelData.id]) }
             }
         }
+        // restores that did not finish and still hold a half-made copy, or the item they moved aside (HF4):
+        // nothing is removed by itself; the person can remove the half-made copy (never the kept item)
+        Repeater {
+            model: br.mode === "list" ? br.restores.filter(function (r) { return r.canClean || (r.kept && r.kept !== ""); }).slice(0, 3) : []
+            delegate: RowLayout {
+                id: fr2
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: Theme.s5
+                SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap
+                       text: qsTr("Restoring “%1” on %2 did not finish").arg(fr2.modelData.name).arg(Qt.formatDateTime(new Date(fr2.modelData.when * 1000), "d MMM, HH:mm"))
+                             + (fr2.modelData.canClean ? " · " + (fr2.modelData.partialSize > 0 ? qsTr("a half-made copy uses %1").arg(br.human(fr2.modelData.partialSize)) : qsTr("a half-made copy is kept"))
+                                                        : "")
+                             + (fr2.modelData.kept && fr2.modelData.kept !== "" ? " · " + qsTr("the item that was there is kept safe at %1").arg(fr2.modelData.kept) : "")
+                       color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                SetButton { visible: fr2.modelData.canClean === true; text: qsTr("Remove half-made copy"); icon: "trash"; small: true; ghost: true; tone: br.tone
+                            busy: cleanProc.running; busyText: qsTr("Removing…"); onClicked: br.cleanRec(fr2.modelData) }
+            }
+        }
     }
 
     // ═══ the sheet: how to bring it back (modal over the browser) ═══════════════════════════════════
@@ -969,9 +1031,9 @@ Item {
                     Rectangle { anchors.fill: parent; radius: Theme.r1
                                 color: opt.on ? Theme.soften(Theme.copper, 0.16) : (oHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
                                 border.width: opt.on ? 1 : 0; border.color: Theme.soften(Theme.copperGlow, 0.5) }
-                    Rectangle { x: Theme.s4; y: Theme.s4; width: 14; height: 14; radius: 7; color: "transparent"
+                    Rectangle { x: Theme.s4; y: Theme.s4; width: 14; height: 14; radius: Theme.rFull; color: "transparent"
                                 border.width: 1; border.color: opt.on ? Theme.copperGlow : Theme.soften(Theme.text, 0.4)
-                                Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: 3; color: Theme.copperGlow; visible: opt.on } }
+                                Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: Theme.rFull; color: Theme.copperGlow; visible: opt.on } }
                     ColumnLayout {
                         id: optCol
                         x: Theme.s4 + 14 + Theme.s4
