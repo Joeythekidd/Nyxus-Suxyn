@@ -574,7 +574,7 @@ Item {
                 text: ar.app ? start.marked(ar.app.name, ar.hi) : ""
                 color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp }
-            Text { visible: ar.hint !== ""; text: ar.hint; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
+            Text { visible: ar.hint !== ""; text: ar.hint; textFormat: Text.PlainText; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                 renderType: Theme.textCrisp }
         }

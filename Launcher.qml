@@ -1508,10 +1508,12 @@ PanelWindow {
     // D9: "@act:sleep?" (Sleep reached by part of a word) arms first; the row then says "Press Enter again to
     // sleep" and only a second Enter / click within 6 s suspends. Typing anything else disarms it.
     property string armedAct: ""
+    property real armedAt: 0   // HF2: a held / auto-repeating Enter or a fast double-tap must not suspend
     Timer { id: disarmT; interval: 6000; onTriggered: root.armedAct = "" }
     function doAction(id) {
         if (id === "sleep?") {
-            if (root.armedAct !== "sleep") { root.armedAct = "sleep"; disarmT.restart(); return; }
+            if (root.armedAct !== "sleep") { root.armedAct = "sleep"; root.armedAt = Date.now(); disarmT.restart(); return; }
+            if (Date.now() - root.armedAt < 700) return;   // too soon after arming: stay armed, do nothing
             id = "sleep";
         }
         root.armedAct = "";

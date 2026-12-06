@@ -556,6 +556,7 @@ Singleton {
     // click, and the owner saw pages that were there but opened nothing.
     function openSettings(key) {
         var k = (key === undefined || key === null) ? "" : String(key);
+        runOpen = false;   // HF1: Settings must not open underneath the Run card
         settingsRequested(k);
     }
 
