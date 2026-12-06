@@ -412,7 +412,8 @@ SetPage {
                                                 : qsTr("battery −%1 %").arg(b.drop_pct.toFixed(1)));
         if (r.deep_sleep && r.deep_sleep.share !== null && r.deep_sleep.share !== undefined)
             parts.push(qsTr("deep sleep %1 %").arg(Math.round(r.deep_sleep.share * 100)));
-        if (r.ok) parts.push(qsTr("everything came back"));
+        if (r.notes && r.notes.length > 0) parts.push(String(r.notes[0]));
+        else if (r.ok) parts.push(qsTr("everything came back"));
         return parts.join(" · ");
     }
 
@@ -1067,8 +1068,10 @@ SetPage {
             icon: "history"
             title: qsTr("Last sleep")
             sub: page.lastSleepSub
-            chip: !page.lastSleep ? "" : (page.lastSleep.ok ? qsTr("OK") : qsTr("Problems"))
-            chipTone: !page.lastSleep ? "dim" : page.lastSleep.ok ? "ok"
+            chip: !page.lastSleep ? "" : (!page.lastSleep.ok ? qsTr("Problems")
+                  : (page.lastSleep.lock && page.lastSleep.lock.locked === null ? qsTr("Checked partly") : qsTr("OK")))
+            chipTone: !page.lastSleep ? "dim"
+                      : page.lastSleep.ok ? (page.lastSleep.lock && page.lastSleep.lock.locked === null ? "warn" : "ok")
                       : (page.lastSleep.kind === "lost" || page.lastSleep.kind === "failed" ? "hot" : "warn")
         }
 
