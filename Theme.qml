@@ -1188,6 +1188,19 @@ Singleton {
     // Pale glacier for the bar / power seam. glacier[5] and [6] are the
     // bright anchors (the pale ice the owner named). glacier[0] teal is
     // not in this ramp — it stays hover light, never dye.
+    // ── the ROSE living-paint dye (12-06) · same BRIGHT/dark/dark/dark/mid/bright/BRIGHT ladder as glacier,
+    // built from the rose ramp: deep indigo/plum darks so the swirls sit IN the glass, an indigo seam,
+    // magenta filaments and a blush peak, so the paint reads as the rose light, not white.
+    readonly property var paintRoseLight: [
+        roseBlush,   // pale BRIGHT
+        "#1c1244",   // dark: deep indigo
+        "#160c34",   // dark: ink violet
+        "#26103f",   // dark: plum
+        roseIndigo,  // mid seam
+        roseMagenta, // bright filament
+        "#ffd0e6"    // peak: blush white
+    ]
+
     readonly property var paintPaleGlacier: [
         paintLayers.glacier[5],  // #F2B5FF pale BRIGHT
         paintLayers.glacier[1],  // dark
@@ -1449,6 +1462,10 @@ Singleton {
         // still reads lookLayer, so only the dye brightens, not the accents.
         if (lookMagma)
             return theme.paintEmberGlow;
+        // ROSE (decision #97/#99, Joseph 12-06 3:40 PM "make the swirls colors match our theme"):
+        // the living paint wears the rose ramp while the Rose material is on. Off = the glacier ladder below.
+        if (theme.rose)
+            return theme.paintRoseLight;
         var k = Prefs.swirlPreview;
         if (k === "wine")
             return theme.paintPaleWine;
