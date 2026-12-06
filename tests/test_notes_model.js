@@ -34,4 +34,17 @@ eq(c.search(ns, "nothing-here").length, 0, "search no hit");
 const b = c.blocksOf("# H\n\ntext **b**\n\n```\ncode\n```\n- a\n- b\n");
 eq(b.length >= 4, true, "markdown -> blocks (" + b.length + ")");
 eq(c.inlineHtml("<b>&", {}).indexOf("<b>"), -1, "inline html escapes raw tags");
+// pictures + attachments (audit Q1)
+const pb = c.blocksOf("# T\n![cat|small](_media/c.png)\n![dog](_media/d.png)\n[Report (v2).pdf](_media/files/r.pdf)\n[web](https://x.org)\n[up](_media/../../etc/passwd)\n");
+eq(pb.filter(x => x.type === "image").map(x => [x.alt, x.size, x.src, x.line]), [["cat", "small", "_media/c.png", 1], ["dog", "", "_media/d.png", 2]], "picture blocks carry name + size + line");
+const fb = c.blocksOf("# T\n[Report v2.pdf](_media/files/r.pdf)\n[web](https://x.org)\n[up](_media/../../etc/passwd)\n");
+eq(fb.filter(x => x.type === "file").map(x => [x.name, x.src, x.line]), [["Report v2.pdf", "_media/files/r.pdf", 1]], "only links into _media are attachment chips (web links and .. are not)");
+eq(c.blocksOf("[a.pdf](_media/files/a.pdf)\n")[0].type !== "file", true, "the title line is never a chip");
+eq(c.picWithSize("![cat|small](_media/c.png)", "full"), "![cat|full](_media/c.png)", "resize small -> full");
+eq(c.picWithSize("  ![cat](_media/c.png) ", "small"), "  ![cat|small](_media/c.png) ", "resize keeps indentation");
+eq(c.picWithSize("![cat|full](_media/c.png)", "medium"), "![cat](_media/c.png)", "medium is the default (no suffix)");
+eq(c.picWithSize("text", "small"), null, "resize refuses a non-picture line");
+eq(c.plainOf("# T\n![cat|small](_media/c.png)\n[R.pdf](_media/files/r.pdf)\n").indexOf("[attachment: R.pdf]") >= 0
+   && c.plainOf("# T\n![cat|small](_media/c.png)\n").indexOf("[picture: cat]") >= 0, true, "plain text names pictures + attachments");
+eq(c.snippetOf("# T\n![cat|small](_media/c.png) hi"), "\u25a3 cat hi", "snippet drops the size word");
 process.exit(fails ? 1 : 0);
