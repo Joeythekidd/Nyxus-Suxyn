@@ -29,7 +29,7 @@ RowLayout {
 
     spacing: Theme.s5
 
-    // TRK-2407 — the mockup's `.srow .ic` is a fixed 20 px column that never
+    // the mockup's `.srow .ic` is a fixed 20 px column that never
     // shrinks (`width:20; flex:0 0 20px`). This was a bare `Text` carrying
     // only `Layout.preferredWidth`, which is a REQUEST: a row whose minimum
     // exceeds what it is given shrinks a preferred-width item, and a centred

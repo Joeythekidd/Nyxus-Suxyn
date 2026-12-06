@@ -194,9 +194,14 @@ Item {
             stack.closeKey(keys[keys.length - 1]);
         return keys.length > 0;
     }
-    function invoke(a) {
+    // app: the card's sender. Q-033: the window the action opens, or the sender's window it brings forward, is the
+    // user's; the launch is written down under the SENDER's name only, so if the action opens nothing (a snooze, a
+    // "mark as read") no other window can take it. With no sender name nothing is written down.
+    function invoke(a, app) {
         if (!a)
             return;
+        if (app && String(app).trim().length > 0)
+            WinCtl.noteLaunch(String(app));
         try {
             a.invoke();
         } catch (e) {
@@ -365,7 +370,7 @@ Item {
 
                     // Clicking the card does what the sender asked for, then closes THE CARD.
                     onActivated: {
-                        stack.invoke(slot.defaultAct);
+                        stack.invoke(slot.defaultAct, slot.appName);
                         stack.closeKey(slot.key);
                     }
                     onCloseRequested: function (how) { stack.closeKey(slot.key); }
@@ -374,7 +379,7 @@ Item {
                         stack.closeKey(slot.key);
                     }
                     onActionTriggered: function (index) {
-                        stack.invoke(tc.actions[index]);
+                        stack.invoke(tc.actions[index], slot.appName);
                         if (slot.progId === "") stack.closeKey(slot.key);
                     }
                     onMenuRequested: function (x, y) {

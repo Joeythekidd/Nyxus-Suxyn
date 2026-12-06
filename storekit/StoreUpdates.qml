@@ -19,6 +19,8 @@ ColumnLayout {
     readonly property var s: up.store
     property string openId: ""
     property var notes: ({})
+    property bool luOpen: false
+    readonly property var lu: up.s && up.s.lastUpdate ? up.s.lastUpdate : ({})
     spacing: Theme.s5
 
     readonly property var au: up.s ? up.s.autoupdate : ({})
@@ -72,7 +74,9 @@ ColumnLayout {
     }
     function runLine(r) {
         if (!r) return "";
-        var k = r.kind === "OK" ? (r.selfcheck === "failed" ? qsTr("Updated — self-check failed") : qsTr("Updated")) : r.kind === "SKIP" ? qsTr("Skipped") : r.kind === "DRY-RUN" ? qsTr("Test run") : r.kind;
+        var k = r.kind === "OK" ? (r.selfcheck === "failed" ? qsTr("Updated — self-check failed") : qsTr("Updated")) : r.kind === "SKIP" ? qsTr("Skipped")
+              : r.kind === "DRY-RUN" ? qsTr("Test run") : r.kind === "NONE" ? qsTr("Up to date") : r.kind === "FAIL" ? qsTr("Failed")
+              : r.kind === "WARN" ? qsTr("Warning") : r.kind === "NOTE" ? qsTr("Note") : r.kind;
         return k + ": " + r.text.replace(/\s*Self-check FAILED.*$/, "").replace(/ — see .*$/, "").replace(/; undo with.*$/, "");
     }
 
@@ -155,7 +159,91 @@ ColumnLayout {
                     spacing: Theme.s3
                     Layout.alignment: Qt.AlignRight
                     SetButton { small: true; ghost: true; icon: "gear"; text: qsTr("Schedule…"); onClicked: up.s.openSettingsUpdates() }
-                    SetButton { small: true; ghost: true; icon: "clock"; text: qsTr("Undo last update…"); onClicked: up.s.askRollback() }
+                }
+            }
+        }
+    }
+
+    // Q-021 — the LAST update, and the one-click way back. Read from
+    // pacman.log (no password to look): when, what changed (from → to), the
+    // snapshot pair snap-pac took around it. "Undo this update…" asks once,
+    // showing exactly this, then reverts through nyxus-update --rollback.
+    Item {
+        id: luCard
+        Layout.fillWidth: true
+        visible: up.lu && up.lu.ok !== undefined
+        Layout.preferredHeight: luCol.implicitHeight + 2 * Theme.s5
+        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
+                     border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : Theme.soften(Theme.text, Theme.aWash) }
+        ColumnLayout {
+            id: luCol
+            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+            anchors.margins: Theme.s5
+            spacing: Theme.s3
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s5
+                SetGlyph { name: "refresh"; size: 14; color: up.lu.found ? Theme.copper : Theme.textDim; Layout.alignment: Qt.AlignTop }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s1
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: up.lu.ok === false ? qsTr("Could not read the update history")
+                            : !up.lu.found ? qsTr("No system update in the history yet")
+                            : qsTr("Last update · %1").arg(up.s.fmtWhen(up.lu.ts))
+                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        renderType: Theme.textCrisp
+                        Layout.fillWidth: true
+                        text: up.lu.ok === false ? String(up.lu.error || "")
+                            : !up.lu.found ? qsTr("When an update runs, it shows here with what it changed and a way to undo it.")
+                            : [qsTr("%1 packages changed").arg(up.lu.count),
+                               up.lu.pair ? qsTr("snapshots %1 → %2").arg(up.lu.pre).arg(up.lu.post) : qsTr("no snapshot pair recorded"),
+                               up.lu.kernel ? qsTr("kernel or driver included") : "",
+                               up.lu.status !== "completed" ? qsTr("did not finish") : ""].filter(function (x) { return x.length; }).join("  ·  ")
+                        color: up.lu.found && up.lu.status !== "completed" ? Theme.warn : Theme.textMuted
+                        font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                    }
+                }
+                SetButton { small: true; ghost: true; icon: up.luOpen ? "chevd" : "list"; visible: !!up.lu.found
+                            text: up.luOpen ? qsTr("Hide changes") : qsTr("What changed"); onClicked: up.luOpen = !up.luOpen }
+                // Undo only when what is shown is exactly what would be undone (Q-021 D5);
+                // otherwise the way back is Recovery, and the card says why
+                SetButton { small: true; icon: "clock"; visible: !!up.lu.found && up.lu.undo === "ok"; text: qsTr("Undo this update…")
+                            enabled: up.s && !(up.s.txCur && up.s.txCur.action === "rollback"); onClicked: up.s.askRollback() }
+                SetButton { small: true; ghost: true; icon: "history"; visible: !!up.lu.found && up.lu.undo !== "ok"; text: qsTr("Open Recovery")
+                            onClicked: up.s.openRecovery() }
+            }
+            // why there is no Undo for this one (Q-021 D5): said in full, under the row
+            Text {
+                renderType: Theme.textCrisp
+                Layout.fillWidth: true
+                Layout.leftMargin: 14 + Theme.s5
+                visible: !!up.lu.found && !!up.lu.undo && up.lu.undo !== "ok"
+                text: visible && up.s ? up.s.noUndoReason(up.lu) : ""
+                color: Theme.textMuted
+                font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+            }
+            Flow {
+                Layout.fillWidth: true
+                Layout.leftMargin: 14 + Theme.s5
+                visible: up.luOpen && !!up.lu.found
+                spacing: Theme.s2
+                Repeater {
+                    model: up.luOpen && up.s ? up.s.updateLines(up.lu, 60) : []
+                    delegate: Text {
+                        required property var modelData
+                        renderType: Theme.textCrisp
+                        width: Math.min(implicitWidth, Math.floor(luCol.width / 2) - Theme.s6)
+                        text: modelData
+                        color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        elide: Text.ElideRight
+                        rightPadding: Theme.s6
+                    }
                 }
             }
         }

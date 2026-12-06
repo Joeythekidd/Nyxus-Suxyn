@@ -91,7 +91,7 @@ Singleton {
     // last warning before the machine stops would reproduce exactly that
     // defect for the people most likely to be presenting when it happens.
     function _announce(summary, body, critical, soundEv) {
-        // TRK-3190: one door. Critical still force-breaks Quiet (GAP-933).
+        // one door. Critical still force-breaks Quiet (GAP-933).
         Sys.announce(summary, body, "Battery", soundEv || "notification", critical);
     }
 

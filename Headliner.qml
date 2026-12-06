@@ -68,7 +68,7 @@ PanelWindow {
 
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
-    // TRK-3605 · THE SKY LIVES ON `Background`, NOT `Bottom`.
+    // THE SKY LIVES ON `Background`, NOT `Bottom`.
     //
     // The owner, 2026-09-01: "my background image goes over the widgets some
     // how". It does, and it is a stacking order rather than anything about the
@@ -214,7 +214,7 @@ PanelWindow {
         qualityTier: root.qualityTier
         // The commissioned look, unchanged: 0.45 twinkle depth, full density,
         // full master. These are the three numbers `uLook` has always carried.
-        // ── TRK-3491 · owner 2026-08-30: "intensify the stars even more" ──
+        // ── owner 2026-08-30: "intensify the stars even more" ──
         // ⚠ THESE ARE THE LIVE VALUES, and the defaults in HeadlinerSky.qml
         // are not. That file declares 0.45 / 1.0 / 1.0 too, so raising them
         // there looks like it should work and changes nothing — this

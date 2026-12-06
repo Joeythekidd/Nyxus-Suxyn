@@ -11,7 +11,7 @@ import Quickshell.Hyprland
 
 // Inline chip = WidgetChip's face (Widgets.qml): panelMid + swellGround
 // + GlassEdge body 0 / wash 0 + glacier[4] 1 px seam. No extra crown.
-// Density is the swell, never GlassEdge.body (WIP-259).
+// Density is the swell, never GlassEdge.body.
 Pane {
     id: gchip
     elevation: 1

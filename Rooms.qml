@@ -1,5 +1,5 @@
 pragma Singleton
-// Nyxus Suxyn — THE ROOMS: the one source of truth (TRK-1700).
+// Nyxus Suxyn — THE ROOMS: the one source of truth.
 //
 // WHY A SINGLETON. Four things need to know which workspace a room sits on:
 // the arrow keys, the map's click, the carry move and the shelf launch. Two
@@ -96,7 +96,7 @@ Singleton {
         var w = (map.wallpapers || {})[name];
         return (typeof w === "string" && w !== "") ? w : "";
     }
-    // how many windows sit in a room. `lastIpcObject` does not stream (WIP-117),
+    // how many windows sit in a room. `lastIpcObject` does not stream,
     // so callers refresh before they show — `refresh()` is the one place that
     // asks, and nothing here polls.
     function countOf(ws) {

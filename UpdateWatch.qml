@@ -15,12 +15,12 @@ Singleton {
     property int count: 0
     readonly property bool hasUpdates: count > 0
 
-    // TRK-3215 — WHEN it was last checked, not just how many. The same file
+    // WHEN it was last checked, not just how many. The same file
     // already carries it: `nyxus-update-check` writes
     // `{"count": N, "checked": <epoch seconds>}`. Zero means the check has
     // never run on this machine (or the file is unreadable).
     //
-    // TRK-3538 — every branch here is a fragment meant to follow a
+    // every branch here is a fragment meant to follow a
     // "checked " prefix ("checked 5 min ago", "checked just now", "checked
     // never"). It used to return the standalone clause "never checked" for
     // the zero case, which read fine alone but stuttered wherever a caller

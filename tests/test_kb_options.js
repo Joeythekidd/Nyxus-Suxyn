@@ -25,4 +25,18 @@ eq(ctx.isToggle("__proto__"), false, "proto is not a toggle");
 eq(ctx.merge("caps:escape;dispatch exec x", "alt_shift_toggle"), null, "';' refused");
 eq(ctx.without("caps:escape dispatch", "alt_shift_toggle"), null, "space inside an option refused");
 eq(ctx.merge("caps:escape,lv3:ralt_switch,grp_led:scroll,terminate:ctrl_alt_bksp", ""), "caps:escape,lv3:ralt_switch,grp_led:scroll,terminate:ctrl_alt_bksp", "real XKB names pass");
+// set-coverage-1205: Caps Lock + Compose families
+eq(ctx.mergeFamily("grp:alt_shift_toggle,compose:ralt", "caps", "escape"), "grp:alt_shift_toggle,compose:ralt,caps:escape", "caps added, others kept");
+eq(ctx.mergeFamily("caps:escape,compose:ralt", "caps", "ctrl_modifier"), "compose:ralt,caps:ctrl_modifier", "caps replaced");
+eq(ctx.mergeFamily("caps:escape,compose:ralt", "caps", ""), "compose:ralt", "caps normal removes caps:");
+eq(ctx.mergeFamily("caps:escape", "compose", "rwin"), "caps:escape,compose:rwin", "compose added");
+eq(ctx.mergeFamily("caps:escape", "caps", "evil;x"), "", "unknown caps value adds nothing");
+eq(ctx.mergeFamily("caps:escape", "__proto__", "x"), "caps:escape", "unknown family adds nothing");
+eq(ctx.mergeFamily("caps:escape;dispatch", "caps", "none"), null, "unsafe live refused");
+eq(ctx.withoutFamily("grp:caps_toggle,caps:swapescape,compose:menu", "caps", "swapescape"), "grp:caps_toggle,compose:menu", "reset takes out ours only");
+eq(ctx.withoutFamily("caps:escape", "caps", "none"), "caps:escape", "reset when ours is not live changes nothing");
+eq(ctx.familyValue("grp:alt_shift_toggle,caps:escape,compose:ralt", "compose"), "ralt", "live family value");
+eq(ctx.familyValue("[[EMPTY]]", "caps"), "", "no family value");
+eq(ctx.isFamilyValue("caps", "escape"), true, "known caps value");
+eq(ctx.isFamilyValue("compose", "escape"), false, "caps value is not a compose value");
 if (fails) process.exit(1); console.log("test_kb_options: ok");

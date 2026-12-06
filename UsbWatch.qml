@@ -258,7 +258,7 @@ Singleton {
                 continue;
             var dev = after[k];
             if (watch.notify) {
-                // TRK-3191: one door. Quiet/DND is Sys.announce's job.
+                // one door. Quiet/DND is Sys.announce's job.
                 Sys.announce(dev.name,
                              dev.mount !== ""
                              ? "Connected · ready at " + dev.mount

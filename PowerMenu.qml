@@ -126,7 +126,7 @@ PanelWindow {
           cmd: ["loginctl", "lock-session"] },
         { id: "sleep",    label: qsTr("Sleep"),     icon: "moon",
           cmd: ["systemctl", "suspend"] },
-        // TRK-1301 / TRK-1600, superseded 2026-11-28 by the owner's "no disabled
+        // superseded 2026-11-28 by the owner's "no disabled
         // rows" rule (LAYOUT_GRAMMAR 9c): when hibernate is not possible on this
         // box the tile is HIDDEN, with no sentence under the deck (it used to be
         // a greyed tile + a reason). It appears as soon as the probe says yes.
@@ -221,7 +221,7 @@ PanelWindow {
         root.pendingAt = 0;
     }
 
-    // -- hibernate availability (TRK-1301) ----------------------------
+    // -- hibernate availability ----------------------------
     // `nyxus-hibernate --check --json` is the ONE place this question is
     // answered: kernel support, a disk-backed swap >= RAM, resume= on the
     // running command line, logind's own verdict, and the installer's
@@ -437,7 +437,7 @@ PanelWindow {
             height: 150
             active: Prefs.swirlEnabled && Bus.powerOpen
             sourceComponent: Swirl {
-                // ── TRK-3720 · MATCH THE BOTTOM BAR ──────────────────────
+                // ── MATCH THE BOTTOM BAR ──────────────────────
                 // Owner: "swirl color needs to match the bottom bar swirls".
                 //
                 // The ramp was NEVER the difference — this Swirl inherits the
@@ -461,7 +461,7 @@ PanelWindow {
                 // times; the fourth should cost `matchBar: false`, which
                 // restores exactly the colour treatment he praised.
                 //
-                // TRK-4177 · false now, owner request. The reference moved
+                // false now, owner request. The reference moved
                 // again: he wants every surface to wear the START MENU's
                 // swirls, and Start runs the colour branch. `matchBar: false`
                 // is that branch, and it is the very treatment this comment
@@ -488,7 +488,7 @@ PanelWindow {
                 force: 4400
                 decayRate: 0.30
                 simShort: 80
-                // TRK-3669 · 1.75 -> 1.15. The owner's note on the first ice
+                // 1.75 -> 1.15. The owner's note on the first ice
                 // render was that it read NEON rather than matte, and the ramp
                 // was not the cause: swapping the bright stop for its
                 // half-saturation twin moved rendered saturation 0.62 -> 0.63,
@@ -499,7 +499,7 @@ PanelWindow {
                 // the build by a wide margin. 1.15 puts it between Spill and
                 // BarSeam and leaves the solver's structure intact.
                 exposure: matchBar ? 1.30 : 1.15
-                // TRK-3669 · 0.9 -> 0.62. Exposure fixed the STRUCTURE (the
+                // 0.9 -> 0.62. Exposure fixed the STRUCTURE (the
                 // solver's turbulence is visible again instead of a blown white
                 // band) but the sweep's ends still read hot. Opacity is the
                 // right lever for that and exposure is not: dropping exposure
@@ -640,7 +640,7 @@ PanelWindow {
                         radius: Theme.r2
                         opacity: act.fade
                         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
-                        // TRK-3370 — the widgets' stack (opaque elevated floor as
+                        // the widgets' stack (opaque elevated floor as
                         // the Pane fill, panelMid + swellGround below), replacing
                         // the glassFill wash: the tiles now stand on the same
                         // slab as every widget. Hover is a wash OVER the stack.
@@ -683,7 +683,7 @@ PanelWindow {
                             radiusTR: Theme.r2
                             radiusBR: Theme.r2
                             radiusBL: Theme.r2
-                            // TRK-3629 · quieted with the Start menu and the side panel.
+                            // quieted with the Start menu and the side panel.
                             // `edging` scales the Lip and the Sheen — the layers the owner
                             // saw stacked on the Start menu's edge on 2026-09-01. This
                             // surface had never set it either, so it took the 1.0 default
@@ -693,7 +693,7 @@ PanelWindow {
                             // Nothing else moves — body stays 0, the swell, ReactiveEdge and
                             // the seam are untouched.
                             edging: 0.85
-                            // Deliberately NO body (WIP-259). These five tiles are
+                            // Deliberately NO body. These five tiles are
                             // the one floating surface whose backdrop this shell
                             // controls: the power menu dims the entire screen
                             // behind itself first, so there is no window left to
