@@ -1,7 +1,7 @@
 .pragma library
 // HealthGate.js — when "Memory is tight" / "Disk is filling" may pop up as a toast (pure: no QML, no I/O).
 //
-// Joseph 12-05: these two kept popping up while agents worked. They already live, quietly, on the bar's
+// Owner request 12-05: these two kept popping up while agents worked. They already live, quietly, on the bar's
 // HEALTH line (Condition.qml); a toast is now the rare exception:
 //   · memory   only when really low: under 1 GiB available, or swap more than 80 % used. 90 % "used" with
 //              a full page cache is a healthy machine and says nothing. At most once per 4 hours.
