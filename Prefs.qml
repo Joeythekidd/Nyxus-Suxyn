@@ -537,6 +537,9 @@ Singleton {
     readonly property bool reducedMotion: adapter.reduced_motion
     readonly property real textScale: Schema.coerce("font_scale", adapter.font_scale)
     readonly property bool highContrast: adapter.high_contrast
+    // ROSE (decision #97): the rose-light material on the widget column + tray flyout (Theme.rose). Default ON;
+    // false = the look before it, exactly.
+    readonly property bool materialRose: adapter.material_rose
 
     // TRK-4210 · Settings ▸ Fonts had been telling GTK/Qt/fontconfig only.
     // Theme.qml still hardcoded Inter / JetBrains / 13 px, so the shell was the
@@ -1118,6 +1121,7 @@ Singleton {
             property bool reduced_motion: false
             property real font_scale: 1.0
             property bool high_contrast: false
+            property bool material_rose: true
             property string ui_font_family: "Inter"
             property string ui_font_mono: "JetBrainsMono Nerd Font"
             property int ui_font_size: 11

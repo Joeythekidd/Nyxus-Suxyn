@@ -2841,6 +2841,77 @@ Singleton {
     readonly property int  hStart:     672  // Start card height
     readonly property int  lhBody:     20   // body line height (the caret uses this)
 
+    // ══ ROSE (decision #97, Joseph 12-06 ~9:40 AM; spec scratch/blend-1206/live/PORT.md, css/rose4.css) ══════════
+    // ONE light, the rose wallpaper's: cobalt from the lower left, rose from the upper right, violet where they meet.
+    // At rest it only catches the EDGE (a 1 px rim on a dark body); ON it comes up from underneath (RimLight.qml).
+    // Lives inside the widget column + the tray flyout only; the StartSlab glass, the bar, lock and greeter are
+    // untouched. `material_rose` (Prefs.materialRose, default ON) switches it; OFF = today's look exactly (every
+    // call site reads `Theme.rose ? rose : today`). Copper = heat only (fans, temperatures, the power key);
+    // azure = water only.
+    readonly property bool  rose: Prefs.materialRose
+    // 1.1 the palette
+    readonly property color roseCobalt:   "#3D6BFF"
+    readonly property color roseIndigo:   "#6450FF"
+    readonly property color roseViolet:   "#9B4DFF"
+    readonly property color roseMagenta:  "#D24BEA"
+    readonly property color rosePink:     "#FF4F9E"   // PORT.md calls it `rose`; that name is the switch here
+    readonly property color roseBlush:    "#FFA6D0"
+    readonly property color roseAzure:    "#2CB1FF"   // water data only
+    readonly property color roseAzureText: "#5CC3FF"  // water, as text
+    readonly property color roseInk:      "#0A0715"
+    readonly property color roseTrack:    Qt.rgba(150/255, 160/255, 255/255, 0.10)
+    readonly property color roseEdgeCool: Qt.rgba(150/255, 160/255, 255/255, 0.14)
+    readonly property color roseLavender: Qt.rgba(150/255, 160/255, 255/255, 1)        // the cool edge hue (soften() it)
+    readonly property color roseLilac:    Qt.rgba(176/255, 170/255, 255/255, 1)        // the scroll thumb hue
+    readonly property color roseScale:    Qt.rgba(178/255, 184/255, 214/255, 0.86)     // a graph's scale figures
+    readonly property color rosePearl:    "#d2c9f6"   // a lit knob / thumb, foot
+    readonly property color roseKnobTop:  "#c3c8e2"   // an off knob, top
+    readonly property color roseKnobFoot: "#9298ba"   // an off knob, foot
+    readonly property color roseCalBlue:  "#6F8BFF"   // a calendar event mark
+    readonly property color roseHeatDeep: "#A8431B"   // the heat ramp (the power key): deep, copper, glow
+    readonly property color roseHeatMid:  "#C05729"
+    readonly property color roseHeatHi:   "#E6804D"
+    readonly property color roseHeatHot:  "#FFE3D1"   // the power glyph on hover
+    readonly property color roseShadowInk: Qt.rgba(8/255, 4/255, 20/255, 0.70)         // text on a lit plate: 0 1px 2px
+    readonly property color roseBadgeInk: Qt.rgba(3/255, 2/255, 8/255, 0.55)           // a badge's body
+    readonly property color roseGroove:   Qt.rgba(3/255, 2/255, 8/255, 0.70)           // a meter / slider groove
+    readonly property color roseRainFoot: Qt.rgba(61/255, 107/255, 255/255, 0.42)      // rain bars, foot
+    readonly property color roseRainTip:  Qt.rgba(92/255, 178/255, 255/255, 0.95)      // rain bars, tip
+    readonly property color roseRainCap:  Qt.rgba(214/255, 236/255, 255/255, 0.95)     // rain bars, the 3 x 1 lit cap
+    readonly property color rosePool:     Qt.rgba(120/255, 84/255, 255/255, 0.26)      // the violet pool on a well's floor
+    readonly property color roseWaterPool: Qt.rgba(44/255, 177/255, 255/255, 0.22)     // the pool on a water well
+    readonly property color roseWhite:    "#ffffff"   // lit text, ticks, the "now" point
+    readonly property color roseNowGlow:  Qt.rgba(150/255, 90/255, 255/255, 0.44)      // a hero floor's glow under "now"
+    // ONE ramp (stops 0, .24, .50, .76, 1) for rim, sheet, lip and meters
+    readonly property var   roseRamp:     [roseCobalt, roseIndigo, roseViolet, roseMagenta, rosePink]
+    readonly property var   roseRampAt:   [0, 0.24, 0.50, 0.76, 1]
+    // the lip: the ramp lifted 42 % toward white
+    readonly property var   roseLip:      ["#8FA9FF", "#A79AFF", "#CBA0FF", "#EDA0F6", "#FFA6D0"]
+    // 1.2 NEW in round 4
+    readonly property real  rimRest:      0.46
+    readonly property real  litHover:     0.28
+    readonly property color inkTop:       Qt.rgba(20/255, 15/255, 42/255, 0.58)
+    readonly property color inkFoot:      Qt.rgba(7/255, 5/255, 17/255, 0.72)
+    readonly property color wellTop:      Qt.rgba(2/255, 1/255, 7/255, 0.74)
+    readonly property color wellFoot:     Qt.rgba(14/255, 10/255, 34/255, 0.50)
+    readonly property int   rIn:          6
+    // the rose ramp at t (0..1), piecewise-linear through the five stops (JS of the page's roseAt)
+    function roseAt(t) {
+        t = Math.max(0, Math.min(1, t));
+        const s = roseRampAt, c = roseRamp;
+        for (let i = 1; i < s.length; i++) if (t <= s[i]) {
+            const k = (t - s[i - 1]) / (s[i] - s[i - 1]), a = Qt.color(c[i - 1]), b = Qt.color(c[i]);
+            return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
+        }
+        return Qt.color(c[c.length - 1]);
+    }
+    // the heat ramp at t (copper deep -> copper -> glow): fans, temperatures
+    function heatAt(t) {
+        t = Math.max(0, Math.min(1, t));
+        const a = t < 0.5 ? Qt.color(copperDeep) : Qt.color(copper), b = t < 0.5 ? Qt.color(copper) : Qt.color(copperGlow), k = t < 0.5 ? t / 0.5 : (t - 0.5) / 0.5;
+        return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
+    }
+
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
     // surfaces sit over app windows and need a floor or the window reads
@@ -2971,13 +3042,17 @@ Singleton {
     // THE FLAT PLATE (owner 12-06: "different tints ... I like the way those look, system wide"). Every value below is
     // read off the NYXUS icon-set plate (NYXUS-Dark/scalable/apps/nyxus-archive.svg, viewBox 512, plate 460 at rx 116),
     // so a drawn plate (FlatInset / IconChip) and the house art are the same material. They do not follow the look.
-    readonly property color chipGroundTop:  "#071318"                 // icon plate ground, diagonal start (top-left)
-    readonly property color chipGroundFoot: "#020506"                 // icon plate ground, diagonal end (bottom-right)
-    readonly property color chipBloom:      Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.30)  // top bloom: #52a0ea 0.30 -> 0, radial at (0.5, 0.16), r 0.7
-    readonly property color chipArcA:       "#52a0ea"                 // the top arc line, left end
-    readonly property color chipArcB:       "#064f95"                 // the top arc line, right end
-    readonly property color chipRing:       Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.22)  // the edge ring: #52a0ea at 0.22
-    readonly property color chipInk:        "#b7e6f2"                 // the glyph ink of the icon art
+    // ROSE (decision #97, PORT.md 1.3): with Theme.rose the plate takes the rose tint (ground, bloom, arc, ring, ink);
+    // the recipe itself (FlatInset / IconChip) is untouched. rose off = the ice values exactly.
+    readonly property color chipGroundTop:  rose ? "#100b26" : "#071318"                 // icon plate ground, diagonal start (top-left)
+    readonly property color chipGroundFoot: rose ? "#05030f" : "#020506"                 // icon plate ground, diagonal end (bottom-right)
+    readonly property color chipBloom:      rose ? Qt.rgba(100/255, 80/255, 255/255, 0.36)
+                                                 : Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.30)  // top bloom: #52a0ea 0.30 -> 0, radial at (0.5, 0.16), r 0.7
+    readonly property color chipArcA:       rose ? "#6f8bff" : "#52a0ea"                 // the top arc line, left end
+    readonly property color chipArcB:       rose ? "#ff4f9e" : "#064f95"                 // the top arc line, right end
+    readonly property color chipRing:       rose ? Qt.rgba(130/255, 120/255, 255/255, 0.30)
+                                                 : Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.22)  // the edge ring: #52a0ea at 0.22
+    readonly property color chipInk:        rose ? "#e1e4ff" : "#b7e6f2"                 // the glyph ink of the icon art
     readonly property real  chipRadiusK:    0.25                      // plate radius / plate size (116 / 460)
     readonly property real  chipArcInsetK:  0.117                     // arc inset from the plate side / plate width (54 / 460)
     readonly property real  chipArcYK:      0.074                     // arc centre below the plate top / plate height (34 / 460)
