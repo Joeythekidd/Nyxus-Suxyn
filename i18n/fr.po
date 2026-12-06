@@ -10959,12 +10959,38 @@ msgid "Scan finished · %1 found"
 msgstr ""
 
 msgctxt "FlyCard|"
-msgid "Nothing found nearby"
+msgid "No devices nearby"
 msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Pair"
 msgstr "Associer"
+
+msgctxt "FlyCard|"
+msgid "Hide distant devices"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Show 1 distant device"
+msgstr ""
+
+#, qt-format
+msgctxt "FlyCard|"
+msgid "Show %1 distant devices"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Saved devices · 1 not nearby"
+msgstr ""
+
+#, qt-format
+msgctxt "FlyCard|"
+msgid "Saved devices · %1 not nearby"
+msgstr ""
+
+msgctxt "FlyCard|"
+msgid "Remove the pairing?"
+msgstr ""
 
 msgctxt "FlyCard|"
 msgid "Stop"
@@ -14794,15 +14820,69 @@ msgid "Set up mail"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Drafts on this computer"
+msgid "Red"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "All inboxes"
+msgid "Orange"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Yellow"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Green"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Blue"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Purple"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Pink"
 msgstr ""
 
 msgctxt "Mail|"
 msgid "Yesterday"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "today %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "tomorrow %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Later today"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "This evening"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Tomorrow morning"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "This weekend"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Next week"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Coming up"
 msgstr ""
 
 msgctxt "Mail|"
@@ -14822,8 +14902,184 @@ msgid "Earlier"
 msgstr ""
 
 msgctxt "Mail|"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "Mail|"
+msgid "Unsent drafts"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "All inboxes"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "VIP"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Flagged"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Snoozed"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Scheduled"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Follow-ups"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Opened file"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "your provider"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "That did not work."
 msgstr "Cela n'a pas fonctionné."
+
+msgctxt "Mail|"
+msgid "None chosen"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Nyxus Mail"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Thunderbird"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is set up. The password is in the system keyring."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is set up with Microsoft sign-in."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is set up. The password is kept in a private file only you can read."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Account saved"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Remove %1 from Mail?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid ""
+"Its mail stays on the server and in other apps. Only this computer's copy "
+"and the saved password go."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Remove account"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Account removed"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Inbox"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Check for new mail"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mark the Inbox as read"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "New folder…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Rename…"
+msgstr "Renommer…"
+
+msgctxt "Mail|"
+msgid "Name this account"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Shown in the list instead of %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Rename"
+msgstr "Renommer"
+
+msgctxt "Mail|"
+msgid "Colour"
+msgstr "Couleur"
+
+msgctxt "Mail|"
+msgid "Ice"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Copper"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Violet"
+msgstr "Violet"
+
+msgctxt "Mail|"
+msgid "Azure"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Gold"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Plum"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Ember"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Move up"
+msgstr "Monter"
+
+msgctxt "Mail|"
+msgid "Move down"
+msgstr "Descendre"
+
+msgctxt "Mail|"
+msgid "Account settings…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Remove account…"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Showing the newest 1,000 — %1 more match"
+msgstr ""
 
 msgctxt "Mail|"
 msgid "Couldn't reach the mail server."
@@ -14838,8 +15094,38 @@ msgctxt "Mail|"
 msgid "To: %1"
 msgstr ""
 
+#, qt-format
+msgctxt "Mail|"
+msgid "Didn't go: %1 — trying again."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Goes %1. "
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Back %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Reminds you %1 if nobody has answered"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Reminder %1"
+msgstr ""
+
 msgctxt "Mail|"
 msgid "That message couldn't be opened."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Opened “%1” from a file"
 msgstr ""
 
 msgctxt "Mail|"
@@ -14858,6 +15144,10 @@ msgctxt "Mail|"
 msgid "Star removed"
 msgstr ""
 
+msgctxt "Mail|"
+msgid "All marked as read"
+msgstr ""
+
 #, qt-format
 msgctxt "Mail|"
 msgid "Moved to %1"
@@ -14866,6 +15156,35 @@ msgstr "Déplacé vers %1"
 #, qt-format
 msgctxt "Mail|"
 msgid "%1 messages moved to %2"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Undoing…"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Undone: back in %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid ""
+"Only %1 of %2 came back to %3: the rest was moved or deleted after you moved "
+"it."
+msgstr ""
+"Seuls %1 sur %2 sont revenus dans %3 : le reste a été déplacé ou supprimé "
+"après votre déplacement."
+
+msgctxt "Mail|"
+msgid ""
+"Nothing came back: those messages were moved or deleted after you moved them."
+msgstr ""
+"Rien n'est revenu : ces messages ont été déplacés ou supprimés après votre "
+"déplacement."
+
+msgctxt "Mail|"
+msgid "That can't be undone any more."
 msgstr ""
 
 msgctxt "Mail|"
@@ -14886,6 +15205,10 @@ msgid "This account has no Junk folder."
 msgstr ""
 
 msgctxt "Mail|"
+msgid "Not junk — moved to the Inbox"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "Moved to Junk"
 msgstr ""
 
@@ -14894,11 +15217,23 @@ msgid "Delete this draft?"
 msgstr ""
 
 msgctxt "Mail|"
+msgid "Cancel this scheduled message?"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "The unsent message will be gone."
 msgstr ""
 
 msgctxt "Mail|"
+msgid "It won't be sent. It goes back to Drafts."
+msgstr ""
+
+msgctxt "Mail|"
 msgid "Delete draft"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Don't send it"
 msgstr ""
 
 msgctxt "Mail|"
@@ -14938,6 +15273,218 @@ msgctxt "Mail|"
 msgid "Delete for good"
 msgstr ""
 
+#, qt-format
+msgctxt "Mail|"
+msgid "Empty %1?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Every message in it is removed from the server for good."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Empty %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is empty"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "New folder in %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "New folder"
+msgstr "Nouveau dossier"
+
+msgctxt "Mail|"
+msgid "Name"
+msgstr "Nom"
+
+msgctxt "Mail|"
+msgid "Create"
+msgstr "Créer"
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Folder “%1” made"
+msgstr "Dossier « %1 » créé"
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Rename %1"
+msgstr "Renommer %1"
+
+msgctxt "Mail|"
+msgid "New name"
+msgstr "Nouveau nom"
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Delete the folder %1?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "The folder and every message in it are removed from the server."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Delete folder"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Folder deleted"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Open"
+msgstr "Ouvrir"
+
+msgctxt "Mail|"
+msgid "Mark all as read"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "New folder inside…"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Empty %1…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Delete folder…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Flag removed"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Flagged %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Clear flag"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Snoozed until %1"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 messages snoozed until %2"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Back in its folder"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Mail will remind you %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Reminder removed"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Pick a date and time…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Snooze until"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Remind me"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Muted — new replies won't notify you"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Conversation unmuted"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is no longer a VIP"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is a VIP"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Block %1?"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid ""
+"New mail from this address goes straight to %1, with no notification. "
+"Unblock it in Preferences ▸ Blocked."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Trash"
+msgstr "Corbeille"
+
+msgctxt "Mail|"
+msgid "Junk"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Block"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 is blocked"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "From %1"
+msgstr "À partir de %1"
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Rules sorted %1 messages"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Saved “%1”"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save the message"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 found on this computer, in every account"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 found in the copy on this computer"
+msgstr ""
+
 msgctxt "Mail|"
 msgid "1 message on the server matches"
 msgstr ""
@@ -14947,14 +15494,98 @@ msgctxt "Mail|"
 msgid "%1 messages on the server match"
 msgstr ""
 
+msgctxt "Mail|"
+msgid "From someone…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "To someone…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Words in the subject…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Has an attachment"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Unread"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "From a VIP"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Last 7 days"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Last 30 days"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Older than a year"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Bigger than 5 MB"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Every account and folder"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save this search…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save this search"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Name in the folder list"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save"
+msgstr "Enregistrer"
+
 #, qt-format
 msgctxt "Mail|"
-msgid "Saved “%1”"
+msgid "“%1” is in the folder list"
 msgstr ""
 
 #, qt-format
 msgctxt "Mail|"
 msgid "Opening “%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "“%1” can run programs"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid ""
+"Files like this one can change your computer when opened. Only open it if "
+"you were expecting it from %1."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mail never opens these by itself."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save it instead"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Open anyway"
 msgstr ""
 
 #, qt-format
@@ -14987,6 +15618,27 @@ msgid "Message"
 msgstr ""
 
 msgctxt "Mail|"
+msgid "This link isn't what it says"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "The text says “%1”, but the link goes to %2."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Links like this are how fake log-in pages steal passwords."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Copy the real address"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Address copied"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "Set up an account first."
 msgstr ""
 
@@ -14995,8 +15647,17 @@ msgctxt "Mail|"
 msgid "On %1, %2 wrote:"
 msgstr ""
 
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 wrote:"
+msgstr ""
+
 msgctxt "Mail|"
 msgid "---------- Forwarded message ----------"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Saved in Drafts"
 msgstr ""
 
 msgctxt "Mail|"
@@ -15016,20 +15677,67 @@ msgid "Discard"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Saved in Drafts"
-msgstr ""
-
-msgctxt "Mail|"
 msgid "Add someone to send it to."
 msgstr ""
 
 #, qt-format
 msgctxt "Mail|"
-msgid "“%1” isn't an email address."
+msgid "“%1” isn't an email address — check who to send it to."
 msgstr ""
 
 msgctxt "Mail|"
-msgid "There's no subject. Press Send again to send it anyway."
+msgid "Send without a subject?"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "People see an empty subject line in their list."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Add a subject"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Send anyway"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Did you mean to attach a file?"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "The message says “%1”, but nothing is attached."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Attach files"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "These files are probably too big"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid ""
+"They add up to %1; %2 takes about %3 MB in one message, so it may come back "
+"undelivered. A share link from a cloud drive works for big files."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Go back"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Try anyway"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid ""
+"Scheduled for %1. It goes out while the shell is running (Mail can be "
+"closed)."
 msgstr ""
 
 #, qt-format
@@ -15043,16 +15751,79 @@ msgstr ""
 
 #, qt-format
 msgctxt "Mail|"
-msgid "Not sent: %1 It is waiting in Drafts."
+msgid "Not sent yet: %1 It waits in Scheduled and goes by itself."
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Not sent: %1"
 msgstr ""
 
 msgctxt "Mail|"
 msgid "Not sent. You can keep writing."
 msgstr ""
 
+msgctxt "Mail|"
+msgid "It's back in Drafts"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Send it on"
+msgstr ""
+
 #, qt-format
 msgctxt "Mail|"
-msgid "New mail from %1"
+msgid "Goes %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Back from snooze"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "No reply yet"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Nobody has answered “%1”"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Reminder"
+msgstr "Rappel"
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Sent “%1” as scheduled"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Scheduled mail sent"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Scheduled mail didn't go"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Done"
+msgstr "Terminé"
+
+msgctxt "Mail|"
+msgid "Reply"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Archive"
+msgstr "Archives"
+
+msgctxt "Mail|"
+msgid "Mark read"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "New mail"
 msgstr ""
 
 #, qt-format
@@ -15061,15 +15832,47 @@ msgid "%1 new messages"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Draft saved"
+msgid " and others"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Reply"
+msgid "Open Mail"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Reply all"
+msgid "No Archive folder"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Move to"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Flag"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Send now"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Change the time…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Edit"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Don't send it (back to Drafts)"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Keep writing"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Forward"
 msgstr ""
 
 msgctxt "Mail|"
@@ -15089,15 +15892,46 @@ msgid "Star"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Archive"
-msgstr "Archives"
-
-msgctxt "Mail|"
-msgid "Move to"
+msgid "Unsnooze"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Junk"
+msgid "Snooze"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Unmute conversation"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Mute conversation"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Not junk"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Remove %1 from VIPs"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Add %1 to VIPs"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Block %1…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Make a rule from this…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Save as .eml…"
 msgstr ""
 
 msgctxt "Mail|"
@@ -15105,19 +15939,35 @@ msgid "Delete"
 msgstr "Supprimer"
 
 msgctxt "Mail|"
+msgid "Done — remove the reminder"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "Add an account…"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Account settings…"
+msgid "Preferences…"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Mail preferences…"
+msgid "Rules…"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Check for new mail"
+msgid "Templates…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "VIPs…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Blocked senders…"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Open a saved message (.eml)…"
 msgstr ""
 
 msgctxt "Mail|"
@@ -15129,12 +15979,8 @@ msgid "Mark all here as read"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Show every message on its own"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Group conversations"
-msgstr ""
+msgid "Keyboard shortcuts"
+msgstr "Raccourcis clavier"
 
 msgctxt "Mail|"
 msgid "Open Thunderbird"
@@ -15150,15 +15996,7 @@ msgid "Check for new mail (last %1)"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Reply to the sender"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Reply to everyone"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Forward"
+msgid "Reply all"
 msgstr ""
 
 msgctxt "Mail|"
@@ -15166,11 +16004,15 @@ msgid "Move to…"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Search drafts"
+msgid "Flag with a colour"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Search — Enter asks the server"
+msgid "Search — try from: or has:attachment"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Search filters"
 msgstr ""
 
 msgctxt "Mail|"
@@ -15178,31 +16020,32 @@ msgid "More"
 msgstr "Plus"
 
 msgctxt "Mail|"
+msgid "Rename this search"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Remove from the list"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Trying again in %1 s."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "push on"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Labels"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "Messages move within one account."
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Open"
-msgstr "Ouvrir"
-
-msgctxt "Mail|"
-msgid "Check this folder"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Mark all as read"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "On this computer"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Unsent drafts"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Server results"
+msgid "Search results"
 msgstr ""
 
 msgctxt "Mail|"
@@ -15219,12 +16062,56 @@ msgid "All"
 msgstr "Tous"
 
 msgctxt "Mail|"
-msgid "Unread"
+msgid "Files"
+msgstr "Fichiers"
+
+msgctxt "Mail|"
+msgid "From"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "Files"
-msgstr "Fichiers"
+msgid "To"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Subject"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Has"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Is"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "In"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "After"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Before"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Bigger than"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Newer than"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Older than"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Server results · Esc"
+msgstr ""
 
 msgctxt "Mail|"
 msgid "Showing what's saved on this computer."
@@ -15242,9 +16129,10 @@ msgctxt "Mail|"
 msgid "Getting your mail…"
 msgstr ""
 
-#, qt-format
 msgctxt "Mail|"
-msgid "Nothing here matches “%1”. Press Enter to ask the server."
+msgid ""
+"Nothing here matches. Press Enter to ask the server, or add in:anywhere to "
+"look everywhere."
 msgstr ""
 
 msgctxt "Mail|"
@@ -15252,7 +16140,7 @@ msgid "No unread mail. Nice."
 msgstr ""
 
 msgctxt "Mail|"
-msgid "No starred messages."
+msgid "Nothing starred or flagged here."
 msgstr ""
 
 msgctxt "Mail|"
@@ -15264,11 +16152,39 @@ msgid "No unsent drafts."
 msgstr ""
 
 msgctxt "Mail|"
+msgid "Nothing from your VIPs saved on this computer yet."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Right-click a message ▸ Add to VIPs."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Star or flag a message and it shows up here, from every account."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Nothing is snoozed."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Nothing waiting to be sent."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "No reminders."
+msgstr ""
+
+msgctxt "Mail|"
 msgid "Trash is empty."
 msgstr ""
 
 msgctxt "Mail|"
 msgid "No junk mail."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Inbox zero. Nothing waiting."
 msgstr ""
 
 #, qt-format
@@ -15291,13 +16207,63 @@ msgid "Pick a message to read it here."
 msgstr ""
 
 msgctxt "Mail|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "Mail|"
 msgid ""
-"↑ ↓ move · R reply · S star · E archive · Del delete · Ctrl+N new message"
+"↑ ↓ move · R reply · E archive · B snooze · Del delete · ? all shortcuts"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "To %1 · goes %2"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Last try: %1 Mail keeps trying."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Change the time"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Don't send"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "“%1” to %2"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid ""
+"Mail reminds you %1 if nobody has answered by then, and lets it go by itself "
+"when someone does."
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Remove the reminder"
 msgstr ""
 
 msgctxt "Mail|"
 msgid "Opening…"
 msgstr ""
+
+msgctxt "Mail|"
+msgid "Back to the list"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Opened from a file"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Muted"
+msgstr "Muet"
 
 msgctxt "Mail|"
 msgid "Reader"
@@ -15324,6 +16290,15 @@ msgctxt "Mail|"
 msgid "Show pictures"
 msgstr ""
 
+#, qt-format
+msgctxt "Mail|"
+msgid "From the mailing list %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Unsubscribe"
+msgstr "Se désabonner"
+
 msgctxt "Mail|"
 msgid "1 attachment"
 msgstr ""
@@ -15334,7 +16309,16 @@ msgid "%1 attachments"
 msgstr ""
 
 msgctxt "Mail|"
+msgid "can run programs"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "Save…"
+msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "Copied “%1”"
 msgstr ""
 
 msgctxt "Mail|"
@@ -15342,39 +16326,57 @@ msgid "Save all"
 msgstr ""
 
 msgctxt "Mail|"
+msgid "Reply with this (you can still change it)"
+msgstr ""
+
+msgctxt "Mail|"
 msgid "In this conversation"
 msgstr ""
 
 msgctxt "Mail|"
-msgid "This came from a mailing list."
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Unsubscribe"
-msgstr "Se désabonner"
-
-msgctxt "Mail|"
-msgid "Your mail, in Nyxus"
+msgid "All your mail, in Nyxus"
 msgstr ""
 
 msgctxt "Mail|"
 msgid ""
-"Add an account to read and send mail here. Thunderbird keeps working too."
+"iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail, Proton or any other address — "
+"as many as you like, side by side. Thunderbird keeps working too."
 msgstr ""
 
 msgctxt "Mail|"
 msgid "Add an account"
 msgstr ""
 
+msgctxt "Mail|"
+msgid "Open a saved message (.eml)"
+msgstr ""
+
 #, qt-format
 msgctxt "Mail|"
-msgid "Opens: %1"
+msgid "Opens %1"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "not the site the text names"
 msgstr ""
 
 #, qt-format
 msgctxt "Mail|"
 msgid "%1 messages · %2"
 msgstr ""
+
+#, qt-format
+msgctxt "Mail|"
+msgid "%1 offline — retrying"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Push on"
+msgstr ""
+
+msgctxt "Mail|"
+msgid "Connecting…"
+msgstr "Connexion…"
 
 #, qt-format
 msgctxt "Mail|"
@@ -15391,303 +16393,1470 @@ msgid "Undo"
 msgstr "Annuler"
 
 msgctxt "Mail|"
-msgid "Close (kept in Drafts)"
+msgid "Ctrl+Z"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "From"
+msgctxt "MailCompose|"
+msgid "Formatting is for rich text. Switch with the Aa button."
 msgstr ""
 
-msgctxt "Mail|"
-msgid "To"
+msgctxt "MailCompose|"
+msgid "Add a link"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "name@example.com, …"
+msgctxt "MailCompose|"
+msgid "Web address"
+msgstr "Adresse web"
+
+msgctxt "MailCompose|"
+msgid "Add link"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Hide Cc"
+msgctxt "MailCompose|"
+msgid "A link starts with https:// or mailto:"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Cc / Bcc"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Cc"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Bcc"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "hidden from the other people"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Subject"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Send"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Attach"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Attach files (or drop them here)"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Ctrl+Enter sends · Esc keeps it in Drafts"
+msgctxt "MailCompose|"
+msgid "Plain text has no pictures in the text: they were attached instead."
 msgstr ""
 
 #, qt-format
-msgctxt "Mail|"
-msgid "%1 is set up. The password is in the system keyring."
-msgstr ""
-
-#, qt-format
-msgctxt "Mail|"
-msgid "%1 is set up. The password is kept in a private file only you can read."
-msgstr ""
-
-#, qt-format
-msgctxt "Mail|"
-msgid "Sign in to %1"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Add a mail account"
-msgstr ""
-
-msgctxt "Mail|"
+msgctxt "MailCompose|"
 msgid ""
-"Pick your mail provider. Nyxus Mail talks to it directly (IMAP and SMTP); "
-"nothing goes through anyone else."
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Any IMAP provider"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Open that page in the browser"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Your name (people see this)"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Sam Sample"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Email address"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Password"
-msgstr "Mot de passe"
-
-msgctxt "Mail|"
-msgid "App password"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Paste the password here"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "The password is kept in the system keyring."
-msgstr ""
-
-msgctxt "Mail|"
-msgid ""
-"No system keyring was found: the password is kept in a private file only "
-"your user can read (~/.config/nyxus/mail)."
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Hide server settings"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Server settings…"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Incoming (IMAP)"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "None"
-msgstr "Aucun"
-
-msgctxt "Mail|"
-msgid "Outgoing (SMTP)"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "User name"
-msgstr "Nom d'utilisateur"
-
-msgctxt "Mail|"
-msgid "Other providers"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Signing in…"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Sign in"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Cancel"
-msgstr "Annuler"
-
-#, qt-format
-msgctxt "Mail|"
-msgid "Incoming %1 · outgoing %2 · password in the %3"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "system keyring"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "private file"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Your name"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Signature (added under new messages and replies)"
-msgstr ""
-
-msgctxt "Mail|"
-msgid "Remove this account"
+"“%1” is a folder. Mail attaches files; make an archive of it first "
+"(right-click it in Files ▸ Create archive)."
 msgstr ""
 
 #, qt-format
-msgctxt "Mail|"
-msgid "Remove %1 from Mail?"
+msgctxt "MailCompose|"
+msgid "“%1” couldn't be read."
 msgstr ""
 
-msgctxt "Mail|"
-msgid ""
-"Its mail stays on the server and in other apps. Only this computer's copy "
-"and the saved password go."
+#, qt-format
+msgctxt "MailCompose|"
+msgid "These files add up to %1, more than %2 takes in one message (%3 MB)."
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Remove account"
+msgctxt "MailCompose|"
+msgid "Template"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Account removed"
+msgctxt "MailCompose|"
+msgid "Save this message as a template…"
 msgstr ""
 
-msgctxt "Mail|"
+msgctxt "MailCompose|"
+msgid "Save as a template"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Name"
+msgstr "Nom"
+
+msgctxt "MailCompose|"
 msgid "Save"
 msgstr "Enregistrer"
 
-msgctxt "Mail|"
-msgid "Account saved"
+#, qt-format
+msgctxt "MailCompose|"
+msgid "Template “%1” saved"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Mail preferences"
+msgctxt "MailCompose|"
+msgid "Manage templates…"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Manually"
+msgctxt "MailCompose|"
+msgid "No suggestions"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Every minute"
+#, qt-format
+msgctxt "MailCompose|"
+msgid "Add “%1” to the dictionary"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "5 min"
-msgstr "5 min"
-
-msgctxt "Mail|"
-msgid "15 min"
-msgstr "15 min"
-
-msgctxt "Mail|"
-msgid "30 min"
-msgstr "30 min"
-
-msgctxt "Mail|"
-msgid "Mark a message as read"
+#, qt-format
+msgctxt "MailCompose|"
+msgid "Ignore “%1”"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Right away"
+msgctxt "MailCompose|"
+msgid "Cut"
+msgstr "Couper"
+
+msgctxt "MailCompose|"
+msgid "Copy"
+msgstr "Copier"
+
+msgctxt "MailCompose|"
+msgid "Paste"
+msgstr "Coller"
+
+msgctxt "MailCompose|"
+msgid "Select all"
+msgstr "Tout sélectionner"
+
+msgctxt "MailCompose|"
+msgid "Bold"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "After a second"
+msgctxt "MailCompose|"
+msgid "Italic"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "After 3 seconds"
+msgctxt "MailCompose|"
+msgid "Link…"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Only when I say"
+msgctxt "MailCompose|"
+msgid "Clear formatting"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Pictures from the internet"
+msgctxt "MailCompose|"
+msgid "Text"
+msgstr "Texte"
+
+msgctxt "MailCompose|"
+msgid "Pick a date and time…"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Block (private)"
+msgctxt "MailCompose|"
+msgid "Send it on"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Always show"
+msgctxt "MailCompose|"
+msgid "Draft saved"
 msgstr ""
 
-msgctxt "Mail|"
+msgctxt "MailCompose|"
+msgid "Reply"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "New message"
+msgstr ""
+
+#, qt-format
+msgctxt "MailCompose|"
+msgid "Draft saved %1"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Close (kept in Drafts)"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "From"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Send from another address"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "To"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Name or address — commas between people"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Hide Cc"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Cc / Bcc"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Cc"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Bcc"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "hidden from the other people"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Subject"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Rich"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Plain"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Rich text — click for plain text"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Plain text — click for rich text"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Underline"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Strikethrough"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Bulleted list"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Numbered list"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Quote"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Link"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Picture in the text"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Templates"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Spelling is checked (click to stop)"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Check spelling"
+msgstr ""
+
+#, qt-format
+msgctxt "MailCompose|"
+msgid "%1 — more than the %2 MB %3 takes"
+msgstr ""
+
+#, qt-format
+msgctxt "MailCompose|"
+msgid "%1 in all"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Send"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Send later"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Attach"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Attach files (or drop them here)"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Follow up"
+msgstr ""
+
+#, qt-format
+msgctxt "MailCompose|"
+msgid "Remind me if nobody answers in %1 days"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Ctrl+Enter sends · Esc keeps it in Drafts"
+msgstr ""
+
+msgctxt "MailCompose|"
+msgid "Discard"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Type your whole email address, like name@example.com."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid "Looking up the mail servers for %1…"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid ""
+"Paste your Microsoft app ID under Server settings first (the box below "
+"explains where it comes from)."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid "“%1” isn't an email address."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "(empty)"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "None"
+msgstr "Aucun"
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid "Sign in to %1"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Pick your provider"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Add a mail account"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid ""
+"Type your name and address. Nyxus Mail works out the rest and talks to your "
+"provider directly — nothing goes through anyone else."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Your name (people see this)"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Sam Sample"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Email address"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid ""
+"For iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail and Proton nothing is "
+"looked up. For any other address Mail asks about that address's domain only: "
+"its DNS mail records, Mozilla's public list of providers and the domain's "
+"own setup file."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "MailSetup|"
+msgid "Pick the provider myself"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Looking…"
+msgstr "Recherche…"
+
+msgctxt "MailSetup|"
+msgid "Continue"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Any IMAP provider — type the servers"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Back"
+msgstr "Retour"
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid "%1's mail is run by %2 (found in its DNS mail records)."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid "Found %1's servers in Mozilla's public provider list."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid "Found %1's servers in its own setup file."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid "Found %1's servers in its DNS records."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid ""
+"There is no internet connection to look up %1, so these are the usual names. "
+"Check them with your provider if signing in fails."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid ""
+"Nothing was published for %1, so these are the usual names. Check them with "
+"your provider if signing in fails."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Open the app registration page"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Open that page in the browser"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Password"
+msgstr "Mot de passe"
+
+msgctxt "MailSetup|"
+msgid "Paste it here"
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid ""
+"Open %1 in the browser, type this code and approve Nyxus Mail. This box "
+"finishes by itself."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Copy code"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Code copied"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Open the page"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid ""
+"The password goes into the system keyring, never into a settings file or a "
+"log."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid ""
+"There is no system keyring here, so the password is kept in a private file "
+"only your user can read — never in a settings file or a log."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Hide server settings"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Server settings…"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Incoming (IMAP)"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Outgoing (SMTP)"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "User name"
+msgstr "Nom d'utilisateur"
+
+msgctxt "MailSetup|"
+msgid "Microsoft app ID"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid ""
+"“None” sends your password and mail unencrypted. Only use it for a server on "
+"this computer (like Proton Mail Bridge)."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Checking both servers…"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Signing in…"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Sign in with Microsoft"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Sign in"
+msgstr ""
+
+#, qt-format
+msgctxt "MailSetup|"
+msgid "%1 · incoming %2 · outgoing %3 · %4"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Microsoft sign-in"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "password in the system keyring"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "password in a private file"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Your name"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Label in the list"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "e.g. Personal, Work (the address when empty)"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Colour"
+msgstr "Couleur"
+
+msgctxt "MailSetup|"
 msgid "New mail"
 msgstr ""
 
-msgctxt "Mail|"
+msgctxt "MailSetup|"
 msgid "Notify me"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Stay quiet"
+msgctxt "MailSetup|"
+msgid "Quiet for this account"
 msgstr ""
 
-msgctxt "Mail|"
+msgctxt "MailSetup|"
+msgid "Signature"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Signature under the quoted text"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Above the quoted text"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Other addresses you send from"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Add an address"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid ""
+"Aliases (like hide-my-email or a second domain) can be chosen in From when "
+"you write. A reply goes out from the address it was sent to."
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Name"
+msgstr "Nom"
+
+msgctxt "MailSetup|"
+msgid "Address"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Reply-To"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "(optional)"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "(the account's)"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Remove this address"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Servers and Microsoft sign-in…"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Servers and password…"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "New password"
+msgstr "Nouveau mot de passe"
+
+msgctxt "MailSetup|"
+msgid "Leave empty to keep the saved one"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Remove account"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Move up in the list"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Move down in the list"
+msgstr ""
+
+msgctxt "MailSetup|"
+msgid "Checking…"
+msgstr "Vérification…"
+
+msgctxt "MailSetup|"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "MailSheets|"
+msgid "Done"
+msgstr "Terminé"
+
+msgctxt "MailSheets|"
+msgid "Mail preferences"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Reading"
+msgstr "Lecture"
+
+msgctxt "MailSheets|"
+msgid "Reading pane"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Right"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Below"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Off"
+msgstr "Désactivé"
+
+msgctxt "MailSheets|"
+msgid "List density"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Compact"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Comfortable"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Roomy"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Preview lines"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "None"
+msgstr "Aucun"
+
+msgctxt "MailSheets|"
 msgid "Conversations"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Group replies"
+msgctxt "MailSheets|"
+msgid "Replies grouped under one row"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Every message on its own"
+msgctxt "MailSheets|"
+msgid "Grouped"
 msgstr ""
 
-msgctxt "Mail|"
-msgid "Done"
-msgstr "Terminé"
+msgctxt "MailSheets|"
+msgid "Every message"
+msgstr "Tous les messages"
+
+msgctxt "MailSheets|"
+msgid "Conversation order"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Newest on top"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Oldest on top"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Mark as read"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "At once"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "After 1 s"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "After 3 s"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Never"
+msgstr "Jamais"
+
+msgctxt "MailSheets|"
+msgid "Pictures from the internet"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Blocked pictures can't tell the sender you opened the mail"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Ask first"
+msgstr "Demander d’abord"
+
+msgctxt "MailSheets|"
+msgid "Always show"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "New mail"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Instant (push)"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Stays connected to each Inbox (IMAP IDLE) so mail shows up in seconds"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "On"
+msgstr "Activé"
+
+msgctxt "MailSheets|"
+msgid "Also check every"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Notifications"
+msgstr "Notifications"
+
+msgctxt "MailSheets|"
+msgid "Every new mail"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Only VIPs"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Unread count on the taskbar"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Show"
+msgstr "Afficher"
+
+msgctxt "MailSheets|"
+msgid "Hide"
+msgstr "Masquer"
+
+msgctxt "MailSheets|"
+msgid "When Mail is closed"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Keep checking, notify, and send scheduled mail"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Keep working"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Stop"
+msgstr "Arrêter"
+
+msgctxt "MailSheets|"
+msgid "Writing"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "New messages are"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Rich text"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Plain text"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Spelling"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Underlined as you type; right-click a word for suggestions"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Needs hunspell, which isn't installed"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Check"
+msgstr "Vérifier"
+
+msgctxt "MailSheets|"
+msgid "Undo send"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "How long Undo stays after Send"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Follow-up reminder after"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "1 day"
+msgstr "1 jour"
+
+msgctxt "MailSheets|"
+msgid "3 days"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "1 week"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Attachment checks"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid ""
+"Warn about a file mentioned but not attached, or files too big for the "
+"provider"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Warn me"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Quick replies"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "One-tap answers under a message, one per line"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Junk and privacy"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Mail from blocked senders"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Goes to Junk"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Goes to Trash"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Muted conversations"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "New replies are marked read, never notify"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Stay in the Inbox"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Go to Archive"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "On this computer"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Messages kept per folder"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Older ones stay on the server and turn up in a search"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "All"
+msgstr "Tous"
+
+msgctxt "MailSheets|"
+msgid "Read without internet"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "The newest messages are saved whole, so they open offline"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Only opened ones"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Newest 50"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Newest 200"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Default mail app"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Which app opens email links and .eml files"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Change in Settings…"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Rules…"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Templates…"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "VIPs…"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Blocked…"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Shortcuts"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "From"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "To / Cc"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Subject"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Anywhere"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "has"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "is"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "starts"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "ends"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "hasn't"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Mark as unread"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Star"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Remove star"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Archive"
+msgstr "Archives"
+
+msgctxt "MailSheets|"
+msgid "Move to Junk"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Move to Trash"
+msgstr "Déplacer dans la corbeille"
+
+#, qt-format
+msgctxt "MailSheets|"
+msgid "Move to “%1”"
+msgstr ""
+
+#, qt-format
+msgctxt "MailSheets|"
+msgid "Flag %1"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid " or "
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid " and "
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "New rule"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Flag"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Move to a folder"
+msgstr ""
+
+#, qt-format
+msgctxt "MailSheets|"
+msgid "“%1” needs something to look for."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Rules saved. They run on new mail in every Inbox."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Rules"
+msgstr "Règles"
+
+msgctxt "MailSheets|"
+msgid ""
+"Rules sort new mail as it arrives in an Inbox — from top to bottom. "
+"Right-click a message for “Make a rule from this…”."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Run earlier"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Delete this rule"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "No rules yet."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Name"
+msgstr "Nom"
+
+msgctxt "MailSheets|"
+msgid "When a new message matches"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "all of these"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "any of these"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "words or an address"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Remove"
+msgstr "Retirer"
+
+msgctxt "MailSheets|"
+msgid "Another condition"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Then"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Another action"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Afterwards"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Keep checking rules"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Stop here"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Run on the Inbox now"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "All rules"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "MailSheets|"
+msgid "Save rules"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Templates"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid ""
+"Text you send often. In a message: Templates ▾, or save the one you are "
+"writing."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Template"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "New template"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Subject (used when the message has none)"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Text"
+msgstr "Texte"
+
+msgctxt "MailSheets|"
+msgid "Delete this template"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "MailSheets|"
+msgid "Templates saved"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "VIPs"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Blocked senders"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid ""
+"Mail from these people is marked, collected under VIP, and can be the only "
+"mail that notifies you."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSheets|"
+msgid ""
+"New mail from these addresses goes straight to %1 without a notification."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Trash"
+msgstr "Corbeille"
+
+msgctxt "MailSheets|"
+msgid "Junk"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "an address, or @domain.com for all of it"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Add"
+msgstr "Ajouter"
+
+msgctxt "MailSheets|"
+msgid "No VIPs yet. Right-click a message ▸ Add sender to VIPs."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Nobody is blocked."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "New message"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Reply"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Reply all"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Forward"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Delete"
+msgstr "Supprimer"
+
+msgctxt "MailSheets|"
+msgid "Undo delete, archive or move"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Move to…"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Read / unread"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Flag with a colour"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Snooze"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Remind me"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Mute the conversation"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Previous / next message"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Select several"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Select all"
+msgstr "Tout sélectionner"
+
+msgctxt "MailSheets|"
+msgid "Open (reading pane off)"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Back / clear"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Search"
+msgstr "Rechercher"
+
+msgctxt "MailSheets|"
+msgid "Inbox of account 1 … 9"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "All inboxes"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Check for new mail"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Print"
+msgstr "Imprimer"
+
+msgctxt "MailSheets|"
+msgid "Save the message as .eml"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Open an .eml file"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "This list"
+msgstr "Cette liste"
+
+msgctxt "MailSheets|"
+msgid "Send (writing)"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Bold, italic, underline, link (writing)"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Bullets, numbers, quote (writing)"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Attach files (writing)"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Keyboard shortcuts"
+msgstr "Raccourcis clavier"
+
+msgctxt "MailSheets|"
+msgid "OK"
+msgstr "OK"
+
+msgctxt "MailSheets|"
+msgid "That time has passed."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Today"
+msgstr "Aujourd'hui"
+
+msgctxt "MailSheets|"
+msgid "Tomorrow"
+msgstr "Demain"
+
+msgctxt "MailSheets|"
+msgid "Time"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Pick a day and a time"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Set"
+msgstr "Définie"
+
+msgctxt "MailSheets|"
+msgid ""
+"Done — the list was told to stop. It can take a few days to stop completely."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Done — the unsubscribe email was sent from your account."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "That didn't work."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSheets|"
+msgid "Unsubscribe from %1"
+msgstr ""
+
+#, qt-format
+msgctxt "MailSheets|"
+msgid ""
+"This list supports one-click unsubscribe. Mail sends the list's own stop "
+"request to %1 — no web page opens and nothing else is sent."
+msgstr ""
+
+#, qt-format
+msgctxt "MailSheets|"
+msgid ""
+"This list unsubscribes by email. Mail sends one short message to %1 from "
+"your account (no copy is kept in Sent)."
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "This list unsubscribes on its web page, which opens in the browser:"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Block the sender instead"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "MailSheets|"
+msgid "Working…"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Open the page"
+msgstr ""
+
+msgctxt "MailSheets|"
+msgid "Unsubscribe"
+msgstr "Se désabonner"
 
 msgctxt "Media|"
 msgid "Media"
@@ -19593,6 +21762,10 @@ msgid "Send to %1"
 msgstr ""
 
 msgctxt "PhotosLibrary|"
+msgid "Turn on Phone link"
+msgstr ""
+
+msgctxt "PhotosLibrary|"
 msgid "Phone out of reach: try again"
 msgstr ""
 
@@ -20769,6 +22942,55 @@ msgstr "Annuler"
 
 msgctxt "PrintSheet|"
 msgid "Sending…"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "On: reports are kept on this computer only, never sent"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Off: no new Nyxus reports; the system keeps its own crash dumps"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid ""
+"On: Weather checks where you are at start, every 30 min, on Wi-Fi change"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Off: Weather never looks up your place; you type a city"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "On: phones on this network can find this computer; you approve each"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "On, but KDE Connect is not running yet; it starts at your next sign-in"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Off, but KDE Connect is still running until you sign out"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Off: KDE Connect is not running and nothing listens for phones"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Could not change crash reports."
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Switched on, but the crash watcher did not start"
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "Could not change this."
+msgstr ""
+
+msgctxt "PrivacyChoice|"
+msgid "The phone-link helper is not installed yet."
 msgstr ""
 
 msgctxt "PullDown|"
@@ -25346,6 +27568,22 @@ msgid "GENTLE"
 msgstr "DOUCE"
 
 msgctxt "SetPageAppearance|"
+msgid "Pause the bar animation when you're away"
+msgstr "Mettre en pause l'animation de la barre en votre absence"
+
+msgctxt "SetPageAppearance|"
+msgid ""
+"Holds still after 5 minutes with no input or music, and carries on when "
+"you're back"
+msgstr ""
+"S'immobilise après 5 minutes sans activité ni musique, et reprend à votre "
+"retour"
+
+msgctxt "SetPageAppearance|"
+msgid "Off · the swirls keep moving while you're away"
+msgstr "Désactivé · les volutes continuent de bouger en votre absence"
+
+msgctxt "SetPageAppearance|"
 msgid "Filaments"
 msgstr "Filaments"
 
@@ -27433,6 +29671,27 @@ msgstr ""
 "appareil"
 
 msgctxt "SetPageBluetooth|"
+msgid "Saved devices · 1 not nearby"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBluetooth|"
+msgid "Saved devices · %1 not nearby"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
+msgid "Paired before, not in range now · they move up here when heard"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
+msgid "Hide"
+msgstr "Masquer"
+
+msgctxt "SetPageBluetooth|"
+msgid "Show"
+msgstr "Afficher"
+
+msgctxt "SetPageBluetooth|"
 msgid "Disconnect"
 msgstr "Déconnecter"
 
@@ -27506,17 +29765,37 @@ msgid "In range"
 msgstr "À portée"
 
 msgctxt "SetPageBluetooth|"
+msgid "No devices nearby"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
 msgid "Listening… devices appear here as the radio hears them"
 msgstr ""
 
 msgctxt "SetPageBluetooth|"
-msgid "Nothing found · put the device in pairing mode, then Scan"
+msgid "Put the device in pairing mode, then Scan"
 msgstr ""
-"Rien trouvé · mettez l'appareil en mode association, puis lancez la recherche"
 
 msgctxt "SetPageBluetooth|"
 msgid "Pair"
 msgstr "Associer"
+
+msgctxt "SetPageBluetooth|"
+msgid "Hide distant devices"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
+msgid "Show 1 distant device"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageBluetooth|"
+msgid "Show %1 distant devices"
+msgstr ""
+
+msgctxt "SetPageBluetooth|"
+msgid "Weak signal · probably not yours (another room, a neighbour)"
+msgstr ""
 
 msgctxt "SetPageBluetooth|"
 msgid "Also on this machine"
@@ -35599,6 +37878,10 @@ msgid "KDE Connect action finished."
 msgstr ""
 
 msgctxt "SetPagePhone|"
+msgid "Off"
+msgstr "Désactivé"
+
+msgctxt "SetPagePhone|"
 msgid "Linked"
 msgstr ""
 
@@ -35635,12 +37918,44 @@ msgid "On"
 msgstr "Activé"
 
 msgctxt "SetPagePhone|"
-msgid "Off"
-msgstr "Désactivé"
-
-msgctxt "SetPagePhone|"
 msgid "Paired"
 msgstr "Associé"
+
+msgctxt "SetPagePhone|"
+msgid "Phone link"
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid ""
+"Phone link is off, but KDE Connect is still running until you sign out. "
+"Nothing on this page talks to it."
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid ""
+"Phone link is off, so KDE Connect is not running and nothing listens for "
+"phones. Nothing on this page talks to it until you turn it on."
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "Turn on phone link"
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "KDE Connect is still running until you sign out; turn on to keep it"
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "Starts KDE Connect so a phone on this network can ask to pair"
+msgstr ""
+
+msgctxt "SetPagePhone|"
+msgid "Turn on"
+msgstr "Activer"
+
+msgctxt "SetPagePhone|"
+msgid "The phone-link helper is not installed yet."
+msgstr ""
 
 msgctxt "SetPagePhone|"
 msgid "KDE Connect"
@@ -37289,20 +39604,59 @@ msgstr "Non modifié"
 
 msgctxt "SetPagePrivacy|"
 msgid ""
-"This system has no location service, so nothing here can turn tracking on."
+"Two things look up where this computer is, each with its own switch: "
+"automatic time zone when you join a network, and Weather at start and every "
+"30 minutes. They ask the location service (nearby Wi-Fi, through BeaconDB), "
+"then your internet address (geojs.io, ipwho.is); Weather names the town "
+"through OpenStreetMap."
 msgstr ""
 
 msgctxt "SetPagePrivacy|"
-msgid "Location services"
+msgid "Automatic time zone"
+msgstr "Fuseau horaire automatique"
+
+msgctxt "SetPagePrivacy|"
+msgid "On: set from where you are when you join a network"
 msgstr ""
 
 msgctxt "SetPagePrivacy|"
-msgid "None on this system · Weather looks up your place only when you ask"
+msgid "Off: it only changes when you change it"
 msgstr ""
 
 msgctxt "SetPagePrivacy|"
-msgid "None"
-msgstr "Aucun"
+msgid "Could not read the state of automatic time zone"
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid "On"
+msgstr "Activé"
+
+msgctxt "SetPagePrivacy|"
+msgid "Off"
+msgstr "Désactivé"
+
+msgctxt "SetPagePrivacy|"
+msgid "Weather finds my place"
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid "Crash reports and Phone link"
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid ""
+"Crash reports stay on this computer. Phone link sends files, notifications "
+"and clipboard to a phone you pair, over your local network, and opens a "
+"network port while it is on."
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid "Keep crash reports"
+msgstr ""
+
+msgctxt "SetPagePrivacy|"
+msgid "Phone link"
+msgstr ""
 
 msgctxt "SetPagePrivacy|"
 msgid "What else remembers"
@@ -37362,8 +39716,9 @@ msgstr "NOTE"
 
 msgctxt "SetPagePrivacy|"
 msgid ""
-"This image does not run a location daemon. Nothing here can look like it "
-"turns tracking on."
+"Two things look up where this computer is, each with its own switch: "
+"automatic time zone when you join a network, and Weather at start and every "
+"30 minutes."
 msgstr ""
 
 msgctxt "SetPagePrivacy|"
@@ -44664,7 +47019,7 @@ msgstr ""
 
 #, qt-format
 msgctxt "SetPageWeather|"
-msgid "You are in %1. The weather follows you and updates by itself."
+msgid "The weather follows you and updates by itself. You are in %1."
 msgstr ""
 
 msgctxt "SetPageWeather|"
@@ -54912,8 +57267,10 @@ msgstr ""
 
 msgctxt "Welcome|"
 msgid ""
-"Three choices, all off until you say so. Nothing leaves this computer unless "
-"you turn it on."
+"Three choices. Each switch shows what this computer is doing right now and "
+"changes it as soon as you flip it. Crash reports never leave this computer. "
+"Weather location asks outside services, and Phone link talks to a phone you "
+"pair."
 msgstr ""
 
 msgctxt "Welcome|"
@@ -54921,29 +57278,11 @@ msgid "Keep crash reports"
 msgstr ""
 
 msgctxt "Welcome|"
-msgid ""
-"When an app crashes, save a report on this computer so the cause can be "
-"looked at. Never sent anywhere."
-msgstr ""
-
-msgctxt "Welcome|"
 msgid "Weather finds my place"
 msgstr ""
 
 msgctxt "Welcome|"
-msgid ""
-"Let Weather guess your city from your internet address. Off: you type a "
-"place yourself."
-msgstr ""
-
-msgctxt "Welcome|"
 msgid "Phone link"
-msgstr ""
-
-msgctxt "Welcome|"
-msgid ""
-"Allow pairing a phone (KDE Connect) for files, notifications and clipboard. "
-"You still approve each phone."
 msgstr ""
 
 msgctxt "Welcome|"

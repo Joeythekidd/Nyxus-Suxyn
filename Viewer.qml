@@ -1805,6 +1805,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         text: win.notice
+                        textFormat: Text.PlainText
                         color: Theme.text
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
