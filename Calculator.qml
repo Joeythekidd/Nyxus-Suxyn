@@ -1175,7 +1175,7 @@ AppWindow {
                  : key.flat ? (key.dim ? Theme.textDim : Theme.textMuted)
                  : key.role === "aux" ? Theme.textMuted
                  : Theme.text
-            opacity: key.dim ? 0.5 : 1
+            opacity: key.dim ? (Theme.rose ? 0.74 : 0.5) : 1
             font.family: Theme.fNum
             font.pixelSize: key.flat || key.role === "chip" ? Theme.tLabel : key.fontPx
             font.weight: key.prize || key.on ? Font.DemiBold : Font.Medium

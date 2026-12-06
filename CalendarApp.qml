@@ -2708,7 +2708,7 @@ AppWindow {
                                         text: cell.cd === 1 ? win.monthShort[cell.cm] + " 1" : cell.cd
                                         color: cell.inMonth ? (cell.rest && !cell.isToday ? Theme.textMuted : Theme.text)
                                                             : Theme.textDim
-                                        opacity: cell.inMonth ? 1 : 0.45
+                                        opacity: cell.inMonth ? 1 : Theme.rose ? 0.74 : 0.45
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tBody
                                         font.features: ({ "tnum": 1 })
@@ -2726,7 +2726,7 @@ AppWindow {
                                         textFormat: Text.PlainText
                                         text: cell.notes.length ? cell.notes[0] : ""
                                         color: Theme.icePrime
-                                        opacity: cell.inMonth ? 0.9 : 0.5
+                                        opacity: cell.inMonth ? 0.9 : Theme.rose ? 0.74 : 0.5
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tCaption
                                         elide: Text.ElideRight

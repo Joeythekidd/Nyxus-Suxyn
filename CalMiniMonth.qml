@@ -216,7 +216,7 @@ Item {
                     textFormat: Text.PlainText
                     text: c.dt.getDate()
                     color: c.today ? (Theme.rose ? Theme.roseWhite : Theme.void_) : (c.inMonth ? (c.sel ? Theme.text : Theme.textMuted) : Theme.textDim)
-                    opacity: c.inMonth ? 1 : 0.45
+                    opacity: c.inMonth ? 1 : Theme.rose ? 0.74 : 0.45
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption + (mm.cellH >= 22 ? 1 : 0)
                     font.weight: c.today || c.sel ? Font.DemiBold : Font.Normal

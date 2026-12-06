@@ -127,7 +127,7 @@ Item {
                             readonly property bool note: row.modelData.source === "holiday"
                             width: grp.width
                             height: row.note ? 32 : Theme.gramRowBase
-                            opacity: grp.past ? 0.55 : 1
+                            opacity: grp.past ? (Theme.rose ? 0.74 : 0.55) : 1
 
                             SmoothRect {
                                 anchors.fill: parent

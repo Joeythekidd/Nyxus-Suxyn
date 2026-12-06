@@ -204,7 +204,7 @@ Item {
                             anchors.centerIn: parent; width: 14; height: 14; radius: 7
                             color: row.fn.on ? row.tone : "transparent"
                             border.width: 2; border.color: row.tone
-                            opacity: row.fn.on ? 1 : 0.55
+                            opacity: row.fn.on ? 1 : Theme.rose ? 0.74 : 0.55
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: -1

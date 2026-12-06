@@ -1381,7 +1381,7 @@ AppWindow {
                                                 gradient: Gradient { orientation: Gradient.Horizontal
                                                     GradientStop { position: 0; color: Theme.litLook[3] }
                                                     GradientStop { position: 1; color: Theme.weaveGlow } }
-                                                opacity: tm.t.done ? 0.5 : 1
+                                                opacity: tm.t.done ? (Theme.rose ? 0.74 : 0.5) : 1
                                             }
                                         }
                                         RowLayout {
