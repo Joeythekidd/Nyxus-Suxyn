@@ -661,7 +661,7 @@ PanelWindow {
                     font.features: ({ "tnum": 1 })
                 }
                 RowLayout {
-                    spacing: Theme.s3
+                    spacing: Theme.rose ? Theme.s2 : Theme.s3
                     RoseAct {
                         text: "−h"; ink: root.iceFocus; hand: false
                         onTapped: root.alarmH = (root.alarmH + 23) % 24

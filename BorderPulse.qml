@@ -187,10 +187,12 @@ Item {
     // woven into the one look), strike = the lit copper. The rim/edges below stay the original glacier
     // pair on purpose (Joseph 11-28: the glow only, never the edges). Theme tokens are opaque, so
     // "#rrggbb" -> "rrggbb" is exact.
+    // 2026-12-06 · ROSE (decision #97): with `material_rose` on the GLOW drifts periwinkle <-> rose. The edges stay glacier.
+    readonly property bool _rose: Theme.rose && !root._magma
     function hex6(c): string { return String(c).replace("#", "").slice(-6).toLowerCase(); }
-    readonly property string gCool:   root.hex6(Theme.windowGlowCool)    // ice: glacier #b7e6f2 (approved 11-28)
-    readonly property string gWarm:   root.hex6(Theme.windowGlowWarm)    // ice: plum glow #d765a2
-    readonly property string gStrike: root.hex6(Theme.windowGlowWarm)   // the beat strike lights toward the warm end, as before
+    readonly property string gCool:   root.hex6(root._rose ? Theme.roseCalBlue : Theme.windowGlowCool)    // ice: glacier #b7e6f2 (approved 11-28)
+    readonly property string gWarm:   root.hex6(root._rose ? Theme.rosePink : Theme.windowGlowWarm)    // ice: plum glow #d765a2
+    readonly property string gStrike: root.hex6(root._rose ? Theme.rosePink : Theme.windowGlowWarm)   // the beat strike lights toward the warm end, as before
     function glowAt(t: real): string { return mixHex(root.gCool, root.gWarm, t); }
     onGCoolChanged: root.request()
     onGWarmChanged: root.request()
