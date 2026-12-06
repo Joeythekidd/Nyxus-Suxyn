@@ -334,7 +334,10 @@ Scope {
                       ev.accepted = true;
                       return;
                   }
-                  if (nav) { if (!card.typed) card.reach = true; return; }   // a Tab before any typing: deliberate
+                  // HF1 (Gate 2 r3): a Tab alone is NOT a choice (Hyprland hands the card the keys on map, and stray
+                  // shell typing like Tab, Return, Return must never reach Close). Close joins the Tab path only after
+                  // the pointer moves on the card or its body is clicked.
+                  if (nav) return;
                   if (mod || confirmKey) return;
                   // typing (letters, digits, arrows...) is not choosing: Close leaves the Tab path, and the focus too
                   card.typed = true;
