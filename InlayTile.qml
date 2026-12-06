@@ -33,6 +33,12 @@ Item {
     property int size: 40
     property int rad: 11
     property real lift: 0
+    // [startglass-1206] reuse outside the bar (Start's app tiles): glyphOn=false leaves the glyph slot to the
+    // caller (a colour logo via `extra`), glyphPx scales the etched glyph with the tile, still=true draws the
+    // blurred inner glow only while hot (a list of tiles). Defaults = the bar's tile, unchanged.
+    property bool glyphOn: true
+    property bool still: false
+    property real glyphPx: 26
     default property alias extra: slot.data
     // Phase 10: with `bar_swirl_air` off (the default) or "open", the paint under the tiles is the plain bright
     // swirl, not the dark fog the tiles were tuned on ("fog" / "bar"). Added as light at full strength through a
@@ -112,16 +118,17 @@ Item {
     Image {
         id: glyph
         visible: false
-        width: 26; height: 26
-        sourceSize: Qt.size(104, 104)
+        width: t.glyphPx; height: t.glyphPx
+        sourceSize: Qt.size(Math.round(t.glyphPx * 4), Math.round(t.glyphPx * 4))
         smooth: true; mipmap: true
         source: t.markUrl !== "" ? t.markUrl
               : (t.glyphName !== "" ? SetIcons.glyphEtchUrl(t.glyphName, "#ffffff", Theme.aGlyphFaint) : "")
     }
     ShaderEffect {
         id: glyphLit
+        visible: t.glyphOn
         anchors.centerIn: parent
-        width: 26; height: 26
+        width: t.glyphPx; height: t.glyphPx
         property var source: glyph
         property vector3d uCool: Qt.vector3d(t.cool.r, t.cool.g, t.cool.b)
         property vector3d uWarm: Qt.vector3d(t.warm.r, t.warm.g, t.warm.b)
@@ -130,7 +137,8 @@ Item {
         z: 2
     }
     MultiEffect {
-        anchors.centerIn: parent; width: 26; height: 26
+        visible: t.glyphOn && (!t.still || t.hot)
+        anchors.centerIn: parent; width: t.glyphPx; height: t.glyphPx
         source: glyphLit; autoPaddingEnabled: false; paddingRect: Qt.rect(14, 14, 14, 14)
         blurEnabled: true; blurMax: 16; blur: 0.7
         brightness: 0.25
