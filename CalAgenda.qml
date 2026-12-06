@@ -27,7 +27,9 @@ Item {
     property string tomorrowIso: ""
     property string dimBefore: ""           // rows on days before this are dimmed (search shows the past too)
 
-    signal eventTapped(var ev)
+    signal eventTapped(var ev)               // one click: choose it
+    signal eventOpened(var ev)               // double click: open it
+    property string chosenKey: ""
     signal eventMenu(var ev)
     signal dayTapped(string iso)
 
@@ -105,6 +107,7 @@ Item {
                             anchors.bottomMargin: Theme.s2
                             renderType: Theme.textCrisp
                             readonly property int n: grp.modelData.rows.filter(function (r) { return r.source !== "holiday"; }).length
+                            textFormat: Text.PlainText
                             text: n === 0 ? "" : n === 1 ? qsTr("1 event") : qsTr("%1 events").arg(n)
                             color: Theme.textDim
                             font.family: Theme.fNum
@@ -146,6 +149,7 @@ Item {
                                 width: 132
                                 anchors.verticalCenter: parent.verticalCenter
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ag.timeText(row.modelData)
                                 color: Theme.textMuted
                                 font.family: Theme.fNum
@@ -161,6 +165,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: (row.note ? "★  " : (row.modelData.source === "reminders" ? "⏰  " : "")) + row.modelData.title
                                     color: row.note ? Theme.tokenAccentPrimary : (row.done ? Theme.textDim : Theme.text)
                                     font.family: Theme.fUi
@@ -172,6 +177,7 @@ Item {
                                     visible: text.length > 0
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: {
                                         var bits = [];
                                         if (row.modelData.location) bits.push(row.modelData.location);
@@ -204,6 +210,7 @@ Item {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: row.modelData.calName || ""
                                     color: Theme.textMuted
                                     font.family: Theme.fUi
@@ -211,7 +218,10 @@ Item {
                                 }
                             }
                             HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { id: rt; onTapped: row.note ? ag.dayTapped(row.modelData.iso) : ag.eventTapped(row.modelData) }
+                            TapHandler { id: rt; onTapped: row.note ? ag.dayTapped(row.modelData.iso) : ag.eventTapped(row.modelData)
+                                         onDoubleTapped: if (!row.note) ag.eventOpened(row.modelData) }
+                            Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; visible: !row.note && ag.chosenKey === row.modelData.id + "|" + (row.modelData.occ || row.modelData.iso)
+                                        border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (!row.note) ag.eventMenu(row.modelData) }
                         }
                     }
@@ -232,6 +242,7 @@ Item {
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: ag.emptyTitle
             color: Theme.textMuted
             font.family: Theme.fUi
@@ -242,6 +253,7 @@ Item {
             visible: ag.emptyHint.length > 0
             anchors.horizontalCenter: parent.horizontalCenter
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: ag.emptyHint
             color: Theme.textDim
             font.family: Theme.fUi
