@@ -21,7 +21,7 @@
 #
 # The Store reads the next line to learn which verbs this copy knows (an
 # older installed copy without it is used for install/remove/update only):
-# verbs: install remove remove-deps clean-cache install-file update
+# verbs: install remove remove-deps clean-cache install-file downgrade-files update
 #
 #   install PKG...      see the two cases below (Q-006)
 #   remove PKG...       pacman -R         (Settings: just the package)
@@ -32,13 +32,23 @@
 #   install-file FILE   pacman -U --needed on ONE local package file (its
 #                       FILE.sig beside it goes into the private copy too, so
 #                       LocalFileSigLevel = Required still finds it; Q-021c)
+#   downgrade-files FILE...
+#                       upd-rollback (2026-12-05): put the versions from BEFORE
+#                       the last update back, in ONE pacman -U transaction,
+#                       from package files that are already in the package
+#                       cache. Every FILE must sit directly in the cache folder
+#                       (no link anywhere), be a real package archive and have
+#                       its FILE.sig beside it; pacman gets root-owned copies
+#                       of both (same private-copy rule as install-file), so it
+#                       checks every signature itself. snap-pac takes its own
+#                       pre/post snapshot pair around it, so this is undoable.
 #   update              pacman -Syu (full upgrade, never a partial)
 #
 # TEST HOOKS (tests/test_q021_helpers.py runs the real logic against
 # stand-ins; pkexec replaces the environment with a minimal safe one, so
 # none of these survives into the privileged path):
 #   NYXUS_PKG_PACMAN · NYXUS_PKG_PACCACHE · NYXUS_PKG_LOG · NYXUS_PKG_SYNC_DIR · NYXUS_PKG_TMPDIR
-#   NYXUS_PKG_PYTHON
+#   NYXUS_PKG_PYTHON · NYXUS_PKG_CACHE_DIR · NYXUS_PKG_DBLOCK
 set -u
 
 PACMAN="${NYXUS_PKG_PACMAN:-/usr/bin/pacman}"
@@ -47,6 +57,7 @@ LOG="${NYXUS_PKG_LOG:-/var/log/nyxus/pkg.log}"
 SYNC_DIR="${NYXUS_PKG_SYNC_DIR:-/var/lib/pacman/sync}"
 TMPBASE="${NYXUS_PKG_TMPDIR:-/var/tmp}"
 PYTHON="${NYXUS_PKG_PYTHON:-/usr/bin/python3}"
+CACHE_DIR="${NYXUS_PKG_CACHE_DIR:-/var/cache/pacman/pkg}"
 mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
 # Brace group so a failed log-open cannot become the helper's last stderr
 # line (Settings shows that to the user). Same trap as nyxus-account-helper.
@@ -74,6 +85,16 @@ is_pkg_archive() {
     28b52ffd*|fd377a585a00|1f8b*|425a68*) return 0 ;;
   esac
   [[ "$(od -An -c -j257 -N5 -- "$1" 2>/dev/null | tr -d ' \n')" == ustar ]]
+}
+# A file in the package cache for downgrade-files: directly in the cache folder, the package suffix,
+# ordinary filename characters plus ":" (an epoch: pango-1:1.54.0-1-x86_64.pkg.tar.zst), a plain file
+# and no symlink anywhere in its path.
+valid_cache_file() {
+  local b="${1##*/}"
+  [[ "${1%/*}" == "$CACHE_DIR" ]] || return 1
+  [[ "$b" =~ ^[A-Za-z0-9][A-Za-z0-9._@+:-]*\.pkg\.tar(\.(zst|xz|gz|bz2))?$ ]] || return 1
+  [[ -f "$1" && ! -L "$1" ]] || return 1
+  [[ "$(realpath -e -- "$1" 2>/dev/null)" == "$1" ]]
 }
 # ONE open per file (Q-021c fix 3). copy_checked SRC DST MAXBYTES (0 = no limit):
 # SRC is opened ONCE (no link followed, never waiting on a FIFO); THAT open file
@@ -125,7 +146,7 @@ check_pkgs() {
   done
 }
 
-[[ $# -ge 1 ]] || { echo "usage: $0 <install PKG... | remove PKG... | remove-deps PKG... | clean-cache | install-file FILE | update>" >&2; exit 2; }
+[[ $# -ge 1 ]] || { echo "usage: $0 <install PKG... | remove PKG... | remove-deps PKG... | clean-cache | install-file FILE | downgrade-files FILE... | update>" >&2; exit 2; }
 ACTION="$1"; shift
 
 case "$ACTION" in
@@ -181,6 +202,33 @@ case "$ACTION" in
     fi
     exec "$PACMAN" -Sc --noconfirm --noprogressbar
     ;;
+  downgrade-files)
+    [[ $# -ge 1 && $# -le 500 ]] || fail "downgrade-files takes 1 to 500 package files"
+    [[ "$(realpath -e -- "$CACHE_DIR" 2>/dev/null)" == "$CACHE_DIR" ]] || fail "the package cache folder is not a plain folder"
+    for f in "$@"; do
+      [[ "${f%/*}" == "$CACHE_DIR" ]] || fail "not in the package cache: $f"
+      valid_cache_file "$f" || fail "not a package file: $f"
+      [[ -f "$f.sig" && ! -L "$f.sig" && "$(realpath -e -- "$f.sig" 2>/dev/null)" == "$f.sig" ]] || fail "no signature beside it: $f"
+    done
+    [[ -e "${NYXUS_PKG_DBLOCK:-/var/lib/pacman/db.lck}" ]] && fail "another install or update is running; try again when it has finished"
+    WORK="$(mktemp -d -- "${TMPBASE}/nyxus-pkg-down.XXXXXX")" || fail "could not make a private folder for the package files"
+    trap 'rm -rf -- "$WORK"' EXIT
+    COPIES=()
+    for f in "$@"; do
+      c="$WORK/${f##*/}"
+      # one open per file (copy_checked, Q-021c fix 3): what was checked is what pacman reads
+      WHY="$(copy_checked "$f" "$c" 0 2>/dev/null)" || fail "not a package file: $f (${WHY:-it could not be copied})"
+      [[ -f "$c" && ! -L "$c" ]] && is_pkg_archive "$c" || fail "not a package file: $f (it is not a package archive)"
+      WHY="$(copy_checked "$f.sig" "$c.sig" 65536 2>/dev/null)" || fail "not a signature file: $f.sig (${WHY:-it could not be copied})"
+      [[ -f "$c.sig" && ! -L "$c.sig" ]] || fail "not a signature file: $f.sig"
+      COPIES+=("$c")
+    done
+    log "downgrade-files ${*##*/}"
+    echo "▌ Putting back the versions from before the last update (${#COPIES[@]} packages)"
+    echo
+    "$PACMAN" -U --noconfirm --noprogressbar "${COPIES[@]}"
+    exit $?
+    ;;
   install-file)
     [[ $# -eq 1 ]] || fail "install-file takes exactly one package file"
     valid_file "$1" || fail "not a package file: $1"
@@ -220,6 +268,6 @@ case "$ACTION" in
     exec "$PACMAN" -Syu --noconfirm --noprogressbar
     ;;
   *)
-    fail "unknown action: $ACTION (only install/remove/remove-deps/clean-cache/install-file/update)"
+    fail "unknown action: $ACTION (only install/remove/remove-deps/clean-cache/install-file/downgrade-files/update)"
     ;;
 esac

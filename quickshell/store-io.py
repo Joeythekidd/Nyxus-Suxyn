@@ -1926,8 +1926,22 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
     counter the backends print, or stays indeterminate)."""
     src = (source or "pacman").lower()
     act = (action or "install").lower()
-    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback", "appstream"):
+    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback", "appstream",
+                   "downgrade"):
         raise ValueError(f"unknown action {action!r}")
+    if act == "downgrade":
+        # upd-rollback (Settings > Updates, "Undo last update"): put the versions from before the last update
+        # back from the package cache, in ONE pacman -U transaction, through nyxus-pkg-helper downgrade-files
+        # (it checks every file sits in the cache with its .sig, and hands pacman root-owned copies).
+        # Never a fallback to pkexec pacman: without the verb, nothing runs.
+        files = [p for p in pkgs if p.startswith("/") and LOCAL_PKG.match(p) and os.path.isfile(p)
+                 and os.path.isfile(p + ".sig")]
+        if not files or len(files) != len(pkgs):
+            raise ValueError("only package files from the cache, each with its signature, can be put back")
+        if "downgrade-files" not in _helper_verbs():
+            raise RuntimeError("Putting the earlier versions back needs the newer package helper, which is not "
+                               "installed on this computer yet. Nothing was changed and no password was asked.")
+        return [_rb("pkexec"), _rb(PKG_HELPER), "downgrade-files", *files]
     if act == "local":
         # a package file the user dropped on / opened with the Store
         refs = [p for p in pkgs if p.endswith(".flatpakref") and p.startswith("/") and os.path.isfile(p)]

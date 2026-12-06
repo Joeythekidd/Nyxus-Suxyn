@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  NYXUS · Recovery privileged helper                         rev 2026-12-02 r1
+#  NYXUS · Recovery privileged helper                         rev 2026-12-05 r3 (restore-ui HF1-HF6)
 #  Installed at /usr/local/libexec/nyxus-recovery-helper. Invoked via pkexec
 #  from Settings > System > Recovery (polkit action com.nyxus.recovery.helper).
 #
@@ -10,15 +10,160 @@
 #                                            recovery menu (grub-reboot)
 #    boot-recovery-cancel                    forget that one-time choice
 #    boot-state                              print "queued" / "idle" / "no-entry"
-#  Restoring system files is NOT here: that stays in nyxus-undo (safety
-#  snapshot first, kernel guard, preview) so there is exactly one restore path.
+#  restore-ui (bak-restore-ui, 2026-12-05):
+#    home-browse <on|off|state>              let the CALLING account (PKEXEC_UID)
+#                                            open the home folder's restore points
+#                                            read-only (an ACL u:UID:rx on the top
+#                                            folder; the files inside keep their
+#                                            own permissions, so each person still
+#                                            reads only what they could read then)
+#    restore-root <num> <rel> <keep-both|replace>
+#                                            copy ONE system file or folder from
+#                                            root restore point <num> back to /<rel>.
+#                                            keep-both: beside it as
+#                                            <name>.restored-<stamp>; replace: the
+#                                            current one is MOVED to
+#                                            /var/lib/nyxus/restore-replaced/<id>
+#                                            first (never deleted). The copy is made
+#                                            into a .part first, so a full disk
+#                                            changes nothing. Prints one JSON line.
+#    restore-root-undo <id>                  undo one restore-root: the restored
+#                                            copy is moved aside into its record
+#                                            folder, the replaced one moved back
+#    restore-root-failed                     list the restores that did not finish
+#                                            and still hold a half-made copy (one
+#                                            JSON line)
+#    restore-root-clean <id>                 remove ONLY the half-made copy of one
+#                                            restore that did not finish (asked for
+#                                            by the person; an item that was moved
+#                                            aside is never touched)
+#  NEVER put back one at a time (HF1): password, sign-in and administrator-rights
+#  files (sudoers, shadow/passwd/group, polkit, PAM, /etc/security, ssh host keys,
+#  the Nyxus root helpers, D-Bus system policy) and anything setuid/setgid or with
+#  file capabilities; a folder holding one is refused too. Keep-both is refused in
+#  folders whose programs load EVERY file in them (cron, NetworkManager
+#  connections, systemd, logrotate ... HF6): a second copy there would be used.
+#  Rolling back the WHOLE system is NOT here: that stays in nyxus-undo (safety
+#  snapshot first, kernel guard, preview) so there is exactly one rollback path.
+#  Every path is validated: snapshot numbers digits only, <rel> relative, plain
+#  characters, no "." / ".." / empty parts, no shortcut (symlink) in any folder
+#  on the way (in the restore point AND on the system), every folder on the way
+#  owned by root and writable only by root, and never under /home /proc /sys
+#  /dev /run /tmp /var/tmp /boot /efi /.snapshots /var/lib/pacman /mnt /media.
+#  TEST HOOKS (tests/test_restore_undo_helpers.py): honoured ONLY when this does
+#  not run as root (pkexec also clears the environment):
+#    NYXUS_RH_SNAPROOT NYXUS_RH_LIVEROOT NYXUS_RH_KEEPDIR NYXUS_RH_HOMESNAP
+#    NYXUS_RH_LOG NYXUS_RH_OWNER (the uid folders must belong to; test = own uid)
 # ============================================================================
 set -u
 LOG=/var/log/nyxus/recovery.log
+SNAPROOT=/.snapshots; LIVEROOT=""; KEEP=/var/lib/nyxus/restore-replaced; HOMESNAP=/home/.snapshots; OWNER=0
+if [[ ${EUID:-0} -ne 0 ]]; then
+  SNAPROOT="${NYXUS_RH_SNAPROOT:-$SNAPROOT}"; LIVEROOT="${NYXUS_RH_LIVEROOT:-}"; KEEP="${NYXUS_RH_KEEPDIR:-$KEEP}"
+  HOMESNAP="${NYXUS_RH_HOMESNAP:-$HOMESNAP}"; LOG="${NYXUS_RH_LOG:-$LOG}"; OWNER="${NYXUS_RH_OWNER:-$EUID}"
+else
+  PATH=/usr/bin:/usr/sbin; export PATH        # as root: only root-owned system tools (S-1), whatever pkexec passed
+fi
 mkdir -p "$(dirname "$LOG")" 2>/dev/null
 log()  { printf '%s %s\n' "$(date -Iseconds)" "$*" >>"$LOG" 2>/dev/null; }
 fail() { echo "nyxus-recovery-helper: $*" >&2; log "FAIL: $*"; exit 2; }
 have() { command -v "$1" >/dev/null 2>&1; }
+# a restore path: relative, plain characters only, no "." / ".." / empty parts
+valid_rel() {
+  local r="$1" p
+  [[ ${#r} -ge 1 && ${#r} -le 1024 && "$r" =~ ^[A-Za-z0-9._@+,=:~%#()\ /-]+$ ]] || return 1
+  [[ "$r" != /* && "$r" != */ && "$r" != *//* ]] || return 1
+  local IFS=/
+  for p in $r; do [[ "$p" == . || "$p" == .. || -z "$p" ]] && return 1; done
+  return 0
+}
+denied_rel() {
+  case "$1" in
+    home|home/*|proc|proc/*|sys|sys/*|dev|dev/*|run|run/*|tmp|tmp/*|var/tmp|var/tmp/*|boot|boot/*|efi|efi/*|\
+    .snapshots|.snapshots/*|var/lib/pacman|var/lib/pacman/*|mnt|mnt/*|media|media/*|lost+found|lost+found/*|\
+    var/lib/nyxus/restore-replaced|var/lib/nyxus/restore-replaced/*|swap|swap/*) return 0 ;;
+  esac
+  return 1
+}
+# no folder on the way from BASE through PREL is a symlink (BASE itself included)
+no_links_on_way() {
+  local base="$1" prel="$2" cur p
+  cur="${base%/}"; [[ -z "$cur" ]] && cur=""
+  [[ -L "${cur:-/}" ]] && return 1
+  [[ -z "$prel" ]] && return 0
+  local IFS=/
+  for p in $prel; do
+    cur="$cur/$p"
+    [[ -L "$cur" || ! -d "$cur" ]] && return 1
+  done
+  return 0
+}
+# every folder on the system from the top down to /PREL belongs to the administrator and only it may write there
+root_only_way() {
+  local cur="${LIVEROOT:-}" p st
+  st="$(stat -c '%u %a' -- "${cur:-/}")" || return 1
+  [[ "${st%% *}" == "$OWNER" && $(( 8#${st##* } & 8#022 )) -eq 0 ]] || return 1
+  [[ -z "$1" ]] && return 0
+  local IFS=/
+  for p in $1; do
+    cur="$cur/$p"
+    st="$(stat -c '%u %a' -- "$cur")" || return 1
+    [[ "${st%% *}" == "$OWNER" && $(( 8#${st##* } & 8#022 )) -eq 0 ]] || return 1
+  done
+  return 0
+}
+# HF1: auth / privilege files. A path at, under, or ABOVE one of these is refused (an entry ending in "_" is a
+# name prefix: etc/ssh/ssh_host_ = every ssh host key, and the etc/ssh folder holding them)
+GUARDED="etc/sudoers etc/sudoers.d etc/sudo.conf etc/sudo_logsrvd.conf etc/doas.conf etc/shadow etc/shadow- etc/gshadow
+ etc/gshadow- etc/passwd etc/passwd- etc/group etc/group- etc/subuid etc/subuid- etc/subgid etc/subgid- etc/login.defs
+ etc/polkit-1 etc/pam.d etc/security etc/ssh/ssh_host_ etc/dbus-1/system.d usr/share/dbus-1/system.d usr/local/libexec
+ usr/local/bin usr/local/sbin usr/share/polkit-1 usr/lib/polkit-1 usr/lib/pam.d usr/lib/security usr/lib/sudo"
+guarded_rel() {
+  local r="$1" g
+  for g in $GUARDED; do
+    [[ "$r" == "$g" || "$r" == "$g"/* || "$g" == "$r"/* ]] && return 0
+    [[ "$g" == *_ && "$r" == "$g"* ]] && return 0
+  done
+  return 1
+}
+# HF1: is there a setuid/setgid file, or a file with capabilities, at or under $1?  0 yes, 1 no, 2 could not check
+setid_inside() {
+  local p="$1" hit
+  [[ -L "$p" || ! -e "$p" ]] && return 1
+  have find || return 2
+  hit="$(find "$p" -xdev -perm /6000 -print -quit 2>&1)" || return 2
+  [[ -n "$hit" ]] && return 0
+  if have getcap; then hit="$(getcap -r -- "$p" 2>/dev/null)"; [[ -n "$hit" ]] && return 0; fi
+  return 1
+}
+# HF6: folders whose programs load every file in them (any name), so a "<name>.restored-<stamp>" copy would be used
+loads_every_file() {
+  case "$1" in
+    etc/cron.d|etc/cron.hourly|etc/cron.daily|etc/cron.weekly|etc/cron.monthly|var/spool/cron|var/spool/cron/*|\
+    etc/NetworkManager/system-connections|etc/NetworkManager/system-connections/*|\
+    etc/NetworkManager/dispatcher.d|etc/NetworkManager/dispatcher.d/*|\
+    etc/systemd|etc/systemd/*|usr/lib/systemd|usr/lib/systemd/*|etc/sudoers.d|etc/logrotate.d|\
+    etc/apparmor.d|etc/apparmor.d/*|etc/bash_completion.d|etc/xinetd.d|etc/rc.d|etc/rc.d/*|etc/init.d|\
+    etc/ppp/*|usr/lib/dhcpcd/dhcpcd-hooks|etc/X11/xinit/xinitrc.d) return 0 ;;
+  esac
+  return 1
+}
+# the hidden half-made copy a restore with this id and rel writes next to its place on the system
+part_of() {
+  local id="$1" rel="$2" prel name lp
+  prel="${rel%/*}"; [[ "$prel" == "$rel" ]] && prel=""; name="${rel##*/}"
+  lp="$LIVEROOT/$prel"; [[ -z "$prel" ]] && lp="${LIVEROOT:-/}"
+  [[ "$lp" == / ]] && { echo "/.${name:0:80}.nyxus-restore-$id.part"; return; }
+  echo "$lp/.${name:0:80}.nyxus-restore-$id.part"
+}
+# a restore that was stopped half way (power cut, kill -9): its journal says neither done nor failed and the process
+# that wrote it (the id ends in its pid) is gone
+interrupted() {
+  local j="$1" id="$2"
+  grep -qxE 'state=(done|failed|cleaned)' "$j" && return 1
+  [[ -d "/proc/${id##*-}" ]] && return 1
+  return 0
+}
 ENTRY_ID="nyxus-recovery"          # the submenu id /etc/grub.d/41_nyxus_recovery emits
 GRUBCFG="${NYXUS_GRUB_CFG:-/boot/grub/grub.cfg}"
 
@@ -48,6 +193,216 @@ case "$ACTION" in
   boot-state)
     grep -q "menuentry_id_option 'nyxus-recovery'" "$GRUBCFG" 2>/dev/null || { echo no-entry; exit 0; }
     if have grub-editenv && grub-editenv - list 2>/dev/null | grep -q '^next_entry='; then echo queued; else echo idle; fi
+    ;;
+  home-browse)
+    [[ $# -eq 1 && ( "$1" == on || "$1" == off || "$1" == state ) ]] || fail "usage: home-browse <on|off|state>"
+    uid="${PKEXEC_UID:-}"
+    [[ "$uid" =~ ^[0-9]{1,9}$ ]] && (( uid >= 1000 && uid < 60000 )) || fail "this is only for a person's own account"
+    have getent && { getent passwd "$uid" >/dev/null || fail "that account does not exist"; }
+    [[ -d "$HOMESNAP" && ! -L "$HOMESNAP" ]] || fail "this computer keeps no restore points of the home folders"
+    have setfacl || fail "setfacl is not installed"
+    case "$1" in
+      on)    log "home-browse on uid=$uid";  setfacl -m "u:$uid:rx" -- "$HOMESNAP" || fail "the permission could not be set"
+             echo '{"ok":true,"home":"open"}' ;;
+      off)   log "home-browse off uid=$uid"; setfacl -x "u:$uid" -- "$HOMESNAP" 2>/dev/null || true
+             echo '{"ok":true,"home":"locked"}' ;;
+      state) if have getfacl && getfacl -cp -- "$HOMESNAP" 2>/dev/null | grep -q "^user:$uid:r-x"; then echo '{"ok":true,"home":"open"}'
+             else echo '{"ok":true,"home":"locked"}'; fi ;;
+    esac
+    ;;
+  restore-root)
+    [[ $# -eq 3 ]] || fail "usage: restore-root <num> <rel> <keep-both|replace>"
+    num="$1"; rel="$2"; mode="$3"
+    [[ "$num" =~ ^[0-9]{1,9}$ && "$num" != 0 ]] || fail "that is not a restore point number"
+    [[ "$mode" == keep-both || "$mode" == replace ]] || fail "unknown way to restore"
+    valid_rel "$rel" || fail "that path cannot be restored from here (use Restore to a folder)"
+    denied_rel "$rel" && fail "that part of the system cannot be restored from here"
+    guarded_rel "$rel" && fail "this is a password, sign-in or administrator-rights file or folder (/$rel), so it is not put back one at a time; use the full system restore, or Restore to a folder and look at it there"
+    [[ "$rel" == */* ]] || fail "a whole top-level folder is not restored from here; use the full system restore"
+    snap="$SNAPROOT/$num/snapshot"
+    [[ -d "$snap" && ! -L "$snap" && ! -L "$SNAPROOT/$num" && -f "$SNAPROOT/$num/info.xml" ]] || fail "that restore point no longer exists"
+    src="$snap/$rel"
+    [[ -e "$src" || -L "$src" ]] || fail "that item is not in this restore point"
+    prel="${rel%/*}"; [[ "$prel" == "$rel" ]] && prel=""
+    name="${rel##*/}"
+    no_links_on_way "$snap" "$prel" || fail "a folder on the way inside the restore point is a shortcut"
+    lparent="$LIVEROOT/$prel"; [[ -z "$prel" ]] && lparent="${LIVEROOT:-/}"
+    [[ -d "$lparent" ]] || fail "the folder it was in no longer exists on the system; restore it to a folder instead"
+    no_links_on_way "${LIVEROOT:-/}" "$prel" || fail "a folder on the way on the system is a shortcut, so nothing was changed"
+    root_only_way "$prel" || fail "a folder on the way can be changed by someone other than the administrator, so nothing was changed"
+    dest="$lparent/$name"; [[ "$lparent" == / ]] && dest="/$name"
+    setid_inside "$src"; sc=$?
+    (( sc == 2 )) && fail "the restore point copy could not be checked for programs with administrator rights, so nothing was changed"
+    (( sc == 0 )) && fail "this is, or holds, a program that runs with administrator rights (setuid or capabilities), so it is not put back one at a time; use the full system restore"
+    setid_inside "$dest"; sc=$?
+    (( sc == 2 )) && fail "the item on the system could not be checked for programs with administrator rights, so nothing was changed"
+    (( sc == 0 )) && fail "the item on the system now is, or holds, a program that runs with administrator rights (setuid or capabilities), so it is not swapped one at a time; use the full system restore"
+    if [[ "$mode" == replace && "$rel" == usr/* ]] && [[ -e "$dest" || -L "$dest" ]] \
+       && [[ ( -d "$src" && ! -L "$src" ) || ( -d "$dest" && ! -L "$dest" ) ]]; then
+      fail "a folder under /usr is not swapped while the system runs; use the full system restore. Nothing was changed"
+    fi
+    if [[ "$mode" == keep-both ]] && [[ -e "$dest" || -L "$dest" ]] && loads_every_file "$prel"; then
+      fail "keeping both is not offered in /$prel: the system uses EVERY file in that folder, so a second copy would be used too. Choose Replace (the current one is kept for Undo) or Restore to a folder. Nothing was changed"
+    fi
+    stamp="$(date +%Y%m%d-%H%M%S)"; id="$stamp-$$"
+    kd="$KEEP/$id"
+    mkdir -p -m 0700 -- "$KEEP" && mkdir -m 0700 -- "$kd" || fail "the record folder could not be made; nothing was changed"
+    if [[ "$mode" == keep-both ]] && [[ -e "$dest" || -L "$dest" ]]; then
+      dest="$dest.restored-$stamp"
+      [[ -e "$dest" || -L "$dest" ]] && fail "a restored copy with that name is already there"
+    fi
+    part="$lparent/.${name:0:80}.nyxus-restore-$id.part"; [[ "$lparent" == / ]] && part="/.${name:0:80}.nyxus-restore-$id.part"
+    printf 'num=%s\nrel=%s\nmode=%s\ndest=%s\nstate=started\n' "$num" "$rel" "$mode" "$dest" > "$kd/journal" 2>/dev/null \
+      || fail "the record of this restore could not be written (is the disk full?); nothing was changed"
+    # a failed restore: the half-made .part goes into the record folder (listed by restore-root-failed, removed
+    # only when the person asks). If it cannot go there (record folder full, or on another disk), it is removed
+    # from the live folder: it is only a copy of what is still in the restore point (HF3). If even that fails,
+    # the journal and the message say where it was left.
+    PART_LEFT=""
+    stash_part() {
+      [[ -e "$part" || -L "$part" ]] || return 0
+      if mv -T -- "$part" "$kd/partial" 2>/dev/null; then printf 'partial=kept\n' >> "$kd/journal"; return 0; fi
+      # a move to another disk that stopped half way leaves a copy of a copy: remove it, so the record folder
+      # has room for its journal again
+      [[ -e "$kd/partial" || -L "$kd/partial" ]] && rm -rf --one-file-system -- "$kd/partial" 2>/dev/null
+      if rm -rf --one-file-system -- "$part" 2>/dev/null && [[ ! -e "$part" && ! -L "$part" ]]; then
+        printf 'partial-removed=%s\n' "$part" >> "$kd/journal"; return 0
+      fi
+      PART_LEFT="$part"; printf 'partial-left=%s\n' "$part" >> "$kd/journal"
+    }
+    nothing() {
+      [[ -z "$PART_LEFT" ]] && { echo "nothing was changed"; return; }
+      echo "the item itself was not changed, but a half-made hidden copy is left at $PART_LEFT (Settings > Recovery lists it)"
+    }
+    failrec() { printf 'state=failed\n' >> "$kd/journal"
+                printf '{"ok":false,"id":"%s","partial":%s}\n' "$id" "$([[ -e "$kd/partial" || -L "$kd/partial" || -n "$PART_LEFT" ]] && echo true || echo false)"
+                fail "$1"; }
+    log "restore-root $num '$rel' $mode -> '$dest' ($id)"
+    if ! err="$(cp -a --reflink=auto --no-dereference -T -- "$src" "$part" 2>&1)"; then
+      stash_part
+      case "$err" in *"No space left"*|*"Disk quota"*) failrec "the disk is full; $(nothing)" ;; esac
+      failrec "the copy did not finish (${err##*: }); $(nothing)"
+    fi
+    replaced=false
+    if [[ "$mode" == replace ]] && [[ -e "$dest" || -L "$dest" ]] && [[ ! -d "$dest" || -L "$dest" ]] && [[ ! -d "$part" || -L "$part" ]]; then
+      # a file or a link: keep a copy of the current one, then ONE rename swaps the restored copy in, so
+      # the system never goes without it (a library or a program can be put back while it is in use)
+      cp -a --reflink=auto --no-dereference -T -- "$dest" "$kd/replaced" \
+        || { rm -f -- "$kd/replaced" 2>/dev/null       # an unfinished copy of the item that is still in place
+             stash_part; failrec "the current item could not be kept; $(nothing)"; }
+      replaced=true
+      mv -T -f -- "$part" "$dest" \
+        || { stash_part; failrec "the restored copy could not be put in place; $(nothing)"; }
+    else
+      if [[ "$mode" == replace ]] && [[ -e "$dest" || -L "$dest" ]]; then
+        # a folder (or a folder swapped for a file): two renames, so not under /usr where the tools live
+        # (refused before the copy since HF2; kept as a second guard)
+        case "$rel" in usr/*) stash_part; failrec "a folder under /usr is not swapped while the system runs; use the full system restore; $(nothing)" ;; esac
+        mv -T -- "$dest" "$kd/replaced" || { stash_part; failrec "the current item could not be moved aside; $(nothing)"; }
+        replaced=true
+      fi
+      if [[ -e "$dest" || -L "$dest" ]] || ! mv -T -- "$part" "$dest"; then
+        stash_part
+        $replaced && [[ ! -e "$dest" && ! -L "$dest" ]] && mv -T -- "$kd/replaced" "$dest"
+        if $replaced && [[ -e "$kd/replaced" || -L "$kd/replaced" ]]; then
+          printf 'kept=%s\n' "$kd/replaced" >> "$kd/journal"
+          failrec "the restored copy could not be put in place, and the earlier item could not be moved back: it is kept safe in $kd/replaced"
+        fi
+        failrec "the restored copy could not be put in place; $(nothing)"
+      fi
+    fi
+    printf 'replaced=%s\nstate=done\n' "$replaced" >> "$kd/journal"
+    printf '{"ok":true,"id":"%s","dest":"%s","replaced":%s}\n' "$id" "$dest" "$replaced"
+    ;;
+  restore-root-undo)
+    [[ $# -eq 1 && "$1" =~ ^[0-9]{8}-[0-9]{6}-[0-9]{1,9}$ ]] || fail "usage: restore-root-undo <id>"
+    kd="$KEEP/$1"
+    [[ -d "$kd" && ! -L "$kd" && -f "$kd/journal" ]] || fail "that restore has no record"
+    grep -qx 'state=done' "$kd/journal" || fail "that restore did not finish, so there is nothing to undo"
+    grep -qx 'state=undone' "$kd/journal" && fail "that restore was already undone"
+    rel="$(sed -n 's/^rel=//p' "$kd/journal" | head -1)"; mode="$(sed -n 's/^mode=//p' "$kd/journal" | head -1)"
+    dest="$(sed -n 's/^dest=//p' "$kd/journal" | head -1)"
+    valid_rel "$rel" && ! denied_rel "$rel" && ! guarded_rel "$rel" || fail "the record is damaged"
+    prel="${rel%/*}"; [[ "$prel" == "$rel" ]] && prel=""
+    want="$LIVEROOT/$rel"
+    if [[ "$mode" == keep-both ]]; then
+      [[ "$dest" == "$want" || "$dest" =~ ^"$want.restored-"[0-9]{8}-[0-9]{6}$ ]] || fail "the record is damaged"
+    else
+      [[ "$dest" == "$want" ]] || fail "the record is damaged"
+    fi
+    no_links_on_way "${LIVEROOT:-/}" "$prel" && root_only_way "$prel" || fail "a folder on the way changed, so nothing was moved"
+    log "restore-root-undo $1"
+    if [[ -e "$kd/replaced" || -L "$kd/replaced" ]] && [[ ! -d "$kd/replaced" || -L "$kd/replaced" ]] && [[ ! -d "$dest" || -L "$dest" ]]; then
+      # a file: keep the restored copy, then one rename puts the earlier one back (never a gap)
+      if [[ -e "$dest" || -L "$dest" ]]; then cp -a --reflink=auto --no-dereference -T -- "$dest" "$kd/undone" || fail "the restored copy could not be kept"; fi
+      mv -T -f -- "$kd/replaced" "$dest" || fail "the earlier item could not be moved back; nothing was changed"
+    else
+      if [[ -e "$dest" || -L "$dest" ]]; then mv -T -- "$dest" "$kd/undone" || fail "the restored copy could not be moved aside"; fi
+      if [[ -e "$kd/replaced" || -L "$kd/replaced" ]]; then
+        mv -T -- "$kd/replaced" "$dest" || { mv -T -- "$kd/undone" "$dest"; fail "the earlier item could not be moved back; nothing was changed"; }
+      fi
+    fi
+    printf 'state=undone\n' >> "$kd/journal"
+    printf '{"ok":true,"id":"%s","dest":"%s"}\n' "$1" "$dest"
+    ;;
+  restore-root-failed)
+    [[ $# -eq 0 ]] || fail "usage: restore-root-failed"
+    rows=""; n=0
+    if [[ -d "$KEEP" && ! -L "$KEEP" ]]; then
+      recs=("$KEEP"/*); i=${#recs[@]}
+      while (( i > 0 )); do                    # newest first
+        i=$((i - 1)); kd="${recs[$i]##*/}"
+        [[ "$kd" =~ ^[0-9]{8}-[0-9]{6}-[0-9]{1,9}$ ]] || continue
+        j="$KEEP/$kd/journal"; [[ -f "$j" && ! -L "$j" && ! -L "$KEEP/$kd" ]] || continue
+        rel="$(sed -n 's/^rel=//p' "$j" | head -1)"; valid_rel "$rel" || continue
+        if ! grep -qx 'state=failed' "$j"; then
+          interrupted "$j" "$kd" || continue
+          left="$(part_of "$kd" "$rel")"; [[ -e "$left" || -L "$left" ]] || left=""
+        else
+          left="$(sed -n 's/^partial-left=//p' "$j" | head -1)"; [[ -n "$left" && ( -e "$left" || -L "$left" ) ]] || left=""
+        fi
+        partial=false; [[ -e "$KEEP/$kd/partial" || -L "$KEEP/$kd/partial" ]] && partial=true
+        grep -qx 'state=cleaned' "$j" && { partial=false; left=""; }      # cleaned: listed only for a kept item
+        kept=false; [[ -e "$KEEP/$kd/replaced" || -L "$KEEP/$kd/replaced" ]] && kept=true
+        $partial || [[ -n "$left" ]] || $kept || continue
+        rows="$rows${rows:+,}{\"id\":\"$kd\",\"rel\":\"$rel\",\"partial\":$partial,\"left\":\"$left\",\"kept\":$kept}"
+        n=$((n + 1)); (( n >= 200 )) && break
+      done
+    fi
+    printf '{"ok":true,"failed":[%s]}\n' "$rows"
+    ;;
+  restore-root-clean)
+    [[ $# -eq 1 && "$1" =~ ^[0-9]{8}-[0-9]{6}-[0-9]{1,9}$ ]] || fail "usage: restore-root-clean <id>"
+    kd="$KEEP/$1"; id="$1"
+    [[ -d "$kd" && ! -L "$kd" && -f "$kd/journal" && ! -L "$kd/journal" ]] || fail "that restore has no record"
+    grep -qx 'state=done' "$kd/journal" && fail "that restore finished, so there is no half-made copy to remove"
+    grep -qx 'state=failed' "$kd/journal" || interrupted "$kd/journal" "$1" \
+      || fail "that restore did not fail (or is still running), so there is no half-made copy to remove"
+    rel="$(sed -n 's/^rel=//p' "$kd/journal" | head -1)"
+    valid_rel "$rel" && ! denied_rel "$rel" || fail "the record is damaged"
+    log "restore-root-clean $1"
+    removed=0
+    if [[ -e "$kd/partial" || -L "$kd/partial" ]]; then
+      rm -rf --one-file-system -- "$kd/partial" || fail "the half-made copy could not be removed"
+      removed=$((removed + 1))
+    fi
+    # a half-made copy left in the live folder: only at the exact name this restore used, on a root-only way
+    # (an interrupted restore never wrote partial-left, so its exact hidden name is worked out from the record)
+    left="$(sed -n 's/^partial-left=//p' "$kd/journal" | head -1)"
+    want="$(part_of "$1" "$rel")"
+    grep -qx 'state=failed' "$kd/journal" || left="$want"
+    if [[ -n "$left" ]]; then
+      prel="${rel%/*}"; [[ "$prel" == "$rel" ]] && prel=""
+      [[ "$left" == "$want" ]] || fail "the record is damaged"
+      if [[ -e "$left" || -L "$left" ]]; then
+        no_links_on_way "${LIVEROOT:-/}" "$prel" && root_only_way "$prel" || fail "a folder on the way changed, so nothing was removed"
+        rm -rf --one-file-system -- "$left" || fail "the half-made copy could not be removed"
+        removed=$((removed + 1))
+      fi
+    fi
+    printf 'state=cleaned\n' >> "$kd/journal"
+    kept=false; [[ -e "$kd/replaced" || -L "$kd/replaced" ]] && kept=true
+    printf '{"ok":true,"id":"%s","removed":%d,"kept":%s}\n' "$1" "$removed" "$kept"
     ;;
   *) fail "unknown action" ;;
 esac

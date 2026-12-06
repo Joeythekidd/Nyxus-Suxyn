@@ -339,7 +339,7 @@ class PkgHelper(Sealed):
 
     def test_verbs_line(self):
         line = [l for l in PKG_HELPER.read_text().splitlines() if l.startswith("# verbs:")]
-        self.assertEqual(line, ["# verbs: install remove remove-deps clean-cache install-file update"])
+        self.assertEqual(line, ["# verbs: install remove remove-deps clean-cache install-file downgrade-files update"])
 
     def test_install_never_upgrades_when_lists_exist(self):
         r, calls = self.run_helper("install", "gimp", "vlc")

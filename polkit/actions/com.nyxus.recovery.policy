@@ -2,13 +2,13 @@
 <!DOCTYPE policyconfig PUBLIC
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
-<!-- NYXUS Recovery polkit policy   2026-12-02 -->
+<!-- NYXUS Recovery polkit policy   2026-12-02, restores 2026-12-05 (bak-restore-ui) -->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
   <icon_name>document-revert</icon_name>
   <action id="com.nyxus.recovery.helper">
-    <description>Create a restore point or start recovery on the next restart</description>
-    <message>Recovery needs administrator access to save a restore point or to start the recovery menu on the next restart.</message>
+    <description>Create a restore point, bring back system files from one, or start recovery on the next restart</description>
+    <message>Recovery needs administrator access to save a restore point, to put a system file back from one, to let you open your home folder's restore points, or to start the recovery menu on the next restart.</message>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>

@@ -570,3 +570,4 @@ EdgeDissolve 1.0 EdgeDissolve.qml
 GlassBody 1.0 GlassBody.qml
 FogMusic 1.0 FogMusic.qml
 FogIsland 1.0 FogIsland.qml
+RecoveryBrowser 1.0 RecoveryBrowser.qml
