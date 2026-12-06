@@ -685,6 +685,22 @@ def _read_journal(jdir: Path) -> dict | None:
         return None
 
 
+def _interrupted(j: dict, rid: str) -> bool:
+    """Stopped half way (power cut, kill -9): the journal says "started" and the process that wrote it (the id ends
+    in its pid) is gone. Its hidden .part is then worked out from the record (it never wrote partialLeft)."""
+    if j.get("state") != "started":
+        return False
+    pid = rid.rsplit("-", 1)[-1]
+    if not pid.isdigit() or os.path.exists("/proc/%s" % pid):
+        return False
+    dest, name = j.get("dest") or "", j.get("name") or ""
+    if dest and name:
+        j["partialLeft"] = os.path.join(os.path.dirname(dest), ".%s.nyxus-restore-%s.part" % (name[:80], rid))
+    j["state"] = "failed"
+    j["interrupted"] = True
+    return True
+
+
 def cmd_restores(_a) -> int:
     rows = []
     try:
@@ -695,6 +711,7 @@ def cmd_restores(_a) -> int:
         j = _read_journal(STATE / n)
         if not j:
             continue
+        _interrupted(j, n)
         st = j.get("state")
         j["canUndo"] = st in ("done", "system-done")
         j["canClean"] = False
@@ -731,8 +748,10 @@ def cmd_restore_clean(a) -> int:
         j["state"] = "system-cleaned"
         _journal_write(jdir, j)
         return out({"ok": True, "id": a[0], "removed": 0})
+    _interrupted(j, a[0])
     if j.get("state") != "failed":
-        return out({"ok": False, "error": "That restore did not fail, so there is no half-made copy to remove."})
+        return out({"ok": False, "error": "That restore did not fail (or is still running), so there is no half-made "
+                                          "copy to remove."})
     removed = 0
     try:
         part = jdir / "partial"
