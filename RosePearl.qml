@@ -1,5 +1,5 @@
 // RosePearl.qml - the ROSE slider thumb (decision #97, PORT.md 3.3): a 16 px pearl (white -> lavender pearl, a 1 px ink
-// ring) lit from below in rose. Hover: scale 1.125 + a 3 px rose .16 ring; held (drag): 1.25 + 4 px .22.
+// ring, a 1 px burnt copper collar as the knob has always worn) lit from below in rose. Hover: scale 1.125 + a 3 px rose .16 ring; held (drag): 1.25 + 4 px .22.
 // Behaviors on state changes only (durQuick, curveSnap); nothing per frame.
 import QtQuick
 import QtQuick.Effects
@@ -20,7 +20,9 @@ Item {
         color: Theme.soften(Theme.rosePink, pr.held ? 0.22 : 0.16); opacity: (pr.hot || pr.held) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
     Rectangle { anchors.fill: parent; anchors.margins: -1; radius: 9; color: Theme.soften(Theme.roseInk, 0.90) }
-    Rectangle { anchors.fill: parent; radius: 8; antialiasing: true
+    Rectangle { anchors.fill: parent; radius: 8; antialiasing: true; color: (pr.hot || pr.held) ? Theme.copperGlow : Theme.copper
+        Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
+    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 7; antialiasing: true
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.roseWhite }
             GradientStop { position: 0.3; color: Theme.roseWhite }

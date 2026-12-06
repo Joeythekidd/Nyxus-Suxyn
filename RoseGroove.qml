@@ -1,7 +1,8 @@
 // RoseGroove.qml - the ROSE meter / slider groove (decision #97, PORT.md 3.3): a carved groove (ink .70, a shaded top
 // line, a 1 px lavender floor) and the fill: the whole rose ramp across the FILL's own width (cobalt at its root, rose
 // at its tip, however long it is), ending on a whole pixel, a 6 px white tip and (meters) a 16 px bloom at .60.
-// `warm` = a heat reading (fans, temperatures): the copper ramp instead (copper is heat only).
+// `warm` = a heat reading (fans, temperatures): the copper ramp instead. A SLIDER's lit end is copper (decision #99: the
+// lit end of a slider has always been copperGlow), so the light you hold is warm.
 // Static: no animation clock. `fillW` is set by the caller (Math.round so it ends on a whole pixel).
 import QtQuick
 import QtQuick.Shapes
@@ -15,7 +16,8 @@ Item {
     readonly property bool tinted: g.tint.a > 0
     readonly property var stops: g.tinted ? [Theme.soften(g.tint, 0.55), Theme.soften(g.tint, 0.70), Theme.soften(g.tint, 0.85), g.tint, g.tint]
                                : g.warm ? [Theme.copperDeep, Theme.copper, Theme.copperGlow, Theme.copperGlow, Theme.copperGlow]
-                                        : Theme.roseRamp
+                                        : g.slider ? [Theme.roseCobalt, Theme.roseIndigo, Theme.roseViolet, Theme.rosePink, Theme.copperGlow]
+                                                   : Theme.roseRamp
     // the groove
     SmoothRect { anchors.fill: parent; radius: height / 2; color: Theme.roseGroove }
     Rectangle { x: g.height / 2; y: 0; width: Math.max(0, g.width - g.height); height: 1; color: Theme.soften(Theme.roseInk, 0.9) }

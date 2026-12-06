@@ -5,6 +5,7 @@
 //   rim    the 1 px edge: the rose ramp laid corner to corner (cobalt bottom-left, rose top-right)
 //   sheet  the light that rises from the foot when `lit` > 0
 //   lip    the Charging line: the foot of the rim lifted toward white, fading as it climbs the sides
+//   crown  the copper weave (decision #99): the upper edge of a thing that is ON is burnt copper, the foot stays rose
 //   spill  the same ramp glowing on the glass under the plate
 // Two numbers drive it: rim (0 rest, 1 hover / on) and lit (0 rest, litHover on hover, 1 on). `gain` is the
 // brightness (on + hover 1.10, press .90), `ign` the one-shot ignite (1 -> 0 when a thing turns on).
@@ -22,7 +23,7 @@ layout(std140, binding = 0) uniform buf {
     float lit;        // 0..1
     float rimRest;    // Theme.rimRest (.46)
     float body;       // 1 = draw the ink body, 0 = light only (the caller keeps its own face)
-    float small;      // 1 = chip / tab / check box profile (the light fills the whole small plate)
+    float small;      // 1 = chip / tab / check box profile (the light fills the whole small plate); 2 = the round play key
     float spill;      // 0..1 the spill's strength (0 = none)
     float gain;       // brightness of the light (1 = as drawn)
     float ign;        // ignite 0..1: the sheet's box starts low and bright, then climbs
@@ -34,6 +35,12 @@ layout(std140, binding = 0) uniform buf {
     vec4 c4;          // ramp 1    rose     (heat: copper glow)
     vec4 inkTop;      // premultiplied by Qt
     vec4 inkFoot;
+    float crown;      // 0..1 the copper weave on the upper rim (a thing that is ON)
+    float cutTL;      // px, the etched plate's 45 degree cut, top left (0 = none)
+    float cutBR;      // px, the same, bottom right
+    float radiusL;    // px, the left corners when they differ (the avatar's hover plate), -1 = `radius`
+    vec4 w0;          // the weave, left: copper
+    vec4 w1;          // the weave, right: copper glow
 };
 
 vec3 ramp(float t) {
@@ -48,6 +55,13 @@ float sdBox(vec2 p, vec2 hs, float r) {
     r = clamp(r, 0.0, min(hs.x, hs.y));
     vec2 q = abs(p) - hs + r;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;   // < 0 inside
+}
+// the plate itself: the rounded box, less the two etched corners
+float sdPlate(vec2 p, vec2 hs, float r) {
+    float d = sdBox(p, hs, radiusL >= 0.0 && p.x < 0.0 ? radiusL : r);
+    if (cutTL > 0.0) d = max(d, (cutTL - (p.x + hs.x) - (p.y + hs.y)) * 0.70710678);
+    if (cutBR > 0.0) d = max(d, (cutBR - (hs.x - p.x) - (hs.y - p.y)) * 0.70710678);
+    return d;
 }
 // piecewise-linear profile through four points (x ascending)
 float prof(float x, vec2 a, vec2 b, vec2 c, vec2 d) {
@@ -64,7 +78,7 @@ void main() {
     vec2 uv = p / plate + 0.5;                       // 0..1 across the plate (y down)
     float up = (0.5 * plate.y - p.y);                // px above the plate's foot
 
-    float d = sdBox(p, 0.5 * plate, radius);
+    float d = sdPlate(p, 0.5 * plate, radius);
     float w = max(fwidth(d), 1e-4);
     float outer = clamp(0.5 - d / w, 0.0, 1.0);
     float inner = clamp(0.5 - (d + 1.0) / w, 0.0, 1.0);
@@ -77,18 +91,20 @@ void main() {
     vec3 spillCol = ramp(uv.x);
     float spillA = clamp(max(sA, 0.92 * sM), 0.0, 1.0) * lit * spill * (1.0 - outer);
     // contact shadow: 0 1px 2px rgba(0,0,0,.60)
-    float shA = (1.0 - smoothstep(-2.0, 2.0, sdBox(p - vec2(0.0, 1.0), 0.5 * plate, radius))) * 0.60 * (1.0 - outer) * body * (1.0 - well);
+    float shA = (1.0 - smoothstep(-2.0, 2.0, sdPlate(p - vec2(0.0, 1.0), 0.5 * plate, radius))) * 0.60 * (1.0 - outer) * body * (1.0 - well);
 
     // body: a plate (ink, top to foot) or a well (the caller's well colours + the inset shade 0 1px 2px)
     vec4 ink = mix(inkTop, inkFoot, clamp(uv.y, 0.0, 1.0)) * outer * body;
     if (well > 0.5) {
-        float shade = (1.0 - smoothstep(0.0, 3.0, -sdBox(p - vec2(0.0, 1.0), 0.5 * plate, radius))) * 0.85;
+        float shade = (1.0 - smoothstep(0.0, 3.0, -sdPlate(p - vec2(0.0, 1.0), 0.5 * plate, radius))) * 0.85;
         ink = vec4(ink.rgb * (1.0 - shade * inner), ink.a + (1.0 - ink.a) * shade * inner * body) * 1.0;
     }
 
     // sheet: the ramp left to right, fading upward; it grows taller as it comes on (ignite: starts at 8 %)
     float hBox = plate.y * mix(0.56 + 0.44 * lit, 0.08, ign);
-    float sheetA = small > 0.5
+    float sheetA = small > 1.5
+        ? prof(up, vec2(0.0, 0.95), vec2(0.26 * plate.y, 0.62), vec2(0.62 * plate.y, 0.28), vec2(plate.y, 0.06))
+        : small > 0.5
         ? prof(up, vec2(0.0, 0.92), vec2(3.0, 0.50), vec2(0.52 * plate.y, 0.30), vec2(plate.y, 0.10))
         : (up < 0.60 * hBox ? prof(up, vec2(0.0, 0.98), vec2(8.0, 0.66), vec2(0.34 * hBox, 0.44), vec2(0.60 * hBox, 0.19))
                             : 0.19 * (1.0 - clamp((up - 0.60 * hBox) / (0.28 * hBox), 0.0, 1.0)));
@@ -98,13 +114,16 @@ void main() {
 
     // rim: the ramp corner to corner (CSS `to top right`), rimRest at rest, full when rim = 1
     float rimA = ring * (rimRest + (1.0 - rimRest) * rim);
-    vec3 rimCol = min(ramp(0.5 * (uv.x + 1.0 - uv.y)) * gain, vec3(1.0));
+    float along = clamp(0.5 * (uv.x + 1.0 - uv.y), 0.0, 1.0);
+    // crown: from a quarter of the way up the edge turns copper; whole at three quarters (the Charging line keeps the foot)
+    float crownK = crown * smoothstep(0.25, 0.75, up / plate.y);
+    vec3 rimCol = min(mix(ramp(along), mix(w0.rgb, w1.rgb, along), crownK) * gain, vec3(1.0));
 
     // lip: the foot of the ring, lifted 42 % toward white, fading as it climbs the sides
-    float lipFade = small > 0.5
+    float lipFade = small > 0.5 && small < 1.5
         ? prof(up / plate.y, vec2(0.0, 1.0), vec2(0.50, 0.80), vec2(0.96, 0.0), vec2(1.0, 0.0))
         : prof(up / plate.y, vec2(0.0, 1.0), vec2(0.30, 0.82), vec2(0.62, 0.0), vec2(1.0, 0.0));
-    float lipA = ring * lipFade * lit;
+    float lipA = ring * lipFade * lit * (1.0 - crownK);
     vec3 lipCol = min(mix(ramp(uv.x), vec3(1.0), 0.42) * g, vec3(1.0));
 
     // composite, premultiplied: shadow, spill, body, sheet, rim, lip

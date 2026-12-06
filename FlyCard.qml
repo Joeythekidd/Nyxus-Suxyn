@@ -52,6 +52,10 @@ Item {
     // ── what the host is asked, guarded so the card also draws with no host (the harness) ──
     function h(name, fallback) { return (fly.host && fly.host[name] !== undefined) ? fly.host[name] : fallback; }
     function collapse() { if (fly.host && fly.host.collapse) fly.host.collapse(); }
+    // ROSE: rows bleed past the column and their chips sit ON its edges, so the small print (sub-labels, links, notes) does
+    // too; today's rows keep their s4 inset
+    readonly property int inX: Theme.rose ? 0 : Theme.s4
+    readonly property int inSlot: Theme.rose ? 0 : Theme.s6      // a text action or a status chip in a row's slot
 
     // ── sections, in the approved order; the keys are the ones the shell already sends ──
     readonly property var sectionKeys: ["quick", "sound", "network", "bluetooth", "notifications", "clipboard", "capture", "system"]
@@ -275,7 +279,7 @@ Item {
         Keys.onReturnPressed: t.toggled()
         Keys.onEnterPressed: t.toggled()
         SmoothRect { anchors.fill: parent; anchors.margins: Theme.rose ? -2 - Theme.focusW : -3; radius: Theme.rose ? 12 + 2 + Theme.focusW : 15; visible: t.activeFocus; color: "transparent"
-            border.width: Theme.focusW; border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.copperGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
         HoverHandler { id: tHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: t.toggled() }
     }
@@ -452,7 +456,7 @@ Item {
             visible: r.icon !== "" && Theme.rose && !r.empty
             x: 0; y: Math.round((r.height - 28) / 2); size: 28; inset: 0
             glyph: Theme.rose && !r.empty ? r.icon : ""
-            hot: r.hot; tone: Theme.roseBlush
+            hot: r.hot || r.current; tone: r.current ? Theme.copperGlow : Theme.roseBlush      // the one in use wears copper
             HoverHandler { enabled: r.iconTaps; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: r.iconTaps; onTapped: r.iconTapped() }
         }
@@ -480,7 +484,7 @@ Item {
         SmoothRect { anchors.fill: parent; anchors.leftMargin: -r.bleed - (Theme.rose ? 2 + Theme.focusW : 0); anchors.rightMargin: anchors.leftMargin
             anchors.topMargin: Theme.rose ? -2 - Theme.focusW : 0; anchors.bottomMargin: anchors.topMargin
             radius: Theme.rose ? Theme.rPlate + 2 + Theme.focusW : Theme.r2; visible: r.activeFocus; color: "transparent"
-            border.width: Theme.focusW; border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.copperGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
     }
     // a small text action inside a row or under a list ("Disconnect", "Rescan")
     component Link: T {
@@ -507,7 +511,7 @@ Item {
     }
     // a sub-label inside an opened section ("Saved", "Nearby")
     component SubLabel: T {
-        color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 20; leftPadding: Theme.s4
+        color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 20; leftPadding: fly.inX
         font.letterSpacing: 1.0; font.capitalization: Font.AllUppercase
     }
     // four rising bars: how well the radio hears a nearby device (BtModel.signal), quiet when unknown
@@ -552,7 +556,7 @@ Item {
         SmoothRect { visible: c.badge !== ""; height: 18; width: (Theme.rose ? Math.ceil(bdg.implicitWidth) : bdg.implicitWidth) + 12; radius: 9
             x: parent.width - width - Theme.s4; y: Theme.s4 + 1
             color: Theme.rose ? Theme.roseBadgeInk : (c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint))
-            border.width: 1; border.color: Theme.rose ? (c.on ? Theme.soften(Theme.roseBlush, 0.55) : Theme.soften(Theme.roseLavender, 0.20))
+            border.width: 1; border.color: Theme.rose ? (c.on ? Theme.soften(Theme.copperGlow, 0.70) : Theme.soften(Theme.roseLavender, 0.20))
                                                       : Theme.soften(c.on ? Theme.lookSeam : Theme.text, c.on ? Theme.aFocus : Theme.aWash)
             T { id: bdg; anchors.centerIn: parent; text: c.badge; mono: true; lineHeight: 14
                 font.pixelSize: Theme.tCaption; color: c.on ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.textMuted } }
@@ -582,7 +586,7 @@ Item {
         Keys.onMenuPressed: c.contextRequested()
         SmoothRect { anchors.fill: parent; anchors.margins: Theme.rose ? -2 - Theme.focusW : 0; radius: Theme.rose ? Theme.rPlate + 2 + Theme.focusW : Theme.r2
             visible: c.activeFocus; color: "transparent"
-            border.width: Theme.focusW; border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.copperGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
     }
 
 
@@ -600,7 +604,7 @@ Item {
         // ROSE (PORT.md 3.1): the play key is a round plate, lit while it plays; prev / next are bare icons that get a
         // 40 px r 10 plate on hover. Press sinks the key 1 px.
         transform: Translate { y: Theme.rose && tbTap.pressed && tb.lit ? 1 : 0 }
-        RimLight { visible: Theme.rose && tb.big; anchors.fill: parent; radius: width / 2
+        RimLight { visible: Theme.rose && tb.big; anchors.fill: parent; radius: width / 2; playKey: true
             on: MediaSource.playing; hot: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit }
         RimLight { visible: Theme.rose && !tb.big; anchors.centerIn: parent; width: 40; height: 40; radius: Theme.rPlate
             hot: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit; spill: 0
@@ -614,7 +618,7 @@ Item {
         Keys.onReturnPressed: if (tb.lit) tb.tapped()
         Keys.onSpacePressed: if (tb.lit) tb.tapped()
         SmoothRect { anchors.fill: parent; anchors.margins: Theme.rose ? -2 - Theme.focusW : -2; radius: tb.radius + (Theme.rose ? 2 + Theme.focusW : 2); visible: tb.activeFocus; color: "transparent"
-            border.width: Theme.focusW; border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.copperGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
         HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: tb.radius; hovered: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit }
         Glyph { anchors.centerIn: parent; name: tb.icon; size: tb.big ? 20 : 18
             color: Theme.rose && (tb.big || (tbHov.hovered && tb.lit)) ? Theme.roseWhite : Theme.textBase }
@@ -714,6 +718,7 @@ Item {
             // it opens Account, so it answers the pointer like a row: the house wash + sheen and press dim,
             // s2 around the avatar and the name (it stays s2 clear of the battery chip: `width` keeps s4)
             HoverWash { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
+                radiusL: Theme.rose ? height / 2 : -1          // round on the avatar's side
                 hovered: whoHov.hovered; pressed: whoTap.pressed }
             SmoothRect { id: av; width: 40; height: 40; radius: 20
                 color: Theme.rose ? Theme.roseInk : Theme.soften(Theme.accent, Theme.aHover); border.width: Theme.rose ? 0 : 1; border.color: Theme.lookSeam
@@ -760,7 +765,7 @@ Item {
         }
         SmoothRect { id: pw; x: parent.width - Theme.s8 - width; y: 18; width: 36; height: 36; radius: Theme.rose ? Theme.rPlate : Theme.r2
             color: Theme.rose ? "transparent" : Theme.soften(Theme.text, Theme.aFaint); border.width: Theme.rose ? 0 : 1; border.color: Theme.soften(Theme.text, Theme.aWash)
-            // ROSE (PORT.md 3.1): the power key is the one copper plate (heat light; copper = heat and power only)
+            // ROSE (PORT.md 3.1): the power key is the whole plate in copper (heat light)
             transform: Translate { y: Theme.rose && pwTap.pressed ? 1 : 0 }
             RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; heat: true; hot: pwHov.hovered; pressed: pwTap.pressed }
             HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: pw.radius; hovered: pwHov.hovered; pressed: pwTap.pressed }
@@ -774,7 +779,7 @@ Item {
             Keys.onSpacePressed: { fly.collapse(); Bus.togglePower(); }
             SmoothRect { anchors.fill: parent; anchors.margins: Theme.rose ? -2 - Theme.focusW : 0; radius: Theme.rose ? Theme.rPlate + 2 + Theme.focusW : Theme.r2
                 visible: pw.activeFocus; color: "transparent"
-                border.width: Theme.focusW; border.color: Theme.rose ? Theme.roseBlush : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) } }
+                border.width: Theme.focusW; border.color: Theme.rose ? Theme.copperGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) } }
         SmoothRect { id: batt; visible: Sys.hasBattery
             x: pw.x - Theme.s4 - width; y: 22; width: 66 + 8; height: 28; radius: 14
             color: Theme.rose ? "transparent" : Theme.soften(Theme.text, Theme.aFaint); border.width: Theme.rose ? 0 : 1; border.color: Theme.soften(Theme.text, Theme.aWash)
@@ -786,11 +791,11 @@ Item {
             GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.5) }
             GradientStop { position: 0.6; color: Theme.soften(Theme.accent, 0.4) }
             GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.75) } } }
-        // ROSE (PORT.md 3.6): the header rule, cobalt .85 -> violet .50 -> rose .85
+        // ROSE (PORT.md 3.6 + decision #99): the header rule, cobalt .85 -> violet .50 -> copper .85 (it always ended copper)
         Rectangle { visible: Theme.rose; x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Theme.soften(Theme.roseCobalt, 0.85) }
             GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, 0.50) }
-            GradientStop { position: 1; color: Theme.soften(Theme.rosePink, 0.85) } } }
+            GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.85) } } }
     }
 
     // ── the one scrolling column ──
@@ -859,7 +864,7 @@ Item {
                                 readonly property bool cur: fly.isActiveSink(sk.modelData)
                                 icon: "speaker"; current: sk.cur; rowH: 44
                                 title: Sys.sinkLabel(sk.modelData)
-                                slotInset: Theme.s6
+                                slotInset: fly.inSlot
                                 onTapped: Sys.setSink(sk.modelData)
                                 menuRows: function () { return [{ label: qsTr("Copy name"), action: function () { Run.copy(Sys.sinkLabel(sk.modelData)); } }]; }
                                 // the output the sound goes to now: the house status chip, as the Network page's
@@ -874,7 +879,7 @@ Item {
                                                             && Sys.sinkLabel(Sys.sink) === Sys.btLabel(hp.modelData)
                                 icon: "headphones"; current: !!hp.modelData.connected
                                 title: Sys.btLabel(hp.modelData); sub: Sys.btState(hp.modelData)
-                                slotInset: Theme.s6
+                                slotInset: fly.inSlot
                                 onTapped: Sys.btActivate(hp.modelData)
                                 SetChip { visible: hp.cur; text: qsTr("Active"); tone: "ok" } } }
                         SubLabel { visible: Sys.appStreams.length > 0; text: qsTr("Playing now") }
@@ -882,7 +887,7 @@ Item {
                             delegate: Column { id: ap
                                 required property var modelData
                                 width: col.width; spacing: 0
-                                T { leftPadding: Theme.s4; width: parent.width; elide: Text.ElideRight
+                                T { leftPadding: fly.inX; width: parent.width; elide: Text.ElideRight
                                     text: Sys.streamLabel(ap.modelData) + (Sys.streamDetail(ap.modelData) !== "" ? "  ·  " + Sys.streamDetail(ap.modelData) : "")
                                     color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                                 SliderLine { iconTaps: true
@@ -891,7 +896,7 @@ Item {
                                     onMoved: function (v) { Sys.setStreamVolume(ap.modelData, v); }
                                     onIconTapped: Sys.toggleStreamMute(ap.modelData) } } }
                         Item { width: parent.width; height: 28
-                            Link { x: Theme.s4; text: qsTr("Sound settings") + "  ›"
+                            Link { x: fly.inX; text: qsTr("Sound settings") + "  ›"
                                 onTapped: if (fly.host) fly.host.openQmlSettings("sound") } }
                     }
                 }
@@ -910,36 +915,40 @@ Item {
                     Column { visible: fly.opened === "network" && Sys.wifiOn; width: parent.width; spacing: Theme.s2
                         // what is happening right now, and the way out of it
                         Item { visible: Sys.wifiBusy || Sys.wifiNote.length > 0; width: parent.width; height: 28
-                            T { x: Theme.s4; width: parent.width - x - cancelLk.width - Theme.s6; elide: Text.ElideRight
+                            T { x: fly.inX; width: parent.width - x - cancelLk.width - Theme.s6; elide: Text.ElideRight
                                 color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 28
                                 text: Sys.wifiBusy
                                       ? (Sys.wifiBusyKind === "disconnect" ? qsTr("Disconnecting from %1…").arg(Sys.wifiBusyName)
                                          : (Sys.wifiBusyKind === "forget" ? qsTr("Forgetting %1…").arg(Sys.wifiBusyName)
                                             : qsTr("Connecting to %1…").arg(Sys.wifiBusyName)))
                                       : Sys.wifiNote }
-                            Link { id: cancelLk; anchors.right: parent.right; anchors.rightMargin: Theme.s4; y: 4
+                            Link { id: cancelLk; anchors.right: parent.right; anchors.rightMargin: fly.inX; y: 4
                                 visible: Sys.wifiBusy && (Sys.wifiBusyKind === "switch" || Sys.wifiBusyKind === "join")
                                 text: qsTr("Cancel"); onTapped: Sys.wifiCancel() } }
                         Item { visible: Sys.wifiErr.length > 0 && fly.h("wifiJoinSsid", "").length === 0; width: parent.width
                             height: errT.implicitHeight + Theme.s2
-                            T { id: errT; x: Theme.s4; width: parent.width - 2 * Theme.s4; wrapMode: Text.WordWrap
+                            T { id: errT; x: fly.inX; width: parent.width - 2 * fly.inX; wrapMode: Text.WordWrap
                                 text: Sys.wifiErr; color: Theme.danger; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                             TapHandler { onTapped: Sys.wifiClearError() } }
                         Item { visible: Sys.wifiAutoPaused; width: parent.width; height: 28
-                            T { x: Theme.s4; text: qsTr("Auto-connect is paused on this adapter"); color: Theme.textMuted
+                            T { x: fly.inX; text: qsTr("Auto-connect is paused on this adapter"); color: Theme.textMuted
                                 font.pixelSize: Theme.tCaption; lineHeight: 28 }
-                            Link { anchors.right: parent.right; anchors.rightMargin: Theme.s4; y: 4
+                            Link { anchors.right: parent.right; anchors.rightMargin: fly.inX; y: 4
                                 text: qsTr("Turn on"); onTapped: Sys.wifiResumeAuto() } }
                         // the password, when a network asks for one
                         Column { visible: fly.h("wifiJoinSsid", "").length > 0; width: parent.width; spacing: Theme.s2
-                            T { leftPadding: Theme.s4; text: qsTr("Password for %1").arg(fly.h("wifiJoinSsid", ""))
+                            T { leftPadding: fly.inX; text: qsTr("Password for %1").arg(fly.h("wifiJoinSsid", ""))
                                 color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20 }
-                            SmoothRect { width: parent.width; height: 36; radius: Theme.r2
-                                color: Theme.soften(Theme.void_, Theme.aFocus); border.width: 1
+                            SmoothRect { width: parent.width; height: 36; radius: Theme.rose ? Theme.rPlate : Theme.r2
+                                color: Theme.rose ? "transparent" : Theme.soften(Theme.void_, Theme.aFocus); border.width: Theme.rose ? 0 : 1
                                 border.color: Theme.soften(Theme.text, Theme.aWash)
+                                // ROSE: a box you type in is a carved well; its rim wakes under the pointer
+                                RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; well: true; small: true; spill: 0; litHover: 0
+                                    rimFloor: 0.56; hot: passHov.hovered }
+                                HoverHandler { id: passHov; cursorShape: Qt.IBeamCursor }
                                 // focused: the house lit focus ring (FocusRing, as the Start search), on focus,
                                 // not on typing; it replaces the accent border the field drew itself
-                                FocusRing { anchors.fill: parent; radius: Theme.r2; active: passIn.activeFocus }
+                                FocusRing { anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r2; active: passIn.activeFocus }
                                 TextInput { renderType: Theme.textCrisp; id: passIn
                                     anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
                                     verticalAlignment: TextInput.AlignVCenter; clip: true
@@ -951,16 +960,17 @@ Item {
                                     onVisibleChanged: if (visible) forceActiveFocus()
                                     onAccepted: if (fly.host) fly.host.wifiJoin()
                                     Keys.onEscapePressed: { Sys.wifiJoinReq = ""; if (fly.host) fly.host.wifiJoinPass = ""; Sys.wifiClearError(); } } }
-                            T { visible: Sys.wifiErr.length > 0; leftPadding: Theme.s4; width: parent.width; wrapMode: Text.WordWrap
+                            T { visible: Sys.wifiErr.length > 0; leftPadding: fly.inX; width: parent.width; wrapMode: Text.WordWrap
                                 text: Sys.wifiErr; color: Theme.danger; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                             Item { width: parent.width; height: 28
-                                Row { x: Theme.s4; spacing: Theme.s6
+                                Row { x: fly.inX; spacing: Theme.s6
                                     Link { text: qsTr("Join"); color: Theme.text; onTapped: if (fly.host) fly.host.wifiJoin() }
                                     Link { text: fly.h("wifiShowPass", false) ? qsTr("Hide") : qsTr("Show")
                                         onTapped: if (fly.host) fly.host.wifiShowPass = !fly.host.wifiShowPass }
                                     Link { text: qsTr("Cancel")
                                         onTapped: { Sys.wifiJoinReq = ""; if (fly.host) fly.host.wifiJoinPass = ""; Sys.wifiClearError(); } } } } }
-                        T { visible: Sys.wifiNetworks.length === 0; leftPadding: Theme.s4; text: qsTr("Looking for networks…")
+                        Row_ { visible: Theme.rose && Sys.wifiNetworks.length === 0; taps: false; empty: true; icon: "wifi-0"; title: qsTr("Looking for networks…") }
+                        T { visible: !Theme.rose && Sys.wifiNetworks.length === 0; leftPadding: fly.inX; text: qsTr("Looking for networks…")
                             color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 28 }
                         Repeater {
                             model: fly.opened === "network" ? [ { key: "on", label: qsTr("Connected") }, { key: "saved", label: qsTr("Saved") }, { key: "other", label: qsTr("Other networks") } ] : []
@@ -996,7 +1006,7 @@ Item {
                                                 return rows;
                                             } }
                                         Item { visible: wn.on && Sys.wifiExpanded === wn.ssid; width: parent.width; height: 28
-                                            Row { x: Theme.s4 + 28 + Theme.s4; spacing: Theme.s6
+                                            Row { x: Theme.rose ? 28 + Theme.s4 + Theme.s1 : Theme.s4 + 28 + Theme.s4; spacing: Theme.s6
                                                 T { visible: wn.asking; text: qsTr("Forget %1?").arg(wn.ssid); color: Theme.textMuted
                                                     font.pixelSize: Theme.tLabel; lineHeight: 20 }
                                                 Link { visible: !wn.asking; text: qsTr("Disconnect"); onTapped: Sys.wifiDisconnect(wn.ssid) }
@@ -1007,7 +1017,7 @@ Item {
                                     } }
                             } }
                         Item { width: parent.width; height: 28
-                            Row { x: Theme.s4; spacing: Theme.s6
+                            Row { x: fly.inX; spacing: Theme.s6
                                 Link { text: qsTr("Rescan"); onTapped: Sys.wifiScan() }
                                 Link { text: qsTr("Network settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("network") } } }
                     }
@@ -1049,11 +1059,11 @@ Item {
                         SubLabel { text: qsTr("Nearby") }
                         // what the scan is doing, in words (there was no sign of a scan at all)
                         Item { width: parent.width; height: 24
-                            Rectangle { id: btPulse; x: Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
-                                width: 6; height: 6; radius: 3; color: Theme.accent; visible: Sys.btScanning
+                            Rectangle { id: btPulse; x: fly.inX + (Theme.rose ? 0 : 2); anchors.verticalCenter: parent.verticalCenter
+                                width: 6; height: 6; radius: 3; color: Theme.rose ? Theme.copperGlow : Theme.accent; visible: Sys.btScanning
                                 SequentialAnimation on opacity { running: btPulse.visible && !Theme.stillMotion; loops: Animation.Infinite
                                     NumberAnimation { to: 0.25; duration: 700 } NumberAnimation { to: 1.0; duration: 700 } } }
-                            T { x: Sys.btScanning ? Theme.s4 + 16 : Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                            T { x: Sys.btScanning ? fly.inX + (Theme.rose ? 14 : 16) : fly.inX; anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - x - Theme.s4; elide: Text.ElideRight
                                 color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20
                                 text: Sys.btScanning
@@ -1078,7 +1088,7 @@ Item {
                         // weaker than -85 dBm = a neighbour's device through the walls: not shown as if it were
                         // his (Lamp_L705_0006 at -94 dBm), one line offers them
                         Item { visible: Sys.btDistant.length > 0; width: parent.width; height: 28
-                            Link { x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                            Link { x: fly.inX; anchors.verticalCenter: parent.verticalCenter
                                 text: fly.btShowDistant ? qsTr("Hide distant devices")
                                       : (Sys.btDistant.length === 1 ? qsTr("Show 1 distant device") : qsTr("Show %1 distant devices").arg(Sys.btDistant.length))
                                 onTapped: fly.btShowDistant = !fly.btShowDistant } }
@@ -1098,7 +1108,7 @@ Item {
                                 title: Sys.btLabel(sd.modelData)
                                 sub: sd.asking ? qsTr("Remove the pairing?") : Sys.btStateShort(sd.modelData)
                                 onTapped: { fly.btForgetAsk = ""; Sys.btActivate(sd.modelData); }
-                                slotInset: Theme.s6
+                                slotInset: fly.inSlot
                                 menuRows: function () {
                                     return [
                                         { label: qsTr("Connect"), action: function () { Sys.btActivate(sd.modelData); } },
@@ -1115,7 +1125,7 @@ Item {
                                         onTapped: { fly.btForgetAsk = ""; Sys.btForget(sd.modelData); } }
                                     Link { visible: sd.asking; text: qsTr("No"); onTapped: fly.btForgetAsk = "" } } } }
                         Item { width: parent.width; height: 28
-                            Row { x: Theme.s4; spacing: Theme.s6
+                            Row { x: fly.inX; spacing: Theme.s6
                                 Link { text: Sys.btScanning ? qsTr("Stop") : qsTr("Scan again")
                                     onTapped: if (Sys.btScanning) BtScan.stop(); else BtScan.rescan() }
                                 Link { text: qsTr("Bluetooth settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("bluetooth") } } }
@@ -1172,7 +1182,7 @@ Item {
                             width: col.width; spacing: Theme.s2
                             Item { width: parent.width; height: 20
                                 SubLabel { text: String(ng.modelData.app); width: Math.max(0, parent.width - ngClear.width - Theme.s4 * 2); elide: Text.ElideRight }
-                                Link { id: ngClear; anchors.right: parent.right; anchors.rightMargin: Theme.s4; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
+                                Link { id: ngClear; anchors.right: parent.right; anchors.rightMargin: fly.inX; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
                                     font.pixelSize: Theme.tCaption
                                     onTapped: { if (fly.confirmStep(ng.gid) && fly.host) fly.host.notifClearGroup(ng.modelData.items); } } }
                             Repeater { model: ng.modelData.items
@@ -1271,7 +1281,8 @@ Item {
                         trailing: fly.opened === "clipboard" ? qsTr("Close") : qsTr("Open")
                         onTapped: fly.opened = (fly.opened === "clipboard" ? "" : "clipboard") }
                     Column { visible: fly.opened === "clipboard"; width: parent.width; spacing: Theme.s2
-                        T { visible: fly.clipEntries.length === 0; leftPadding: Theme.s4; text: qsTr("Nothing copied yet")
+                        Row_ { visible: Theme.rose && fly.clipEntries.length === 0; taps: false; empty: true; icon: "paste"; title: qsTr("Nothing copied yet") }
+                        T { visible: !Theme.rose && fly.clipEntries.length === 0; leftPadding: fly.inX; text: qsTr("Nothing copied yet")
                             color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 28 }
                         Repeater { model: fly.opened === "clipboard" ? fly.clipEntries : []
                             delegate: Row_ { id: ce
@@ -1366,7 +1377,7 @@ Item {
                         delegate: Row_ { id: dk
                             required property var modelData
                             icon: "drive"; title: String(dk.modelData.label); sub: String(dk.modelData.mount)
-                            slotInset: Theme.s6
+                            slotInset: fly.inSlot
                             onTapped: { fly.collapse(); Quickshell.execDetached(["xdg-open", dk.modelData.mount]); }
                             menuRows: function () {
                                 return [
@@ -1376,7 +1387,7 @@ Item {
                             }
                             Link { text: qsTr("Eject"); onTapped: if (fly.host) fly.host.ejectDisk(dk.modelData.dev) } } }
                     Item { width: parent.width; height: 28
-                        Link { x: Theme.s4; text: qsTr("All settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("") } }
+                        Link { x: fly.inX; text: qsTr("All settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("") } }
                 }
             }
         }
