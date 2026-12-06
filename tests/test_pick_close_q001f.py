@@ -46,6 +46,16 @@ class AppWindowClose(unittest.TestCase):
         self.assertIsNone(re.search(r"\bwin\.open\s*=[^=]", self.src))
 
 
+class AppSheetKeys(unittest.TestCase):
+    def test_question_takes_keys_back_on_reactivation(self):
+        # Q-001g: a window re-shown after Super+Q has a new surface; its question must answer Escape / Return
+        src = (ROOT / "AppSheet.qml").read_text(encoding="utf-8")
+        self.assertIn("Window.onActiveChanged: if (Window.active && sh.shown) Qt.callLater(sh.takeKeysBack)", src)
+        tk = block(src, "function takeKeysBack()")
+        self.assertIn("if (!sh.shown) return;", tk)
+        self.assertIn("sh.forceActiveFocus();", tk)
+
+
 class FilesPick(unittest.TestCase):
     def setUp(self):
         self.src = (ROOT / "Files.qml").read_text(encoding="utf-8")
