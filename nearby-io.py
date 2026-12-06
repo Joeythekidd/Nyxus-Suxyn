@@ -125,7 +125,7 @@ def emit(**ev) -> None:
 
 # Q-034d fix r1 (D3): a name arrives from the network and is shown beside our own " · " and status words, so the
 # characters that read as that dot (or as a separator) are replaced by a space where the name is stored
-_DOTLIKE = set("\u00b7\u2022\u2023\u2027\u2219\u22c5\u2024\u2043\u30fb\uff65\u0387\u16eb\u16ec\u2e31\u2e30\u25cf\u25e6\u26ac\u00a6|")
+_DOTLIKE = set("\u00b7\u2022\u2023\u2027\u2219\u22c5\u2024\u2043\u30fb\uff65\u0387\u16eb\u16ec\u2e31\u2e30\u25cf\u25e6\u26ac\u00a6|\u2713\u2714\u2611")  # HF1 r2: check marks are status decoration, not name
 
 
 def clean_alias(name, limit: int = 60) -> str:

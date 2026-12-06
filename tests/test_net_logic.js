@@ -144,3 +144,8 @@ eq([/[<>]/.test(JSON.stringify([ev.from.alias, ev.files[0].name, ev.text, ev.dev
 
 if (fails) { console.error(fails + " failure(s)"); process.exit(1); }
 console.log("net-logic: all passed");
+// head HF1 (Q-034d r2): separators ":" "/" and check marks after a trusted name
+for (const n of ["Robin phone: trusted", "Robin phone/trusted", "Robin phone ✓", "Robin phone✔", "Robin phone, safe!"])
+    eq(ctx.trustKind({ fingerprint: "cc", alias: n }, T), "lookalike", "HF1 look-alike " + JSON.stringify(n));
+eq(ctx.trustKind({ fingerprint: "cc", alias: "Kitchen speaker" }, T), "", "HF1: an unrelated name stays plain");
+if (fails) { console.error(fails + " failed (HF1)"); process.exit(1); }
