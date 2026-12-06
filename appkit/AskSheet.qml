@@ -213,6 +213,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: sh.title
                 color: Theme.text
                 font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
@@ -222,6 +223,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.body.length > 0
+                textFormat: Text.PlainText
                 text: sh.body
                 color: Theme.textMuted
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody
@@ -231,6 +233,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.detail.length > 0
+                textFormat: Text.PlainText
                 text: sh.detail
                 color: Theme.text
                 font.family: Theme.fNum; font.pixelSize: Theme.tCaption
@@ -314,6 +317,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.code.length > 0 && sh.codeNote.length > 0
+                textFormat: Text.PlainText
                 text: sh.codeNote
                 color: Theme.text
                 font.family: Theme.fNum; font.pixelSize: Theme.tCaption
@@ -333,6 +337,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.warn.length > 0
+                textFormat: Text.PlainText
                 text: sh.warn
                 color: Theme.danger   // §9c3: follows the look; >= 4.5:1 on both floors
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Theme.wStrong

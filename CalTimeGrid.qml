@@ -152,6 +152,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: hd.modelData.d
                             color: hd.today || hd.sel ? Theme.text : Theme.textMuted
                             font.family: Theme.fNum
@@ -165,6 +166,7 @@ Item {
                         width: tg.colW - 2 * Theme.s2
                         horizontalAlignment: Text.AlignHCenter
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: hd.notes.join(" · ")
                         color: Theme.tokenAccentPrimary
                         font.family: Theme.fUi
@@ -188,6 +190,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignRight
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: tg.weekLabel
             color: Theme.tokenAccentPrimary
             font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
@@ -196,8 +199,8 @@ Item {
             visible: tg.twoZones
             anchors.right: parent.right
             spacing: Theme.s3
-            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; text: tg.tz2Abbr; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
-            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; text: tg.zoneAbbr; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.tz2Abbr; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.zoneAbbr; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
         }
     }
     Rectangle {
@@ -262,6 +265,7 @@ Item {
                                 anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
                                 verticalAlignment: Text.AlignVCenter
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: pill.inL && bc.index > 0 ? "" : (pill.ev.banded && !pill.inL ? pill.ev.start + "  " : "") + pill.ev.title
                                 color: pill.ev.done ? Theme.textDim : Theme.text
                                 font.family: Theme.fUi
@@ -299,6 +303,7 @@ Item {
                     Text {
                         visible: bc.modelData.allDay.length > (tg.allDayMax > 3 ? 2 : 3)
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: qsTr("+%1 more").arg(bc.modelData.allDay.length - (tg.allDayMax > 3 ? 2 : 3))
                         color: Theme.textMuted
                         font.family: Theme.fUi
@@ -394,6 +399,7 @@ Item {
                         Text {
                             x: Theme.s3; y: Theme.s2
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: CL.spanLabel(createDh.s, createDh.e, tg.ap)
                             color: Theme.text
                             font.family: Theme.fNum
@@ -417,6 +423,7 @@ Item {
                         horizontalAlignment: Text.AlignRight
                         renderType: Theme.textCrisp
                         readonly property int t2: (((hr.index * 60 + tg.tz2Offset) % 1440) + 1440) % 1440
+                        textFormat: Text.PlainText
                         text: t2 % 60 === 0 ? CL.hourLabel(t2 / 60, tg.ap) : CL.timeLabel(t2, tg.ap)
                         color: Theme.textDim
                         opacity: 0.7
@@ -430,6 +437,7 @@ Item {
                         y: -Math.round(height / 2)
                         horizontalAlignment: Text.AlignRight
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: CL.hourLabel(hr.index, tg.ap)
                         color: Theme.textDim
                         font.family: Theme.fNum
@@ -508,6 +516,7 @@ Item {
                                 Text {
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.ev.title + (blk.height < 34 && blk.width > 150
                                           ? "   " + CL.timeLabel(blk.shownS, tg.ap) : "")
                                     color: blk.done ? Theme.textDim : Theme.text
@@ -522,6 +531,7 @@ Item {
                                     visible: blk.height >= 34 || blk.busy
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.width < (tg.ap ? 142 : 118) ? CL.timeLabel(blk.shownS, tg.ap)
                                                                           : CL.spanLabel(blk.shownS, blk.shownE, tg.ap)
                                     color: Theme.textMuted
@@ -535,6 +545,7 @@ Item {
                                     visible: blk.height >= 62 && String(blk.ev.location || "").length > 0
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.ev.location || ""
                                     color: Theme.textDim
                                     font.family: Theme.fUi
@@ -639,6 +650,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: CL.timeLabel(tg.nowMin, tg.ap).replace(/ (AM|PM)$/, "")
                         color: Theme.void_
                         font.family: Theme.fNum
