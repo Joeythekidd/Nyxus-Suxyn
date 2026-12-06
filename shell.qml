@@ -572,6 +572,7 @@ ShellRoot {
     // until the first pull; at rest it is one 2 px strip and no timer.
     PullGlance {}
     PowerMenu {}
+    RunDialog {}
     // audit G1: Log out / Restart / Shut down close apps first (the card that lists what is still open)
     SessionEnd {}
     SecurityScreen {}
@@ -847,6 +848,10 @@ ShellRoot {
         }
         function power(): void { Bus.togglePower(); }
         function taskview(): void { Bus.toggleTaskView(); }
+        // Super+Shift+D: the Run dialog (Super+R stays the clipboard, decision #43). With a command it runs that line through the same checks (and says what
+        // went wrong); `rundialog` alone opens the empty box.
+        function rundialog(): void { Bus.toggleRun(); }
+        function run(command: string): void { Bus.openRun(command, true); }
         // Owner 2026-11-27. `barHold` keeps the quiet bar's icons on show
         // until it is called again, and answers with the state it left.
         function barHold(): string { Bus.barHeld = !Bus.barHeld; return Bus.barHeld ? "held" : "released"; }

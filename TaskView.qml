@@ -891,4 +891,27 @@ PanelWindow {
             }
         }
     }
+
+    // Q-037: `qs ipc call taskview state | key <name> | remove <id>`: the cursor and the same functions the keyboard
+    // calls, so a script can walk Task View (keys do not reach a layer window of the nested test compositor).
+    // The desktops themselves are Desktops.qml (Q-033; `qs ipc call desktops ...`); `remove` goes through it.
+    IpcHandler {
+        target: "taskview"
+        function state(): string {
+            return JSON.stringify({ open: Bus.taskViewOpen, active: root.activeId, col: root.kbCol, row: root.kbRow,
+                                    desks: root.cols.map(function (c) { return (c.add === true ? "+" : "") + c.id + ":" + (c.windows ? c.windows.length : 0); }) });
+        }
+        function key(name: string): string {
+            if (!Bus.taskViewOpen) return "closed";
+            if (name === "Left") root.kbMove(-1, 0);
+            else if (name === "Right") root.kbMove(1, 0);
+            else if (name === "Up") root.kbMove(0, -1);
+            else if (name === "Down") root.kbMove(0, 1);
+            else if (name === "Delete") root.kbClose();
+            else if (name === "Enter") root.kbActivate();
+            else return "unknown key: " + name;
+            return state();
+        }
+        function remove(id: int): string { return (Desktops.remove(id) ? "removed " : "refused ") + state(); }
+    }
 }
