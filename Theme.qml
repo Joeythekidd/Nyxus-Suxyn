@@ -803,8 +803,11 @@ Singleton {
         "#913114",  // magma dark, lifted — the kick
         "#fff8f5"   // Core Text cream — the air
     ] : [
-        "#F2B5FF",  // glacier[5] ice PALE  — the kick
-        "#FAF6FF"   // glacier[6] ice PEAK  — the air
+        // polish-1207 M: glacier[5] is #F2B5FF — an ORCHID PINK, and it colours the KICK, so the loudest
+        // moment of the visualiser was the pinkest thing on the bar. Moved onto the ice ladder at the same
+        // lightness, so the kick keeps its weight against the air stop and the TRK-4202 contrast floor holds.
+        "#9FD4DB",  // ice mid  — the kick (was #F2B5FF orchid pink)
+        "#EAFEFF"   // ice peak — the air (was #FAF6FF, a warm white)
     ]
     // ICE: magma tip on glacier body. MAGMA: ice tip on gold body, so the
     // analyser does not melt into the ember bar.
