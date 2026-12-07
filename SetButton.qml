@@ -307,6 +307,12 @@ Item {
             pressed: btn._down
         }
 
+        // Midnight Ink: the primary button carries the top highlight (a lit 1 px line) and an ice-dim edge
+        Rectangle { visible: Theme.rose && btn.primary && !btn._off && !btn.danger; x: Theme.r1; y: 1; width: parent.width - 2 * Theme.r1; height: 1
+            color: Qt.rgba(1, 1, 1, 0.30) }
+        Rectangle { visible: Theme.rose && btn.primary && !btn._off && !btn.danger; anchors.fill: parent; radius: face.radius; color: "transparent"
+            border.width: 1; border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.55) }
+
         Row {
             anchors.centerIn: parent
             spacing: btn._gap
