@@ -83,7 +83,7 @@ Item {
     Image {
         visible: !ai.template && ai.src !== "" && !ai.plated
         anchors.centerIn: parent; width: ai.size; height: ai.size
-        source: ai.found
+        source: (!ai.template && !ai.plated) ? ai.found : ""
         sourceSize: Qt.size(Math.round(ai.size * ai.dpr), Math.round(ai.size * ai.dpr))
         fillMode: Image.PreserveAspectFit; smooth: true
         onStatusChanged: if (status === Image.Error) ai.dead = true
