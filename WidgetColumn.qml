@@ -642,6 +642,16 @@ Flickable {
 
     // ══ the card: glass, the whole-card gestures, and its face ═══════════════════════════════════════
     component Card: Item {
+        // polish-1207 J: the card tells anything inside it (an AppStats tile, for one) which hue this
+        // surface carries, so a Clock tile reads cyan and a Weather tile reads sky — the same hue the card's
+        // own HueWash is already using. One source, no second table to drift.
+        readonly property color surfaceAccent: card.slug === "clock"      ? Theme.appHue[0]
+                                             : card.slug === "weather"    ? Theme.appHue[1]
+                                             : card.slug === "vitals"     ? Theme.appHue[3]
+                                             : card.slug === "calendar"   ? Theme.appHue[7]
+                                             : card.slug === "nowplaying" ? Theme.appHue[9]
+                                             : card.slug === "sticky"     ? Theme.appHue[6]
+                                                                          : Theme.accentIce
         id: card
         required property string slug
         required property int index

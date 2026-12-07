@@ -57,6 +57,36 @@ Item {
     implicitWidth: Theme.up4(Math.max(96, Math.max(capText.implicitWidth,
                                                    valRow.implicitWidth) + 2 * s.padX))
 
+    // ── polish-1207 J — THE TILE CARRIES LIGHT (Joseph 12-07, holding up his own Weather cards and the
+    // Vitals gauges: "those things need a colour or something ... so it's not all just dark and gloomy").
+    // He is right: stage I gave these tiles STRUCTURE, which only made them tidier grey.
+    //
+    // The hue is the SURFACE'S OWN accent — found the same way AppNav finds it, by walking up to the app
+    // window — so the Weather tiles read sky, the Clock tiles cyan, the Store tiles indigo. It is the same
+    // `HueWash` bloom already on every window and widget card, at the tile's own scale, so this adds light
+    // rather than a new colour: nothing here is invented, and nothing jumps out of the glass's family.
+    //
+    // A tile that carries a METER is different: its hue is its READING, through the one shared threshold
+    // scale. Cool while it is fine, amber only once it genuinely matters. So Humidity at 82 % and Humidity
+    // at 12 % are no longer the same colour, which is the whole point of putting a number on a screen.
+    readonly property color hue: s.meter >= 0 ? Theme.inkThresh(s.meter)
+                               : s.level >= 2 ? Theme.statusDanger
+                               : s.level === 1 ? Theme.statusWarn
+                                               : s._winAccent
+    property color _winAccent: Theme.accentIce
+    // An app window answers `isAppWindow`; a widget card answers `surfaceAccent` (it is not a window, so it
+    // cannot claim that flag). Either way the tile ends up wearing the hue of the surface it sits on, and a
+    // tile with no such ancestor quietly falls back to ice rather than looking broken.
+    function _findAccent() {
+        var p = s.parent, k = "isAppWindow", a = "surfaceAccent", i = 0;
+        while (p && i++ < 24) {
+            if (p[k] === true) { s._winAccent = Qt.binding(function () { return p.accent; }); return; }
+            if (p[a] !== undefined) { s._winAccent = Qt.binding(function () { return p.surfaceAccent; }); return; }
+            p = p.parent;
+        }
+    }
+    Component.onCompleted: s._findAccent()
+
     // ROSE (PORT.md 3.1 right-now tiles): a small plate; still unless it opens something, lit when it is the one acted on
     RoseFace {
         id: face
@@ -75,6 +105,15 @@ Item {
             radius: face.radius
             hovered: s.tappable && hov.hovered
             pressed: s.tappable && tap.pressed
+        }
+        // the tile's own light: the app-icon bloom at tile scale, plus the hue as a rim
+        HueWash {
+            visible: Theme.rose
+            anchors.fill: parent
+            radius: face.radius
+            hue: s.hue
+            strength: 0.16
+            edgeA: 0.20
         }
     }
 
