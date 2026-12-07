@@ -3023,9 +3023,11 @@ Singleton {
     // The seam (1 px outline) takes the pool colour near the pools: how far (0..1) and its alpha at full pick-up.
     readonly property real glassSeamPick:    1.0
     readonly property real glassSeamPickA:   0.65
-    readonly property vector3d glassPoolA: lookMagma ? Qt.vector3d(0.969, 0.659, 0.231) : Qt.vector3d(0.753, 0.376, 0.910)
-    readonly property vector3d glassPoolB: lookMagma ? Qt.vector3d(lookSeam.r, lookSeam.g, lookSeam.b) : Qt.vector3d(0.251, 0.839, 0.969)
-    readonly property vector3d glassPoolC: lookMagma ? Qt.vector3d(0.020, 0.008, 0.012) : Qt.vector3d(0.541, 0.227, 0.784)
+    // ICE pool colours restored to the originals (GlassEdge.qml @ 99bfe9f, 2026-11-24): wine plum #AE206C / teal #0AA2D6 / plum-body #891955.
+    // 48f6336 (11-29) had changed them to neon violet/cyan. Glass pools + seam pick-up only; the global plum tokens are untouched.
+    readonly property vector3d glassPoolA: lookMagma ? Qt.vector3d(0.969, 0.659, 0.231) : Qt.vector3d(0.682, 0.125, 0.424)
+    readonly property vector3d glassPoolB: lookMagma ? Qt.vector3d(lookSeam.r, lookSeam.g, lookSeam.b) : Qt.vector3d(0.039, 0.635, 0.839)
+    readonly property vector3d glassPoolC: lookMagma ? Qt.vector3d(0.020, 0.008, 0.012) : Qt.vector3d(0.537, 0.098, 0.333)
 
     // ── INSTRUMENT ROLES (Lane 5 request, 2026-11-28: lanes/lane5/TOKEN_REQUESTS_FACEKIT.md). ──────────
     // The per-look literals FaceKit.qml carried, as named tokens with EXACTLY the same two values, so the
