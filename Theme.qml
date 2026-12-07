@@ -1193,12 +1193,12 @@ Singleton {
     // magenta filaments and a blush peak, so the paint reads as the rose light, not white.
     readonly property var paintRoseLight: [
         rosePink,    // BRIGHT: rose #FF4F9E (Joseph 3:50 PM "to white or bright": no pale stop anywhere)
-        "#1C3C4A",   // dark: deep teal    (was #1E3A9E cobalt; glacier #123C80's weight, on the Ink arc)
-        "#242C5C",   // dark: deep indigo  (was #3A0F8C violet)
-        "#574A96",   // mid violet         (was #7A2AC0, de-chromed onto the wheel)
+        "#0E2A32",   // dark: deep ice     (was #1E3A9E cobalt; glacier #123C80's weight, on the ice ladder)
+        "#13303A",   // dark: deep ice-teal(was #3A0F8C violet)
+        roseIndigo,  // mid:  ice-mid      (was #7A2AC0 violet; the ladder's own stop, #3C7A83)
         roseCobalt,  // seam: cobalt       (glacier #2E92E8)
         roseMagenta, // filament: magenta  (was pale pink)
-        "#C7A8DC"    // peak: soft orchid (was #FF6FAE hot pink at 100 % saturation - the one neon left)
+        iceHi        // peak: ice (was #FF6FAE hot pink at 100 % saturation - the one neon left in the system)
     ]
 
     // ── the BAR's rose dye (Joseph 12-06 ~5 PM: the bar swirls still read "too white") · measured on the live bar:
@@ -1218,14 +1218,21 @@ Singleton {
     // WHERE THE HUES COME FROM: the same 186-322 arc as the app identity wheel and the glass's own iceLayer —
     // teal into indigo into violet into orchid, ending on ice. So the bar now reads as the same light that is
     // inside the glass and the app tiles, just larger and moving.
+    // Joseph, 12-07, looking at the first pass: make them ICE — "really clean and crisp so it goes with
+    // everything, just the colour, nothing else". So the dye is now the system's OWN ice ladder end to end
+    // (the same roseCobalt -> roseIndigo -> roseViolet -> roseMagenta -> rosePink stops Theme.qml already
+    // uses everywhere else), not a hue sweep. It also settles the division cleanly: AMBIENT light is ice,
+    // app IDENTITY is the hue wheel — so the bar never competes with an app for meaning.
+    // Still ladder-shape only: bright / dark / dark / mid / seam / filament / peak, at the lowered lightness
+    // the bar needs because dense paint piles up and the display's exposure curve tops out near-white.
     readonly property var paintRoseBar: [
-        "#3E8E99",   // BRIGHT: teal        (was #B0306E deep rose)
-        "#16303A",   // dark:   deep teal   (was #14246A cobalt)
-        "#1E2550",   // dark:   deep indigo (was #260A5E violet)
-        "#4A3F80",   // mid:    violet      (was #521A84, de-chromed onto the wheel)
-        "#2C5F6B",   // seam:   ice-cobalt  (was #2A48B4 blue)
-        "#7A5E9E",   // filament: orchid    (was #8E2C9E magenta)
-        "#9FD4DB"    // peak:   ice         (was #C23A7C rose)
+        "#2C6A72",   // BRIGHT: ice, held dark for dense paint
+        "#0B1E24",   // dark:   deep ice
+        "#102830",   // dark:   deep ice-teal
+        "#2A5A63",   // mid:    ice-cobalt
+        "#1C454E",   // seam:   deep ice-cobalt
+        "#5F9FA8",   // filament: ice-mid
+        "#8FC9D1"    // peak:   ice strike (Theme.windowGlowStrike's own value)
     ]
 
     readonly property var paintPaleGlacier: [
