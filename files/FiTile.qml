@@ -33,6 +33,10 @@ Item {
             color: Theme.matteInks[0]
         }
     }
+    // Midnight Ink: the chosen view shows - a quiet ice edge on the tile and a thin ice marker under it
+    Rectangle { visible: t.on || t.checked; x: 2; y: 2; width: 32; height: 32; radius: Theme.rPlate; color: "transparent"
+        border.width: 1; border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.7) }
+    Rectangle { visible: t.on || t.checked; x: 18 - 7; y: t.size - 3; width: 14; height: 2; radius: 1; color: Theme.accentIce }
     Text {
         id: label
         visible: t.mark !== ""
