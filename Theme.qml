@@ -3114,6 +3114,21 @@ Singleton {
     // disc. The Magma app icons light their plate from the top with the look's glow (their SVG: a
     // 0.30 bloom of #ffa500 over the ground, and a 0.22 edge of the same). The drawn plate does the
     // same from the same token (tealGlow is that amber on Magma).
+    // ── THE THREE MATERIALS: tokens (Joseph brief 3, 12-06 11:55 PM; the fixed set, plus the grain strength) ────────────────────────
+    // Glass shell (untouched) > MatteTile (raised) > MatteWell (recessed). One accent: ice. Three text tiers.
+    readonly property color matteWellDeep:     "#0A0A12"
+    readonly property color matteWell:         "#0E0E18"
+    readonly property color matteControl:      "#15151F"
+    readonly property color matteControlHover: "#1C1C29"
+    readonly property color matteHairline:     Qt.rgba(200/255, 220/255, 255/255, 0.07)
+    readonly property color matteShadowInner:  Qt.rgba(0, 0, 0, 0.45)
+    readonly property real  matteGrainA:       0.03                 // monochrome noise, 2 to 3 % (textures/matte-grain.png)
+    readonly property color accentIce:         "#BFEFF4"
+    readonly property color accentIceDim:      "#7FC4CC"
+    readonly property color textValue:         "#ECEEF5"
+    readonly property color textLabel:         "#A3A7B8"
+    readonly property color textHintInk:       "#6A6E80"   // (named textHintInk: Theme.textHint is already the font-hinting enum)
+
     // ── MATTE TILE (matte-tile-1206; Joseph 11:45 PM: reuse the Start app-icon tile, extracted, not approximated) ─────
     // The NYXUS-Dark app plate (/usr/share/icons/NYXUS-Dark/scalable/apps/nyxus-*.svg, Sept 8), same template on a 512 box.
     // The Start tile of shell 69d8ca9 (the 4:53 AM Dec 6 capture) is this plate + a contact shadow. MatteTile.qml draws the plate

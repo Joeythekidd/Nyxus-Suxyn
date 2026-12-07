@@ -590,15 +590,12 @@ Item {
                     // (Launcher.searchFocusSoon), so the opened card shows the ring.
                     readonly property color wellEdge: Theme.soften(Theme.seamInk, Theme.aBorder)
                     // [startglass-1206] nested glass = the recipe (WidgetColumn nests StartSlab r2 seam, no floor)
-                    StartSlab { visible: !Theme.rose; anchors.fill: parent; cornerRadius: Theme.r2; seam: true }
-                    // ROSE: a field is a carved well with the light pooled on its floor; the rim wakes on hover
-                    RoseWell { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate }
-                    RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; body: false; spill: 0; hot: searchHov.hovered; litHover: 0 }
+                    // [matte-well-1207] Phase A: the field is a MatteWell (no purple outline); focus = the thin ice ring
+                    MatteWell { anchors.fill: parent; radius: Theme.rPlate; focused: dSearch.activeFocus }
                     HoverHandler { id: searchHov }
-                    FocusRing { anchors.fill: parent; radius: Theme.r2; active: dSearch.activeFocus }
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
-                        text: "⌕"; color: search.typing ? start.hot0 : Theme.textDim
+                        text: "⌕"; color: dSearch.activeFocus ? Theme.accentIceDim : Theme.textLabel
                         font.family: Theme.fUi; font.pixelSize: Theme.tHead; lineHeightMode: Text.FixedHeight; lineHeight: start.lhHead
                         renderType: Theme.textCrisp
                     }
@@ -606,7 +603,7 @@ Item {
                         x: search.textX; anchors.verticalCenter: parent.verticalCenter
                         visible: !search.typing
                         text: qsTr("Search applications, files and settings…")
-                        color: Theme.textDim; font.family: Theme.fUi
+                        color: Theme.textHintInk; font.family: Theme.fUi
                         font.pixelSize: start.hero ? Theme.tHead : Theme.tBody
                         lineHeightMode: Text.FixedHeight; lineHeight: start.hero ? start.lhHead : Theme.lhBody
                         renderType: Theme.textCrisp
@@ -618,7 +615,7 @@ Item {
                         id: dSearch
                         x: search.textX; width: parent.width - search.textX - Theme.s6
                         anchors.verticalCenter: parent.verticalCenter
-                        color: Theme.text; font.family: Theme.fUi
+                        color: Theme.textValue; font.family: Theme.fUi
                         font.pixelSize: start.hero ? Theme.tHead : Theme.tBody
                         renderType: Theme.textCrisp
                         verticalAlignment: TextInput.AlignVCenter
@@ -634,7 +631,7 @@ Item {
                         }
                         cursorDelegate: Rectangle {
                             width: 1; height: Theme.lhBody
-                            color: start.hot0
+                            color: Theme.accentIceDim
                             SequentialAnimation on opacity {
                                 running: dSearch.activeFocus
                                 loops: Animation.Infinite

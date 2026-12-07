@@ -658,14 +658,8 @@ Item {
             id: well
             Layout.fillWidth: true
             Layout.fillHeight: true
-            RoseFace {
-                asWell: true; roseRadius: Theme.rPlate; poolA: 0.22; edgeInk: pn.isActive && win.split ? Theme.soften(Theme.roseLavender, 0.45) : "transparent"
-                anchors.fill: parent
-                radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.34)
-                border.width: Theme.hair
-                border.color: Theme.soften(pn.isActive && win.split ? Theme.accInk : Theme.text, pn.isActive && win.split ? 0.45 : Theme.aWash)
-            }
+            // [matte-well-1207] Phase A: the list area is a MatteWell (the active split pane gets the quiet ice-dim edge)
+            MatteWell { anchors.fill: parent; radius: Theme.r2; ringed: pn.isActive && win.split }
             // a drag is over this pane and letting go would put the files in the folder shown: the well lights up
             SmoothRect {
                 anchors.fill: parent

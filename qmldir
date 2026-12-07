@@ -583,3 +583,4 @@ SeptMirrorEdge 1.0 SeptMirrorEdge.qml
 SeptCutRect    1.0 SeptCutRect.qml
 SeptSlab       1.0 SeptSlab.qml
 MatteTile 1.0 MatteTile.qml
+MatteWell 1.0 MatteWell.qml
