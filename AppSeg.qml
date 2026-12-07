@@ -57,6 +57,8 @@ FocusScope {
     Keys.onLeftPressed: seg._step(-1)
     Keys.onRightPressed: seg._step(1)
 
+    // Midnight Ink .seg: the track is a small well, the chosen segment a raised tile with a thin ice underline
+    MatteWell { visible: Theme.rose; x: -3; y: row.y - 3; width: row.width + 6; height: row.height + 6; radius: Theme.r1 + 3; grain: false }
     Row {
         id: row
         anchors.verticalCenter: parent.verticalCenter
@@ -69,6 +71,7 @@ FocusScope {
                 id: chip
                 required property var modelData
                 on: chip.modelData.value === seg.value
+                asRow: Theme.rose; rowMarker: false; roseRadius: Theme.r1
                 hot: chip.lit; pressed: chipTap.pressed; small: true
                 readonly property bool lit: chipHov.hovered || chipTap.pressed
                 width: 2 * Math.ceil((chipText.implicitWidth
@@ -93,6 +96,7 @@ FocusScope {
                     font.weight: Theme.rose ? Font.Medium : chip.on ? Font.DemiBold : Font.Normal     // ROSE: one weight, nothing shifts
                     renderType: Theme.textCrisp
                 }
+                Rectangle { visible: Theme.rose && chip.on; x: 8; y: parent.height - 4; width: parent.width - 16; height: 2; radius: 1; color: Theme.accentIceDim }
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: chip.modelData.label
                 Accessible.checkable: true

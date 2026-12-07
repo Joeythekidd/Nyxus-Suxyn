@@ -233,6 +233,7 @@ Item {
             model: choice.segmented ? choice._opts : []
             delegate: RoseFace {
                 id: seg
+                asRow: Theme.rose; rowMarker: false; roseRadius: Theme.r1
                 hot: seg.lit; pressed: segTap.pressed; small: true
                 required property var modelData
                 required property int index
@@ -246,6 +247,7 @@ Item {
                 border.width: 1
                 border.color: seg.on ? Theme.soften(Theme.weave, 0.8)     // copper weave
                                      : Theme.soften(Theme.seamInk, seg.lit ? Theme.aFocus : 0.6)
+                Rectangle { visible: Theme.rose && seg.on; x: 8; y: parent.height - 4; width: parent.width - 16; height: 2; radius: 1; color: Theme.accentIceDim }
                 Text {
                     renderType: Theme.textCrisp
                     id: segText
@@ -464,10 +466,11 @@ Item {
                         color: "transparent"
 
                         // ROSE: a quiet row (PORT.md 3.6); the chosen one is lit
-                        HoverWash { visible: Theme.rose; anchors.fill: parent; radius: Theme.r1 - 2; rose: Theme.rose
-                            hovered: (optHov.hovered || opt.index === menu.hi) && !opt.on; pressed: optTap.pressed }
-                        Loader { active: Theme.rose && opt.on; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.r1 - 2; small: true
-                            on: opt.on; ignite: false; spill: 0; hot: optHov.hovered || opt.index === menu.hi } }
+                        // Midnight Ink: a tile row; hover brightens it, the chosen option is the tile with the ice marker
+                        Rectangle { visible: Theme.rose; anchors.fill: parent; radius: Theme.r1 - 2; antialiasing: true; color: Theme.matteControlHover
+                            opacity: opt.on ? 1 : ((optHov.hovered || opt.index === menu.hi) ? 1 : 0)
+                            Behavior on opacity { NumberAnimation { duration: Theme.durHover } } }
+                        Rectangle { visible: Theme.rose && opt.on; x: 0; y: 6; width: 2; height: parent.height - 12; radius: 1; color: Theme.accentIceDim }
                         StateEdge {
                             visible: !Theme.rose
                             hovered: optHov.hovered || opt.index === menu.hi

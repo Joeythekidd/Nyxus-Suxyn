@@ -47,6 +47,7 @@ Item {
     // asRow: a list row. Nothing at rest; hover = the lavender wash and the rim (HoverWash); chosen = the rim
     // and `rowLit` of the light, so the small print on the row still reads
     property bool asRow: false
+    property bool rowMarker: true           // the chosen row's thin ice marker on its left edge
     property real rowLit: 0.50
     property bool _woke: false
     onHotChanged: if (f.hot) f._woke = true
@@ -63,7 +64,7 @@ Item {
     }
     Loader {
         anchors.fill: parent
-        active: Theme.rose && f._made && f.edgeInk.a > 0
+        active: Theme.rose && f._made && f.edgeInk.a > 0 && !f.asRow
         sourceComponent: edgeFace
     }
     Component { id: smoothFace
@@ -72,10 +73,15 @@ Item {
         Rectangle { radius: f.radius; color: f.color; border.width: f.border.width; border.color: f.border.color } }
     Component { id: wellFace
         RoseWell { radius: f.roseRadius; poolA: f.poolA } }
+    // Midnight Ink: a list / menu row is a tile row: hover brightens it to matteControlHover (no rim, no glow); the chosen row is
+    // the same brighter tile with a thin ice marker on its left edge
     Component { id: rowFace
         Item {
-            HoverWash { anchors.fill: parent; rose: true; radius: f.roseRadius; hovered: f.hot && !f.on; pressed: f.pressed }
-            RimLight { visible: f.on; anchors.fill: parent; radius: f.roseRadius; small: true; spill: 0; ignite: false; on: f.on; onLit: f.rowLit; pressed: f.pressed }
+            Rectangle { anchors.fill: parent; radius: f.roseRadius; antialiasing: true
+                color: Theme.matteControlHover
+                opacity: f.on ? 1 : (f.hot ? (f.pressed ? 0.7 : 1) : 0)
+                Behavior on opacity { NumberAnimation { duration: Theme.durHover } } }
+            Rectangle { visible: f.on && f.rowMarker; x: 0; y: Math.min(8, parent.height / 4); width: 2; height: parent.height - 2 * y; radius: 1; color: Theme.accentIceDim }
         } }
     // Midnight Ink: what you type in or toggle is a small matte well; the caret / hover wakes its quiet ice edge
     Component { id: inputFace
