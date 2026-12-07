@@ -921,7 +921,19 @@ Flickable {
                 T { visible: cf.sz > 0 && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: cf.hasNew && !(Theme.rose && stage.dl) ? col.h("clockPlaceLine", "") : col.h("clockPlace", "")      // ROSE: the horizon already says the sunset
                     font.pixelSize: Theme.tCaption; color: Theme.textLabel }
-                T { visible: cf.sz > 0 && cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
+                // polish-1207 I — BOUNDED FACTS, not a run-on line (Joseph 12-07, holding up his own Weather
+                // cards: "the little things like that but system wide"). Week / Day / Days left were one
+                // string of text; they are three facts, so they are three tiles — the SAME `AppStats` grid
+                // the Weather app already uses for Wind / Gusts / Humidity. Reuse, not a new look.
+                // Falls back to the old single line if the host predates `clockYearFacts`.
+                AppStats {
+                    visible: cf.sz > 0 && cf.hasNew && col.h("clockYearFacts", []).length > 0
+                    width: parent.width
+                    minTileW: 72
+                    model: col.h("clockYearFacts", [])
+                }
+                T { visible: cf.sz > 0 && cf.hasNew && text !== "" && col.h("clockYearFacts", []).length === 0
+                    anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textLabel }
                 // how much of today has gone
                 Item {

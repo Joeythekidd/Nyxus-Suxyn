@@ -188,6 +188,17 @@ Scope {
         var y = ClockWorld.yearInfo(root.now);
         return qsTr("Week %1  ·  Day %2  ·  %3 days left").arg(y.week).arg(y.doy).arg(y.left);
     }
+    // polish-1207 I (Joseph 12-07, pointing at his own Weather cards): the same three facts as BOUNDED
+    // TILES rather than one run-on string. The joined `clockYearLine` above is kept so a host that predates
+    // this keeps working; the card reads these when they are there.
+    readonly property var clockYearFacts: {
+        var y = ClockWorld.yearInfo(root.now);
+        return [
+            { label: qsTr("Week"),      value: String(y.week) },
+            { label: qsTr("Day"),       value: String(y.doy)  },
+            { label: qsTr("Days left"), value: String(y.left) }
+        ];
+    }
     readonly property real clockDayFrac: ClockWorld.dayFrac(root.now)
     property var clockZoneBase: []        // [{zone, city, utc, abbr}] from clock-io.py
     property string clockLocalAbbr: ""
