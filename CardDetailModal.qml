@@ -40,7 +40,7 @@ Item {
             return CardsTheme.successGreen;
         if (n < -0.05)
             return CardsTheme.dangerRed;
-        return CardsTheme.textSoft;
+        return CardsTheme.textMuted;
     }
 
     function arrow(v) {
@@ -305,7 +305,7 @@ Item {
                                 anchors.centerIn: parent
                                 visible: !root.art
                                 text: "NO SCAN"
-                                color: CardsTheme.textSoft
+                                color: CardsTheme.textMuted
                                 font.pixelSize: Theme.typePx(11)
                                 font.letterSpacing: 1.4
                                 font.bold: true
@@ -331,7 +331,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 textFormat: Text.PlainText
                                 text: root.setName + (root.number ? "  ·  " + root.number : "")
-                                color: CardsTheme.textSoft
+                                color: CardsTheme.textMuted
                                 font.pixelSize: Theme.typePx(12)
                                 font.family: CardsTheme.fontUi
                                 wrapMode: Text.WordWrap
@@ -376,7 +376,7 @@ Item {
                                 visible: root.artist.length > 0
                                 textFormat: Text.PlainText
                                 text: "Artist  " + root.artist
-                                color: CardsTheme.textSoft
+                                color: CardsTheme.textMuted
                                 font.pixelSize: Theme.typePx(11)
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
@@ -458,7 +458,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 text: root.rawBox.liquidity
                                       || ((root.rawBox.confidence || "") + (root.rawBox.sample_count ? ("  ·  n=" + root.rawBox.sample_count) : ""))
-                                color: root.rawBox.confidence === "low" ? CardsTheme.neonAmber : CardsTheme.textSoft
+                                color: root.rawBox.confidence === "low" ? CardsTheme.neonAmber : CardsTheme.textMuted
                                 font.pixelSize: Theme.typePx(11)
                             }
                         }
@@ -518,7 +518,7 @@ Item {
                         renderType: Theme.textCrisp
                         visible: !(root.history && root.history.length > 1)
                         text: "Need another daily snapshot before a tape can draw."
-                        color: CardsTheme.textSoft
+                        color: CardsTheme.textMuted
                         font.pixelSize: Theme.typePx(11)
                     }
 
@@ -576,7 +576,7 @@ Item {
                                     Text {
                                         renderType: Theme.textCrisp
                                         text: slab.liquidity || (slab.confidence === "low" ? "Low Data Warning" : "—")
-                                        color: slab.confidence === "low" ? CardsTheme.neonAmber : CardsTheme.textSoft
+                                        color: slab.confidence === "low" ? CardsTheme.neonAmber : CardsTheme.textMuted
                                         font.pixelSize: Theme.typePx(9)
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true

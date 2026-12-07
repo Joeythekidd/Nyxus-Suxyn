@@ -23,7 +23,7 @@ Rectangle {
     radius: 8
     color: kind === "graded"
            ? Qt.rgba(CardsTheme.neonMagenta.r, CardsTheme.neonMagenta.g, CardsTheme.neonMagenta.b, 0.12)
-           : Qt.rgba(CardsTheme.textSoft.r, CardsTheme.textSoft.g, CardsTheme.textSoft.b, 0.16)
+           : Qt.rgba(CardsTheme.textMuted.r, CardsTheme.textMuted.g, CardsTheme.textMuted.b, 0.16)
     border.width: kind === "graded" ? CardsTheme.borderW : 1
     border.color: kind === "graded" ? CardsTheme.neonMagenta : Qt.rgba(1, 1, 1, 0.08)
 
@@ -40,7 +40,7 @@ Rectangle {
                        : (badge.sampleCount != null && Number(badge.sampleCount) > 0
                           ? ("  ·  n=" + badge.sampleCount) : ""))
             color: badge.confidence === "low" ? CardsTheme.neonAmber
-                 : (kind === "graded" ? CardsTheme.neonMagenta : CardsTheme.textSoft)
+                 : (kind === "graded" ? CardsTheme.neonMagenta : CardsTheme.textMuted)
             font.pixelSize: Theme.typePx(9)
             font.letterSpacing: 1.2
             font.bold: true
@@ -81,7 +81,7 @@ Rectangle {
                 visible: badge.delta !== null && badge.delta !== undefined
                 text: badge.rising ? "↑" : (badge.falling ? "↓" : "●")
                 color: badge.rising ? CardsTheme.successGreen
-                     : (badge.falling ? CardsTheme.dangerRed : CardsTheme.textSoft)
+                     : (badge.falling ? CardsTheme.dangerRed : CardsTheme.textMuted)
                 font.pixelSize: Theme.typePx(13)
                 font.bold: true
                 opacity: 1
