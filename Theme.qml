@@ -808,7 +808,7 @@ Singleton {
     ]
     // ICE: magma tip on glacier body. MAGMA: ice tip on gold body, so the
     // analyser does not melt into the ember bar.
-    readonly property color spectrumTip: lookMagma ? "#fff8f5" : "#ff7847"
+    readonly property color spectrumTip: lookMagma ? "#fff8f5" : "#FFFFFF"   // polish-1207: was #ff7847 orange - the one warm thing left in the visualiser
 
     // ── THE FREQUENCY RAMP — TRK-3778 ───────────────────────────────────
     // ⚠ THIS SUPERSEDES THE BODY GRADIENT ABOVE FOR THE FIELD'S HUE, and it
@@ -1062,9 +1062,9 @@ Singleton {
         // The two halves named in the theme's own description now both
         // appear, in the right order, at the right hues: plum at the floor,
         // glacier at the ceiling.
-        "#961d64",  // sub-bass — plumBody, solved to the floor  contrast 2.41
-        "#a0238c",  //            plum opening toward violet     contrast 2.82
-        "#9f37b9",  //            violet, the bridge to blue     contrast 3.37
+        "#164A56",  // sub-bass — plumBody, solved to the floor  contrast 2.41
+        "#1E6475",  //            plum opening toward violet     contrast 2.82
+        "#2A8097",  //            violet, the bridge to blue     contrast 3.37
         "#3f6fd8",  //                                        contrast 4.06
         "#2f9fe0",  //                                        contrast 6.48
         "#3fd0e8",  //                                        contrast 10.33
@@ -3250,6 +3250,21 @@ Singleton {
         var i = theme.appHueIndex[String(key)];
         return i === undefined ? theme.accentIce : theme.appHue[i];
     }
+    // ── SETTINGS SECTIONS (polish-1207 K) ────────────────────────────────────────────────────────────────
+    // Settings is the largest surface in the system — twelve sections, ~70 pages — and it had no identity at
+    // all: every page, every nav row and every marker was the same ice. Each section now takes a stop from
+    // the SAME wheel the apps use, so moving from Network to Personalization actually looks like moving
+    // somewhere. Related sections sit on neighbouring stops; the materials do not change at all.
+    readonly property var settingsHueIndex: ({
+        "time": 0, "network": 1, "condition": 1, "devices": 2,
+        "system": 3, "developer": 3, "apps": 4, "privacy": 5,
+        "access": 6, "personal": 7, "updates": 8, "about": 9, "accounts": 10
+    })
+    function settingsAccent(id) {
+        var i = theme.settingsHueIndex[String(id)];
+        return i === undefined ? theme.accentIce : theme.appHue[i];
+    }
+
     function appAccentDim(key) {
         var i = theme.appHueIndex[String(key)];
         return i === undefined ? theme.accentIceDim : theme.appHueDim[i];
