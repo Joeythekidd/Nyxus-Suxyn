@@ -1,6 +1,6 @@
 .pragma library
 // MatteGlyphs.js - the glyph art of the NYXUS-Dark app icons (/usr/share/icons/NYXUS-Dark/scalable/apps/nyxus-*.svg, Sept 8),
-// extracted VERBATIM (everything after the plate: strip, edge) by scratch/matte-tile-1206/extract.py. Colours are placeholders {c0}..{c5}
+// extracted VERBATIM (everything after the plate: strip, edge; plus one hand-drawn entry, nyxus-mail, in the same stroke grammar) by scratch/matte-tile-1206/extract.py. Colours are placeholders {c0}..{c5}
 // that MatteTile fills from Theme.matteInks; [0] is the hue group (Theme.matteHues index) the icon's strip uses.
 var glyphs = {
 "nyxus-account": [
@@ -82,6 +82,10 @@ var glyphs = {
 "nyxus-launcher": [
 2,
 "<rect x=\"146\" y=\"146\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/><rect x=\"228\" y=\"146\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/><rect x=\"310\" y=\"146\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/><rect x=\"146\" y=\"228\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/><rect x=\"228\" y=\"228\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/><rect x=\"310\" y=\"228\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/><rect x=\"146\" y=\"310\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/><rect x=\"228\" y=\"310\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/><rect x=\"310\" y=\"310\" width=\"56\" height=\"56\" rx=\"14\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"20\"/>"
+],
+"nyxus-mail": [
+3,
+"<rect x=\"124\" y=\"162\" width=\"264\" height=\"188\" rx=\"26\" fill=\"none\" stroke=\"{c0}\" stroke-width=\"24\" stroke-linecap=\"round\" stroke-linejoin=\"round\" /><path d=\"M138 196 L256 282 L374 196\" fill=\"none\" stroke=\"{c0}\" stroke-opacity=\"0.42\" stroke-width=\"18\" stroke-linecap=\"round\" stroke-linejoin=\"round\" />"
 ],
 "nyxus-media": [
 3,

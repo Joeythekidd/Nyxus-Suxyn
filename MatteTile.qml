@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 // MatteTile.qml - THE Start app-icon tile, extracted (matte-tile-1206; Joseph 11:45 PM: "reuse the Start menu app-icon tile look on other
 // controls; do NOT recreate or approximate it; extract and reuse the existing code").
 // SOURCE: StartCard.qml `component AppIcon` at shell 69d8ca9 (lines 348-433; the 4:53 AM Dec 6 Start). Two parts, both here:
-//  A) the PLATE ART = the NYXUS-Dark app SVG template (512 box): ground (diagonal #071318 > #020506, rect 26/26 460x460 rx116), bloom (radial at
+//  A) the PLATE ART = the NYXUS-Dark app SVG template (512 box): ground (diagonal, Theme.matteGroundA > matteGroundB, rect 26/26 460x460 rx116), bloom (radial at
 //     .5/.16 r .7, hue @ .30 > 0), the top strip (M80 60 H432, width 14, round caps, userSpace gradient hue > deep), the 2 px edge (rect 27/27
 //     458x458 rx115, hue @ .22), then the glyph. Generated from the template with the hue substituted, rendered at physical size.
 //  B) the WRAPPER = contact shadow (RectangularShadow, offset Theme.s1, plate size - Theme.s2, rPlate, blur Theme.s2, Theme.void_) and, for an
