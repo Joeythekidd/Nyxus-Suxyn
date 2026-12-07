@@ -332,7 +332,7 @@ Item {
 
     // an app icon: the NYXUS plate, or a plate drawn here for a bare logo, or the app's
     // initial on that plate. APPS ONLY: a file is a system item (FileMark, below).
-    component AppIcon: AppIconChip {}   // [barart-1206] the shared AppIconChip (rule + chip), also used by the bar tiles
+    component AppIcon: MatteTile {}   // [matte-tile-1206] the extracted 69d8ca9 Start app tile (plate + contact shadow); the bar tiles keep AppIconChip
 
     // a system glyph: a HOUSE glyph (SetGlyph), ring-less at Theme.s7 (20, the small tier),
     // in the look's ink, centred in a Theme.s9 box

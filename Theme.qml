@@ -3114,6 +3114,25 @@ Singleton {
     // disc. The Magma app icons light their plate from the top with the look's glow (their SVG: a
     // 0.30 bloom of #ffa500 over the ground, and a 0.22 edge of the same). The drawn plate does the
     // same from the same token (tealGlow is that amber on Magma).
+    // ── MATTE TILE (matte-tile-1206; Joseph 11:45 PM: reuse the Start app-icon tile, extracted, not approximated) ─────
+    // The NYXUS-Dark app plate (/usr/share/icons/NYXUS-Dark/scalable/apps/nyxus-*.svg, Sept 8), same template on a 512 box.
+    // The Start tile of shell 69d8ca9 (the 4:53 AM Dec 6 capture) is this plate + a contact shadow. MatteTile.qml draws the plate
+    // from these tokens; the per-app strip colour is a (hue, deep) pair from matteHues. Plain values, not look-dependent.
+    readonly property color matteGroundA:  "#071318"          // the plate ground, diagonal, top-left
+    readonly property color matteGroundB:  "#020506"          //   ... to bottom-right
+    readonly property real  matteBloomA:   0.30               // the bloom's peak alpha (a radial pool at the top)
+    readonly property real  matteEdgeA:    0.22               // the 2 px edge's alpha (in the hue)
+    readonly property var   matteHues: [["#52a0ea", "#064f95"], ["#7a63f0", "#1e03ad"], ["#aa6ece", "#521e72"], ["#d765a2", "#ae206c"], ["#5cc6ea", "#0aa2d6"]]
+                                       // 0 files/weather/account...  1 settings/terminal/clock  2 store/notes/calendar  3 media  4 calculator
+    readonly property var   matteInks:  ["#b7e6f2", "#edf1ff", "#eefcff", "#e0ada9", "#071318", "#cd5e56"]   // the glyph strokes of the app SVGs
+    readonly property var   matteIceHue: ["#B7E6F2", "#4F7FA6"]   // the default strip for everything that is not an app (ice / white)
+    // the plate a MatteTile draws for an outside app's bare logo (chromium, thunderbird): the 69d8ca9 glacier values, fixed
+    readonly property color matteOutTop:  Qt.darker(Qt.color("#2E92E8"), 2.2)
+    readonly property color matteOutMid:  Qt.darker(Qt.color("#123C80"), 3.4)
+    readonly property color matteOutFoot: Qt.darker(Qt.color("#123C80"), 14)
+    readonly property color matteOutEdge: soften(Qt.color("#2E92E8"), 0.10)
+    readonly property color matteOutRule: Qt.color("#33EEFF")  // the top rule of a plain outside plate (the glacier lookLayer[0])
+    readonly property color matteOutRuleChromium: "#F7A2FF"    // ... and chromium's (plumGlow)
     readonly property color plateTop:  lookMagma ? Qt.tint(Qt.lighter(surfaceBase, 1.4), Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.22))
                                                  : Qt.darker(Qt.color(iceLayer[4]), 2.2)
     readonly property color plateMid:  lookMagma ? Qt.tint(surfaceBase, Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.07))
