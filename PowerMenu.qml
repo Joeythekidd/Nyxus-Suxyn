@@ -629,6 +629,7 @@ PanelWindow {
                     visible: act.kbOn
                 }
 
+                DeepShadow { anchors.fill: parent; radius: Theme.r3 }
                 SeptPane {
                     // Direction A floor mode "token" (owner-approved option a): every
                     // FLOATING surface sits on the one floor token. This surface had none,
