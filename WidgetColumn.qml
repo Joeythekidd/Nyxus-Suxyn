@@ -584,13 +584,38 @@ Flickable {
     // sweep). Hover and press are the slab's own `lifted` light.
     // StartSlab stands on the approved render's own (dithered, anti-aliased) glass files; see the
     // notes at the top of StartSlab.qml and CutRectFine.qml.
-    component Glass: StartSlab {
+    component Glass: SeptPane {
         id: gl
         property bool hovered: false
         property bool pressed: false
-        cornerRadius: Theme.r2
-        seam: true
-        lifted: gl.hovered || gl.pressed
+        // SEPT GLASS: the Sep-06 widget card face (Widgets.qml 496-540) as ported, layer for layer:
+        // Pane (rim sweep, fill panelMid) > swell CutRect > GlassEdge (body 0, wash 0, edging .85) > MirrorEdge (10 / .46).
+        elevation: 1
+        fill: Theme.panelMid
+        radius: Theme.r2
+        focusLevel: (gl.hovered || gl.pressed) ? 0.45 : 0
+        Behavior on focusLevel { NumberAnimation { duration: Theme.durQuick } }
+        SeptCutRect {
+            anchors.fill: parent
+            radius: Theme.r2
+            gradTop:  Theme.swellGroundTop
+            gradMid:  Theme.swellGroundMid
+            gradFoot: Theme.swellGroundFoot
+        }
+        SeptGlassEdge {
+            anchors.fill: parent
+            radiusTL: Theme.r2; radiusTR: Theme.r2
+            radiusBR: Theme.r2; radiusBL: Theme.r2
+            body: 0
+            wash: 0
+            edging: 0.85
+        }
+        SeptMirrorEdge {
+            radiusTL: Theme.r2; radiusTR: Theme.r2
+            radiusBR: Theme.r2; radiusBL: Theme.r2
+            depth: 10
+            strength: 0.46
+        }
     }
 
     // ══ the card: glass, the whole-card gestures, and its face ═══════════════════════════════════════

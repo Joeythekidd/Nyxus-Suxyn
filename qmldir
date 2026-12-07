@@ -577,3 +577,7 @@ BarFiveLayer 1.0 BarFiveLayer.qml
 FogMusic 1.0 FogMusic.qml
 FogIsland 1.0 FogIsland.qml
 RecoveryBrowser 1.0 RecoveryBrowser.qml
+SeptPane       1.0 SeptPane.qml
+SeptGlassEdge  1.0 SeptGlassEdge.qml
+SeptMirrorEdge 1.0 SeptMirrorEdge.qml
+SeptCutRect    1.0 SeptCutRect.qml

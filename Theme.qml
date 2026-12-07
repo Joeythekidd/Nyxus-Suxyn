@@ -3023,6 +3023,15 @@ Singleton {
     // The seam (1 px outline) takes the pool colour near the pools: how far (0..1) and its alpha at full pick-up.
     readonly property real glassSeamPick:    0
     readonly property real glassSeamPickA:   0.65
+    // ── SEPT GLASS (exact port of the Sep-06 widget glass: SeptPane / SeptGlassEdge / SeptMirrorEdge / SeptCutRect) ──
+    // The VALUES those files read that differ from today's tokens, copied from quickshell-20260906/Theme.qml (1737-1745 rim/bloom
+    // per elevation, 1447 sheen alpha). Everything else the port reads (panelMid, swellGround*, glaze*, glassLip*, reflect*, r0/r2/r3,
+    // rimDisp*) has the same ice value as the Sep-06 file, so the port uses those tokens directly.
+    readonly property real septE0Rim: 0.38;  readonly property real septE0Bloom:  0
+    readonly property real septE1Rim: 0.58;  readonly property real septE1Bloom:  0
+    readonly property real septE2Rim: 0.88;  readonly property real septE2Bloom: 20
+    readonly property real septE3Rim: 1.10;  readonly property real septE3Bloom: 34
+    readonly property real septGlassSheenA: 0.055
     readonly property vector3d glassPoolA: lookMagma ? Qt.vector3d(0.969, 0.659, 0.231) : Qt.vector3d(0.753, 0.376, 0.910)
     readonly property vector3d glassPoolB: lookMagma ? Qt.vector3d(lookSeam.r, lookSeam.g, lookSeam.b) : Qt.vector3d(0.251, 0.839, 0.969)
     readonly property vector3d glassPoolC: lookMagma ? Qt.vector3d(0.020, 0.008, 0.012) : Qt.vector3d(0.541, 0.227, 0.784)
