@@ -862,12 +862,21 @@ FloatingWindow {
                     contentHeight: navCol.height
                     boundsBehavior: Flickable.StopAtBounds
 
+                    // the ONE ice marker of the current section; it slides to the next (Theme.durBase follows Reduce motion)
+                    Rectangle {
+                        readonly property Item cur: navRep.itemAt(Math.max(0, win.navIndex))
+                        visible: Theme.rose && cur !== null
+                        x: 2; width: 2; height: 20; radius: 1; color: Theme.accentIceDim; z: 2
+                        y: cur ? cur.y + Math.round((cur.children[0].height - height) / 2) : 0
+                        Behavior on y { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
+                    }
                     Column {
                         id: navCol
                         width: parent.width
                         spacing: Theme.s2
 
                         Repeater {
+                            id: navRep
                             model: win.navList
                             delegate: Column {
                                 id: navEntry

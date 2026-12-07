@@ -46,8 +46,9 @@ Item {
     Keys.onDownPressed: function (e) { e.accepted = nav._step(true); }
 
     // ROSE: the current section is a plate that is ON (the light comes up from its foot); the others are quiet rows
-    Loader { active: Theme.rose && nav.current; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rPlate; small: true; on: nav.current
-        ignite: false; spill: 0.7; hot: hov.hovered } }
+    // Midnight Ink: the current section is a brighter matte tile, NO outline; its ice marker is drawn by the sidebar
+    // (Settings.qml) as ONE marker that slides between sections
+    Rectangle { visible: Theme.rose && nav.current; anchors.fill: parent; radius: Theme.rPlate; antialiasing: true; color: Theme.matteControlHover }
     SmoothRect {
         visible: !Theme.rose
         anchors.fill: parent; radius: Theme.r2
@@ -55,7 +56,7 @@ Item {
         border.width: nav.current ? 1 : 0
         border.color: Theme.soften(Theme.weave, 0.7)
     }
-    Rectangle { visible: nav.current; x: Theme.rose ? 2 : 0; anchors.verticalCenter: parent.verticalCenter
+    Rectangle { visible: nav.current && !Theme.rose; x: 0; anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2; color: Theme.weave }
     HoverWash {
         anchors.fill: parent
@@ -75,7 +76,7 @@ Item {
         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
         text: nav.count; color: Theme.rose && nav.current ? Theme.roseWhite : Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
         renderType: Theme.textCrisp }
-    RoseRing { shown: nav.focusRing || nav.activeFocus; ringRadius: Theme.r2
+    RoseRing { shown: (nav.focusRing || nav.activeFocus) && !(Theme.rose && nav.current); ringRadius: Theme.r2
         anchors.margins: 0; radius: Theme.rose ? Theme.rPlate : Theme.r2 }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
     TapHandler { id: tap; onTapped: nav.tapped() }

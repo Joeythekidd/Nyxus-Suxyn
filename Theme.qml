@@ -3133,12 +3133,12 @@ Singleton {
     readonly property color statusOk:       "#BFEFF4"
     readonly property color statusWarn:     "#E0B072"
     readonly property color statusDanger:   "#E0A05A"
-    readonly property color windowGlow:       "#5E9299"
-    readonly property color windowGlowStrike: "#BFEFF4"
-    readonly property color windowGlowDeep:   "#223A3E"
-    readonly property color windowRimA:       "#7FC4CC"
-    readonly property color windowRimB:       "#5E9299"
-    readonly property color windowRimDark:    "#3B5A60"
+    readonly property color windowGlow:       "#3D6C73"
+    readonly property color windowGlowStrike: "#8FC9D1"
+    readonly property color windowGlowDeep:   "#142428"
+    readonly property color windowRimA:       "#5E9299"
+    readonly property color windowRimB:       "#46747B"
+    readonly property color windowRimDark:    "#2B4549"
     readonly property color plumLit:        rose ? "#9DB2D8" : plumGlow
     readonly property color violetLit:      rose ? "#7FC4CC" : violetGlow
     readonly property color indigoLit:      rose ? "#6E8FA8" : indigoGlow

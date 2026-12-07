@@ -411,7 +411,8 @@ Item {
         // these push the peak further so the swell is unmistakable: range
         // now 22 at rest to ~41 on a hit, alpha 0x3a to the 0xe0 ceiling.
         const shRange = Math.round(root._restRange * (1 + t * 0.18 + k * 0.90));
-        const shA = Math.min(0xe0, Math.round(root._restAlpha * (1 + t * 0.55 + k * 2.10)))
+        // Midnight Ink: one SOFT edge glow (the mock), so the halo is held to 55 % of the compositor's resting alpha
+        const shA = Math.min(0xe0, Math.round(root._restAlpha * (root._rose ? 0.55 : 1) * (1 + t * 0.55 + k * 2.10)))
                         .toString(16).padStart(2, "0");
         const shIn = Math.min(0x66, Math.round(root._restAlphaIn * (1 + t * 0.40 + ki * 0.60)))
                         .toString(16).padStart(2, "0");

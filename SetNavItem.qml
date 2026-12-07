@@ -51,7 +51,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        visible: nav.focusRing && !nav.selected
+        visible: nav.focusRing
         radius: Theme.r1
         color: "transparent"
         border.width: 1
