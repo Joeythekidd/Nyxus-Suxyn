@@ -812,7 +812,7 @@ Item {
 
             // 1 QUICK ─────────────────────────────────────────────────────────────────────
             Column { id: secQuick; width: parent.width; spacing: Theme.s4
-                Label { renderType: Theme.textCrisp; text: qsTr("Quick") }
+                Label { text: qsTr("Quick") }
                 Grid { id: quickGrid; columns: 4; columnSpacing: Theme.s4; rowSpacing: Theme.s4
                     readonly property real tw: (col.width - 3 * Theme.s4) / 4
                     Repeater {
@@ -840,7 +840,7 @@ Item {
             Column { id: secSound; width: parent.width; spacing: Theme.s4
                 // the label is only a label (Direction A); where the sound goes is the section's own
                 // OUTPUT row below, which opens the outputs and what is playing in place
-                Label { renderType: Theme.textCrisp; text: qsTr("Sound & Light") }
+                Label { text: qsTr("Sound & Light") }
                 Column { width: parent.width; spacing: Theme.s2
                     SliderLine { id: volLine; icon: fly.volIcon; value: Math.min(1, Sys.volume); iconTaps: true
                         readout: Math.round((volLine.dragging ? volLine.shown : Sys.volume) * 100) + "%"
@@ -904,7 +904,7 @@ Item {
 
             // 3 WI-FI ─────────────────────────────────────────────────────────────────────
             Column { id: secWifi; visible: Sys.hasWifi; width: parent.width; spacing: Theme.s4
-                Label { renderType: Theme.textCrisp; text: "Wi-Fi" }
+                Label { text: "Wi-Fi" }
                 Column { width: parent.width; spacing: Theme.s4
                     Row_ { icon: fly.wifiStateIcon
                         title: !Sys.wifiOn ? "Wi-Fi" : (Sys.wifiName || qsTr("Not connected"))
@@ -1026,7 +1026,7 @@ Item {
 
             // 4 BLUETOOTH ─────────────────────────────────────────────────────────────────
             Column { id: secBt; width: parent.width; spacing: Theme.s4
-                Label { renderType: Theme.textCrisp; text: "Bluetooth" }
+                Label { text: "Bluetooth" }
                 Column { width: parent.width; spacing: Theme.s4
                     Row_ { icon: Sys.btOn ? "bt" : "bt-off"
                         title: (Sys.btOn && fly.btFirst) ? Sys.btLabel(fly.btFirst) : "Bluetooth"
@@ -1135,7 +1135,7 @@ Item {
 
             // 5 NOTIFICATIONS ─────────────────────────────────────────────────────────────
             Column { id: secNotif; width: parent.width; spacing: Theme.s4
-                Label { renderType: Theme.textCrisp; text: qsTr("Notifications")
+                Label { text: qsTr("Notifications")
                     // clearing asks once more (same rule as the clipboard): the first click arms it, a separate
                     // second click clears; a double-click only re-arms; the question ends after 4 s
                     action: fly.notifCount > 0 ? (fly.armedPower === "notif-clear-all" ? qsTr("Clear all? Again") : qsTr("Clear all")) : ""
@@ -1268,7 +1268,7 @@ Item {
                 // "Clear history" wipes the clipboard (cliphist wipe), which cannot be undone, so it asks once
                 // more: the first click arms it ("Clear all? Again"), a separate second click wipes. A
                 // double-click only re-arms (confirmStep), so it never wipes on a double-click.
-                Label { renderType: Theme.textCrisp; text: qsTr("Clipboard")
+                Label { text: qsTr("Clipboard")
                     action: (fly.opened === "clipboard" && fly.clipEntries.length > 0)
                             ? (fly.armedPower === "clip-wipe" ? qsTr("Clear all? Again") : qsTr("Clear history")) : ""
                     onActionTapped: {
@@ -1319,7 +1319,7 @@ Item {
 
             // 7 CAPTURE ───────────────────────────────────────────────────────────────────
             Column { id: secCap; width: parent.width; spacing: Theme.s4
-                Label { renderType: Theme.textCrisp; text: qsTr("Capture") }
+                Label { text: qsTr("Capture") }
                 Column { width: parent.width; spacing: Theme.s4
                     Row_ { icon: "camera"; title: qsTr("Screenshot"); sub: qsTr("Region, window or screen"); trailing: "Super+F10"
                         onTapped: fly.opened = (fly.opened === "capture" ? "" : "capture") }
@@ -1341,7 +1341,7 @@ Item {
 
             // 8 POWER ─────────────────────────────────────────────────────────────────────
             Column { id: secPower; width: parent.width; spacing: Theme.s4
-                Label { renderType: Theme.textCrisp; text: qsTr("Power") }
+                Label { text: qsTr("Power") }
                 Column { width: parent.width; spacing: Theme.s4
                     Repeater {
                         model: [
