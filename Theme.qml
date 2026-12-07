@@ -3199,15 +3199,15 @@ Singleton {
     // so a drawn plate (FlatInset / IconChip) and the house art are the same material. They do not follow the look.
     // ROSE (decision #97, PORT.md 1.3): with Theme.rose the plate takes the rose tint (ground, bloom, arc, ring, ink);
     // the recipe itself (FlatInset / IconChip) is untouched. rose off = the ice values exactly.
-    readonly property color chipGroundTop:  rose ? "#100b26" : "#071318"                 // icon plate ground, diagonal start (top-left)
-    readonly property color chipGroundFoot: rose ? "#05030f" : "#020506"                 // icon plate ground, diagonal end (bottom-right)
-    readonly property color chipBloom:      rose ? Qt.rgba(100/255, 80/255, 255/255, 0.36)
+    readonly property color chipGroundTop:  rose ? "#171722" : "#071318"                 // icon plate ground, diagonal start (top-left)
+    readonly property color chipGroundFoot: rose ? "#0A0A12" : "#020506"                 // icon plate ground, diagonal end (bottom-right)
+    readonly property color chipBloom:      rose ? Qt.rgba(127/255, 196/255, 204/255, 0.06)
                                                  : Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.30)  // top bloom: #52a0ea 0.30 -> 0, radial at (0.5, 0.16), r 0.7
-    readonly property color chipArcA:       rose ? "#6f8bff" : "#52a0ea"                 // the top arc line, left end
-    readonly property color chipArcB:       rose ? "#ff4f9e" : "#064f95"                 // the top arc line, right end
-    readonly property color chipRing:       rose ? Qt.rgba(130/255, 120/255, 255/255, 0.30)
+    readonly property color chipArcA:       rose ? "#9DB2D8" : "#52a0ea"                 // the top arc line, left end
+    readonly property color chipArcB:       rose ? "#6E8FA8" : "#064f95"                 // the top arc line, right end
+    readonly property color chipRing:       rose ? Qt.rgba(200/255, 220/255, 255/255, 0.10)
                                                  : Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.22)  // the edge ring: #52a0ea at 0.22
-    readonly property color chipInk:        rose ? "#e1e4ff" : "#b7e6f2"                 // the glyph ink of the icon art
+    readonly property color chipInk:        rose ? "#C7CBD8" : "#b7e6f2"                 // the glyph ink of the icon art
     readonly property real  chipRadiusK:    0.25                      // plate radius / plate size (116 / 460)
     readonly property real  chipArcInsetK:  0.117                     // arc inset from the plate side / plate width (54 / 460)
     readonly property real  chipArcYK:      0.074                     // arc centre below the plate top / plate height (34 / 460)
