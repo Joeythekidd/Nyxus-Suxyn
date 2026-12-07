@@ -655,6 +655,25 @@ Flickable {
             hovered: card.dragging
             pressed: bg.pressed && bg.pressedButtons === Qt.LeftButton && card.slug !== "sticky"
         }
+        // polish-1207 D — each widget carries its own light, the same way an app icon does.
+        // The Sept glass above is NOT modified (rule 45): this is a sibling laid over it, exactly as the
+        // app-icon tile lays its bloom over its own ground. Clock reads cyan, Weather sky, Vitals steel,
+        // Calendar purple, Now Playing magenta, Sticky violet — while every card keeps the identical glass,
+        // corner, seam, shadow and type. This is the column Joseph looks at all day and it was six identical
+        // grey cards; it is the clearest place in the system to answer "it's almost all one colour".
+        HueWash {
+            anchors.fill: parent
+            radius: Theme.r2
+            visible: Theme.rose
+            edge: false
+            hue: card.slug === "clock"      ? Theme.appHue[0]
+               : card.slug === "weather"    ? Theme.appHue[1]
+               : card.slug === "vitals"     ? Theme.appHue[3]
+               : card.slug === "calendar"   ? Theme.appHue[7]
+               : card.slug === "nowplaying" ? Theme.appHue[9]
+               : card.slug === "sticky"     ? Theme.appHue[6]
+                                            : Theme.accentIce
+        }
         // press still dims; hover does nothing (owner 2026-11-29). The sticky note is
         // a text field (no whole-card click), so it only ever saw the wash anyway.
         HoverWash {

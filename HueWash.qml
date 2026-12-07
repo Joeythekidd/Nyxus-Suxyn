@@ -26,7 +26,7 @@ Item {
     property color hue: Theme.accentIce
     property real radius: Theme.r2
     property bool tile: false                  // the tile's own values (a small control), rather than the surface ones
-    property real strength: hw.tile ? Theme.matteBloomA : 0.11
+    property real strength: hw.tile ? Theme.matteBloomA : 0.17
     property real edgeA: hw.tile ? Theme.matteEdgeA : 0.14
     property real bloomH: hw.tile ? hw.height : Math.min(hw.height, 180)
     property bool edge: true
