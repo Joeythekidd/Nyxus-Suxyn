@@ -588,6 +588,17 @@ Flickable {
         id: gl
         property bool hovered: false
         property bool pressed: false
+        // the sticky note lifts onto an opaque floor while it is on top (StickyNote.qml); the Sep-06 card had no such state,
+        // so this is the one addition: StartSlab's floor, drawn UNDER the Sept stack (z -1), off unless asked.
+        property bool floorOn: false
+        property real floorAlpha: 0.90
+        CutRectFine {
+            z: -1
+            visible: gl.floorOn
+            anchors.fill: parent
+            radius: Theme.r2
+            color: Qt.rgba(Theme.elevated.r, Theme.elevated.g, Theme.elevated.b, gl.floorAlpha)
+        }
         // SEPT GLASS: the Sep-06 widget card face (Widgets.qml 496-540) as ported, layer for layer:
         // Pane (rim sweep, fill panelMid) > swell CutRect > GlassEdge (body 0, wash 0, edging .85) > MirrorEdge (10 / .46).
         elevation: 1
