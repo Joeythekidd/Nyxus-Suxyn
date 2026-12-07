@@ -47,7 +47,9 @@ Item {
         source: ai.src
         ownPlate: ai.src !== "" && !ai.plated
         name: ai.name
-        tone: ai.icon === "chromium" ? Qt.color(Theme.plumLit)
+        // polish-1207 C2: the same pinned Chromium plate as AppIconRule, so the icon is one colour wherever it
+        // is drawn (bar, Start, Settings) rather than blue-grey on the bar and orchid everywhere else
+        tone: ai.icon === "chromium" ? Qt.color(Theme.iconPlateChromium)
             : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
         onLoadFailed: ai.broken = true
     }

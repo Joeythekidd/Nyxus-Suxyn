@@ -19,6 +19,13 @@ QtObject {
     readonly property string src: rule.dead ? "" : rule.found
     readonly property bool plated: rule.src !== "" && (String(rule.icon).indexOf("nyxus-") !== 0 || rule.bareNyxus.indexOf(String(rule.icon)) >= 0)
     readonly property bool ownPlate: rule.src !== "" && !rule.plated
-    readonly property color tone: rule.icon === "chromium" ? Qt.color(Theme.plumLit)
+    // polish-1207 C2 — PINNED, and it must stay pinned. This tone paints the plate behind an outside app's bare
+    // logo, and `AppIconRule` is reachable from `Bar.qml`, so it is one of the very few places where a THEME
+    // token escapes onto the bar. Giving `plumLit` its orchid stop back (which the rest of the system wants)
+    // turned the Chromium launcher icon on the bar from blue-grey to pink — caught by a pixel diff of the bar
+    // strip, before/after. Joseph, 12-06 ~02:00: "bar is fine for now, it is getting redesigned anyways ...
+    // no bar changes until the redesign." So this keeps the exact value plumLit had on 12-07 at a7ab95b4.
+    // When the bar redesign happens, this goes back to reading the live token.
+    readonly property color tone: rule.icon === "chromium" ? Theme.iconPlateChromium
         : rule.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
 }

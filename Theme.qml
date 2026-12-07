@@ -3170,6 +3170,14 @@ Singleton {
     // mark, a second series, a header rule) — never a button, never a focus ring; those are ice.
     readonly property color accentWarm:     "#E08A52"
     readonly property color accentWarmDim:  "#6B4028"
+    // ── PINNED: the plate behind an outside app's bare logo ──────────────────────────────────────────────────
+    // `AppIconRule` is reachable from `Bar.qml`, so this is one of the few places a theme token escapes onto
+    // the BAR. When plumLit got its orchid stop back, a pixel diff of the bar strip caught the Chromium
+    // launcher icon turning from blue-grey to pink. Joseph, 12-06 ~02:00: "bar is fine for now, it is getting
+    // redesigned anyways ... no bar changes until the redesign." So this holds plumLit's 12-07 a7ab95b4 value
+    // and is read by BOTH AppIconRule and SetAppIcon, so the icon is the same colour everywhere it is drawn.
+    // When the bar redesign lands, point it back at plumLit.
+    readonly property color iconPlateChromium: "#9DB2D8"
     readonly property var   miFillRamp:     ["#244B51", "#5FA6AF", "#BFEFF4"]
     readonly property color statusOk:       "#BFEFF4"
     readonly property color statusWarn:     "#E0B072"
