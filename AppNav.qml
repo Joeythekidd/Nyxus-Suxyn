@@ -26,6 +26,20 @@ import QtQuick.Layouts
 // So an app's rail, the Settings index and Sysmon's rail are now one control.
 Item {
     id: n
+    // polish-1207 D: the owning window's accent, found once when the item is built (the walk is bounded and
+    // happens on completion, never per frame). Outside an app window it falls back to the system ice, so the
+    // Settings index and any non-app rail are unchanged.
+    property color winAccent: Theme.accentIceDim   // the LIT stop (appHueDim is a ground, far too dark for a 2 px marker)
+    function _findWinAccent() {
+        var p = n.parent, k = "isAppWindow", i = 0;
+        while (p && i++ < 24) {
+            if (p[k] === true) { n.winAccent = Qt.binding(function () { return p.accent; }); return; }
+            p = p.parent;
+        }
+        n.winAccent = Qt.binding(function () { return Theme.accentIceDim; });
+    }
+    Component.onCompleted: n._findWinAccent()
+    onParentChanged: n._findWinAccent()
     property string icon: ""
     property string label: ""
     property string count: ""
@@ -105,7 +119,10 @@ Item {
             // Midnight Ink: the marker is the 2 px ice line the Settings nav uses; the old 4 px copper bar was
             // the pre-Ink mark and it sat on top of the (now removed) lit plate
             width: Theme.rose ? 2 : 4; height: 20; radius: Theme.rose ? 1 : 2
-            color: Theme.rose ? Theme.accentIceDim : Theme.weave
+            // polish-1207 D: the rail marker is the app's OWN accent, so Files reads azure, Notes violet,
+            // Media magenta — while the tile under it, the glass around it and the type on it are identical in
+            // every app. Identity in the accent, unity in the material.
+            color: Theme.rose ? n.winAccent : Theme.weave
         }
         HoverWash {
             anchors.fill: parent

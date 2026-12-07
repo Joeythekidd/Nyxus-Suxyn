@@ -63,6 +63,16 @@ FloatingWindow {
     property string iconName: ""
     property bool open: false
 
+    // ── APP IDENTITY (polish-1207 D) ────────────────────────────────
+    // The window's own accent, from its icon key. Everything that means "this one is active / chosen / now"
+    // inside the window takes this; everything that is MATERIAL (glass, wells, tiles, shadows, hairlines, type)
+    // stays identical to every other window, so the app is recognisably itself and recognisably this system.
+    // An app that is not in the table falls back to ice, so nothing can look broken.
+    readonly property color accent:    Theme.rose ? Theme.appAccent(win.iconName) : FaceKit.instAcc
+    readonly property color accentDim: Theme.rose ? Theme.appAccentDim(win.iconName) : FaceKit.instAcc
+    // how a child finds its window's accent without every call site having to pass it down
+    readonly property bool isAppWindow: true
+
     // ── apps step 5 ─────────────────────────────────────────────────
     property string helpSlug: win.helpSlugFor(win.iconName)
     // Esc closes a window only for viewers and utility windows. In a WORKING / DOCUMENT app an Esc that nothing
@@ -323,6 +333,19 @@ FloatingWindow {
         cornerRadius: Theme.r2
         seam: true
         floorOn: true      // recipe rule: floating surfaces true (StartSlab.qml:154); blur is off, so without it windows behind read through
+    }
+    // polish-1207 D — the app's own light, on top of the untouched glass.
+    // The StartSlab above is the ONE glass recipe and is not modified (rule 45): this is a sibling laid OVER
+    // it, exactly as the app-icon tile lays its bloom over its own ground. Each window therefore carries a
+    // whisper of its app's hue at the top — Files azure, Notes violet, Media magenta — while the glass, the
+    // wells, the tiles, the shadows, the type and the spacing stay identical in every window.
+    // No `edge` here: the glass already has its own edge and a second rim would fight it.
+    HueWash {
+        anchors.fill: parent
+        radius: Theme.r2
+        hue: win.accent
+        edge: false
+        visible: Theme.rose
     }
 
     // ── chrome ───────────────────────────────────────────────────────

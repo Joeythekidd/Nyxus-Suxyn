@@ -3178,6 +3178,55 @@ Singleton {
     // and is read by BOTH AppIconRule and SetAppIcon, so the icon is the same colour everywhere it is drawn.
     // When the bar redesign lands, point it back at plumLit.
     readonly property color iconPlateChromium: "#9DB2D8"
+
+    // ══ APP IDENTITY (polish-1207 D, Joseph 12-07 ~05:00) ════════════════════════════════════════════════════
+    // "break it all up so it's separate but flows as one ... it's almost all one colour ... not alive ... plain
+    // ... seems like it was just thrown together."
+    //
+    // THE CAUSE, found in one line: `FaceKit.instAcc` is `Theme.rose ? Theme.accInk : ...` — ONE colour, read at
+    // 30 sites in 24 files. Every app already HAS an identity on its icon (the per-app strip in `matteHues`,
+    // and `Launcher.tileCore` maps ~20 apps to their own tone) — and then the moment you open the app that
+    // identity vanishes and every window's "active" colour is the same ice. So the desktop looks varied and the
+    // system looks monotone, which is exactly what he is describing.
+    //
+    // THE SHAPE: identity in the ACCENT, unity in the MATERIAL.
+    //   separate — each app's marker, selected row, focus ring and primary series take ITS hue
+    //   one      — glass, wells, tiles, shadows, hairlines, type and spacing stay byte-identical everywhere
+    // That is how a system reads as alive without reading as a box of crayons, and it changes nothing about
+    // the materials Joseph has already approved.
+    //
+    // THE WHEEL: 11 stops, 186 to 322 deg — the glass's OWN arc (iceLayer spans #33EEFF 187 -> #2E92E8 207 ->
+    // #6A2EC8 262 -> #F7A2FF 292). Generated at a held lightness and chroma, not hand-picked, so no stop jumps
+    // out: 5.9:1 to 12.7:1 on the card. NO GREEN (he rejected "Patina" for being "all like a green color" and
+    // said it again on 12-07) and NO WARM — warm stays reserved for "this matters" (see inkThresh), because
+    // copper measures 7-10 deg from the warning ambers.
+    readonly property var appHue: ["#86E0EA", "#86CCEA", "#86BDEA", "#83A6E2", "#8390E2", "#8D83E2",
+                                   "#A183E2", "#BA8FDC", "#CF8FDC", "#DC8FD5", "#DC8FBF"]
+    readonly property var appHueDim: ["#255A5F", "#254E5F", "#25455F", "#2A3C5A", "#2A315A", "#2F2A5A",
+                                      "#3A2A5A", "#453154", "#4E3154", "#543151", "#543147"]
+    //          0 cyan  1 sky  2 azure  3 steel  4 indigo  5 blue-violet  6 violet  7 purple  8 orchid  9 magenta  10 pink
+    // Related apps sit on neighbouring stops so the family still reads as a family: time/sky together, storage
+    // together, writing together, media together.
+    readonly property var appHueIndex: ({
+        "nyxus-clock": 0, "nyxus-weather": 1, "nyxus-condition": 1,
+        "nyxus-files": 2, "nyxus-archive": 2,
+        "nyxus-sysmon-gtk": 3, "computer": 3, "nyxus-hardware": 3,
+        "nyxus-store": 4, "nyxus-help": 4,
+        "nyxus-calculator": 5, "nyxus-editor": 5,
+        "nyxus-notes": 6, "nyxus-reader": 6,
+        "nyxus-calendar": 7, "nyxus-clipboard": 7,
+        "nyxus-brain": 8, "nyxus-screenshot": 8,
+        "nyxus-media": 9, "nyxus-viewer": 9,
+        "nyxus-mail": 10, "nyxus-cards": 10
+    })
+    function appAccent(key) {
+        var i = theme.appHueIndex[String(key)];
+        return i === undefined ? theme.accentIce : theme.appHue[i];
+    }
+    function appAccentDim(key) {
+        var i = theme.appHueIndex[String(key)];
+        return i === undefined ? theme.accentIceDim : theme.appHueDim[i];
+    }
     readonly property var   miFillRamp:     ["#244B51", "#5FA6AF", "#BFEFF4"]
     readonly property color statusOk:       "#BFEFF4"
     readonly property color statusWarn:     "#E0B072"
