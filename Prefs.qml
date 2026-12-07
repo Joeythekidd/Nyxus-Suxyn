@@ -548,6 +548,12 @@ Singleton {
     readonly property bool reducedMotion: adapter.reduced_motion
     readonly property real textScale: Schema.coerce("font_scale", adapter.font_scale)
     readonly property bool highContrast: adapter.high_contrast
+    // reduced_transparency: the second accessibility switch Joseph approved on 12-04 (decisions #43, "Reduce
+    // motion + Reduce transparency as OPT-IN Settings > Accessibility switches, default look unchanged").
+    // Reduce motion was already built (motionScale 0.0, 14 readers); this one never was. OFF by default, so
+    // the shipped look does not move. ON, the glass fills go solid — the LAYERS stay, so the system still
+    // looks like itself, it just stops showing what is behind it.
+    readonly property bool reducedTransparency: adapter.reduced_transparency
     // ROSE (decision #97): the rose-light material on the widget column + tray flyout (Theme.rose). Default ON;
     // false = the look before it, exactly.
     readonly property bool materialRose: adapter.material_rose
@@ -1132,6 +1138,7 @@ Singleton {
             property bool reduced_motion: false
             property real font_scale: 1.0
             property bool high_contrast: false
+            property bool reduced_transparency: false
             property bool material_rose: true
             property string ui_font_family: "Inter"
             property string ui_font_mono: "JetBrainsMono Nerd Font"

@@ -48,6 +48,7 @@ SetPage {
     blurb: qsTr("Motion, text size, contrast, and the assistive tools on this machine.")
 
     readonly property bool reduced: SettingsStore.boolValue("reduced_motion", false)
+    readonly property bool lessClear: SettingsStore.boolValue("reduced_transparency", false)
     readonly property real textScale: SettingsStore.numberValue("font_scale", 1.0)
     readonly property bool contrast: SettingsStore.boolValue("high_contrast", false)
     readonly property string colourVisionRaw: SettingsStore.stringValue("colour_vision_filter", "off")
@@ -367,6 +368,16 @@ SetPage {
                  : page.reduced ? qsTr("On · the desktop holds still")
                  : qsTr("Off · animations play as usual")
             SetSwitch { key: "reduced_motion"; defaultValue: false; tone: page.tone }
+        }
+
+        // polish-1207: the second switch Joseph approved on 12-04 (decisions #43) and that was never built.
+        // Opt-in, default off, so the shipped look does not move.
+        SetRow {
+            icon: "layers"
+            title: qsTr("Reduce transparency")
+            sub: page.lessClear ? qsTr("On · panels are solid, the layers stay")
+                                : qsTr("Off · panels let the wallpaper through")
+            SetSwitch { key: "reduced_transparency"; defaultValue: false; tone: page.tone }
         }
     }
 

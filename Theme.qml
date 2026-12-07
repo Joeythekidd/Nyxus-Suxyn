@@ -2493,19 +2493,27 @@ Singleton {
         : Qt.rgba(0.012, 0.032, 0.040, 0.27)
     readonly property color panelTop:      highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.92)
-        : panelTopBase
+        : solidify(panelTopBase)
     readonly property color panelMidBase:  lookMagma
         ? Qt.rgba(0.075, 0.059, 0.053, 0.90)
         : Qt.rgba(0.010, 0.026, 0.034, 0.34)
+    // ── REDUCE TRANSPARENCY (polish-1207, decisions #43) ─────────────────
+    // Opt-in, off by default. It lifts the ALPHA of the three panel fills and nothing else: every layer of the
+    // glass (the rim sweep, the swell, GlassEdge, MirrorEdge, the seam) still draws, so the system keeps its
+    // own face instead of turning into flat boxes — it simply stops showing the wallpaper and the windows
+    // through itself. High contrast still wins where both are on, because that one is a legibility floor.
+    readonly property real solidA: reducedTransparency ? 0.985 : 0
+    function solidify(c) { return theme.solidA > 0 ? Qt.rgba(c.r, c.g, c.b, Math.max(c.a, theme.solidA)) : c; }
+    readonly property bool reducedTransparency: Prefs.reducedTransparency
     readonly property color panelMid:      highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.95)
-        : panelMidBase
+        : solidify(panelMidBase)
     readonly property color panelDeepBase: lookMagma
         ? Qt.rgba(0.051, 0.043, 0.039, 0.94)
         : Qt.rgba(0.012, 0.032, 0.040, 0.48)
     readonly property color panelDeep:     highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.98)
-        : panelDeepBase
+        : solidify(panelDeepBase)
 
     // ── TRK-1784 · tokenAccentGround — the SELECTED ground ───────────────
     // ICEPLATE measured the selected fill at 2.10:1 against the ice plate,
