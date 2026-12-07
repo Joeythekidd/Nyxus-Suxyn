@@ -43,12 +43,12 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: sc.frames <= 1 ? qsTr("Scroll the page down") : qsTr("%1 frames  ·  %2 px tall").arg(sc.frames).arg(sc.height_)
-                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                    color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                 }
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("It ends by itself when the page stops moving")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                 }
             }
         }

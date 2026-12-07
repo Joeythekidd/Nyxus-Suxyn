@@ -405,7 +405,7 @@ PanelWindow {
                     Layout.alignment: Qt.AlignTop
                     name: pk.outcome === "ok" ? "shieldok" : "shield"
                     size: Theme.iconRow
-                    color: pk.outcome === "ok" ? Theme.ok : Theme.textBase
+                    color: pk.outcome === "ok" ? Theme.okMi : Theme.textBase
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -427,7 +427,7 @@ PanelWindow {
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle
                         font.weight: Font.Light
-                        color: Theme.text
+                        color: Theme.textValue
                         wrapMode: Text.WordWrap
                     }
                     Text {
@@ -436,7 +436,7 @@ PanelWindow {
                         text: pk.vMessage
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -463,7 +463,7 @@ PanelWindow {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
-                        color: Theme.textDim
+                        color: Theme.textLabel
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -471,7 +471,7 @@ PanelWindow {
                         text: pk.vProgram
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
-                        color: Theme.text
+                        color: Theme.textValue
                         elide: Text.ElideMiddle
                     }
                 }
@@ -497,7 +497,7 @@ PanelWindow {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
-                        color: Theme.text
+                        color: Theme.textValue
                         elide: Text.ElideRight
                     }
                     Text {
@@ -507,7 +507,7 @@ PanelWindow {
                         text: pk.selName + " · " + qsTr("Administrator")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         elide: Text.ElideRight
                     }
                 }
@@ -536,12 +536,12 @@ PanelWindow {
                 Layout.preferredHeight: 40
                 visible: pk.needsResponse || pk.busy
                 RoseFace {
-                    asField: true; hot: pass.activeFocus; edgeInkW: 2; edgeInk: pk.attempts > 0 && pass.text === "" ? Theme.danger : pass.activeFocus ? Theme.ringInk : "transparent"
+                    asField: true; hot: pass.activeFocus; edgeInkW: 2; edgeInk: pk.attempts > 0 && pass.text === "" ? Theme.dangerMi : pass.activeFocus ? Theme.ringInk : "transparent"
                     anchors.fill: parent
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, Theme.aBorder)
                     border.width: pass.activeFocus || pk.attempts > 0 ? 2 : 1
-                    border.color: pk.attempts > 0 && pass.text === "" ? Theme.danger
+                    border.color: pk.attempts > 0 && pass.text === "" ? Theme.dangerMi
                                 : pass.activeFocus ? Theme.soften(Theme.ringInk, Theme.aFocus)
                                 : Theme.soften(Theme.seamInk, Theme.aStrong)
                 }
@@ -554,7 +554,7 @@ PanelWindow {
                     text: pk.busy ? qsTr("Checking…") : pk.promptText
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
                 TextInput {
                     id: pass
@@ -567,7 +567,7 @@ PanelWindow {
                     passwordCharacter: "•"
                     enabled: !pk.busy
                     activeFocusOnTab: true
-                    color: Theme.text
+                    color: Theme.textValue
                     selectionColor: Theme.soften(Theme.iceInk, 0.45)
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
@@ -593,7 +593,7 @@ PanelWindow {
                         anchors.centerIn: parent
                         name: pk.reveal ? "eye-off" : "eye"
                         size: Theme.iconMenu
-                        color: eyeHov.hovered ? Theme.textBase : Theme.textDim
+                        color: eyeHov.hovered ? Theme.textBase : Theme.textLabel
                     }
                     HoverHandler { id: eyeHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: { pk.reveal = !pk.reveal; pk.focusField(); } }
@@ -610,14 +610,14 @@ PanelWindow {
                 RowLayout {
                     visible: pk.capsOn && !pk.echoVisible
                     spacing: Theme.s3
-                    SetGlyph { name: "keyboard"; size: Theme.iconMenu; color: Theme.warn }
-                    Text { renderType: Theme.textCrisp; text: qsTr("Caps Lock is on"); font.family: Theme.fUi; font.pixelSize: Theme.tLabel; color: Theme.warn }
+                    SetGlyph { name: "keyboard"; size: Theme.iconMenu; color: Theme.warnMi }
+                    Text { renderType: Theme.textCrisp; text: qsTr("Caps Lock is on"); font.family: Theme.fUi; font.pixelSize: Theme.tLabel; color: Theme.warnMi }
                 }
                 RowLayout {
                     visible: pk.attempts > 0
                     Layout.fillWidth: true
                     spacing: Theme.s3
-                    SetGlyph { name: "x-circle"; size: Theme.iconMenu; color: Theme.danger }
+                    SetGlyph { name: "x-circle"; size: Theme.iconMenu; color: Theme.dangerMi }
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
@@ -626,7 +626,7 @@ PanelWindow {
                               + (pk.attempts >= 3 ? " " + qsTr("Too many wrong tries can lock the account for a few minutes.") : "")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.danger
+                        color: Theme.dangerMi
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -634,14 +634,14 @@ PanelWindow {
                     visible: pk.pamMsg !== ""
                     Layout.fillWidth: true
                     spacing: Theme.s3
-                    SetGlyph { name: pk.pamErr ? "x-circle" : "info"; size: Theme.iconMenu; color: pk.pamErr ? Theme.danger : Theme.textMuted }
+                    SetGlyph { name: pk.pamErr ? "x-circle" : "info"; size: Theme.iconMenu; color: pk.pamErr ? Theme.dangerMi : Theme.textSoft }
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: pk.pamMsg
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: pk.pamErr ? Theme.danger : Theme.textMuted
+                        color: pk.pamErr ? Theme.dangerMi : Theme.textSoft
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -674,7 +674,7 @@ PanelWindow {
                             text: modelData[0]
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: Theme.textDim
+                            color: Theme.textLabel
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -682,7 +682,7 @@ PanelWindow {
                             text: modelData[1]
                             font.family: modelData[0] === qsTr("Program") || modelData[0] === qsTr("Action") ? Theme.fNum : Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             wrapMode: Text.WrapAnywhere
                             textFormat: Text.PlainText
                         }
@@ -715,13 +715,13 @@ PanelWindow {
                         id: detRow
                         anchors.centerIn: parent
                         spacing: Theme.s2
-                        SetGlyph { name: pk.showDetails ? "chevu" : "right"; size: 12; color: Theme.textMuted }
+                        SetGlyph { name: pk.showDetails ? "chevu" : "right"; size: 12; color: Theme.textSoft }
                         Text {
                             renderType: Theme.textCrisp
                             text: pk.showDetails ? qsTr("Hide details") : qsTr("Show details")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: detHov.hovered ? Theme.text : Theme.textMuted
+                            color: detHov.hovered ? Theme.textValue : Theme.textSoft
                         }
                     }
                     HoverHandler { id: detHov; cursorShape: Qt.PointingHandCursor }
@@ -749,7 +749,7 @@ PanelWindow {
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: Theme.trackMicro
-                color: Theme.textDim
+                color: Theme.textLabel
             }
         }
     }

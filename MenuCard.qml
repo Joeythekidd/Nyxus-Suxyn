@@ -428,7 +428,7 @@ Item {
             width: head.width - x - Theme.s6
             y: Math.round((head.height - height) / 2)
             text: card.title
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tLabel
             font.weight: Font.DemiBold
@@ -480,7 +480,7 @@ Item {
                     readonly property bool danger: !row.sep && M.isDanger(row.e)   // any truthy flag
                     readonly property bool opens: !row.sep && M.hasKids(row.e)
                     readonly property bool hot: !row.sep && (card.currentIndex === row.index || card.subIndex === row.index)
-                    readonly property color ink: row.danger ? Theme.danger : Theme.text
+                    readonly property color ink: row.danger ? Theme.dangerMi : Theme.textValue
                     width: col.width
                     height: row.sep ? 1 : card.rowH
 
@@ -503,7 +503,7 @@ Item {
                         anchors.fill: parent
                         radius: Theme.r2
                         antialiasing: true
-                        color: row.hot ? Theme.soften(row.danger ? Theme.danger : Theme.accInk, card.aRowTint) : "transparent"
+                        color: row.hot ? Theme.soften(row.danger ? Theme.dangerMi : Theme.accInk, card.aRowTint) : "transparent"
                         border.width: row.hot ? 1 : 0
                         border.color: row.danger ? Theme.soften(Theme.seamInk, Theme.aBorder) : Theme.soften(Theme.weave, 0.65)     // copper weave: hovered / keyboard row edge (danger stays red)
                         Behavior on color {
@@ -529,7 +529,7 @@ Item {
                             // 2026-11-28: no literal icon colour); a danger row draws it all in its ink
                             source: !lead.drawn ? ""
                                   : row.danger ? SetIcons.smArtUrl(lead.name, row.ink, row.ink, row.ink, row.ink, row.ink)
-                                  : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealInk, Theme.ok, Theme.danger, Theme.warn)
+                                  : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealInk, Theme.okMi, Theme.dangerMi, Theme.warnMi)
                             sourceSize: Qt.size(card.glyphPx, card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true
@@ -582,7 +582,7 @@ Item {
                             visible: row.opens
                             width: card.glyphPx; height: card.glyphPx
                             y: Math.round((row.height - card.glyphPx) / 2)
-                            source: row.opens ? SetIcons.glyphSmUrl("chev", String(Theme.textMuted)) : ""
+                            source: row.opens ? SetIcons.glyphSmUrl("chev", String(Theme.textSoft)) : ""
                             sourceSize: Qt.size(card.glyphPx, card.glyphPx)
                             smooth: true; mipmap: true
                         }
@@ -593,12 +593,12 @@ Item {
                             radius: Theme.r1
                             antialiasing: true
                             color: (trailHov.hovered || (card.armedTrail && card.armedIndex === row.index))
-                                   ? Theme.soften(Theme.danger, Theme.aRim) : "transparent"
+                                   ? Theme.soften(Theme.dangerMi, Theme.aRim) : "transparent"
                             NyxIcon {
                                 anchors.centerIn: parent
                                 name: "x"
                                 size: Theme.s5
-                                color: trailHov.hovered ? Theme.text : Theme.textMuted
+                                color: trailHov.hovered ? Theme.textValue : Theme.textSoft
                             }
                             HoverHandler { id: trailHov }
                         }
@@ -607,7 +607,7 @@ Item {
                             visible: !row.opens && !trailBox.hasTrail && trailBox.hint.length > 0
                             y: Math.round((row.height - height) / 2)
                             text: trailBox.hint
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             lineHeightMode: Text.FixedHeight

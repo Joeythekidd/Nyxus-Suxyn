@@ -327,7 +327,7 @@ Item {
                 font.family: Theme.fIcon
                 font.weight: Font.Black
                 font.pixelSize: Theme.tHead
-                color: pill.active || hov.hovered || tap.pressed ? pill.markFocus : Theme.textMuted
+                color: pill.active || hov.hovered || tap.pressed ? pill.markFocus : Theme.textSoft
                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
             }
             ColumnLayout {
@@ -339,7 +339,7 @@ Item {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: pill.label
-                    color: pill.active ? Theme.text : Theme.textMuted
+                    color: pill.active ? Theme.textValue : Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel      // TRK-2401 — mockup `.tt` 12
                     font.weight: Font.Medium
@@ -352,7 +352,7 @@ Item {
                     textFormat: Text.PlainText
                     text: pill.sub
                     visible: pill.sub.length > 0
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption    // TRK-2401 — mockup `.ss` 10
                     elide: Text.ElideRight
@@ -377,7 +377,7 @@ Item {
                     font.family: Theme.fIcon
                     font.weight: Font.Black
                     font.pixelSize: Theme.tCaption
-                    color: moreHov.hovered || moreTap.pressed ? pill.markFocus : Theme.textDim
+                    color: moreHov.hovered || moreTap.pressed ? pill.markFocus : Theme.textLabel
                     opacity: moreTap.pressed ? 0.6 : 1.0
                 }
             }
@@ -388,7 +388,7 @@ Item {
                 font.family: Theme.fIcon
                 font.weight: Font.Black
                 font.pixelSize: Theme.tLabel
-                color: pill.editMark === "hidden" ? Theme.textDim : pill.markFocus
+                color: pill.editMark === "hidden" ? Theme.textLabel : pill.markFocus
             }
         }
     }

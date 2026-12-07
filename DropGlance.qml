@@ -219,13 +219,13 @@ Item {
         property string text: ""
         property real tone: 0.3
         property string tail: ""
-        property color tailColor: Theme.textMuted
+        property color tailColor: Theme.textSoft
         spacing: Theme.s4
         Text {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: head.text
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -275,7 +275,7 @@ Item {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: mini.text
-            color: mini.on ? Theme.text : (mh.hovered ? Theme.text : Theme.textMuted)
+            color: mini.on ? Theme.textValue : (mh.hovered ? Theme.textValue : Theme.textSoft)
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -339,8 +339,8 @@ Item {
         property string kind: "clouds"
         property bool day: true
         property real sz: 26
-        property color ink: Theme.text
-        property color sub: Theme.textMuted
+        property color ink: Theme.textValue
+        property color sub: Theme.textSoft
         width: sz; height: sz
         Canvas {
             id: wmCanvas
@@ -497,14 +497,14 @@ Item {
                 font.weight: Theme.wLabel
                 font.letterSpacing: Theme.trackTech
                 font.features: ({ "tnum": 1 })
-                color: Theme.text
+                color: Theme.textValue
             }
             Text {
                 renderType: Theme.textCrisp
                 text: g.host ? g.host.clockDate : ""
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
-                color: Theme.textMuted
+                color: Theme.textSoft
             }
         }
         Rectangle { visible: g.host && (g.host.wxHas || g.host.mpHas); Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.seamInk, 0.5) }
@@ -520,14 +520,14 @@ Item {
                 font.family: Theme.fTech
                 font.pixelSize: Theme.tTitle
                 font.weight: Theme.wLabel
-                color: Theme.text
+                color: Theme.textValue
             }
             Text {
                 renderType: Theme.textCrisp
                 text: g.host ? (g.host.wxCond + "   " + g.host.wxHiLo) : ""
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
-                color: Theme.textMuted
+                color: Theme.textSoft
             }
         }
         Rectangle { visible: g.host && g.host.wxHas; Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.seamInk, 0.5) }
@@ -539,7 +539,7 @@ Item {
             Layout.maximumWidth: 420
             Rectangle {
                 Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5
-                color: g.host && g.host.mpPlaying ? Theme.icePrime : Theme.textDim
+                color: g.host && g.host.mpPlaying ? Theme.icePrime : Theme.textLabel
             }
             Text {
                 renderType: Theme.textCrisp
@@ -548,7 +548,7 @@ Item {
                 text: g.host ? (g.host.mpTitle + (g.host.mpSub ? "  —  " + g.host.mpSub : "")) : ""
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
-                color: Theme.text
+                color: Theme.textValue
             }
             ProgressRail { Layout.preferredWidth: 96; frac: g.host ? g.host.mpFrac : -1 }
             Text {
@@ -556,7 +556,7 @@ Item {
                 text: g.host ? g.host.mpTimes : ""
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tMicro
-                color: Theme.textDim
+                color: Theme.textLabel
             }
         }
 
@@ -592,7 +592,7 @@ Item {
                 text: qsTr("SCRATCH & SCRIPTS"); tone: 0.1
                 tail: g.host && g.host.runBusy ? qsTr("RUNNING…")
                       : (g.host && g.host.saveStatus ? g.host.saveStatus.toUpperCase() : (g.dirty ? qsTr("UNSAVED") : ""))
-                tailColor: g.host && g.host.runBusy ? Theme.icePrime : Theme.textMuted
+                tailColor: g.host && g.host.runBusy ? Theme.icePrime : Theme.textSoft
             }
 
             // toolbar: path · language · New · Save · Run
@@ -642,7 +642,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("RECENT")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
@@ -696,14 +696,14 @@ Item {
                                         text: sf.modelData.name
                                         font.family: g.monoFamily
                                         font.pixelSize: Theme.typePx(11)
-                                        color: sf.cur ? Theme.text : Theme.textMuted
+                                        color: sf.cur ? Theme.textValue : Theme.textSoft
                                     }
                                     Text {
                                         renderType: Theme.textCrisp
                                         text: sf.modelData.ago
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tMicro
-                                        color: Theme.textDim
+                                        color: Theme.textLabel
                                     }
                                 }
                                 HoverHandler { id: sfh; cursorShape: Qt.PointingHandCursor }
@@ -717,7 +717,7 @@ Item {
                                 text: qsTr("Nothing saved yet")
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                             }
                         }
                     }
@@ -732,7 +732,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("EDITOR")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
@@ -765,7 +765,7 @@ Item {
                                         text: index + 1
                                         font.family: g.monoFamily
                                         font.pixelSize: g.monoPx - 1
-                                        color: Theme.textDim
+                                        color: Theme.textLabel
                                     }
                                 }
                             }
@@ -792,7 +792,7 @@ Item {
                                 font.family: g.monoFamily
                                 font.pixelSize: g.monoPx
                                 font.kerning: false
-                                color: Theme.text
+                                color: Theme.textValue
                                 text: Syn.highlight(ed.text, g.lang, g.pal)   // plaintext-ok: ScratchSyntax escapes every token (_esc)
                             }
                             TextEdit {
@@ -841,7 +841,7 @@ Item {
                             text: qsTr("Write or paste a note or a script…   Ctrl+Enter runs · Ctrl+S saves")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: Theme.textDim
+                            color: Theme.textLabel
                         }
                     }
 
@@ -852,7 +852,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             text: qsTr("OUTPUT")
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
@@ -861,9 +861,9 @@ Item {
                         Rectangle {
                             visible: g.host && g.host.runExit !== undefined && g.host.runExit !== null && g.host.runExit >= 0 && !g.host.runBusy
                             radius: 4
-                            color: Theme.soften(g.host && g.host.runExit === 0 ? Theme.ok : Theme.danger, 0.2)
+                            color: Theme.soften(g.host && g.host.runExit === 0 ? Theme.okMi : Theme.dangerMi, 0.2)
                             border.width: 1
-                            border.color: Theme.soften(g.host && g.host.runExit === 0 ? Theme.ok : Theme.danger, 0.6)
+                            border.color: Theme.soften(g.host && g.host.runExit === 0 ? Theme.okMi : Theme.dangerMi, 0.6)
                             Layout.preferredHeight: 18
                             Layout.preferredWidth: exitLab.implicitWidth + Theme.s5
                             Text {
@@ -875,7 +875,7 @@ Item {
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Font.Medium
                                 font.letterSpacing: Theme.trackMicro
-                                color: Theme.text
+                                color: Theme.textValue
                             }
                         }
                         Text {
@@ -885,7 +885,7 @@ Item {
                             text: g.host && g.host.runCmd ? "$ " + g.host.runCmd : ""
                             font.family: g.monoFamily
                             font.pixelSize: Theme.typePx(11)
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                         }
                     }
                     Well {
@@ -912,7 +912,7 @@ Item {
                                           : (g.host && g.host.runExit >= 0 ? qsTr("(no output)") : qsTr("Press Run — what the script prints appears here."))
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                 }
                                 Text {
                                     visible: g.host && g.host.runOut !== ""
@@ -922,7 +922,7 @@ Item {
                                     text: g.host ? g.host.runOut : ""
                                     font.family: g.monoFamily
                                     font.pixelSize: Theme.typePx(11)
-                                    color: Theme.text
+                                    color: Theme.textValue
                                 }
                                 Text {
                                     visible: g.host && g.host.runErr !== ""
@@ -932,7 +932,7 @@ Item {
                                     text: g.host ? g.host.runErr : ""
                                     font.family: g.monoFamily
                                     font.pixelSize: Theme.typePx(11)
-                                    color: Theme.danger
+                                    color: Theme.dangerMi
                                 }
                             }
                         }
@@ -1008,7 +1008,7 @@ Item {
                                 text: fr.modelData.name
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
-                                color: Theme.text
+                                color: Theme.textValue
                             }
                             Text {
                                 width: parent.width
@@ -1018,7 +1018,7 @@ Item {
                                 text: fr.modelData.sub
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
-                                color: Theme.textDim
+                                color: Theme.textLabel
                             }
                         }
                         HoverHandler { id: frh; cursorShape: Qt.PointingHandCursor }
@@ -1054,7 +1054,7 @@ Item {
                         text: qsTr("No recent files")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                     }
                 }
             }
@@ -1132,7 +1132,7 @@ Item {
                             text: cr.flash ? qsTr("Copied") : g.clipLabel(cr.modelData.text)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: cr.flash ? Theme.text : (cr.modelData.kind && cr.modelData.kind !== "text" ? Theme.textMuted : Theme.text)
+                            color: cr.flash ? Theme.textValue : (cr.modelData.kind && cr.modelData.kind !== "text" ? Theme.textSoft : Theme.textValue)
                         }
                         HoverHandler { id: crh; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
@@ -1158,7 +1158,7 @@ Item {
                         text: qsTr("Nothing copied yet")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                     }
                 }
             }
@@ -1170,7 +1170,7 @@ Item {
                     text: qsTr("Click to copy · right-click for more")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
                 AppGhost {
                     compact: true
@@ -1239,7 +1239,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 textFormat: Text.PlainText
                                 text: String(nr.modelData.app).toUpperCase()
-                                color: Theme.textDim
+                                color: Theme.textLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Font.Medium
@@ -1249,7 +1249,7 @@ Item {
                             Text {
                                 renderType: Theme.textCrisp
                                 text: String(nr.modelData.count || "")
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tMicro
                             }
@@ -1268,7 +1268,7 @@ Item {
                             }
                             Rectangle {
                                 x: Theme.s2; y: 8; width: 3; height: parent.height - 16; radius: 1.5
-                                color: nr.modelData.urgent ? Theme.danger : Theme.soften(Theme.icePrime, 0.5)
+                                color: nr.modelData.urgent ? Theme.dangerMi : Theme.soften(Theme.icePrime, 0.5)
                             }
                             Column {
                                 x: Theme.s5
@@ -1283,7 +1283,7 @@ Item {
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     font.weight: Font.Medium
-                                    color: Theme.text
+                                    color: Theme.textValue
                                 }
                                 Text {
                                     id: nBody
@@ -1296,7 +1296,7 @@ Item {
                                     text: nr.opened ? String(nr.modelData.body || "") : String(nr.modelData.body || "").replace(/\s+/g, " ")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro + 1
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                 }
                             }
                             Text {
@@ -1306,7 +1306,7 @@ Item {
                                 text: nr.modelData.ts ? g._ago(nr.modelData.ts) : ""
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tMicro
-                                color: Theme.textDim
+                                color: Theme.textLabel
                             }
                             HoverHandler { id: nrh; cursorShape: Qt.PointingHandCursor }
                             TapHandler { id: rfTap4; onTapped: { noteList.currentIndex = nr.index; g.toggleNotice(nr.modelData); } }
@@ -1322,7 +1322,7 @@ Item {
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.underline: moreHov.hovered || nr.kb
-                            color: moreHov.hovered || nr.kb ? Theme.text : Theme.textDim
+                            color: moreHov.hovered || nr.kb ? Theme.textValue : Theme.textLabel
                             HoverHandler { id: moreHov; enabled: nr.modelData.kind === "more"; cursorShape: Qt.PointingHandCursor }
                             TapHandler { enabled: nr.modelData.kind === "more"; onTapped: g.showAllFrom(nr.modelData.app) }
                         }
@@ -1334,7 +1334,7 @@ Item {
                         text: qsTr("No notifications yet")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                     }
                 }
             }
@@ -1346,7 +1346,7 @@ Item {
                     text: qsTr("Kept 30 days · click to read")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
                 AppGhost {
                     compact: true
@@ -1362,8 +1362,8 @@ Item {
 
     // syntax palette — interface tokens, so it follows the look
     readonly property var pal: ({
-        plain: String(Theme.text), kw: String(Theme.violetGlow), str: String(Theme.plumGlow),
-        com: String(Theme.textDim), num: String(Theme.goldGlow), fn: String(Theme.tealGlow),
-        op: String(Theme.textMuted)
+        plain: String(Theme.textValue), kw: String(Theme.violetLit), str: String(Theme.plumLit),
+        com: String(Theme.textLabel), num: String(Theme.goldGlow), fn: String(Theme.tealGlow),
+        op: String(Theme.textSoft)
     })
 }

@@ -35,7 +35,7 @@ AppWindow {
     minimumSize: Qt.size(920, 600)
 
     readonly property color ice: Theme.icePrime
-    readonly property color heat: Theme.copper
+    readonly property color heat: Theme.weave
 
     property var cards: []
     property var totals: ({})
@@ -232,7 +232,7 @@ AppWindow {
             anchors.right: ch.alignRight ? parent.right : undefined
             textFormat: Text.PlainText
             text: ch.label + (win.sortKey === ch.key ? (win.sortDesc ? " ↓" : " ↑") : "")
-            color: win.sortKey === ch.key ? Theme.text : (chHov.hovered ? FaceKit.instMuted : FaceKit.instDim)
+            color: win.sortKey === ch.key ? Theme.textValue : (chHov.hovered ? FaceKit.instMuted : FaceKit.instDim)
             font.family: FaceKit.fNum
             font.pixelSize: Theme.instTLabel
             font.weight: Font.DemiBold
@@ -444,7 +444,7 @@ AppWindow {
                                             Layout.fillWidth: true
                                             textFormat: Text.PlainText
                                             text: row.modelData.name
-                                            color: Theme.text
+                                            color: Theme.textValue
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tLabel
                                             elide: Text.ElideRight
@@ -482,8 +482,8 @@ AppWindow {
                                             elide: Text.ElideRight
                                         }
                                     }
-                                    Cell { Layout.preferredWidth: 34; text: String(row.modelData.qty); color: row.modelData.qty > 1 ? Theme.text : FaceKit.instDim }
-                                    Cell { Layout.preferredWidth: 78; text: win.money(row.modelData.raw); color: row.modelData.raw === null ? FaceKit.instDim : Theme.text }
+                                    Cell { Layout.preferredWidth: 34; text: String(row.modelData.qty); color: row.modelData.qty > 1 ? Theme.textValue : FaceKit.instDim }
+                                    Cell { Layout.preferredWidth: 78; text: win.money(row.modelData.raw); color: row.modelData.raw === null ? FaceKit.instDim : Theme.textValue }
                                     Cell { Layout.preferredWidth: 78; text: win.money(row.modelData.psa9); color: row.modelData.psa9 === null ? FaceKit.instDim : FaceKit.instMuted }
                                     Cell { Layout.preferredWidth: 84; text: win.money(row.modelData.psa10); color: row.modelData.psa10 === null ? FaceKit.instDim : win.ice }
                                 }
@@ -532,7 +532,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 textFormat: Text.PlainText
                                 text: win.card ? win.card.name : ""
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: Theme.tTitle
                                 font.weight: Font.DemiBold
@@ -603,7 +603,7 @@ AppWindow {
                                     Text {
                                         renderType: Theme.textCrisp
                                         text: win.money(tierRow.price)
-                                        color: tierRow.price === null ? FaceKit.instDim : (tierRow.modelData.k === "raw" ? Theme.text : win.ice)
+                                        color: tierRow.price === null ? FaceKit.instDim : (tierRow.modelData.k === "raw" ? Theme.textValue : win.ice)
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tLabel
                                         font.weight: tierRow.price === null ? Font.Normal : Font.DemiBold

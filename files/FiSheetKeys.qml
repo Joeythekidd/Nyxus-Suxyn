@@ -31,7 +31,7 @@ GridLayout {
             required property var modelData
             required property int index
             text: modelData
-            color: index % 2 === 0 ? Theme.accInk : Theme.textMuted
+            color: index % 2 === 0 ? Theme.accInk : Theme.textSoft
             font.family: index % 2 === 0 ? Theme.fNum : Theme.fUi
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp

@@ -12,7 +12,7 @@ Item {
     property string iconName: ""
     property bool vectorMark: true
     property string label: ""
-    property color coreTint: Theme.plumGlow
+    property color coreTint: Theme.plumLit
     property bool pip: false
     property string pipKind: "amber"
     property bool prize: false
@@ -64,7 +64,7 @@ Item {
         width: parent.width * 0.88
         height: 16
         tone: tile.coreTint
-        coreTone: Theme.plumGlow
+        coreTone: Theme.plumLit
         focusRatio: 0.55
         strength: tile.hot ? 0.80 : 0.16
     }
@@ -125,7 +125,7 @@ Item {
         anchors.margins: 2
         textFormat: Text.PlainText
         text: tile.label
-        color: tile.hot ? Theme.text : Theme.textMuted
+        color: tile.hot ? Theme.textValue : Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         font.weight: tile.hot ? Font.DemiBold : Font.Medium

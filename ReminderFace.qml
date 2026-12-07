@@ -175,7 +175,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             textFormat: Text.PlainText
             text: face.armed ? qsTr("Delete this reminder? Press again") : face.caption
-            color: face.armed ? Theme.danger : (face.done ? Theme.textDim : Theme.text)
+            color: face.armed ? Theme.dangerMi : (face.done ? Theme.textLabel : Theme.textValue)
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             font.strikeout: face.done && !face.armed

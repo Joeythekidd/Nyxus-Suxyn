@@ -85,7 +85,7 @@
 // that floats, which is what a small transient object should be.
 //
 // ══ COLOUR (owner ruling, 2026-09-01) ══════════════════════════════════════
-// Glacier on matte black. No magenta, no rose — `Theme.danger` (#ff2d55) is
+// Glacier on matte black. No magenta, no rose — `Theme.dangerMi` (#ff2d55) is
 // therefore NOT used here even for critical. Ice `glacier[0]` is the routine
 // mark, `magma[5]` (#ff7847, hue 19° — ember, not magenta) stays the critical
 // mark exactly as the 08-20 ruling set it, and it is 3 px wide on a 380 px

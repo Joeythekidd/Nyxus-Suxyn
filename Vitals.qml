@@ -18,8 +18,8 @@ Row {
     id: vitals
 
     property real iconSize: 16
-    property color tone: Theme.textMuted
-    property color toneDim: Theme.textDim
+    property color tone: Theme.textSoft
+    property color toneDim: Theme.textLabel
 
     spacing: Theme.s5
 
@@ -183,7 +183,7 @@ Row {
             width: parent.width * 1.15
             height: 1.4
             radius: 0.7
-            color: Theme.textDim
+            color: Theme.textLabel
             x: -1
             y: parent.height / 2
             transformOrigin: Item.Center
@@ -235,7 +235,7 @@ Row {
             width: parent.width * 1.15
             height: 1.4
             radius: 0.7
-            color: Theme.textDim
+            color: Theme.textLabel
             x: -1
             y: parent.height / 2
             transformOrigin: Item.Center
@@ -260,7 +260,7 @@ Row {
         font.family: Theme.fNum
         font.pixelSize: Theme.tMicro
         font.weight: Font.Medium
-        color: Sys.btBarBatteryPercent <= 15 ? Theme.danger : vitals.tone
+        color: Sys.btBarBatteryPercent <= 15 ? Theme.dangerMi : vitals.tone
 
         TextMetrics {
             id: btPctMetrics
@@ -352,7 +352,7 @@ Row {
             width: parent.width * 1.15
             height: 1.4
             radius: 0.7
-            color: Theme.danger
+            color: Theme.dangerMi
             x: -1
             y: parent.height / 2
             transformOrigin: Item.Center
@@ -399,8 +399,8 @@ Row {
         width: present ? 25 : 0
         height: vitals.iconSize
         readonly property bool low: Sys.batteryPercent <= 15 && !Sys.batteryCharging
-        readonly property color c: low ? Theme.danger
-                                 : (Sys.batteryCharging ? Theme.ok : vitals.tone)
+        readonly property color c: low ? Theme.dangerMi
+                                 : (Sys.batteryCharging ? Theme.okMi : vitals.tone)
 
         Rectangle {
             id: shell_
@@ -449,7 +449,7 @@ Row {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 fillColor: Theme.void_
-                strokeColor: Theme.ok
+                strokeColor: Theme.okMi
                 strokeWidth: 0.8
                 startX: 11.5; startY: 2.5
                 PathLine { x: 8.0;  y: 8.4 }
@@ -487,7 +487,7 @@ Row {
         font.family: Theme.fUi
         font.pixelSize: Theme.tMicro
         font.weight: Font.Medium
-        color: Sys.batteryPercent <= 15 ? Theme.danger : vitals.tone
+        color: Sys.batteryPercent <= 15 ? Theme.dangerMi : vitals.tone
 
         TextMetrics {
             id: pctMetrics

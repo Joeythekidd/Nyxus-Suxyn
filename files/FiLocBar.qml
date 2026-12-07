@@ -16,7 +16,7 @@ Item {
     Layout.fillWidth: true
     Layout.preferredHeight: 36
     RoseFace {
-        asField: true; edgeInk: pn.pathEdit ? Theme.ringInk : pn.isActive && win.split ? Theme.soften(Theme.copper, 0.75) : "transparent"
+        asField: true; edgeInk: pn.pathEdit ? Theme.ringInk : pn.isActive && win.split ? Theme.soften(Theme.weave, 0.75) : "transparent"
         anchors.left: parent.left
         anchors.right: filterField.left
         anchors.rightMargin: Theme.s3
@@ -69,7 +69,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         name: "chev"
                         size: 12
-                        color: Theme.textDim
+                        color: Theme.textLabel
                     }
                     Item {
                         id: crumbBody
@@ -93,7 +93,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             name: crumbItem.modelData.icon || "folder"
                             size: 14
-                            color: crumbItem.last ? Theme.text : Theme.textMuted
+                            color: crumbItem.last ? Theme.textValue : Theme.textSoft
                         }
                         Text {
                             id: crumbLabel
@@ -101,7 +101,7 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.PlainText
                             text: crumbItem.modelData.label
-                            color: crumbItem.last ? Theme.text : Theme.textMuted
+                            color: crumbItem.last ? Theme.textValue : Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             font.weight: crumbItem.last ? Font.DemiBold : Font.Normal
@@ -152,9 +152,9 @@ Item {
         anchors.rightMargin: Theme.s3 + Theme.s5
         height: parent.height
         verticalAlignment: TextInput.AlignVCenter
-        color: Theme.text
+        color: Theme.textValue
         selectionColor: Theme.soften(Theme.accFill, 0.45)
-        selectedTextColor: Theme.text
+        selectedTextColor: Theme.textValue
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -217,7 +217,7 @@ Item {
                         x: Theme.s3
                         anchors.verticalCenter: parent.verticalCenter
                         text: compRow.modelData
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp

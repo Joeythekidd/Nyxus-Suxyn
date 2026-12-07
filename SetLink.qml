@@ -8,7 +8,7 @@ Text {
     id: link
     signal activated()
     // ROSE (PORT.md 3.6): muted at rest, white on hover with a 1 px blush underline 3 px down
-    color: !Theme.rose ? Theme.tokenAccentInteractive : hov.hovered || link.activeFocus ? Theme.roseWhite : Theme.textMuted
+    color: !Theme.rose ? Theme.tokenAccentInteractive : hov.hovered || link.activeFocus ? Theme.roseWhite : Theme.textSoft
     Rectangle { visible: Theme.rose && (hov.hovered || link.activeFocus); x: 0; width: Math.ceil(link.contentWidth); height: 1
         y: Math.round(link.baselineOffset) + 3; color: Theme.roseBlush }
     font.family: Theme.fUi

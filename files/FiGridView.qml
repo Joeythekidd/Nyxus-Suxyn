@@ -119,7 +119,7 @@ GridView {
                 visible: !cellThumb.visible
                 name: win.glyphName(cell.modelData)
                 size: Math.round(cell.tile * 0.62)
-                color: cell.modelData.dir ? Theme.accInk : Theme.textMuted
+                color: cell.modelData.dir ? Theme.accInk : Theme.textSoft
             }
             Image {
                 id: cellThumb
@@ -149,7 +149,7 @@ GridView {
             width: cell.width - 2 * Theme.s3
             textFormat: Text.PlainText
             text: cell.modelData.name
-            color: cell.modelData.hidden ? Theme.textMuted : Theme.text
+            color: cell.modelData.hidden ? Theme.textSoft : Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             horizontalAlignment: Text.AlignHCenter

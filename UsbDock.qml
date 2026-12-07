@@ -123,7 +123,7 @@ PanelWindow {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("Removable")
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.letterSpacing: 1.2
@@ -135,7 +135,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Nothing is plugged in. USB sticks and cards show here. A phone shows after it offers files.")
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
             }
@@ -153,7 +153,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
                         text: row.modelData.name
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         elide: Text.ElideRight
@@ -172,7 +172,7 @@ PanelWindow {
                                 bits.push(qsTr("Not opened yet"));
                             return bits.join(" · ");
                         }
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -191,7 +191,7 @@ PanelWindow {
                                     UsbWatch.mount(row.modelData.path);
                             }
                         }
-                        RoseAct { text: qsTr("Eject"); ink: Theme.danger; family: Theme.fUi; px: Theme.tCaption
+                        RoseAct { text: qsTr("Eject"); ink: Theme.dangerMi; family: Theme.fUi; px: Theme.tCaption
                             onTapped: UsbWatch.eject(row.modelData.path) }
                         Item { Layout.fillWidth: true }
                     }

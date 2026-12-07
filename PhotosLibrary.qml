@@ -336,7 +336,7 @@ Item {
                     return qsTr("%1 photos · %2 videos").arg(c.photos).arg(c.videos) + "\n"
                          + (gb >= 1 ? gb.toFixed(1) + " GB" : Math.round((c.size || 0) / 1048576) + " MB") + (span.length ? "  ·  " + span : "");
                 }
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 lineHeight: 1.25
@@ -371,7 +371,7 @@ Item {
                             textFormat: Text.PlainText
                             text: lv.lib.title
                             elide: Text.ElideRight
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tDisplay
                             font.weight: Font.Bold
@@ -382,7 +382,7 @@ Item {
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                             text: lv.subtitle
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             renderType: Theme.textCrisp
@@ -439,7 +439,7 @@ Item {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         text: qsTr("Pictures moved to the Trash. They stay until you delete them here or empty the Trash in Files.")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
@@ -579,7 +579,7 @@ Item {
                         Text {
                             anchors.centerIn: parent
                             text: qsTr("Drop to import into the library")
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
@@ -606,7 +606,7 @@ Item {
                         Layout.leftMargin: Theme.s3
                         Layout.rightMargin: Theme.s3
                         text: lv.lib.selCount === 1 ? qsTr("1 selected") : qsTr("%1 selected").arg(lv.lib.selCount)
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         font.weight: Font.DemiBold
@@ -653,7 +653,7 @@ Item {
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 7; height: 7; radius: 3.5
-                        color: lv.lib.scanPaused ? Theme.textDim : Theme.accInk
+                        color: lv.lib.scanPaused ? Theme.textLabel : Theme.accInk
                         SequentialAnimation on opacity {
                             running: workPill.visible && !lv.lib.scanPaused
                             loops: Animation.Infinite
@@ -668,7 +668,7 @@ Item {
                               : (lv.lib.scanTotal === 0 ? qsTr("Looking for pictures…")
                                  : (lv.lib.scanPaused ? qsTr("Adding paused · %1 of %2") : qsTr("Adding %1 of %2…"))
                                     .arg(lv.num(lv.lib.scanDone)).arg(lv.num(lv.lib.scanTotal)))
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp

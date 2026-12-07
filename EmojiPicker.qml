@@ -364,7 +364,7 @@ PanelWindow {
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
                 Item { Layout.fillWidth: true }
                 Text {
@@ -373,7 +373,7 @@ PanelWindow {
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
             }
 
@@ -407,13 +407,13 @@ PanelWindow {
                         text: ""
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tBody
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                     }
                     TextInput {
                         renderType: Theme.textCrisp
                         id: field
                         Layout.fillWidth: true
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         verticalAlignment: TextInput.AlignVCenter
@@ -458,7 +458,7 @@ PanelWindow {
                             renderType: Theme.textCrisp
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Search emoji and symbols…")
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             visible: !field.text
@@ -508,7 +508,7 @@ PanelWindow {
                                     anchors.centerIn: parent
                                     renderType: Theme.textCrisp
                                     text: chip.modelData === "all" ? qsTr("All") : chip.modelData === "recent" ? qsTr("Recent") : qsTr(chip.modelData)
-                                    color: chip.on ? Theme.text : Theme.textMuted
+                                    color: chip.on ? Theme.textValue : Theme.textSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                 }
@@ -530,7 +530,7 @@ PanelWindow {
                             width: 16; height: 16; radius: 8
                             color: sw.modelData
                             border.width: root.tone === sw.index ? 2 : 1
-                            border.color: root.tone === sw.index ? Theme.text : Theme.soften(Theme.seamInk, 0.5)
+                            border.color: root.tone === sw.index ? Theme.textValue : Theme.soften(Theme.seamInk, 0.5)
                             readonly property string toneName: [qsTr("Default skin tone"), qsTr("Light skin tone"), qsTr("Medium-light skin tone"), qsTr("Medium skin tone"), qsTr("Medium-dark skin tone"), qsTr("Dark skin tone")][sw.index]
                             scale: Theme.rose && toneHov.hovered ? 1.125 : 1
                             Accessible.role: Accessible.RadioButton
@@ -558,7 +558,7 @@ PanelWindow {
                 font.pixelSize: Theme.tMicro
                 font.weight: Font.Medium
                 font.letterSpacing: Theme.trackMicro
-                color: Theme.textDim
+                color: Theme.textLabel
             }
 
             // ── the grid ─────────────────────────────────────────────────
@@ -649,7 +649,7 @@ PanelWindow {
                     text: root.flash !== "" ? qsTr("Copied %1 · still open").arg(root.flash)
                         : root.shown.length > 0 ? root.shown[root.cursor].n
                                                 : qsTr("No emoji matches that")
-                    color: root.shown.length > 0 ? Theme.textMuted : Theme.textDim
+                    color: root.shown.length > 0 ? Theme.textSoft : Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -657,7 +657,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Enter copies  ·  Shift+Enter keeps open  ·  Esc closes")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro

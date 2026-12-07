@@ -103,7 +103,7 @@ Item {
     // The critical mark is `magmaEmber` (#ff7847), the colour the approved render draws and the 08-20
     // ruling named. The old card read `paintLayers.magma[5]`, which the 09-15 planet ladder moved to
     // #d84e22, so the live mark had drifted darker than the ruling; this puts it back.
-    readonly property color markCritical: Theme.danger   // §9c3: colours follow the look; the 08-20 magmaEmber note is superseded
+    readonly property color markCritical: Theme.dangerMi   // §9c3: colours follow the look; the 08-20 magmaEmber note is superseded
 
     function ms(v) { return card.still ? 0 : v }
 
@@ -289,7 +289,7 @@ Item {
                 id: title
                 width: parent.width
                 text: card.summary
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tHead
                 font.weight: Font.DemiBold
@@ -300,7 +300,7 @@ Item {
                 width: parent.width
                 visible: card.body !== ""
                 text: card.body
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 // Wrap, not WordWrap: a body with no spaces (a 10 000-character token) breaks anywhere
@@ -353,7 +353,7 @@ Item {
                         height: parent.height; radius: 2
                         visible: card.progress >= 0
                         width: parent.width * Math.max(0.02, Math.min(1, card.progress))
-                        color: card.progress >= 1 ? Theme.ok : Theme.weave
+                        color: card.progress >= 1 ? Theme.okMi : Theme.weave
                         Behavior on width { NumberAnimation { duration: card.ms(Theme.durQuick) } }
                     }
                     Rectangle {
@@ -365,7 +365,7 @@ Item {
                         Gradient { id: sweepRamp; orientation: Gradient.Horizontal
                             GradientStop { position: 0.0; color: Theme.roseCobalt }
                             GradientStop { position: 0.55; color: Theme.roseViolet }
-                            GradientStop { position: 1.0; color: Theme.copperGlow } }
+                            GradientStop { position: 1.0; color: Theme.weaveGlow } }
                         SequentialAnimation on x {
                             running: progSweep.visible && !card.still
                             loops: Animation.Infinite
@@ -389,7 +389,7 @@ Item {
                     color: Theme.soften(Theme.washDim, Theme.aWash)
                     border.width: 1
                     border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
-                    Text { textFormat: Text.PlainText; id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     MouseArea { id: replyMa; hoverEnabled: Theme.rose; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                         onClicked: { card.replyOpen = true; Qt.callLater(function () { replyInput.forceActiveFocus(); }); } }
                 }
@@ -409,7 +409,7 @@ Item {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4
                             verticalAlignment: TextInput.AlignVCenter
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
                             clip: true
@@ -417,7 +417,7 @@ Item {
                             Keys.onReturnPressed: { if (text.trim().length) card.replySent(text.trim()); }
                             Keys.onEnterPressed: { if (text.trim().length) card.replySent(text.trim()); }
                             Keys.onEscapePressed: { text = ""; card.replyOpen = false; }
-                            Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; visible: !parent.text.length; text: card.replyHint.length ? card.replyHint : qsTr("Type a reply…"); color: Theme.textDim; font: parent.font; renderType: Theme.textCrisp }
+                            Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; visible: !parent.text.length; text: card.replyHint.length ? card.replyHint : qsTr("Type a reply…"); color: Theme.textLabel; font: parent.font; renderType: Theme.textCrisp }
                         }
                     }
                     RoseFace {
@@ -428,7 +428,7 @@ Item {
                         color: Theme.soften(Theme.accFill, replyInput.text.trim().length ? 0.55 : 0.15)
                         border.width: 1
                         border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
-                        Text { textFormat: Text.PlainText; id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.rose && !replyInput.text.trim().length ? Theme.textDim : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.rose && !replyInput.text.trim().length ? Theme.textLabel : Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                         MouseArea { id: sendMa; hoverEnabled: Theme.rose; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                             onClicked: if (replyInput.text.trim().length) card.replySent(replyInput.text.trim()) }
                     }
@@ -480,7 +480,7 @@ Item {
                                 anchors.centerIn: parent
                                 width: Math.min(implicitWidth, btn.width - Theme.s5 * 2)
                                 text: String(btn.modelData && btn.modelData.text ? btn.modelData.text : "")
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
                                 font.weight: Font.Medium
@@ -515,13 +515,13 @@ Item {
                 asRow: true; roseRadius: width / 2; hot: closeArea.containsMouse; pressed: closeArea.pressed
                 anchors.fill: parent
                 radius: width / 2
-                color: Theme.soften(Theme.textDim, closeArea.containsMouse ? Theme.aRim : 0)
+                color: Theme.soften(Theme.textLabel, closeArea.containsMouse ? Theme.aRim : 0)
             }
             SetGlyph {
                 anchors.centerIn: parent
                 name: "x"
                 size: 16
-                color: closeArea.containsMouse ? Theme.textBase : Theme.textDim
+                color: closeArea.containsMouse ? Theme.textBase : Theme.textLabel
             }
             MouseArea {
                 id: closeArea

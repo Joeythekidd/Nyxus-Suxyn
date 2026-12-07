@@ -339,7 +339,7 @@ Item {
                 // this was not one of them, because it never branched on the
                 // pref at all and so did not match a search for the branch.
                 text: Qt.formatDateTime(tick.date, Prefs.timeFmt)
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fTech
                 // The lock's own 112, for the same reason it is not a Theme
                 // token there: Theme's scale tops out at 30 px because it

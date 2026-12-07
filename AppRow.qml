@@ -145,7 +145,7 @@ Item {
         radius: Theme.rose ? Theme.rIn : 0
         color: "transparent"
         border.width: Theme.focusW
-        border.color: Theme.rose ? Theme.ringInk : Theme.soften(Theme.copper, Theme.focusA)     // copper weave: keyboard ring
+        border.color: Theme.rose ? Theme.ringInk : Theme.soften(Theme.weave, Theme.focusA)     // copper weave: keyboard ring
     }
     HoverHandler { id: hh; cursorShape: r.tappable ? Qt.PointingHandCursor : Qt.ArrowCursor }
     TapHandler { id: rowTap; enabled: r.tappable

@@ -136,14 +136,14 @@ FocusScope {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("Text from the picture")
-                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                    color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
                     renderType: Theme.textCrisp
                     visible: !sh.busy && sh.error === ""
                     text: qsTr("%1 words  ·  %2% sure  ·  %3 ms").arg(sh.words).arg(sh.conf).arg(sh.ms)
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 }
             }
 
@@ -171,7 +171,7 @@ FocusScope {
                         objectName: "ocrText"
                         width: fl.width - Theme.s4
                         wrapMode: TextEdit.Wrap
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         selectByMouse: true
@@ -201,7 +201,7 @@ FocusScope {
                     wrapMode: Text.WordWrap
                     visible: sh.busy || sh.error !== ""
                     text: sh.busy ? qsTr("Reading the picture…") : sh.error
-                    color: sh.error !== "" ? Theme.danger : Theme.textMuted
+                    color: sh.error !== "" ? Theme.dangerMi : Theme.textSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
             }
@@ -214,7 +214,7 @@ FocusScope {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: sh.note !== "" ? sh.note : qsTr("Fix misread words, then copy.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight
                 }
                 SetButton {

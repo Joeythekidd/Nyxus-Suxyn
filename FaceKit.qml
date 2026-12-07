@@ -33,9 +33,9 @@ Singleton {
     readonly property color surface: Theme.surface
     readonly property color elev: Theme.elevated
     readonly property color shelf: magma ? "#0d0403" : "#03080a"
-    readonly property color text: Theme.text
-    readonly property color muted: Theme.textMuted
-    readonly property color dim: Theme.textDim
+    readonly property color text: Theme.textValue
+    readonly property color muted: Theme.textSoft
+    readonly property color dim: Theme.textLabel
 
     // ── the 7-stop ladder (glacier IS the planet ladder under MAGMA) ──
     readonly property color l0: Theme.rose ? Theme.litLook[0] : Theme.paintLayers.glacier[0]
@@ -104,10 +104,10 @@ Singleton {
     readonly property color instScroll:    Theme.rose ? Theme.soften(Theme.roseLilac, 0.32) : magma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.718, 0.902, 0.949, 0.26)
     readonly property color instScrollHot: Theme.rose ? Theme.soften(Theme.roseMagenta, 0.75) : magma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.718, 0.902, 0.949, 0.48)
     readonly property color instFocus:   Theme.rose ? Theme.ringInk : magma ? "#ffb27a" : l0               // focus ring
-    // Tinted (not grey) text for the instrument parts. Theme.textDim/Muted stay
+    // Tinted (not grey) text for the instrument parts. Theme.textLabel/Muted stay
     // shell-wide as they were; Magma instruments use these.
-    readonly property color instMuted:   magma ? "#dacdc6" : Theme.textMuted
-    readonly property color instDim:     magma ? "#b49f95" : Theme.textDim
+    readonly property color instMuted:   magma ? "#dacdc6" : Theme.textSoft
+    readonly property color instDim:     magma ? "#b49f95" : Theme.textLabel
     readonly property color instFaint:   magma ? "#8c776d" : "#7d88aa"
     // Instrument warn / hot. Gold warn on Magma (the accent is already orange,
     // so warn must not be). ONE-LINE REVERT: set instGoldWarn to false.

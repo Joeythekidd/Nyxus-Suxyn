@@ -231,13 +231,13 @@ PanelWindow {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: root.cur.title
-                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
+                    color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                 }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
                     textFormat: Text.PlainText
                     text: root.cur.body
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 Row {
                     visible: !!root.cur.keyHint && root.cur.keyHint.length > 0
@@ -252,7 +252,7 @@ PanelWindow {
                             color: Theme.soften(Theme.washInk, 0.06)
                             border.width: 1; border.color: Theme.soften(Theme.weave, 0.7)
                             Text { id: kt; anchors.centerIn: parent; renderType: Theme.textCrisp; text: kc.modelData
-                                   color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                                   color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
                         }
                     }
                 }
@@ -270,7 +270,7 @@ PanelWindow {
                                 id: pd
                                 required property int index
                                 width: pd.index === root.at ? 16 : 6; height: 6; radius: 3
-                                color: pd.index === root.at ? Theme.weave : Theme.soften(Theme.textDim, 0.4)
+                                color: pd.index === root.at ? Theme.weave : Theme.soften(Theme.textLabel, 0.4)
                                 Behavior on width { NumberAnimation { duration: Theme.durQuick } }
                             }
                         }

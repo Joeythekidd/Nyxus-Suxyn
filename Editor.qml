@@ -69,10 +69,10 @@ AppWindow {
     property bool keysOpen: false           // the keyboard-shortcut sheet
     readonly property var cur: win.tabIndex >= 0 && win.tabIndex < tabsModel.count ? stack.paneAt(win.tabIndex) : null
     readonly property int zoomPct: Math.round(100 * win.prefs.fontSize / 14)
-    readonly property var pal: ({ plain: Theme.text, kw: Theme.iceCyan, type: Theme.violet, str: Theme.copper, num: Theme.gold,
-                                  com: Theme.textDim, fn: Theme.azure, op: Theme.textMuted, tag: Theme.iceCyan, attr: Theme.gold,
-                                  key: Theme.azure, head: Theme.iceCyan, emph: Theme.violet, add: Theme.ok, del: Theme.danger,
-                                  meta: Theme.plum, vari: Theme.gold })
+    readonly property var pal: ({ plain: Theme.textValue, kw: Theme.iceCyan, type: Theme.violetFill, str: Theme.weave, num: Theme.gold,
+                                  com: Theme.textLabel, fn: Theme.azure, op: Theme.textSoft, tag: Theme.iceCyan, attr: Theme.gold,
+                                  key: Theme.azure, head: Theme.iceCyan, emph: Theme.violetFill, add: Theme.okMi, del: Theme.dangerMi,
+                                  meta: Theme.plumFill, vari: Theme.gold })
 
     ListModel { id: tabsModel }   // roles: tid, title, path, dirty, ro
 
@@ -649,7 +649,7 @@ AppWindow {
         Rectangle {
             anchors.fill: parent
             radius: Theme.r1
-            color: Theme.text
+            color: Theme.textValue
             opacity: chipHov.hovered ? Theme.aHover : 0
             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
         }
@@ -657,7 +657,7 @@ AppWindow {
             id: chipText
             anchors.centerIn: parent
             text: chip.label
-            color: chipHov.hovered ? Theme.text : Theme.textMuted
+            color: chipHov.hovered ? Theme.textValue : Theme.textSoft
             font.family: Theme.fNum
             font.pixelSize: Theme.tLabel
             renderType: Theme.textCrisp
@@ -740,7 +740,7 @@ AppWindow {
                                 anchors.fill: parent
                                 anchors.bottomMargin: -Theme.r1
                                 radius: Theme.r1
-                                color: tabItem.current ? Theme.elevated : Theme.text
+                                color: tabItem.current ? Theme.elevated : Theme.textValue
                                 opacity: tabItem.current ? 0.92 : (tabHov.hovered ? Theme.aHover : 0)
                                 border.width: tabItem.current ? Theme.hair : 0
                                 border.color: Theme.seamInk
@@ -760,7 +760,7 @@ AppWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: tabItem.ro ? "lock" : "note"
                                 size: 14
-                                color: tabItem.current ? Theme.accInk : Theme.textMuted
+                                color: tabItem.current ? Theme.accInk : Theme.textSoft
                             }
                             Text { textFormat: Text.PlainText;
                                 id: tabLabel
@@ -771,7 +771,7 @@ AppWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: tabItem.title
                                 elide: Text.ElideMiddle
-                                color: tabItem.current ? Theme.text : Theme.textMuted
+                                color: tabItem.current ? Theme.textValue : Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
                                 font.weight: tabItem.current ? Font.DemiBold : Font.Normal
@@ -794,14 +794,14 @@ AppWindow {
                                     visible: tabHov.hovered || (tabItem.current && !tabItem.dirty)
                                     anchors.fill: parent
                                     radius: Theme.r1
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     opacity: xHov.hovered ? Theme.aHover * 2 : 0
                                 }
                                 NyxIcon {
                                     visible: tabHov.hovered || (tabItem.current && !tabItem.dirty)
                                     anchors.centerIn: parent
                                     name: "x"; size: 12
-                                    color: xHov.hovered ? Theme.text : Theme.textMuted
+                                    color: xHov.hovered ? Theme.textValue : Theme.textSoft
                                 }
                                 HoverHandler { id: xHov }
                                 TapHandler { onTapped: win.closeTab(tabItem.index, false) }
@@ -869,7 +869,7 @@ AppWindow {
                     Layout.preferredWidth: 96
                     horizontalAlignment: Text.AlignHCenter
                     text: win.matchText
-                    color: win.findQuery.length && (!win.matches.length || win.findError.length) ? Theme.warn : Theme.textMuted
+                    color: win.findQuery.length && (!win.matches.length || win.findError.length) ? Theme.warnMi : Theme.textSoft
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     renderType: Theme.textCrisp
@@ -905,7 +905,7 @@ AppWindow {
             spacing: Theme.s2
             Text { textFormat: Text.PlainText;
                 text: qsTr("Go to line")
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -952,7 +952,7 @@ AppWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: win.started ? qsTr("Nothing open") : qsTr("Getting your files back…")
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUiTitle
                         font.pixelSize: 22
                         renderType: Theme.textCrisp
@@ -962,7 +962,7 @@ AppWindow {
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: qsTr("Start a new file, open one, or drop files here. Unsaved text is kept safe even when you close the window.")
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         renderType: Theme.textCrisp
@@ -1018,7 +1018,7 @@ AppWindow {
             Text { textFormat: Text.PlainText;
                 Layout.fillWidth: true
                 text: win.notice.length ? win.notice : win.cur ? (win.cur.path.length ? win.homeRel(win.cur.path) : qsTr("Not saved yet — unsaved text is kept safe")) : qsTr("%1 recent files").arg(win.recent.length)
-                color: win.notice.length ? Theme.text : Theme.textDim
+                color: win.notice.length ? Theme.textValue : Theme.textLabel
                 elide: Text.ElideMiddle
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
@@ -1640,18 +1640,18 @@ AppWindow {
                 radius: Theme.r1
                 color: Theme.sheetInk
                 border.width: Theme.hair
-                border.color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warn : Theme.seamInk
+                border.color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warnMi : Theme.seamInk
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s4
                     anchors.rightMargin: Theme.s2
                     spacing: Theme.s3
                     NyxIcon { name: pane.banner === "readonly" ? "lock" : pane.banner === "large" || pane.banner === "latin" || pane.banner === "mixed" ? "info" : "warn"; size: 16
-                              color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warn : Theme.accInk }
+                              color: pane.banner === "changed" || pane.banner === "gone" ? Theme.warnMi : Theme.accInk }
                     Text { textFormat: Text.PlainText;
                         Layout.fillWidth: true
                         elide: Text.ElideRight
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                         renderType: Theme.textCrisp
@@ -1708,7 +1708,7 @@ AppWindow {
                                 y: gnum.row ? Theme.px(gnum.row.y + edit.y - flick.contentY + (pane.lineH - fmG.height) / 2) : 0
                                 horizontalAlignment: Text.AlignRight
                                 text: gnum.row ? String(gnum.row.n) : ""
-                                color: gnum.row && gnum.row.n - 1 === pane.lineOf(edit.cursorPosition) ? Theme.text : Theme.textDim
+                                color: gnum.row && gnum.row.n - 1 === pane.lineOf(edit.cursorPosition) ? Theme.textValue : Theme.textLabel
                                 font.family: Theme.fNum
                                 font.pixelSize: Math.max(9, win.prefs.fontSize - 2)
                                 renderType: Theme.textCrisp
@@ -1750,7 +1750,7 @@ AppWindow {
                             width: flick.contentWidth
                             y: edit.y + edit.cursorRectangle.y
                             height: edit.cursorRectangle.height
-                            color: Theme.text
+                            color: Theme.textValue
                             opacity: Theme.aWash
                         }
                         // find matches
@@ -1777,7 +1777,7 @@ AppWindow {
                                 radius: 2
                                 color: "transparent"
                                 border.width: 1
-                                border.color: modelData.bad ? Theme.danger : Theme.accInk
+                                border.color: modelData.bad ? Theme.dangerMi : Theme.accInk
                             }
                         }
                         // the coloured copy of the visible lines, exactly under the text being edited
@@ -1802,7 +1802,7 @@ AppWindow {
                                     text: hl.row ? '<div style="white-space:' + (win.prefs.wrap ? "pre-wrap" : "pre") + '">' + hl.row.html + "</div>" : ""
                                     font.family: Theme.fNum
                                     font.pixelSize: win.prefs.fontSize
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     renderType: Theme.textCrisp   // the same pipeline as the text under it (edit), so the colours sit exactly on its glyphs
                                 }
                             }
@@ -1823,8 +1823,8 @@ AppWindow {
                             font.family: Theme.fNum
                             font.pixelSize: win.prefs.fontSize
                             tabStopDistance: pane.charW * win.prefs.tabWidth
-                            color: pane.highlighting ? "transparent" : Theme.text
-                            selectedTextColor: pane.highlighting ? "transparent" : Theme.text
+                            color: pane.highlighting ? "transparent" : Theme.textValue
+                            selectedTextColor: pane.highlighting ? "transparent" : Theme.textValue
                             selectionColor: Qt.rgba(Theme.accInk.r, Theme.accInk.g, Theme.accInk.b, 0.30)
                             cursorDelegate: Rectangle {
                                 width: 2
@@ -1891,7 +1891,7 @@ AppWindow {
                             textFormat: Text.MarkdownText
                             wrapMode: Text.WordWrap
                             text: parent.parent.visible ? Syn.safeMarkdown(edit.text) : ""   // plaintext-ok: Syn.safeMarkdown turns raw HTML and pictures into text/links (Q-039f D1)
-                            color: Theme.text
+                            color: Theme.textValue
                             linkColor: Theme.accInk
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody + 1
@@ -1936,7 +1936,7 @@ AppWindow {
                     id: keysCol
                     width: keysFlick.width
                     spacing: Theme.s2
-                    Text { textFormat: Text.PlainText; text: qsTr("Keyboard shortcuts"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 20; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; text: qsTr("Keyboard shortcuts"); color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: 20; renderType: Theme.textCrisp }
                     GridLayout {
                         Layout.fillWidth: true
                         columns: 2
@@ -1957,7 +1957,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 spacing: Theme.s3
                                 Text { textFormat: Text.PlainText; Layout.preferredWidth: 170; text: modelData[0]; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
-                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: modelData[1]; color: Theme.text; elide: Text.ElideRight; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: modelData[1]; color: Theme.textValue; elide: Text.ElideRight; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                             }
                         }
                     }

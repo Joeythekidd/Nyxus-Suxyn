@@ -169,7 +169,7 @@ ColumnLayout {
     function dropId(i) { var c = su.ids.slice(); c.splice(i, 1); su.ids = c; }
 
     component Lbl: Text { textFormat: Text.PlainText;
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
         renderType: Theme.textCrisp
@@ -177,7 +177,7 @@ ColumnLayout {
         Layout.fillWidth: true
     }
     component Title: Text { textFormat: Text.PlainText;
-        color: Theme.text
+        color: Theme.textValue
         font.family: Theme.fUiTitle
         font.pixelSize: 22
         renderType: Theme.textCrisp
@@ -230,7 +230,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: Theme.s2
             NyxIcon { name: "shield"; size: 14; color: Theme.accInk; Layout.alignment: Qt.AlignTop }
-            Lbl { color: Theme.textDim; text: qsTr("For iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail and Proton nothing is looked up. For any other address Mail asks about that address's domain only: its DNS mail records, Mozilla's public list of providers and the domain's own setup file.") }
+            Lbl { color: Theme.textLabel; text: qsTr("For iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail and Proton nothing is looked up. For any other address Mail asks about that address's domain only: its DNS mail records, Mozilla's public list of providers and the domain's own setup file.") }
         }
         RowLayout {
             visible: su.step === "address"
@@ -276,7 +276,7 @@ ColumnLayout {
             spacing: Theme.s2
             Lbl {
                 visible: !!su.found && su.found.source !== "preset"
-                color: Theme.textDim
+                color: Theme.textLabel
                 text: !su.found ? "" : su.found.source === "mx" ? qsTr("%1's mail is run by %2 (found in its DNS mail records).").arg(su.found.domain).arg(su.preset ? su.preset.name : "")
                     : su.found.source === "ispdb" ? qsTr("Found %1's servers in Mozilla's public provider list.").arg(su.found.domain)
                     : su.found.source === "autoconfig" ? qsTr("Found %1's servers in its own setup file.").arg(su.found.domain)
@@ -290,13 +290,13 @@ ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s2
                     NyxIcon { name: su.isOauth ? "globe" : "key"; size: 16; color: Theme.accInk; Layout.alignment: Qt.AlignTop }
-                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.preset ? su.preset.help : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeight: 1.15; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.preset ? su.preset.help : ""; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeight: 1.15; renderType: Theme.textCrisp }
                 }
                 RowLayout {
                     visible: !!su.preset && su.preset.url.length > 0
                     Layout.fillWidth: true
                     AppGhost { icon: "globe"; mark: su.isOauth ? qsTr("Open the app registration page") : qsTr("Open that page in the browser"); onTapped: su.app.openWeb(su.preset.url) }
-                    Text { textFormat: Text.PlainText; renderType: Theme.textCrisp; Layout.fillWidth: true; text: su.preset ? su.preset.url.replace(/^https:\/\//, "").split("/")[0] : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                    Text { textFormat: Text.PlainText; renderType: Theme.textCrisp; Layout.fillWidth: true; text: su.preset ? su.preset.url.replace(/^https:\/\//, "").split("/")[0] : ""; color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                 }
             }
             Lbl { visible: !su.isOauth; text: su.preset ? su.preset.secret : qsTr("Password") }
@@ -313,7 +313,7 @@ ColumnLayout {
             Box {
                 visible: !!su.oauth
                 edge: Theme.litLook[4]
-                Lbl { color: Theme.text; text: qsTr("Open %1 in the browser, type this code and approve Nyxus Mail. This box finishes by itself.").arg(su.oauth ? su.oauth.verification_uri : "") }
+                Lbl { color: Theme.textValue; text: qsTr("Open %1 in the browser, type this code and approve Nyxus Mail. This box finishes by itself.").arg(su.oauth ? su.oauth.verification_uri : "") }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s4
@@ -326,7 +326,7 @@ ColumnLayout {
             }
             Lbl {
                 visible: !su.isOauth
-                color: Theme.textDim
+                color: Theme.textLabel
                 text: su.app.keyring ? qsTr("The password goes into the system keyring, never into a settings file or a log.") : qsTr("There is no system keyring here, so the password is kept in a private file only your user can read — never in a settings file or a log.")
             }
             AppGhost { mark: su.advanced ? qsTr("Hide server settings") : qsTr("Server settings…"); onTapped: su.advanced = !su.advanced }
@@ -349,14 +349,14 @@ ColumnLayout {
                 Lbl { Layout.fillWidth: false; visible: su.isOauth; text: qsTr("Microsoft app ID") }
                 SetField { id: sClient; visible: su.isOauth; Layout.columnSpan: 3; Layout.fillWidth: true; invalid: su.errStep === "client"; numeric: true; placeholder: "00000000-0000-0000-0000-000000000000" }
             }
-            Lbl { visible: su.advanced && (su.imapSec === "none" || su.smtpSec === "none"); color: Theme.warn; text: qsTr("“None” sends your password and mail unencrypted. Only use it for a server on this computer (like Proton Mail Bridge).") }
+            Lbl { visible: su.advanced && (su.imapSec === "none" || su.smtpSec === "none"); color: Theme.warnMi; text: qsTr("“None” sends your password and mail unencrypted. Only use it for a server on this computer (like Proton Mail Bridge).") }
             Box {
                 visible: su.err.length > 0
-                edge: Theme.warn
+                edge: Theme.warnMi
                 RowLayout {
                     Layout.fillWidth: true
-                    NyxIcon { name: "warn"; size: 16; color: Theme.warn; Layout.alignment: Qt.AlignTop }
-                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.err; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                    NyxIcon { name: "warn"; size: 16; color: Theme.warnMi; Layout.alignment: Qt.AlignTop }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.err; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 }
             }
             RowLayout {
@@ -375,8 +375,8 @@ ColumnLayout {
         }
         Box {
             visible: su.err.length > 0 && su.step !== "signin"
-            edge: Theme.warn
-            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.err; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            edge: Theme.warnMi
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.err; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
         }
     }
 
@@ -391,7 +391,7 @@ ColumnLayout {
             Rectangle { width: 14; height: 14; radius: 7; color: su.app.toneAt(su.colour) }
             Title { text: su.acct ? (aLabel.text.length ? aLabel.text : su.acct.email) : "" }
         }
-        Lbl { color: Theme.textDim; text: su.acct ? qsTr("%1 · incoming %2 · outgoing %3 · %4").arg(su.acct.email).arg(su.acct.imapHost).arg(su.acct.smtpHost).arg(su.acct.auth === "oauth" ? qsTr("Microsoft sign-in") : su.acct.secretIn === "keyring" ? qsTr("password in the system keyring") : qsTr("password in a private file")) : "" }
+        Lbl { color: Theme.textLabel; text: su.acct ? qsTr("%1 · incoming %2 · outgoing %3 · %4").arg(su.acct.email).arg(su.acct.imapHost).arg(su.acct.smtpHost).arg(su.acct.auth === "oauth" ? qsTr("Microsoft sign-in") : su.acct.secretIn === "keyring" ? qsTr("password in the system keyring") : qsTr("password in a private file")) : "" }
         GridLayout {
             Layout.fillWidth: true
             columns: 2
@@ -412,7 +412,7 @@ ColumnLayout {
                         width: 26; height: 26; radius: 13
                         color: Theme.soften(su.app.toneAt(sw.index), sw.index === su.colour ? Theme.gSwatchOn : Theme.gSwatch)
                         border.width: sw.index === su.colour ? 2 : Theme.hair
-                        border.color: sw.index === su.colour ? Theme.text : swHov.hovered ? Theme.litLook[4] : Theme.seamInk
+                        border.color: sw.index === su.colour ? Theme.textValue : swHov.hovered ? Theme.litLook[4] : Theme.seamInk
                         HoverHandler { id: swHov }
                         TapHandler { onTapped: su.colour = sw.index }
                     }
@@ -430,7 +430,7 @@ ColumnLayout {
             color: Theme.surface
             border.width: Theme.hair
             border.color: aSig.activeFocus ? Theme.litLook[4] : Theme.seamInk
-            TextEdit { id: aSig; renderType: Theme.textCrisp; anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectByMouse: true; selectionColor: Theme.soften(Theme.accFill, 0.35) }
+            TextEdit { id: aSig; renderType: Theme.textCrisp; anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectByMouse: true; selectionColor: Theme.soften(Theme.accFill, 0.35) }
         }
         AppSeg { small: true; options: [{ value: false, label: qsTr("Signature under the quoted text") }, { value: true, label: qsTr("Above the quoted text") }]; value: su.sigAbove; onSelected: function (v) { su.sigAbove = v; } }
 
@@ -441,7 +441,7 @@ ColumnLayout {
             Item { Layout.fillWidth: true }
             AppGhost { icon: "plus"; mark: qsTr("Add an address"); onTapped: su.addIdentity() }
         }
-        Lbl { visible: !su.ids.length; color: Theme.textDim; text: qsTr("Aliases (like hide-my-email or a second domain) can be chosen in From when you write. A reply goes out from the address it was sent to.") }
+        Lbl { visible: !su.ids.length; color: Theme.textLabel; text: qsTr("Aliases (like hide-my-email or a second domain) can be chosen in From when you write. A reply goes out from the address it was sent to.") }
         Repeater {
             model: su.ids
             delegate: RoseFace {
@@ -502,8 +502,8 @@ ColumnLayout {
         }
         Box {
             visible: su.acctErr.length > 0
-            edge: Theme.warn
-            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.acctErr; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            edge: Theme.warnMi
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: su.acctErr; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
         }
         RowLayout {
             Layout.fillWidth: true

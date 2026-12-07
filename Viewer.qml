@@ -1781,7 +1781,7 @@ AppWindow {
                         radius: height / 2
                         color: Theme.soften(Theme.void_, 0.85)
                         z: 5
-                        Text { id: peekT; anchors.centerIn: parent; text: qsTr("Original"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                        Text { id: peekT; anchors.centerIn: parent; text: qsTr("Original"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     }
                     ViewerCrop {
                         x: eframe.x
@@ -1838,18 +1838,18 @@ AppWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: Theme.hair * 2
                             height: parent.height
-                            color: Theme.soften(Theme.text, 0.85)
+                            color: Theme.soften(Theme.textValue, 0.85)
                         }
                         Rectangle {
                             anchors.centerIn: parent
                             width: 22; height: 44; radius: 11
                             color: Theme.soften(Theme.void_, 0.8)
                             border.width: Theme.hair
-                            border.color: Theme.soften(Theme.text, 0.85)
+                            border.color: Theme.soften(Theme.textValue, 0.85)
                             Text {
                                 anchors.centerIn: parent
                                 text: "‹›"
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tBody
                                 renderType: Theme.textCrisp
@@ -1880,7 +1880,7 @@ AppWindow {
                             anchors.centerIn: parent
                             spacing: Theme.s3
                             Text { text: "A"; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                            Text { textFormat: Text.PlainText; text: win.currentName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                            Text { textFormat: Text.PlainText; text: win.currentName; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                         }
                     }
                 }
@@ -1896,7 +1896,7 @@ AppWindow {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: win.loadError.length ? qsTr("Cannot show this picture") : qsTr("Converting…")
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
@@ -1909,7 +1909,7 @@ AppWindow {
                         textFormat: Text.PlainText
                         text: win.loadError.length ? win.loadError
                               : qsTr("%1 needs a quick conversion before it can be shown.").arg(win.currentName)
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                     }
@@ -1955,7 +1955,7 @@ AppWindow {
                         anchors.centerIn: parent
                         spacing: Theme.s3
                         Text { text: "A"; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                        Text { textFormat: Text.PlainText; text: win.currentName + (win.imgW ? "  ·  " + win.imgW + "×" + win.imgH : ""); width: Math.min(implicitWidth, stage.width - 100); elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; text: win.currentName + (win.imgW ? "  ·  " + win.imgW + "×" + win.imgH : ""); width: Math.min(implicitWidth, stage.width - 100); elide: Text.ElideMiddle; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                     }
                 }
 
@@ -2013,7 +2013,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                     text: win.titleLine
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody + 1
                                     font.weight: Font.DemiBold
@@ -2023,7 +2023,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     elide: Text.ElideMiddle
                                     text: win.subLine
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                     renderType: Theme.textCrisp
@@ -2174,7 +2174,7 @@ AppWindow {
                                 SetGlyph {
                                     visible: win.videoPath(stripItem.modelData)
                                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 3
-                                    name: "play"; size: 12; color: Theme.text
+                                    name: "play"; size: 12; color: Theme.textValue
                                 }
                                 SmoothRect {
                                     anchors.fill: parent
@@ -2282,7 +2282,7 @@ AppWindow {
                             Text {
                                 Layout.leftMargin: Theme.s2
                                 text: qsTr("%1 ticked").arg(win.picks.length)
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.DemiBold

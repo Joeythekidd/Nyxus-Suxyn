@@ -1841,7 +1841,7 @@ SetPage {
                 spacing: Theme.s4
                 NyxField { implicitWidth: 150; text: page.ipAddr; placeholder: "192.168.1.50"; numeric: true
                            onEdited: function (t) { page.ipAddr = t; } }
-                Text { renderType: Theme.textCrisp; text: "/"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                Text { renderType: Theme.textCrisp; text: "/"; color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
                 NyxField { implicitWidth: 50; text: page.ipPrefix; placeholder: "24"; numeric: true
                            onEdited: function (t) { page.ipPrefix = t; } }
             }
@@ -2154,7 +2154,7 @@ SetPage {
             anchors.rightMargin: Theme.s4
             verticalAlignment: TextInput.AlignVCenter
             clip: true
-            color: Theme.text
+            color: Theme.textValue
             echoMode: fld.secret ? TextInput.Password : TextInput.Normal
             font.family: fld.numeric ? Theme.fNum : Theme.fUi
             font.pixelSize: Theme.tLabel
@@ -2167,7 +2167,7 @@ SetPage {
             verticalAlignment: Text.AlignVCenter
             visible: inp.text === "" && !inp.activeFocus
             text: fld.placeholder
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tLabel
         }

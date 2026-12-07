@@ -29,8 +29,8 @@ Item {
     SmoothRect {
         visible: em.error
         anchors.fill: parent; radius: Theme.r2
-        color: Theme.rose ? Theme.soften(Theme.roseInk, 0.72) : Theme.soften(Theme.danger, Theme.gVeil)      // ROSE: the line says it, not a red sheet
-        border.width: 1; border.color: Theme.soften(Theme.danger, Theme.aRule)
+        color: Theme.rose ? Theme.soften(Theme.roseInk, 0.72) : Theme.soften(Theme.dangerMi, Theme.gVeil)      // ROSE: the line says it, not a red sheet
+        border.width: 1; border.color: Theme.soften(Theme.dangerMi, Theme.aRule)
     }
 
     ColumnLayout {
@@ -54,7 +54,7 @@ Item {
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             font.weight: Font.Medium
-            color: Theme.text
+            color: Theme.textValue
         }
         Text {
             renderType: Theme.textCrisp
@@ -67,7 +67,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
-            color: Theme.textMuted
+            color: Theme.textSoft
         }
         Item {
             Layout.alignment: Qt.AlignHCenter

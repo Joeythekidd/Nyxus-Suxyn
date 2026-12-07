@@ -20,7 +20,7 @@ Item {
         color: Theme.soften(Theme.rosePink, pr.held ? 0.22 : 0.16); opacity: (pr.hot || pr.held) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
     Rectangle { anchors.fill: parent; anchors.margins: -1; radius: 9; color: Theme.soften(Theme.roseInk, 0.90) }
-    Rectangle { anchors.fill: parent; radius: 8; antialiasing: true; color: (pr.hot || pr.held) ? Theme.copperGlow : Theme.copper
+    Rectangle { anchors.fill: parent; radius: 8; antialiasing: true; color: (pr.hot || pr.held) ? Theme.weaveGlow : Theme.weave
         Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
     Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 7; antialiasing: true
         gradient: Gradient {

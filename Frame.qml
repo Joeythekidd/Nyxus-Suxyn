@@ -429,7 +429,7 @@ PanelWindow {
                     color: "transparent"
                     radius: win.rOuter
                     border.width: win.band
-                    border.color: Theme.text
+                    border.color: Theme.textValue
                     antialiasing: true
                 }
             }

@@ -13,13 +13,13 @@ Item {
     height: 24
     CutRectFine { width: 24; height: 24; radius: 6; gradTop: Theme.wellTop; gradMid: Qt.tint(Theme.wellTop, Theme.soften(Theme.wellFoot, 0.5)); gradFoot: Theme.wellFoot
         borderWidth: 1; borderColor: Theme.soften(Theme.roseLavender, 0.14) }
-    NyxIcon { x: 5; y: 5; size: 14; name: e.icon; color: Theme.textDim }
+    NyxIcon { x: 5; y: 5; size: 14; name: e.icon; color: Theme.textLabel }
     Text {
         id: eT
         x: 24 + Theme.s4; width: Math.min(Math.ceil(implicitWidth), e.width - x); height: 24
         textFormat: Text.PlainText
         text: e.text; elide: Text.ElideRight
-        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: e.pixelSize
+        color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: e.pixelSize
         verticalAlignment: Text.AlignVCenter; renderType: Theme.textCrisp
     }
 }

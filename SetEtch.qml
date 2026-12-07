@@ -90,7 +90,7 @@ Item {
             border.width: et.roseRole === "bare" ? 0 : et.edgeWidth
             border.color: et.edge !== undefined ? et.edge : et.edgeSide } }
     // the window's close key under the pointer (the caller's danger line)
-    readonly property bool _dangerEdge: et.edge !== undefined && Qt.color(et.edge).r === Theme.danger.r && Qt.color(et.edge).g === Theme.danger.g && Qt.color(et.edge).b === Theme.danger.b
+    readonly property bool _dangerEdge: et.edge !== undefined && Qt.color(et.edge).r === Theme.dangerMi.r && Qt.color(et.edge).g === Theme.dangerMi.g && Qt.color(et.edge).b === Theme.dangerMi.b
 
     Item {
         visible: !Theme.rose || et._etched

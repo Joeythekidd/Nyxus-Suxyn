@@ -396,7 +396,7 @@ AppWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 textFormat: Text.PlainText
                 text: mt.label
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.weight: Font.Medium
@@ -421,7 +421,7 @@ AppWindow {
             id: mface
             anchors.fill: parent
             radius: Theme.r1
-            color: Theme.soften(Theme.textDim, mnHov.hovered ? Theme.aRim : 0.08)
+            color: Theme.soften(Theme.textLabel, mnHov.hovered ? Theme.aRim : 0.08)
             border.width: Theme.hair
             border.color: Theme.soften(Theme.seamInk, mnHov.hovered ? Theme.aFocus : 0.6)
         }
@@ -429,12 +429,12 @@ AppWindow {
             x: Math.round((parent.width - width) / 2)
             y: Math.round((parent.height - height) / 2)
             spacing: Theme.s3
-            SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: mn.glyph; size: 16; color: mnHov.hovered ? Theme.text : Theme.textMuted }
+            SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: mn.glyph; size: 16; color: mnHov.hovered ? Theme.textValue : Theme.textSoft }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: mn.label
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 font.weight: Font.Medium
@@ -479,7 +479,7 @@ AppWindow {
             y: cell.thumbH + Theme.s3
             width: cell.width
             text: Qt.formatTime(new Date(cell.s.mtime * 1000), "hh:mm") + (hub.dims(cell.s) !== "" ? "   " + hub.dims(cell.s) : "")
-            color: cell.on ? Theme.text : Theme.textMuted
+            color: cell.on ? Theme.textValue : Theme.textSoft
             font.family: Theme.fNum
             font.pixelSize: Theme.tCaption + 1
             elide: Text.ElideRight
@@ -673,7 +673,7 @@ AppWindow {
                     Text {
                         text: qsTr("%1 shots").arg(hub.view.length) + "  ·  " + hub.human(hub.viewBytes)
                               + (hub.scope === "today" && hub.libCount > hub.view.length ? "  ·  " + qsTr("%1 in all").arg(hub.libCount) : "")
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
                         font.features: ({ "tnum": 1 })

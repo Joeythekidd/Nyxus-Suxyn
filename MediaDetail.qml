@@ -185,14 +185,14 @@ Item {
                 Text {
                     visible: det.kicker.length > 0
                     text: det.kicker
-                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold; font.letterSpacing: 1.4
+                    color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold; font.letterSpacing: 1.4
                     renderType: Theme.textCrisp
                 }
                 Text {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: det.title
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUiTitle; font.pixelSize: Math.round((det.isCollection ? 30 : Theme.tDisplay) * det.a.ui); font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     renderType: Theme.textCrisp
@@ -200,7 +200,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: det.meta
-                    color: metaHov.hovered && det.kind === "album" ? Theme.text : Theme.textMuted
+                    color: metaHov.hovered && det.kind === "album" ? Theme.textValue : Theme.textSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                     elide: Text.ElideRight
                     renderType: Theme.textCrisp
@@ -211,7 +211,7 @@ Item {
                     visible: det.blurb.length > 0
                     Layout.fillWidth: true
                     text: det.blurb
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight
                     renderType: Theme.textCrisp
                 }
@@ -312,7 +312,7 @@ Item {
                     width: acT.implicitWidth + 2 * Theme.s5
                     color: acHov.hovered ? Theme.soften(Theme.icePrime, 0.22) : Theme.soften(Theme.washDim, 0.08)
                     border.width: 1; border.color: Theme.soften(Theme.seamInk, 0.6)
-                    Text { id: acT; anchors.centerIn: parent; text: ac.modelData; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                    Text { id: acT; anchors.centerIn: parent; text: ac.modelData; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     HoverHandler { id: acHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: rfTap1; onTapped: det.a.openArtist(ac.modelData) }
                 }
@@ -400,8 +400,8 @@ Item {
                         anchors.left: mbArt.right; anchors.leftMargin: Theme.s4
                         anchors.right: parent.right; anchors.rightMargin: Theme.s2
                         anchors.verticalCenter: parent.verticalCenter
-                        Text { width: parent.width; textFormat: Text.PlainText; text: mb.modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                        Text { width: parent.width; text: (mb.modelData.year ? mb.modelData.year + "  ·  " : "") + (mb.modelData.count === 1 ? qsTr("1 song") : qsTr("%1 songs").arg(mb.modelData.count)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { width: parent.width; textFormat: Text.PlainText; text: mb.modelData.title; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { width: parent.width; text: (mb.modelData.year ? mb.modelData.year + "  ·  " : "") + (mb.modelData.count === 1 ? qsTr("1 song") : qsTr("%1 songs").arg(mb.modelData.count)); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: mbHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: det.a.openCollection("album", mb.modelData); onDoubleTapped: det.a.playCollection("album", mb.modelData, false) }
@@ -410,7 +410,7 @@ Item {
             }
             Text {
                 text: qsTr("Go to artist")
-                color: goArtHov.hovered ? Theme.text : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                color: goArtHov.hovered ? Theme.textValue : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 HoverHandler { id: goArtHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: det.a.openArtist(det.coll.artist) }
             }

@@ -1441,7 +1441,7 @@ AppWindow {
             Text {
                 visible: win.isPdf
                 text: "/ " + win.pages
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -1457,7 +1457,7 @@ AppWindow {
                 Layout.preferredWidth: 30
                 horizontalAlignment: Text.AlignHCenter
                 text: String(win.prefs.size || 19)
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -1470,7 +1470,7 @@ AppWindow {
                 Layout.preferredWidth: 44
                 horizontalAlignment: Text.AlignHCenter
                 text: Math.round(win.zoomPct) + "%"
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -1512,7 +1512,7 @@ AppWindow {
                 Layout.preferredWidth: 72
                 horizontalAlignment: Text.AlignHCenter
                 text: win.findCount
-                color: win.findHits.length || !win.lastQuery.length ? Theme.textMuted : Theme.warn
+                color: win.findHits.length || !win.lastQuery.length ? Theme.textSoft : Theme.warnMi
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -1723,7 +1723,7 @@ AppWindow {
                         spacing: Theme.s3
                         Text {
                             text: win.formEdits ? qsTr("Filling the form  ·  %1 changed").arg(win.formEdits) : qsTr("Filling the form: click a field and type")
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
                         }
@@ -1756,7 +1756,7 @@ AppWindow {
                                 width: 22; height: 22; radius: 11
                                 color: Pal.marks[dot.modelData].fill
                                 border.width: dotHov.hovered || win.lastColor === dot.modelData ? 2 : 0
-                                border.color: Theme.text
+                                border.color: Theme.textValue
                                 HoverHandler { id: dotHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: win.addHighlight(dot.modelData) }
                             }
@@ -1794,7 +1794,7 @@ AppWindow {
                         Tool { icon: "prev"; tip: qsTr("Previous page"); onTapped: win.pageStep(-1) }
                         Text {
                             text: win.whereText + "  ·  " + Math.round(win.progress * 100) + "%"
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
@@ -1836,7 +1836,7 @@ AppWindow {
                     Text {
                         anchors.centerIn: parent
                         text: qsTr("Drop to open")
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         renderType: Theme.textCrisp
@@ -1854,7 +1854,7 @@ AppWindow {
             Text {
                 Layout.fillWidth: true
                 text: win.statusText
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -1876,7 +1876,7 @@ AppWindow {
             Text {
                 visible: win.mode === "read" && win.hasDoc
                 text: Math.round(win.progress * 100) + "%" + (win.timeLeft.length && win.progress < 0.999 ? "  ·  " + qsTr("%1 left").arg(win.timeLeft) : "")
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -1943,7 +1943,7 @@ AppWindow {
                 Text {
                     Layout.fillWidth: true
                     text: win.sheet === "note" ? qsTr("Note") : qsTr("Rename bookmark")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
@@ -1955,7 +1955,7 @@ AppWindow {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: win.noting ? "“" + String(win.noting.text || "").replace(/\s+/g, " ") + "”" : ""
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Pal.fonts.serif.family
                     font.pixelSize: Theme.tBody
                     font.italic: true
@@ -1980,7 +1980,7 @@ AppWindow {
                             width: noteFlick.width
                             text: win.sheetText
                             wrapMode: TextEdit.Wrap
-                            color: Theme.text
+                            color: Theme.textValue
                             selectionColor: Theme.soften(Theme.icePrime, 0.4)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
@@ -1993,7 +1993,7 @@ AppWindow {
                                 renderType: Theme.textCrisp
                                 visible: !noteEdit.text.length
                                 text: qsTr("Write a note… (Ctrl+Enter saves)")
-                                color: Theme.textDim
+                                color: Theme.textLabel
                                 font: noteEdit.font
                             }
                         }
@@ -2073,7 +2073,7 @@ AppWindow {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: infoSheet.b ? infoSheet.b.title : win.docTitle
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Pal.fonts.serif.family
                     font.pixelSize: 22
                     elide: Text.ElideRight
@@ -2082,7 +2082,7 @@ AppWindow {
                     visible: text.length > 0
                     Layout.fillWidth: true
                     text: infoSheet.b ? (infoSheet.b.author || "") : win.docAuthor
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     renderType: Theme.textCrisp
@@ -2111,7 +2111,7 @@ AppWindow {
                                 Layout.preferredWidth: isKey ? 110 : -1
                                 Layout.alignment: Qt.AlignTop
                                 text: isKey ? row.k : String(row.v)
-                                color: isKey ? Theme.textMuted : Theme.text
+                                color: isKey ? Theme.textSoft : Theme.textValue
                                 font.family: isKey ? Theme.fUi : Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: isKey ? Text.NoWrap : Text.WrapAnywhere

@@ -63,7 +63,7 @@ pragma ComponentBehavior: Bound
 // Every surface here is `SetSlab` — the one Settings material, OPAQUE, whose
 // header carries the measurements that put it on the same colour as his
 // desktop widgets. `glacier[4]` for a seam, `glacier[5]` / `glacier[0]` for
-// the marks, `Theme.text*` for type. No `tokenAccent*`, no invented tokens.
+// the marks, `Theme.textValue*` for type. No `tokenAccent*`, no invented tokens.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -339,7 +339,7 @@ Item {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("UTILITY HUB")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.DemiBold
@@ -352,7 +352,7 @@ Item {
                     text: "\uf00d"
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.tCaption
-                    color: shutHov.hovered ? Theme.text : Theme.textDim
+                    color: shutHov.hovered ? Theme.textValue : Theme.textLabel
                     HoverHandler { id: shutHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: dock.closeRequested() }
                 }
@@ -384,7 +384,7 @@ Item {
                                 visible: !face.visible
                                 textFormat: Text.PlainText
                                 text: dock.initialsOf(dock.userName)
-                                color: Theme.text
+                                color: Theme.textValue
                                 // TRK-3431: fUi — Inter Display is
                                 // rationalised for 20px+, this is 10px.
                                 font.family: Theme.fUi
@@ -422,7 +422,7 @@ Item {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: dock.userName !== "" ? dock.userName : qsTr("Reading…")
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Font.DemiBold
@@ -434,7 +434,7 @@ Item {
                             textFormat: Text.PlainText
                             text: dock.hostName
                             visible: dock.hostName !== ""
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight
@@ -469,7 +469,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: 2
                         text: qsTr("LOOK")
-                        color: lookHdr.containsMouse ? Theme.text : Theme.textDim
+                        color: lookHdr.containsMouse ? Theme.textValue : Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.DemiBold
@@ -711,7 +711,7 @@ Item {
                                 text: !dock.postureKnown ? qsTr("Reading…")
                                       : dock.secureCount >= 3 ? qsTr("Secured")
                                       : dock.secureCount + qsTr(" of 3 on")
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 font.weight: Font.DemiBold
@@ -721,7 +721,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: qsTr("Locked status")
-                                color: Theme.textDim
+                                color: Theme.textLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 elide: Text.ElideRight
@@ -777,7 +777,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: 2
                         text: qsTr("STORAGE")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.DemiBold
@@ -812,7 +812,7 @@ Item {
                                     text: driveRow.modelData.name
                                           + (driveRow.modelData.size !== ""
                                              ? "  ·  " + driveRow.modelData.size : "")
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro
                                     font.weight: Font.DemiBold
@@ -830,7 +830,7 @@ Item {
                                           : (driveRow.modelData.model !== ""
                                              ? driveRow.modelData.model
                                              : qsTr("not mounted"))
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro
                                     elide: Text.ElideRight
@@ -844,7 +844,7 @@ Item {
                         renderType: Theme.textCrisp
                         visible: dock.drives.length === 0
                         text: qsTr("Reading disks…")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                     }
@@ -881,7 +881,7 @@ Item {
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         font.weight: Font.DemiBold
-        color: Theme.text
+        color: Theme.textValue
         opacity: 0
         visible: fly.running || opacity > 0.01
         elide: Text.ElideRight
@@ -982,7 +982,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             textFormat: Text.PlainText
             text: stone.label.toUpperCase()
-            color: stone.on ? FaceKit.instInk : Theme.textMuted
+            color: stone.on ? FaceKit.instInk : Theme.textSoft
             font.family: FaceKit.fNum
             font.pixelSize: Theme.tMicro
             font.weight: Font.DemiBold
@@ -1034,7 +1034,7 @@ Item {
             Layout.fillWidth: true
             textFormat: Text.PlainText
             text: fact.label
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight
@@ -1043,7 +1043,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             text: fact.value
-            color: fact.good ? Theme.text : Theme.textMuted
+            color: fact.good ? Theme.textValue : Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight

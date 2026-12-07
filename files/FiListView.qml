@@ -142,7 +142,7 @@ ListView {
                     visible: !rowThumb.visible
                     name: win.glyphName(rowItem.modelData)
                     size: pn.rowH >= 44 ? 20 : 16
-                    color: rowItem.modelData.dir ? Theme.accInk : (rowItem.modelData.hidden ? Theme.textDim : Theme.textMuted)
+                    color: rowItem.modelData.dir ? Theme.accInk : (rowItem.modelData.hidden ? Theme.textLabel : Theme.textSoft)
                 }
                 Image {
                     id: rowThumb
@@ -161,7 +161,7 @@ ListView {
                 Layout.minimumWidth: 96
                 textFormat: Text.PlainText
                 text: rowItem.modelData.name
-                color: rowItem.modelData.hidden ? Theme.textMuted : Theme.text
+                color: rowItem.modelData.hidden ? Theme.textSoft : Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.weight: rowItem.chosen ? Font.Medium : Font.Normal
@@ -186,7 +186,7 @@ ListView {
                 visible: !!rowItem.modelData.link && !rowItem.compact
                 name: "share"
                 size: 12
-                color: Theme.textDim
+                color: Theme.textLabel
             }
             Text {
                 visible: rowItem.modelData.via === "contents" && !rowItem.compact
@@ -201,7 +201,7 @@ ListView {
                 Layout.preferredWidth: 190
                 textFormat: Text.PlainText
                 text: pn.inTrash ? win.tildify(rowItem.modelData.orig || "") : (rowItem.modelData.where || "")
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideMiddle
@@ -212,7 +212,7 @@ ListView {
                 Layout.preferredWidth: win.colW.size
                 horizontalAlignment: Text.AlignRight
                 text: rowItem.modelData.sizeText || ""
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tCaption
                 font.features: ({ "tnum": 1 })
@@ -223,7 +223,7 @@ ListView {
                 Layout.preferredWidth: win.colW.kind
                 Layout.leftMargin: Theme.s5
                 text: win.kindText(rowItem.modelData)
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -234,7 +234,7 @@ ListView {
                 Layout.preferredWidth: win.colW.date
                 horizontalAlignment: Text.AlignRight
                 text: rowItem.modelData.mtimeText || ""
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tCaption
                 font.features: ({ "tnum": 1 })
@@ -244,7 +244,7 @@ ListView {
                 visible: rowItem.compact && rowItem.modelData.dir
                 name: "chev"
                 size: 12
-                color: Theme.textDim
+                color: Theme.textLabel
             }
         }
         HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }

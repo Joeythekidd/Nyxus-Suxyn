@@ -325,7 +325,7 @@ PanelWindow {
                     Layout.alignment: Qt.AlignTop
                     name: bp.res === "accepted" || bp.res === "paired" ? "check" : bp.glyph
                     size: Theme.iconRow
-                    color: bp.res === "accepted" || bp.res === "paired" ? Theme.ok : (bp.res === "timeout" || bp.res === "rejected" || bp.res === "cancelled") ? Theme.warn : Theme.textBase
+                    color: bp.res === "accepted" || bp.res === "paired" ? Theme.okMi : (bp.res === "timeout" || bp.res === "rejected" || bp.res === "cancelled") ? Theme.warnMi : Theme.textBase
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -347,7 +347,7 @@ PanelWindow {
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle
                         font.weight: Font.Light
-                        color: Theme.text
+                        color: Theme.textValue
                         wrapMode: Text.WordWrap
                     }
                     Text {
@@ -356,7 +356,7 @@ PanelWindow {
                         text: bp.bodyText
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -383,7 +383,7 @@ PanelWindow {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
-                        color: Theme.textDim
+                        color: Theme.textLabel
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -391,7 +391,7 @@ PanelWindow {
                         text: bp.dev
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.text
+                        color: Theme.textValue
                         elide: Text.ElideRight
                     }
                     Text {
@@ -399,7 +399,7 @@ PanelWindow {
                         text: bp.cur ? bp.cur.address : ""
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textDim
+                        color: Theme.textLabel
                     }
                 }
             }
@@ -438,7 +438,7 @@ PanelWindow {
                                 font.family: Theme.fNum
                                 font.pixelSize: 32
                                 font.weight: Font.Light
-                                color: cell.done ? Theme.weave : Theme.text
+                                color: cell.done ? Theme.weave : Theme.textValue
                             }
                         }
                     }
@@ -454,7 +454,7 @@ PanelWindow {
                                                     : qsTr("%1 of 6 typed").arg(bp.cur.entered)) : ""
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
-                color: bp.cur && bp.cur.entered >= 6 ? Theme.ok : Theme.textMuted
+                color: bp.cur && bp.cur.entered >= 6 ? Theme.okMi : Theme.textSoft
             }
 
             // legacy PIN: any 1-16 characters
@@ -464,13 +464,13 @@ PanelWindow {
                 Layout.preferredHeight: bp.kind === "pin" ? 40 : 0
                 visible: bp.live && bp.isEntry          // the passkey cells are fed by this same (invisible-height) field
                 RoseFace {
-                    asField: true; hot: entry.activeFocus; edgeInkW: 2; edgeInk: bp.entryError !== "" ? Theme.danger : entry.activeFocus ? Theme.ringInk : "transparent"
+                    asField: true; hot: entry.activeFocus; edgeInkW: 2; edgeInk: bp.entryError !== "" ? Theme.dangerMi : entry.activeFocus ? Theme.ringInk : "transparent"
                     visible: bp.kind === "pin"
                     anchors.fill: parent
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, Theme.aBorder)
                     border.width: entry.activeFocus ? 2 : 1
-                    border.color: bp.entryError !== "" ? Theme.danger
+                    border.color: bp.entryError !== "" ? Theme.dangerMi
                                 : entry.activeFocus ? Theme.soften(Theme.ringInk, Theme.aFocus)
                                 : Theme.soften(Theme.seamInk, Theme.aStrong)
                 }
@@ -483,7 +483,7 @@ PanelWindow {
                     text: qsTr("PIN (1–16 characters)")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
                 TextInput {
                     id: entry
@@ -495,7 +495,7 @@ PanelWindow {
                     maximumLength: bp.kind === "passkey" ? 6 : 16
                     validator: RegularExpressionValidator { regularExpression: bp.kind === "passkey" ? /[0-9]*/ : /.*/ }
                     opacity: bp.kind === "pin" ? 1 : 0
-                    color: Theme.text
+                    color: Theme.textValue
                     selectionColor: Theme.soften(Theme.iceInk, 0.45)
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tBody
@@ -515,14 +515,14 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s3
                 visible: bp.entryError !== "" && bp.live
-                SetGlyph { name: "x-circle"; size: Theme.iconMenu; color: Theme.danger }
+                SetGlyph { name: "x-circle"; size: Theme.iconMenu; color: Theme.dangerMi }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: bp.entryError
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
-                    color: Theme.danger
+                    color: Theme.dangerMi
                     wrapMode: Text.WordWrap
                 }
             }
@@ -541,7 +541,7 @@ PanelWindow {
                         height: parent.height
                         radius: 1.5
                         width: parent.width * bp.frac
-                        color: bp.secsLeft <= 10 ? Theme.warn : Theme.weave
+                        color: bp.secsLeft <= 10 ? Theme.warnMi : Theme.weave
                     }
                 }
                 Text {
@@ -552,7 +552,7 @@ PanelWindow {
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro
-                    color: bp.secsLeft <= 10 ? Theme.warn : Theme.textDim
+                    color: bp.secsLeft <= 10 ? Theme.warnMi : Theme.textLabel
                 }
             }
 
@@ -586,7 +586,7 @@ PanelWindow {
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: Theme.trackMicro
-                color: Theme.textDim
+                color: Theme.textLabel
             }
         }
     }

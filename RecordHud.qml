@@ -121,7 +121,7 @@ PanelWindow {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("Stop")
-                color: stopHov.hovered ? root.magmaHot : Theme.textMuted
+                color: stopHov.hovered ? root.magmaHot : Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.weight: Font.Medium

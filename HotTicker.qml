@@ -123,7 +123,7 @@ Item {
                                     + Number(chip.modelData.pct_7d).toFixed(1) + "%")
                                  : "")
                         color: (chip.modelData.pct_7d || 0) > 0.05 ? CardsTheme.successGreen
-                             : ((chip.modelData.pct_7d || 0) < -0.05 ? CardsTheme.dangerRed : CardsTheme.textMuted)
+                             : ((chip.modelData.pct_7d || 0) < -0.05 ? CardsTheme.dangerRed : CardsTheme.textSoft)
                         font.pixelSize: Theme.typePx(11)
                     }
                 }

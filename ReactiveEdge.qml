@@ -118,7 +118,7 @@ Item {
         if (next !== band) band = next;
     }
     readonly property color tone: band === "heavy" ? Theme.goldGlow
-                                : band === "busy"  ? Theme.violetGlow
+                                : band === "busy"  ? Theme.violetLit
                                 : Theme.tokenAccentInteractive
 
     // ── the beat strike ──────────────────────────────────────────────

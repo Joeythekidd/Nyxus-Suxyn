@@ -111,8 +111,8 @@ Item {
         width: 76; height: 76; radius: 38
         color: Theme.soften(Theme.void_, 0.55)
         border.width: 1
-        border.color: Theme.soften(Theme.text, 0.7)
-        SetGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 3; name: "play"; size: 30; color: Theme.text }
+        border.color: Theme.soften(Theme.textValue, 0.7)
+        SetGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 3; name: "play"; size: 30; color: Theme.textValue }
     }
     SetEmpty {
         visible: v.error.length > 0
@@ -142,7 +142,7 @@ Item {
             PhotosBtn { mark: "+10"; size: 34; tip: qsTr("Forward 10 seconds (L)"); onTapped: v.skip(10) }
             Text {
                 text: v.clock(v.pos)
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -168,7 +168,7 @@ Item {
                     x: scr.width * scr.f - 7
                     anchors.verticalCenter: parent.verticalCenter
                     width: 14; height: 14; radius: 7
-                    color: Theme.text
+                    color: Theme.textValue
                 }
                 Rectangle {
                     visible: scrMa.containsMouse
@@ -180,7 +180,7 @@ Item {
                         id: hoverT
                         anchors.centerIn: parent
                         text: v.clock(v.dur * Math.max(0, Math.min(1, scrMa.mouseX / Math.max(1, scr.width))))
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
@@ -199,7 +199,7 @@ Item {
             }
             Text {
                 text: v.clock(v.dur)
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -235,7 +235,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width; height: 4; radius: 2
                     color: Theme.soften(Theme.washInk, 0.16)
-                    Rectangle { width: parent.width * (v.muted ? 0 : v.volume); height: parent.height; radius: 2; color: Theme.text }
+                    Rectangle { width: parent.width * (v.muted ? 0 : v.volume); height: parent.height; radius: 2; color: Theme.textValue }
                 }
                 MouseArea {
                     anchors.fill: parent

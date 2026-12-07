@@ -738,7 +738,7 @@ Item {
                                 Text {
                                     x: 6; anchors.verticalCenter: parent.verticalCenter
                                     text: opt.modelData
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                     renderType: Theme.textCrisp
                                 }

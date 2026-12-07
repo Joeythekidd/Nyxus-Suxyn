@@ -11,8 +11,8 @@ pragma ComponentBehavior: Bound
 // `--fast` skips `pacman -Qu` so the page answers in about a second; the
 // full check is one click away in a terminal (`nyxus doctor`).
 //
-// Levels paint with the build's own tokens and nothing else: Theme.ok,
-// Theme.warn, Theme.danger — the three semantic rungs Theme declares for
+// Levels paint with the build's own tokens and nothing else: Theme.okMi,
+// Theme.warnMi, Theme.dangerMi — the three semantic rungs Theme declares for
 // exactly this, and the one place `danger` is legal as a mark (errors).
 // The chip is a hairline + text, never a filled badge (HORIZON §4.3: on is
 // LIT, not filled).
@@ -82,9 +82,9 @@ SetPage {
     readonly property string unknownText: "—"
 
     function levelColor(level) {
-        if (level === "ok")   return Theme.ok;
-        if (level === "warn") return Theme.warn;
-        return Theme.danger;
+        if (level === "ok")   return Theme.okMi;
+        if (level === "warn") return Theme.warnMi;
+        return Theme.dangerMi;
     }
     // A level is a status CHIP (ok / warn / hot), in plain words: it was bare mono "FAIL" / "WARN"
     function levelText(level) {

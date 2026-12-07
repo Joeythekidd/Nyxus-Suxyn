@@ -137,7 +137,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: Theme.s2
                         SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: cell.k === "smart" ? "filter" : "layers"; size: 12; color: Theme.tealInk }
-                        Text { text: cell.k === "smart" ? qsTr("Smart") : qsTr("Mix"); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        Text { text: cell.k === "smart" ? qsTr("Smart") : qsTr("Mix"); color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     }
                 }
                 // ▶ on hover
@@ -149,7 +149,7 @@ Item {
                     anchors.right: parent.right; anchors.bottom: parent.bottom
                     anchors.margins: cell.round ? grid.tile * 0.12 : Theme.s4
                     color: playHov.hovered ? Theme.tealInk : Theme.soften(Theme.icePrime, 0.92)
-                    border.width: 1; border.color: Theme.soften(Theme.text, 0.35)
+                    border.width: 1; border.color: Theme.soften(Theme.textValue, 0.35)
                     MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "play"; size: 16; color: Theme.rose ? Theme.roseWhite : Theme.void_ }
                     HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: rfTap1; onTapped: grid.app.playCollection(cell.k, cell.it, false) }
@@ -169,7 +169,7 @@ Item {
                 width: grid.tile
                 horizontalAlignment: cell.round ? Text.AlignHCenter : Text.AlignLeft
                 text: grid.titleOf(cell.it)
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
@@ -179,7 +179,7 @@ Item {
                 x: ttl.x; width: grid.tile
                 horizontalAlignment: ttl.horizontalAlignment
                 text: grid.subOf(cell.it)
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
@@ -241,14 +241,14 @@ Item {
         Text {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: grid.emptyTitle
-            color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+            color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
             wrapMode: Text.WordWrap; renderType: Theme.textCrisp
         }
         Text {
             visible: text.length > 0
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: grid.emptyBody
-            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
             wrapMode: Text.WordWrap; renderType: Theme.textCrisp
         }
     }

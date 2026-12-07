@@ -474,9 +474,9 @@ SetPage {
                     elide: Text.ElideRight
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
-                    color: line.modelData.p <= 3 ? Theme.danger
-                         : line.modelData.p === 4 ? Theme.warn
-                         : Theme.textMuted
+                    color: line.modelData.p <= 3 ? Theme.dangerMi
+                         : line.modelData.p === 4 ? Theme.warnMi
+                         : Theme.textSoft
                     text: line.modelData.t + "  " + page.prioLetter[line.modelData.p].padEnd(5)
                           + "  " + line.modelData.ident + ": " + line.modelData.msg
                 }

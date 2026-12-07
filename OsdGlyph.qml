@@ -16,7 +16,7 @@ Item {
     id: ic
     property string name: "gear"
     property real size: 16
-    property color color: Theme.text
+    property color color: Theme.textValue
     readonly property var extra: ({
         "mic": [
             "Q 9 3 6 11 3",

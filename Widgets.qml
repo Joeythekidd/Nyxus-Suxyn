@@ -684,7 +684,7 @@ Scope {
         case "violet": return Theme.calPersonal;
         case "green": return Theme.calHealth;
         case "plum": return Theme.calBirthday;
-        case "copper": return Theme.copper;
+        case "copper": return Theme.weave;
         case "gold": return Theme.goldGlow;
         }
         return "transparent";
@@ -896,21 +896,21 @@ Scope {
                 verticalAlignment: Text.AlignVCenter
                 textFormat: Text.PlainText
                 text: root.ghostHome ? (root.ghostWord !== "" ? root.ghostWord : qsTr("Let go: back on the pad")) : root.ghostName
-                color: Theme.text; elide: Text.ElideRight
+                color: Theme.textValue; elide: Text.ElideRight
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                 renderType: Theme.textCrisp
             }
             Rectangle {
                 visible: !root.ghostHome
                 x: Theme.s5; y: 34 - Theme.hair; width: parent.width - 2 * Theme.s5; height: Theme.hair
-                color: Theme.soften(Theme.text, 0.25)
+                color: Theme.soften(Theme.textValue, 0.25)
             }
             Text {
                 visible: !root.ghostHome
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.s6 }
                 horizontalAlignment: Text.AlignHCenter
                 text: qsTr("Let go to put the note here")
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
             }
@@ -1110,7 +1110,7 @@ Scope {
     readonly property var wxAlert: {
         if (!root.wxHas || !root.wxView.alert) return null;
         var a = root.wxView.alert;
-        var tone = a.level === "warning" ? Theme.danger : (a.level === "watch" || a.level === "advisory") ? Theme.goldGlow : Theme.textMuted;
+        var tone = a.level === "warning" ? Theme.dangerMi : (a.level === "watch" || a.level === "advisory") ? Theme.goldGlow : Theme.textSoft;
         return { event: a.event, until: a.until, tone: tone, more: a.more, note: a.note };
     }
     FileView {

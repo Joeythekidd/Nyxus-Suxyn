@@ -475,31 +475,31 @@ PanelWindow {
     // the shell already launches by and no translator can move it.
     function tileCore(exec) {
         var s = String(exec || "");
-        if (s.indexOf("notes") >= 0) return Theme.plumGlow;
-        if (s.indexOf("calculator") >= 0) return Theme.plum;
+        if (s.indexOf("notes") >= 0) return Theme.plumLit;
+        if (s.indexOf("calculator") >= 0) return Theme.plumFill;
         if (s.indexOf("@media") >= 0 || s.indexOf("nyxus-media") >= 0) return Theme.tealInk;
         if (s.indexOf("nyxus-mix") >= 0 || s.indexOf("mixxx") >= 0) return Theme.tealInk;
         if (s.indexOf("hydrogen") >= 0 || s.indexOf("nyxus-bass") >= 0 || s.indexOf("ardour") >= 0)
-            return Theme.plumGlow;
+            return Theme.plumLit;
         if (s.indexOf("weather") >= 0) return Theme.azureGlow;
         if (s.indexOf("store") >= 0) return Theme.icePrime;
-        if (s.indexOf("brain") >= 0) return Theme.plum;
+        if (s.indexOf("brain") >= 0) return Theme.plumFill;
         if (s.indexOf("files") >= 0) return Theme.goldGlow;
         if (s.indexOf("calendar") >= 0) return Theme.icePrime;
         if (s.indexOf("settings") >= 0) return Theme.azureGlow;
         if (s.indexOf("chromium") >= 0) return Theme.azure;
-        if (s.indexOf("thunderbird") >= 0 || s.indexOf("nyxus-mail") >= 0 || s === "@mail") return Theme.plumGlow;
+        if (s.indexOf("thunderbird") >= 0 || s.indexOf("nyxus-mail") >= 0 || s === "@mail") return Theme.plumLit;
         if (s.indexOf("ghostty") >= 0) return Theme.litLook[4];
-        if (s.indexOf("helm") >= 0) return Theme.plum;
+        if (s.indexOf("helm") >= 0) return Theme.plumFill;
         if (s.indexOf("nyxus-cards") >= 0) return Theme.goldGlow;
-        if (s.indexOf("gen-studio") >= 0) return Theme.plumGlow;
+        if (s.indexOf("gen-studio") >= 0) return Theme.plumLit;
         if (s.indexOf("hardware") >= 0 || s.indexOf("control") >= 0)
             return Theme.goldGlow;
         if (s.indexOf("sysmon") >= 0) return Theme.icePrime;
         if (s.indexOf("clock") >= 0) return Theme.icePeak;
         if (s.indexOf("viewer") >= 0) return Theme.azureGlow;
         if (s.indexOf("video") >= 0 || s.indexOf("mpv") >= 0) return Theme.tealInk;
-        return Theme.plumGlow;
+        return Theme.plumLit;
     }
     function tilePip(exec) {
         var s = String(exec || "");
@@ -2420,7 +2420,7 @@ PanelWindow {
         font.pixelSize: Theme.tCaption
         font.weight: Font.DemiBold
         font.letterSpacing: Theme.trackMicro * 0.5
-        color: Theme.text
+        color: Theme.textValue
         opacity: 0
         visible: root.contentShown && (fly.running || opacity > 0.01)
         elide: Text.ElideRight

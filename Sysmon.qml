@@ -173,15 +173,15 @@ AppWindow {
     // ── palette: one look (ice / Nyxus-Alien), copper only for heat/warm ──
     readonly property color cTeal: Theme.rose ? Theme.roseCalBlue : Theme.teal
     readonly property color cIce: Theme.icePrime
-    readonly property color cPlum: Theme.rose ? Theme.roseViolet : Theme.plum
-    readonly property color cLav: Theme.rose ? Theme.roseBlush : Theme.plumGlow
-    readonly property color cAlt: Theme.copper           // the extra series that is NOT heat (disk, swap)
-    readonly property color cAltGlow: Theme.copperGlow
-    readonly property color cWarm: Theme.copper
-    readonly property color cWarmGlow: Theme.copperGlow
-    readonly property color cWarmDeep: Theme.copperDeep
-    readonly property color cHot: Theme.danger
-    readonly property color cOk: Theme.ok
+    readonly property color cPlum: Theme.rose ? Theme.roseViolet : Theme.plumFill
+    readonly property color cLav: Theme.rose ? Theme.roseBlush : Theme.plumLit
+    readonly property color cAlt: Theme.weave           // the extra series that is NOT heat (disk, swap)
+    readonly property color cAltGlow: Theme.weaveGlow
+    readonly property color cWarm: Theme.weave
+    readonly property color cWarmGlow: Theme.weaveGlow
+    readonly property color cWarmDeep: Theme.weaveDeep
+    readonly property color cHot: Theme.dangerMi
+    readonly property color cOk: Theme.okMi
     readonly property color accentHair: Theme.litLook[4]
     readonly property color accentFocus: Theme.ringInk
     // kept for the meters and the per-state colours
@@ -1700,13 +1700,13 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
                     radius: Theme.r1
-                    color: ac.on ? Theme.soften(win.cTeal, 0.22) : Theme.soften(Theme.text, acHov.hovered ? Theme.aWash : Theme.aFaint)
+                    color: ac.on ? Theme.soften(win.cTeal, 0.22) : Theme.soften(Theme.textValue, acHov.hovered ? Theme.aWash : Theme.aFaint)
                     border.width: 1
                     border.color: ac.on ? Theme.soften(win.cTeal, 0.7) : Theme.soften(Theme.washInk, Theme.aWash)
                     Text {
                         anchors.centerIn: parent
                         text: (ac.on ? "✓ " : "") + qsTr("CPU %1").arg(ac.index)
-                        color: ac.on ? Theme.text : FaceKit.instMuted
+                        color: ac.on ? Theme.textValue : FaceKit.instMuted
                         font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
                     }
@@ -1740,7 +1740,7 @@ AppWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Text { text: qsTr("Send a desktop notification"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                Text { text: qsTr("Send a desktop notification"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                 Text { text: qsTr("while Monitor is open"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp }
             }
             SetSwitch { key: "app_mon_alert_notify"; defaultValue: false }

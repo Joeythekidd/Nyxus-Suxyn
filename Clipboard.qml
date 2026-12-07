@@ -505,9 +505,9 @@ AppWindow {
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     radius: Theme.r1
-                                    color: Theme.soften(Theme.danger, 0.16)
+                                    color: Theme.soften(Theme.dangerMi, 0.16)
                                     border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.danger, 0.8)
+                                    border.color: Theme.soften(Theme.dangerMi, 0.8)
                                 }
                                 HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: rowHov.hovered && !row.chosen }
                                 RowLayout {
@@ -540,7 +540,7 @@ AppWindow {
                                             visible: row.modelData.kind !== "image" && row.modelData.kind !== "color"
                                             name: win.kindGlyph(row.modelData.kind)
                                             size: 18
-                                            color: row.modelData.kind === "text" ? Theme.textMuted : Theme.accInk
+                                            color: row.modelData.kind === "text" ? Theme.textSoft : Theme.accInk
                                         }
                                     }
                                     ColumnLayout {
@@ -550,7 +550,7 @@ AppWindow {
                                             Layout.fillWidth: true
                                             textFormat: Text.PlainText
                                             text: row.modelData.kind === "image" ? qsTr("Picture") + (row.modelData.dims ? "  " + row.modelData.dims : "") : row.modelData.text
-                                            color: Theme.text
+                                            color: Theme.textValue
                                             font.family: row.modelData.kind === "code" || row.modelData.kind === "color" ? Theme.fNum : Theme.fUi
                                             font.pixelSize: Theme.tBody
                                             elide: Text.ElideRight
@@ -562,7 +562,7 @@ AppWindow {
                                             textFormat: Text.PlainText
                                             text: win.kindLabel(row.modelData.kind) + (row.modelData.time ? "  ·  " + win.ago(row.modelData.time) : "")
                                                   + (row.modelData.url ? "  ·  " + row.modelData.url.replace(/^https?:\/\//, "").split("/")[0] : "")
-                                            color: Theme.textDim
+                                            color: Theme.textLabel
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                             elide: Text.ElideRight
@@ -573,7 +573,7 @@ AppWindow {
                                     Text {
                                         visible: row.index < 9
                                         text: String(row.index + 1)
-                                        color: Theme.textDim
+                                        color: Theme.textLabel
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tLabel
                                         renderType: Theme.textCrisp
@@ -645,7 +645,7 @@ AppWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: win.curEntry ? win.kindLabel(win.curEntry.kind) + (win.curEntry.pinned ? "  ·  " + qsTr("pinned") : "") : ""
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.DemiBold
@@ -653,7 +653,7 @@ AppWindow {
                                 }
                                 Text {
                                     text: win.curEntry ? win.ago(win.curEntry.time) : ""
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp
@@ -694,9 +694,9 @@ AppWindow {
                                         id: editor
                                         width: textFlick.width
                                         text: win.editText
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         selectionColor: Theme.soften(Theme.accFill, 0.45)
-                                        selectedTextColor: Theme.text
+                                        selectedTextColor: Theme.textValue
                                         font.family: win.curEntry && win.curEntry.kind === "code" ? Theme.fNum : Theme.fUi
                                         font.pixelSize: Theme.tCaption
                                         wrapMode: TextEdit.Wrap
@@ -719,7 +719,7 @@ AppWindow {
                                             id: colorText
                                             anchors.centerIn: parent
                                             text: win.curEntry ? (win.curEntry.value || win.curEntry.color || "") + (win.curEntry.value && win.curEntry.value !== win.curEntry.color ? "   " + win.curEntry.color : "") : ""
-                                            color: Theme.text
+                                            color: Theme.textValue
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tBody
                                             renderType: Theme.textCrisp
@@ -732,7 +732,7 @@ AppWindow {
                                 text: !win.curEntry ? "" : win.curEntry.kind === "image" ? (win.curEntry.dims || "") + "  ·  " + qsTr("Drag it into any app, or Save as a file")
                                       : (win.full.chars !== undefined ? qsTr("%1 characters · %2 words · %3").arg(win.full.chars).arg(win.full.words).arg(win.full.lines === 1 ? qsTr("1 line") : qsTr("%1 lines").arg(win.full.lines))
                                          + (win.edited ? "  ·  " + qsTr("edited — Copy takes your version") : "") : qsTr("Reading…"))
-                                color: win.edited ? Theme.accInk : Theme.textDim
+                                color: win.edited ? Theme.accInk : Theme.textLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
@@ -760,7 +760,7 @@ AppWindow {
                             SetGlyph { name: "layers"; size: 40; color: Theme.accInk }
                             Text {
                                 text: qsTr("%1 entries selected").arg(win.selRefs.length)
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: Theme.tHead
                                 font.weight: Font.DemiBold
@@ -769,7 +769,7 @@ AppWindow {
                             Text {
                                 Layout.fillWidth: true
                                 text: qsTr("Copy joins the text entries, one per line, in the order shown.")
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
@@ -799,7 +799,7 @@ AppWindow {
                     textFormat: Text.PlainText
                     text: (win.notice.length ? win.notice : (win.entries.length - win.pinnedCount) + " " + qsTr("in history") + "  ·  "
                            + win.pinnedCount + " " + qsTr("pinned") + "  ·  " + qsTr("Enter copies and closes · Shift+Enter pastes · 1–9 quick copy"))
-                    color: win.notice.length ? Theme.text : Theme.textDim
+                    color: win.notice.length ? Theme.textValue : Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -862,14 +862,14 @@ AppWindow {
                 spacing: Theme.s5
                 RowLayout {
                     spacing: Theme.s4
-                    SetGlyph { name: "trash"; size: 32; color: Theme.danger }
-                    Text { text: qsTr("Clear the clipboard history?"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    SetGlyph { name: "trash"; size: 32; color: Theme.dangerMi }
+                    Text { text: qsTr("Clear the clipboard history?"); color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 }
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("All %1 history entries are removed. Your %2 pinned items stay. This cannot be undone.")
                           .arg(win.entries.length - win.pinnedCount).arg(win.pinnedCount)
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     wrapMode: Text.WordWrap

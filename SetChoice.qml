@@ -242,7 +242,7 @@ Item {
                 height: segRow.height
                 radius: Theme.r1
                 color: seg.on ? Theme.soften(Theme.accFill, 0.30)
-                              : Theme.soften(Theme.textDim, seg.lit ? Theme.aRim : 0.08)
+                              : Theme.soften(Theme.textLabel, seg.lit ? Theme.aRim : 0.08)
                 border.width: 1
                 border.color: seg.on ? Theme.soften(Theme.weave, 0.8)     // copper weave
                                      : Theme.soften(Theme.seamInk, seg.lit ? Theme.aFocus : 0.6)
@@ -253,7 +253,7 @@ Item {
                     textFormat: Text.PlainText
                     text: choice.shown(seg.modelData.label)
                     // ROSE: the weight stays the same in every state, so nothing shifts when you pick
-                    color: !Theme.rose ? Theme.text : seg.on ? Theme.roseWhite : seg.lit ? Theme.text : Theme.textMuted
+                    color: !Theme.rose ? Theme.textValue : seg.on ? Theme.roseWhite : seg.lit ? Theme.textValue : Theme.textSoft
                     style: Theme.rose && seg.on ? Text.Raised : Text.Normal
                     styleColor: Theme.roseShadowInk
                     font.family: Theme.fNum
@@ -306,7 +306,7 @@ Item {
         height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
         radius: Theme.r1
         color: choice._opts.length === 0 ? "transparent"
-             : Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
+             : Theme.soften(Theme.textLabel, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
         border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? Theme.focusW : 1)
         border.color: choice.activeFocus ? Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
                     : (btnHov.hovered || menu.open) ? Theme.soften(Theme.weave, 0.5)
@@ -321,7 +321,7 @@ Item {
             anchors.rightMargin: Theme.s2
             anchors.verticalCenter: parent.verticalCenter
             text: choice.shown(choice.currentLabel)
-            color: choice._opts.length === 0 ? Theme.textMuted : Theme.text
+            color: choice._opts.length === 0 ? Theme.textSoft : Theme.textValue
             font.family: Theme.fNum
             font.pixelSize: Theme.tBody
             elide: Text.ElideRight
@@ -337,7 +337,7 @@ Item {
             visible: choice._opts.length > 0          // nothing to open: no chevron that promises a list
             font.family: Theme.fUi
             font.pixelSize: Theme.tHead
-            color: btnHov.hovered || menu.open || choice.activeFocus ? Theme.text : Theme.textMuted
+            color: btnHov.hovered || menu.open || choice.activeFocus ? Theme.textValue : Theme.textSoft
         }
         HoverHandler {
             id: btnHov
@@ -491,7 +491,7 @@ Item {
                             Layout.alignment: Qt.AlignVCenter
                             textFormat: Text.PlainText
                             text: choice.shown(opt.modelData.label)
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             font.weight: opt.on ? Font.DemiBold : Font.Normal
@@ -503,7 +503,7 @@ Item {
                             visible: opt.modelData.sub !== ""
                             textFormat: Text.PlainText
                             text: opt.modelData.sub
-                            color: Theme.rose && opt.on ? Theme.roseWhite : Theme.textDim
+                            color: Theme.rose && opt.on ? Theme.roseWhite : Theme.textLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight

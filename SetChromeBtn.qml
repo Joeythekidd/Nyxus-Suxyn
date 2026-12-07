@@ -28,9 +28,9 @@ Item {
     SetEtch {
         anchors.fill: parent
         cut: Theme.instChamferSm
-        edge: cb.danger && hh.hovered ? Theme.soften(Theme.danger, 0.56)
+        edge: cb.danger && hh.hovered ? Theme.soften(Theme.dangerMi, 0.56)
               : cb.active || hh.hovered ? FaceKit.instLine : FaceKit.instLineSoft
-        fill: cb.danger && hh.hovered ? Theme.soften(Theme.danger, 0.18)
+        fill: cb.danger && hh.hovered ? Theme.soften(Theme.dangerMi, 0.18)
               : tp.pressed || cb.active ? FaceKit.instWashHot
               : hh.hovered ? FaceKit.instWash : "transparent"
     }

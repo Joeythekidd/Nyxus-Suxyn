@@ -7,8 +7,8 @@ SmoothRect {
     id: c
     property string text: ""
     property string tone: "dim"
-    readonly property color tc: tone === "ok" ? Theme.ok : tone === "warn" ? Theme.warn
-                              : tone === "hot" ? Theme.danger : Theme.textMuted
+    readonly property color tc: tone === "ok" ? Theme.okMi : tone === "warn" ? Theme.warnMi
+                              : tone === "hot" ? Theme.dangerMi : Theme.textSoft
     height: 24
     width: 2 * Math.ceil((chipRow.implicitWidth + Theme.s4 * 2 + Theme.s2) / 2)
     radius: Theme.rFull
@@ -21,7 +21,7 @@ SmoothRect {
         id: chipRow
         anchors.centerIn: parent; spacing: Theme.s2 + 2
         Rectangle { width: 6; height: 6; radius: 3; color: c.tc; anchors.verticalCenter: parent.verticalCenter }
-        Text { textFormat: Text.PlainText; text: c.text; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+        Text { textFormat: Text.PlainText; text: c.text; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter }
     }
 }

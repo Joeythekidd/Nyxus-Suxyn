@@ -76,7 +76,7 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("Save picture")
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tHead
                 font.weight: Font.DemiBold
@@ -85,7 +85,7 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("It is saved as a new picture beside the original. The original is not changed.")
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap
@@ -116,7 +116,7 @@ FocusScope {
                 Text {
                     Layout.preferredWidth: 84
                     text: qsTr("Quality")
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     renderType: Theme.textCrisp

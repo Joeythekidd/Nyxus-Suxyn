@@ -78,7 +78,7 @@ Item {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: mm.names[mm.viewMonth] + (mm.titleBig ? "" : "  " + mm.viewYear)
-            color: ttlHov.hovered ? Theme.accInk : Theme.text
+            color: ttlHov.hovered ? Theme.accInk : Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: mm.titleBig ? Theme.tBody + 1 : Theme.tLabel + 1
             font.weight: Font.DemiBold
@@ -105,7 +105,7 @@ Item {
                         anchors.centerIn: parent
                         name: arr.modelData < 0 ? "prev" : "next"
                         size: 12
-                        color: arrHov.hovered ? Theme.text : Theme.textMuted
+                        color: arrHov.hovered ? Theme.textValue : Theme.textSoft
                     }
                     HoverHandler { id: arrHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: rfTap1; onTapped: mm.step(arr.modelData) }
@@ -127,7 +127,7 @@ Item {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: ["S", "M", "T", "W", "T", "F", "S"][(index + mm.weekStart) % 7]
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tCaption
             }
@@ -159,7 +159,7 @@ Item {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: mm.isoWeek(new Date(mm.viewYear, mm.viewMonth, 1 - mm.off + index * 7 + (mm.weekStart === 0 ? 1 : 0)))
-                color: Theme.textDim
+                color: Theme.textLabel
                 opacity: 0.7
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tCaption - 1
@@ -215,7 +215,7 @@ Item {
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: c.dt.getDate()
-                    color: c.today ? (Theme.rose ? Theme.roseWhite : Theme.void_) : (c.inMonth ? (c.sel ? Theme.text : Theme.textMuted) : Theme.textDim)
+                    color: c.today ? (Theme.rose ? Theme.roseWhite : Theme.void_) : (c.inMonth ? (c.sel ? Theme.textValue : Theme.textSoft) : Theme.textLabel)
                     opacity: c.inMonth ? 1 : Theme.rose ? 0.74 : 0.45
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption + (mm.cellH >= 22 ? 1 : 0)

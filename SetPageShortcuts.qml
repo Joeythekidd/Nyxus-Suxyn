@@ -494,7 +494,7 @@ SetPage {
                     renderType: Theme.textCrisp
                     Layout.columnSpan: 2
                     text: page.edId === "" ? qsTr("New shortcut") : qsTr("Change shortcut")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     font.weight: Font.DemiBold
@@ -503,7 +503,7 @@ SetPage {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Keys")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -527,7 +527,7 @@ SetPage {
                     Text {
                         renderType: Theme.textCrisp
                         text: "+"
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                     }
@@ -574,7 +574,7 @@ SetPage {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Does")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -598,7 +598,7 @@ SetPage {
                     visible: page.edAction === "exec" || page.edAction === "workspace"
                              || page.edAction === "movetoworkspace"
                     text: page.edAction === "exec" ? qsTr("Command") : qsTr("Workspace")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -614,7 +614,7 @@ SetPage {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Name")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -631,7 +631,7 @@ SetPage {
                     Layout.fillWidth: true
                     visible: page.edConflict !== "" || page.edProblem !== ""
                     text: page.edConflict !== "" ? qsTr("Conflict: ") + page.edConflict : page.edProblem
-                    color: page.edConflict !== "" ? Theme.warn : Theme.textDim
+                    color: page.edConflict !== "" ? Theme.warnMi : Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     wrapMode: Text.WordWrap

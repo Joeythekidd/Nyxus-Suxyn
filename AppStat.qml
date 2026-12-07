@@ -25,13 +25,13 @@ import QtQuick
 // with `tnum` on, so a 0 is a 0 and a live column does not jitter as it counts.
 //
 // Tokens only, both looks:
-//   ground   Theme.soften(Theme.text,   Theme.aFaint)      lit: accent @ aHover
-//   edge     Theme.soften(Theme.text,   Theme.aWash)       lit: lookSeam @ aFocus
+//   ground   Theme.soften(Theme.textValue,   Theme.aFaint)      lit: accent @ aHover
+//   edge     Theme.soften(Theme.textValue,   Theme.aWash)       lit: lookSeam @ aFocus
 //   name     AppCap  (Theme.fNum / tLabel / trackLabel / textMuted)
-//   value    Theme.fNum / tTitle  / DemiBold / Theme.text
-//   unit     Theme.fNum / tLabel  / Theme.textDim
+//   value    Theme.fNum / tTitle  / DemiBold / Theme.textValue
+//   unit     Theme.fNum / tLabel  / Theme.textLabel
 //   meter    Theme.soften(Theme.accent, Theme.aFocus) over textDim @ aRim
-//   level    1 -> Theme.warn · 2 -> Theme.danger · -1 -> Theme.textDim
+//   level    1 -> Theme.warnMi · 2 -> Theme.dangerMi · -1 -> Theme.textLabel
 Item {
     id: s
 
@@ -44,10 +44,10 @@ Item {
     property bool tappable: false
     signal tapped()
 
-    readonly property color ink: s.level === 2 ? Theme.danger
-                               : s.level === 1 ? Theme.warn
-                               : s.level === -1 ? Theme.textDim
-                               : Theme.text
+    readonly property color ink: s.level === 2 ? Theme.dangerMi
+                               : s.level === 1 ? Theme.warnMi
+                               : s.level === -1 ? Theme.textLabel
+                               : Theme.textValue
 
     readonly property int padX: Theme.s5
     readonly property int padY: Theme.s4
@@ -64,10 +64,10 @@ Item {
         anchors.fill: parent
         radius: Theme.r2
         color: s.lit ? Theme.soften(Theme.accent, Theme.aHover)
-                     : Theme.soften(Theme.text, Theme.aFaint)
+                     : Theme.soften(Theme.textValue, Theme.aFaint)
         border.width: 1
         border.color: s.lit ? Theme.soften(Theme.lookSeam, Theme.aFocus)
-                            : Theme.soften(Theme.text, Theme.aWash)
+                            : Theme.soften(Theme.textValue, Theme.aWash)
 
         HoverWash {
             visible: !Theme.rose
@@ -109,7 +109,7 @@ Item {
             text: s.unit
             visible: s.unit !== ""
             anchors.verticalCenter: parent.verticalCenter
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fNum
             font.pixelSize: Theme.tLabel
             renderType: Theme.textCrisp
@@ -125,7 +125,7 @@ Item {
         width: Math.max(0, parent.width - 2 * s.padX)
         height: 3
         radius: 1.5
-        color: Theme.rose ? "transparent" : Theme.soften(Theme.textDim, Theme.aRim)
+        color: Theme.rose ? "transparent" : Theme.soften(Theme.textLabel, Theme.aRim)
         RoseGroove { visible: Theme.rose; anchors.fill: parent; fillW: Math.round(width * Math.max(0, Math.min(1, s.meter))) }
         Rectangle {
             visible: !Theme.rose

@@ -41,7 +41,7 @@ Item {
                 visible: card.title.length > 0
                 AppCap { label: card.title }
                 Item { Layout.fillWidth: true }
-                Text { visible: card.note.length > 0; textFormat: Text.PlainText; text: card.note; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                Text { visible: card.note.length > 0; textFormat: Text.PlainText; text: card.note; color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             }
         }
     }
@@ -64,9 +64,9 @@ Item {
                     checked: tone.a.eqEnabled
                     onToggled: function (v) { tone.a.eqEnabled = v; tone.a.writeEq(false); }
                 }
-                Text { text: tone.a.eqEnabled ? qsTr("On") : qsTr("Off — music plays untouched"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                Text { text: tone.a.eqEnabled ? qsTr("On") : qsTr("Off — music plays untouched"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                 Item { Layout.fillWidth: true }
-                Text { text: qsTr("Preset"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                Text { text: qsTr("Preset"); color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 Text { text: tone.a.eqPreset; color: Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 AppGhost { compact: true; icon: "restart"; mark: qsTr("Flat"); onTapped: tone.a.applyPreset("Flat") }
             }
@@ -153,7 +153,7 @@ Item {
                         x: 0; y: curve.yOf(modelData) - height / 2
                         width: curve.padL - 6; horizontalAlignment: Text.AlignRight
                         text: (modelData > 0 ? "+" : "") + modelData
-                        color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                        color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                     }
                 }
                 Repeater {
@@ -174,7 +174,7 @@ Item {
                             x: 14 - width / 2
                             y: curve.yOf(h.db) - height / 2
                             width: hMouse.pressed || hHov.hovered ? 18 : 14; height: width; radius: width / 2
-                            color: hMouse.pressed ? Theme.weaveGlow : Theme.text
+                            color: hMouse.pressed ? Theme.weaveGlow : Theme.textValue
                             border.width: 2
                             border.color: h.db > 0.25 ? Theme.tealInk : (h.db < -0.25 ? Theme.plumFill : Theme.seamInk)
                             Behavior on width { NumberAnimation { duration: Theme.durHover } }
@@ -184,13 +184,13 @@ Item {
                             anchors.horizontalCenter: knob.horizontalCenter
                             y: knob.y - 20
                             text: (h.db > 0 ? "+" : "") + h.db.toFixed(1) + " dB"
-                            color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                            color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             anchors.bottom: parent.bottom
                             text: tone.a.eqLabels[h.index] || ""
-                            color: hHov.hovered ? Theme.text : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                            color: hHov.hovered ? Theme.textValue : Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                         HoverHandler { id: hHov; cursorShape: Qt.SizeVerCursor }
                         MouseArea {
@@ -212,7 +212,7 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s4
-                Text { text: qsTr("Bass"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                Text { text: qsTr("Bass"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 SetSlider {
                     Layout.fillWidth: true
                     from: 0; to: 100; snap: 1
@@ -222,7 +222,7 @@ Item {
                 }
                 Text {
                     text: qsTr("Protected · headroom −%1 dB · limiter at −1 dBFS").arg(tone.a.eqHeadroom.toFixed(1))
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 }
             }
             AppCap { label: qsTr("Presets") }
@@ -273,7 +273,7 @@ Item {
                     columns: 2
                     columnSpacing: Theme.s4
                     rowSpacing: Theme.s4
-                    Text { text: qsTr("Output"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Output"); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     AppGhost {
                         id: outPick
                         Layout.fillWidth: true
@@ -286,22 +286,22 @@ Item {
                         }
                         onTapped: { var g = outPick.mapToItem(null, 0, outPick.height); tone.a.deviceMenu(g.x, g.y); }
                     }
-                    Text { text: qsTr("Volume levelling"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Volume levelling"); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     AppSeg {
                         small: true
                         options: [{ value: "no", label: qsTr("Off") }, { value: "track", label: qsTr("Track") }, { value: "album", label: qsTr("Album") }]
                         value: tone.a.viaIpc ? (tone.a.ipc.replaygain || "no") : (tone.a.prefs.replaygain || "no")
                         onSelected: function (v) { tone.a.ctl(["replaygain", v]); tone.a.prefs = Object.assign({}, tone.a.prefs, { replaygain: v }); }
                     }
-                    Text { text: qsTr("Gapless"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Gapless"); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     RowLayout {
                         SetSwitch {
                             checked: tone.a.viaIpc ? (tone.a.ipc.gapless !== "no") : (tone.a.prefs.gapless !== false)
                             onToggled: function (v) { tone.a.ctl(["gapless", v ? "on" : "off"]); tone.a.prefs = Object.assign({}, tone.a.prefs, { gapless: v }); }
                         }
-                        Text { text: qsTr("no pause between songs"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                        Text { text: qsTr("no pause between songs"); color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     }
-                    Text { Layout.columnSpan: 2; text: qsTr("Speed"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                    Text { Layout.columnSpan: 2; text: qsTr("Speed"); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     AppSeg {
                         Layout.columnSpan: 2
                         small: true
@@ -314,7 +314,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("Volume levelling uses the ReplayGain tags in your files. A device other than the system output skips Easy Effects, so the EQ above does not reach it.")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                 }
             }
 
@@ -326,7 +326,7 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("The system-wide sound presets. Loading one replaces this page's EQ until you change a band or pick a preset above.")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                 }
                 ListView {
                     Layout.fillWidth: true
@@ -342,17 +342,17 @@ Item {
                         height: 40
                         readonly property bool active: tone.a.eeActive === pr.modelData.name
                         HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: prHov.hovered }
-                        SetGlyph { x: Theme.s2; anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.locked ? "lock" : (pr.modelData.ours ? "sound" : "doc"); size: 14; color: pr.modelData.locked ? Theme.weaveGlow : Theme.textMuted }
+                        SetGlyph { x: Theme.s2; anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.locked ? "lock" : (pr.modelData.ours ? "sound" : "doc"); size: 14; color: pr.modelData.locked ? Theme.weaveGlow : Theme.textSoft }
                         Column {
                             x: Theme.s2 + 22
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - x - loadBtn.width - Theme.s3
-                            Text { width: parent.width; textFormat: Text.PlainText; text: pr.modelData.name; color: pr.active ? Theme.tealInk : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                            Text { width: parent.width; textFormat: Text.PlainText; text: pr.modelData.name; color: pr.active ? Theme.tealInk : Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
                             Text {
                                 visible: text.length > 0
                                 text: pr.modelData.locked ? qsTr("Your approved Deep Bass · locked, Media never edits it")
                                     : (pr.modelData.ours ? qsTr("This page's EQ") : (pr.active ? qsTr("Loaded") : ""))
-                                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                                color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                             }
                         }
                         AppGhost {
@@ -372,7 +372,7 @@ Item {
                     visible: tone.a.eePresets.length === 0
                     Layout.fillWidth: true
                     text: qsTr("No Easy Effects presets found in ~/.local/share/easyeffects/output.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                 }
             }
         }

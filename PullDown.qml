@@ -212,7 +212,7 @@ Scope {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: head.text
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -236,7 +236,7 @@ Scope {
             plain: true; asRow: true; hot: gbHov.hovered; pressed: gbTap.pressed
             anchors.fill: parent
             radius: Theme.r1
-            color: Theme.soften(Theme.text, gbTap.pressed ? 0.14 : (gbHov.hovered ? 0.07 : 0))
+            color: Theme.soften(Theme.textValue, gbTap.pressed ? 0.14 : (gbHov.hovered ? 0.07 : 0))
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
         Text {
@@ -246,7 +246,7 @@ Scope {
             text: gb.glyph
             font.family: Theme.fIcon
             font.pixelSize: gb.px
-            color: (gb.strong || gbHov.hovered) ? Theme.text : Theme.textMuted
+            color: (gb.strong || gbHov.hovered) ? Theme.textValue : Theme.textSoft
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
         Accessible.role: Accessible.Button
@@ -481,7 +481,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             width: moreRow.width + Theme.s4 * 2
                             height: parent.height
                             radius: Theme.r1
-                            color: Theme.soften(Theme.text, moreTap.pressed ? 0.14 : (moreHov.hovered ? 0.07 : 0))
+                            color: Theme.soften(Theme.textValue, moreTap.pressed ? 0.14 : (moreHov.hovered ? 0.07 : 0))
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Row {
@@ -494,7 +494,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 text: qsTr("FULL PANEL")
                                 // whole pixels, so the arrow after it is not drawn on a fraction
                                 width: Math.ceil(implicitWidth)
-                                color: moreHov.hovered ? Theme.text : Theme.textMuted
+                                color: moreHov.hovered ? Theme.textValue : Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Font.Medium
@@ -505,7 +505,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 renderType: Theme.textCrisp
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: ""
-                                color: moreHov.hovered ? Theme.weaveGlow : Theme.textMuted     // copper accent (aud-J1): the arrow lights
+                                color: moreHov.hovered ? Theme.weaveGlow : Theme.textSoft     // copper accent (aud-J1): the arrow lights
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tMicro
                             }
@@ -555,7 +555,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Medium
-                                color: Sys.playerHasTrack ? Theme.text : Theme.textMuted
+                                color: Sys.playerHasTrack ? Theme.textValue : Theme.textSoft
                             }
                             Text {
                                 renderType: Theme.textCrisp
@@ -566,7 +566,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 elide: Text.ElideRight
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                             }
                         }
                         GlyphButton {
@@ -612,14 +612,14 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             font.weight: Theme.wLabel
                             font.letterSpacing: Theme.trackTech
                             font.features: ({ "tnum": 1 })
-                            color: Theme.text
+                            color: Theme.textValue
                         }
                         Text {
                             renderType: Theme.textCrisp
                             text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                         }
                     }
                     Item { Layout.preferredHeight: Theme.s2; Layout.fillWidth: true }
@@ -636,7 +636,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                         text: Sys.dnd ? qsTr("Do Not Disturb is on") : qsTr("Nothing waiting")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                     }
                     Repeater {
                         id: notices
@@ -659,7 +659,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 width: parent.width + Theme.s4 * 2
                                 height: parent.height
                                 radius: Theme.r1
-                                color: Theme.soften(Theme.text, noteTap.pressed ? 0.14 : (noteHov.hovered ? 0.07 : 0))
+                                color: Theme.soften(Theme.textValue, noteTap.pressed ? 0.14 : (noteHov.hovered ? 0.07 : 0))
                                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                             }
                             Column {
@@ -675,7 +675,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     font.weight: Font.Medium
-                                    color: Theme.text
+                                    color: Theme.textValue
                                 }
                                 Text {
                                     renderType: Theme.textCrisp
@@ -685,7 +685,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                     text: String(note.modelData.summary || note.modelData.body || "")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                 }
                             }
                             HoverHandler { id: noteHov; cursorShape: Qt.PointingHandCursor }

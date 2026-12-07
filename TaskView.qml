@@ -498,7 +498,7 @@ PanelWindow {
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro
                     font.weight: Font.DemiBold
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                 }
                 Item { width: parent.width - tvTitle.width - tvHelp.width; height: 1 }
                 Text {
@@ -507,7 +507,7 @@ PanelWindow {
                     text: qsTr("Arrows to move · Enter to open · Del closes a window · drag a window to another desktop · Esc to close")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
             }
 
@@ -697,7 +697,7 @@ PanelWindow {
                                                             width: parent.width
                                                             textFormat: Text.PlainText
                                                             text: slot.modelData.title
-                                                            color: Theme.text
+                                                            color: Theme.textValue
                                                             font.family: Theme.fUi
                                                             font.pixelSize: Theme.tCaption
                                                             elide: Text.ElideRight
@@ -707,7 +707,7 @@ PanelWindow {
                                                             width: parent.width
                                                             textFormat: Text.PlainText
                                                             text: slot.modelData.app
-                                                            color: Theme.textDim
+                                                            color: Theme.textLabel
                                                             font.family: Theme.fUi
                                                             font.pixelSize: Theme.tMicro
                                                             elide: Text.ElideRight
@@ -731,7 +731,7 @@ PanelWindow {
                                                         renderType: Theme.textCrisp
                                                         anchors.centerIn: parent
                                                         text: "✕"
-                                                        color: Theme.text
+                                                        color: Theme.textValue
                                                         font.family: Theme.fUi
                                                         font.pixelSize: Theme.tCaption
                                                     }

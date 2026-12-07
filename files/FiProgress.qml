@@ -35,7 +35,7 @@ Item {
                     textFormat: Text.PlainText
                     text: (win.xferPhase === "verify" ? qsTr("Checking the copy of") : win.xferVerb())
                           + " " + (win.xferName || "…") + (win.xferCount > 1 ? "  ·  " + qsTr("%1 of %2").arg(Math.max(1, win.xferIndex)).arg(win.xferCount) : "")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     elide: Text.ElideMiddle
@@ -44,7 +44,7 @@ Item {
                 Text {
                     textFormat: Text.PlainText
                     text: Math.round(win.xferProgress * 100) + "%"
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tBody
                     renderType: Theme.textCrisp
@@ -58,7 +58,7 @@ Item {
                     width: Math.max(4, Math.round(parent.width * Math.min(1, win.xferProgress)))
                     height: parent.height
                     radius: 2
-                    color: win.xferPhase === "verify" ? Theme.ok : Theme.accInk
+                    color: win.xferPhase === "verify" ? Theme.okMi : Theme.accInk
                     Behavior on width { NumberAnimation { duration: 140 } }
                 }
             }
@@ -76,7 +76,7 @@ Item {
                     if (win.xferQueue.length) s += "  ·  " + qsTr("%1 more queued").arg(win.xferQueue.length);
                     return s;
                 }
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight

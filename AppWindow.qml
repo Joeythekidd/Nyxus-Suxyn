@@ -437,7 +437,7 @@ FloatingWindow {
                         width: Math.max(0, Math.min(implicitWidth, parent.width - ttl.width - Theme.s3))
                         textFormat: Text.PlainText
                         text: win.subtitleText
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         font.hintingPreference: Theme.textHint
@@ -547,8 +547,8 @@ FloatingWindow {
                     SetEtch {
                         anchors.fill: parent
                         cut: Theme.instChamferSm
-                        edge: closeHov.hovered ? Theme.soften(Theme.danger, 0.56) : FaceKit.instLineSoft
-                        fill: closeHov.hovered ? Theme.soften(Theme.danger, 0.18) : "transparent"
+                        edge: closeHov.hovered ? Theme.soften(Theme.dangerMi, 0.56) : FaceKit.instLineSoft
+                        fill: closeHov.hovered ? Theme.soften(Theme.dangerMi, 0.18) : "transparent"
                     }
                     NyxIcon {
                         anchors.centerIn: parent

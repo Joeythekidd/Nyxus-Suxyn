@@ -21,8 +21,8 @@ Item {
     // THE palette. Glacier: surface/void, the rose-to-cyan ring, pale ink. Magma: the same tokens
     // are the ember ring and the warm ink.
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
-                                            Theme.rose ? Theme.icePrime : Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
-                                            Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
+                                            Theme.rose ? Theme.icePrime : Theme.tealGlow, Theme.indigoLit, Theme.violetLit, Theme.plumLit, Theme.plumFill,
+                                            Theme.textBase, Theme.okMi, Theme.dangerMi, Theme.warnMi,
                                             Theme.iconPaletteDot4, Theme.aGlyphFaint, Theme.lookMagma)
     readonly property string drawnName: d.disc !== "" ? d.disc : (SetIcons.GLYPH_DISC[d.glyph] || "")
     // TWO TIERS (grammar 9d): above 20 px the full disc; at 20 px and under the glyph ALONE, no
@@ -32,8 +32,8 @@ Item {
     readonly property string src: {
         if (d.small) {
             if (d.drawnName !== "" && SetIcons.hasSm(d.drawnName))
-                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.rose ? Theme.icePrime : Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
-                                         [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4);
+                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.rose ? Theme.icePrime : Theme.tealGlow, Theme.okMi, Theme.dangerMi, Theme.warnMi, Theme.aGlyphFaint,
+                                         [Theme.indigoLit, Theme.violetLit, Theme.plumLit, Theme.plumFill], Theme.iconPaletteDot4);
             var g = (d.drawnName !== "" && SetIcons.ART_FALLBACK[d.drawnName] !== undefined) ? SetIcons.ART_FALLBACK[d.drawnName] : d.glyph;
             return SetIcons.glyphSmUrl(g, String(Theme.textBase));
         }

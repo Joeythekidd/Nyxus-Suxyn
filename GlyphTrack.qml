@@ -75,10 +75,10 @@ Item {
                 required property var modelData
                 required property int index
                 text: modelData
-                // Alarm = the lock's error state, so Theme.danger (errors
+                // Alarm = the lock's error state, so Theme.dangerMi (errors
                 // ONLY) — and it can never collide with glyphColor the way a
                 // fixed #ff7847 did once glyphColor followed the look.
-                color: track.alarmed ? Theme.danger : track.glyphColor
+                color: track.alarmed ? Theme.dangerMi : track.glyphColor
                 // ⚠ STATED, NEVER INHERITED. The field this sits over uses
                 // Theme.fUi, and a display face anywhere in the chain (Orbitron
                 // covers none of these) turns the whole track into boxes. The

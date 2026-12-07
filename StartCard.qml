@@ -306,10 +306,10 @@ Item {
         property string label: ""
         property string count: ""
         width: body.colW; height: lt.implicitHeight
-        Text { id: lt; textFormat: Text.PlainText; text: sl.label.toUpperCase(); color: Theme.textDim
+        Text { id: lt; textFormat: Text.PlainText; text: sl.label.toUpperCase(); color: Theme.textLabel
             font.family: Theme.fUi; font.pixelSize: Theme.tLabel; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
             font.letterSpacing: Theme.trackLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-        Text { anchors.right: parent.right; text: sl.count; color: Theme.textDim
+        Text { anchors.right: parent.right; text: sl.count; color: Theme.textLabel
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
             renderType: Theme.textCrisp }
     }
@@ -377,7 +377,7 @@ Item {
             x: (parent.width - Theme.s10) / 2; y: Theme.s4 }
         Text { x: Theme.s2; y: Theme.s4 + Theme.s10 + Theme.s4; width: parent.width - 2 * Theme.s2
             textFormat: Text.PlainText
-            text: tl.app ? tl.app.name : ""; color: Theme.textMuted; horizontalAlignment: Text.AlignHCenter
+            text: tl.app ? tl.app.name : ""; color: Theme.textSoft; horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
             renderType: Theme.textCrisp }
@@ -456,15 +456,15 @@ Item {
             width: parent.width - x - kindText.width - Theme.s6 - Theme.s4
             Text { textFormat: Text.StyledText; width: parent.width; elide: Text.ElideRight
                 text: ar.app ? start.marked(ar.app.name, ar.hi) : ""   // plaintext-ok: marked() escapes every piece (esc)
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp }
-            Text { visible: ar.hint !== ""; textFormat: Text.PlainText; text: ar.hint; color: Theme.textDim; width: parent.width; elide: Text.ElideRight
+            Text { visible: ar.hint !== ""; textFormat: Text.PlainText; text: ar.hint; color: Theme.textLabel; width: parent.width; elide: Text.ElideRight
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                 renderType: Theme.textCrisp }
         }
         Text { id: kindText
             anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
-            text: ar.kind; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+            text: ar.kind; color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
             lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
         HoverHandler { id: arHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: arTap; acceptedButtons: Qt.LeftButton; onTapped: ar.activated() }
@@ -538,9 +538,9 @@ Item {
                         Row {
                             id: backRow
                             spacing: Theme.s4
-                            Text { text: "‹"; color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tTitle
+                            Text { text: "‹"; color: backLink.hot ? Theme.textValue : Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tTitle
                                 lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
-                            Text { text: qsTr("Start"); color: backLink.hot ? Theme.text : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                            Text { text: qsTr("Start"); color: backLink.hot ? Theme.textValue : Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                 lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
                                 anchors.verticalCenter: parent.verticalCenter; renderType: Theme.textCrisp }
                         }
@@ -552,7 +552,7 @@ Item {
                         // hero: Caveat (Theme.fScript), scaled by Theme.scriptScale, NEVER negative tracking
                         text: start.view === "all" ? (launcher.alphaMode ? qsTr("All apps") : launcher.catLabel(launcher.activeCat))
                                                    : launcher.helloLine
-                        color: Theme.text
+                        color: Theme.textValue
                         x: start.view === "all" ? 0 : -start.opticalScript
                         width: body.colW + (start.view === "all" ? 0 : start.opticalScript); elide: Text.ElideRight
                         font.family: start.view === "all" ? Theme.fUiTitle : Theme.fScript
@@ -566,7 +566,7 @@ Item {
                         text: start.view === "all"
                               ? (launcher.rosterApps.length + " " + qsTr("apps") + (launcher.alphaMode ? "  ·  " + qsTr("A to Z") : ""))
                               : Qt.formatDate(start.now, "dddd · d MMMM")
-                        color: Theme.textMuted; font.family: Theme.fUi
+                        color: Theme.textSoft; font.family: Theme.fUi
                         font.pixelSize: start.hero ? Theme.tHead : Theme.tBody
                         lineHeightMode: Text.FixedHeight; lineHeight: start.hero ? start.lhHead : Theme.lhBody
                         renderType: Theme.textCrisp
@@ -671,7 +671,7 @@ Item {
                                 readonly property bool hot: launcher.kbIs("more", 0) || moreHov.hovered
                                 Text { anchors.right: parent.right
                                     text: moreLink.hot ? qsTr("All apps") + "  ›" : start.pinned.length
-                                    color: moreLink.hot ? Theme.text : Theme.textDim
+                                    color: moreLink.hot ? Theme.textValue : Theme.textLabel
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel
                                     renderType: Theme.textCrisp }
                                 HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
@@ -708,7 +708,7 @@ Item {
                             visible: start.pinned.length === 0
                             width: body.colW; wrapMode: Text.WordWrap
                             text: qsTr("Nothing pinned yet. Right-click any app and choose Pin to Start.")
-                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                            color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
                         }
                     }
@@ -735,7 +735,7 @@ Item {
                                         FileMark { name: rc.modelData.name; anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4 - Theme.s2; anchors.verticalCenter: parent.verticalCenter
                                             textFormat: Text.PlainText
-                                            text: rc.modelData.name; elide: Text.ElideMiddle; color: Theme.text
+                                            text: rc.modelData.name; elide: Text.ElideMiddle; color: Theme.textValue
                                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
                                             renderType: Theme.textCrisp }
                                         HoverHandler { id: rcHov; cursorShape: Qt.PointingHandCursor }
@@ -750,7 +750,7 @@ Item {
                                     width: (body.colW - Theme.s6) / 2; wrapMode: Text.WordWrap
                                     topPadding: Theme.s4
                                     text: qsTr("Files you open will show up here.")
-                                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                    color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                     lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
                                 }
                             }
@@ -774,7 +774,7 @@ Item {
                                         LookGlyph { name: start.placeGlyph(pl.modelData.name); anchors.verticalCenter: parent.verticalCenter }
                                         Text { x: Theme.s9 + Theme.s4; width: parent.width - Theme.s9 - Theme.s4; anchors.verticalCenter: parent.verticalCenter
                                             textFormat: Text.PlainText
-                                            text: pl.modelData.name; elide: Text.ElideRight; color: Theme.text
+                                            text: pl.modelData.name; elide: Text.ElideRight; color: Theme.textValue
                                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody
                                             renderType: Theme.textCrisp }
                                         HoverHandler { id: plHov; cursorShape: Qt.PointingHandCursor }
@@ -897,16 +897,16 @@ Item {
                                     x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - x - ansKind.width - Theme.s6 - Theme.s4
                                     Text { textFormat: Text.PlainText; text: launcher.answer ? launcher.answer.text : ""; width: parent.width; elide: Text.ElideRight
-                                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                                        color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         lineHeightMode: Text.FixedHeight; lineHeight: start.lhTitle; renderType: Theme.textCrisp }
                                     Text { textFormat: Text.PlainText; text: launcher.answer ? launcher.answer.line : ""; width: parent.width; elide: Text.ElideRight
-                                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                        color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                         lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
                                 }
                                 Text { id: ansKind
                                     anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
                                     text: launcher.answerCopied ? qsTr("Copied") : qsTr("Copy  ·  Enter")
-                                    color: launcher.answerCopied ? Theme.ok : Theme.textDim
+                                    color: launcher.answerCopied ? Theme.okMi : Theme.textLabel
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                     lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp }
                                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -960,7 +960,7 @@ Item {
                             text: StartCalc.isDefineQuery(launcher.query)
                                   ? qsTr("There is no dictionary on this computer, so words cannot be looked up here. Press Enter to search everything installed.")
                                   : qsTr("Nothing matches “%1”. Press Enter to search everything installed.").arg(String(launcher.query).trim())
-                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                            color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; renderType: Theme.textCrisp
                         }
                     }
@@ -983,7 +983,7 @@ Item {
                     HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.rose ? Theme.rPlate : Theme.r2
                         hovered: acctHov.hovered; pressed: acctTap.pressed }
                     CutRectFine { id: av; width: Theme.s10; height: Theme.s10; radius: Theme.s10 / 2; anchors.verticalCenter: parent.verticalCenter
-                        gradTop: Theme.rose ? Theme.inkTop : Theme.violetBody; gradMid: Theme.rose ? Theme.inkTop : Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder)); gradFoot: Theme.rose ? Theme.roseIndigo : Theme.violetDeep
+                        gradTop: Theme.rose ? Theme.inkTop : Theme.violetDark; gradMid: Theme.rose ? Theme.inkTop : Qt.tint(Theme.violetDark, Theme.soften(Theme.violetDark, Theme.aBorder)); gradFoot: Theme.rose ? Theme.roseIndigo : Theme.violetDark
                         borderWidth: 1; borderColor: Theme.soften(Theme.seamInk, Theme.aStrong)
                         Text { anchors.centerIn: parent; visible: face.status !== Image.Ready
                             textFormat: Text.PlainText
@@ -1003,9 +1003,9 @@ Item {
                     Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
                         Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
                     Column { x: Theme.s10 + Theme.s4; anchors.verticalCenter: parent.verticalCenter
-                        Text { id: nameText; textFormat: Text.PlainText; text: launcher.userName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                        Text { id: nameText; textFormat: Text.PlainText; text: launcher.userName; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             lineHeightMode: Text.FixedHeight; lineHeight: Theme.lhBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                        Text { id: hostText; textFormat: Text.PlainText; text: launcher.hostName; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        Text { id: hostText; textFormat: Text.PlainText; text: launcher.hostName; color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             lineHeightMode: Text.FixedHeight; lineHeight: start.lhLabel; renderType: Theme.textCrisp } }
                     HoverHandler { id: acctHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: acctTap; onTapped: launcher.openQmlSettings("account") }
@@ -1031,14 +1031,14 @@ Item {
                             width: Theme.s10; height: Theme.s10; radius: Theme.r2
                             color: Theme.soften(start.hot0, Theme.aFaint)
                             border.width: 1
-                            border.color: fb.accent ? Theme.soften(Theme.copper, fb.kb ? 0.9 : 0.7)
+                            border.color: fb.accent ? Theme.soften(Theme.weave, fb.kb ? 0.9 : 0.7)
                                                     : Theme.soften(fb.kb ? start.hot0 : Theme.seamInk, Theme.aBorder)
                             HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: fb.radius
                                 hovered: fbHov.hovered; pressed: fbTap.pressed }
                             SetGlyph { anchors.centerIn: parent
                                 name: fb.modelData.key === "settings" ? "gear" : (fb.modelData.key === "lock" ? "lock" : "power")
                                 size: Theme.iconSmallMax
-                                color: fb.accent ? Theme.copperGlow : Theme.textBase
+                                color: fb.accent ? Theme.weaveGlow : Theme.textBase
                                 // the drawn lock is two-tone (its keyhole takes SetGlyph's accent):
                                 // only Power is accented, so the keyhole is ink as well
                                 accent: Theme.textBase }
@@ -1050,7 +1050,7 @@ Item {
                                 anchors.bottom: parent.top; anchors.bottomMargin: Theme.s4
                                 width: tipText.implicitWidth + 2 * Theme.s4; height: start.lhLabel + Theme.s2
                                 StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; seam: true; floorOn: true }
-                                Text { id: tipText; anchors.centerIn: parent; textFormat: Text.PlainText; text: fb.modelData.label; color: Theme.text
+                                Text { id: tipText; anchors.centerIn: parent; textFormat: Text.PlainText; text: fb.modelData.label; color: Theme.textValue
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                             }
                             HoverHandler { id: fbHov; cursorShape: Qt.PointingHandCursor }
@@ -1069,7 +1069,7 @@ Item {
                 y: body.height - height - Theme.s8
                 width: hintText.implicitWidth + 2 * Theme.s6; height: Theme.s10
                 StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; seam: true; floorOn: true }
-                Text { id: hintText; anchors.centerIn: parent; text: start.dragHint; color: Theme.text
+                Text { id: hintText; anchors.centerIn: parent; text: start.dragHint; color: Theme.textValue
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
             }
 

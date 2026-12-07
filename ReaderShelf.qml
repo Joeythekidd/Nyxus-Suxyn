@@ -85,7 +85,7 @@ Item {
                         Layout.fillWidth: true
                         textFormat: Text.PlainText
                         text: sh.hero ? sh.hero.title : ""
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Pal.fonts.serif.family
                         font.pixelSize: 22
                         elide: Text.ElideRight
@@ -94,7 +94,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: sh.hero ? [sh.hero.author, sh.kindLabel(sh.hero.kind), sh.ago(sh.hero.seen)].filter(function (x) { return x; }).join("  ·  ") : ""
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -117,7 +117,7 @@ Item {
                         }
                         Text {
                             text: sh.hero ? sh.stateText(sh.hero) : ""
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
@@ -212,7 +212,7 @@ Item {
                     width: cv.width
                     textFormat: Text.PlainText
                     text: tile.modelData.title
-                    color: tile.modelData.missing ? Theme.textMuted : Theme.text
+                    color: tile.modelData.missing ? Theme.textSoft : Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Font.DemiBold
@@ -224,7 +224,7 @@ Item {
                     y: tTitle.y + tTitle.height + 2
                     width: cv.width
                     text: (tile.modelData.author ? tile.modelData.author + "  ·  " : "") + sh.stateText(tile.modelData)
-                    color: tile.modelData.finished ? Theme.ok : Theme.textMuted
+                    color: tile.modelData.finished ? Theme.okMi : Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     elide: Text.ElideRight
@@ -312,7 +312,7 @@ Item {
                                 Layout.fillWidth: true
                                 textFormat: Text.PlainText
                                 text: lr.modelData.title
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.DemiBold
@@ -323,7 +323,7 @@ Item {
                                 Layout.fillWidth: true
                                 textFormat: Text.PlainText
                                 text: lr.modelData.author || lr.modelData.path
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 elide: Text.ElideMiddle
@@ -333,7 +333,7 @@ Item {
                         Text {
                             Layout.preferredWidth: 56
                             text: sh.kindLabel(lr.modelData.kind)
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
@@ -345,7 +345,7 @@ Item {
                             spacing: 4
                             Text {
                                 text: sh.stateText(lr.modelData)
-                                color: lr.modelData.finished ? Theme.ok : Theme.text
+                                color: lr.modelData.finished ? Theme.okMi : Theme.textValue
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 renderType: Theme.textCrisp
@@ -360,7 +360,7 @@ Item {
                         Text {
                             Layout.preferredWidth: 104
                             text: sh.ago(lr.modelData.seen)
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
@@ -368,7 +368,7 @@ Item {
                         Text {
                             Layout.preferredWidth: 64
                             text: lr.modelData.sizeText || ""
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                             horizontalAlignment: Text.AlignRight

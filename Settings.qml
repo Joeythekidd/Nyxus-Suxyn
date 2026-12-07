@@ -774,7 +774,7 @@ FloatingWindow {
                         width: parent.width - x - Theme.s4 - (keycap.visible ? keycap.width + Theme.s4 : 24)
                         text: win.query
                         onTextChanged: win.query = text
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         selectByMouse: true
@@ -805,7 +805,7 @@ FloatingWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: search.text === ""
                             text: qsTr("Find a setting")
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                         }
@@ -822,7 +822,7 @@ FloatingWindow {
                         Text {
                             id: kcText
                             anchors.centerIn: parent
-                            text: "Ctrl F"; color: Theme.textMuted
+                            text: "Ctrl F"; color: Theme.textSoft
                             font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
                         }
@@ -831,7 +831,7 @@ FloatingWindow {
                         visible: search.text !== ""
                         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
                         name: "x"; size: 16
-                        color: clearHov.hovered ? Theme.text : Theme.textMuted
+                        color: clearHov.hovered ? Theme.textValue : Theme.textSoft
                         HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: { search.text = ""; search.forceActiveFocus(); } }
                     }
@@ -849,7 +849,7 @@ FloatingWindow {
                 Text {
                     id: indexLabel
                     x: Theme.s6 + Theme.s4; y: searchBox.y + searchBox.height + Theme.s8
-                    text: qsTr("SETTINGS"); color: Theme.textMuted
+                    text: qsTr("SETTINGS"); color: Theme.textSoft
                     font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel
                     renderType: Theme.textCrisp
                 }
@@ -916,7 +916,7 @@ FloatingWindow {
                           ? qsTr("settings.json is unreadable — showing defaults, nothing overwritten")
                           : (SettingsStore.status !== "" ? SettingsStore.status
                                                          : "Nyxus Suxyn · " + win.machineFact("host"))
-                    color: SettingsStore.parseError !== "" ? Theme.warn : Theme.textDim
+                    color: SettingsStore.parseError !== "" ? Theme.warnMi : Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -966,7 +966,7 @@ FloatingWindow {
                                     anchors.verticalCenter: parent.verticalCenter
                                     textFormat: Text.PlainText
                                     text: crumb.modelData.label
-                                    color: crumb.last || crumbHov.hovered ? Theme.text : Theme.textMuted
+                                    color: crumb.last || crumbHov.hovered ? Theme.textValue : Theme.textSoft
                                     font.family: crumb.last ? Theme.fUiTitle : Theme.fUi
                                     font.pixelSize: crumb.last ? Theme.tTitle : Theme.tBody
                                     font.weight: crumb.last ? Font.DemiBold : Font.Normal
@@ -978,7 +978,7 @@ FloatingWindow {
                                     renderType: Theme.textCrisp
                                     visible: !crumb.last
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "›"; color: Theme.textDim
+                                    text: "›"; color: Theme.textLabel
                                     font.family: Theme.fUi; font.pixelSize: Theme.tHead
                                 }
                             }
@@ -990,16 +990,16 @@ FloatingWindow {
                         id: closeBtn
                         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
                         width: 32; height: 32; radius: Theme.r2
-                        color: Theme.soften(Theme.textDim, closeHov.hovered ? Theme.aRim : Theme.aWash)
+                        color: Theme.soften(Theme.textLabel, closeHov.hovered ? Theme.aRim : Theme.aWash)
                         border.width: 1
-                        border.color: Theme.soften(closeHov.hovered ? Theme.danger : Theme.seamInk, Theme.aBorder)
+                        border.color: Theme.soften(closeHov.hovered ? Theme.dangerMi : Theme.seamInk, Theme.aBorder)
                         activeFocusOnTab: true
                         Keys.onReturnPressed: Bus.settingsOpen = false
                         Keys.onSpacePressed: Bus.settingsOpen = false
                         Text {
                             renderType: Theme.textCrisp
                             anchors.centerIn: parent
-                            text: "✕"; color: closeHov.hovered ? Theme.text : Theme.textMuted
+                            text: "✕"; color: closeHov.hovered ? Theme.textValue : Theme.textSoft
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody
                         }
                         HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
@@ -1091,7 +1091,7 @@ FloatingWindow {
                         text: qsTr("This page could not be loaded.\n")
                               + pageLoader.source
                               + "\n\nThe rest of Settings is unaffected."
-                        color: Theme.warn
+                        color: Theme.warnMi
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
                     }
@@ -1127,7 +1127,7 @@ FloatingWindow {
                             Rectangle {
                                 required property int index
                                 width: 6; height: 6; radius: 3
-                                color: index === pageBusy.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
+                                color: index === pageBusy.step ? Theme.textValue : Theme.soften(Theme.textLabel, Theme.aRule)
                             }
                         }
                     }
@@ -1167,7 +1167,7 @@ FloatingWindow {
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.DemiBold
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
 
                 Repeater {
@@ -1204,7 +1204,7 @@ FloatingWindow {
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Black
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -1217,7 +1217,7 @@ FloatingWindow {
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.Medium
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -1228,7 +1228,7 @@ FloatingWindow {
                                           + (hit.modelData.hit ? "  ›  " + hit.modelData.title : "")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                     elide: Text.ElideRight
                                 }
                             }
@@ -1252,7 +1252,7 @@ FloatingWindow {
                           + qsTr("↑ ↓ to move · Enter to open · Esc to clear")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
             }
         }

@@ -121,7 +121,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: pane.error.length ? pane.error : (pane.busy ? qsTr("Converting…") : qsTr("Pick a second picture"))
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -154,7 +154,7 @@ Item {
                 text: pane.name + (pane.sub.length ? "  ·  " + pane.sub : "")
                 width: Math.min(implicitWidth, pane.width - 100)
                 elide: Text.ElideMiddle
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption + 1
                 renderType: Theme.textCrisp

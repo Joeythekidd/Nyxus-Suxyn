@@ -53,10 +53,10 @@ Item {
         anchors.fill: parent; radius: Theme.r2
         color: nav.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
         border.width: nav.current ? 1 : 0
-        border.color: Theme.soften(Theme.copper, 0.7)
+        border.color: Theme.soften(Theme.weave, 0.7)
     }
     Rectangle { visible: nav.current; x: Theme.rose ? 2 : 0; anchors.verticalCenter: parent.verticalCenter
-        width: 4; height: 20; radius: 2; color: Theme.copper }
+        width: 4; height: 20; radius: 2; color: Theme.weave }
     HoverWash {
         anchors.fill: parent
         radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
@@ -67,13 +67,13 @@ Item {
     Text { x: Theme.s6 + 22 + Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - cnt.width - Theme.s6 - Theme.s4; elide: Text.ElideRight
         textFormat: Text.PlainText
-        text: nav.label; color: nav.current ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.rose && nav.hot ? Theme.text : Theme.textMuted
+        text: nav.label; color: nav.current ? (Theme.rose ? Theme.roseWhite : Theme.textValue) : Theme.rose && nav.hot ? Theme.textValue : Theme.textSoft
         style: Theme.rose && nav.current ? Text.Raised : Text.Normal; styleColor: Theme.roseShadowInk
         font.family: Theme.fUi; font.pixelSize: Theme.tBody
         font.weight: Theme.rose ? Font.Medium : nav.current ? Font.DemiBold : Font.Normal; renderType: Theme.textCrisp }
     Text { id: cnt
         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
-        text: nav.count; color: Theme.rose && nav.current ? Theme.roseWhite : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
+        text: nav.count; color: Theme.rose && nav.current ? Theme.roseWhite : Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
         renderType: Theme.textCrisp }
     RoseRing { shown: nav.focusRing || nav.activeFocus; ringRadius: Theme.r2
         anchors.margins: 0; radius: Theme.rose ? Theme.rPlate : Theme.r2 }

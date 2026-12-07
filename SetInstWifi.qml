@@ -94,7 +94,7 @@ SetCard {
         width: 32; height: 32
         SetDisc { anchors.fill: parent; disc: "wifi-" + Math.max(1, Math.min(4, wd.level)); size: 32 }
         // 10 px at (20, 19): clear of the inner arc's end, on the ring like the approved VPN disc's lock
-        SetGlyph { visible: wd.secured; name: "lock"; size: 10; color: Theme.ok; x: 20; y: 19 }
+        SetGlyph { visible: wd.secured; name: "lock"; size: 10; color: Theme.okMi; x: 20; y: 19 }
     }
     SetRow {
         visible: Sys.hasWifi && Sys.wifiOn

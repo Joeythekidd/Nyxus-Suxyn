@@ -125,7 +125,7 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         text: sld.format(sld._shown) + sld.suffix
-        color: drag.active || hov.hovered || sld.activeFocus ? Theme.text : Theme.textMuted
+        color: drag.active || hov.hovered || sld.activeFocus ? Theme.textValue : Theme.textSoft
         font.family: Theme.fNum
         font.pixelSize: Theme.tLabel
         horizontalAlignment: Text.AlignRight
@@ -150,7 +150,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             x: 8; width: parent.width - 16; height: 8; radius: 4
             color: Theme.rose ? "transparent" : Theme.soften(Theme.void_, 0.9)
-            border.width: Theme.rose ? 0 : 1; border.color: Theme.soften(Theme.text, Theme.aFaint)
+            border.width: Theme.rose ? 0 : 1; border.color: Theme.soften(Theme.textValue, Theme.aFaint)
             // ROSE (PORT.md 3.3): the carved groove, the ramp across the fill up to the pearl
             RoseGroove { visible: Theme.rose; anchors.fill: parent; slider: true
                 fillW: sld._frac > 0.001 ? Math.round(Math.max(8, thumb.x - rail.x + 8)) : 0 }
@@ -172,7 +172,7 @@ Item {
                 width: 3; height: parent.height - 2; y: 1
                 radius: 1.5
                 x: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)) + 1 - width
-                color: Theme.copperGlow
+                color: Theme.weaveGlow
                 opacity: drag.active || hov.hovered || sld.activeFocus ? 1.0 : 0.8
             }
             // detents, when there are few enough to mean something
@@ -193,9 +193,9 @@ Item {
             width: 16; height: 16; radius: 8
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
-            color: Theme.rose ? "transparent" : Theme.text
+            color: Theme.rose ? "transparent" : Theme.textValue
             border.width: Theme.rose ? 0 : 1
-            border.color: drag.active || hov.hovered ? Theme.copper : Theme.lookSeam
+            border.color: drag.active || hov.hovered ? Theme.weave : Theme.lookSeam
             scale: !Theme.rose && drag.active ? 1.12 : 1.0
             Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
             RosePearl { visible: Theme.rose; hot: hov.hovered || sld.activeFocus; held: drag.active }
@@ -261,6 +261,6 @@ Item {
     RoseRing {
         shown: sld.activeFocus && sld.enabled
         gap: 2; ringRadius: Theme.r1
-        today: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
+        today: Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 }

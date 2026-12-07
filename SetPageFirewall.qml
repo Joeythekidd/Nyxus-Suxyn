@@ -773,7 +773,7 @@ SetPage {
                         x: Theme.s6 + 32 + Theme.s5          // under the row's text (icon slot + gap)
                         width: lw.width - x - Theme.s6
                         text: modelData
-                        color: Theme.warn
+                        color: Theme.warnMi
                         wrapMode: Text.Wrap
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
@@ -785,7 +785,7 @@ SetPage {
                     width: lw.width - x - Theme.s6
                     bottomPadding: Theme.s3
                     text: qsTr("Program: %1").arg(lw.modelData.process || "")
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     wrapMode: Text.Wrap
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp

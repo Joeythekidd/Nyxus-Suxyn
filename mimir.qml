@@ -198,7 +198,7 @@ ShellRoot {
                     Text {
                         renderType: Theme.textCrisp
                         text: root.mode === "focus" ? "Mimir · chat " + (root.focusIdx + 1) : "Mimir"
-                        color: Theme.text; font.pixelSize: 17; font.weight: Font.Medium
+                        color: Theme.textValue; font.pixelSize: 17; font.weight: Font.Medium
                     }
                     Item { Layout.fillWidth: true }
                         HeaderBtn {
@@ -249,7 +249,7 @@ ShellRoot {
         color: ma.containsMouse ? Theme.glassFill : "transparent"
         border.color: Qt.rgba(root.pale.r, root.pale.g, root.pale.b, ma.containsMouse ? 0.45 : 0)
         border.width: 1
-        Text { renderType: Theme.textCrisp; id: t; anchors.centerIn: parent; textFormat: Text.PlainText; text: parent.label; color: Theme.textDim; font.pixelSize: 13 }
+        Text { renderType: Theme.textCrisp; id: t; anchors.centerIn: parent; textFormat: Text.PlainText; text: parent.label; color: Theme.textLabel; font.pixelSize: 13 }
         MouseArea { id: ma; anchors.fill: parent; hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor; onClicked: parent.tap() }
     }
@@ -293,7 +293,7 @@ ShellRoot {
                     id: body
                     width: parent.width
                     text: cp.transcript
-                    color: Theme.text
+                    color: Theme.textValue
                     font.pixelSize: cp.big ? 14 : 12
                     wrapMode: Text.WordWrap
                     textFormat: Text.PlainText
@@ -314,7 +314,7 @@ ShellRoot {
                         renderType: Theme.textCrisp
                         id: input
                         Layout.fillWidth: true
-                        color: Theme.text
+                        color: Theme.textValue
                         font.pixelSize: cp.big ? 15 : 12
                         clip: true
                         focus: cp.big
@@ -333,13 +333,13 @@ ShellRoot {
                             renderType: Theme.textCrisp
                             anchors.verticalCenter: parent.verticalCenter
                             text: cp.big ? "Ask Mimir…" : "Ask…"
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.pixelSize: cp.big ? 15 : 12
                             visible: input.text.length === 0
                         }
                     }
                     Text { renderType: Theme.textCrisp; text: (root.pending[cp.idx] === true) ? "…" : "⏎"
-                           color: Theme.textDim; font.pixelSize: 14 }
+                           color: Theme.textLabel; font.pixelSize: 14 }
                 }
             }
         }

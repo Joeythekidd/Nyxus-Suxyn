@@ -175,8 +175,8 @@ Item {
                         if (!h || !h.r) return;
                         var m = cv.peak(h);
                         // the three channels, each a translucent fill so where they overlap it reads as a mix
-                        cv.draw(ctx, h.r, m, Theme.soften(Theme.danger, 0.30), Theme.soften(Theme.danger, 0.75));
-                        cv.draw(ctx, h.g, m, Theme.soften(Theme.ok, 0.30), Theme.soften(Theme.ok, 0.75));
+                        cv.draw(ctx, h.r, m, Theme.soften(Theme.dangerMi, 0.30), Theme.soften(Theme.dangerMi, 0.75));
+                        cv.draw(ctx, h.g, m, Theme.soften(Theme.okMi, 0.30), Theme.soften(Theme.okMi, 0.75));
                         cv.draw(ctx, h.b, m, Theme.soften(Theme.tealInk, 0.30), Theme.soften(Theme.tealInk, 0.75));
                     }
                 }
@@ -184,7 +184,7 @@ Item {
                     visible: !info.hist || !info.hist.r
                     anchors.centerIn: parent
                     text: qsTr("Reading…")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp
@@ -196,20 +196,20 @@ Item {
                 spacing: Theme.s4
                 Text {
                     text: qsTr("Mean %1%").arg(info.hist ? Math.round(info.hist.mean * 100) : 0)
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 }
                 Item { Layout.fillWidth: true }
                 Text {
                     readonly property real lo: info.hist ? info.hist.clipLow : 0
                     text: qsTr("Shadows %1%").arg((lo * 100).toFixed(lo > 0 && lo < 0.001 ? 2 : 1))
-                    color: lo > 0.02 ? Theme.warn : Theme.textMuted
+                    color: lo > 0.02 ? Theme.warnMi : Theme.textSoft
                     font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 }
                 Text {
                     readonly property real hi: info.hist ? info.hist.clipHigh : 0
                     text: qsTr("Lights %1%").arg((hi * 100).toFixed(hi > 0 && hi < 0.001 ? 2 : 1))
-                    color: hi > 0.02 ? Theme.warn : Theme.textMuted
+                    color: hi > 0.02 ? Theme.warnMi : Theme.textSoft
                     font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 }
             }
@@ -234,7 +234,7 @@ Item {
                                 Layout.preferredWidth: 92
                                 Layout.alignment: Qt.AlignTop
                                 text: kv.modelData[0]
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 elide: Text.ElideRight
@@ -243,7 +243,7 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: kv.modelData[1]
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 font.features: ({ "tnum": 1 })

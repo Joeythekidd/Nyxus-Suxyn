@@ -137,7 +137,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             textFormat: Text.PlainText
             text: face.caption
-            color: face.lit ? Theme.text : Theme.textMuted
+            color: face.lit ? Theme.textValue : Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             horizontalAlignment: Text.AlignHCenter

@@ -17,7 +17,7 @@ Reflection {
     property string name: ""            // the initial fallback
     property string label: ""           // Start button: the wordmark
     property font labelFont
-    property color labelColor: Theme.text
+    property color labelColor: Theme.textValue
     property bool hot: false            // hover: same lift + scale the tile makes
     property real lift: hot ? 3 : 0
     property real grow: hot ? 1.08 : 1.0

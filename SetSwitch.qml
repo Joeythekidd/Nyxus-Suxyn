@@ -63,15 +63,15 @@ Item {
         // the pointer over it lights it in BOTH states (an on switch had no hover at all: KitTest, lane 1).
         // At rest the approved values (StSwitch: accent 0.85 / textDim 0.22); under the pointer one rung up.
         color: sw.checked ? Theme.soften(Theme.accent, hov.hovered ? Theme.aSolid : Theme.aFocus)
-                          : Theme.soften(Theme.textDim, hov.hovered ? Theme.aHover : Theme.aRim)
+                          : Theme.soften(Theme.textLabel, hov.hovered ? Theme.aHover : Theme.aRim)
         border.width: 1
-        border.color: sw.checked ? Theme.soften(Theme.copper, hov.hovered ? 0.95 : 0.75)     // copper weave: the rim of what is on
+        border.color: sw.checked ? Theme.soften(Theme.weave, hov.hovered ? 0.95 : 0.75)     // copper weave: the rim of what is on
                                  : Theme.soften(Theme.lookSeam, hov.hovered ? Theme.aFocus : Theme.aStrong)
         Rectangle {
             id: knob
             width: 16; height: 16; radius: 8; y: 4
             x: sw.checked ? track.width - 16 - 4 : 4
-            color: sw.checked ? Theme.text : Theme.textMuted
+            color: sw.checked ? Theme.textValue : Theme.textSoft
             gradient: Theme.rose ? knobG : null
             Gradient { id: knobG
                 GradientStop { position: 0.3; color: sw.checked ? Theme.roseWhite : Theme.roseKnobTop }
@@ -113,7 +113,7 @@ Item {
         anchors.fill: track
         shown: sw.activeFocus && sw.enabled
         gap: 3; ringRadius: Theme.rFull; roseRadius: sw.height / 2
-        today: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
+        today: Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 
     StatusPip {

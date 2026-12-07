@@ -185,11 +185,11 @@ FocusScope {
             x: Theme.s7; y: Theme.s7
             width: sc.width - 2 * Theme.s7
             spacing: Theme.s4
-            Text { textFormat: Text.PlainText; text: sc.title; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; text: sc.title; color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
         }
     }
     component Label: Text {
-        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+        color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
     }
 
     // ══ NAME ══
@@ -251,7 +251,7 @@ FocusScope {
                         required property var modelData
                         Layout.fillWidth: true
                         Label { renderType: Theme.textCrisp; Layout.preferredWidth: 96; text: modelData.k }
-                        Text { Layout.fillWidth: true; text: modelData.v; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { Layout.fillWidth: true; text: modelData.v; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                 }
                 Row {
@@ -263,7 +263,7 @@ FocusScope {
                             required property int index
                             width: 20; height: 20
                             readonly property int cur: sh.infoTrack ? sh.a.ratingOf(sh.infoTrack) : 0
-                            MediaGlyph { anchors.centerIn: parent; name: is.cur > is.index ? "star-fill" : "star"; size: 16; color: is.cur > is.index ? Theme.weaveGlow : Theme.textDim }
+                            MediaGlyph { anchors.centerIn: parent; name: is.cur > is.index ? "star-fill" : "star"; size: 16; color: is.cur > is.index ? Theme.weaveGlow : Theme.textLabel }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: sh.a.rate([sh.infoPath], is.cur === is.index + 1 ? 0 : is.index + 1) }
                         }
@@ -299,12 +299,12 @@ FocusScope {
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("Changes are kept by Media as corrections — the music file itself is never rewritten, so nothing can damage it. “Use the file's tags” removes them.")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                 }
                 Text {
                     Layout.fillWidth: true
                     text: sh.infoPath
-                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; wrapMode: Text.WrapAnywhere; renderType: Theme.textCrisp
+                    color: Theme.textSoft; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; wrapMode: Text.WrapAnywhere; renderType: Theme.textCrisp
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -408,7 +408,7 @@ FocusScope {
             Layout.fillWidth: true
             Text {
                 text: sh.draftCount === 1 ? qsTr("1 song matches right now") : qsTr("%1 songs match right now").arg(sh.draftCount)
-                color: sh.draftCount ? Theme.tealInk : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp
+                color: sh.draftCount ? Theme.tealInk : Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp
             }
             Item { Layout.fillWidth: true }
             AppGhost { mark: qsTr("Cancel"); onTapped: sh.close() }
@@ -430,7 +430,7 @@ FocusScope {
         Text {
             Layout.fillWidth: true
             text: qsTr("Media connects to the station only when you press play. Streams play through the same Sound & EQ chain.")
-            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+            color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
         }
         RowLayout {
             Layout.fillWidth: true
@@ -478,12 +478,12 @@ FocusScope {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(44, kt.implicitWidth + 2 * Theme.s3); height: 22; radius: 5
                         color: Theme.soften(Theme.washDim, 0.12); border.width: 1; border.color: Theme.soften(Theme.seamInk, 0.7)
-                        Text { id: kt; anchors.centerIn: parent; text: kr.modelData[0]; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                        Text { id: kt; anchors.centerIn: parent; text: kr.modelData[0]; color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     }
                     Text {
                         x: 150; anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 150
-                        text: kr.modelData[1]; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
+                        text: kr.modelData[1]; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
                     }
                 }
             }

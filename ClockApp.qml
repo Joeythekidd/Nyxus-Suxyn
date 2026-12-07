@@ -748,7 +748,7 @@ AppWindow {
     component Big: Text {
         property int px: 40
         renderType: Theme.textCrisp
-        color: Theme.text
+        color: Theme.textValue
         font.family: Theme.fNum
         font.pixelSize: px
         font.weight: Font.Light
@@ -756,7 +756,7 @@ AppWindow {
     }
     component Small: Text {
         renderType: Theme.textCrisp
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption + 1
         elide: Text.ElideRight
@@ -840,7 +840,7 @@ AppWindow {
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
                             textFormat: Text.PlainText
-                            text: ringRow.modelData.text; color: Theme.text
+                            text: ringRow.modelData.text; color: Theme.textValue
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                         }
                         Small { text: (ringRow.modelData.kind === "timer" ? qsTr("Timer") : qsTr("Alarm")) + " · " + Qt.formatTime(new Date(ringRow.modelData.at), win.fmt) + qsTr(" · Enter dismisses, Z snoozes") }
@@ -860,7 +860,7 @@ AppWindow {
                 Layout.alignment: Qt.AlignVCenter
                 textFormat: Text.PlainText
                 text: win.pageList.filter(function (p) { return p.key === win.page; })[0].label
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
             }
             AppDiv {}
@@ -874,7 +874,7 @@ AppWindow {
                     : win.page === "timers" ? (win.runningTimers.length ? qsTr("%1 running").arg(win.runningTimers.length) : qsTr("Nothing running"))
                     : win.page === "stopwatch" ? (win.swRun ? qsTr("Running") : win.swMs() > 0 ? qsTr("Stopped") : qsTr("Ready"))
                     : (win.focusRun ? qsTr("%1 · round %2 of %3").arg(win.phaseName(win.focusRun.phase)).arg(win.focusRun.round).arg(win.focusRun.rounds) : qsTr("%1 focused today").arg(win.durWords(win.todayFocus * 60000)))
-                color: win.flash.length ? Theme.icePrime : Theme.textMuted
+                color: win.flash.length ? Theme.icePrime : Theme.textSoft
             }
             trailing: [
                 Ghost { visible: win.page === "world"; icon: "plus"; mark: qsTr("Add city"); on: true; onTapped: zoneField.inputItem.forceActiveFocus() },
@@ -974,7 +974,7 @@ AppWindow {
                                 renderType: Theme.textCrisp
                                 text: (win.h12 ? Qt.formatTime(new Date(win.nowMs + win.compareMin * 60000), "AP") + "  ·  " : "")
                                       + Qt.formatDate(new Date(win.nowMs + win.compareMin * 60000), "dddd d MMMM")
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             }
                             Small { text: qsTr("Here · %1 · %2").arg(win.localAbbr || "local").arg(CW.utcLabel(win.localOff)) }
                         }
@@ -1038,12 +1038,12 @@ AppWindow {
                                                 lit: cyHov.hovered || cy.dragging
                                             }
                                             // grip
-                                            SetGlyph { x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; name: "grid"; size: 12; color: Theme.textDim; opacity: cyHov.hovered ? 1 : 0.35 }
+                                            SetGlyph { x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; name: "grid"; size: 12; color: Theme.textLabel; opacity: cyHov.hovered ? 1 : 0.35 }
                                             // day / night
                                             SetGlyph {
                                                 x: Theme.s7; anchors.verticalCenter: parent.verticalCenter
                                                 name: cy.modelData.night ? "moon" : "sun"; size: 20
-                                                color: cy.modelData.night ? Theme.lookLayer[3] : (cy.modelData.dusk ? Theme.copperGlow : Theme.goldGlow)
+                                                color: cy.modelData.night ? Theme.lookLayer[3] : (cy.modelData.dusk ? Theme.weaveGlow : Theme.goldGlow)
                                             }
                                             ColumnLayout {
                                                 x: Theme.s7 + 34; anchors.verticalCenter: parent.verticalCenter
@@ -1051,7 +1051,7 @@ AppWindow {
                                                 spacing: 0
                                                 Text {
                                                     renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
-                                                    text: cy.modelData.city; color: Theme.text
+                                                    text: cy.modelData.city; color: Theme.textValue
                                                     font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold
                                                 }
                                                 Small {
@@ -1073,7 +1073,7 @@ AppWindow {
                                                 Rectangle {
                                                     x: Math.round((parent.width - 4) * cy.modelData.frac); y: -3
                                                     width: 4; height: parent.height + 6; radius: 2
-                                                    color: cy.modelData.night ? Theme.lookLayer[3] : Theme.copperGlow
+                                                    color: cy.modelData.night ? Theme.lookLayer[3] : Theme.weaveGlow
                                                 }
                                             }
                                             Big {
@@ -1081,7 +1081,7 @@ AppWindow {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 px: 28
                                                 text: cy.modelData.time
-                                                color: win.compareMin !== 0 ? Theme.icePrime : Theme.text
+                                                color: win.compareMin !== 0 ? Theme.icePrime : Theme.textValue
                                             }
                                         }
                                         HoverHandler { id: cyHov; cursorShape: win.dragFrom >= 0 ? Qt.ClosedHandCursor : Qt.PointingHandCursor }
@@ -1158,9 +1158,9 @@ AppWindow {
                                         Text {
                                             renderType: Theme.textCrisp
                                             x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
-                                            text: sg.modelData.city + "  <font color='" + Theme.textMuted + "'>" + sg.modelData.region + " · " + CW.utcLabel(sg.modelData.utc) + "</font>"
+                                            text: sg.modelData.city + "  <font color='" + Theme.textSoft + "'>" + sg.modelData.region + " · " + CW.utcLabel(sg.modelData.utc) + "</font>"
                                             textFormat: Text.StyledText
-                                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                            color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                         }
                                         HoverHandler { id: sgHov; cursorShape: Qt.PointingHandCursor }
                                         TapHandler { id: rfTap1; onTapped: win.addZone(sg.modelData.zone) }
@@ -1206,7 +1206,7 @@ AppWindow {
                                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                                         px: 34
                                         text: win.bigTime(al.at)
-                                        color: al.a.done ? Theme.textDim : Theme.text
+                                        color: al.a.done ? Theme.textLabel : Theme.textValue
                                         Small { anchors.left: parent.right; anchors.leftMargin: Theme.s2; anchors.baseline: parent.baseline; visible: win.h12; text: Qt.formatTime(al.at, "AP") }
                                     }
                                     ColumnLayout {
@@ -1216,7 +1216,7 @@ AppWindow {
                                         Text {
                                             renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
                                             textFormat: Text.PlainText
-                                            text: al.a.text || qsTr("Alarm"); color: al.a.done ? Theme.textMuted : Theme.text
+                                            text: al.a.text || qsTr("Alarm"); color: al.a.done ? Theme.textSoft : Theme.textValue
                                             font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold
                                         }
                                         Small {
@@ -1225,7 +1225,7 @@ AppWindow {
                                         }
                                         Small {
                                             Layout.fillWidth: true
-                                            color: al.a.done ? Theme.textDim : (win.skipped(al.a) ? Theme.weaveGlow : Theme.icePrime)
+                                            color: al.a.done ? Theme.textLabel : (win.skipped(al.a) ? Theme.weaveGlow : Theme.icePrime)
                                             text: al.a.done ? qsTr("Off") : al.ring < 0 ? qsTr("Rang — set it again to reuse")
                                                 : (win.skipped(al.a) ? qsTr("Skipping one · ") : "") + qsTr("Rings in %1 · %2").arg(win.durWords(al.ring - win.nowMs)).arg(Qt.formatDateTime(new Date(al.ring), "ddd " + win.fmt))
                                         }
@@ -1360,7 +1360,7 @@ AppWindow {
                                             x: Theme.s6; y: Theme.s4
                                             px: 30
                                             text: win.hms(tm.remain / 1000)
-                                            color: tm.t.done ? Theme.textMuted : tm.remain < 10000 ? Theme.danger : tm.remain < 60000 ? Theme.weaveGlow : Theme.text
+                                            color: tm.t.done ? Theme.textSoft : tm.remain < 10000 ? Theme.dangerMi : tm.remain < 60000 ? Theme.weaveGlow : Theme.textValue
                                         }
                                         Small {
                                             x: Theme.s6; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s4
@@ -1424,7 +1424,7 @@ AppWindow {
                             anchors.centerIn: parent
                             px: 72
                             text: win.swFmt(win.swMs())
-                            color: win.swRun ? Theme.text : (win.swMs() > 0 ? Theme.textMuted : Theme.textDim)
+                            color: win.swRun ? Theme.textValue : (win.swMs() > 0 ? Theme.textSoft : Theme.textLabel)
                         }
                         Small {
                             anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
@@ -1460,7 +1460,7 @@ AppWindow {
                                 readonly property bool best: win.lapStats.best === lp.modelData.n
                                 readonly property bool worst: win.lapStats.worst === lp.modelData.n
                                 RowCard { anchors.fill: parent; lit: lpHov.hovered }
-                                Text { renderType: Theme.textCrisp; x: Theme.s5; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Lap %1").arg(lp.modelData.n); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                                Text { renderType: Theme.textCrisp; x: Theme.s5; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Lap %1").arg(lp.modelData.n); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                                 Text {
                                     renderType: Theme.textCrisp; x: parent.width * 0.3; anchors.verticalCenter: parent.verticalCenter
                                     visible: lp.best || lp.worst
@@ -1468,8 +1468,8 @@ AppWindow {
                                     color: lp.best ? Theme.icePrime : Theme.weaveGlow
                                     font.family: Theme.fNum; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
                                 }
-                                Big { x: parent.width * 0.48; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.lap); color: lp.best ? Theme.icePrime : lp.worst ? Theme.weaveGlow : Theme.text }
-                                Big { anchors.right: parent.right; anchors.rightMargin: Theme.s5; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.total); color: Theme.textMuted }
+                                Big { x: parent.width * 0.48; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.lap); color: lp.best ? Theme.icePrime : lp.worst ? Theme.weaveGlow : Theme.textValue }
+                                Big { anchors.right: parent.right; anchors.rightMargin: Theme.s5; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.total); color: Theme.textSoft }
                                 HoverHandler { id: lpHov }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
@@ -1523,7 +1523,7 @@ AppWindow {
                                 Layout.alignment: Qt.AlignHCenter
                                 px: 52
                                 text: win.focusTimer ? win.hms(win.timerLeft(win.focusTimer) / 1000) : win.hms(win.focus.work * 60)
-                                color: win.focusTimer && win.focusTimer.done ? Theme.textMuted : Theme.text
+                                color: win.focusTimer && win.focusTimer.done ? Theme.textSoft : Theme.textValue
                             }
                             Row {
                                 Layout.alignment: Qt.AlignHCenter
@@ -1586,11 +1586,11 @@ AppWindow {
                                 delegate: Rectangle {
                                     required property var modelData
                                     height: 24; width: sLab.implicitWidth + Theme.s5; radius: 4
-                                    color: Theme.soften(modelData.ok ? Theme.weaveGlow : Theme.text, modelData.ok ? 0.16 : 0.07)
-                                    border.width: 1; border.color: Theme.soften(modelData.ok ? Theme.weaveGlow : Theme.text, 0.30)
+                                    color: Theme.soften(modelData.ok ? Theme.weaveGlow : Theme.textValue, modelData.ok ? 0.16 : 0.07)
+                                    border.width: 1; border.color: Theme.soften(modelData.ok ? Theme.weaveGlow : Theme.textValue, 0.30)
                                     Text { id: sLab; anchors.centerIn: parent; renderType: Theme.textCrisp
                                         text: CW.fmtTime(new Date(modelData.t).getHours(), new Date(modelData.t).getMinutes(), win.fmt) + " · " + modelData.min + " min" + (modelData.ok ? "" : " · " + qsTr("stopped early"))
-                                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                                        color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                                 }
                             }
                         }
@@ -1624,14 +1624,14 @@ AppWindow {
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             y: parent.height - Math.max(3, (parent.height - 16) * modelData.min / weekBox.mx) - 16
                                             visible: modelData.min > 0
-                                            text: modelData.min + "m"; color: Theme.textMuted
+                                            text: modelData.min + "m"; color: Theme.textSoft
                                             font.family: Theme.fNum; font.pixelSize: Theme.tMicro
                                         }
                                         Text {
                                             renderType: Theme.textCrisp
                                             anchors.horizontalCenter: parent.horizontalCenter
                                             anchors.top: parent.bottom; anchors.topMargin: 2
-                                            text: modelData.day; color: modelData.today ? Theme.text : Theme.textDim
+                                            text: modelData.day; color: modelData.today ? Theme.textValue : Theme.textLabel
                                             font.family: Theme.fUi; font.pixelSize: Theme.tMicro
                                         }
                                     }
@@ -1656,7 +1656,7 @@ AppWindow {
                         id: undoRow
                         anchors.centerIn: parent
                         spacing: Theme.s4
-                        Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: win.undo ? win.undo.text : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                        Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: win.undo ? win.undo.text : ""; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                         Ghost { mark: qsTr("Undo  Ctrl+Z"); on: true; onTapped: win.doUndo() }
                     }
                 }
@@ -1726,7 +1726,7 @@ AppWindow {
                 horizontalAlignment: Text.AlignHCenter
                 textFormat: Text.PlainText
                 text: win.soundName(Reminders.soundChoices[win.edSound])
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody
             }
             Ghost { icon: "next"; onTapped: win.edSound = (win.edSound + 1) % Reminders.soundChoices.length }
             Ghost { icon: "sound"; mark: qsTr("Preview"); onTapped: Sys.playSound(Reminders.soundChoices[win.edSound] || "alert") }

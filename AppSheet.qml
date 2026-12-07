@@ -141,7 +141,7 @@ FocusScope {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: sh.title
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tHead
                 font.weight: Font.DemiBold
@@ -153,7 +153,7 @@ FocusScope {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: sh.body
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap

@@ -66,7 +66,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: Theme.s4
                     text: iv.d ? (iv.d.text || "") : ""
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fNum
                     font.pixelSize: iv.big ? Theme.tCaption : Theme.tMicro
                     wrapMode: Text.WrapAnywhere
@@ -90,7 +90,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: !!(iv.d && iv.d.duration)
                         text: iv.d ? (iv.d.duration || "") : ""
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tHead
                         renderType: Theme.textCrisp
@@ -101,7 +101,7 @@ Item {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: iv.d ? (iv.multi ? qsTr("%1 items").arg(iv.d.count) : (iv.d.name || "")) : ""
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tHead
                 font.weight: Font.DemiBold
@@ -118,7 +118,7 @@ Item {
                       : iv.d.virtual ? qsTr("%1 items").arg(iv.d.count || 0)
                       : (iv.d.dir ? qsTr("Folder") : win.kindText({ "kind": iv.d.kind, "type": String(iv.d.name || "").indexOf(".") > 0 ? String(iv.d.name).split(".").pop() : "" }))
                         + (iv.d.sizeText ? "  ·  " + String(iv.d.sizeText).replace(/ \(.*\)$/, "") : "")
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 wrapMode: Text.WordWrap
@@ -136,7 +136,7 @@ Item {
                         required property var modelData
                         width: ivCol.width
                         text: modelData
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideMiddle
@@ -148,7 +148,7 @@ Item {
                 visible: !!(iv.d && iv.d.locked)
                 Layout.fillWidth: true
                 text: qsTr("Locked with a password — open it in Archive to look inside.")
-                color: Theme.warn
+                color: Theme.warnMi
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 wrapMode: Text.WordWrap
@@ -189,7 +189,7 @@ Item {
                     Text {
                         Layout.preferredWidth: 78
                         text: ivRow.modelData[0]
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
@@ -197,7 +197,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: ivRow.modelData[1]
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: /^[-drwxst0-9 ]+$/.test(ivRow.modelData[1]) ? Theme.fNum : Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideMiddle
@@ -219,12 +219,12 @@ Item {
                         width: Math.max(2, Math.round(parent.width * Math.min(1, iv.d ? (iv.d.usedFrac || 0) : 0)))
                         height: parent.height
                         radius: 2
-                        color: (iv.d && iv.d.usedFrac > 0.9) ? Theme.danger : Theme.accInk
+                        color: (iv.d && iv.d.usedFrac > 0.9) ? Theme.dangerMi : Theme.accInk
                     }
                 }
                 Text {
                     text: iv.d ? qsTr("%1 of %2").arg(iv.d.freeText || "").arg(iv.d.diskText || "") : ""
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp

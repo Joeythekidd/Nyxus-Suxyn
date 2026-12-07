@@ -19,10 +19,10 @@ Item {
             GradientStop { position: 0.24; color: Theme.roseIndigo }
             GradientStop { position: 0.50; color: Theme.roseViolet }
             GradientStop { position: 0.76; color: Theme.rosePink }
-            GradientStop { position: 1.00; color: Theme.copperGlow } }
+            GradientStop { position: 1.00; color: Theme.weaveGlow } }
     }
     // now: a white point with an ink ring and a copper glow (decision #99: copper marks what is now)
-    RectangularShadow { x: n.litW - 3 - 2; y: n.height + 2 - 6 - 2; width: 10; height: 10; radius: 5; blur: 9; color: Theme.soften(Theme.copperGlow, 0.90) }
+    RectangularShadow { x: n.litW - 3 - 2; y: n.height + 2 - 6 - 2; width: 10; height: 10; radius: 5; blur: 9; color: Theme.soften(Theme.weaveGlow, 0.90) }
     Rectangle { x: n.litW - 4; y: n.height + 2 - 6 - 1; width: 8; height: 8; radius: 4; color: Theme.soften(Theme.roseInk, 0.60) }
     Rectangle { x: n.litW - 3; y: n.height + 2 - 6; width: 6; height: 6; radius: 3; color: Theme.roseWhite }
 }

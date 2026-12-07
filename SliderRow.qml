@@ -43,7 +43,7 @@ RowLayout {
         font.family: Theme.fIcon
         font.weight: Font.Black
         font.pixelSize: Theme.tBody
-        color: lane.pressing ? Theme.text : Theme.textMuted
+        color: lane.pressing ? Theme.textValue : Theme.textSoft
         horizontalAlignment: Text.AlignHCenter
         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
     }
@@ -236,7 +236,7 @@ RowLayout {
         Layout.preferredWidth: row.showReadout ? 38 : 0
         horizontalAlignment: Text.AlignRight
         text: Math.round(Math.max(0, Math.min(1, row.value)) * 100) + "%"
-        color: lane.pressing ? row.markFocus : Theme.textMuted
+        color: lane.pressing ? row.markFocus : Theme.textSoft
         font.family: Theme.fNum
         font.pixelSize: Theme.tMicro
     }

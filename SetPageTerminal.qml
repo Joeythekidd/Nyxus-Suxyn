@@ -285,7 +285,7 @@ SetPage {
                     renderType: Theme.textCrisp
                     font.family: page.fontShown
                     font.pixelSize: Math.round(page.vSize * 96 / 72)
-                    color: Theme.text
+                    color: Theme.textValue
                     elide: Text.ElideRight
                     width: parent.width
                     text: "~/projects  main  ❯ ls -la"

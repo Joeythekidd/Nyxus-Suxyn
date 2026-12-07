@@ -63,7 +63,7 @@ FocusScope {
     component Lbl: Text {
         textFormat: Text.PlainText
         renderType: Theme.textCrisp
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
         Layout.alignment: Qt.AlignVCenter
@@ -239,7 +239,7 @@ FocusScope {
                                 renderType: Theme.textCrisp
                                 textFormat: Text.PlainText
                                 text: ed.app.edSpanText()
-                                color: ed.app.edSpanBad() ? Theme.danger : Theme.textDim
+                                color: ed.app.edSpanBad() ? Theme.dangerMi : Theme.textLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 elide: Text.ElideRight
@@ -290,7 +290,7 @@ FocusScope {
                                 horizontalAlignment: Text.AlignHCenter
                                 textFormat: Text.PlainText
                                 text: ed.app.edInterval
-                                color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             }
                             AppGhost { compact: true; mark: "+"; enabled: ed.app.edInterval < 99; onTapped: ed.app.edInterval = Math.min(99, ed.app.edInterval + 1) }
                             Lbl { text: ed.app.unitWord(ed.app.edRepeat, ed.app.edInterval) }
@@ -320,7 +320,7 @@ FocusScope {
                                         renderType: Theme.textCrisp
                                         textFormat: Text.PlainText
                                         text: ["M", "T", "W", "T", "F", "S", "S"][wd.day]
-                                        color: wd.on ? Theme.text : Theme.textMuted
+                                        color: wd.on ? Theme.textValue : Theme.textSoft
                                         font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                                     }
                                     HoverHandler { id: wdHov; cursorShape: Qt.PointingHandCursor }
@@ -362,7 +362,7 @@ FocusScope {
                                 renderType: Theme.textCrisp
                                 textFormat: Text.PlainText
                                 text: ed.app.edCount === 1 ? qsTr("1 time") : qsTr("%1 times").arg(ed.app.edCount)
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             }
                             AppGhost { visible: ed.app.edEnds === "count"; compact: true; mark: "+"; enabled: ed.app.edCount < 999; onTapped: ed.app.edCount = Math.min(999, ed.app.edCount + 1) }
                         }
@@ -418,7 +418,7 @@ FocusScope {
                                     width: chipT.implicitWidth + 2 * Theme.s4
                                     height: 22
                                     radius: 11
-                                    color: Theme.soften(modelData.mail ? Theme.accInk : Theme.text, modelData.mail ? 0.18 : 0.08)
+                                    color: Theme.soften(modelData.mail ? Theme.accInk : Theme.textValue, modelData.mail ? 0.18 : 0.08)
                                     border.width: Theme.hair
                                     border.color: Theme.soften(Theme.washInk, Theme.aWash)
                                     Text {
@@ -427,7 +427,7 @@ FocusScope {
                                         renderType: Theme.textCrisp
                                         textFormat: Text.PlainText
                                         text: modelData.label
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tCaption + 1
                                     }
@@ -500,7 +500,7 @@ FocusScope {
                                     AppGhost { id: alBtn; icon: "bell"; mark: ed.app.alertLabel(al.modelData) + "      "; on: true
                                                onTapped: ed.app.removeAlert(al.index) }
                                     SetGlyph { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                                               name: "x"; size: 12; color: Theme.textMuted }
+                                               name: "x"; size: 12; color: Theme.textSoft }
                                 }
                             }
                             AppGhost {
@@ -519,7 +519,7 @@ FocusScope {
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: ed.app.edError
-                    color: Theme.danger
+                    color: Theme.dangerMi
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     wrapMode: Text.WordWrap
@@ -542,7 +542,7 @@ FocusScope {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("Ctrl+Enter saves")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                     }

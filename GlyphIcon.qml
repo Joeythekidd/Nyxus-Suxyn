@@ -44,10 +44,10 @@ Item {
             ctx.scale(1 / d, 1 / d);
             var g = ctx.createLinearGradient(0, 0, S, S), rs = SetIcons.ringStops(Theme.lookMagma);
             g.addColorStop(rs[0], Theme.tealGlow);
-            g.addColorStop(rs[1], Theme.indigoGlow);
-            g.addColorStop(rs[2], Theme.violetGlow);
-            g.addColorStop(rs[3], Theme.plumGlow);
-            g.addColorStop(rs[4], Theme.plum);
+            g.addColorStop(rs[1], Theme.indigoLit);
+            g.addColorStop(rs[2], Theme.violetLit);
+            g.addColorStop(rs[3], Theme.plumLit);
+            g.addColorStop(rs[4], Theme.plumFill);
             ctx.strokeStyle = g;
             ctx.lineWidth = w;
             ctx.beginPath();

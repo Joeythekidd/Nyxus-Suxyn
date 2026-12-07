@@ -142,7 +142,7 @@ PanelWindow {
     property bool _destroying: false
 
     readonly property color markOn: Theme.litState[5]
-    readonly property color markHot: Theme.danger
+    readonly property color markHot: Theme.dangerMi
     readonly property color iceSeam: Theme.seamInk
 
     visible: root.shown || card.fading

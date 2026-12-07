@@ -116,17 +116,17 @@ AppWindow {
     function keyOf(m) { return (m.acct || win.acctId) + ":" + (m.folder || win.folder) + ":" + m.uid; }
     function acctById(id) { for (var i = 0; i < win.accounts.length; i++) if (win.accounts[i].id === id) return win.accounts[i]; return null; }
     function acctName(a) { return a ? (a.label && a.label.length ? a.label : a.email) : ""; }
-    readonly property var acctTones: [Theme.iceCyan, Theme.copper, Theme.violet, Theme.azure, Theme.gold, Theme.plum, Theme.ok, Theme.copperGlow]
+    readonly property var acctTones: [Theme.iceCyan, Theme.weave, Theme.violetFill, Theme.azure, Theme.gold, Theme.plumFill, Theme.okMi, Theme.weaveGlow]
     function toneAt(i) { return win.acctTones[((i || 0) % 8 + 8) % 8]; }
-    function acctTone(id) { var a = win.acctById(id); return a ? win.toneAt(a.colour) : Theme.textDim; }
-    readonly property var flagTones: [Theme.danger, Theme.copper, Theme.gold, Theme.ok, Theme.azure, Theme.violet, Theme.plum]
+    function acctTone(id) { var a = win.acctById(id); return a ? win.toneAt(a.colour) : Theme.textLabel; }
+    readonly property var flagTones: [Theme.dangerMi, Theme.weave, Theme.gold, Theme.okMi, Theme.azure, Theme.violetFill, Theme.plumFill]
     function flagName(c) { return [qsTr("Red"), qsTr("Orange"), qsTr("Yellow"), qsTr("Green"), qsTr("Blue"), qsTr("Purple"), qsTr("Pink")][c] || ""; }
     function initials(n, e) {
         var s = String(n || e || "?").replace(/["']/g, "").trim();
         var p = s.split(/[\s.@_-]+/).filter(function (x) { return x.length; });
         return ((p[0] || "?").charAt(0) + (p.length > 1 ? p[1].charAt(0) : "")).toUpperCase();
     }
-    readonly property var avatarTones: [Theme.iceCyan, Theme.copper, Theme.violet, Theme.azure, Theme.gold, Theme.plum]
+    readonly property var avatarTones: [Theme.iceCyan, Theme.weave, Theme.violetFill, Theme.azure, Theme.gold, Theme.plumFill]
     function tone(s) { var h = 0, t = String(s || ""); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) & 0xffff; return win.avatarTones[h % win.avatarTones.length]; }
     function who(a) { return a ? (a.name && a.name.length ? a.name : a.email) : ""; }
     function whoList(l) { return (l || []).map(function (a) { return win.who(a); }).join(", "); }
@@ -1613,7 +1613,7 @@ AppWindow {
         Text { textFormat: Text.PlainText;
             anchors.centerIn: parent
             text: win.initials(av.name, av.email)
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: Math.round(av.size * 0.38)
             font.weight: Font.DemiBold
@@ -1621,7 +1621,7 @@ AppWindow {
         }
     }
     component Label: Text { textFormat: Text.PlainText;
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
         renderType: Theme.textCrisp
@@ -1643,8 +1643,8 @@ AppWindow {
             id: chpRow
             anchors.centerIn: parent
             spacing: Theme.s2
-            Text { textFormat: Text.PlainText; text: chp.text; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.maximumWidth: 180 }
-            NyxIcon { visible: chp.closable; name: "x"; size: 10; color: chX.hovered ? Theme.text : Theme.textMuted; HoverHandler { id: chX } TapHandler { onTapped: chp.closed() } }
+            Text { textFormat: Text.PlainText; text: chp.text; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.maximumWidth: 180 }
+            NyxIcon { visible: chp.closable; name: "x"; size: 10; color: chX.hovered ? Theme.textValue : Theme.textSoft; HoverHandler { id: chX } TapHandler { onTapped: chp.closed() } }
         }
     }
 
@@ -1756,17 +1756,17 @@ AppWindow {
                                 anchors.left: dot.right; anchors.leftMargin: Theme.s3; anchors.right: stateIcon.left; anchors.rightMargin: Theme.s2
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: win.acctName(acctCol.modelData)
-                                color: ahHov.hovered ? Theme.text : Theme.textMuted
+                                color: ahHov.hovered ? Theme.textValue : Theme.textSoft
                                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; font.letterSpacing: 0.4
                                 elide: Text.ElideRight; renderType: Theme.textCrisp
                             }
                             NyxIcon {
                                 id: stateIcon
                                 anchors.right: chev.left; anchors.rightMargin: Theme.s2; anchors.verticalCenter: parent.verticalCenter
-                                name: "warn"; size: 12; color: Theme.warn
+                                name: "warn"; size: 12; color: Theme.warnMi
                                 visible: !!acctCol.cn && acctCol.cn.state === "offline"
                             }
-                            NyxIcon { id: chev; anchors.right: parent.right; anchors.rightMargin: Theme.s4; anchors.verticalCenter: parent.verticalCenter; name: acctCol.folded ? "chev" : "chevd"; size: 12; color: Theme.textDim; opacity: ahHov.hovered ? 1 : 0.5 }
+                            NyxIcon { id: chev; anchors.right: parent.right; anchors.rightMargin: Theme.s4; anchors.verticalCenter: parent.verticalCenter; name: acctCol.folded ? "chev" : "chevd"; size: 12; color: Theme.textLabel; opacity: ahHov.hovered ? 1 : 0.5 }
                             HoverHandler { id: ahHov }
                             KitTip { hovered: ahHov.hovered; text: acctCol.cn && acctCol.cn.state === "offline" ? acctCol.cn.error + (acctCol.cn.retry ? " " + qsTr("Trying again in %1 s.").arg(acctCol.cn.retry) : "") : acctCol.modelData.email + (acctCol.cn && acctCol.cn.state === "online" && win.pushOn ? "  ·  " + qsTr("push on") : "") }
                             TapHandler { onTapped: acctCol.folded = !acctCol.folded }
@@ -1845,7 +1845,7 @@ AppWindow {
                             Text { textFormat: Text.PlainText;
                                 Layout.fillWidth: true
                                 text: win.serverResults ? qsTr("Search results") : win.folderLabel
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: 20
                                 renderType: Theme.textCrisp
@@ -1884,14 +1884,14 @@ AppWindow {
                             radius: Theme.r1
                             color: Theme.sheetInk
                             border.width: Theme.hair
-                            border.color: Theme.warn
+                            border.color: Theme.warnMi
                             RowLayout {
                                 id: errCol
                                 anchors.fill: parent
                                 anchors.margins: Theme.s3
                                 spacing: Theme.s2
-                                NyxIcon { name: "warn"; size: 16; color: Theme.warn }
-                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.listError + " " + qsTr("Showing what's saved on this computer."); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                                NyxIcon { name: "warn"; size: 16; color: Theme.warnMi }
+                                Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: win.listError + " " + qsTr("Showing what's saved on this computer."); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                                 Tool { mark: qsTr("Retry"); onTapped: win.checkAll() }
                             }
                         }
@@ -1926,7 +1926,7 @@ AppWindow {
                                     anchors.fill: parent
                                     anchors.topMargin: 1; anchors.bottomMargin: 1
                                     radius: Theme.r1
-                                    color: row.current || row.picked ? Theme.soften(Theme.accFill, row.current ? 0.16 : 0.12) : rowHov.hovered ? Theme.soften(Theme.text, rowTap.pressed ? Theme.aWash : Theme.aFaint) : "transparent"
+                                    color: row.current || row.picked ? Theme.soften(Theme.accFill, row.current ? 0.16 : 0.12) : rowHov.hovered ? Theme.soften(Theme.textValue, rowTap.pressed ? Theme.aWash : Theme.aFaint) : "transparent"
                                     border.width: row.current ? Theme.hair : 0
                                     border.color: Theme.litLook[4]
                                 }
@@ -1955,7 +1955,7 @@ AppWindow {
                                             Layout.fillWidth: win.density !== "compact"
                                             Layout.maximumWidth: win.density === "compact" ? Theme.px(row.width * 0.32) : 100000
                                             text: win.who(row.m.from) || qsTr("(no sender)")
-                                            color: Theme.text
+                                            color: Theme.textValue
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tBody
                                             font.weight: row.unread ? Font.DemiBold : Font.Normal
@@ -1966,7 +1966,7 @@ AppWindow {
                                             visible: win.density === "compact"
                                             Layout.fillWidth: true
                                             text: row.m.subject || qsTr("(no subject)")
-                                            color: row.unread ? Theme.text : Theme.textMuted
+                                            color: row.unread ? Theme.textValue : Theme.textSoft
                                             font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                             elide: Text.ElideRight; renderType: Theme.textCrisp
                                         }
@@ -1974,13 +1974,13 @@ AppWindow {
                                             visible: row.m.count > 1
                                             implicitWidth: cnt.implicitWidth + 10; implicitHeight: 16; radius: 8
                                             color: Theme.sheetInk; border.width: Theme.hair; border.color: Theme.seamInk
-                                            Text { textFormat: Text.PlainText; id: cnt; anchors.centerIn: parent; text: String(row.m.count); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                                            Text { textFormat: Text.PlainText; id: cnt; anchors.centerIn: parent; text: String(row.m.count); color: Theme.textSoft; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                         }
-                                        NyxIcon { visible: row.m.muted; name: "sound"; size: 12; color: Theme.textDim; opacity: 0.7 }
-                                        NyxIcon { visible: !!row.m.answered; name: "prev"; size: 12; color: Theme.textDim }
-                                        NyxIcon { visible: !!row.m.attach; name: "clip"; size: 12; color: Theme.textMuted }
+                                        NyxIcon { visible: row.m.muted; name: "sound"; size: 12; color: Theme.textLabel; opacity: 0.7 }
+                                        NyxIcon { visible: !!row.m.answered; name: "prev"; size: 12; color: Theme.textLabel }
+                                        NyxIcon { visible: !!row.m.attach; name: "clip"; size: 12; color: Theme.textSoft }
                                         Rectangle { visible: row.m.fcol >= 0; width: 8; height: 8; radius: 2; rotation: 45; color: row.m.fcol >= 0 ? win.flagTones[row.m.fcol] : "transparent" }
-                                        Text { textFormat: Text.PlainText; text: win.when(row.m.date); color: row.unread ? Theme.accInk : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                                        Text { textFormat: Text.PlainText; text: win.when(row.m.date); color: row.unread ? Theme.accInk : Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                     }
                                     RowLayout {
                                         visible: win.density !== "compact"
@@ -1989,7 +1989,7 @@ AppWindow {
                                         Text { textFormat: Text.PlainText;
                                             Layout.fillWidth: true
                                             text: row.m.subject || qsTr("(no subject)")
-                                            color: row.unread ? Theme.text : Theme.textMuted
+                                            color: row.unread ? Theme.textValue : Theme.textSoft
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tLabel
                                             font.weight: row.unread ? Font.Medium : Font.Normal
@@ -1998,11 +1998,11 @@ AppWindow {
                                         }
                                         Repeater {
                                             model: (row.m.labels || []).slice(0, 2)
-                                            delegate: Chip { required property string modelData; text: modelData; tint: Theme.violet; implicitHeight: 16 }
+                                            delegate: Chip { required property string modelData; text: modelData; tint: Theme.violetFill; implicitHeight: 16 }
                                         }
                                         NyxIcon {
                                             name: "star"; size: 14
-                                            color: row.m.flagged ? Theme.weave : Theme.textDim
+                                            color: row.m.flagged ? Theme.weave : Theme.textLabel
                                             opacity: row.m.flagged || rowHov.hovered ? 1 : 0
                                             visible: row.m.folder.charAt(0) !== "@" || !!row.m.flagged
                                             TapHandler { onTapped: win.flag([row.m], "flagged", !row.m.flagged, true) }
@@ -2013,7 +2013,7 @@ AppWindow {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: win.pl * (win.density === "roomy" ? 17 : win.density === "compact" ? 15 : 16)
                                         text: row.m.snippet || " "
-                                        color: Theme.textDim
+                                        color: Theme.textLabel
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tCaption + 1
                                         wrapMode: Text.Wrap
@@ -2052,12 +2052,12 @@ AppWindow {
                                 width: parent.width - Theme.s6 * 2
                                 visible: !win.shown.length
                                 spacing: Theme.s2
-                                NyxIcon { Layout.alignment: Qt.AlignHCenter; name: win.syncing ? "refresh" : win.query.length ? "search" : win.folder === "@vip" ? "heart" : win.folder === "@snoozed" ? "clock" : win.folder === "@followups" ? "bell" : win.folderGlyph(win.folderUse); size: 32; color: Theme.textDim }
+                                NyxIcon { Layout.alignment: Qt.AlignHCenter; name: win.syncing ? "refresh" : win.query.length ? "search" : win.folder === "@vip" ? "heart" : win.folder === "@snoozed" ? "clock" : win.folder === "@followups" ? "bell" : win.folderGlyph(win.folderUse); size: 32; color: Theme.textLabel }
                                 Text { textFormat: Text.PlainText;
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.WordWrap
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     renderType: Theme.textCrisp
@@ -2103,13 +2103,13 @@ AppWindow {
                         visible: ((!win.body && !win.bodyLoading) || win.selRows.length > 1) && !readBox.sched && !readBox.rem
                         width: parent.width - Theme.s8 * 2
                         spacing: Theme.s3
-                        NyxIcon { Layout.alignment: Qt.AlignHCenter; name: win.bodyError.length ? "warn" : "mail"; size: 40; color: win.bodyError.length ? Theme.warn : Theme.textDim }
+                        NyxIcon { Layout.alignment: Qt.AlignHCenter; name: win.bodyError.length ? "warn" : "mail"; size: 40; color: win.bodyError.length ? Theme.warnMi : Theme.textLabel }
                         Text { textFormat: Text.PlainText;
                             Layout.fillWidth: true
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.WordWrap
                             text: win.selRows.length > 1 ? qsTr("%1 messages selected").arg(win.selRows.length) : win.bodyError.length ? win.bodyError : qsTr("Pick a message to read it here.")
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             renderType: Theme.textCrisp
@@ -2120,7 +2120,7 @@ AppWindow {
                             visible: !win.bodyError.length && !win.selRows.length
                             horizontalAlignment: Text.AlignHCenter
                             text: qsTr("↑ ↓ move · R reply · E archive · B snooze · Del delete · ? all shortcuts")
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
@@ -2132,9 +2132,9 @@ AppWindow {
                         anchors.fill: parent
                         anchors.margins: Theme.s6
                         spacing: Theme.s3
-                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 22; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: readBox.sched ? (readBox.sched.subject || qsTr("(no subject)")) : ""; wrapMode: Text.WordWrap; color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: 22; renderType: Theme.textCrisp }
                         Label { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: readBox.sched ? qsTr("To %1 · goes %2").arg(readBox.sched.to).arg(win.whenWords(readBox.sched.sendAt * 1000)) : "" ; color: Theme.accInk }
-                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; visible: !!readBox.sched && !!readBox.sched.error; wrapMode: Text.WordWrap; color: Theme.warn; text: readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
+                        Label { renderType: Theme.textCrisp; Layout.fillWidth: true; visible: !!readBox.sched && !!readBox.sched.error; wrapMode: Text.WordWrap; color: Theme.warnMi; text: readBox.sched && readBox.sched.error ? qsTr("Last try: %1 Mail keeps trying.").arg(readBox.sched.error) : "" }
                         RowLayout {
                             spacing: Theme.s2
                             Tool { icon: "next"; mark: qsTr("Send now"); onTapped: win.sendScheduledNow(readBox.sched) }
@@ -2142,7 +2142,7 @@ AppWindow {
                             Tool { icon: "pen"; mark: qsTr("Edit"); onTapped: win.unschedule(readBox.sched, true) }
                             Tool { icon: "x"; mark: qsTr("Don't send"); onTapped: win.unschedule(readBox.sched, false) }
                         }
-                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; Layout.fillHeight: true; text: readBox.sched ? (readBox.sched.text || "") : ""; wrapMode: Text.Wrap; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; Layout.fillHeight: true; text: readBox.sched ? (readBox.sched.text || "") : ""; wrapMode: Text.Wrap; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                     // a follow-up on something sent
                     ColumnLayout {
@@ -2151,7 +2151,7 @@ AppWindow {
                         width: parent.width - Theme.s8 * 2
                         spacing: Theme.s3
                         NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "bell"; size: 36; color: Theme.accInk }
-                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("“%1” to %2").arg(readBox.rem.subject).arg(readBox.rem.to || "") : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("“%1” to %2").arg(readBox.rem.subject).arg(readBox.rem.to || "") : ""; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                         Label { renderType: Theme.textCrisp; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: readBox.rem ? qsTr("Mail reminds you %1 if nobody has answered by then, and lets it go by itself when someone does.").arg(win.whenWords(readBox.rem.until * 1000)) : "" }
                         Tool { Layout.alignment: Qt.AlignHCenter; icon: "check"; mark: qsTr("Remove the reminder"); onTapped: win.dropReminder(readBox.rem) }
                     }
@@ -2159,7 +2159,7 @@ AppWindow {
                         anchors.centerIn: parent
                         visible: win.bodyLoading
                         text: qsTr("Opening…")
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         renderType: Theme.textCrisp
@@ -2188,7 +2188,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 text: win.body ? (win.body.subject || qsTr("(no subject)")) : ""
                                 wrapMode: Text.Wrap
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: 22
                                 renderType: Theme.textCrisp
@@ -2197,9 +2197,9 @@ AppWindow {
                                 Layout.fillWidth: true
                                 visible: !!win.curMsg && ((win.curMsg.labels || []).length > 0 || win.curMsg.fcol >= 0 || win.curMsg.muted)
                                 spacing: Theme.s2
-                                Repeater { model: win.curMsg ? (win.curMsg.labels || []) : []; delegate: Chip { required property string modelData; text: modelData; tint: Theme.violet } }
+                                Repeater { model: win.curMsg ? (win.curMsg.labels || []) : []; delegate: Chip { required property string modelData; text: modelData; tint: Theme.violetFill } }
                                 Chip { visible: !!win.curMsg && win.curMsg.fcol >= 0; text: win.curMsg && win.curMsg.fcol >= 0 ? qsTr("Flagged %1").arg(win.flagName(win.curMsg.fcol)) : ""; tint: win.curMsg && win.curMsg.fcol >= 0 ? win.flagTones[win.curMsg.fcol] : Theme.accent; closable: true; onClosed: win.colourFlag([win.curMsg], -1) }
-                                Chip { visible: !!win.curMsg && win.curMsg.muted; text: qsTr("Muted"); tint: Theme.textDim; closable: true; onClosed: win.toggleMute([win.curMsg]) }
+                                Chip { visible: !!win.curMsg && win.curMsg.muted; text: qsTr("Muted"); tint: Theme.textLabel; closable: true; onClosed: win.toggleMute([win.curMsg]) }
                             }
                             RowLayout {
                                 Layout.fillWidth: true
@@ -2210,7 +2210,7 @@ AppWindow {
                                     spacing: 2
                                     RowLayout {
                                         Layout.fillWidth: true
-                                        Text { textFormat: Text.PlainText; Layout.maximumWidth: Theme.px(readCol.width * 0.45); text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                                        Text { textFormat: Text.PlainText; Layout.maximumWidth: Theme.px(readCol.width * 0.45); text: win.body ? win.who(win.body.from) : ""; elide: Text.ElideRight; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         NyxIcon { visible: !!win.body && !!win.body.from && !!win.vipSet[String(win.body.from.email).toLowerCase()]; name: "heart"; size: 12; color: Theme.weave }
                                         Label { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: win.body && win.body.from ? "<" + win.body.from.email + ">" : "" }
                                         Label { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: win.body ? win.fmtStamp(win.body.date || (win.curMsg ? win.curMsg.date : 0), "ddd d MMM yyyy, hh:mm") : "" }
@@ -2251,7 +2251,7 @@ AppWindow {
                                     anchors.leftMargin: Theme.s3
                                     anchors.rightMargin: Theme.s2
                                     NyxIcon { name: "shield"; size: 16; color: Theme.accInk }
-                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; color: Theme.text; textFormat: Text.PlainText; text: win.body ? (win.body.blocked === 1 ? qsTr("1 picture from the internet was blocked so the sender can't see you opened this.") : qsTr("%1 pictures from the internet were blocked so the sender can't see you opened this.").arg(win.body.blocked)) : "" }
+                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; color: Theme.textValue; textFormat: Text.PlainText; text: win.body ? (win.body.blocked === 1 ? qsTr("1 picture from the internet was blocked so the sender can't see you opened this.") : qsTr("%1 pictures from the internet were blocked so the sender can't see you opened this.").arg(win.body.blocked)) : "" }
                                     Tool { mark: qsTr("Show pictures"); onTapped: { win.showRemote = true; if (win.curMsg) win.loadBody(win.curMsg); } }
                                 }
                             }
@@ -2269,8 +2269,8 @@ AppWindow {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.s3
                                     anchors.rightMargin: Theme.s2
-                                    NyxIcon { name: "list"; size: 16; color: Theme.textMuted }
-                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; color: Theme.text; textFormat: Text.PlainText; text: win.body ? qsTr("From the mailing list %1").arg(win.body.listName || win.who(win.body.from)) : "" }
+                                    NyxIcon { name: "list"; size: 16; color: Theme.textSoft }
+                                    Label { renderType: Theme.textCrisp; Layout.fillWidth: true; color: Theme.textValue; textFormat: Text.PlainText; text: win.body ? qsTr("From the mailing list %1").arg(win.body.listName || win.who(win.body.from)) : "" }
                                     Tool { icon: "x"; mark: qsTr("Unsubscribe"); onTapped: win.showUnsub() }
                                 }
                             }
@@ -2289,8 +2289,8 @@ AppWindow {
                                     selectByMouse: true
                                     textFormat: TextEdit.RichText
                                     wrapMode: TextEdit.Wrap
-                                    text: !win.body ? "" : win.original && win.body.original ? win.body.original : String(win.body.html).replace(/@@QUOTE@@/g, String(Theme.textMuted))   // plaintext-ok: mail-io rebuilds the body from an allow-list, remote pictures blocked (Q-039a D1)
-                                    color: win.original ? Paper.paper.ink : Theme.text
+                                    text: !win.body ? "" : win.original && win.body.original ? win.body.original : String(win.body.html).replace(/@@QUOTE@@/g, String(Theme.textSoft))   // plaintext-ok: mail-io rebuilds the body from an allow-list, remote pictures blocked (Q-039a D1)
+                                    color: win.original ? Paper.paper.ink : Theme.textValue
                                     selectionColor: Theme.soften(Theme.accFill, 0.35)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody + 1
@@ -2309,7 +2309,7 @@ AppWindow {
                                 Repeater {
                                     model: win.body ? win.body.attachments : []
                                     delegate: RoseFace {
-                                        plain: true; pressed: attMouse.pressed; hot: chipHov.hovered; edgeInk: chip.modelData.risky ? Theme.warn : "transparent"
+                                        plain: true; pressed: attMouse.pressed; hot: chipHov.hovered; edgeInk: chip.modelData.risky ? Theme.warnMi : "transparent"
                                         id: chip
                                         required property var modelData
                                         readonly property string staged: win.attPath(chip.modelData)
@@ -2318,17 +2318,17 @@ AppWindow {
                                         radius: Theme.r1
                                         color: chipHov.hovered ? Theme.soften(Theme.accFill, Theme.aFaint) : Theme.elevated
                                         border.width: Theme.hair
-                                        border.color: chip.modelData.risky ? Theme.warn : chipHov.hovered ? Theme.litLook[4] : Theme.seamInk
+                                        border.color: chip.modelData.risky ? Theme.warnMi : chipHov.hovered ? Theme.litLook[4] : Theme.seamInk
                                         RowLayout {
                                             id: chipRow
                                             anchors.fill: parent
                                             anchors.leftMargin: Theme.s3
                                             anchors.rightMargin: Theme.s2
                                             spacing: Theme.s2
-                                            NyxIcon { name: chip.modelData.risky ? "warn" : /^image\//.test(chip.modelData.type) ? "img" : /pdf|text/.test(chip.modelData.type) ? "note" : "clip"; size: 18; color: chip.modelData.risky ? Theme.warn : Theme.accInk }
+                                            NyxIcon { name: chip.modelData.risky ? "warn" : /^image\//.test(chip.modelData.type) ? "img" : /pdf|text/.test(chip.modelData.type) ? "note" : "clip"; size: 18; color: chip.modelData.risky ? Theme.warnMi : Theme.accInk }
                                             ColumnLayout {
                                                 spacing: 0
-                                                Text { textFormat: Text.PlainText; Layout.maximumWidth: 150; text: chip.modelData.name; elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                                                Text { textFormat: Text.PlainText; Layout.maximumWidth: 150; text: chip.modelData.name; elide: Text.ElideMiddle; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                                                 Label { renderType: Theme.textCrisp; text: win.fmtSize(chip.modelData.size) + (chip.modelData.risky ? "  ·  " + qsTr("can run programs") : "") }
                                             }
                                             Tool { icon: "eye"; tip: qsTr("Open"); onTapped: win.openAttachment(chip.modelData, false) }
@@ -2399,8 +2399,8 @@ AppWindow {
                     width: Math.min(560, parent.width - Theme.s8 * 2)
                     spacing: Theme.s4
                     NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "mail"; size: 48; color: Theme.accInk }
-                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: qsTr("All your mail, in Nyxus"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: 24; renderType: Theme.textCrisp }
-                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: qsTr("iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail, Proton or any other address — as many as you like, side by side. Thunderbird keeps working too."); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: qsTr("All your mail, in Nyxus"); color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: 24; renderType: Theme.textCrisp }
+                    Text { textFormat: Text.PlainText; Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; text: qsTr("iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail, Proton or any other address — as many as you like, side by side. Thunderbird keeps working too."); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     SetButton { Layout.alignment: Qt.AlignHCenter; text: qsTr("Add an account"); primary: true; onClicked: win.openSheet("setup") }
                     Tool { Layout.alignment: Qt.AlignHCenter; icon: "folder"; mark: qsTr("Open a saved message (.eml)"); onTapped: win.openEml() }
                 }
@@ -2417,13 +2417,13 @@ AppWindow {
                 Layout.fillWidth: true
                 text: win.hoverLink.length ? qsTr("Opens %1").arg(win.hoverLink) + (win.body && win.body.deceptive && win.body.deceptive[win.hoverLink] ? "  —  " + qsTr("not the site the text names") : "")
                     : win.notice.length ? win.notice : win.curAcct ? qsTr("%1 messages · %2").arg(win.msgs.length).arg(win.curAcct.email) : ""
-                color: win.hoverLink.length ? (win.body && win.body.deceptive && win.body.deceptive[win.hoverLink] ? Theme.warn : Theme.accInk) : win.notice.length ? Theme.text : Theme.textDim
+                color: win.hoverLink.length ? (win.body && win.body.deceptive && win.body.deceptive[win.hoverLink] ? Theme.warnMi : Theme.accInk) : win.notice.length ? Theme.textValue : Theme.textLabel
                 elide: Text.ElideMiddle
                 font.family: win.hoverLink.length ? Theme.fNum : Theme.fUi
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
-            Label { renderType: Theme.textCrisp; visible: win.pushOn && win.accounts.length > 0; text: { var on = 0, off = 0; for (var k in win.conn) { if (win.conn[k].state === "online") on++; else if (win.conn[k].state === "offline") off++; } return off ? qsTr("%1 offline — retrying").arg(off) : on ? qsTr("Push on") : qsTr("Connecting…"); } color: Theme.textDim }
+            Label { renderType: Theme.textCrisp; visible: win.pushOn && win.accounts.length > 0; text: { var on = 0, off = 0; for (var k in win.conn) { if (win.conn[k].state === "online") on++; else if (win.conn[k].state === "offline") off++; } return off ? qsTr("%1 offline — retrying").arg(off) : on ? qsTr("Push on") : qsTr("Connecting…"); } color: Theme.textLabel }
         }
     }
 
@@ -2446,7 +2446,7 @@ AppWindow {
             anchors.centerIn: parent
             spacing: Theme.s2
             NyxIcon { name: "mail"; size: 14; color: Theme.accInk }
-            Text { textFormat: Text.PlainText; id: ghostText; Layout.maximumWidth: 230; elide: Text.ElideRight; text: ghost.rows.length === 1 ? (ghost.rows[0].subject || qsTr("(no subject)")) : qsTr("%1 messages").arg(ghost.rows.length); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; id: ghostText; Layout.maximumWidth: 230; elide: Text.ElideRight; text: ghost.rows.length === 1 ? (ghost.rows[0].subject || qsTr("(no subject)")) : qsTr("%1 messages").arg(ghost.rows.length); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
         }
     }
 
@@ -2468,7 +2468,7 @@ AppWindow {
             anchors.centerIn: parent
             spacing: Theme.s4
             NyxIcon { name: "next"; size: 16; color: Theme.accInk }
-            Text { textFormat: Text.PlainText; text: qsTr("Sending in %1 s…").arg(win.undoLeft); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; text: qsTr("Sending in %1 s…").arg(win.undoLeft); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
             SetButton { text: qsTr("Undo"); onClicked: win.undoSend() }
             Tool { mark: qsTr("Send now"); onTapped: { undoT.stop(); win.reallySend(); } }
         }
@@ -2493,9 +2493,9 @@ AppWindow {
             anchors.centerIn: parent
             spacing: Theme.s4
             NyxIcon { name: win.moveUndo ? win.moveUndo.icon : "box"; size: 16; color: Theme.accInk }
-            Text { textFormat: Text.PlainText; Layout.maximumWidth: 420; elide: Text.ElideRight; text: win.moveUndo ? win.moveUndo.label : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.maximumWidth: 420; elide: Text.ElideRight; text: win.moveUndo ? win.moveUndo.label : ""; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
             SetButton { text: qsTr("Undo"); onClicked: win.undoMove() }
-            Text { textFormat: Text.PlainText; text: qsTr("Ctrl+Z"); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; text: qsTr("Ctrl+Z"); color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
         }
     }
 

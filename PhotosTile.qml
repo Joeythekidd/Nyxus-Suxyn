@@ -106,11 +106,11 @@ Item {
                 anchors.right: parent.right; anchors.bottom: parent.bottom
                 anchors.margins: Theme.s3
                 spacing: 3
-                SetGlyph { name: "play"; size: 12; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+                SetGlyph { name: "play"; size: 12; color: Theme.textValue; anchors.verticalCenter: parent.verticalCenter }
                 Text {
                     visible: t.duration > 0
                     text: t.clock(t.duration)
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     font.weight: Font.DemiBold
@@ -123,7 +123,7 @@ Item {
                 anchors.margins: Theme.s3
                 name: "heart"
                 size: 14
-                color: Theme.text
+                color: Theme.textValue
             }
         }
     }
@@ -134,12 +134,12 @@ Item {
             Column {
                 anchors.centerIn: parent
                 spacing: Theme.s2
-                SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "warn"; size: Math.min(28, t.height * 0.3); color: Theme.textDim }
+                SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "warn"; size: Math.min(28, t.height * 0.3); color: Theme.textLabel }
                 Text {
                     visible: t.width > 96 && t.height > 80
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("No preview")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
@@ -164,7 +164,7 @@ Item {
                 width: 20; height: 20; radius: 10
                 color: t.selected ? Theme.accInk : Theme.soften(Theme.void_, 0.35)
                 border.width: t.selected ? 0 : 1.5
-                border.color: Theme.soften(Theme.text, 0.9)
+                border.color: Theme.soften(Theme.textValue, 0.9)
                 SetGlyph { visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
             }
         }

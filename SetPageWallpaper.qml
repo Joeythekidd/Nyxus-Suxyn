@@ -440,7 +440,7 @@ SetPage {
                     anchors.centerIn: parent
                     visible: page.shownPath === ""
                     text: qsTr("Nothing set yet")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     renderType: Theme.textCrisp
@@ -455,7 +455,7 @@ SetPage {
                 Text {
                     Layout.fillWidth: true
                     text: page.labelFor(page.shownPath) !== "" ? page.labelFor(page.shownPath) : qsTr("No wallpaper")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody + 3
                     font.weight: Font.DemiBold
@@ -474,7 +474,7 @@ SetPage {
                 Text {
                     Layout.fillWidth: true
                     text: page.shownPath
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideMiddle
@@ -484,7 +484,7 @@ SetPage {
                     Layout.fillWidth: true
                     visible: page.liveOn
                     text: qsTr("The live Starlight sky is covering the picture. Setting a picture switches the sky to Picture so you can see it; turn Live wallpaper back on any time.")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -687,7 +687,7 @@ SetPage {
                                 width: r3 > 0.85 ? 3 : 2
                                 height: width
                                 radius: width / 2
-                                color: Theme.text
+                                color: Theme.textValue
                                 opacity: 0.35 + r3 * 0.65
                             }
                         }
@@ -735,7 +735,7 @@ SetPage {
                         anchors.margins: Theme.s3
                         textFormat: Text.PlainText
                         text: qsTr("Starlight (live stars)")
-                        color: page.starlightOn ? page.iceFocus : Theme.text
+                        color: page.starlightOn ? page.iceFocus : Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -830,7 +830,7 @@ SetPage {
                             anchors.margins: Theme.s3
                             textFormat: Text.PlainText
                             text: tile.modelData.label
-                            color: tile.isCurrent ? page.iceFocus : (tile.isPreview ? page.copper : Theme.text)
+                            color: tile.isCurrent ? page.iceFocus : (tile.isPreview ? page.copper : Theme.textValue)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             elide: Text.ElideRight
@@ -883,7 +883,7 @@ SetPage {
                 Text {
                     anchors.centerIn: parent
                     text: qsTr("Drop to add to your pictures")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     renderType: Theme.textCrisp
@@ -894,7 +894,7 @@ SetPage {
                 anchors.centerIn: parent
                 visible: page.probed && page.shown.length === 0
                 text: page.all.length === 0 ? qsTr("No pictures found") : qsTr("No picture matches")
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp

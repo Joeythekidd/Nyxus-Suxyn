@@ -46,7 +46,7 @@ Item {
     }
 
     readonly property var blocks: NM.blocksOf(r.text)
-    readonly property var pal: ({ due: String(Theme.warn), link: String(Theme.accInk), code: String(Theme.text),
+    readonly property var pal: ({ due: String(Theme.warnMi), link: String(Theme.accInk), code: String(Theme.textValue),
                                   codeBg: String(Theme.elevated), mono: Theme.fNum })
 
     implicitHeight: col.implicitHeight
@@ -91,7 +91,7 @@ Item {
                         text: NM.inlineHtml(blk.b.text, r.pal)   // plaintext-ok: NotesModel.inlineHtml escapes first (esc), then adds its own tags
                         textFormat: Text.RichText
                         wrapMode: Text.Wrap
-                        color: Theme.text
+                        color: Theme.textValue
                         linkColor: Theme.accInk
                         font.family: Theme.fUiTitle
                         font.weight: Font.DemiBold
@@ -111,7 +111,7 @@ Item {
                         textFormat: Text.RichText
                         wrapMode: Text.Wrap
                         lineHeight: 1.3
-                        color: Theme.text
+                        color: Theme.textValue
                         linkColor: Theme.accInk
                         font.family: Theme.fUi
                         font.pixelSize: r.fontSize
@@ -133,7 +133,7 @@ Item {
                             height: Theme.s8
                             verticalAlignment: Text.AlignVCenter
                             text: blk.b.ordered ? blk.b.num + "." : "•"
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: r.fontSize
                             renderType: Theme.textCrisp
@@ -146,7 +146,7 @@ Item {
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
                             lineHeight: 1.25
-                            color: Theme.text
+                            color: Theme.textValue
                             linkColor: Theme.accInk
                             font.family: Theme.fUi
                             font.pixelSize: r.fontSize
@@ -164,7 +164,7 @@ Item {
                         width: blk.width
                         readonly property bool done: blk.b.done
                         readonly property int lvl: blk.b.due !== "" ? NM.dueLevel(blk.b.due, r.now) : 0
-                        readonly property color chipInk: tk.lvl === 2 ? Theme.danger : (tk.lvl === 1 ? Theme.warn : Theme.textMuted)
+                        readonly property color chipInk: tk.lvl === 2 ? Theme.dangerMi : (tk.lvl === 1 ? Theme.warnMi : Theme.textSoft)
                         height: Math.max(taskText.implicitHeight, Theme.s8) + Theme.s1
                         readonly property real pad: blk.b.indent * Theme.s7
 
@@ -176,15 +176,15 @@ Item {
                             y: Math.round((Theme.s8 - height) / 2)
                             width: 16; height: 16
                             radius: 5
-                            color: tk.done ? Theme.accInk : Theme.soften(Theme.text, boxHov.hovered ? Theme.aWash : Theme.aFaint)
+                            color: tk.done ? Theme.accInk : Theme.soften(Theme.textValue, boxHov.hovered ? Theme.aWash : Theme.aFaint)
                             border.width: Theme.hair
-                            border.color: tk.done ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.text, Theme.aRim + 0.2)
+                            border.color: tk.done ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.textValue, Theme.aRim + 0.2)
                             SetGlyph {
                                 anchors.centerIn: parent
                                 visible: tk.done
                                 name: "check"
                                 size: 12
-                                color: Theme.text
+                                color: Theme.textValue
                             }
                         }
                         // a 24 px hit square around the 16 px box
@@ -240,8 +240,8 @@ Item {
                             text: NM.inlineHtml(blk.b.text, r.pal)   // plaintext-ok: NotesModel.inlineHtml escapes first (esc), then adds its own tags
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
-                            color: tk.done ? Theme.textDim : Theme.text
-                            linkColor: tk.done ? Theme.textDim : Theme.accInk
+                            color: tk.done ? Theme.textLabel : Theme.textValue
+                            linkColor: tk.done ? Theme.textLabel : Theme.accInk
                             font.family: Theme.fUi
                             font.pixelSize: r.fontSize
                             font.strikeout: tk.done
@@ -272,7 +272,7 @@ Item {
                             textFormat: Text.RichText
                             wrapMode: Text.Wrap
                             lineHeight: 1.25
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             linkColor: Theme.accInk
                             font.family: Theme.fUi
                             font.italic: true
@@ -304,7 +304,7 @@ Item {
                             text: blk.b.text
                             textFormat: Text.PlainText
                             wrapMode: Text.WrapAnywhere
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fNum
                             font.pixelSize: r.fontSize - 1
                             renderType: Theme.textCrisp
@@ -352,7 +352,7 @@ Item {
                                                 text: tr.modelData[index] !== undefined ? NM.inlineHtml(tr.modelData[index], r.pal) : ""
                                                 textFormat: Text.RichText
                                                 elide: Text.ElideRight
-                                                color: Theme.text
+                                                color: Theme.textValue
                                                 linkColor: Theme.accInk
                                                 font.family: Theme.fUi
                                                 font.weight: tr.index === 0 ? Font.DemiBold : Font.Normal
@@ -439,11 +439,11 @@ Item {
                                         width: Math.max(26, szt.implicitWidth + Theme.s4); height: 26; radius: 13
                                         color: szb.on ? Theme.soften(Theme.weave, 0.88) : Theme.soften(Theme.void_, szHov.hovered ? 0.92 : 0.80)
                                         border.width: Theme.hair
-                                        border.color: szb.on ? Theme.weaveGlow : Theme.soften(Theme.text, szHov.hovered ? Theme.aHover : Theme.aWash)
+                                        border.color: szb.on ? Theme.weaveGlow : Theme.soften(Theme.textValue, szHov.hovered ? Theme.aHover : Theme.aWash)
                                         Accessible.role: Accessible.Button
                                         Accessible.name: szb.modelData.tip
                                         Text { id: szt; anchors.centerIn: parent; text: szb.modelData.t; textFormat: Text.PlainText
-                                               color: szb.on && !Theme.rose ? Theme.void_ : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                                               color: szb.on && !Theme.rose ? Theme.void_ : Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                                         HoverHandler { id: szHov; cursorShape: Qt.PointingHandCursor }
                                         TapHandler { id: rfTap1; onTapped: r.imageSize(blk.b.line, szb.modelData.k) }
                                     }
@@ -452,10 +452,10 @@ Item {
                                     plain: true; roseRadius: height / 2; small: true; pressed: rfTap2.pressed; hot: moreHov.hovered
                                     width: 26; height: 26; radius: 13
                                     color: Theme.soften(Theme.void_, moreHov.hovered ? 0.92 : 0.80)
-                                    border.width: Theme.hair; border.color: Theme.soften(Theme.text, moreHov.hovered ? Theme.aHover : Theme.aWash)
+                                    border.width: Theme.hair; border.color: Theme.soften(Theme.textValue, moreHov.hovered ? Theme.aHover : Theme.aWash)
                                     Accessible.role: Accessible.Button
                                     Accessible.name: qsTr("Picture menu")
-                                    Text { anchors.centerIn: parent; text: "⋯"; textFormat: Text.PlainText; color: Theme.text; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
+                                    Text { anchors.centerIn: parent; text: "⋯"; textFormat: Text.PlainText; color: Theme.textValue; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
                                     HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
                                     TapHandler { id: rfTap2; onTapped: r.imageMenu(blk.b.line, blk.b.src) }
                                 }
@@ -467,7 +467,7 @@ Item {
                             width: blk.width
                             text: qsTr("Picture missing: %1").arg(blk.b.alt.length ? blk.b.alt : blk.b.src)
                             textFormat: Text.PlainText
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.family: Theme.fUi; font.pixelSize: r.fontSize; font.italic: true
                             wrapMode: Text.Wrap
                             renderType: Theme.textCrisp
@@ -535,7 +535,7 @@ Item {
                                     textFormat: Text.PlainText
                                     elide: Text.ElideMiddle
                                     maximumLineCount: 1
-                                    color: chipRow.missing ? Theme.textDim : Theme.text
+                                    color: chipRow.missing ? Theme.textLabel : Theme.textValue
                                     font.family: Theme.fUi; font.pixelSize: r.fontSize; font.strikeout: chipRow.missing
                                     renderType: Theme.textCrisp
                                 }
@@ -545,7 +545,7 @@ Item {
                                         : (chipRow.info ? r.bytesText(chipRow.info.bytes) + " · " : "") + qsTr("Attachment")
                                     textFormat: Text.PlainText
                                     elide: Text.ElideRight
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp
                                 }

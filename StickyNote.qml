@@ -311,7 +311,7 @@ PanelWindow {
             x: nw.pad; y: 0; height: nw.headH
             width: parent.width - nw.pad - keys.width - Theme.s2
             verticalAlignment: TextInput.AlignVCenter
-            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+            color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
             renderType: Theme.textCrisp; selectByMouse: true; maximumLength: 24; clip: true
             selectionColor: Theme.soften(Theme.accFill, 0.45)
             onAccepted: nw.endRename(true)
@@ -332,7 +332,7 @@ PanelWindow {
                 Rectangle {
                     anchors.centerIn: parent; width: 12; height: 12; radius: 6
                     color: nw.tinted ? nw.tint : "transparent"
-                    border.width: Theme.hair; border.color: nw.tinted ? Theme.soften(Theme.text, 0.55) : Theme.textMuted
+                    border.width: Theme.hair; border.color: nw.tinted ? Theme.soften(Theme.textValue, 0.55) : Theme.textSoft
                 }
                 MouseArea { id: dotArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
                     onClicked: nw.openMenu(nw.colourRows(), qsTr("Colour")) }
@@ -424,21 +424,21 @@ PanelWindow {
                         width: 16; height: 16; radius: Theme.s2; antialiasing: true
                         color: nr.modelData.done ? Theme.soften(nw.tinted ? nw.tint : Theme.accInk, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.washInk, 0.10) : "transparent")
                         border.width: Theme.hair
-                        border.color: nr.modelData.done ? Theme.seamInk : Theme.soften(Theme.text, boxArea.containsMouse ? 0.60 : 0.35)
-                        NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.text }
+                        border.color: nr.modelData.done ? Theme.seamInk : Theme.soften(Theme.textValue, boxArea.containsMouse ? 0.60 : 0.35)
+                        NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.textValue }
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: nw.call("noteToggle", nr.modelData.idx) }
                         KitTip { hovered: boxArea.containsMouse; text: nr.modelData.done ? qsTr("Mark not done") : qsTr("Mark done") }
                     }
-                    Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Math.round(nr.height / 2) - 2; width: 4; height: 4; radius: 2; color: Theme.textDim }
+                    Rectangle { visible: !nr.head && nr.modelData.task !== true; x: 6; y: Math.round(nr.height / 2) - 2; width: 4; height: 4; radius: 2; color: Theme.textLabel }
                     WidgetColumn.T {
                         visible: !nr.editing
                         x: nr.head ? 0 : 16 + Theme.s4
                         y: 0; height: nr.height; lineHeight: nr.height
                         width: nr.width - x - (nr.hot ? acts.width + Theme.s2 : tail.width + (tail.width > 0 ? Theme.s2 : 0))
                         text: nr.modelData.text
-                        color: nr.head ? Theme.textMuted : (nr.modelData.done ? Theme.textDim : Theme.text)
+                        color: nr.head ? Theme.textSoft : (nr.modelData.done ? Theme.textLabel : Theme.textValue)
                         font.strikeout: !nr.head && nr.modelData.done === true
                         font.pixelSize: nr.head ? Math.max(Theme.tLabel, nw.fontPx - 2) : nw.fontPx
                         font.weight: nr.head ? Font.DemiBold : Font.Normal
@@ -452,11 +452,11 @@ PanelWindow {
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                         spacing: Theme.s2
                         WidgetColumn.T { visible: nr.head && nr.modelData.secTotal > 0; text: nr.modelData.secDone + "/" + nr.modelData.secTotal; mono: true
-                            font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel; color: Theme.textMuted }
+                            font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel; color: Theme.textSoft }
                         WidgetColumn.T { visible: !nr.head && nr.modelData.due !== "" && !nr.modelData.done; text: nr.modelData.due; mono: true
                             font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel
-                            color: nr.modelData.dueHot ? (Theme.rose ? Theme.copperGlow : Theme.lookHot) : Theme.textMuted }
-                        NyxIcon { visible: !nr.head && nr.modelData.pin === true; name: "star"; size: 16; color: Theme.rose ? Theme.copperGlow : Theme.lookHot }
+                            color: nr.modelData.dueHot ? (Theme.rose ? Theme.weaveGlow : Theme.lookHot) : Theme.textSoft }
+                        NyxIcon { visible: !nr.head && nr.modelData.pin === true; name: "star"; size: 16; color: Theme.rose ? Theme.weaveGlow : Theme.lookHot }
                     }
                     // pointing at a line shows what you can do to it
                     Row {
@@ -481,7 +481,7 @@ PanelWindow {
                 width: flick.width - x - nw.pad
                 height: nw.rowH
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
+                color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; clip: true
                 selectionColor: Theme.soften(Theme.accFill, 0.45)
                 // Enter keeps the edit and goes to the next free line (a new line); Tab / Down the next line,
@@ -503,7 +503,7 @@ PanelWindow {
                 width: flick.width - 2 * nw.pad
                 height: nw.rowH
                 verticalAlignment: TextInput.AlignVCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: nw.fontPx
+                color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: nw.fontPx
                 renderType: Theme.textCrisp; selectByMouse: true; activeFocusOnPress: true
                 enabled: nw.addLive
                 clip: addField.text.length > 0
@@ -523,7 +523,7 @@ PanelWindow {
                     visible: addField.text.length === 0
                     text: addField.activeFocus ? qsTr("Type, Enter.  @fri a day,  ! pins,  # heading")
                                                : (nw.rows.length === 0 ? qsTr("Click to write") : qsTr("Add a line"))
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.pixelSize: addField.activeFocus ? Theme.tCaption : nw.fontPx
                     elide: Text.ElideRight
                 }
@@ -537,13 +537,13 @@ PanelWindow {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: 6; height: 6; radius: 3
-                color: nw.dirty ? Theme.weaveGlow : Theme.ok
+                color: nw.dirty ? Theme.weaveGlow : Theme.okMi
             }
             WidgetColumn.T {
                 height: nw.footH; lineHeight: nw.footH
                 text: nw.dirty ? qsTr("Not saved yet")
                       : (nw.host && nw.host.noteSavedAt !== "" ? qsTr("Saved %1").arg(nw.host.noteSavedAt) : qsTr("Saved"))
-                color: nw.dirty ? Theme.weaveGlow : Theme.textDim
+                color: nw.dirty ? Theme.weaveGlow : Theme.textLabel
                 font.pixelSize: Theme.tCaption
             }
         }
@@ -565,12 +565,12 @@ PanelWindow {
                     required property int index
                     x: 8 + index * 4; y: 16 - index * 0
                     width: 2; height: 2; radius: 1
-                    color: Theme.soften(Theme.text, gripArea.containsMouse || nw.sizing ? 0.75 : 0.35)
+                    color: Theme.soften(Theme.textValue, gripArea.containsMouse || nw.sizing ? 0.75 : 0.35)
                 }
             }
-            Rectangle { x: 12; y: 12; width: 2; height: 2; radius: 1; color: Theme.soften(Theme.text, gripArea.containsMouse || nw.sizing ? 0.75 : 0.35) }
-            Rectangle { x: 16; y: 12; width: 2; height: 2; radius: 1; color: Theme.soften(Theme.text, gripArea.containsMouse || nw.sizing ? 0.75 : 0.35) }
-            Rectangle { x: 16; y: 8; width: 2; height: 2; radius: 1; color: Theme.soften(Theme.text, gripArea.containsMouse || nw.sizing ? 0.75 : 0.35) }
+            Rectangle { x: 12; y: 12; width: 2; height: 2; radius: 1; color: Theme.soften(Theme.textValue, gripArea.containsMouse || nw.sizing ? 0.75 : 0.35) }
+            Rectangle { x: 16; y: 12; width: 2; height: 2; radius: 1; color: Theme.soften(Theme.textValue, gripArea.containsMouse || nw.sizing ? 0.75 : 0.35) }
+            Rectangle { x: 16; y: 8; width: 2; height: 2; radius: 1; color: Theme.soften(Theme.textValue, gripArea.containsMouse || nw.sizing ? 0.75 : 0.35) }
             MouseArea {
                 id: gripArea
                 anchors.fill: parent; anchors.margins: -4

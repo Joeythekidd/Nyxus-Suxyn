@@ -132,7 +132,7 @@ Item {
                                     readonly property var t: row.modelData.task
                                     readonly property var note: row.modelData.note
                                     readonly property int lvl: row.t.due !== "" ? NM.dueLevel(row.t.due, tb.now) : 0
-                                    readonly property color chipInk: row.lvl === 2 ? Theme.danger : (row.lvl === 1 ? Theme.warn : Theme.textMuted)
+                                    readonly property color chipInk: row.lvl === 2 ? Theme.dangerMi : (row.lvl === 1 ? Theme.warnMi : Theme.textSoft)
                                     width: grp.width
                                     height: tb.rowH
 
@@ -160,15 +160,15 @@ Item {
                                         y: Math.round((parent.height - height) / 2)
                                         width: 18; height: 18
                                         radius: 6
-                                        color: row.t.done ? Theme.accInk : Theme.soften(Theme.text, boxHov.hovered ? Theme.aWash : Theme.aFaint)
+                                        color: row.t.done ? Theme.accInk : Theme.soften(Theme.textValue, boxHov.hovered ? Theme.aWash : Theme.aFaint)
                                         border.width: Theme.hair
-                                        border.color: row.t.done ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.text, Theme.aRim + 0.2)
+                                        border.color: row.t.done ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.textValue, Theme.aRim + 0.2)
                                         SetGlyph {
                                             anchors.centerIn: parent
                                             visible: row.t.done
                                             name: "check"
                                             size: 12
-                                            color: Theme.text
+                                            color: Theme.textValue
                                         }
                                     }
                                     Item {
@@ -193,7 +193,7 @@ Item {
                                                 anchors.centerIn: parent
                                                 name: "star"
                                                 size: 14
-                                                color: row.t.pin ? Theme.accInk : Theme.textDim
+                                                color: row.t.pin ? Theme.accInk : Theme.textLabel
                                             }
                                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                                             TapHandler { onTapped: tb.pinToggled(row.note.path, row.t.line, row.t.raw, !row.t.pin) }
@@ -211,7 +211,7 @@ Item {
                                                 id: dueText
                                                 anchors.centerIn: parent
                                                 text: row.t.due !== "" ? NM.dueWords(row.t.due, tb.now) : qsTr("No date")
-                                                color: row.t.due !== "" ? row.chipInk : Theme.textDim
+                                                color: row.t.due !== "" ? row.chipInk : Theme.textLabel
                                                 font.family: Theme.fNum
                                                 font.pixelSize: Theme.tLabel
                                                 renderType: Theme.textCrisp
@@ -230,7 +230,7 @@ Item {
                                             width: parent.width
                                             textFormat: Text.PlainText
                                             text: NM.plainInline(row.t.text)
-                                            color: row.t.done ? Theme.textDim : Theme.text
+                                            color: row.t.done ? Theme.textLabel : Theme.textValue
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tBody
                                             font.weight: Font.Medium
@@ -243,7 +243,7 @@ Item {
                                             width: parent.width
                                             textFormat: Text.PlainText
                                             text: String(row.note.title || row.note.name) + (row.note.book && row.note.book !== "Notes" ? "  ·  " + row.note.book : "")
-                                            color: Theme.textMuted
+                                            color: Theme.textSoft
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption + 1
                                             elide: Text.ElideRight
@@ -266,12 +266,12 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     name: "check"
                     size: 32
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("All clear")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
@@ -280,7 +280,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("Type a to-do above, or write “- [ ] something” in any note.")
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp

@@ -248,7 +248,7 @@ PanelWindow {
                     visible: face.status !== Image.Ready
                     textFormat: Text.PlainText
                     text: String(sec.fullName || sec.login).charAt(0).toUpperCase()
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi; font.weight: Font.DemiBold; font.pixelSize: Theme.tDisplay
                     renderType: Theme.textCrisp
                 }
@@ -272,14 +272,14 @@ PanelWindow {
             anchors.horizontalCenter: parent.horizontalCenter
             textFormat: Text.PlainText
             text: sec.fullName || sec.login
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.Light; font.letterSpacing: Theme.trackTitle
             renderType: Theme.textCrisp
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: qsTr("SIGNED IN AS %1").arg(sec.login.toUpperCase())
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro * 2
             renderType: Theme.textCrisp
         }
@@ -347,7 +347,7 @@ PanelWindow {
                         SetGlyph {
                             name: row.modelData.icon
                             size: Theme.iconRow
-                            color: row.off ? Theme.textDim : (rh.hovered || row.kb ? Theme.text : Theme.textMuted)
+                            color: row.off ? Theme.textLabel : (rh.hovered || row.kb ? Theme.textValue : Theme.textSoft)
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -356,7 +356,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 textFormat: Text.PlainText
                                 text: row.modelData.label
-                                color: row.off ? Theme.textDim : Theme.text
+                                color: row.off ? Theme.textLabel : Theme.textValue
                                 font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.Medium
                                 renderType: Theme.textCrisp
                             }
@@ -364,7 +364,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 visible: row.off
                                 text: row.modelData.desc
-                                color: Theme.textDim
+                                color: Theme.textLabel
                                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
                                 renderType: Theme.textCrisp
@@ -374,7 +374,7 @@ PanelWindow {
                             visible: !!row.modelData.hint
                             textFormat: Text.PlainText
                             text: row.modelData.hint || ""
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.letterSpacing: Theme.trackMicro
                             renderType: Theme.textCrisp
                         }
@@ -402,15 +402,15 @@ PanelWindow {
                 SetGlyph { name: "key"; size: Theme.iconRow; color: Theme.textBase }
                 ColumnLayout {
                     spacing: 0
-                    Text { text: qsTr("Change password"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                    Text { text: qsTr("For %1 · used to sign in and unlock").arg(sec.login); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Change password"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: qsTr("For %1 · used to sign in and unlock").arg(sec.login); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 }
             }
-            Text { text: qsTr("Current password"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { text: qsTr("Current password"); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             SetField { id: pwCur; onAccepted: sec.pwSubmit(); onTextChanged: if (text !== "") { sec.pwNote = ""; sec.pwOk = false; } Layout.fillWidth: true; placeholder: qsTr("Current password")
                 Component.onCompleted: inputItem.echoMode = TextInput.Password
                 Accessible.name: qsTr("Current password") }
-            Text { text: qsTr("New password"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { text: qsTr("New password"); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             SetField { id: pwNew; onAccepted: sec.pwSubmit(); onTextChanged: if (text !== "") { sec.pwNote = ""; sec.pwOk = false; } Layout.fillWidth: true; placeholder: qsTr("New password")
                 Component.onCompleted: inputItem.echoMode = TextInput.Password
                 Accessible.name: qsTr("New password") }
@@ -425,7 +425,7 @@ PanelWindow {
                 text: sec.pwBusy ? qsTr("Changing…")
                     : sec.pwNote !== "" ? sec.pwNote
                     : (pwAgain.text !== "" && pwAgain.text !== pwNew.text) ? qsTr("The two new passwords do not match.") : ""
-                color: sec.pwOk ? Theme.ok : (sec.pwBusy ? Theme.textMuted : Theme.warn)
+                color: sec.pwOk ? Theme.okMi : (sec.pwBusy ? Theme.textSoft : Theme.warnMi)
                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
                 renderType: Theme.textCrisp
@@ -436,7 +436,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("ENTER CHANGE · ESC BACK")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
                     renderType: Theme.textCrisp
                 }
@@ -467,7 +467,7 @@ PanelWindow {
             border.width: cancelBtn.kb ? Theme.focusW : 1
             border.color: cancelBtn.kb ? Theme.weave : Theme.soften(Theme.seamInk, 0.6)
         }
-        Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium; renderType: Theme.textCrisp }
+        Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium; renderType: Theme.textCrisp }
         HoverHandler { id: ch; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "cancel" }
         TapHandler { id: cancelTap; onTapped: sec.close() }
     }
@@ -477,7 +477,7 @@ PanelWindow {
         anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s9 }
         opacity: sec._p
         text: sec.view === "password" ? "" : qsTr("↑ ↓ MOVE · ENTER CHOOSE · ESC CANCEL")
-        color: Theme.textDim
+        color: Theme.textLabel
         font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
         renderType: Theme.textCrisp
     }
@@ -502,7 +502,7 @@ PanelWindow {
             border.width: powerBtn.kb ? Theme.focusW : 1
             border.color: powerBtn.kb || sec.powerOpen ? Theme.weave : Theme.soften(Theme.seamInk, 0.6)
         }
-        SetGlyph { anchors.centerIn: parent; name: "power"; size: Theme.iconRow; color: Theme.text }
+        SetGlyph { anchors.centerIn: parent; name: "power"; size: Theme.iconRow; color: Theme.textValue }
         HoverHandler { id: ph; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "power" }
         TapHandler { id: rfTap2; onTapped: sec.act("power") }
     }
@@ -543,8 +543,8 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         x: Theme.s4
                         spacing: Theme.s4
-                        SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.icon; size: Theme.iconMenu; color: Theme.text }
-                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: pr.modelData.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.icon; size: Theme.iconMenu; color: Theme.textValue }
+                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: pr.modelData.label; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: prh; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.powerKb = pr.index }
                     TapHandler { id: rfTap3; onTapped: sec.act(pr.modelData.id) }

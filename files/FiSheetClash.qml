@@ -19,7 +19,7 @@ ColumnLayout {
         text: (win.sheetData.dir ? qsTr("A folder with this name is already in %1.") : qsTr("A file with this name is already in %1."))
               .arg(win.baseName(win.sheetData.dest || "") || "/")
               + " " + qsTr("Replace moves the old one to the Trash first, so nothing is lost.")
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -45,11 +45,11 @@ ColumnLayout {
                 anchors.leftMargin: Theme.s5
                 anchors.rightMargin: Theme.s5
                 spacing: Theme.s4
-                SetGlyph { name: win.sheetData.dir ? "folder" : "file"; size: 16; color: Theme.textMuted }
+                SetGlyph { name: win.sheetData.dir ? "folder" : "file"; size: 16; color: Theme.textSoft }
                 Text {
                     Layout.preferredWidth: 110
                     text: cmpRow.modelData[0]
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
@@ -57,7 +57,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: (cmpRow.modelData[1].sizeText || "") + "   " + (cmpRow.modelData[1].mtimeText || "")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp

@@ -71,8 +71,8 @@ AppWindow {
     readonly property color icePrimary: Theme.paleInk
     readonly property color iceHairline: Theme.seamInk
     readonly property color iceFocus: Theme.ringInk
-    readonly property color heat: Theme.copper
-    readonly property color heatGlow: Theme.copperGlow
+    readonly property color heat: Theme.weave
+    readonly property color heatGlow: Theme.weaveGlow
 
     property string tab: "Overview"
     property string note: ""
@@ -428,7 +428,7 @@ AppWindow {
         id: statLine
         property string label: ""
         property string value: ""
-        property color tone: Theme.text
+        property color tone: Theme.textValue
         property bool strong: false
         Layout.fillWidth: true
         spacing: Theme.s4
@@ -485,7 +485,7 @@ AppWindow {
             anchors.centerIn: parent
             textFormat: Text.PlainText
             text: parent.text
-            color: parent.on ? Theme.text : FaceKit.instDim
+            color: parent.on ? Theme.textValue : FaceKit.instDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: parent.on ? Theme.wStrong : Font.Normal
@@ -550,7 +550,7 @@ AppWindow {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: ll.title
-                    color: ll.head ? FaceKit.instDim : Theme.text
+                    color: ll.head ? FaceKit.instDim : Theme.textValue
                     font.family: ll.head ? Theme.fUi : Theme.fUi
                     font.pixelSize: ll.head ? Theme.tCaption : Theme.tLabel
                     font.weight: ll.head ? Theme.wStrong : Font.Normal
@@ -633,7 +633,7 @@ AppWindow {
             anchors.top: parent.top
             anchors.topMargin: 2
             text: win.n(pl.value)
-            color: pl.warn ? win.heatGlow : Theme.text
+            color: pl.warn ? win.heatGlow : Theme.textValue
             font.family: Theme.fNum
             font.pixelSize: Theme.tCaption
             wrapMode: Text.WrapAnywhere
@@ -656,7 +656,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: ph.title
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tDisplay
                 font.weight: Font.DemiBold
@@ -1073,7 +1073,7 @@ AppWindow {
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
                                 textFormat: Text.PlainText
                                 text: UpdateReport.has ? UpdateReport.title(UpdateReport.report) + " · " + win.when(UpdateReport.report.when) : ""
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
+                                color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
                             IceBtn { text: qsTr("Copy"); onTapped: win.copyText((UpdateReport.has ? UpdateReport.title(UpdateReport.report) + "\n" : "") + (UpdateReport.has ? UpdateReport.report.packages.map(function (p) { return p.name + " " + p.from + " -> " + p.to; }).join("\n") : "")) }
                             IceBtn { text: qsTr("Dismiss"); onTapped: UpdateReport.dismiss() }
                         }
@@ -1217,7 +1217,7 @@ AppWindow {
                                                 renderType: Theme.textCrisp
                                                 Layout.fillWidth: true
                                                 text: win.when(hr.modelData.when)
-                                                color: Theme.text
+                                                color: Theme.textValue
                                                 font.family: Theme.fUi
                                                 font.pixelSize: Theme.tLabel
                                             }
@@ -1319,7 +1319,7 @@ AppWindow {
                                 y: Theme.s3
                                 size: 14
                                 name: hcr.lv === "ok" || hcr.lv === "pass" ? "check" : (hcr.lv === "fail" ? "warn" : "info")
-                                color: hcr.lv === "fail" ? Theme.danger : (hcr.lv === "warn" ? win.heat : Theme.ok)
+                                color: hcr.lv === "fail" ? Theme.dangerMi : (hcr.lv === "warn" ? win.heat : Theme.okMi)
                             }
                             ColumnLayout {
                                 id: hcCol
@@ -1336,7 +1336,7 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         textFormat: Text.PlainText
                                         text: String(hcr.modelData.name || "")
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
                                         font.weight: hcr.lv === "ok" || hcr.lv === "pass" ? Font.Normal : Theme.wStrong
@@ -1466,7 +1466,7 @@ AppWindow {
                                     width: runList.width - Theme.s3
                                     label: win.when(modelData.when)
                                     value: (modelData.ok ? "" : qsTr("FAILED · ")) + win.bytes(modelData.bytes) + " · " + Number(modelData.files || 0).toLocaleString(Qt.locale(), "f", 0) + qsTr(" files · ") + (modelData.sets || []).join("+")
-                                    tone: modelData.ok ? Theme.text : win.heatGlow
+                                    tone: modelData.ok ? Theme.textValue : win.heatGlow
                                 }
                             }
                             ScrollRail { flick: runList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
@@ -1562,7 +1562,7 @@ AppWindow {
                         kicker: qsTr("DEFINITIONS")
                         trailing: !win.protLoaded ? "…" : (win.defs.present ? qsTr("installed") : qsTr("missing"))
                         pipKind: win.defs.present ? ((win.defs.days || 0) > 7 ? "amber" : "ice") : "off"
-                        StatLine { label: qsTr("Age"); value: win.defs.present ? win.defAge : "—"; tone: (win.defs.days || 0) > 7 ? win.heatGlow : Theme.text }
+                        StatLine { label: qsTr("Age"); value: win.defs.present ? win.defAge : "—"; tone: (win.defs.days || 0) > 7 ? win.heatGlow : Theme.textValue }
                         StatLine { label: qsTr("Newest"); value: win.defs.newest ? win.when(win.defs.newest) : "—" }
                         StatLine { label: qsTr("Signature files"); value: String(win.n(win.defs.files)) }
                     }
@@ -1587,7 +1587,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 spacing: Theme.s2
-                                StatLine { label: qsTr("Found"); value: win.lastScan ? win.num(win.lastScan.findings) : "—"; tone: win.lastScan && win.lastScan.findings > 0 ? win.heatGlow : Theme.text; strong: !!(win.lastScan && win.lastScan.findings > 0) }
+                                StatLine { label: qsTr("Found"); value: win.lastScan ? win.num(win.lastScan.findings) : "—"; tone: win.lastScan && win.lastScan.findings > 0 ? win.heatGlow : Theme.textValue; strong: !!(win.lastScan && win.lastScan.findings > 0) }
                                 StatLine { label: qsTr("Isolated"); value: win.lastScan ? win.num(win.lastScan.isolated) : "—" }
                                 StatLine { label: qsTr("Could not read"); value: win.lastScan ? win.num(win.lastScan.unreadable) : "—" }
                             }
@@ -1823,7 +1823,7 @@ AppWindow {
                                         anchors.bottom: parent.bottom
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: Qt.formatDate(new Date(dayCol.modelData.day + "T12:00:00"), "d")
-                                        color: dayCol.picked ? Theme.text : FaceKit.instDim
+                                        color: dayCol.picked ? Theme.textValue : FaceKit.instDim
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tMicro
                                     }
@@ -1901,8 +1901,8 @@ AppWindow {
                         Layout.preferredWidth: 2
                         kicker: win.relDay.length ? qsTr("THAT DAY") : qsTr("14 DAYS")
                         pipKind: win.relLoaded ? "ice" : "off"
-                        StatLine { label: qsTr("Programs that stopped"); value: String(win.relSum.crashes); tone: win.relSum.crashes > 0 ? win.heatGlow : Theme.text; strong: win.relSum.crashes > 0 }
-                        StatLine { label: qsTr("Kernel criticals"); value: String(win.relSum.kernel); tone: win.relSum.kernel > 0 ? win.heatGlow : Theme.text }
+                        StatLine { label: qsTr("Programs that stopped"); value: String(win.relSum.crashes); tone: win.relSum.crashes > 0 ? win.heatGlow : Theme.textValue; strong: win.relSum.crashes > 0 }
+                        StatLine { label: qsTr("Kernel criticals"); value: String(win.relSum.kernel); tone: win.relSum.kernel > 0 ? win.heatGlow : Theme.textValue }
                         StatLine { label: qsTr("Error messages"); value: win.num(win.relSum.errors) }
                         StatLine { label: qsTr("Days with updates"); value: String(win.relSum.updates) }
                         StatLine { label: qsTr("Restarts kept in the log"); value: String(win.n(win.rel.boots_kept)) }
@@ -2011,7 +2011,7 @@ AppWindow {
                                     y: Theme.s3
                                     size: 14
                                     name: srow.modelData.level === 0 ? "check" : (srow.modelData.level >= 1 ? "warn" : "info")
-                                    color: srow.modelData.level === 0 ? Theme.ok : (srow.modelData.level >= 1 ? win.heat : FaceKit.instMuted)
+                                    color: srow.modelData.level === 0 ? Theme.okMi : (srow.modelData.level >= 1 ? win.heat : FaceKit.instMuted)
                                 }
                                 ColumnLayout {
                                     id: srCol
@@ -2029,7 +2029,7 @@ AppWindow {
                                             renderType: Theme.textCrisp
                                             textFormat: Text.PlainText
                                             text: String(srow.modelData.label || "")
-                                            color: Theme.text
+                                            color: Theme.textValue
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tLabel
                                             font.weight: srow.modelData.level >= 1 ? Theme.wStrong : Font.Normal
@@ -2038,7 +2038,7 @@ AppWindow {
                                         Text {
                                             renderType: Theme.textCrisp
                                             text: String(srow.modelData.state || "")
-                                            color: srow.modelData.level >= 1 ? win.heatGlow : (srow.modelData.level === 0 ? Theme.text : FaceKit.instMuted)
+                                            color: srow.modelData.level >= 1 ? win.heatGlow : (srow.modelData.level === 0 ? Theme.textValue : FaceKit.instMuted)
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tCaption
                                         }
@@ -2147,7 +2147,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: win.sheetTitle
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                         font.weight: Theme.wStrong

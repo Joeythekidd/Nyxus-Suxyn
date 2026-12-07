@@ -26,7 +26,7 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             textFormat: Text.PlainText
             text: nt.text
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
         }

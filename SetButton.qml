@@ -7,7 +7,7 @@
 //
 //   `danger`    the action destroys something or interrupts the session.
 //               Owner 2026-08-19 palette roles: MAGMA, not ice and not
-//               Theme.danger (errors). magma[5] `#ff7847` is the armed
+//               Theme.dangerMi (errors). magma[5] `#ff7847` is the armed
 //               fill; magma[0] `#f7a83b` is the armed label. REQUIRES A
 //               SECOND CLICK, in place, with the label changed to say
 //               what will happen. Not a modal dialogue: a dialogue is a
@@ -257,9 +257,9 @@ Item {
     //   primary              lit accent ground, ink label
     //   ghost                no ground, hairline edge
     //   danger               ember family; arms on the first press (unchanged)
-    // ROUND 2 · ONE STYLE (2026-11-28): every variant now has the SAME face (Theme.textDim at aWash),
+    // ROUND 2 · ONE STYLE (2026-11-28): every variant now has the SAME face (Theme.textLabel at aWash),
     // the same edge (Theme.lookSeam at aStrong), the same 32 px height and the same padding, glyph and
-    // type, and differs only in INK: neutral Theme.text for default / primary / ghost, the danger ink
+    // type, and differs only in INK: neutral Theme.textValue for default / primary / ghost, the danger ink
     // for danger. The states keep their own paint: armed (the ember fill and edge, DemiBold, the
     // confirm label), focus (the 2 px ring), busy (the dots), done, disabled (face at 0.4).
     // Press / busy / armed / done logic above is untouched; only paint moved.
@@ -270,17 +270,17 @@ Item {
     readonly property bool _lit: hov.hovered
     readonly property bool _down: tap.pressed
     readonly property bool _off: !btn.enabled
-    readonly property color _dangerInk: Theme.danger
+    readonly property color _dangerInk: Theme.dangerMi
     // ROSE (#97): the button is a plate (rim at rest, the rim wakes on hover, ON = the light from below). A dangerous
     // button is the copper plate (destructive keys are warm all over); ARMED lights it.
-    readonly property color _roseInk: btn.danger && !btn._done ? (btn._armed || btn._lit ? Theme.roseHeatHot : Theme.copperGlow)
-                                    : (btn._on || btn._lit ? Theme.roseWhite : Theme.text)
+    readonly property color _roseInk: btn.danger && !btn._done ? (btn._armed || btn._lit ? Theme.roseHeatHot : Theme.weaveGlow)
+                                    : (btn._on || btn._lit ? Theme.roseWhite : Theme.textValue)
 
     RoseFace {
         id: face
         on: btn._on || btn._armed
         hot: btn._lit
-        edgeInk: btn._lit && !btn.danger && !btn._on && !btn._off ? Theme.soften(Theme.copper, 0.5) : "transparent"      // copper weave: hover edge
+        edgeInk: btn._lit && !btn.danger && !btn._on && !btn._off ? Theme.soften(Theme.weave, 0.5) : "transparent"      // copper weave: hover edge
         pressed: btn._down
         heat: btn.danger
         small: true
@@ -289,14 +289,14 @@ Item {
         opacity: btn._off ? 0.4 : 1
         color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
              : btn._on ? Theme.soften(Theme.accent, Theme.aRim)
-             : Theme.soften(Theme.textDim, Theme.aWash)
+             : Theme.soften(Theme.textLabel, Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? Theme.focusW : 1
         // FOCUS is one ring for every button, danger too (round 2, KIT.md): focus is not danger.
         border.color: btn.activeFocus && !btn._off
-                      ? (btn.danger ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : Theme.soften(Theme.copper, 0.9))     // copper weave: keyboard ring (danger stays as it was)
+                      ? (btn.danger ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : Theme.soften(Theme.weave, 0.9))     // copper weave: keyboard ring (danger stays as it was)
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
                     : btn._on ? Theme.soften(Theme.accent, Theme.aFocus)
-                    : (btn._lit && !btn.danger) ? Theme.soften(Theme.copper, 0.5)     // copper weave: hover edge
+                    : (btn._lit && !btn.danger) ? Theme.soften(Theme.weave, 0.5)     // copper weave: hover edge
                     : Theme.soften(Theme.lookSeam, Theme.aStrong)
 
         HoverWash {
@@ -343,7 +343,7 @@ Item {
                     Rectangle {
                         required property int index
                         width: 4; height: 4; radius: 2
-                        color: index === spinner.step ? (Theme.rose ? Theme.roseBlush : Theme.text) : Theme.soften(Theme.washDim, Theme.aRule)
+                        color: index === spinner.step ? (Theme.rose ? Theme.roseBlush : Theme.textValue) : Theme.soften(Theme.washDim, Theme.aRule)
                     }
                 }
             }
@@ -354,8 +354,8 @@ Item {
                 text: btn._label
                 // focus does not hide danger (round 2): only the armed state (its ember fill) turns the label to text
                 color: Theme.rose ? btn._roseInk
-                     : btn.danger && !btn._done ? (btn._armed ? Theme.text : btn._dangerInk)
-                                                : Theme.text
+                     : btn.danger && !btn._done ? (btn._armed ? Theme.textValue : btn._dangerInk)
+                                                : Theme.textValue
                 style: Theme.rose && face.on ? Text.Raised : Text.Normal
                 styleColor: Theme.roseShadowInk
                 font.family: Theme.fUi

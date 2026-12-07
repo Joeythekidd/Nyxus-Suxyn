@@ -172,7 +172,7 @@ Item {
                     spacing: Theme.s2
                     Text {
                         text: tbl.colTitle[hc.modelData] || ""
-                        color: hc.active ? Theme.text : Theme.textDim
+                        color: hc.active ? Theme.textValue : Theme.textLabel
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
                         font.weight: hc.active ? Font.DemiBold : Font.Normal
@@ -184,7 +184,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         name: tbl.sortDesc ? "chevd" : "chevu"
                         size: 10
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                     }
                 }
                 HoverHandler { id: hh; cursorShape: tbl.sortable && hc.sk.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -292,7 +292,7 @@ Item {
                     anchors.centerIn: parent
                     spacing: 3
                     opacity: rowHov.hovered || gripMouse.pressed ? 0.9 : 0.35
-                    Repeater { model: 3; Rectangle { width: 10; height: 1.6; radius: 0.8; color: Theme.textMuted } }
+                    Repeater { model: 3; Rectangle { width: 10; height: 1.6; radius: 0.8; color: Theme.textSoft } }
                 }
                 MouseArea {
                     id: gripMouse
@@ -327,7 +327,7 @@ Item {
                     opacity: rowHov.hovered ? 0 : 1
                     textFormat: Text.PlainText
                     text: tbl.mode === "album" ? (row.t.track > 0 ? String(row.t.track) : "–") : String(row.index + 1)
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     font.features: ({ "tnum": 1 })
@@ -361,7 +361,7 @@ Item {
                     visible: rowHov.hovered
                     name: row.playing && tbl.app.isPlaying ? "pause" : "play"
                     size: 14
-                    color: playHit.hovered ? Theme.tealInk : Theme.text
+                    color: playHit.hovered ? Theme.tealInk : Theme.textValue
                 }
                 HoverHandler { id: playHit; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
@@ -389,7 +389,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: row.t.title + (row.t.edited ? "  ·" : "")
-                color: row.playing ? Theme.tealInk : Theme.text
+                color: row.playing ? Theme.tealInk : Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.weight: row.playing ? Font.DemiBold : Font.Medium
@@ -402,7 +402,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: row.t.artist || qsTr("Unknown artist")
-                color: artHov.hovered ? Theme.text : Theme.textMuted
+                color: artHov.hovered ? Theme.textValue : Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.underline: artHov.hovered && !!row.t.artist
@@ -417,7 +417,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: row.t.album || qsTr("Unknown album")
-                color: albHov.hovered ? Theme.text : Theme.textMuted
+                color: albHov.hovered ? Theme.textValue : Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.underline: albHov.hovered && !!row.t.album
@@ -431,7 +431,7 @@ Item {
                 x: tbl.cx("genre"); width: tbl.cw("genre")
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.t.genre || ""
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
@@ -449,7 +449,7 @@ Item {
                         : numCell.modelData === "plays" ? (row.t.plays > 0 ? String(row.t.plays) : "")
                         : numCell.modelData === "format" ? String(row.t.format || "").toUpperCase()
                         : (row.t.duration > 0 ? ML.fmtTime(row.t.duration) : (row.t.stream ? "LIVE" : "–:––"))
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     font.features: ({ "tnum": 1 })
@@ -468,7 +468,7 @@ Item {
                     text: dCell.modelData === "added" ? ML.dateStr(row.t.added)
                         : dCell.modelData === "last" ? ML.ago(row.t.last, tbl.app.nowTs)
                         : ML.ago(row.t._when || 0, tbl.app.nowTs)
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight
@@ -492,7 +492,7 @@ Item {
                             anchors.centerIn: parent
                             name: star.lit ? "star-fill" : "star"
                             size: 13
-                            color: star.lit ? Theme.weaveGlow : Theme.soften(Theme.textDim, rowHov.hovered ? 0.9 : 0.35)
+                            color: star.lit ? Theme.weaveGlow : Theme.soften(Theme.textLabel, rowHov.hovered ? 0.9 : 0.35)
                         }
                         TapHandler { onTapped: tbl.app.rate([row.t.path], row.rating === star.index + 1 ? 0 : star.index + 1) }
                     }
@@ -506,7 +506,7 @@ Item {
                     visible: row.loved || rowHov.hovered
                     name: row.loved ? "heart-fill" : "heart"
                     size: 15
-                    color: row.loved ? Theme.weave : (loveHov.hovered ? Theme.text : Theme.textDim)
+                    color: row.loved ? Theme.weave : (loveHov.hovered ? Theme.textValue : Theme.textLabel)
                 }
                 HoverHandler { id: loveHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: tbl.app.love([row.t.path], !row.loved) }
@@ -573,7 +573,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: tbl.emptyTitle
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
             wrapMode: Text.WordWrap
             renderType: Theme.textCrisp
@@ -583,7 +583,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: tbl.emptyBody
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi; font.pixelSize: Theme.tBody
             wrapMode: Text.WordWrap
             renderType: Theme.textCrisp

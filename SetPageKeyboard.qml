@@ -237,7 +237,7 @@ SetPage {
                     anchors.leftMargin: Theme.s4
                     anchors.rightMargin: Theme.s4
                     verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     selectByMouse: true
@@ -248,7 +248,7 @@ SetPage {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: tester.text === "" && !tester.activeFocus
                         text: qsTr("Hold a key…")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                     }

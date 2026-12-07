@@ -181,18 +181,18 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - tail.width - Theme.s6 - Theme.s4
         spacing: Theme.s2
-        Text { width: parent.width; textFormat: Text.PlainText; text: row._sep(row.title); elide: Text.ElideRight; color: Theme.text
+        Text { width: parent.width; textFormat: Text.PlainText; text: row._sep(row.title); elide: Text.ElideRight; color: Theme.textValue
             font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
             renderType: Theme.textCrisp }
         // ONE caption line, as approved: every row with a caption is the same height. A caption
         // too long for the line is cut with an ellipsis and shown in full when the pointer rests
         // on the row (and it is what Copy takes).
         Text { id: capText; visible: row.caption !== ""; width: parent.width; textFormat: Text.PlainText; text: row.caption
-            color: Theme.textMuted
+            color: Theme.textSoft
             elide: Text.ElideRight; maximumLineCount: 1
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
         Rectangle { visible: row.meter >= 0; width: parent.width; height: 4; radius: 2
-            color: Theme.rose ? "transparent" : Theme.soften(Theme.textDim, Theme.aRim)
+            color: Theme.rose ? "transparent" : Theme.soften(Theme.textLabel, Theme.aRim)
             RoseGroove { visible: Theme.rose; anchors.fill: parent; fillW: Math.round(width * Math.max(0, Math.min(1, row.meter))) }
             Rectangle { id: rowMeterFill; visible: !Theme.rose
                 width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
@@ -208,7 +208,7 @@ Item {
         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
         // the value of a row that reserves no slot: exactly the element it was before valueReserve
         Text { visible: row.valueText !== "" && row.valueReserve === ""; anchors.verticalCenter: parent.verticalCenter
-            text: row.valueText; color: Theme.textMuted
+            text: row.valueText; color: Theme.textSoft
             width: Math.min(implicitWidth, 260); elide: Text.ElideRight
             font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
         // the reserved slot (valueReserve set): a whole number of pixels wide, its value set to the right
@@ -227,7 +227,7 @@ Item {
                 readonly property real origin: tail.x + valueSlot.x
                 x: Math.round((reservedValue.origin + valueSlot.width - reservedValue.width) * reservedValue.dpr) / reservedValue.dpr
                    - reservedValue.origin
-                text: row.valueText; color: Theme.textMuted
+                text: row.valueText; color: Theme.textSoft
                 width: Math.min(implicitWidth, valueSlot.width); elide: Text.ElideRight
                 font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
             }
@@ -239,7 +239,7 @@ Item {
             implicitWidth: childrenRect.width; implicitHeight: childrenRect.height
             enabled: row.available }
         Text { renderType: Theme.textCrisp; visible: row.navigates && row.chevron; anchors.verticalCenter: parent.verticalCenter
-            text: "›"; color: row.hot ? Theme.text : Theme.textDim
+            text: "›"; color: row.hot ? Theme.textValue : Theme.textLabel
             font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
     }
 
@@ -319,7 +319,7 @@ Item {
         }
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
         Text { id: tipText; x: Theme.s4; y: Theme.s4; width: Math.min(implicitWidth, 460 - 2 * Theme.s4)
-            text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.text
+            text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.textValue
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
     }
 

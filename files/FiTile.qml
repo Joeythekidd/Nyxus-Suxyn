@@ -39,7 +39,7 @@ Item {
         x: t.size + Theme.s2; anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
         text: t.mark
-        color: Theme.text
+        color: Theme.textValue
         font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.Medium
         renderType: Theme.textCrisp
     }

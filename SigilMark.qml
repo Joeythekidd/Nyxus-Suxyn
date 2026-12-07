@@ -15,7 +15,7 @@ Item {
     property string kind: "alien"
     property bool lit: false
     property bool engaged: false
-    property color cTop: Theme.plumGlow       // purple end of the edge
+    property color cTop: Theme.plumLit       // purple end of the edge
     property color cBot: Theme.tealGlow       // teal end of the edge
     implicitWidth: 30
     implicitHeight: 30

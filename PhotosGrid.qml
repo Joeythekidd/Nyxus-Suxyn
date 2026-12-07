@@ -414,7 +414,7 @@ Item {
                             Text {
                                 textFormat: Text.PlainText
                                 text: rowItem.modelData.title || ""
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUiTitle
                                 font.pixelSize: rowItem.modelData.big ? Theme.tDisplay : (g.mode === "all" ? Theme.tHead : Theme.tTitle)
                                 font.weight: Font.DemiBold
@@ -424,7 +424,7 @@ Item {
                                 anchors.baseline: parent.children[0].baseline
                                 textFormat: Text.PlainText
                                 text: rowItem.modelData.sub || ""
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 renderType: Theme.textCrisp
@@ -437,7 +437,7 @@ Item {
                             spacing: Theme.s4
                             Text {
                                 text: rowItem.modelData.count || ""
-                                color: Theme.textDim
+                                color: Theme.textLabel
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 renderType: Theme.textCrisp
@@ -495,20 +495,20 @@ Item {
                                     spacing: 2
                                     Text {
                                         text: qsTr("ON THIS DAY")
-                                        color: Theme.soften(Theme.text, 0.8)
+                                        color: Theme.soften(Theme.textValue, 0.8)
                                         font.family: Theme.fUi; font.pixelSize: Theme.tMicro + 1; font.weight: Font.DemiBold
                                         font.letterSpacing: 1.4
                                         renderType: Theme.textCrisp
                                     }
                                     Text {
                                         text: memo.modelData.ago === 1 ? qsTr("1 year ago") : qsTr("%1 years ago").arg(memo.modelData.ago)
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp
                                     }
                                     Text {
                                         text: g.dayTitle(memo.cover[1]) + "  ·  " + g.countText(memo.modelData.items.length, 0)
-                                        color: Theme.soften(Theme.text, 0.82)
+                                        color: Theme.soften(Theme.textValue, 0.82)
                                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                                         renderType: Theme.textCrisp
                                     }
@@ -593,7 +593,7 @@ Item {
                                 spacing: 2
                                 Text {
                                     text: card.isYear ? card.obj.y : g.ymTitle(card.obj.ym)
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUiTitle
                                     font.pixelSize: card.isYear ? Theme.tJumbo : Theme.tHead
                                     font.weight: Font.Bold
@@ -604,7 +604,7 @@ Item {
                                     elide: Text.ElideRight
                                     text: (card.obj.places && card.obj.places.length ? card.obj.places.join(" · ") + "   " : "")
                                           + g.countText(card.obj.n - (card.obj.videos || 0), card.obj.videos || 0)
-                                    color: Theme.soften(Theme.text, 0.82)
+                                    color: Theme.soften(Theme.textValue, 0.82)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                     renderType: Theme.textCrisp
@@ -827,7 +827,7 @@ Item {
                 y: Math.min(scrub.height - height, modelData.f * scrub.height)
                 textFormat: Text.PlainText
                 text: modelData.label
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tMicro + 1
                 renderType: Theme.textCrisp
@@ -865,7 +865,7 @@ Item {
                     }
                     return "";
                 }
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption + 1
                 renderType: Theme.textCrisp

@@ -42,7 +42,7 @@ Item {
                 Text {
                     text: shelf.pg === "albums" ? qsTr("Albums") : shelf.pg === "artists" ? qsTr("Artists")
                         : shelf.pg === "genres" ? qsTr("Genres") : qsTr("Playlists")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * shelf.app.ui); font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
                 }
@@ -52,7 +52,7 @@ Item {
                         : shelf.pg === "artists" ? qsTr("%1 artists · sorted by %2").arg(shelf.items.length).arg(({ name: qsTr("name"), count: qsTr("songs"), plays: qsTr("plays"), added: qsTr("date added") })[shelf.app.artistsSort] || "")
                         : shelf.pg === "genres" ? qsTr("%1 genres · files without a genre tag are filed by their artist, then Untagged").arg(shelf.items.length)
                         : qsTr("%1 yours · %2 smart · %3 auto mixes, rebuilt daily").arg((shelf.app.lib.playlists || []).length).arg((shelf.app.lib.smart || []).length).arg((shelf.app.lib.autoMixesList || []).length)
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                     renderType: Theme.textCrisp
                 }

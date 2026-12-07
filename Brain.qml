@@ -436,7 +436,7 @@ AppWindow {
                                     selectByMouse: true
                                     color: FaceKit.text
                                     selectionColor: Theme.soften(Theme.accFill, 0.40)
-                                    selectedTextColor: Theme.text
+                                    selectedTextColor: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.instTBody
                                     font.hintingPreference: Theme.textHint
@@ -461,7 +461,7 @@ AppWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: qsTr("Ask this machine")
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle
                         font.weight: Font.DemiBold
@@ -507,7 +507,7 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: chip.modelData.q
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
                                         elide: Text.ElideRight

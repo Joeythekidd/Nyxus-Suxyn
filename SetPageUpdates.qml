@@ -1155,7 +1155,7 @@ SetPage {
             renderType: Theme.textCrisp
             wrapMode: Text.WordWrap
             text: page.undoDetail
-            color: page.undoDone ? Theme.textMuted : Theme.warn
+            color: page.undoDone ? Theme.textSoft : Theme.warnMi
             font.family: Theme.fUi
             font.pixelSize: Theme.tLabel
         }
@@ -1304,9 +1304,9 @@ SetPage {
                     width: logView.width
                     textFormat: Text.PlainText
                     text: line
-                    color: /error|failed|cannot/i.test(line) ? Theme.danger
-                         : /warning/i.test(line) ? Theme.warn
-                         : Theme.textMuted
+                    color: /error|failed|cannot/i.test(line) ? Theme.dangerMi
+                         : /warning/i.test(line) ? Theme.warnMi
+                         : Theme.textSoft
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.NoWrap

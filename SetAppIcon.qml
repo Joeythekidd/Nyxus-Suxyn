@@ -47,16 +47,16 @@ Item {
         source: ai.src
         ownPlate: ai.src !== "" && !ai.plated
         name: ai.name
-        tone: ai.icon === "chromium" ? Qt.color(Theme.plumGlow)
+        tone: ai.icon === "chromium" ? Qt.color(Theme.plumLit)
             : ai.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
         onLoadFailed: ai.broken = true
     }
     CutRectFine {   // a file's typographic mark sits on a tile, never on an app plate
         visible: ai.mark !== ""
         anchors.fill: parent; radius: ai.size >= Theme.s10 ? Theme.r2 : Theme.r1
-        gradTop: Theme.violetBody
-        gradMid: Qt.tint(Theme.violetBody, Theme.soften(Theme.violetDeep, Theme.aBorder))
-        gradFoot: Theme.violetDeep
+        gradTop: Theme.violetDark
+        gradMid: Qt.tint(Theme.violetDark, Theme.soften(Theme.violetDark, Theme.aBorder))
+        gradFoot: Theme.violetDark
         borderWidth: 1; borderColor: Theme.soften(Theme.lookSeam, Theme.aBorder)
     }
     Text {

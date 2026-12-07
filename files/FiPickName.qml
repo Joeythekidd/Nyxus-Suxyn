@@ -16,7 +16,7 @@ RowLayout {
     spacing: Theme.s3
     Text {
         text: qsTr("Name")
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         renderType: Theme.textCrisp

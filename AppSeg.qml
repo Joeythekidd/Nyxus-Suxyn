@@ -76,16 +76,16 @@ FocusScope {
                 height: row.height
                 radius: Theme.r1
                 color: chip.on ? Theme.soften(Theme.accent, 0.30)
-                               : Theme.soften(Theme.textDim, chip.lit ? Theme.aRim : 0.08)
+                               : Theme.soften(Theme.textLabel, chip.lit ? Theme.aRim : 0.08)
                 border.width: 1
-                border.color: chip.on ? Theme.soften(Theme.copper, 0.8)     // copper weave: the chosen segment's edge
+                border.color: chip.on ? Theme.soften(Theme.weave, 0.8)     // copper weave: the chosen segment's edge
                                       : Theme.soften(Theme.lookSeam, chip.lit ? Theme.aFocus : 0.6)
                 Text {
                     id: chipText
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: chip.modelData.label
-                    color: !Theme.rose ? Theme.text : chip.on ? Theme.roseWhite : chip.lit ? Theme.text : Theme.textMuted
+                    color: !Theme.rose ? Theme.textValue : chip.on ? Theme.roseWhite : chip.lit ? Theme.textValue : Theme.textSoft
                     style: Theme.rose && chip.on ? Text.Raised : Text.Normal
                     styleColor: Theme.roseShadowInk
                     font.family: Theme.fNum
@@ -108,6 +108,6 @@ FocusScope {
         shown: seg.activeFocus
         anchors.fill: row
         gap: 3; ringRadius: Theme.r1 + 3
-        today: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
+        today: Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
     }
 }

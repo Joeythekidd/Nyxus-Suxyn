@@ -156,12 +156,12 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height - 5
                     width: 10; height: 10; rotation: 45
-                    color: pin.focused ? Theme.accInk : Theme.text
+                    color: pin.focused ? Theme.accInk : Theme.textValue
                 }
                 SmoothRect {
                     anchors.fill: parent
                     radius: Theme.r2 + 2
-                    color: pin.focused ? Theme.accInk : Theme.text
+                    color: pin.focused ? Theme.accInk : Theme.textValue
                 }
                 PhotosTile {
                     anchors.fill: parent
@@ -202,7 +202,7 @@ Item {
                         id: nm
                         anchors.centerIn: parent
                         text: pin.modelData.places.length > 1 ? pin.lead.place + qsTr(" +%1").arg(pin.modelData.places.length - 1) : pin.lead.place
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         font.weight: Font.DemiBold
@@ -270,7 +270,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.margins: Theme.s3
             text: qsTr("Map: Natural Earth · offline")
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro + 1
             renderType: Theme.textCrisp
@@ -325,7 +325,7 @@ Item {
                                 id: chipT
                                 anchors.centerIn: parent
                                 text: chip.modelData.country + "  " + chip.modelData.n
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 renderType: Theme.textCrisp
@@ -366,7 +366,7 @@ Item {
                         width: parent.width
                         elide: Text.ElideRight
                         text: prow.modelData.place
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                         renderType: Theme.textCrisp
                     }
@@ -374,7 +374,7 @@ Item {
                         width: parent.width
                         elide: Text.ElideRight
                         text: (prow.modelData.country ? prow.modelData.country + "  ·  " : "") + (prow.modelData.n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(prow.modelData.n))
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
                     }

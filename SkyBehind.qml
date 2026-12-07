@@ -47,7 +47,7 @@ Item {
         layer.enabled: true
         Rectangle {
             anchors.fill: parent
-            color: Theme.text
+            color: Theme.textValue
             radius: root.radius
             antialiasing: true
         }

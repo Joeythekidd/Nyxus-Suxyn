@@ -690,7 +690,7 @@ AppWindow {
                 visible: pnl.note.length > 0
                 textFormat: Text.PlainText
                 text: pnl.note
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
@@ -708,7 +708,7 @@ AppWindow {
 
     // plain readable line of text in the app's own voice
     component Say: Text {
-        color: Theme.text
+        color: Theme.textValue
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -716,7 +716,7 @@ AppWindow {
         Layout.fillWidth: true
     }
     component Dim: Text {
-        color: Theme.textDim
+        color: Theme.textLabel
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         renderType: Theme.textCrisp
@@ -791,7 +791,7 @@ AppWindow {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: Theme.soften(Theme.waterFill, 0.85) }
-                GradientStop { position: 1; color: Theme.soften(Theme.warn, 0.95) }
+                GradientStop { position: 1; color: Theme.soften(Theme.warnMi, 0.95) }
             }
         }
     }
@@ -821,7 +821,7 @@ AppWindow {
             width: 34
             horizontalAlignment: Text.AlignRight
             text: win.n(pb.pop) + "%"
-            color: Number(pb.pop) >= 30 ? Theme.text : Theme.textDim
+            color: Number(pb.pop) >= 30 ? Theme.textValue : Theme.textLabel
             font.family: Theme.fNum
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp
@@ -869,9 +869,9 @@ AppWindow {
             visible: sky.day && sky.gray < 1
             x: sky.width * 0.50; y: 16 + Math.sin(sky.phase * Math.PI * 2) * 3
             width: 56; height: 56
-            Rectangle { anchors.centerIn: parent; width: 56; height: 56; radius: 28; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.warn, 0.30) }
-            Rectangle { anchors.centerIn: parent; width: 44; height: 44; radius: 22; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.warn, 0.50) }
-            Rectangle { anchors.centerIn: parent; width: 32; height: 32; radius: 16; color: Theme.soften(Theme.goldGlow, 1); border.width: 1; border.color: Theme.warn }
+            Rectangle { anchors.centerIn: parent; width: 56; height: 56; radius: 28; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.warnMi, 0.30) }
+            Rectangle { anchors.centerIn: parent; width: 44; height: 44; radius: 22; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.warnMi, 0.50) }
+            Rectangle { anchors.centerIn: parent; width: 32; height: 32; radius: 16; color: Theme.soften(Theme.goldGlow, 1); border.width: 1; border.color: Theme.warnMi }
         }
         // clouds: solid puffs joined into one shape, flattened so overlaps do not show, drifting
         Repeater {
@@ -886,7 +886,7 @@ AppWindow {
                 x: ((sky.rnd(index, 8) + sky.phase * (0.5 + sky.rnd(index, 9) * 0.7)) % 1) * (sky.width + width) - width
                 opacity: Math.min(0.92, 0.50 + sky.cloud / 200 + sky.gray * 0.12)
                 layer.enabled: true
-                readonly property color tone: sky.day ? Theme.paleInk : Theme.soften(Theme.text, 1).darker(2.4)
+                readonly property color tone: sky.day ? Theme.paleInk : Theme.soften(Theme.textValue, 1).darker(2.4)
                 Rectangle { y: cl.h * 0.42; width: cl.width; height: cl.h * 0.58; radius: height / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
                 Rectangle { x: cl.width * 0.14; y: cl.h * 0.12; width: cl.h * 0.74; height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
                 Rectangle { x: cl.width * 0.38; y: 0; width: cl.h * 0.96; height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
@@ -948,7 +948,7 @@ AppWindow {
             hot: hcHov.hovered || hc.first; litHover: hc.first ? 0.6 : Theme.litHover; edgeInk: hc.first ? Theme.soften(Theme.weave, 0.75) : "transparent"
             anchors.fill: parent
             radius: Theme.r1
-            color: hc.first ? Theme.soften(Theme.accFill, 0.22) : Theme.soften(Theme.text, hcHov.hovered ? Theme.aWash : Theme.aFaint)
+            color: hc.first ? Theme.soften(Theme.accFill, 0.22) : Theme.soften(Theme.textValue, hcHov.hovered ? Theme.aWash : Theme.aFaint)
             border.width: 1
             border.color: hc.first ? Theme.soften(Theme.weave, 0.75) : Theme.soften(Theme.washInk, Theme.aWash)   // copper weave: the live 'now' chip
         }
@@ -960,20 +960,20 @@ AppWindow {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: hc.first ? qsTr("Now") : win.tShort(hc.row.t)
-                color: hc.first ? Theme.text : Theme.textMuted
+                color: hc.first ? Theme.textValue : Theme.textSoft
                 font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
                 renderType: Theme.textCrisp
             }
             Item {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: 22; implicitHeight: 22
-                NyxIcon { anchors.centerIn: parent; name: win.glyph(hc.row.kind, hc.row.day); size: 22; color: hc.first ? Theme.text : Theme.textMuted }
+                NyxIcon { anchors.centerIn: parent; name: win.glyph(hc.row.kind, hc.row.day); size: 22; color: hc.first ? Theme.textValue : Theme.textSoft }
             }
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: win.deg(hc.row.temp)
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold
                 renderType: Theme.textCrisp
             }
@@ -993,7 +993,7 @@ AppWindow {
     component AlertBar: Item {
         id: ab
         property var a: ({})
-        readonly property color tone: ab.a.level === "warning" ? Theme.danger : ab.a.level === "watch" ? Theme.warn : Theme.accInk
+        readonly property color tone: ab.a.level === "warning" ? Theme.dangerMi : ab.a.level === "watch" ? Theme.warnMi : Theme.accInk
         Layout.fillWidth: true
         implicitHeight: Theme.up4(abRow.implicitHeight + 2 * Theme.s4)
         SmoothRect {
@@ -1015,7 +1015,7 @@ AppWindow {
                 Text {
                     Layout.fillWidth: true
                     text: ab.a.event || qsTr("Weather alert")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
                     elide: Text.ElideRight
@@ -1024,7 +1024,7 @@ AppWindow {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: (ab.a.headline && ab.a.headline.length ? ab.a.headline : (ab.a.sender || ""))
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
                     elide: Text.ElideRight
@@ -1079,7 +1079,7 @@ AppWindow {
                             radius: 11
                             color: xHov.hovered ? Theme.soften(Theme.washInk, Theme.aHover) : Theme.soften(Theme.washInk, Theme.aWash)
                         }
-                        NyxIcon { anchors.centerIn: parent; name: "x"; size: 12; color: Theme.textMuted }
+                        NyxIcon { anchors.centerIn: parent; name: "x"; size: 12; color: Theme.textSoft }
                         HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
                         KitTip { hovered: xHov.hovered; text: qsTr("Remove place"); alignEnd: true }
                         TapHandler { id: rfTap1; onTapped: win.removePlace(pr.modelData.name) }
@@ -1165,7 +1165,7 @@ AppWindow {
                 Layout.leftMargin: Theme.s5
                 Layout.rightMargin: Theme.s4
                 wrapMode: Text.WordWrap
-                color: win.hereErr.length > 0 ? Theme.warn : Theme.textDim
+                color: win.hereErr.length > 0 ? Theme.warnMi : Theme.textLabel
                 text: win.hereErr.length > 0 ? win.hereErr
                       : win.here.on === true && win.here.name ? qsTr("You are in %1. Updates by itself.").arg(win.here.name + (win.here.admin ? ", " + win.here.admin : ""))
                       : qsTr("Show the weather where you are, and keep it current as you travel.")
@@ -1186,7 +1186,7 @@ AppWindow {
                 Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4
                 text: win.alerts.length > 0 ? qsTr("%1 in force: %2").arg(win.alerts.length).arg(win.alerts[0].event)
                       : (win.wx.alertsOk === false ? qsTr("Not available for this place (United States only).") : qsTr("None in force."))
-                color: win.alerts.length > 0 ? Theme.warn : Theme.textDim
+                color: win.alerts.length > 0 ? Theme.warnMi : Theme.textLabel
             }
             AppNav { cap: qsTr("Today"); visible: win.has }
             Dim { visible: win.has; Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; text: qsTr("Sunrise %1  ·  sunset %2").arg(win.tFull(win.today.sunrise)).arg(win.tFull(win.today.sunset)) }
@@ -1307,14 +1307,14 @@ AppWindow {
                                     Layout.fillWidth: true
                                     textFormat: Text.PlainText
                                     text: win.shownName
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                     renderType: Theme.textCrisp; elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     text: (win.shownAdmin.length ? win.shownAdmin + "  ·  " : "") + qsTr("%1 local").arg(win.tFull(win.cityNow))
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp; elide: Text.ElideRight
                                 }
@@ -1327,17 +1327,17 @@ AppWindow {
                                 spacing: Theme.s1
                                 RowLayout {
                                     spacing: Theme.s5
-                                    NyxIcon { name: win.glyph(win.now.kind, win.now.day); size: 32; color: Theme.text }
+                                    NyxIcon { name: win.glyph(win.now.kind, win.now.day); size: 32; color: Theme.textValue }
                                     Row {
                                         spacing: Theme.s2
                                         SetNum { text: win.n(win.now.temp); size: Theme.instTHero }
-                                        Text { y: Theme.s2; text: win.unit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; renderType: Theme.textCrisp }
+                                        Text { y: Theme.s2; text: win.unit; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; renderType: Theme.textCrisp }
                                     }
                                     Text {
                                         Layout.fillWidth: true
                                         textFormat: Text.PlainText
                                         text: win.now.text || ""
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp; elide: Text.ElideRight
                                     }
@@ -1345,7 +1345,7 @@ AppWindow {
                                 Text {
                                     Layout.fillWidth: true
                                     text: qsTr("High %1  ·  Low %2  ·  feels like %3").arg(win.deg(win.today.hi)).arg(win.deg(win.today.lo)).arg(win.deg(win.now.feel))
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                     renderType: Theme.textCrisp; elide: Text.ElideRight
                                 }
@@ -1353,7 +1353,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     textFormat: Text.PlainText
                                     text: win.rainWords().text
-                                    color: win.rainWords().wet ? Theme.waterInk : Theme.textDim
+                                    color: win.rainWords().wet ? Theme.waterInk : Theme.textLabel
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp; elide: Text.ElideRight
                                 }
@@ -1369,7 +1369,7 @@ AppWindow {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     y: 0; width: 84; height: 84; radius: 42
                                     color: Theme.soften(Theme.void_, 0.88)
-                                    border.width: 1; border.color: Theme.soften(Theme.text, moonBlock.dark ? 0.40 : 0.18)
+                                    border.width: 1; border.color: Theme.soften(Theme.textValue, moonBlock.dark ? 0.40 : 0.18)
                                 }
                                 MoonDisc { anchors.horizontalCenter: parent.horizontalCenter; y: 6; width: 72; height: 72 }
                                 Text {
@@ -1377,7 +1377,7 @@ AppWindow {
                                     y: 92
                                     textFormat: Text.PlainText
                                     text: win.moon().name
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
                                     renderType: Theme.textCrisp
                                 }
@@ -1385,7 +1385,7 @@ AppWindow {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     y: 108
                                     text: qsTr("%1% lit").arg(win.moon().lit)
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp
                                 }
@@ -1400,7 +1400,7 @@ AppWindow {
                                     text: win.fetching ? qsTr("Updating…")
                                         : win.offline ? (win.failKind === "offline" ? qsTr("Offline") : win.failKind === "slow" ? qsTr("Slow") : qsTr("Service error"))
                                         : win.status
-                                    color: win.offline ? Theme.warn : Theme.textDim
+                                    color: win.offline ? Theme.warnMi : Theme.textLabel
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp
                                 }
@@ -1452,21 +1452,21 @@ AppWindow {
                                     Text {
                                         Layout.preferredWidth: 56
                                         text: win.dayShort(wkRow.modelData.date, wkRow.index)
-                                        color: wkRow.index === 0 ? Theme.text : Theme.textMuted
+                                        color: wkRow.index === 0 ? Theme.textValue : Theme.textSoft
                                         font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: wkRow.index === 0 ? Font.DemiBold : Font.Normal
                                         renderType: Theme.textCrisp
                                     }
-                                    NyxIcon { name: win.glyph(wkRow.modelData.kind, true); size: 18; color: Theme.textMuted }
+                                    NyxIcon { name: win.glyph(wkRow.modelData.kind, true); size: 18; color: Theme.textSoft }
                                     PopBar { Layout.preferredWidth: 78; pop: wkRow.modelData.pop }
                                     Text {
                                         Layout.preferredWidth: 32; horizontalAlignment: Text.AlignRight
-                                        text: win.deg(wkRow.modelData.lo); color: Theme.textDim
+                                        text: win.deg(wkRow.modelData.lo); color: Theme.textLabel
                                         font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                                     }
                                     RangeBar { Layout.fillWidth: true; lo: wkRow.modelData.lo; hi: wkRow.modelData.hi }
                                     Text {
                                         Layout.preferredWidth: 32
-                                        text: win.deg(wkRow.modelData.hi); color: Theme.text
+                                        text: win.deg(wkRow.modelData.hi); color: Theme.textValue
                                         font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp
                                     }
                                     TapHandler { onTapped: { win.selDay = wkRow.index; win.setView("days"); } }
@@ -1593,7 +1593,7 @@ AppWindow {
                                         visible: hrow.newDay
                                         Layout.topMargin: Theme.s2
                                         text: Qt.formatDate(new Date(String(hrow.modelData.t).slice(0, 10) + "T12:00:00"), "dddd, MMM d")
-                                        color: Theme.textMuted
+                                        color: Theme.textSoft
                                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp
                                     }
@@ -1601,15 +1601,15 @@ AppWindow {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 26
                                         spacing: Theme.s3
-                                        Text { Layout.preferredWidth: 64; text: hrow.index === 0 ? qsTr("Now") : win.tShort(hrow.modelData.t); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        NyxIcon { Layout.preferredWidth: 24; name: win.glyph(hrow.modelData.kind, hrow.modelData.day); size: 18; color: Theme.textMuted }
-                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.temp); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.feel); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 64; text: hrow.index === 0 ? qsTr("Now") : win.tShort(hrow.modelData.t); color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        NyxIcon { Layout.preferredWidth: 24; name: win.glyph(hrow.modelData.kind, hrow.modelData.day); size: 18; color: Theme.textSoft }
+                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.temp); color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.feel); color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         PopBar { Layout.preferredWidth: 84; pop: hrow.modelData.pop }
-                                        Text { Layout.preferredWidth: 58; text: hrow.modelData.precip > 0 ? win.amt(hrow.modelData.precip) : "—"; color: hrow.modelData.precip > 0 ? Theme.waterInk : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 82; text: win.n(hrow.modelData.wind) + " " + (hrow.modelData.dir || ""); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 44; text: win.n(hrow.modelData.hum) + "%"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 28; text: hrow.modelData.uv > 0 ? win.n(hrow.modelData.uv) : "—"; color: hrow.modelData.uv >= 6 ? Theme.warn : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 58; text: hrow.modelData.precip > 0 ? win.amt(hrow.modelData.precip) : "—"; color: hrow.modelData.precip > 0 ? Theme.waterInk : Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 82; text: win.n(hrow.modelData.wind) + " " + (hrow.modelData.dir || ""); color: Theme.textSoft; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 44; text: win.n(hrow.modelData.hum) + "%"; color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 28; text: hrow.modelData.uv > 0 ? win.n(hrow.modelData.uv) : "—"; color: hrow.modelData.uv >= 6 ? Theme.warnMi : Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         Item { Layout.fillWidth: true }
                                     }
                                 }
@@ -1680,20 +1680,20 @@ AppWindow {
                                         ColumnLayout {
                                             Layout.preferredWidth: 92
                                             spacing: 0
-                                            Text { textFormat: Text.PlainText; text: win.dayName(dr.modelData.date, dr.index); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.fillWidth: true }
-                                            Text { text: win.dayDate(dr.modelData.date); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                                            Text { textFormat: Text.PlainText; text: win.dayName(dr.modelData.date, dr.index); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Text { text: win.dayDate(dr.modelData.date); color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                         }
-                                        NyxIcon { name: win.glyph(dr.modelData.kind, true); size: 20; color: Theme.textMuted }
-                                        Text { Layout.preferredWidth: win.wide ? 118 : 0; visible: win.wide; textFormat: Text.PlainText; text: dr.modelData.text; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp; elide: Text.ElideRight }
+                                        NyxIcon { name: win.glyph(dr.modelData.kind, true); size: 20; color: Theme.textSoft }
+                                        Text { Layout.preferredWidth: win.wide ? 118 : 0; visible: win.wide; textFormat: Text.PlainText; text: dr.modelData.text; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp; elide: Text.ElideRight }
                                         PopBar { Layout.preferredWidth: 80; pop: dr.modelData.pop }
                                         Text {
                                             Layout.preferredWidth: 52
                                             text: dr.modelData.snow > 0 ? win.f1(dr.modelData.snow) + " " + (win.imperial ? "in" : "cm") : (dr.modelData.precip > 0 ? win.amt(dr.modelData.precip) + " " + win.punit : "")
                                             color: Theme.waterInk; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                                         }
-                                        Text { Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight; text: win.deg(dr.modelData.lo); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight; text: win.deg(dr.modelData.lo); color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         RangeBar { Layout.fillWidth: true; lo: dr.modelData.lo; hi: dr.modelData.hi }
-                                        Text { Layout.preferredWidth: 34; text: win.deg(dr.modelData.hi); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 34; text: win.deg(dr.modelData.hi); color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
                                     }
                                     TapHandler { id: rfTap2; onTapped: win.selDay = dr.index }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win._menuTaken = true; win.dayMenu(dr.modelData, dr.index); } }
@@ -1781,7 +1781,7 @@ AppWindow {
                                         wrapMode: Text.WordWrap
                                         visible: win.radar.ok !== true
                                         text: win.radarBusy ? qsTr("Getting the radar…") : (win.radar.error || qsTr("Radar not loaded yet."))
-                                        color: Theme.textMuted
+                                        color: Theme.textSoft
                                         font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                         renderType: Theme.textCrisp
                                     }
@@ -1878,7 +1878,7 @@ AppWindow {
                                         Row {
                                             spacing: Theme.s2
                                             SetNum { text: win.n(win.now.wind); size: Theme.instTHero * 0.7 }
-                                            Text { y: Theme.s3; text: win.wunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                            Text { y: Theme.s3; text: win.wunit; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         }
                                         Dim { text: qsTr("From the %1  ·  gusts to %2 %3").arg(win.now.dir || "—").arg(win.n(win.now.gust)).arg(win.wunit) }
                                     }
@@ -1893,7 +1893,7 @@ AppWindow {
                                 Row {
                                     spacing: Theme.s2
                                     SetNum { text: win.now.press === null || win.now.press === undefined ? "—" : String(win.now.press); size: Theme.instTHero * 0.7 }
-                                    Text { y: Theme.s3; text: win.pressunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                    Text { y: Theme.s3; text: win.pressunit; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                 }
                                 Spark { Layout.fillWidth: true; Layout.preferredHeight: 50; values: dtFlick.hh.map(function (r) { return r.press; }); line: Theme.accInk }
                                 Dim { text: qsTr("Next 48 hours. Falling pressure usually means weather on the way; rising means it clears.") }
@@ -1907,7 +1907,7 @@ AppWindow {
                                     Row {
                                         spacing: Theme.s2
                                         SetNum { text: win.n(win.now.hum); size: Theme.instTHero * 0.7 }
-                                        Text { y: Theme.s3; text: "%"; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { y: Theme.s3; text: "%"; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                     }
                                     Dim { anchors.verticalCenter: parent.verticalCenter; Layout.fillWidth: false; text: qsTr("Dew point %1").arg(win.deg(win.now.dew)) }
                                 }
@@ -1921,10 +1921,10 @@ AppWindow {
                                 Row {
                                     spacing: Theme.s2
                                     SetNum { text: win.f1(win.now.uv); size: Theme.instTHero * 0.7 }
-                                    Text { y: Theme.s3; text: qsTr("now, peak %1 today").arg(win.f1(win.today.uv)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                    Text { y: Theme.s3; text: qsTr("now, peak %1 today").arg(win.f1(win.today.uv)); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                 }
                                 UvScale { Layout.fillWidth: true; Layout.preferredHeight: 26; uv: Number(win.now.uv || 0) }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.slice(0, 24).map(function (r) { return r.uv; }); line: Theme.warn }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.slice(0, 24).map(function (r) { return r.uv; }); line: Theme.warnMi }
                                 Dim { text: qsTr("Next 24 hours. From 3 on, sunscreen; from 8, shade at midday.") }
                             }
                             Panel {
@@ -1936,15 +1936,15 @@ AppWindow {
                                     Row {
                                         spacing: Theme.s2
                                         SetNum { text: win.f1(win.now.vis); size: Theme.instTHero * 0.7 }
-                                        Text { y: Theme.s3; text: win.vunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { y: Theme.s3; text: win.vunit; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                     }
                                     Row {
                                         spacing: Theme.s2
                                         SetNum { text: win.n(win.now.cloud); size: Theme.instTHero * 0.7 }
-                                        Text { y: Theme.s3; text: qsTr("%  cloud, %1").arg(win.cloudWord(win.now.cloud)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { y: Theme.s3; text: qsTr("%  cloud, %1").arg(win.cloudWord(win.now.cloud)); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                     }
                                 }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.cloud; }); line: Theme.textMuted }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.cloud; }); line: Theme.textSoft }
                                 Dim { text: qsTr("Cloud cover, next 48 hours.") }
                             }
                             Panel {
@@ -2001,7 +2001,7 @@ AppWindow {
             ctx.reset();
             if (sa.rise < 0 || sa.set <= sa.rise) return;
             var w = width, h = height, base = h - 18, pad = 10;
-            ctx.strokeStyle = Theme.soften(Theme.text, 0.28);
+            ctx.strokeStyle = Theme.soften(Theme.textValue, 0.28);
             ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(w, base); ctx.stroke();
             function px(k) { return pad + (w - 2 * pad) * k; }
@@ -2012,18 +2012,18 @@ AppWindow {
             var steps = 60, i, kk;
             ctx.moveTo(px(0), py(0));
             for (i = 1; i <= steps; i++) { kk = i / steps; if (kk > Math.min(1, Math.max(0, k))) break; ctx.lineTo(px(kk), py(kk)); }
-            ctx.strokeStyle = Theme.warn; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = Theme.warnMi; ctx.lineWidth = 2; ctx.stroke();
             ctx.beginPath();
             for (i = 0; i <= steps; i++) { kk = i / steps; if (i === 0) ctx.moveTo(px(kk), py(kk)); else ctx.lineTo(px(kk), py(kk)); }
             ctx.strokeStyle = Theme.soften(Theme.washInk, 0.22); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
             if (k >= 0 && k <= 1) {
                 ctx.beginPath(); ctx.arc(px(k), py(k), 5, 0, Math.PI * 2);
-                ctx.fillStyle = Theme.warn; ctx.fill();
+                ctx.fillStyle = Theme.warnMi; ctx.fill();
             } else {
                 ctx.beginPath(); ctx.arc(px(k < 0 ? 0 : 1), base, 4, 0, Math.PI * 2);
-                ctx.fillStyle = Theme.textDim; ctx.fill();
+                ctx.fillStyle = Theme.textLabel; ctx.fill();
             }
-            ctx.fillStyle = Theme.textMuted;
+            ctx.fillStyle = Theme.textSoft;
             ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\"";
             ctx.textAlign = "left"; ctx.fillText("↑ " + win.tFull(win.today.sunrise), 2, h - 3);
             ctx.textAlign = "right"; ctx.fillText("↓ " + win.tFull(win.today.sunset), w - 2, h - 3);
@@ -2080,17 +2080,17 @@ AppWindow {
             Text {
                 anchors.left: parent.left
                 text: qsTr("now")
-                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: nc.quarter ? qsTr("+%1 h").arg(Math.round(nc.rows.length / 8 * 10) / 10) : win.tShort((nc.rows[Math.floor(nc.rows.length / 2)] || {}).t || "")
-                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
             }
             Text {
                 anchors.right: parent.right
                 text: nc.quarter ? qsTr("+%1 h").arg(Math.round(nc.rows.length / 4 * 10) / 10) : win.tShort((nc.rows[nc.rows.length - 1] || {}).t || "")
-                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
             }
         }
     }
@@ -2125,7 +2125,7 @@ AppWindow {
             for (var g = Math.ceil(lo / step) * step; g <= hi; g += step) {
                 ctx.strokeStyle = Theme.soften(Theme.washInk, 0.10);
                 ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(L + w, Y(g)); ctx.stroke();
-                ctx.fillStyle = Theme.textDim; ctx.textAlign = "right";
+                ctx.fillStyle = Theme.textLabel; ctx.textAlign = "right";
                 ctx.fillText(g + "°", L - 6, Y(g) + 4);
             }
             // chance of rain: bars from the floor, a third of the height at 100 %
@@ -2142,11 +2142,11 @@ AppWindow {
             for (i = 0; i < n; i++) {
                 var hr = Number(String(h[i].t).substr(11, 2));
                 if (hr === 0) {
-                    ctx.strokeStyle = Theme.soften(Theme.text, 0.25);
+                    ctx.strokeStyle = Theme.soften(Theme.textValue, 0.25);
                     ctx.beginPath(); ctx.moveTo(X(i), T); ctx.lineTo(X(i), T + ht); ctx.stroke();
                 }
                 if (hr % 6 === 0) {
-                    ctx.fillStyle = Theme.textDim;
+                    ctx.fillStyle = Theme.textLabel;
                     ctx.fillText(win.tShort(h[i].t).replace(" ", ""), X(i), height - 5);
                 }
             }
@@ -2161,10 +2161,10 @@ AppWindow {
                 ctx.strokeStyle = color; ctx.lineWidth = wd; ctx.lineJoin = "round";
                 ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
             }
-            line("feel", Theme.soften(Theme.text, 0.55), [4, 3], 1);
-            line("temp", Theme.copperGlow, [], 2);          // copper weave: temperature is the heat line
+            line("feel", Theme.soften(Theme.textValue, 0.55), [4, 3], 1);
+            line("temp", Theme.weaveGlow, [], 2);          // copper weave: temperature is the heat line
             // the first point
-            if (h[0].temp !== null) { ctx.beginPath(); ctx.arc(X(0), Y(h[0].temp), 3.5, 0, Math.PI * 2); ctx.fillStyle = Theme.copperGlow; ctx.fill(); }
+            if (h[0].temp !== null) { ctx.beginPath(); ctx.arc(X(0), Y(h[0].temp), 3.5, 0, Math.PI * 2); ctx.fillStyle = Theme.weaveGlow; ctx.fill(); }
         }
     }
 
@@ -2189,7 +2189,7 @@ AppWindow {
                 var y = T + ht * (1 - g / 100);
                 ctx.strokeStyle = Theme.soften(Theme.washInk, 0.10); ctx.lineWidth = 1;
                 ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + w, y); ctx.stroke();
-                ctx.fillStyle = Theme.textDim; ctx.textAlign = "right"; ctx.fillText(g + "%", L - 6, y + 4);
+                ctx.fillStyle = Theme.textLabel; ctx.textAlign = "right"; ctx.fillText(g + "%", L - 6, y + 4);
             });
             var bw = Math.max(2, w / n - 2);
             for (i = 0; i < n; i++) {
@@ -2205,13 +2205,13 @@ AppWindow {
                 var y2 = T + ht * (1 - Number(h[i].precip || 0) / peak);
                 if (i === 0) ctx.moveTo(X(i), y2); else ctx.lineTo(X(i), y2);
             }
-            ctx.strokeStyle = Theme.text; ctx.lineWidth = 1.5; ctx.stroke();
-            ctx.fillStyle = Theme.textDim; ctx.textAlign = "right";
+            ctx.strokeStyle = Theme.textValue; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = Theme.textLabel; ctx.textAlign = "right";
             ctx.fillText(win.amt(peak) + " " + win.punit + "/h", L + w - 4, T + 10);
             ctx.textAlign = "center";
             for (i = 0; i < n; i++) {
                 var hr = Number(String(h[i].t).substr(11, 2));
-                if (hr % 6 === 0) { ctx.fillStyle = Theme.textDim; ctx.fillText(win.tShort(h[i].t).replace(" ", ""), X(i), height - 5); }
+                if (hr % 6 === 0) { ctx.fillStyle = Theme.textLabel; ctx.fillText(win.tShort(h[i].t).replace(" ", ""), X(i), height - 5); }
             }
         }
     }
@@ -2241,7 +2241,7 @@ AppWindow {
                         Text {
                             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
                             text: col.modelData.precip > 0 ? win.amt(col.modelData.precip) : "—"
-                            color: col.modelData.precip > 0 ? Theme.text : Theme.textDim
+                            color: col.modelData.precip > 0 ? Theme.textValue : Theme.textLabel
                             font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                         Item {
@@ -2259,7 +2259,7 @@ AppWindow {
                         Text {
                             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
                             text: win.dayShort(col.modelData.date, col.index)
-                            color: col.index === 0 ? Theme.text : Theme.textMuted
+                            color: col.index === 0 ? Theme.textValue : Theme.textSoft
                             font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                     }
@@ -2280,7 +2280,7 @@ AppWindow {
             var ctx = getContext("2d");
             ctx.reset();
             var c = width / 2, r = c - 4;
-            ctx.strokeStyle = Theme.soften(Theme.text, 0.28); ctx.lineWidth = 1;
+            ctx.strokeStyle = Theme.soften(Theme.textValue, 0.28); ctx.lineWidth = 1;
             ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.stroke();
             for (var i = 0; i < 16; i++) {
                 var a = i * Math.PI / 8, l = i % 4 === 0 ? 7 : 3;
@@ -2289,7 +2289,7 @@ AppWindow {
                 ctx.lineTo(c + Math.sin(a) * r, c - Math.cos(a) * r);
                 ctx.stroke();
             }
-            ctx.fillStyle = Theme.textMuted; ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\""; ctx.textAlign = "center";
+            ctx.fillStyle = Theme.textSoft; ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\""; ctx.textAlign = "center";
             ctx.fillText("N", c, 15); ctx.fillText("S", c, width - 8);
             ctx.fillText("E", width - 10, c + 4); ctx.fillText("W", 10, c + 4);
             if (cp.deg === null || cp.deg === undefined) return;
@@ -2318,15 +2318,15 @@ AppWindow {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: Theme.soften(Theme.waterFill, 0.85) }
-                GradientStop { position: 0.45; color: Theme.soften(Theme.warn, 0.85) }
-                GradientStop { position: 1.0; color: Theme.soften(Theme.danger, 0.95) }
+                GradientStop { position: 0.45; color: Theme.soften(Theme.warnMi, 0.85) }
+                GradientStop { position: 1.0; color: Theme.soften(Theme.dangerMi, 0.95) }
             }
         }
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             x: Math.max(0, Math.min(1, uvs.uv / 11)) * (parent.width - width)
             width: 8; height: 18; radius: 4
-            color: Theme.text
+            color: Theme.textValue
             border.width: 1; border.color: Theme.soften(Theme.void_, 0.8)
         }
     }
@@ -2343,9 +2343,9 @@ AppWindow {
             var m = win.moon(), c = width / 2, r = c - 2;
             ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2);
             ctx.fillStyle = Theme.soften(Theme.washInk, 0.10); ctx.fill();
-            ctx.strokeStyle = Theme.soften(Theme.text, 0.35); ctx.lineWidth = 1; ctx.stroke();
+            ctx.strokeStyle = Theme.soften(Theme.textValue, 0.35); ctx.lineWidth = 1; ctx.stroke();
             var k = Math.cos(2 * Math.PI * m.p);
-            ctx.fillStyle = Theme.text;
+            ctx.fillStyle = Theme.textValue;
             for (var y = -r + 0.5; y < r; y += 1) {
                 var hw = Math.sqrt(Math.max(0, r * r - y * y)), t = k * hw, x0, x1;
                 if (m.p < 0.5) { x0 = t; x1 = hw; } else { x0 = -hw; x1 = -t; }

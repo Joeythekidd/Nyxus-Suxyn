@@ -130,7 +130,7 @@ Item {
                 // help text everywhere.
                 visible: page.blurb !== "" && Prefs.settingsHelp
                 text: page.blurb
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
@@ -141,7 +141,7 @@ Item {
                 Layout.fillWidth: true
                 visible: page.failNotes.length > 0
                 text: page.failNotes.join("\n")
-                color: Theme.warn
+                color: Theme.warnMi
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap

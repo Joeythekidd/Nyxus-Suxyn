@@ -38,7 +38,7 @@ RowLayout {
             if (win.notice.length) s += "  ·  " + win.notice;
             return s;
         }
-        color: Theme.textDim
+        color: Theme.textLabel
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         elide: Text.ElideRight

@@ -322,7 +322,7 @@ SetPage {
                         anchors.verticalCenter: parent.verticalCenter
                         renderType: Theme.textCrisp
                         text: qsTr("Sound")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.instTCap
                     }
@@ -336,7 +336,7 @@ SetPage {
                         anchors.verticalCenter: parent.verticalCenter
                         renderType: Theme.textCrisp
                         text: qsTr("Allow")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.instTCap
                     }

@@ -202,7 +202,7 @@ Scope {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("ROOMS")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: 3
@@ -215,7 +215,7 @@ Scope {
                     text: Rooms.degraded ? qsTr("default grid")
                         : Rooms.outside ? qsTr("outside")
                         : Rooms.roomLabel
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     renderType: Text.NativeRendering
@@ -268,7 +268,7 @@ Scope {
             id: plate
             anchors.centerIn: parent
             text: hud.plateText.toUpperCase()
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tHead
             font.letterSpacing: 8

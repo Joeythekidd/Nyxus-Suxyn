@@ -88,12 +88,12 @@ Item {
                 GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, input.activeFocus ? 1 : 0.40) }
                 GradientStop { position: 1.0; color: Theme.soften(Theme.rosePink, input.activeFocus ? 1 : 0.62) } } }
         SmoothRect { visible: Theme.rose && (field.invalid || input.activeFocus); anchors.fill: parent; radius: Theme.rIn; color: "transparent"
-            border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.danger : Theme.ringInk }
+            border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.dangerMi : Theme.ringInk }
         anchors.fill: parent
         radius: Theme.r1
         color: Theme.soften(Theme.void_, Theme.aBorder)
         border.width: input.activeFocus || field.invalid ? 2 : 1
-        border.color: field.invalid ? Theme.danger
+        border.color: field.invalid ? Theme.dangerMi
                     : input.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
                     : Theme.soften(Theme.lookSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
     }
@@ -130,9 +130,9 @@ Item {
         anchors.leftMargin: Theme.s5
         anchors.rightMargin: Theme.s5
         verticalAlignment: TextInput.AlignVCenter
-        color: Theme.text
+        color: Theme.textValue
         selectionColor: Theme.rose ? Theme.soften(Theme.roseViolet, 0.60) : Theme.soften(Theme.tokenAccentInteractive, 0.45)
-        selectedTextColor: Theme.text
+        selectedTextColor: Theme.textValue
         font.family: field.numeric ? Theme.fNum : Theme.fUi
         font.pixelSize: field.numeric ? Theme.tLabel : Theme.tBody
         selectByMouse: true
@@ -185,7 +185,7 @@ Item {
             width: parent.width
             visible: input.text === "" && !input.activeFocus
             text: field.placeholder
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             elide: Text.ElideRight

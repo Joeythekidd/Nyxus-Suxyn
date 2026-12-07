@@ -555,7 +555,7 @@ PanelWindow {
                             border.width: keepChip.warm ? 1.5 : 1
                             border.color: (keepChip.hot || keepChip.warm
                                            || keepChip.broke)
-                                          ? keepChip.lamp : Theme.textDim
+                                          ? keepChip.lamp : Theme.textLabel
                             opacity: keepChip.broke ? 0.75 : 1.0
                         }
                         Text {
@@ -582,7 +582,7 @@ PanelWindow {
                             text: keepHov.hovered ? TapeState.phrase
                                                   : TapeState.word
                             color: (keepChip.hot || keepChip.broke)
-                                   ? Theme.text : root.icePrimary
+                                   ? Theme.textValue : root.icePrimary
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
@@ -602,7 +602,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Media output")
-                    color: outHov.hovered ? root.iceInteractive : Theme.textMuted
+                    color: outHov.hovered ? root.iceInteractive : Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
@@ -618,7 +618,7 @@ PanelWindow {
                         anchors.centerIn: parent
                         name: "chevronDown"
                         size: 16
-                        color: dockHov.hovered ? root.iceInteractive : Theme.textMuted
+                        color: dockHov.hovered ? root.iceInteractive : Theme.textSoft
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
                     HoverHandler { id: dockHov; cursorShape: Qt.PointingHandCursor }
@@ -631,7 +631,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 text: MediaSource.displayTitle.length
                       ? MediaSource.displayTitle : qsTr("Now playing")
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tTitle
                 font.weight: Theme.wStrong
@@ -647,7 +647,7 @@ PanelWindow {
                 textFormat: Text.PlainText
                 text: MediaSource.displaySubtitle.length
                       ? MediaSource.displaySubtitle : root.deviceName
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -679,7 +679,7 @@ PanelWindow {
                 // looking broken.
                 text: (Prefs.lyricsOnline && !root.lyricsOpen)
                       ? MediaSource.lyricNote : ""
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 elide: Text.ElideRight
@@ -695,7 +695,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: root.fmt(root.posSec)
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                 }
@@ -746,7 +746,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: root.fmt(root.lenSec)
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                 }
@@ -764,7 +764,7 @@ PanelWindow {
                         anchors.centerIn: parent
                         name: "prev"
                         size: 16
-                        color: prevHov.hovered ? root.iceInteractive : Theme.textMuted
+                        color: prevHov.hovered ? root.iceInteractive : Theme.textSoft
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
                     HoverHandler { id: prevHov; cursorShape: Qt.PointingHandCursor }
@@ -806,7 +806,7 @@ PanelWindow {
                         anchors.centerIn: parent
                         name: "next"
                         size: 16
-                        color: nextHov.hovered ? root.iceInteractive : Theme.textMuted
+                        color: nextHov.hovered ? root.iceInteractive : Theme.textSoft
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
                     HoverHandler { id: nextHov; cursorShape: Qt.PointingHandCursor }
@@ -820,7 +820,7 @@ PanelWindow {
                         anchors.centerIn: parent
                         name: "more"
                         size: 16
-                        color: moreHov.hovered ? root.iceInteractive : Theme.textMuted
+                        color: moreHov.hovered ? root.iceInteractive : Theme.textSoft
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
                     HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
@@ -873,7 +873,7 @@ PanelWindow {
                         // 14.8:1 at rest and 17.6:1 open, over this card's
                         // own ground composited against a WHITE window --
                         // the worst backdrop an Overlay layer can have.
-                        color: root.lyricsOpen ? Theme.text : root.icePrimary
+                        color: root.lyricsOpen ? Theme.textValue : root.icePrimary
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         font.weight: Font.Medium
@@ -935,7 +935,7 @@ PanelWindow {
                 visible: root.lyricsHave
                 text: MediaSource.lyricExact ? qsTr("timed")
                                              : qsTr("timings estimated")
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
             }
@@ -969,9 +969,9 @@ PanelWindow {
                     // Every one of those is over the 4.5:1 body floor with
                     // a white window behind the card.
                     color: index === MediaSource.lyricLineIdx
-                           ? Theme.text
+                           ? Theme.textValue
                            : (Math.abs(index - MediaSource.lyricLineIdx) === 1
-                              ? Theme.textMuted : Theme.textDim)
+                              ? Theme.textSoft : Theme.textLabel)
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     font.weight: index === MediaSource.lyricLineIdx
@@ -1022,7 +1022,7 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: root.lyricsNote
                         wrapMode: Text.WordWrap
-                        color: Theme.textMuted          // 13.0:1, worst case
+                        color: Theme.textSoft          // 13.0:1, worst case
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                     }

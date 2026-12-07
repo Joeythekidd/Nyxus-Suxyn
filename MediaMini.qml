@@ -49,7 +49,7 @@ AppWindow {
                 MediaGlyph {
                     name: mini.a.lyricIdx >= 0 ? "lyrics" : "queue"
                     size: 15
-                    color: Theme.textDim
+                    color: Theme.textLabel
                 }
                 Text {
                     Layout.fillWidth: true
@@ -57,7 +57,7 @@ AppWindow {
                     text: mini.a.lyricIdx >= 0 ? String(mini.a.lyricRows[mini.a.lyricIdx][1] || "")
                         : (mini.a.upNext.length ? qsTr("Next: %1 — %2").arg(mini.a.upNext[0].title).arg(mini.a.upNext[0].artist || qsTr("Unknown artist"))
                         : qsTr("Nothing after this one"))
-                    color: mini.a.lyricIdx >= 0 ? Theme.text : Theme.textMuted
+                    color: mini.a.lyricIdx >= 0 ? Theme.textValue : Theme.textSoft
                     font.family: mini.a.lyricIdx >= 0 ? Theme.fUiTitle : Theme.fUi
                     font.pixelSize: Theme.tBody
                     font.weight: mini.a.lyricIdx >= 0 ? Font.DemiBold : Font.Normal
@@ -66,14 +66,14 @@ AppWindow {
                 }
                 Item {
                     implicitWidth: 30; implicitHeight: 30
-                    MediaGlyph { anchors.centerIn: parent; name: mini.a.muted ? "mute" : "vol"; size: 16; color: mini.a.muted ? Theme.weaveGlow : Theme.textMuted }
+                    MediaGlyph { anchors.centerIn: parent; name: mini.a.muted ? "mute" : "vol"; size: 16; color: mini.a.muted ? Theme.weaveGlow : Theme.textSoft }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: mini.a.toggleMute() }
                     WheelHandler { onWheel: function (w) { mini.a.setVolume(mini.a.volume + (w.angleDelta.y > 0 ? 5 : -5)); } }
                 }
                 Item {
                     implicitWidth: 30; implicitHeight: 30
-                    MediaGlyph { anchors.centerIn: parent; name: "expand"; size: 16; color: exHov.hovered ? Theme.tealInk : Theme.textMuted }
+                    MediaGlyph { anchors.centerIn: parent; name: "expand"; size: 16; color: exHov.hovered ? Theme.tealInk : Theme.textSoft }
                     HoverHandler { id: exHov; cursorShape: Qt.PointingHandCursor }
                     SetTooltip { visible: exHov.hovered; side: "above"; text: qsTr("Back to the full window (Esc)"); y: -height - 6; z: 100 }
                     TapHandler { onTapped: mini.a.setMini(false) }

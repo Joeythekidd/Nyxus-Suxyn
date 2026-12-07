@@ -61,7 +61,7 @@ Item {
     }
 
     component Cap: Text {
-        color: Theme.textDim
+        color: Theme.textLabel
         font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; font.letterSpacing: 1.2
         font.capitalization: Font.AllUppercase
         renderType: Theme.textCrisp
@@ -86,11 +86,11 @@ Item {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 width: chip.width - 40 - 3 * Theme.s3 - Theme.s4
-                Text { width: parent.width; textFormat: Text.PlainText; text: chip.it ? chip.it.name : ""; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                Text { width: parent.width; textFormat: Text.PlainText; text: chip.it ? chip.it.name : ""; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
                 Text {
                     width: parent.width
                     text: chip.it ? ((chip.k === "smart" ? qsTr("Smart · ") : chip.k === "mix" ? qsTr("Mix · ") : chip.k === "genre" ? qsTr("Genre · ") : "") + qsTr("%1 songs").arg(chip.it.count)) : ""
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
                 }
             }
         }
@@ -112,18 +112,18 @@ Item {
                 Layout.fillWidth: true
                 ColumnLayout {
                     spacing: 2
-                    Text { text: home.greeting; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * home.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: home.greeting; color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * home.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     Text {
                         text: home.a.loaded ? qsTr("%1 songs · %2 albums · %3 artists · %4 of music").arg(home.a.lib.trackCount || 0).arg(home.a.lib.albumCount || 0)
                                               .arg(home.a.lib.artistCount || 0).arg(ML.fmtLong(home.a.lib.totalSec || 0)) : ""
-                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
+                        color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                     }
                 }
                 Item { Layout.fillWidth: true }
                 Text {
                     visible: home.a.enriching || (home.a.lib.pending || 0) > 0
                     text: qsTr("Reading song lengths in the background…")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                    color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 }
             }
 
@@ -164,7 +164,7 @@ Item {
                                     text: home.a.viaIpc ? (home.a.isPlaying ? qsTr("NOW PLAYING") : qsTr("PAUSED"))
                                         : home.a.otherSource ? qsTr("PLAYING IN %1").arg(MediaSource.sourceLabel.toUpperCase())
                                         : home.a.hasSession ? qsTr("PICK UP WHERE YOU LEFT OFF") : qsTr("READY WHEN YOU ARE")
-                                    color: home.a.isPlaying ? Theme.weaveGlow : Theme.textDim
+                                    color: home.a.isPlaying ? Theme.weaveGlow : Theme.textLabel
                                     font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold; font.letterSpacing: 1.2
                                     width: parent.width; elide: Text.ElideRight
                                     renderType: Theme.textCrisp
@@ -172,14 +172,14 @@ Item {
                                 Text {
                                     width: parent.width
                                     text: home.a.shownTitle.length ? home.a.shownTitle : qsTr("Nothing playing")
-                                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead + 2; font.weight: Font.DemiBold
+                                    color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead + 2; font.weight: Font.DemiBold
                                     elide: Text.ElideRight; maximumLineCount: 2; wrapMode: Text.WordWrap
                                     renderType: Theme.textCrisp
                                 }
                                 Text {
                                     width: parent.width
                                     text: home.a.shownSub.length ? home.a.shownSub : (home.a.tracks.length ? qsTr("Shuffle the library or pick an album") : qsTr("Add a music folder to begin"))
-                                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                     elide: Text.ElideRight; renderType: Theme.textCrisp
                                 }
                             }
@@ -197,7 +197,7 @@ Item {
                                 width: parent.width
                                 textFormat: Text.PlainText
                                 text: lastRow.last ? qsTr("Last played  ·  %1 — %2  ·  %3").arg(lastRow.last.title).arg(lastRow.last.artist || qsTr("Unknown artist")).arg(ML.ago(lastRow.last._when, home.a.nowTs)) : ""
-                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
+                                color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
                             }
                             HoverHandler { id: lastHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler { id: rfTap1; onTapped: home.a.playRows(home.a.historyRows, 0, qsTr("Recently played")) }
@@ -254,8 +254,8 @@ Item {
                                         anchors.left: parent.left; anchors.leftMargin: Theme.s4
                                         anchors.verticalCenter: parent.verticalCenter
                                         spacing: 1
-                                        Text { text: fig.modelData.k; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.capitalization: Font.AllUppercase; font.letterSpacing: 1; renderType: Theme.textCrisp }
-                                        Text { text: fig.modelData.v; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; font.features: ({ "tnum": 1 }); renderType: Theme.textCrisp }
+                                        Text { text: fig.modelData.k; color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.capitalization: Font.AllUppercase; font.letterSpacing: 1; renderType: Theme.textCrisp }
+                                        Text { text: fig.modelData.v; color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; font.features: ({ "tnum": 1 }); renderType: Theme.textCrisp }
                                     }
                                     HoverHandler { id: figHov; cursorShape: Qt.PointingHandCursor }
                                     TapHandler { onTapped: home.a.go(fig.modelData.go) }
@@ -295,7 +295,7 @@ Item {
                         Text {
                             text: qsTr("See all")
                             visible: home.a.historyRows.length > 0
-                            color: seeHov.hovered ? Theme.text : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                            color: seeHov.hovered ? Theme.textValue : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                             HoverHandler { id: seeHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: home.a.go("history") }
                         }
@@ -316,7 +316,7 @@ Item {
                         Item { Layout.fillWidth: true }
                         Text {
                             text: qsTr("See all")
-                            color: seeHov2.hovered ? Theme.text : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                            color: seeHov2.hovered ? Theme.textValue : Theme.tealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                             HoverHandler { id: seeHov2; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: home.a.go("recent") }
                         }
@@ -351,12 +351,12 @@ Item {
                     Layout.fillWidth: true
                     Text {
                         text: qsTr("“%1”").arg(home.q)
-                        color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                        color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                         elide: Text.ElideRight; Layout.maximumWidth: 360; renderType: Theme.textCrisp
                     }
                     Text {
                         text: home.songHits.length >= 300 ? qsTr("300+ songs") : qsTr("%1 songs").arg(home.songHits.length)
-                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
+                        color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                     }
                     Item { Layout.fillWidth: true }
                     AppGhost { visible: home.songHits.length > 0; icon: "play"; mark: qsTr("Play results"); compact: true; onTapped: home.a.playRows(home.songHits, 0, "") }
@@ -401,9 +401,9 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width - 88 - Theme.s5
                             spacing: 3
-                            Text { text: home.best ? (home.best.kind === "artist" ? qsTr("ARTIST") : qsTr("ALBUM")) : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
-                            Text { width: parent.width; textFormat: Text.PlainText; text: home.best ? (home.best.it.title || home.best.it.name) : ""; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                            Text { width: parent.width; textFormat: Text.PlainText; text: home.best ? (home.best.kind === "artist" ? qsTr("%1 songs").arg(home.best.it.count) : home.best.it.artist) : ""; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                            Text { text: home.best ? (home.best.kind === "artist" ? qsTr("ARTIST") : qsTr("ALBUM")) : ""; color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
+                            Text { width: parent.width; textFormat: Text.PlainText; text: home.best ? (home.best.it.title || home.best.it.name) : ""; color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                            Text { width: parent.width; textFormat: Text.PlainText; text: home.best ? (home.best.kind === "artist" ? qsTr("%1 songs").arg(home.best.it.count) : home.best.it.artist) : ""; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
                         }
                     }
                     HoverHandler { id: bestHov; cursorShape: Qt.PointingHandCursor }

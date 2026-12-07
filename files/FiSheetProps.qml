@@ -44,7 +44,7 @@ ColumnLayout {
             Text {
                 Layout.preferredWidth: 104
                 text: prow.modelData[0]
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
@@ -52,7 +52,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 text: prow.modelData[1]
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WrapAnywhere
@@ -84,7 +84,7 @@ ColumnLayout {
                     Text {
                         Layout.preferredWidth: 104
                         text: permRow.modelData[0]
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
@@ -117,7 +117,7 @@ ColumnLayout {
             Layout.fillWidth: true
             text: (win.sheetData.mode || "") + "   " + ((win.sheetData.perm || 0) | 0).toString(8).padStart(3, "0")
                   + (win.sheetData.perm !== win.sheetData.permOrig ? "   " + qsTr("(not applied yet)") : "")
-            color: win.sheetData.perm !== win.sheetData.permOrig ? Theme.accInk : Theme.textDim
+            color: win.sheetData.perm !== win.sheetData.permOrig ? Theme.accInk : Theme.textLabel
             font.family: Theme.fNum
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp
@@ -144,7 +144,7 @@ ColumnLayout {
             readOnly: true
             selectByMouse: true
             text: win.sheetData.summing ? qsTr("Reading the whole file…") : (win.sheetData.sum || "")
-            color: Theme.textMuted
+            color: Theme.textSoft
             selectionColor: Theme.soften(Theme.accFill, 0.45)
             font.family: Theme.fNum
             font.pixelSize: Theme.tMicro

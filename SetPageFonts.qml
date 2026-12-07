@@ -329,7 +329,7 @@ SetPage {
                 renderType: Theme.textCrisp
                 width: Math.min(implicitWidth, 300)
                 text: qsTr("The quick brown fox")
-                color: Theme.text
+                color: Theme.textValue
                 elide: Text.ElideRight
                 font.family: page.family
                 font.pixelSize: Math.round(page.size * 1.333 * page.textScale)

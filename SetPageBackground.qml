@@ -582,7 +582,7 @@ SetPage {
                             id: numLab
                             anchors.centerIn: parent
                             text: String(card.modelData.n || (card.index + 1))
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tMicro
                         }
@@ -596,7 +596,7 @@ SetPage {
                         anchors.margins: Theme.s3
                         textFormat: Text.PlainText
                         text: card.modelData.label
-                        color: card.on ? page.iceFocus : Theme.text
+                        color: card.on ? page.iceFocus : Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight

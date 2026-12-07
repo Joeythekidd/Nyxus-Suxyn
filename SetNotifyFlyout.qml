@@ -106,7 +106,7 @@ Item {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("Notifications")
-                    color: Theme.text
+                    color: Theme.textValue
                     // TRK-3431: fUi — a 13px strip label is body type, not a
                     // display face.
                     font.family: Theme.fUi
@@ -119,7 +119,7 @@ Item {
                     renderType: Theme.textCrisp
                     text: fly.entries.length
                     visible: fly.entries.length > 0
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                 }
@@ -128,7 +128,7 @@ Item {
                 NyxIcon {
                     name: "trash"; size: 16
                     visible: fly.entries.length > 0
-                    color: clearHov.hovered ? Theme.text : Theme.textDim
+                    color: clearHov.hovered ? Theme.textValue : Theme.textLabel
                     HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: Sys.clearNotifications() }
                 }
@@ -138,7 +138,7 @@ Item {
                 // expects to see the way back on the panel.
                 NyxIcon {
                     name: "x"; size: 16
-                    color: shutHov.hovered ? Theme.text : Theme.textDim
+                    color: shutHov.hovered ? Theme.textValue : Theme.textLabel
                     HoverHandler { id: shutHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: fly.closeRequested() }
                 }
@@ -201,7 +201,7 @@ Item {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: qsTr("WAITING")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.DemiBold
@@ -252,7 +252,7 @@ Item {
                                         Layout.fillWidth: true
                                         textFormat: Text.PlainText
                                         text: String(entryRow.modelData.summary || "")
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tMicro
                                         font.weight: Font.DemiBold
@@ -262,7 +262,7 @@ Item {
                                     NyxIcon {
                                         name: "x"; size: 12
                                         visible: entryHov.hovered
-                                        color: Theme.textDim
+                                        color: Theme.textLabel
                                         TapHandler {
                                             onTapped: entryRow.modelData.dismiss()
                                         }
@@ -275,7 +275,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: String(entryRow.modelData.appName || "")
                                     visible: text !== ""
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro
                                     elide: Text.ElideRight
@@ -291,7 +291,7 @@ Item {
                         Layout.fillWidth: true
                         visible: fly.entries.length === 0
                         text: qsTr("Nothing waiting.")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                     }
@@ -316,7 +316,7 @@ Item {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: qsTr("PER APP")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.DemiBold
@@ -337,7 +337,7 @@ Item {
                                 Layout.fillWidth: true
                                 text: String(appBlock.modelData)
                                 textFormat: Text.PlainText
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Font.DemiBold
@@ -372,7 +372,7 @@ Item {
                         visible: Sys.notifyApps.length === 0
                         wrapMode: Text.WordWrap
                         text: qsTr("No app has sent a notification yet. One appears here as soon as it does.")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                     }
@@ -383,7 +383,7 @@ Item {
                         visible: Sys.notifyApps.length > 4
                         textFormat: Text.PlainText
                         text: (Sys.notifyApps.length - 4) + qsTr(" more in Settings ▸ Notifications")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         elide: Text.ElideRight
@@ -426,7 +426,7 @@ Item {
             Layout.fillWidth: true
             textFormat: Text.PlainText
             text: line.label
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight
@@ -437,7 +437,7 @@ Item {
             textFormat: Text.PlainText
             text: line.reading
             visible: line.reading !== ""
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
         }

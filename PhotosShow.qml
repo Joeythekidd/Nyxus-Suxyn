@@ -151,7 +151,7 @@ Item {
                 Layout.leftMargin: Theme.s3
                 Layout.rightMargin: Theme.s3
                 text: (show.at + 1) + " / " + show.order.length
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -184,7 +184,7 @@ Item {
         opacity: show.idle && !show.paused ? 0 : 0.85
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         text: String(show.stills[show.order[show.at]] || "").split("/").pop()
-        color: Theme.text
+        color: Theme.textValue
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         style: Text.Outline

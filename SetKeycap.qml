@@ -9,7 +9,7 @@ Rectangle {
     implicitWidth: label.implicitWidth + 12
     implicitHeight: 18
     radius: 4
-    color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(Theme.text, 0.05)
+    color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(Theme.textValue, 0.05)
     border.width: 1
     border.color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.24) : Theme.soften(Theme.lookSeam, 0.4)
     Text {
@@ -20,6 +20,6 @@ Rectangle {
         text: pill.text
         font.family: pill.mono ? Theme.fNum : Theme.fUi
         font.pixelSize: Theme.tMicro
-        color: Theme.textDim
+        color: Theme.textLabel
     }
 }

@@ -516,7 +516,7 @@ Scope {
                                     renderType: Theme.textCrisp
                                     textFormat: Text.PlainText
                                     text: cardSlot.modelData.title
-                                    color: cardSlot.picked ? Theme.text : Theme.textMuted
+                                    color: cardSlot.picked ? Theme.textValue : Theme.textSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                     font.weight: cardSlot.picked ? Font.DemiBold : Font.Normal
@@ -529,11 +529,11 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 20; height: 20; radius: 10
                                     visible: cardHov.hovered || cardSlot.picked
-                                    color: Theme.rose && closeHov.hovered ? Theme.soften(Theme.danger, closeTap.pressed ? 0.30 : 0.18)
-                                         : closeHov.hovered ? Theme.soften(Theme.danger, 0.55) : Theme.soften(Theme.void_, 0.55)
+                                    color: Theme.rose && closeHov.hovered ? Theme.soften(Theme.dangerMi, closeTap.pressed ? 0.30 : 0.18)
+                                         : closeHov.hovered ? Theme.soften(Theme.dangerMi, 0.55) : Theme.soften(Theme.void_, 0.55)
                                     border.width: Theme.rose && closeHov.hovered ? 1 : 0
-                                    border.color: Theme.soften(Theme.danger, 0.56)
-                                    NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.text }
+                                    border.color: Theme.soften(Theme.dangerMi, 0.56)
+                                    NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.textValue }
                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
                                     KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                     TapHandler {
@@ -602,7 +602,7 @@ Scope {
                                         anchors.centerIn: parent
                                         renderType: Theme.textCrisp
                                         text: cardSlot.modelData.mini ? qsTr("Minimised") : qsTr("Desktop %1").arg(cardSlot.modelData.wsId)
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tMicro
                                     }
@@ -643,7 +643,7 @@ Scope {
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: root.cur ? (root.cur.app && root.cur.app !== root.cur.title ? root.cur.app + "  ·  " + root.cur.title : root.cur.title) : ""
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 2
                     font.weight: Font.DemiBold
@@ -659,7 +659,7 @@ Scope {
                           : (root.appFilter !== ""
                              ? qsTr("` next window of this app · Shift back · let go of Alt to switch · Esc to cancel")
                              : qsTr("Tab next · Shift+Tab back · let go of Alt to switch · Del closes the window · Esc to cancel"))
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     elide: Text.ElideRight

@@ -23,7 +23,7 @@ Item {
         anchors.rightMargin: hc.alignRight && hcArrow.visible ? Theme.s1 : 0
         textFormat: Text.PlainText
         text: hc.label.toUpperCase()
-        color: hc.on ? Theme.text : Theme.textMuted
+        color: hc.on ? Theme.textValue : Theme.textSoft
         font.family: Theme.fNum
         font.pixelSize: Theme.tLabel
         font.letterSpacing: Theme.trackLabel

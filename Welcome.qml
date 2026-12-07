@@ -261,7 +261,7 @@ PanelWindow {
                         renderType: Theme.textCrisp
                         textFormat: Text.PlainText
                         text: root.steps[root.step].title
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tDisplay
                         elide: Text.ElideRight
@@ -306,7 +306,7 @@ PanelWindow {
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: dot.cur ? 18 : 8; height: 8; radius: 4
-                                    color: dot.cur ? Theme.weave : (dot.index < root.step ? Theme.soften(Theme.accFill, 0.75) : Theme.soften(Theme.textDim, 0.35))
+                                    color: dot.cur ? Theme.weave : (dot.index < root.step ? Theme.soften(Theme.accFill, 0.75) : Theme.soften(Theme.textLabel, 0.35))
                                     Behavior on width { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                                 }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.go(dot.index) }
@@ -367,7 +367,7 @@ PanelWindow {
                         Layout.fillWidth: true; Layout.topMargin: -Theme.s4
                         renderType: Theme.textCrisp
                         text: "NYXUS."
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: root.wordmarkFont; font.pixelSize: Math.round(Theme.tDisplay * 1.5); font.letterSpacing: 7
                     }
                     Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.weave, 0.8) }
@@ -378,7 +378,7 @@ PanelWindow {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
                             text: modelData
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
+                            color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
                         }
                     }
                     Text {
@@ -408,17 +408,17 @@ PanelWindow {
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                         text: qsTr("Hello, and welcome to Nyxus.")
-                        color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
+                        color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
                         text: qsTr("A minute of choices and this computer is yours: your picture, the network, a wallpaper, what you share, and the few keys that make everything quick.")
-                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                        color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
                         text: qsTr("Nothing here is permanent. Every choice lives in Settings, and you can open this welcome again from Settings, About.")
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                 }
             }
@@ -453,7 +453,7 @@ PanelWindow {
                         Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                         renderType: Theme.textCrisp
                         visible: root.faceNote !== ""
-                        text: root.faceNote; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        text: root.faceNote; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                 }
                 ColumnLayout {
@@ -462,7 +462,7 @@ PanelWindow {
                     spacing: Theme.s5
                     Text {
                         renderType: Theme.textCrisp
-                        text: qsTr("WHAT SHOULD WE CALL YOU?"); color: Theme.textDim
+                        text: qsTr("WHAT SHOULD WE CALL YOU?"); color: Theme.textLabel
                         font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.4
                     }
                     SetField {
@@ -477,12 +477,12 @@ PanelWindow {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                         textFormat: Text.PlainText
                         text: qsTr("Used in greetings. The login name stays %1.").arg(root.userName)
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                     Text {
                         renderType: Theme.textCrisp; visible: root.pictures.length > 0
                         Layout.topMargin: Theme.s4
-                        text: qsTr("OR PICK ONE OF YOUR NEWEST PICTURES"); color: Theme.textDim
+                        text: qsTr("OR PICK ONE OF YOUR NEWEST PICTURES"); color: Theme.textLabel
                         font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.4
                     }
                     Row {
@@ -530,7 +530,7 @@ PanelWindow {
                     text: !Sys.hasWifi ? qsTr("This computer has no Wi-Fi adapter. If it is on a cable, it is already online; you can carry on.")
                          : !Sys.wifiOn ? qsTr("Wi-Fi is off. Turn it on from the quick settings (the flyout) any time.")
                          : qsTr("Pick your network. A new one asks for its password here and remembers it.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -580,14 +580,14 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     visible: Sys.hasWifi && Sys.wifiOn && wp.nets.length === 0
-                    text: qsTr("Looking for networks…"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    text: qsTr("Looking for networks…"); color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     visible: text !== ""
                     textFormat: Text.PlainText
                     text: Sys.wifiBusy ? qsTr("Connecting to %1…").arg(Sys.wifiBusyName) : (Sys.wifiErr !== "" ? Sys.wifiErr : Sys.wifiNote)
-                    color: Sys.wifiErr !== "" && !Sys.wifiBusy ? Theme.danger : Theme.textMuted
+                    color: Sys.wifiErr !== "" && !Sys.wifiBusy ? Theme.dangerMi : Theme.textSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 }
                 Item { Layout.fillHeight: true }
@@ -597,7 +597,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("You can skip this: networks live in the flyout and in Settings, Network.")
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                 }
             }
@@ -613,7 +613,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     text: qsTr("Click one to try it on the desktop right now. More are in Settings, Wallpaper.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 GridLayout {
                     Layout.fillWidth: true
@@ -651,7 +651,7 @@ PanelWindow {
                                 color: Theme.soften(Theme.void_, 0.82); border.width: 1; border.color: Theme.weave
                                 Text {
                                     id: ck; anchors.centerIn: parent; renderType: Theme.textCrisp
-                                    text: qsTr("In use"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                    text: qsTr("In use"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 }
                             }
                             MouseArea { id: wm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.applyWall(wt.modelData) }
@@ -661,7 +661,7 @@ PanelWindow {
                 Text {
                     visible: root.walls.length === 0
                     renderType: Theme.textCrisp
-                    text: qsTr("Looking for wallpapers…"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    text: qsTr("Looking for wallpapers…"); color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
             }
         }
@@ -676,7 +676,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     text: qsTr("Three choices. Each switch shows what this computer is doing right now and changes it as soon as you flip it. Crash reports never leave this computer. Weather location asks outside services, and Phone link talks to a phone you pair.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 SetRow {
                     icon: "log"
@@ -700,7 +700,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("More is in Settings, Privacy.")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 }
             }
         }
@@ -740,7 +740,7 @@ PanelWindow {
                                     border.width: 1; border.color: Theme.soften(Theme.weave, 0.7)
                                     Text {
                                         id: kt; anchors.centerIn: parent; renderType: Theme.textCrisp
-                                        text: kc.modelData; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
+                                        text: kc.modelData; color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
                                     }
                                 }
                             }
@@ -748,10 +748,10 @@ PanelWindow {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: kr.modelData.t; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead }
+                            Text { renderType: Theme.textCrisp; text: kr.modelData.t; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tHead }
                             Text {
                                 Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
-                                text: kr.modelData.s; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                text: kr.modelData.s; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                             }
                         }
                     }
@@ -771,12 +771,12 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     text: qsTr("That's everything.")
-                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
+                    color: Theme.textValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                 }
                 Text {
                     Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
                     text: qsTr("Want a quick look around? The tour points at the real Start button, search, the flyout, the widgets, Task View and Settings, one at a time. Help has it any time under Take the tour.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 SetButton {
                     Layout.alignment: Qt.AlignHCenter

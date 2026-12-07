@@ -710,14 +710,14 @@ AppWindow {
         radius: Theme.r1
         opacity: tb.off ? 0.4 : 1
         color: tb.on ? Theme.soften(Theme.accFill, 0.30)
-             : Theme.soften(Theme.textDim, tbTap.pressed ? Theme.aFocus : tbHov.hovered ? Theme.aRim : 0)
+             : Theme.soften(Theme.textLabel, tbTap.pressed ? Theme.aFocus : tbHov.hovered ? Theme.aRim : 0)
         border.width: Theme.hair
         border.color: tb.on ? Theme.soften(Theme.accFill, 0.9) : "transparent"
         SetGlyph {
             anchors.centerIn: parent
             name: tb.glyph
             size: 16
-            color: tb.on || tbHov.hovered ? Theme.text : Theme.textMuted
+            color: tb.on || tbHov.hovered ? Theme.textValue : Theme.textSoft
         }
         HoverHandler {
             id: tbHov
@@ -742,7 +742,7 @@ AppWindow {
             width: 16; height: 16; radius: 8
             color: sw.value
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.text, 0.35)
+            border.color: Theme.soften(Theme.textValue, 0.35)
         }
         Rectangle {
             anchors.centerIn: parent
@@ -750,7 +750,7 @@ AppWindow {
             width: 22; height: 22; radius: 11
             color: "transparent"
             border.width: sw.on ? 2 : Theme.hair
-            border.color: sw.on ? Theme.accInk : Theme.soften(Theme.text, 0.5)
+            border.color: sw.on ? Theme.accInk : Theme.soften(Theme.textValue, 0.5)
         }
         HoverHandler { id: swHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: sw.picked() }
@@ -993,7 +993,7 @@ AppWindow {
                 Text {
                     visible: ed.optTool === "blur" || ed.optTool === "pixel"
                     text: qsTr("Redactions use the picture's own pixels, so they cannot be peeled off.")
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp
@@ -1003,7 +1003,7 @@ AppWindow {
                     spacing: Theme.s4
                     Text {
                         text: ed.cropDraft ? qsTr("%1 × %2 px").arg(Math.round(ed.cropDraft.w)).arg(Math.round(ed.cropDraft.h)) : ""
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
                         font.features: ({ "tnum": 1 })
@@ -1167,7 +1167,7 @@ AppWindow {
                                             height: 9 * ed.px1
                                             x: modelData.x - width / 2
                                             y: modelData.y - height / 2
-                                            color: Theme.text
+                                            color: Theme.textValue
                                             border.width: ed.px1
                                             border.color: Theme.accInk
                                         }
@@ -1187,7 +1187,7 @@ AppWindow {
                                             x: cropUi.d.x; y: cropUi.d.y; width: cropUi.d.w; height: cropUi.d.h
                                             color: "transparent"
                                             border.width: ed.px1
-                                            border.color: Theme.text
+                                            border.color: Theme.textValue
                                         }
                                         // rule of thirds
                                         Repeater {
@@ -1199,7 +1199,7 @@ AppWindow {
                                                 y: vert ? cropUi.d.y : cropUi.d.y + cropUi.d.h * (index - 1) / 3
                                                 width: vert ? ed.px1 : cropUi.d.w
                                                 height: vert ? cropUi.d.h : ed.px1
-                                                color: Theme.soften(Theme.text, 0.35)
+                                                color: Theme.soften(Theme.textValue, 0.35)
                                             }
                                         }
                                         Repeater {
@@ -1210,7 +1210,7 @@ AppWindow {
                                                 height: 10 * ed.px1
                                                 x: cropUi.d.x + cropUi.d.w * modelData[0] - width / 2
                                                 y: cropUi.d.y + cropUi.d.h * modelData[1] - height / 2
-                                                color: Theme.text
+                                                color: Theme.textValue
                                                 border.width: ed.px1
                                                 border.color: Theme.accInk
                                             }
@@ -1333,7 +1333,7 @@ AppWindow {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: ed.note !== "" && ed.hint === "" ? ed.note : (ed.hint !== "" ? ed.hint : (ed.toolHints[ed.tool] || ""))
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     elide: Text.ElideRight
@@ -1342,7 +1342,7 @@ AppWindow {
                 Text {
                     text: (ed.crop ? qsTr("Crop %1 × %2").arg(ed.crop.w).arg(ed.crop.h) + "   ·   " : "")
                           + (ed.items.length === 1 ? qsTr("1 mark") : qsTr("%1 marks").arg(ed.items.length)) + "   ·   " + Math.round(ed.zoom * 100) + "%"
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     font.features: ({ "tnum": 1 })

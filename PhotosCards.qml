@@ -87,7 +87,7 @@ Item {
                     anchors.centerIn: parent
                     textFormat: Text.PlainText
                     text: String(cd.modelData.name || "?").split(" ").map(function (w) { return w.charAt(0); }).join("").substring(0, 2).toUpperCase()
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tJumbo
                     font.weight: Font.DemiBold
@@ -138,7 +138,7 @@ Item {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: qsTr("New album")
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             renderType: Theme.textCrisp
                         }
@@ -157,7 +157,7 @@ Item {
                     Text {
                         anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: Theme.s4
                         text: qsTr("Smart album")
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
                     }
@@ -171,7 +171,7 @@ Item {
                     color: Theme.soften(Theme.washInk, 0.05)
                     border.width: Theme.hair
                     border.color: Theme.soften(Theme.washInk, 0.08)
-                    SetGlyph { anchors.centerIn: parent; name: "layers"; size: 32; color: Theme.textDim }
+                    SetGlyph { anchors.centerIn: parent; name: "layers"; size: 32; color: Theme.textLabel }
                 }
                 SmoothRect {
                     visible: drop.containsDrag
@@ -195,7 +195,7 @@ Item {
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                     text: cd.modelData.name || ""
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
                 }
@@ -208,7 +208,7 @@ Item {
                     text: cards.people ? (cd.modelData.faces === 1 ? qsTr("1 face") : qsTr("%1 faces").arg(cd.modelData.faces))
                                        : (cd.modelData.n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(cd.modelData.n || 0))
                                          + (cd.modelData.from ? "  ·  " + cards.span(cd.modelData.from, cd.modelData.to) : "")
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp
                 }

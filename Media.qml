@@ -1202,7 +1202,7 @@ AppWindow {
                     anchors.centerIn: parent
                     spacing: Theme.s4
                     MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.icePrime, 0.7) }
-                    Text { text: qsTr("Reading your music library…"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Reading your music library…"); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
                 }
             }
         }
@@ -1243,7 +1243,7 @@ AppWindow {
             id: toastRow
             anchors.centerIn: parent
             spacing: Theme.s5
-            Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: win.note; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+            Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: win.note; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
             Text {
                 visible: win.noteUndo !== null
                 anchors.verticalCenter: parent.verticalCenter

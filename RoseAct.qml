@@ -6,7 +6,7 @@ import QtQuick
 Item {
     id: act
     property string text: ""
-    property color ink: Theme.text            // the word's colours when rose is off
+    property color ink: Theme.textValue            // the word's colours when rose is off
     property color inkHover: act.ink
     property string family: Qt.application.font.family
     property int px: 0                        // 0 = the default text size

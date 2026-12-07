@@ -93,7 +93,7 @@ FocusScope {
             id: head
             x: Theme.s6; y: Theme.s6
             text: qsTr("Keyboard")
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tHead
             font.weight: Font.DemiBold
@@ -134,7 +134,7 @@ FocusScope {
                                     Layout.fillWidth: true
                                     text: kr.modelData[0]
                                     elide: Text.ElideRight
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     renderType: Theme.textCrisp

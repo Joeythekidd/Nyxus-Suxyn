@@ -19,7 +19,7 @@ Item {
     property string glyphName: ""
     property string markUrl: ""
     property color cool: Theme.tealGlow
-    property color warm: Theme.copper       // burnt copper (Theme token)
+    property color warm: Theme.weave       // burnt copper (Theme token)
     property color tone: cool
     property bool hot: false
     property bool on: false

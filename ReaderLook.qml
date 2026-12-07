@@ -84,7 +84,7 @@ Item {
                         anchors.bottom: parent.bottom
                         textFormat: Text.PlainText
                         text: sw.t.label
-                        color: sw.on ? Theme.text : Theme.textMuted
+                        color: sw.on ? Theme.textValue : Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         renderType: Theme.textCrisp
@@ -211,7 +211,7 @@ Item {
             SetButton { small: true; ghost: true; icon: "minus"; tip: qsTr("Zoom out"); onClicked: lk.rd.zoomStep(-1) }
             Text {
                 text: lk.rd ? Math.round(lk.rd.zoomPct) + "%" : ""
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -228,7 +228,7 @@ Item {
             Item { Layout.fillWidth: true }
             Text {
                 text: lk.rd && lk.rd.rot ? lk.rd.rot + "°" : qsTr("Upright")
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
@@ -256,7 +256,7 @@ Item {
             Layout.preferredWidth: 78
             textFormat: Text.PlainText
             text: r2.label
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp

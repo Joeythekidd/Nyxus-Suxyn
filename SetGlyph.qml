@@ -1,7 +1,7 @@
 // SetGlyph.qml: THE way to draw a system icon, at any size, on any surface (lane 1, 2026-11-28).
 //
 //   SetGlyph { name: "wifi"; size: Theme.iconMenu }                       // 16 px glyph, ink
-//   SetGlyph { name: "vol-muted"; size: 16; color: Theme.textMuted }      // a muted glyph
+//   SetGlyph { name: "vol-muted"; size: 16; color: Theme.textSoft }      // a muted glyph
 //   SetGlyph { name: "folder-documents-symbolic"; size: Theme.iconRow }   // a 32 px disc
 //
 // GRAMMAR 9d, held here so no caller decides it: at Theme.iconSmallMax (20) and under, the GLYPH
@@ -45,16 +45,16 @@ Item {
     readonly property bool mono: !Qt.colorEqual(g.color, Theme.textBase)
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
-                                            Theme.tealInk, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
-                                            Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
+                                            Theme.tealInk, Theme.indigoLit, Theme.violetLit, Theme.plumLit, Theme.plumFill,
+                                            Theme.textBase, Theme.okMi, Theme.dangerMi, Theme.warnMi,
                                             Theme.iconPaletteDot4, Theme.aGlyphFaint, Theme.lookMagma)
     readonly property string src: {
         var r = g.res, c = String(g.color);
         if (g.small) {
             if (r.drawn !== "" && SetIcons.hasSm(r.drawn))
                 return g.mono ? SetIcons.smArtUrl(r.drawn, c, c, c, c, c, Theme.aGlyphFaint)
-                              : SetIcons.smArtUrl(r.drawn, Theme.textBase, g.accent, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
-                                                  [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4);
+                              : SetIcons.smArtUrl(r.drawn, Theme.textBase, g.accent, Theme.okMi, Theme.dangerMi, Theme.warnMi, Theme.aGlyphFaint,
+                                                  [Theme.indigoLit, Theme.violetLit, Theme.plumLit, Theme.plumFill], Theme.iconPaletteDot4);
             return SetIcons.glyphSmUrl(r.glyph, c, Theme.aGlyphFaint);
         }
         if (r.drawn !== "" && SetIcons.hasArt(r.drawn)) return SetIcons.artUrl(r.drawn, g.pal);

@@ -52,7 +52,7 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: pi.dayText
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
@@ -61,7 +61,7 @@ Item {
                 Text {
                     visible: text.length > 0
                     text: pi.timeText + (pi.info.cam ? "  ·  " + pi.info.cam : "")
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp
@@ -118,7 +118,7 @@ Item {
                 width: 14; height: 14; radius: 7
                 color: Theme.accInk
                 border.width: 2
-                border.color: Theme.text
+                border.color: Theme.textValue
             }
             Rectangle {
                 anchors.centerIn: parent
@@ -136,7 +136,7 @@ Item {
             elide: Text.ElideRight
             text: (pi.info.place || "") + (pi.info.country ? ", " + pi.info.country : "")
                   + "   " + Number(pi.info.lat).toFixed(4) + ", " + Number(pi.info.lon).toFixed(4)
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp
@@ -170,8 +170,8 @@ Item {
                         id: chipRow
                         anchors.centerIn: parent
                         spacing: Theme.s2
-                        SetGlyph { name: "layers"; size: 12; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
-                        Text { textFormat: Text.PlainText; text: chip.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                        SetGlyph { name: "layers"; size: 12; color: Theme.textSoft; anchors.verticalCenter: parent.verticalCenter }
+                        Text { textFormat: Text.PlainText; text: chip.modelData.name; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: chipH; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: rfTap1; onTapped: pi.openAlbum(chip.modelData.id, chip.modelData.name) }
@@ -190,7 +190,7 @@ Item {
                     anchors.centerIn: parent
                     spacing: Theme.s2
                     SetGlyph { name: "plus"; size: 12; color: Theme.accInk; anchors.verticalCenter: parent.verticalCenter }
-                    Text { text: qsTr("Add to album"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Add to album"); color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                 }
                 HoverHandler { id: addH; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: rfTap2; onTapped: pi.addToAlbum(addChip) }
@@ -204,7 +204,7 @@ Item {
             wrapMode: Text.WordWrap
             textFormat: Text.StyledText
             text: qsTr("An edited copy of <b>%1</b>").arg(String(pi.info.orig || "").split("/").pop().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))   // plaintext-ok: the file name is escaped (Q-039f D1)
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp
@@ -221,7 +221,7 @@ Item {
             wrapMode: Text.WordWrap
             text: (pi.info.copies || []).length === 1 ? qsTr("1 edited copy was made from this picture.")
                                                      : qsTr("%1 edited copies were made from this picture.").arg((pi.info.copies || []).length)
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp

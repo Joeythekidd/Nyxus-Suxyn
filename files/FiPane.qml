@@ -737,7 +737,7 @@ Item {
                         visible: pn.listing && pn.shown.length === 0
                         anchors.centerIn: parent
                         text: qsTr("Reading this folder…")
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         renderType: Theme.textCrisp

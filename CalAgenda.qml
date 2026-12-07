@@ -92,7 +92,7 @@ Item {
                             spacing: Theme.s4
                             AppCap {
                                 label: Qt.formatDate(grp.modelData.date, "dddd d MMMM")
-                                color: grp.today ? Theme.text : Theme.textMuted
+                                color: grp.today ? Theme.textValue : Theme.textSoft
                             }
                             AppCap {
                                 visible: grp.today || grp.modelData.iso === ag.tomorrowIso
@@ -109,7 +109,7 @@ Item {
                             readonly property int n: grp.modelData.rows.filter(function (r) { return r.source !== "holiday"; }).length
                             textFormat: Text.PlainText
                             text: n === 0 ? "" : n === 1 ? qsTr("1 event") : qsTr("%1 events").arg(n)
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                         }
@@ -151,7 +151,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 textFormat: Text.PlainText
                                 text: ag.timeText(row.modelData)
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 font.features: ({ "tnum": 1 })
@@ -167,7 +167,7 @@ Item {
                                     renderType: Theme.textCrisp
                                     textFormat: Text.PlainText
                                     text: (row.note ? "★  " : (row.modelData.source === "reminders" ? "⏰  " : "")) + row.modelData.title
-                                    color: row.note ? Theme.icePrime : (row.done ? Theme.textDim : Theme.text)
+                                    color: row.note ? Theme.icePrime : (row.done ? Theme.textLabel : Theme.textValue)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.strikeout: row.done
@@ -189,7 +189,7 @@ Item {
                                         if (row.modelData.tz) bits.push(row.modelData.baseStart + " " + (row.modelData.tzAbbr || row.modelData.tz));
                                         return bits.join("  ·  ");
                                     }
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                     elide: Text.ElideRight
@@ -212,7 +212,7 @@ Item {
                                     renderType: Theme.textCrisp
                                     textFormat: Text.PlainText
                                     text: row.modelData.calName || ""
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                 }
@@ -237,14 +237,14 @@ Item {
         spacing: Theme.s4
         SetGlyph {
             anchors.horizontalCenter: parent.horizontalCenter
-            name: "cal"; size: 32; color: Theme.textDim
+            name: "cal"; size: 32; color: Theme.textLabel
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: ag.emptyTitle
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tHead
             font.weight: Font.DemiBold
@@ -255,7 +255,7 @@ Item {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: ag.emptyHint
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
         }

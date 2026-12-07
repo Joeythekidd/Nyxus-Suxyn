@@ -267,7 +267,7 @@ AppWindow {
     }
     function srcColor(a) {
         var k = win.srcKind(a);
-        if (k === "aur") return Theme.warn;
+        if (k === "aur") return Theme.warnMi;
         if (k === "flatpak") return Qt.color(Theme.litIce[5]);
         if (k === "nyxus") return Theme.plumFill;
         return Theme.accInk;
@@ -1342,16 +1342,16 @@ AppWindow {
                     SmoothRect {
                         anchors.fill: parent
                         radius: Theme.r1
-                        color: Theme.soften(Theme.warn, 0.14)
+                        color: Theme.soften(Theme.warnMi, 0.14)
                         border.width: Theme.hair
-                        border.color: Theme.soften(Theme.warn, 0.55)
+                        border.color: Theme.soften(Theme.warnMi, 0.55)
                     }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s4
-                        SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                        SetGlyph { name: "warn"; size: 14; color: Theme.warnMi }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
@@ -1360,7 +1360,7 @@ AppWindow {
                                   : win.mode === "mock"
                                   ? qsTr("Test mode: sample data, and every install, update and uninstall is only simulated. Nothing on this computer changes.")
                                   : qsTr("Dry run: real package lists, but every install, update and uninstall is only simulated. Nothing on this computer changes.")
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight

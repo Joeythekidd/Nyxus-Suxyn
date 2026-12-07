@@ -128,7 +128,7 @@ ColumnLayout {
                             id: dot
                             x: 6; anchors.verticalCenter: parent.verticalCenter
                             width: 7; height: 7; radius: 3.5
-                            color: !board.probed ? FaceKit.dim : li.modelData.on ? Theme.ok : FaceKit.warn
+                            color: !board.probed ? FaceKit.dim : li.modelData.on ? Theme.okMi : FaceKit.warn
                         }
                         Column {
                             anchors.left: dot.right; anchors.leftMargin: 10

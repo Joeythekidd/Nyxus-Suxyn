@@ -584,7 +584,7 @@ SetPage {
             Text {
                 Layout.fillWidth: true; Layout.topMargin: -Theme.s4; renderType: Theme.textCrisp
                 text: "NYXUS."
-                color: Theme.text
+                color: Theme.textValue
                 font.family: page.wordmarkFont; font.pixelSize: Math.round(Theme.tDisplay * 1.5); font.letterSpacing: 7
             }
             Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.weave, 0.8) }
@@ -595,7 +595,7 @@ SetPage {
                     Layout.fillWidth: true; Layout.maximumWidth: 600
                     wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
                     text: modelData
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
+                    color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
                 }
             }
             Text {

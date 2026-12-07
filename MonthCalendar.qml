@@ -128,7 +128,7 @@ Item {
             x: 4; y: 4
             name: arrow.glyphName
             color: arrowTap.pressed ? Theme.litState[0]
-                 : (arrowHov.hovered ? Theme.text : Theme.textMuted)
+                 : (arrowHov.hovered ? Theme.textValue : Theme.textSoft)
         }
         HoverHandler { id: arrowHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: arrowTap; onTapped: arrow.tapped() }
@@ -156,7 +156,7 @@ Item {
                 y: Math.round((parent.height - height) / 2)
                 textFormat: Text.PlainText
                 text: calRoot.monthNames[calRoot.viewMonth] + " " + calRoot.viewYear
-                color: !calRoot.onThisMonth && titleTap.pressed ? calRoot.iceFocus : Theme.text
+                color: !calRoot.onThisMonth && titleTap.pressed ? calRoot.iceFocus : Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 font.weight: Font.Medium
@@ -172,7 +172,7 @@ Item {
                 x: Math.round(title.x + title.width + Theme.s3)
                 y: Math.round(title.y + title.baselineOffset - todayLink.baselineOffset)
                 text: qsTr("TODAY")
-                color: todayTap.pressed ? Theme.text
+                color: todayTap.pressed ? Theme.textValue
                      : (todayHov.hovered ? calRoot.icePeak : Theme.rose ? Theme.weaveGlow : Theme.lookHot)
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
@@ -203,7 +203,7 @@ Item {
                        + Math.round((calRoot.cellW - implicitWidth) / 2)
                     textFormat: Text.PlainText
                     text: modelData
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
@@ -301,7 +301,7 @@ Item {
                             font.weight: cell.isToday ? Font.DemiBold
                                        : (cell.isHoliday ? Font.Medium : Font.Normal)
                             color: cell.isToday ? (Theme.rose ? Theme.roseWhite : Theme.teal)
-                                 : (cell.isHoliday ? Theme.tealInk : Theme.textMuted)
+                                 : (cell.isHoliday ? Theme.tealInk : Theme.textSoft)
                         }
                     }
 
@@ -332,7 +332,7 @@ Item {
                         Rectangle {
                             visible: (cell.isObservance || cell.isObserved) && !cell.isHoliday
                             width: 3; height: 3; radius: 1
-                            color: Theme.textDim
+                            color: Theme.textLabel
                         }
                         Rectangle {
                             visible: cell.extra > 0

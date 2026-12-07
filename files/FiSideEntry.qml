@@ -54,13 +54,13 @@ Item {
         SetGlyph {
             name: se.icon
             size: 16
-            color: se.current ? Theme.text : (se.action ? Theme.accInk : Theme.textMuted)
+            color: se.current ? Theme.textValue : (se.action ? Theme.accInk : Theme.textSoft)
         }
         Text {
             Layout.fillWidth: true
             textFormat: Text.PlainText
             text: se.label
-            color: se.current ? Theme.text : (se.action ? Theme.accInk : Theme.textMuted)
+            color: se.current ? Theme.textValue : (se.action ? Theme.accInk : Theme.textSoft)
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             font.weight: se.current ? Font.DemiBold : Font.Normal
@@ -70,7 +70,7 @@ Item {
         Text {
             visible: se.count.length > 0
             text: se.count
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fNum
             font.pixelSize: Theme.tLabel
             renderType: Theme.textCrisp
@@ -84,7 +84,7 @@ Item {
                 anchors.centerIn: parent
                 name: "eject"
                 size: 14
-                color: ejHov.hovered ? Theme.text : Theme.textMuted
+                color: ejHov.hovered ? Theme.textValue : Theme.textSoft
             }
             HoverHandler { id: ejHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: win.unmountDev(se.info) }
@@ -105,7 +105,7 @@ Item {
             width: Math.max(2, Math.round(parent.width * Math.min(1, se.meter)))
             height: parent.height
             radius: 1.5
-            color: se.meter > 0.9 ? Theme.danger : (se.meter > 0.75 ? Theme.warn : Theme.accInk)
+            color: se.meter > 0.9 ? Theme.dangerMi : (se.meter > 0.75 ? Theme.warnMi : Theme.accInk)
         }
     }
     HoverHandler { id: seHov; cursorShape: Qt.PointingHandCursor }

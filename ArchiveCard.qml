@@ -72,7 +72,7 @@ FocusScope {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: card.title
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -82,7 +82,7 @@ FocusScope {
                     visible: card.subtitle.length > 0
                     textFormat: Text.PlainText
                     text: card.subtitle
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                     wrapMode: Text.Wrap
                     maximumLineCount: 3

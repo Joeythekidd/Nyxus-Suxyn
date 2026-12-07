@@ -137,7 +137,7 @@ Item {
                     AppCap {
                         anchors.horizontalCenter: parent.horizontalCenter
                         label: Qt.formatDate(new Date(hd.modelData.y, hd.modelData.m, hd.modelData.d), tg.colCount === 1 ? "dddd" : "ddd")
-                        color: hd.today ? Theme.text : Theme.textMuted
+                        color: hd.today ? Theme.textValue : Theme.textSoft
                     }
                     Item {
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -154,7 +154,7 @@ Item {
                             renderType: Theme.textCrisp
                             textFormat: Text.PlainText
                             text: hd.modelData.d
-                            color: hd.today || hd.sel ? Theme.text : Theme.textMuted
+                            color: hd.today || hd.sel ? Theme.textValue : Theme.textSoft
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tBody
                             font.weight: hd.today ? Font.DemiBold : Font.Normal
@@ -199,8 +199,8 @@ Item {
             visible: tg.twoZones
             anchors.right: parent.right
             spacing: Theme.s3
-            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.tz2Abbr; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
-            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.zoneAbbr; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.tz2Abbr; color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.zoneAbbr; color: Theme.textSoft; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
         }
     }
     Rectangle {
@@ -219,7 +219,7 @@ Item {
             horizontalAlignment: Text.AlignRight
             renderType: Theme.textCrisp
             text: qsTr("all-day")
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fNum
             font.pixelSize: Theme.tCaption
         }
@@ -267,7 +267,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 textFormat: Text.PlainText
                                 text: pill.inL && bc.index > 0 ? "" : (pill.ev.banded && !pill.inL ? pill.ev.start + "  " : "") + pill.ev.title
-                                color: pill.ev.done ? Theme.textDim : Theme.text
+                                color: pill.ev.done ? Theme.textLabel : Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 font.weight: Font.DemiBold
@@ -305,7 +305,7 @@ Item {
                         renderType: Theme.textCrisp
                         textFormat: Text.PlainText
                         text: qsTr("+%1 more").arg(bc.modelData.allDay.length - (tg.allDayMax > 3 ? 2 : 3))
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         leftPadding: Theme.s2
@@ -401,7 +401,7 @@ Item {
                             renderType: Theme.textCrisp
                             textFormat: Text.PlainText
                             text: CL.spanLabel(createDh.s, createDh.e, tg.ap)
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tCaption
                         }
@@ -425,7 +425,7 @@ Item {
                         readonly property int t2: (((hr.index * 60 + tg.tz2Offset) % 1440) + 1440) % 1440
                         textFormat: Text.PlainText
                         text: t2 % 60 === 0 ? CL.hourLabel(t2 / 60, tg.ap) : CL.timeLabel(t2, tg.ap)
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         opacity: 0.7
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption - 1
@@ -439,7 +439,7 @@ Item {
                         renderType: Theme.textCrisp
                         textFormat: Text.PlainText
                         text: CL.hourLabel(hr.index, tg.ap)
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption
                         font.features: ({ "tnum": 1 })
@@ -519,7 +519,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: blk.ev.title + (blk.height < 34 && blk.width > 150
                                           ? "   " + CL.timeLabel(blk.shownS, tg.ap) : "")
-                                    color: blk.done ? Theme.textDim : Theme.text
+                                    color: blk.done ? Theme.textLabel : Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     font.weight: Font.DemiBold
@@ -534,7 +534,7 @@ Item {
                                     textFormat: Text.PlainText
                                     text: blk.width < (tg.ap ? 142 : 118) ? CL.timeLabel(blk.shownS, tg.ap)
                                                                           : CL.spanLabel(blk.shownS, blk.shownE, tg.ap)
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fNum
                                     font.pixelSize: Theme.tCaption
                                     font.features: ({ "tnum": 1 })
@@ -547,7 +547,7 @@ Item {
                                     renderType: Theme.textCrisp
                                     textFormat: Text.PlainText
                                     text: blk.ev.location || ""
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     elide: Text.ElideRight

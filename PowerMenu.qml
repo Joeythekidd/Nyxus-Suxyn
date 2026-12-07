@@ -34,7 +34,7 @@
 // second press must be a separate one (MenuModel.confirmStep refuses a press inside
 // the double-click interval; a held Enter's repeats are dropped), the question
 // times out after MenuModel.confirmMs(), and moving the keyboard or the pointer off
-// the armed tile ends it. The armed tile is drawn in Theme.danger, not in an
+// the armed tile ends it. The armed tile is drawn in Theme.dangerMi, not in an
 // inviting accent. An unavailable Hibernate is HIDDEN, tile and sentence (owner
 // rule, LAYOUT_GRAMMAR 9c: no disabled rows); `now` still re-checks on its own.
 // The tile glyphs are the house OUTLINE set through SetGlyph (9b one family, no
@@ -269,7 +269,7 @@ PanelWindow {
     }
 
     // Ice for rest chrome. glacier[0] is the hover rim, never a fill. An ARMED
-    // action (Log out / Restart / Shut down asked once) is Theme.danger - the
+    // action (Log out / Restart / Shut down asked once) is Theme.dangerMi - the
     // menus' danger colour - in both looks; it used to be magma (an inviting
     // primary, and a Magma colour on Glacier). Bar swirls stay the user's pick.
     readonly property color iceInteractive: Theme.litState[0]
@@ -556,7 +556,7 @@ PanelWindow {
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
             font.letterSpacing: Theme.trackMicro * 2
-            color: root.pendingAction ? Theme.danger : Theme.textDim
+            color: root.pendingAction ? Theme.dangerMi : Theme.textLabel
         }
         // The question, never cut off: a fixed width that WRAPS (no elide), so
         // "Shut down? Press again to confirm." reads whole in any language.
@@ -574,7 +574,7 @@ PanelWindow {
             font.pixelSize: Theme.tTitle
             font.weight: Font.Light
             font.letterSpacing: Theme.trackTitle
-            color: Theme.text
+            color: Theme.textValue
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WordWrap
         }
@@ -613,7 +613,7 @@ PanelWindow {
                 readonly property bool restIce:
                     act.modelData.id === "lock" || act.modelData.id === "sleep"
                 // armed = asked once (only a danger action can be): the danger state
-                readonly property color tone: act.armed ? Theme.danger : root.icePrimary
+                readonly property color tone: act.armed ? Theme.dangerMi : root.icePrimary
                 readonly property real fade: act.dimmed ? 0.30 : 1.0
                 readonly property string pipKind: (!act.armed && act.restIce && hov.hovered) ? "ice" : "off"
 
@@ -625,7 +625,7 @@ PanelWindow {
                     radius: Theme.r2
                     color: "transparent"
                     border.width: 2
-                    border.color: act.armed ? Theme.danger : Theme.copper     // copper weave: the active tile ring is warm
+                    border.color: act.armed ? Theme.dangerMi : Theme.weave     // copper weave: the active tile ring is warm
                     visible: act.kbOn
                 }
 
@@ -679,7 +679,7 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r2
-                        color: Theme.soften(Theme.danger, Theme.aWash)
+                        color: Theme.soften(Theme.dangerMi, Theme.aWash)
                         visible: act.armed
                     }
 
@@ -722,7 +722,7 @@ PanelWindow {
                         strength: 0.62
                     }
                     // 1 px glacier[4] seam (widget chips). glacier[0] is the
-                    // hover rim, never a fill. Theme.danger only while armed.
+                    // hover rim, never a fill. Theme.dangerMi only while armed.
                     SeptCutRect {
                         visible: !Theme.rose || act.armed
                         z: 7
@@ -731,9 +731,9 @@ PanelWindow {
                         color: "transparent"
                         borderWidth: 1
                         borderColor: act.armed
-                            ? Theme.danger
+                            ? Theme.dangerMi
                             : Theme.soften(hov.hovered || tap.pressed
-                                           ? Theme.copper            // copper weave: the hover rim is warm
+                                           ? Theme.weave            // copper weave: the hover rim is warm
                                            : root.iceHairline,
                                            hov.hovered || tap.pressed ? 0.85 : 0.45)
                         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
@@ -761,10 +761,10 @@ PanelWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             name: act.modelData.icon
                             size: Theme.iconSmallMax
-                            color: act.armed ? Theme.danger
+                            color: act.armed ? Theme.dangerMi
                                  : (hov.hovered || tap.pressed
-                                    ? (Theme.rose ? (act.restIce ? Theme.roseWhite : Theme.copperGlow) : root.icePrimary)
-                                    : Theme.textMuted)
+                                    ? (Theme.rose ? (act.restIce ? Theme.roseWhite : Theme.weaveGlow) : root.icePrimary)
+                                    : Theme.textSoft)
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -779,7 +779,7 @@ PanelWindow {
                             maximumLineCount: 2
                             elide: Text.ElideRight
                             clip: true
-                            color: hov.hovered || tap.pressed || act.armed ? Theme.text : Theme.textMuted
+                            color: hov.hovered || tap.pressed || act.armed ? Theme.textValue : Theme.textSoft
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                     }
@@ -793,7 +793,7 @@ PanelWindow {
                     height: 3
                     radius: 1.5
                     width: act.armed ? 74 : (hov.hovered || tap.pressed ? 46 : 0)
-                    color: Theme.rose && !act.armed ? (act.restIce ? Theme.rosePink : Theme.copperGlow) : act.tone
+                    color: Theme.rose && !act.armed ? (act.restIce ? Theme.rosePink : Theme.weaveGlow) : act.tone
                     opacity: act.fade
                     Behavior on width {
                         NumberAnimation {
@@ -837,7 +837,7 @@ PanelWindow {
         font.pixelSize: Theme.tMicro
         font.weight: Font.Medium
         font.letterSpacing: Theme.trackMicro
-        color: Theme.textDim
+        color: Theme.textLabel
         opacity: Bus.powerOpen ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
     }

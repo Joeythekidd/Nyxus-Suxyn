@@ -32,7 +32,7 @@ Item {
     // bar (signal strength, steps) keeps its cells and takes the ramp across the lit ones. A caller's copper (fans,
     // temperatures) and `hot` stay the heat ramp.
     readonly property bool ramp: !pb.hot && Qt.colorEqual(pb.on, FaceKit.instAcc)
-    readonly property bool warm: pb.hot || Qt.colorEqual(pb.on, Theme.copper) || Qt.colorEqual(pb.on, Theme.copperGlow)
+    readonly property bool warm: pb.hot || Qt.colorEqual(pb.on, Theme.weave) || Qt.colorEqual(pb.on, Theme.weaveGlow)
     readonly property bool groove: Theme.rose && pb.count <= 0 && (pb.ramp || pb.warm)
     RoseGroove { visible: pb.groove; y: pb.thumb ? 4 : 0; width: pb.width; height: pb.pipH; warm: pb.warm; slider: pb.thumb
         fillW: Math.round(width * Math.max(0, Math.min(1, pb.frac))) }

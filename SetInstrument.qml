@@ -26,7 +26,7 @@ Item {
 
     readonly property color levelColor: inst.level === 2 ? FaceKit.instHot
                                        : inst.level === 1 ? FaceKit.instWarn
-                                       : inst.level < 0 ? FaceKit.instDim : Theme.ok
+                                       : inst.level < 0 ? FaceKit.instDim : Theme.okMi
 
     SeptSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; lifted: true }
 

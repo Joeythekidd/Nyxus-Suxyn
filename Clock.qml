@@ -416,7 +416,7 @@ PanelWindow {
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     Layout.alignment: Qt.AlignVCenter
                 }
                 // copper weave: the live marker (the clock is running), a thin pip
@@ -446,7 +446,7 @@ PanelWindow {
                 font.weight: Theme.wBody
                 font.letterSpacing: Theme.trackTech
                 font.features: ({ "tnum": 1 })
-                color: Theme.text
+                color: Theme.textValue
             }
             Text {
                 renderType: Theme.textCrisp
@@ -454,7 +454,7 @@ PanelWindow {
                 text: Qt.formatDateTime(clock.date, "dddd d MMMM yyyy")
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
-                color: Theme.textMuted
+                color: Theme.textSoft
             }
             Text {
                 renderType: Theme.textCrisp
@@ -464,7 +464,7 @@ PanelWindow {
                 text: root.tz && root.tz.length > 0 ? root.tz : qsTr("System time zone")
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
-                color: Theme.textDim
+                color: Theme.textLabel
             }
 
             Rail { Layout.fillWidth: true }
@@ -511,7 +511,7 @@ PanelWindow {
                 font.pixelSize: Theme.tMicro
                 font.weight: Font.Medium
                 font.letterSpacing: Theme.trackMicro
-                color: Theme.textDim
+                color: Theme.textLabel
             }
 
             // The join. These are the reminders the CALENDAR wrote — no copy,
@@ -520,7 +520,7 @@ PanelWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("Nothing scheduled")
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 visible: root.upcoming.length === 0
@@ -581,7 +581,7 @@ PanelWindow {
                         required property var modelData
                         textFormat: Text.PlainText
                         text: modelData.label
-                        color: root.clockPane === modelData.id ? root.iceFocus : Theme.textDim
+                        color: root.clockPane === modelData.id ? root.iceFocus : Theme.textLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
@@ -602,7 +602,7 @@ PanelWindow {
                     font.family: Theme.fTech
                     font.pixelSize: Theme.tHead
                     font.features: ({ "tnum": 1 })
-                    color: Theme.text
+                    color: Theme.textValue
                 }
                 RowLayout {
                     spacing: Theme.s3
@@ -611,15 +611,15 @@ PanelWindow {
                         onTapped: root.timerToggle()
                     }
                     RoseAct {
-                        text: qsTr("Reset"); ink: Theme.textMuted; hand: false; px: Theme.tCaption
+                        text: qsTr("Reset"); ink: Theme.textSoft; hand: false; px: Theme.tCaption
                         onTapped: root.timerReset()
                     }
                     RoseAct {
-                        text: "+1"; ink: Theme.textMuted; hand: false; px: Theme.tCaption
+                        text: "+1"; ink: Theme.textSoft; hand: false; px: Theme.tCaption
                         onTapped: { root.timerSet += 60; if (!root.timerRun) root.timerRemain = root.timerSet; }
                     }
                     RoseAct {
-                        text: "+5"; ink: Theme.textMuted; hand: false; px: Theme.tCaption
+                        text: "+5"; ink: Theme.textSoft; hand: false; px: Theme.tCaption
                         onTapped: { root.timerSet += 300; if (!root.timerRun) root.timerRemain = root.timerSet; }
                     }
                 }
@@ -636,7 +636,7 @@ PanelWindow {
                         required property var modelData
                         Layout.fillWidth: true
                         text: root.worldLine(modelData)
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fTech
                         font.pixelSize: Theme.tCaption
                         font.features: ({ "tnum": 1 })
@@ -655,7 +655,7 @@ PanelWindow {
                           .arg(root.alarmM < 10 ? "0" + root.alarmM : root.alarmM)
                           .arg(root.alarmRecur === "none" ? qsTr("once")
                              : (root.alarmRecur === "daily" ? qsTr("daily") : qsTr("weekly")))
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.features: ({ "tnum": 1 })

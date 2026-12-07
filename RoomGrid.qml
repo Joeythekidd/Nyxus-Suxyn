@@ -77,7 +77,7 @@ Item {
             // "on" is a FILL. An empty room is a plain glass ground.
             color: here ? Qt.rgba(tintc.r, tintc.g, tintc.b, 0.26) : Theme.glassFill
             border.width: 1
-            border.color: here ? tintc : Theme.soften(Theme.text, wins > 0 ? 0.40 : 0.11)
+            border.color: here ? tintc : Theme.soften(Theme.textValue, wins > 0 ? 0.40 : 0.11)
             Behavior on color { ColorAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
             Behavior on border.color { ColorAnimation { duration: Theme.durBase } }
 
@@ -98,7 +98,7 @@ Item {
                 x: 6
                 y: 5
                 text: String(cell.ws)
-                color: cell.here ? Theme.textMuted : Theme.textDim
+                color: cell.here ? Theme.textSoft : Theme.textLabel
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tMicro
                 renderType: Text.NativeRendering
@@ -112,7 +112,7 @@ Item {
                 y: Math.round((cell.height - height) / 2) - (cell.wins > 0 ? 3 : 0)
                 textFormat: Text.PlainText
                 text: cell.name
-                color: cell.here ? Theme.text : Theme.textMuted
+                color: cell.here ? Theme.textValue : Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.letterSpacing: 0.5
@@ -136,13 +136,13 @@ Item {
                         width: 4
                         height: 4
                         radius: 2
-                        color: cell.here ? cell.tintc : Theme.soften(Theme.text, 0.55)
+                        color: cell.here ? cell.tintc : Theme.soften(Theme.textValue, 0.55)
                     }
                 }
                 Text {
                     visible: cell.wins > 5
                     text: "+"
-                    color: Theme.soften(Theme.text, 0.55)
+                    color: Theme.soften(Theme.textValue, 0.55)
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                     renderType: Text.NativeRendering
@@ -205,7 +205,7 @@ Item {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("CARRYING")
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: 2
@@ -216,7 +216,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.max(0, carryStrip.width - 110)
                 text: Rooms.carriedTitle
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 elide: Text.ElideRight

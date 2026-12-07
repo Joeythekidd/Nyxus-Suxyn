@@ -1942,7 +1942,7 @@ AppWindow {
                         visible: win.notice.length > 0
                         name: win.noticeBad ? "warn" : "check"
                         size: 14
-                        color: win.noticeBad ? Theme.danger : FaceKit.instLit
+                        color: win.noticeBad ? Theme.dangerMi : FaceKit.instLit
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -1953,7 +1953,7 @@ AppWindow {
                               : win.picked.length ? qsTr("%1 chosen · %2").arg(win.picked.length).arg(win.sizeText(win.chosenBytes()))
                               : !win.canEdit && win.readOnlyWhy.length ? win.readOnlyWhy
                               : win.rows.length === 1 ? qsTr("1 item here") : qsTr("%1 items here").arg(win.rows.length)
-                        color: win.noticeBad ? Theme.danger : FaceKit.instDim
+                        color: win.noticeBad ? Theme.dangerMi : FaceKit.instDim
                         font.family: Theme.fUi; font.pixelSize: Theme.instTCap
                         elide: Text.ElideMiddle
                     }
@@ -2323,7 +2323,7 @@ AppWindow {
                   : win.exMode === "folder" ? qsTr("Everything lands in a new folder named “%1”. Nothing is ever overwritten.").arg(win.stemOf(String(win.arch.name || "")))
                   : win.exPolicy === "replace" ? qsTr("Files that are already there are replaced; the old ones go to the Trash.")
                   : qsTr("Merged into the folder. Files that are already there are never lost unless you choose Replace.")
-            color: win.exMode === "into" && win.exPolicy === "replace" ? Theme.danger : FaceKit.instDim
+            color: win.exMode === "into" && win.exPolicy === "replace" ? Theme.dangerMi : FaceKit.instDim
             font.family: Theme.fUi; font.pixelSize: Theme.instTCap
         }
         buttons: [

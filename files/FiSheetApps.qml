@@ -16,7 +16,7 @@ Column {
     Text {
         visible: !!win.sheetData.loading || (win.sheetData.apps || []).length === 0
         text: win.sheetData.loading ? qsTr("Looking for apps…") : qsTr("No app is registered for %1").arg(win.sheetData.mime || qsTr("this file"))
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -47,7 +47,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: appRow.modelData.name + (appRow.modelData["default"] ? "  ·  " + qsTr("default") : "")
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 elide: Text.ElideRight

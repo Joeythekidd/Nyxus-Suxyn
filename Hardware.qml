@@ -75,7 +75,7 @@ AppWindow {
 
     readonly property color iceHairline: Theme.litLook[4]
     readonly property color iceFocus: Theme.ringInk
-    readonly property color magma: Theme.copper   // heat / warn accent (copper on the ice look)
+    readonly property color magma: Theme.weave   // heat / warn accent (copper on the ice look)
 
     readonly property string tempUnit: SettingsStore.stringValue("app_hw_temp_unit", "Celsius")
     readonly property real warnTemp: SettingsStore.numberValue("app_hw_warn_temp", 85)
@@ -435,8 +435,8 @@ AppWindow {
         if (!s || s.available !== true)
             return FaceKit.instDim;
         if (s.healthy === false)
-            return Theme.danger;
-        return s.healthy === true ? Theme.ok : Theme.text;
+            return Theme.dangerMi;
+        return s.healthy === true ? Theme.okMi : Theme.textValue;
     }
     function smartValue(s, key, suffix) {
         if (!s)
@@ -625,17 +625,17 @@ AppWindow {
         if (name === "Magma")
             return Theme.paintLayers.magma[5];   // the LED colour itself (content, see RGB_PALETTE)
         if (name === "Red")
-            return Theme.danger;
+            return Theme.dangerMi;
         if (name === "Gold")
             return Theme.goldGlow;
         if (name === "Green")
-            return Theme.ok;
+            return Theme.okMi;
         if (name === "Azure")
             return Theme.azureGlow;
         if (name === "Violet")
-            return Theme.violetGlow;
+            return Theme.violetLit;
         if (name === "Plum")
-            return Theme.plumGlow;
+            return Theme.plumLit;
         if (name === "White")
             return Theme.accentInk;
         return Theme.icePrime;
@@ -1091,8 +1091,8 @@ AppWindow {
     readonly property string printerName: (win.inv && win.inv.printer) ? String(win.inv.printer) : ""
     readonly property string homeDir: Quickshell.env("HOME") || ""
     readonly property string exportDir: win.homeDir + "/Downloads"
-    readonly property color heat: Theme.copper
-    readonly property color heatGlow: Theme.copperGlow
+    readonly property color heat: Theme.weave
+    readonly property color heatGlow: Theme.weaveGlow
     readonly property var kern: (win.inv && win.inv.kernel) ? win.inv.kernel : (win.drv.kernel || ({}))
 
     readonly property var cats: [
@@ -2267,7 +2267,7 @@ AppWindow {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: String(win.lastReport).replace(/^.*\//, "")
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideMiddle

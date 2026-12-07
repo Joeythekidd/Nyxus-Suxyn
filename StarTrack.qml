@@ -28,7 +28,7 @@ Item {
     id: track
 
     property int count: 0
-    property color glyphColor: Theme.text   // kept for the GlyphTrack contract
+    property color glyphColor: Theme.textValue   // kept for the GlyphTrack contract
     property real glyphSize: 20
     property bool alarmed: false
 

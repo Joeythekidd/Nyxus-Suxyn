@@ -88,7 +88,7 @@
 //     B2-c contrast notes that justified the old three-part cue (glacier field
 //     1.14:1, left bar, focus ring) are in git history; the approved render
 //     replaced that cue with the row tint + hairline border.
-//   * Danger rows are Theme.danger (label and glyph), as SetButton's danger.
+//   * Danger rows are Theme.dangerMi (label and glyph), as SetButton's danger.
 //   * The header can carry the clicked thing's app icon (Menu.titleIcon).
 pragma ComponentBehavior: Bound
 import Quickshell

@@ -35,7 +35,7 @@ Item {
 
     readonly property bool metered: card.kind !== "message"
     readonly property bool fading: fadeAnim.running
-    readonly property color markHot: Theme.danger   // §9c3: follows the look
+    readonly property color markHot: Theme.dangerMi   // §9c3: follows the look
 
     // ── measures ─────────────────────────────────────────────────────────────────────────
     readonly property int rad: Theme.r3
@@ -138,7 +138,7 @@ Item {
             height: row.height
             textFormat: Text.PlainText
             text: card.readout
-            color: card.silenced ? card.markHot : Theme.textMuted
+            color: card.silenced ? card.markHot : Theme.textSoft
             font.family: Theme.fNum
             font.pixelSize: Theme.tLabel
             font.features: ({ "tnum": 1 })
@@ -155,7 +155,7 @@ Item {
             width: row.width - x
             height: row.height
             text: card.message
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             verticalAlignment: Text.AlignVCenter

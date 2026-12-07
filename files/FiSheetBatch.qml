@@ -63,17 +63,17 @@ ColumnLayout {
             Text {
                 Layout.preferredWidth: (sheetCol.width - 40) / 2
                 text: brow.modelData[0]
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideMiddle
                 renderType: Theme.textCrisp
             }
-            SetGlyph { name: "chev"; size: 12; color: Theme.textDim }
+            SetGlyph { name: "chev"; size: 12; color: Theme.textLabel }
             Text {
                 Layout.fillWidth: true
                 text: brow.modelData[1]
-                color: brow.modelData[0] === brow.modelData[1] ? Theme.textDim : Theme.text
+                color: brow.modelData[0] === brow.modelData[1] ? Theme.textLabel : Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.weight: Font.Medium
@@ -86,7 +86,7 @@ ColumnLayout {
         visible: win.sheet === "batch" && win.batchProblems(win.sheetData) > 0
         Layout.fillWidth: true
         text: qsTr("%1 new names clash or are empty — fix them first. Nothing is renamed until every name is free.").arg(win.batchProblems(win.sheetData))
-        color: Theme.warn
+        color: Theme.warnMi
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         wrapMode: Text.WordWrap

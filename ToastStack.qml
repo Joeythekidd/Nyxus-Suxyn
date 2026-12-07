@@ -246,7 +246,7 @@ Item {
                     id: pillText
                     anchors.centerIn: parent
                     text: qsTr("+%1 more waiting").arg(stack.overflow)
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp

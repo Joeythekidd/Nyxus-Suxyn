@@ -65,7 +65,7 @@ ColumnLayout {
         width: Math.max(0, meterReadout.x - Theme.s5)
         textFormat: Text.PlainText
         text: meter.label
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         elide: Text.ElideRight

@@ -146,10 +146,10 @@ Item {
     // colour and back is the entire point. Agreeing with applyHyprLook
     // matters more here than matching glacier's ratio digit for digit.
     readonly property bool _magma: Theme.lookMagma
-    readonly property string cLightA:   root._magma ? "f7a83b" : "7fe8ff"
-    readonly property string cLightB:   root._magma ? "ffd27a" : "b7e6f2"
-    readonly property string cDarkEnd:  root._magma ? "b0653a" : "4f7fa6"
-    readonly property string cHaloDeep: root._magma ? "6b2a15" : "274b7a"
+    readonly property string cLightA:   root._magma ? "f7a83b" : root.hex6(Theme.windowRimA)
+    readonly property string cLightB:   root._magma ? "ffd27a" : root.hex6(Theme.windowRimB)
+    readonly property string cDarkEnd:  root._magma ? "b0653a" : root.hex6(Theme.windowRimDark)
+    readonly property string cHaloDeep: root._magma ? "6b2a15" : root.hex6(Theme.windowGlowDeep)
     // ── STRIKE COLOUR · why magma goes WHITE-HOT · TRK-4176 ──────────────
     // First pass used ff7847 / ff9a3c -- the look's own ember and gold.
     // Correct by the contrast table, and nearly invisible in motion, for a
@@ -170,8 +170,8 @@ Item {
     // could: every value on the path from b0653a to fff3d0 is BRIGHTER than
     // the resting stop, so the 3:1 state minimum is cleared by more during
     // the strike than at rest, not less.
-    readonly property string cStrikeA:  root._magma ? "fff3d0" : "aa6ece"
-    readonly property string cStrikeB:  root._magma ? "ffdfa0" : "d765a2"
+    readonly property string cStrikeA:  root._magma ? "fff3d0" : root.hex6(Theme.windowGlowStrike)
+    readonly property string cStrikeB:  root._magma ? "ffdfa0" : root.hex6(Theme.windowGlowStrike)
     // How far the strike is allowed to pull the rim off its resting pair.
     // ICE stays at the long-standing 0.72 -- it changes hue family, so it
     // never needed more. MAGMA is a luminance-only move toward a colour
@@ -180,7 +180,7 @@ Item {
     // to be visible at all.
     readonly property real strikeMix: root._magma ? 0.95 : 0.72
     // 2026-11-27 (Joseph: "plum and glacier fading into each other", then 11-28: the GLOW only, keep
-    // the edges): glacier look only, the outer glow drifts glacier[5] <-> Theme.plumGlow. Magma unchanged.
+    // the edges): glacier look only, the outer glow drifts glacier[5] <-> Theme.plumLit. Magma unchanged.
     // 2026-12-02 (suxyn-glow-follows-look): the GLOW colours are no longer literals. They are read from
     // Theme, so every window's shadow follows the one live look and re-pushes the moment a token moves.
     // Cool end = the look's teal glow (the ice/Alien accent), warm end = burnt copper (the warm accent
@@ -190,9 +190,9 @@ Item {
     // 2026-12-06 · ROSE (decision #97): with `material_rose` on the GLOW drifts periwinkle <-> rose. The edges stay glacier.
     readonly property bool _rose: Theme.rose && !root._magma
     function hex6(c): string { return String(c).replace("#", "").slice(-6).toLowerCase(); }
-    readonly property string gCool:   root.hex6(root._rose ? Theme.roseCalBlue : Theme.windowGlowCool)    // ice: glacier #b7e6f2 (approved 11-28)
-    readonly property string gWarm:   root.hex6(root._rose ? Theme.rosePink : Theme.windowGlowWarm)    // ice: plum glow #d765a2
-    readonly property string gStrike: root.hex6(root._rose ? Theme.rosePink : Theme.windowGlowWarm)   // the beat strike lights toward the warm end, as before
+    readonly property string gCool:   root.hex6(root._magma ? Theme.windowGlowCool : Theme.windowGlow)    // ice: glacier #b7e6f2 (approved 11-28)
+    readonly property string gWarm:   root.hex6(root._magma ? Theme.windowGlowWarm : Theme.windowGlow)
+    readonly property string gStrike: root.hex6(root._magma ? Theme.windowGlowWarm : Theme.windowGlowStrike)   // the beat strike lights toward the warm end, as before
     function glowAt(t: real): string { return mixHex(root.gCool, root.gWarm, t); }
     onGCoolChanged: root.request()
     onGWarmChanged: root.request()

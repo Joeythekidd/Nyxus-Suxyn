@@ -19,7 +19,7 @@ Item {
     implicitHeight: b.size
     width: implicitWidth
     height: implicitHeight
-    readonly property color ink: Theme.rose ? (b.primary || b.on ? Theme.roseWhite : Theme.text) : b.primary ? Theme.void_ : (b.on ? (b.warm ? Theme.weaveGlow : Theme.accInk) : Theme.text)
+    readonly property color ink: Theme.rose ? (b.primary || b.on ? Theme.roseWhite : Theme.textValue) : b.primary ? Theme.void_ : (b.on ? (b.warm ? Theme.weaveGlow : Theme.accInk) : Theme.textValue)
 
     RoseFace {
         visible: !Theme.rose || b.primary || b.on
@@ -82,7 +82,7 @@ Item {
             anchors.centerIn: parent
             textFormat: Text.PlainText
             text: b.tip
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp

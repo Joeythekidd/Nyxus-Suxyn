@@ -85,9 +85,9 @@ Item {
                             asRow: true; hot: btHov.hovered; pressed: btTap.pressed
                             anchors.fill: parent
                             radius: Theme.r1 - 2
-                            color: Theme.soften(Theme.textDim, btHov.hovered ? Theme.aRim : 0)
+                            color: Theme.soften(Theme.textLabel, btHov.hovered ? Theme.aRim : 0)
                         }
-                        SetGlyph { anchors.centerIn: parent; name: bt.modelData.g; size: 16; color: btHov.hovered ? Theme.text : Theme.textMuted }
+                        SetGlyph { anchors.centerIn: parent; name: bt.modelData.g; size: 16; color: btHov.hovered ? Theme.textValue : Theme.textSoft }
                         HoverHandler { id: btHov; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
                             id: btTap

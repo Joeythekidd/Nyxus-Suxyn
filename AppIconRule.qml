@@ -19,6 +19,6 @@ QtObject {
     readonly property string src: rule.dead ? "" : rule.found
     readonly property bool plated: rule.src !== "" && (String(rule.icon).indexOf("nyxus-") !== 0 || rule.bareNyxus.indexOf(String(rule.icon)) >= 0)
     readonly property bool ownPlate: rule.src !== "" && !rule.plated
-    readonly property color tone: rule.icon === "chromium" ? Qt.color(Theme.plumGlow)
+    readonly property color tone: rule.icon === "chromium" ? Qt.color(Theme.plumLit)
         : rule.icon === "steam" ? Qt.color(Theme.lookLayer[4]) : Qt.color(Theme.lookLayer[0])
 }

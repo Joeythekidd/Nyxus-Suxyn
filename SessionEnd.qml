@@ -610,7 +610,7 @@ Scope {
                             anchors.fill: parent
                             property real frac: se.countdownSecs > 0 && se.inhib.length === 0 ? se.countLeft / se.countdownSecs : 1
                             property color trackC: Theme.soften(Theme.seamInk, 0.55)
-                            property color fillC: se.inhib.length > 0 ? Theme.warn : Theme.copper
+                            property color fillC: se.inhib.length > 0 ? Theme.warnMi : Theme.weave
                             onFracChanged: requestPaint()
                             onFillCChanged: requestPaint()
                             onPaint: {
@@ -629,7 +629,7 @@ Scope {
                             anchors.centerIn: parent
                             name: se.rid === "logout" ? "logout" : (se.rid === "shutdown" ? "power" : "restart")
                             size: Theme.iconRow
-                            color: se.inhib.length > 0 ? Theme.warn : Theme.textBase
+                            color: se.inhib.length > 0 ? Theme.warnMi : Theme.textBase
                         }
                     }
                     ColumnLayout {
@@ -642,7 +642,7 @@ Scope {
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
                             font.letterSpacing: Theme.trackMicro * 2
-                            color: Theme.copper
+                            color: Theme.weave
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -652,7 +652,7 @@ Scope {
                             font.pixelSize: Theme.tTitle
                             font.weight: Font.Light
                             font.letterSpacing: Theme.trackTitle
-                            color: Theme.text
+                            color: Theme.textValue
                             wrapMode: Text.WordWrap
                         }
                         Text {
@@ -662,7 +662,7 @@ Scope {
                             text: se.countText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
-                            color: se.inhib.length > 0 ? Theme.warn : Theme.textMuted
+                            color: se.inhib.length > 0 ? Theme.warnMi : Theme.textSoft
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -678,7 +678,7 @@ Scope {
                         text: se.appsText
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         wrapMode: Text.WordWrap
                     }
                     Flow {
@@ -697,7 +697,7 @@ Scope {
                                     radius: height / 2
                                     color: Theme.soften(Theme.litState[0], 0.06)
                                     border.width: 1
-                                    border.color: chip.modelData.hold ? Theme.soften(Theme.warn, 0.55) : Theme.soften(Theme.seamInk, 0.45)
+                                    border.color: chip.modelData.hold ? Theme.soften(Theme.warnMi, 0.55) : Theme.soften(Theme.seamInk, 0.45)
                                 }
                                 Row {
                                     id: chipRow
@@ -719,7 +719,7 @@ Scope {
                                             visible: chipIcon.status !== Image.Ready
                                             name: chip.modelData.hold ? "warn" : "app"
                                             size: 14
-                                            color: chip.modelData.hold ? Theme.warn : Theme.textMuted
+                                            color: chip.modelData.hold ? Theme.warnMi : Theme.textSoft
                                         }
                                     }
                                     Text {
@@ -731,7 +731,7 @@ Scope {
                                               : chip.modelData.name
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
-                                        color: chip.modelData.hold ? Theme.warn : Theme.text
+                                        color: chip.modelData.hold ? Theme.warnMi : Theme.textValue
                                     }
                                 }
                             }
@@ -744,7 +744,7 @@ Scope {
                             text: qsTr("and %1 more").arg(se.rows.length - 7)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: Theme.textDim
+                            color: Theme.textLabel
                         }
                     }
                 }
@@ -760,15 +760,15 @@ Scope {
                         SmoothRect {
                             anchors.fill: parent
                             radius: Theme.r2
-                            color: Theme.soften(Theme.warn, 0.08)
+                            color: Theme.soften(Theme.warnMi, 0.08)
                             border.width: 1
-                            border.color: Theme.soften(Theme.warn, 0.55)
+                            border.color: Theme.soften(Theme.warnMi, 0.55)
                         }
                         RowLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.s4
                             spacing: Theme.s4
-                            SetGlyph { Layout.alignment: Qt.AlignTop; name: "warn"; size: Theme.iconMenu; color: Theme.warn }
+                            SetGlyph { Layout.alignment: Qt.AlignTop; name: "warn"; size: Theme.iconMenu; color: Theme.warnMi }
                             ColumnLayout {
                                 id: ibCol
                                 Layout.fillWidth: true
@@ -781,7 +781,7 @@ Scope {
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.Medium
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -793,7 +793,7 @@ Scope {
                                              : qsTr("Restarting now may interrupt it."))
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     wrapMode: Text.WordWrap
                                 }
                             }
@@ -813,7 +813,7 @@ Scope {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         elide: Text.ElideRight
                     }
                     SetButton {
@@ -902,7 +902,7 @@ Scope {
                         Layout.alignment: Qt.AlignTop
                         name: se.phase === "waitinhib" ? "clock" : se.rid === "logout" ? "logout" : (se.rid !== "shutdown" ? "restart" : "power")
                         size: Theme.iconRow
-                        color: se.phase === "blocked" || se.phase === "stuck" || se.phase === "waitinhib" ? Theme.warn : Theme.textBase
+                        color: se.phase === "blocked" || se.phase === "stuck" || se.phase === "waitinhib" ? Theme.warnMi : Theme.textBase
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -914,7 +914,7 @@ Scope {
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
                             font.letterSpacing: Theme.trackMicro * 2
-                            color: Theme.copper
+                            color: Theme.weave
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -924,7 +924,7 @@ Scope {
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
-                            color: Theme.text
+                            color: Theme.textValue
                             wrapMode: Text.WordWrap
                         }
                         Text {
@@ -933,7 +933,7 @@ Scope {
                             text: se.subText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             wrapMode: Text.WordWrap
                         }
                         Text {
@@ -943,7 +943,7 @@ Scope {
                             text: se.inhib.map(function (b) { return b.who + (b.why !== "" ? " — " + b.why : ""); }).join("\n")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: Theme.warn
+                            color: Theme.warnMi
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -960,7 +960,7 @@ Scope {
                         width: parent.width * (se.phase === "quitting" ? 1 : se.waitFrac)
                         height: parent.height
                         radius: 1
-                        color: Theme.copper
+                        color: Theme.weave
                         Behavior on width { NumberAnimation { duration: 380 } }
                     }
                 }
@@ -988,7 +988,7 @@ Scope {
                                 radius: Theme.r2
                                 color: rowHov.hovered || row.activeFocus ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
                                 border.width: row.activeFocus ? Theme.focusW : 1
-                                border.color: row.activeFocus ? Theme.copper : Theme.soften(Theme.lookSeam, rowHov.hovered ? 0.6 : 0.25)
+                                border.color: row.activeFocus ? Theme.weave : Theme.soften(Theme.lookSeam, rowHov.hovered ? 0.6 : 0.25)
                             }
                             RowLayout {
                                 anchors.fill: parent
@@ -1011,7 +1011,7 @@ Scope {
                                         visible: appIcon.status !== Image.Ready
                                         name: row.modelData.hold ? "warn" : "app"
                                         size: Theme.iconMenu
-                                        color: row.modelData.hold ? Theme.warn : Theme.textMuted
+                                        color: row.modelData.hold ? Theme.warnMi : Theme.textSoft
                                     }
                                 }
                                 ColumnLayout {
@@ -1025,7 +1025,7 @@ Scope {
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tBody
                                         font.weight: Font.Medium
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         elide: Text.ElideRight
                                     }
                                     Text {
@@ -1040,7 +1040,7 @@ Scope {
                                               : (row.modelData.windows[row.modelData.windows.length - 1].title || qsTr("Closing…"))
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
-                                        color: se.phase === "blocked" ? Theme.warn : Theme.textDim
+                                        color: se.phase === "blocked" ? Theme.warnMi : Theme.textLabel
                                         elide: Text.ElideRight
                                     }
                                 }
@@ -1050,9 +1050,9 @@ Scope {
                                     text: qsTr("%1 windows").arg(row.modelData.windows.length)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                 }
-                                SetGlyph { name: "right"; size: Theme.iconMenu; color: Theme.textDim; visible: rowHov.hovered || row.activeFocus }
+                                SetGlyph { name: "right"; size: Theme.iconMenu; color: Theme.textLabel; visible: rowHov.hovered || row.activeFocus }
                             }
                             HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: se.focusApp(row.modelData) }
@@ -1064,7 +1064,7 @@ Scope {
                         text: qsTr("and %1 more").arg(se.rows.length - 6)
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textDim
+                        color: Theme.textLabel
                     }
                 }
 
@@ -1080,7 +1080,7 @@ Scope {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
-                        color: Theme.textDim
+                        color: Theme.textLabel
                         elide: Text.ElideRight
                     }
                     SetButton {

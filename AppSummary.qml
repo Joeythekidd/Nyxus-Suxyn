@@ -72,9 +72,9 @@ Item {
     // SetInstrument:21. Painted over the plate, UNDER the content, clipped to
     // the card — Weather's drifting-cloud sky Loader lives here.
     property alias backdrop: bd.data
-    readonly property color levelColor: sum.level === 2 ? Theme.danger
-                                      : sum.level === 1 ? Theme.warn
-                                      : sum.level < 0 ? Theme.textDim : Theme.ok
+    readonly property color levelColor: sum.level === 2 ? Theme.dangerMi
+                                      : sum.level === 1 ? Theme.warnMi
+                                      : sum.level < 0 ? Theme.textLabel : Theme.okMi
 
     // ── SetInstClassic's contract ───────────────────────────────────────
     property var readouts: []

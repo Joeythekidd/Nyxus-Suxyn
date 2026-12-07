@@ -558,7 +558,7 @@ AppWindow {
                     Layout.fillWidth: true
                     textFormat: Text.PlainText
                     text: tile.title
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     font.weight: Font.DemiBold
@@ -700,7 +700,7 @@ AppWindow {
                     spacing: 0
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
-                        text: win.isHome ? qsTr("How can we help?") : win.pageTitle; color: Theme.text
+                        text: win.isHome ? qsTr("How can we help?") : win.pageTitle; color: Theme.textValue
                         font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                     }
                     Text {
@@ -708,7 +708,7 @@ AppWindow {
                         text: win.isHome ? qsTr("%1 pages · search on the left, or pick a place to start").arg(win.topics.length)
                               : (win.isKeys ? (win.bindsLoaded ? qsTr("%1 shortcuts, read live from the desktop").arg(win.keyCount) : qsTr("Reading the desktop's shortcuts…"))
                                  : (win.pageCat.length ? win.pageCat : qsTr("Help")) + (win.bookAt >= 0 ? qsTr("  ·  topic %1 of %2").arg(win.bookAt + 1).arg(win.book.length) : ""))
-                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                        color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                     }
                 }
                 trailing: [
@@ -941,7 +941,7 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: krow.modelData.does
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Math.round(Theme.tLabel * win.zoom)
                                         elide: Text.ElideRight
@@ -1008,7 +1008,7 @@ AppWindow {
                             text: win.shownBody   // plaintext-ok: bundled help pages (nyxus_help_content.py), never outside text
                             color: FaceKit.text
                             selectionColor: Theme.soften(Theme.accFill, 0.40)
-                            selectedTextColor: Theme.text
+                            selectedTextColor: Theme.textValue
                             font.family: Theme.fUi
                             font.pixelSize: Math.round(Theme.instTBody * win.zoom)
                             font.hintingPreference: Theme.textHint

@@ -1954,7 +1954,7 @@ AppWindow {
             anchors.centerIn: parent
             text: win.canPicture ? qsTr("Drop to add to this note — pictures show inline, other files attach") : qsTr("Drop a text file to make it a note")
             textFormat: Text.PlainText
-            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp
+            color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp
         }
     }
 
@@ -2103,19 +2103,19 @@ AppWindow {
                     SetGlyph {
                         name: win.scope === "folder" ? "folder" : (win.scope === "tag" ? "bookmark" : "star")
                         size: 12
-                        color: Theme.text
+                        color: Theme.textValue
                     }
                     Text {
                         Layout.fillWidth: true
                         text: win.scope === "folder" ? win.scopeKey : (win.scope === "tag" ? "#" + win.scopeKey : qsTr("Pinned"))
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                         renderType: Theme.textCrisp
                     }
-                    SetGlyph { name: "x"; size: 12; color: Theme.textMuted }
+                    SetGlyph { name: "x"; size: 12; color: Theme.textSoft }
                 }
                 HoverHandler { id: scopeHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: rfTap1; onTapped: win.scope = "all" }
@@ -2231,14 +2231,14 @@ AppWindow {
                                 }
                                 SetGlyph {
                                     visible: row.n !== undefined && row.n.locked === true
-                                    name: "lock"; size: 12; color: Theme.textMuted
+                                    name: "lock"; size: 12; color: Theme.textSoft
                                     Layout.alignment: Qt.AlignVCenter
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     textFormat: Text.PlainText
                                     text: !row.isCap ? (row.n.locked ? row.n.name : (row.n.title || row.n.name)) : ""
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: row.current ? Font.DemiBold : Font.Medium
@@ -2248,7 +2248,7 @@ AppWindow {
                                 }
                                 Text {
                                     text: !row.isCap ? win.ageText(row.n.mtime) : ""
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                     font.family: Theme.fNum
                                     font.pixelSize: Theme.tCaption
                                     font.features: ({ "tnum": 1 })
@@ -2264,7 +2264,7 @@ AppWindow {
                                          : (snip.length > 0 ? snip
                                             : (row.n.snip.length > 0 ? row.n.snip : qsTr("Empty note"))))
                                 textFormat: snip.length > 0 ? Text.StyledText : Text.PlainText
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 renderType: Theme.textCrisp
@@ -2286,7 +2286,7 @@ AppWindow {
                                     for (var i = 0; i < Math.min(2, row.n.tags.length); i++) p.push("#" + row.n.tags[i]);
                                     return p.join("   ·   ");
                                 }
-                                color: Theme.textDim
+                                color: Theme.textLabel
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tCaption
                                 renderType: Theme.textCrisp
@@ -2316,7 +2316,7 @@ AppWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: win.query.length > 0 ? "search" : "note"
                         size: 24
-                        color: Theme.textDim
+                        color: Theme.textLabel
                     }
                     Text {
                         width: parent.width
@@ -2324,7 +2324,7 @@ AppWindow {
                         text: win.query.length > 0 ? qsTr("No note matches “%1”").arg(win.query)
                               : win.scope === "pinned" ? qsTr("Nothing pinned yet. Press Ctrl+P on a note.")
                               : qsTr("Nothing here yet.")
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         horizontalAlignment: Text.AlignHCenter
@@ -2447,7 +2447,7 @@ AppWindow {
                         Layout.topMargin: Theme.s3
                         Layout.preferredHeight: recCol.implicitHeight + 2 * Theme.s4
                         visible: win.recovered !== null || win.recoverFail.length > 0 || win.rescued.length > 0 || win.rescuedOpened > 0 || win.keepFail
-                        readonly property color tone: (win.recoverFail.length || (win.keepFail && win.recovered === null && win.rescued.length === 0 && win.rescuedOpened === 0)) ? Theme.danger : Theme.warn
+                        readonly property color tone: (win.recoverFail.length || (win.keepFail && win.recovered === null && win.rescued.length === 0 && win.rescuedOpened === 0)) ? Theme.dangerMi : Theme.warnMi
                         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; floorOn: true; ground: Theme.elevated }
                         SmoothRect {
                             anchors.fill: parent; radius: Theme.r2
@@ -2482,7 +2482,7 @@ AppWindow {
                                           : win.rescued.length > 1
                                           ? qsTr("Recovered %n unsaved notes from before the shell closed. Their notes had been renamed, deleted or damaged, so each text was kept as a separate note marked “(recovered)”.", "", win.rescued.length)
                                           : win.keepFailText
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     renderType: Theme.textCrisp
@@ -2493,7 +2493,7 @@ AppWindow {
                                 visible: win.keepFail && (win.recovered !== null || win.rescued.length > 0 || win.rescuedOpened > 0 || win.recoverFail.length > 0)
                                 wrapMode: Text.WordWrap
                                 text: win.keepFailText
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 renderType: Theme.textCrisp
@@ -2540,7 +2540,7 @@ AppWindow {
                             Text {
                                 visible: win.selText.length > 0
                                 text: win.selText
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tCaption
                                 renderType: Theme.textCrisp
@@ -2598,7 +2598,7 @@ AppWindow {
                             Text {
                                 visible: win.findNeedle.length > 0
                                 text: win.findCountText
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 font.features: ({ "tnum": 1 })
@@ -2700,7 +2700,7 @@ AppWindow {
                                 width: editFlick.width - 2 * Theme.s6
                                 z: 1
                                 wrapMode: TextEdit.Wrap
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: win.editorSize
                                 selectByMouse: true
@@ -2772,7 +2772,7 @@ AppWindow {
                                     enabled: false
                                     visible: editor.text.length === 0 && !editor.activeFocus
                                     text: qsTr("Nothing noted. Click to write.")
-                                    color: Theme.textDim
+                                    color: Theme.textLabel
                                     font.family: Theme.fUi
                                     font.italic: true
                                     font.pixelSize: win.editorSize
@@ -2854,7 +2854,7 @@ AppWindow {
                             Layout.alignment: Qt.AlignVCenter
                             Layout.preferredWidth: 92
                             spacing: 2
-                            Text { text: qsTr("IN THIS NOTE"); textFormat: Text.PlainText; color: Theme.textMuted; font.family: Theme.fUi
+                            Text { text: qsTr("IN THIS NOTE"); textFormat: Text.PlainText; color: Theme.textSoft; font.family: Theme.fUi
                                    font.pixelSize: Theme.tCaption; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
                             Text {
                                 width: 92
@@ -2863,7 +2863,7 @@ AppWindow {
                                     for (var i = 0; i < shelf.items.length; i++) { if (shelf.items[i].type === "image") p++; else f++; }
                                     return (p ? qsTr("%1 picture(s)").arg(p) : "") + (p && f ? "\n" : "") + (f ? qsTr("%1 file(s)").arg(f) : "");
                                 }
-                                textFormat: Text.PlainText; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                                textFormat: Text.PlainText; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                                 wrapMode: Text.Wrap; renderType: Theme.textCrisp
                             }
                         }
@@ -2888,7 +2888,7 @@ AppWindow {
                                 color: siHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : Theme.soften(Theme.void_, 0.5)
                                 border.width: si.activeFocus ? Theme.focusW : Theme.hair
                                 border.color: si.activeFocus ? Theme.soften(Theme.ringInk, Theme.focusA)
-                                            : Theme.soften(si.isPic ? Theme.text : Theme.weave, siHov.hovered ? Theme.aHover : Theme.aRim)
+                                            : Theme.soften(si.isPic ? Theme.textValue : Theme.weave, siHov.hovered ? Theme.aHover : Theme.aRim)
                                 Accessible.role: Accessible.Button
                                 Accessible.name: si.isPic ? qsTr("Picture: %1").arg(si.modelData.alt || qsTr("picture")) : qsTr("Attachment: %1").arg(si.modelData.name)
                                 Accessible.onPressAction: si.activate()
@@ -2927,7 +2927,7 @@ AppWindow {
                                     text: si.isPic ? "" : si.modelData.name
                                     textFormat: Text.PlainText
                                     wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp
+                                    color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp
                                 }
                                 HoverHandler { id: siHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { acceptedButtons: Qt.LeftButton; onTapped: { si.forceActiveFocus(); si.activate(); } }
@@ -2947,12 +2947,12 @@ AppWindow {
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: "note"
                         size: 32
-                        color: Theme.textDim
+                        color: Theme.textLabel
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("No note open")
-                        color: Theme.text
+                        color: Theme.textValue
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
@@ -2961,7 +2961,7 @@ AppWindow {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: qsTr("Pick a note, or press Ctrl+N for a new one.")
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
@@ -2989,13 +2989,13 @@ AppWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             name: "lock"
                             size: 32
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                         }
                         Text {
                             renderType: Theme.textCrisp
                             width: parent.width
                             text: qsTr("This note is locked")
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
@@ -3006,7 +3006,7 @@ AppWindow {
                             renderType: Theme.textCrisp
                             width: parent.width
                             text: qsTr("Unlock to read and write. The lock is a header, not a cipher.")
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption + 1
                             wrapMode: Text.Wrap
@@ -3065,7 +3065,7 @@ AppWindow {
                                     horizontalAlignment: Text.AlignHCenter
                                     textFormat: Text.PlainText
                                     text: "↩ " + String(bl.modelData.title || bl.modelData.name)
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     renderType: Theme.textCrisp
@@ -3093,7 +3093,7 @@ AppWindow {
                                 radius: Theme.r1
                                 color: ol.modelData.note ? Theme.soften(Theme.accFill, olHov.hovered ? 0.24 : 0.12) : "transparent"
                                 border.width: Theme.hair
-                                border.color: ol.modelData.note ? Theme.soften(Theme.seamInk, 0.6) : Theme.soften(Theme.warn, 0.55)
+                                border.color: ol.modelData.note ? Theme.soften(Theme.seamInk, 0.6) : Theme.soften(Theme.warnMi, 0.55)
                                 Text {
                                     id: olText
                                     anchors.centerIn: parent
@@ -3101,7 +3101,7 @@ AppWindow {
                                     horizontalAlignment: Text.AlignHCenter
                                     textFormat: Text.PlainText
                                     text: (ol.modelData.note ? "→ " : "+ ") + ol.modelData.target
-                                    color: ol.modelData.note ? Theme.text : Theme.warn
+                                    color: ol.modelData.note ? Theme.textValue : Theme.warnMi
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     renderType: Theme.textCrisp
@@ -3131,7 +3131,7 @@ AppWindow {
                         var name = String(n.name || n.path || "");
                         return book.length ? (book + " · " + name) : name;
                     }
-                    color: win.flash.length ? Theme.text : Theme.textMuted
+                    color: win.flash.length ? Theme.textValue : Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     elide: Text.ElideMiddle
@@ -3155,7 +3155,7 @@ AppWindow {
                     Keys.onReturnPressed: win.undoLastRemove()
                     Keys.onEnterPressed: win.undoLastRemove()
                     Keys.onSpacePressed: win.undoLastRemove()
-                    Text { id: undoT; anchors.centerIn: parent; text: qsTr("Undo"); textFormat: Text.PlainText; color: Theme.text
+                    Text { id: undoT; anchors.centerIn: parent; text: qsTr("Undo"); textFormat: Text.PlainText; color: Theme.textValue
                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     HoverHandler { id: undoHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: rfTap3; onTapped: win.undoLastRemove() }
@@ -3166,7 +3166,7 @@ AppWindow {
                     text: win.noteLocked
                           ? qsTr("Locked")
                           : qsTr("%1 words · %2 ch · %3 min").arg(win.wordCount).arg(win.charCount).arg(win.liveStats.readMin)
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption + 1
                     font.features: ({ "tnum": 1 })
@@ -3220,7 +3220,7 @@ AppWindow {
             visible: bigPic.status === Image.Error
             text: qsTr("This picture could not be shown.")
             textFormat: Text.PlainText
-            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp
+            color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp
         }
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -3240,7 +3240,7 @@ AppWindow {
                     border.width: Theme.hair; border.color: lbHov.hovered ? Theme.weaveGlow : Theme.soften(Theme.washInk, Theme.aRim)
                     Accessible.role: Accessible.Button
                     Accessible.name: lbb.modelData.tip
-                    Text { id: lbt; anchors.centerIn: parent; text: lbb.modelData.t; textFormat: Text.PlainText; color: Theme.text
+                    Text { id: lbt; anchors.centerIn: parent; text: lbb.modelData.t; textFormat: Text.PlainText; color: Theme.textValue
                            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 2; renderType: Theme.textCrisp }
                     HoverHandler { id: lbHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: rfTap4; onTapped: {

@@ -192,7 +192,7 @@ Item {
                             anchors.horizontalCenter: parent.horizontalCenter
                             textFormat: Text.PlainText
                             text: sw.modelData.label
-                            color: sw.on ? Theme.text : Theme.textMuted
+                            color: sw.on ? Theme.textValue : Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: sw.on ? Font.DemiBold : Font.Normal
@@ -208,7 +208,7 @@ Item {
                 Layout.topMargin: Theme.s2
                 wrapMode: Text.WordWrap
                 text: qsTr("Hold \\ (or the eye on the bar) to see the original. Double-click a slider's name to reset it.")
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp

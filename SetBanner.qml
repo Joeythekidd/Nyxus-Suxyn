@@ -12,7 +12,7 @@ Item {
     property string icon: "warn"
     property string text: ""
     default property alias action: act.data
-    readonly property color tone: kind === "error" ? Theme.danger : Theme.warn
+    readonly property color tone: kind === "error" ? Theme.dangerMi : Theme.warnMi
 
     implicitWidth: 360
     implicitHeight: Theme.up4(Math.max(Theme.gramRowRoomy, msg.implicitHeight + 2 * Theme.s5, act.height + 2 * Theme.s4))
@@ -43,7 +43,7 @@ Item {
         textFormat: Text.PlainText
         text: bn.text
         wrapMode: Text.WordWrap
-        color: Theme.text
+        color: Theme.textValue
         font.family: Theme.fUi; font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
     }

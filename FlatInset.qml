@@ -36,7 +36,7 @@ Item {
 
     readonly property color _tint: fi.tint.a > 0 ? fi.tint : fi.checked ? Theme.soften(Theme.accent, Theme.aRim) : "transparent"
     readonly property color _edge: fi.edge.a > 0 ? fi.edge
-                                 : fi.focused ? Theme.soften(Theme.copper, 0.9)
+                                 : fi.focused ? Theme.soften(Theme.weave, 0.9)
                                  : fi.checked ? Theme.soften(Theme.accent, Theme.aFocus)
                                  : fi.hot ? Theme.soften(fi.litColor, Theme.aBorder)
                                  : Theme.chipRing

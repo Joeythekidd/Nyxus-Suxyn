@@ -22,7 +22,7 @@ AppWindow {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: qsTr("Bar-height strip (how it would sit on the Line)")
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
         }
@@ -37,7 +37,7 @@ AppWindow {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: qsTr("Full slab — crust, melt rivers, heat shimmer")
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
         }

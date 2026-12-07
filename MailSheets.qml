@@ -15,7 +15,7 @@ ColumnLayout {
     spacing: Theme.s3
 
     component Lbl: Text { textFormat: Text.PlainText;
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
         renderType: Theme.textCrisp
@@ -23,7 +23,7 @@ ColumnLayout {
         Layout.fillWidth: true
     }
     component Title: Text { textFormat: Text.PlainText;
-        color: Theme.text
+        color: Theme.textValue
         font.family: Theme.fUiTitle
         font.pixelSize: 22
         renderType: Theme.textCrisp
@@ -41,8 +41,8 @@ ColumnLayout {
             Layout.preferredWidth: 200
             Layout.alignment: Qt.AlignTop
             spacing: 0
-            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: r2.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
-            Text { textFormat: Text.PlainText; Layout.fillWidth: true; visible: r2.hint.length > 0; text: r2.hint; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: r2.label; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; visible: r2.hint.length > 0; text: r2.hint; color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
         }
         RowLayout { id: r2slot; Layout.fillWidth: true; spacing: Theme.s2 }
     }
@@ -104,7 +104,7 @@ ColumnLayout {
                     renderType: Theme.textCrisp
                     anchors.fill: parent; anchors.margins: Theme.s3
                     text: (sh.app.prefs.quickReplies || []).join("\n")
-                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; selectByMouse: true; wrapMode: TextEdit.Wrap
+                    color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; selectByMouse: true; wrapMode: TextEdit.Wrap
                     selectionColor: Theme.soften(Theme.accFill, 0.35)
                     onActiveFocusChanged: if (!activeFocus) sh.app.setPref("quickReplies", qr.text.split("\n").map(function (x) { return x.trim(); }).filter(function (x) { return x.length; }).slice(0, 8))
                 }
@@ -119,7 +119,7 @@ ColumnLayout {
         Row2 {
             label: qsTr("Default mail app")
             hint: qsTr("Which app opens email links and .eml files")
-            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: sh.app.defaultMailer; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; text: sh.app.defaultMailer; color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
             AppGhost { mark: qsTr("Change in Settings…"); onTapped: Bus.openSettings("apps") }
         }
         RowLayout {
@@ -192,7 +192,7 @@ ColumnLayout {
                 AppGhost { icon: "trash"; tip: qsTr("Delete this rule"); onTapped: { var c = sh.rules.slice(); c.splice(rr.index, 1); sh.rules = c; } }
             }
         }
-        Lbl { visible: !sh.rule && !sh.rules.length; color: Theme.textDim; text: qsTr("No rules yet.") }
+        Lbl { visible: !sh.rule && !sh.rules.length; color: Theme.textLabel; text: qsTr("No rules yet.") }
         // one rule
         ColumnLayout {
             visible: !!sh.rule
@@ -283,7 +283,7 @@ ColumnLayout {
                         id: tplText
                         renderType: Theme.textCrisp
                         anchors.fill: parent; anchors.margins: Theme.s3; wrapMode: TextEdit.Wrap; selectByMouse: true
-                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectionColor: Theme.soften(Theme.accFill, 0.35)
+                        color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; selectionColor: Theme.soften(Theme.accFill, 0.35)
                         text: sh.tplIdx >= 0 ? (sh.tpls[sh.tplIdx].text || "") : ""
                         onTextChanged: if (activeFocus) sh.setTpl("text", tplText.text)
                     }
@@ -322,7 +322,7 @@ ColumnLayout {
                 AppGhost { icon: "x"; tip: qsTr("Remove"); onTapped: sh.app.dropPerson(sh.kind, pr.modelData) }
             }
         }
-        Lbl { visible: !sh.people.length; color: Theme.textDim; text: sh.kind === "vip" ? qsTr("No VIPs yet. Right-click a message ▸ Add sender to VIPs.") : qsTr("Nobody is blocked.") }
+        Lbl { visible: !sh.people.length; color: Theme.textLabel; text: sh.kind === "vip" ? qsTr("No VIPs yet. Right-click a message ▸ Add sender to VIPs.") : qsTr("Nobody is blocked.") }
         Done { onDone: sh.app.closeSheet() }
     }
 
@@ -355,7 +355,7 @@ ColumnLayout {
                     Layout.fillWidth: kc.index % 2 === 1
                     Layout.preferredWidth: kc.index % 2 === 0 ? 150 : -1
                     text: kc.row[kc.index % 2]
-                    color: kc.index % 2 === 0 ? Theme.accInk : Theme.text
+                    color: kc.index % 2 === 0 ? Theme.accInk : Theme.textValue
                     font.family: kc.index % 2 === 0 ? Theme.fNum : Theme.fUi
                     font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight
@@ -419,9 +419,9 @@ ColumnLayout {
                     border.color: dc.on ? Theme.soften(Theme.accFill, Theme.aFocus) : Theme.seamInk
                     Column {
                         anchors.centerIn: parent
-                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: dc.modelData.rel === 0 ? qsTr("Today") : dc.modelData.rel === 1 ? qsTr("Tomorrow") : Qt.locale().dayName(dc.modelData.dow, Locale.ShortFormat); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
-                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: String(dc.modelData.day); color: Theme.text; font.family: Theme.fNum; font.pixelSize: 20; renderType: Theme.textCrisp }
-                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().monthName(dc.modelData.month, Locale.ShortFormat); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: dc.modelData.rel === 0 ? qsTr("Today") : dc.modelData.rel === 1 ? qsTr("Tomorrow") : Qt.locale().dayName(dc.modelData.dow, Locale.ShortFormat); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: String(dc.modelData.day); color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: 20; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; anchors.horizontalCenter: parent.horizontalCenter; text: Qt.locale().monthName(dc.modelData.month, Locale.ShortFormat); color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: dcHov }
                     TapHandler { id: rfTap1; onTapped: sh.whenDay = dc.modelData.ms }
@@ -438,7 +438,7 @@ ColumnLayout {
                 delegate: AppGhost { required property string modelData; compact: true; mark: modelData; on: sh.whenTime === modelData; onTapped: { sh.whenTime = modelData; wTime.text = modelData; } }
             }
         }
-        Lbl { color: Theme.text; text: sh.whenMs ? Qt.formatDateTime(new Date(sh.whenMs), "dddd d MMMM, hh:mm") : qsTr("Pick a day and a time") }
+        Lbl { color: Theme.textValue; text: sh.whenMs ? Qt.formatDateTime(new Date(sh.whenMs), "dddd d MMMM, hh:mm") : qsTr("Pick a day and a time") }
         RowLayout {
             Layout.fillWidth: true
             Item { Layout.fillWidth: true }
@@ -470,13 +470,13 @@ ColumnLayout {
         spacing: Theme.s3
         Title { text: qsTr("Unsubscribe from %1").arg(sh.unsub ? (sh.unsub.listName || sh.app.who(sh.unsub.from)) : "") }
         Lbl {
-            color: Theme.text
+            color: Theme.textValue
             text: !sh.unsub ? "" : sh.unsub.how === "oneclick" ? qsTr("This list supports one-click unsubscribe. Mail sends the list's own stop request to %1 — no web page opens and nothing else is sent.").arg(sh.app.hostOf(sh.unsub.url))
                 : sh.unsub.how === "mailto" ? qsTr("This list unsubscribes by email. Mail sends one short message to %1 from your account (no copy is kept in Sent).").arg(String(sh.unsub.mailto).replace(/^mailto:/i, "").split("?")[0])
                 : qsTr("This list unsubscribes on its web page, which opens in the browser:")
         }
         Text { textFormat: Text.PlainText; visible: !!sh.unsub && sh.unsub.how === "web"; Layout.fillWidth: true; text: sh.unsub ? sh.unsub.url : ""; color: Theme.accInk; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
-        Lbl { visible: sh.unsubDone.length > 0; color: Theme.ok; text: sh.unsubDone }
+        Lbl { visible: sh.unsubDone.length > 0; color: Theme.okMi; text: sh.unsubDone }
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s2

@@ -25,7 +25,7 @@ Item {
     property string name: ""              // the initial, when there is no glyph / source
     property string label: ""             // a wordmark centred on the plate (the bar's NYXUS button)
     property font labelFont
-    property color labelColor: Theme.text
+    property color labelColor: Theme.textValue
     property color tone: Qt.color(Theme.lookLayer[0])   // the top rule's accent
     property bool hot: false
     property bool pressed: false

@@ -17,9 +17,9 @@ import QtQuick.Layouts
 //   hover     HoverWash, the one shared hover treatment (never on the current
 //             entry: it is where you already are)
 //   glyph     SetGlyph 16, ring-less — grammar §9c2 for anything under 20 px
-//   label     Theme.fUi / Theme.tBody · DemiBold + Theme.text when current,
-//             Normal + Theme.textMuted otherwise
-//   count     Theme.fNum / Theme.tLabel / Theme.textDim
+//   label     Theme.fUi / Theme.tBody · DemiBold + Theme.textValue when current,
+//             Normal + Theme.textSoft otherwise
+//   count     Theme.fNum / Theme.tLabel / Theme.textLabel
 //   cap       AppCap — the one section label in the kit
 //   focus     2 px Theme.tokenAccentInteractive @ Theme.aFocus
 //
@@ -92,14 +92,14 @@ Item {
             radius: Theme.r2
             color: n.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
             border.width: n.current ? 1 : 0
-            border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: the current entry's edge + tick, as in the Settings index
+            border.color: Theme.soften(Theme.weave, 0.7)     // copper weave: the current entry's edge + tick, as in the Settings index
         }
         Rectangle {
             visible: n.current
             x: Theme.rose ? 2 : 0             // ROSE: it stands on the lit plate
             anchors.verticalCenter: parent.verticalCenter
             width: 4; height: 20; radius: 2
-            color: Theme.copper
+            color: Theme.weave
         }
         HoverWash {
             anchors.fill: parent
@@ -116,12 +116,12 @@ Item {
                 visible: n.icon !== ""
                 name: n.icon !== "" ? n.icon : "gear"
                 size: 16
-                color: n.current ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.textMuted
+                color: n.current ? (Theme.rose ? Theme.roseWhite : Theme.textValue) : Theme.textSoft
             }
             Text { textFormat: Text.PlainText;
                 Layout.fillWidth: true
                 text: n.label
-                color: n.current ? (Theme.rose ? Theme.roseWhite : Theme.text) : Theme.rose && n.hot ? Theme.text : Theme.textMuted
+                color: n.current ? (Theme.rose ? Theme.roseWhite : Theme.textValue) : Theme.rose && n.hot ? Theme.textValue : Theme.textSoft
                 style: Theme.rose && n.current ? Text.Raised : Text.Normal
                 styleColor: Theme.roseShadowInk
                 font.family: Theme.fUi
@@ -138,7 +138,7 @@ Item {
                 SmoothRect {
                     anchors.fill: parent
                     radius: height / 2
-                    color: n.current ? Theme.copper : Theme.soften(Theme.copper, 0.85)
+                    color: n.current ? Theme.weave : Theme.soften(Theme.weave, 0.85)
                 }
                 Text { textFormat: Text.PlainText;
                     id: bdg
@@ -154,7 +154,7 @@ Item {
             Text { textFormat: Text.PlainText;
                 visible: n.count.length > 0 && !n.badge
                 text: n.count
-                color: Theme.rose && n.current ? Theme.roseWhite : Theme.textDim
+                color: Theme.rose && n.current ? Theme.roseWhite : Theme.textLabel
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 font.features: ({ "tnum": 1 })

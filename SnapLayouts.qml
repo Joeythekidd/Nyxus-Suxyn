@@ -213,7 +213,7 @@ PanelWindow {
             x: Theme.s6; y: Theme.s6
             renderType: Theme.textCrisp
             text: qsTr("SNAP LAYOUTS")
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.letterSpacing: Theme.trackMicro
@@ -292,7 +292,7 @@ PanelWindow {
             width: parent.width - 2 * Theme.s6
             renderType: Theme.textCrisp
             text: qsTr("Arrows to move · Enter to snap · 1-6 pick a layout · Esc to close")
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight

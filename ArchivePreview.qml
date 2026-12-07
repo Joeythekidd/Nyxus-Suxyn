@@ -105,7 +105,7 @@ Item {
                     text: pv.kind === "text" ? String(pv.peek.text || "") + (pv.peek.truncated ? "\n…" : "") : ""
                     color: FaceKit.text
                     selectionColor: Theme.soften(Theme.accFill, 0.45)
-                    selectedTextColor: Theme.text
+                    selectedTextColor: Theme.textValue
                     font.family: FaceKit.fNum
                     font.pixelSize: Theme.instTCap
                 }

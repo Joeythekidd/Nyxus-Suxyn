@@ -1172,9 +1172,9 @@ AppWindow {
             text: key.caption
             color: key.cu && key.on ? Theme.weaveGlow
                  : key.role === "op" ? Theme.accInk
-                 : key.flat ? (key.dim ? Theme.textDim : Theme.textMuted)
-                 : key.role === "aux" ? Theme.textMuted
-                 : Theme.text
+                 : key.flat ? (key.dim ? Theme.textLabel : Theme.textSoft)
+                 : key.role === "aux" ? Theme.textSoft
+                 : Theme.textValue
             opacity: key.dim ? (Theme.rose ? 0.74 : 0.5) : 1
             font.family: Theme.fNum
             font.pixelSize: key.flat || key.role === "chip" ? Theme.tLabel : key.fontPx
@@ -1271,7 +1271,7 @@ AppWindow {
             elide: Text.ElideMiddle
             textFormat: Text.PlainText
             text: chip.text
-            color: chip.on ? Theme.text : Theme.textMuted
+            color: chip.on ? Theme.textValue : Theme.textSoft
             font.family: Theme.fNum
             font.pixelSize: Theme.tCaption + 1
             font.weight: chip.on ? Font.DemiBold : Font.Medium
@@ -1386,7 +1386,7 @@ AppWindow {
                         textFormat: Text.PlainText
                         text: win.notice
                         visible: win.notice !== ""
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
@@ -1404,7 +1404,7 @@ AppWindow {
                     width: parent.width - 2 * Theme.s5
                     height: 22
                     text: win.exprText === "" ? " " : win.exprText
-                    color: (win.prog ? win.pgAwait : win.awaiting) ? Theme.textMuted : Theme.text
+                    color: (win.prog ? win.pgAwait : win.awaiting) ? Theme.textSoft : Theme.textValue
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tHead
                     horizontalAlignment: Text.AlignRight
@@ -1421,7 +1421,7 @@ AppWindow {
                     width: parent.width - 2 * Theme.s5
                     height: parent.height - y - Theme.s4
                     text: win.bigText
-                    color: win.errText !== "" ? Theme.danger : (win.prog ? (win.pgAwait || win.pgHasCur) : win.awaiting) ? Theme.text : Theme.textMuted
+                    color: win.errText !== "" ? Theme.dangerMi : (win.prog ? (win.pgAwait || win.pgHasCur) : win.awaiting) ? Theme.textValue : Theme.textSoft
                     elide: win.prog ? Text.ElideLeft : Text.ElideNone
                     font.family: Theme.fNum
                     font.pixelSize: win.errText !== "" ? Theme.tTitle : Theme.typePx(win.prog ? 30 : 38)
@@ -1486,7 +1486,7 @@ AppWindow {
                                 height: parent.height
                                 textFormat: Text.PlainText
                                 text: brow.modelData.name
-                                color: brow.picked ? Theme.weaveGlow : Theme.textMuted
+                                color: brow.picked ? Theme.weaveGlow : Theme.textSoft
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 font.weight: brow.picked ? Font.DemiBold : Font.Medium
@@ -1501,7 +1501,7 @@ AppWindow {
                                 width: parent.width - 2 * Theme.s5 - 44
                                 textFormat: Text.PlainText
                                 text: brow.modelData.text
-                                color: brow.picked ? Theme.text : Theme.textMuted
+                                color: brow.picked ? Theme.textValue : Theme.textSoft
                                 font.family: Theme.fNum
                                 font.pixelSize: brow.modelData.b === 2 ? Theme.tCaption + 1 : Theme.tLabel + 1
                                 font.weight: brow.picked ? Font.DemiBold : Font.Normal
@@ -1761,7 +1761,7 @@ AppWindow {
                                     y: 0
                                     height: bitPad.labelH
                                     text: String(bcell.bitNo)
-                                    color: bcell.bitNo < win.pgWord ? Theme.textMuted : Theme.textDim
+                                    color: bcell.bitNo < win.pgWord ? Theme.textSoft : Theme.textLabel
                                     opacity: bcell.bitNo < win.pgWord ? 1 : 0.5
                                     font.family: Theme.fNum
                                     font.pixelSize: Theme.tCaption
@@ -1869,7 +1869,7 @@ AppWindow {
                                 width: parent.width - 2 * Theme.s5 - editBtn.width - Theme.s4
                                 height: Theme.lhLabel
                                 text: (trow.modelData.pg ? trow.modelData.expr : Eng.pretty(trow.modelData.expr, win.group)) + " ="
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 elide: Text.ElideLeft
@@ -1884,7 +1884,7 @@ AppWindow {
                                 height: Theme.lhTitle - Theme.s2
                                 textFormat: Text.PlainText
                                 text: trow.modelData.result
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tTitle
                                 font.weight: Font.DemiBold
@@ -1940,7 +1940,7 @@ AppWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("No calculations yet")
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Medium
@@ -1949,7 +1949,7 @@ AppWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("Every answer lands here. Tap one to use it again.")
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 renderType: Theme.textCrisp
@@ -1983,7 +1983,7 @@ AppWindow {
                                 x: Theme.s5
                                 y: Theme.s4
                                 text: mrow.index === 0 ? "M1  " + qsTr("TOP") : "M" + (mrow.index + 1)
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 font.letterSpacing: Theme.trackLabel
@@ -1996,7 +1996,7 @@ AppWindow {
                                 width: parent.width - 2 * Theme.s5 - memBtns.width - Theme.s4
                                 height: Theme.lhTitle - Theme.s2
                                 text: win.fmt(mrow.modelData)
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tTitle
                                 font.weight: Font.DemiBold
@@ -2029,7 +2029,7 @@ AppWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("Memory is empty")
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Medium
@@ -2038,7 +2038,7 @@ AppWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("MS keeps the number on screen. M+ and M\u2212 add to the top one.")
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 renderType: Theme.textCrisp
@@ -2136,7 +2136,7 @@ AppWindow {
                                     textFormat: Text.PlainText
                                     text: Units.unit(win.cvCat, card.isFrom ? win.cvFrom : win.cvTo)
                                           ? Units.unit(win.cvCat, card.isFrom ? win.cvFrom : win.cvTo).name : ""
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     elide: Text.ElideLeft
@@ -2158,7 +2158,7 @@ AppWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: card.isFrom ? win.cvPrettyInput()
                                               : (win.cvResult === null ? "\u2014" : win.fmt(win.cvResult))
-                                        color: Theme.text
+                                        color: Theme.textValue
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.typePx(26)
                                         font.weight: Font.Medium
@@ -2220,7 +2220,7 @@ AppWindow {
                             elide: Text.ElideRight
                             text: win.ratesState === "fetching" ? qsTr("Updating rates\u2026")
                                   : (win.ratesState.length ? qsTr("Offline: showing rates from %1").arg(win.ratesDate()) : win.ratesFrom() + "  \u00B7  " + (win.cvCat.source || qsTr("European Central Bank")))
-                            color: win.ratesState.length && win.ratesState !== "fetching" ? Theme.warn : Theme.textDim
+                            color: win.ratesState.length && win.ratesState !== "fetching" ? Theme.warnMi : Theme.textLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
@@ -2230,7 +2230,7 @@ AppWindow {
                             anchors.right: parent.right; anchors.rightMargin: Theme.s5
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Refresh")
-                            color: rlHov.hovered ? Theme.text : Theme.accInk
+                            color: rlHov.hovered ? Theme.textValue : Theme.accInk
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Font.DemiBold
@@ -2305,7 +2305,7 @@ AppWindow {
                                 width: parent.width * 0.5
                                 textFormat: Text.PlainText
                                 text: urow.modelData.name
-                                color: urow.isFrom || urow.isTo ? Theme.text : Theme.textMuted
+                                color: urow.isFrom || urow.isTo ? Theme.textValue : Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
                                 font.weight: urow.isFrom || urow.isTo ? Font.DemiBold : Font.Normal
@@ -2318,7 +2318,7 @@ AppWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width * 0.5 - Theme.s5
                                 text: (urow.amount === null ? "\u2014" : win.fmt(urow.amount)) + "  " + urow.modelData.sym
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tLabel
                                 font.features: ({ "tnum": 1 })
@@ -2389,7 +2389,7 @@ AppWindow {
                                     text: win.ratesState === "fetching" ? qsTr("Getting today's exchange rates\u2026")
                                           : (win.ratesState.length ? qsTr("Could not get exchange rates") : qsTr("No exchange rates yet"))
                                     wrapMode: Text.WordWrap
-                                    color: Theme.text
+                                    color: Theme.textValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.DemiBold
@@ -2401,7 +2401,7 @@ AppWindow {
                                     text: win.ratesState.length && win.ratesState !== "fetching"
                                           ? win.ratesState + " " + qsTr("The first time, rates need a connection; after that the last copy is used offline.")
                                           : qsTr("The European Central Bank publishes daily reference rates. They are fetched once, anonymously, and kept, so Currency also works offline. Every other tab needs nothing.")
-                                    color: Theme.textMuted
+                                    color: Theme.textSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     lineHeight: 1.3

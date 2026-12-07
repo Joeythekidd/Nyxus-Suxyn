@@ -65,7 +65,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: String(cd.seconds)
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUiTitle
             font.pixelSize: 76
             font.weight: Font.DemiBold
@@ -80,7 +80,7 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
         text: cd.label
-        color: Theme.text
+        color: Theme.textValue
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         font.weight: Font.Medium
@@ -92,7 +92,7 @@ Item {
         y: dial.y + dial.height + Theme.s5 + Theme.tBody + Theme.s4
         horizontalAlignment: Text.AlignHCenter
         text: qsTr("Click to cancel")
-        color: Theme.textMuted
+        color: Theme.textSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption + 1
         renderType: Theme.textCrisp

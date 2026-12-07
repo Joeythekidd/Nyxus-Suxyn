@@ -43,7 +43,7 @@ Flickable {
                     visible: colItem.modelData.entries === null
                     anchors.centerIn: parent
                     text: qsTr("Reading…")
-                    color: Theme.textDim
+                    color: Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
@@ -79,7 +79,7 @@ Flickable {
                             anchors.verticalCenter: parent.verticalCenter
                             name: win.glyphName(colRowItem.modelData)
                             size: 14
-                            color: colRowItem.modelData.dir ? Theme.accInk : Theme.textMuted
+                            color: colRowItem.modelData.dir ? Theme.accInk : Theme.textSoft
                         }
                         Text {
                             anchors.left: colGlyph.right
@@ -89,7 +89,7 @@ Flickable {
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.PlainText
                             text: colRowItem.modelData.name
-                            color: colRowItem.onPath ? Theme.text : Theme.textMuted
+                            color: colRowItem.onPath ? Theme.textValue : Theme.textSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: colRowItem.onPath ? Font.DemiBold : Font.Normal
@@ -104,7 +104,7 @@ Flickable {
                             anchors.verticalCenter: parent.verticalCenter
                             name: "chev"
                             size: 12
-                            color: Theme.textDim
+                            color: Theme.textLabel
                         }
                         HoverHandler { id: colRowHov; cursorShape: Qt.PointingHandCursor }
                         MouseArea {

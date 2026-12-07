@@ -2140,7 +2140,7 @@ AppWindow {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: cr.modelData.name
-                color: cr.on ? Theme.text : Theme.textDim
+                color: cr.on ? Theme.textValue : Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 elide: Text.ElideRight
@@ -2149,12 +2149,12 @@ AppWindow {
             SetGlyph {
                 visible: !!cr.modelData.sub && !crHov.hovered
                 name: cr.modelData.sub && cr.modelData.sub.error ? "warn" : "globe"; size: 12
-                color: cr.modelData.sub && cr.modelData.sub.error ? Theme.warn : Theme.textDim
+                color: cr.modelData.sub && cr.modelData.sub.error ? Theme.warnMi : Theme.textLabel
                 Layout.alignment: Qt.AlignVCenter
             }
             SetGlyph {
                 visible: !!cr.modelData.muted && !crHov.hovered
-                name: "sound-off"; size: 12; color: Theme.textDim
+                name: "sound-off"; size: 12; color: Theme.textLabel
                 Layout.alignment: Qt.AlignVCenter
             }
             Text {
@@ -2162,7 +2162,7 @@ AppWindow {
                 visible: !crHov.hovered
                 textFormat: Text.PlainText
                 text: String(cr.modelData.count)
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tLabel
                 font.features: ({ "tnum": 1 })
@@ -2171,7 +2171,7 @@ AppWindow {
                 visible: crHov.hovered
                 implicitWidth: 20; implicitHeight: 20
                 Layout.alignment: Qt.AlignVCenter
-                SetGlyph { anchors.centerIn: parent; name: "more"; size: 16; color: moreHov.hovered ? Theme.text : Theme.textMuted }
+                SetGlyph { anchors.centerIn: parent; name: "more"; size: 16; color: moreHov.hovered ? Theme.textValue : Theme.textSoft }
                 HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: win.openCalendarMenu(cr.modelData.id) }
             }
@@ -2211,7 +2211,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: kr.modelData
-                color: kr.on ? Theme.text : Theme.textDim
+                color: kr.on ? Theme.textValue : Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption + 1
                 font.strikeout: !kr.on
@@ -2221,7 +2221,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: String(win.categoryCount(kr.modelData))
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tCaption
                 font.features: ({ "tnum": 1 })
@@ -2246,7 +2246,7 @@ AppWindow {
             radius: 14
             color: "transparent"
             border.width: sw.chosen ? Theme.hair * 4 : 0
-            border.color: Theme.text
+            border.color: Theme.textValue
         }
         Rectangle {
             anchors.centerIn: parent
@@ -2268,7 +2268,7 @@ AppWindow {
             Layout.preferredWidth: 170
             textFormat: Text.PlainText
             text: fr.label
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
         }
@@ -2289,7 +2289,7 @@ AppWindow {
             roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: rowHov.hovered || (win.evCur === evRow.index && !evRow.compact); litHover: 0.18
             anchors.fill: parent
             radius: Theme.r2
-            color: Theme.soften(Theme.text, rowHov.hovered ? Theme.aWash : Theme.aFaint)
+            color: Theme.soften(Theme.textValue, rowHov.hovered ? Theme.aWash : Theme.aFaint)
             border.width: Theme.hair
             border.color: win.evCur === evRow.index && !evRow.compact ? Theme.soften(Theme.ringInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
         }
@@ -2312,7 +2312,7 @@ AppWindow {
                 width: parent.width
                 textFormat: Text.PlainText
                 text: evRow.ev.title
-                color: evRow.ev.done ? Theme.textDim : Theme.text
+                color: evRow.ev.done ? Theme.textLabel : Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: evRow.compact ? Theme.tLabel : Theme.tBody
                 font.strikeout: !!evRow.ev.done
@@ -2323,7 +2323,7 @@ AppWindow {
                 width: parent.width
                 textFormat: Text.PlainText
                 text: win.rowLine(evRow.ev, evRow.showDate)
-                color: Theme.textDim
+                color: Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -2342,9 +2342,9 @@ AppWindow {
                     id: ab
                     required property var modelData
                     width: 26; height: 26
-                    RoseFace { plain: true; asRow: true; pressed: rfTap2.pressed; hot: abHov.hovered; anchors.fill: parent; radius: 7; color: abHov.hovered ? Theme.soften(ab.modelData.t === "del" ? Theme.danger : Theme.text, 0.14) : "transparent" }
+                    RoseFace { plain: true; asRow: true; pressed: rfTap2.pressed; hot: abHov.hovered; anchors.fill: parent; radius: 7; color: abHov.hovered ? Theme.soften(ab.modelData.t === "del" ? Theme.dangerMi : Theme.textValue, 0.14) : "transparent" }
                     SetGlyph { anchors.centerIn: parent; name: ab.modelData.g; size: 13
-                               color: abHov.hovered ? (ab.modelData.t === "del" ? Theme.danger : Theme.text) : Theme.textMuted }
+                               color: abHov.hovered ? (ab.modelData.t === "del" ? Theme.dangerMi : Theme.textValue) : Theme.textSoft }
                     HoverHandler { id: abHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { id: rfTap2; onTapped: ab.modelData.t === "del" ? win.askRemove(evRow.ev, false) : win.openEdit(evRow.ev) }
                 }
@@ -2450,7 +2450,7 @@ AppWindow {
                 Layout.maximumWidth: 300
                 textFormat: Text.PlainText
                 text: win.view === "year" ? String(win.selYear) : win.rangeText
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tTitle
                 font.weight: Font.DemiBold
@@ -2518,7 +2518,7 @@ AppWindow {
                         anchors.rightMargin: Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
                         width: 20; height: 20
-                        SetGlyph { anchors.centerIn: parent; name: "x"; size: 16; color: xHov.hovered ? Theme.text : Theme.textMuted }
+                        SetGlyph { anchors.centerIn: parent; name: "x"; size: 16; color: xHov.hovered ? Theme.textValue : Theme.textSoft }
                         HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: win.clearSearch() }
                     }
@@ -2592,7 +2592,7 @@ AppWindow {
                                     renderType: Theme.textCrisp
                                     textFormat: Text.PlainText
                                     text: win.isoWeek(wkn.d0.getFullYear(), wkn.d0.getMonth(), wkn.d0.getDate())
-                                    color: wknHov.hovered ? Theme.accInk : Theme.textDim
+                                    color: wknHov.hovered ? Theme.accInk : Theme.textLabel
                                     font.family: Theme.fNum
                                     font.pixelSize: Theme.tCaption
                                     font.features: ({ "tnum": 1 })
@@ -2686,7 +2686,7 @@ AppWindow {
                                               : cell.isToday ? Theme.soften(Theme.accFill, Theme.aHover)
                                               : cell.isSel ? Theme.soften(Theme.accFill, 0.12)
                                               : cellHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash)
-                                              : Theme.soften(Theme.text, cell.inMonth ? Theme.aFaint : Theme.aFaint * 0.5)
+                                              : Theme.soften(Theme.textValue, cell.inMonth ? Theme.aFaint : Theme.aFaint * 0.5)
                                         border.width: cell.dropHere ? Theme.hair * 2 : Theme.hair
                                         border.color: cell.dropHere ? Theme.soften(Theme.accFill, 0.85)
                                               : cell.isToday ? Theme.soften(Theme.accFill, Theme.aFocus)
@@ -2706,8 +2706,8 @@ AppWindow {
                                         x: Theme.s4; y: Theme.s3
                                         textFormat: Text.PlainText
                                         text: cell.cd === 1 ? win.monthShort[cell.cm] + " 1" : cell.cd
-                                        color: cell.inMonth ? (cell.rest && !cell.isToday ? Theme.textMuted : Theme.text)
-                                                            : Theme.textDim
+                                        color: cell.inMonth ? (cell.rest && !cell.isToday ? Theme.textSoft : Theme.textValue)
+                                                            : Theme.textLabel
                                         opacity: cell.inMonth ? 1 : Theme.rose ? 0.74 : 0.45
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tBody
@@ -2797,7 +2797,7 @@ AppWindow {
                                                     text: pill.inL && !cell.weekFirst ? ""
                                                         : (!pill.ev.allDay && !pill.ev.banded && pill.ev.start && cell.width > 104 && !pill.inL ? pill.ev.start + " " : "")
                                                           + (pill.ev.source === "reminders" ? "⏰ " : "") + pill.ev.title
-                                                    color: pill.ev.done ? Theme.textDim : Theme.text
+                                                    color: pill.ev.done ? Theme.textLabel : Theme.textValue
                                                     font.family: Theme.fUi
                                                     font.pixelSize: Theme.tCaption
                                                     font.weight: pill.span || pill.ev.allDay ? Font.DemiBold : Font.Normal
@@ -2833,7 +2833,7 @@ AppWindow {
                                             renderType: Theme.textCrisp
                                             textFormat: Text.PlainText
                                             text: qsTr("+%1 more").arg(cell.dayEv.length - cell.nShow)
-                                            color: moreHov.hovered ? Theme.accInk : Theme.textMuted
+                                            color: moreHov.hovered ? Theme.accInk : Theme.textSoft
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                             font.weight: Font.DemiBold
@@ -2963,7 +2963,7 @@ AppWindow {
                             renderType: Theme.textCrisp
                             textFormat: Text.PlainText
                             text: qsTr("showing the first %1").arg(win.found.length)
-                            color: Theme.textDim
+                            color: Theme.textLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption + 1
                         }
@@ -3008,7 +3008,7 @@ AppWindow {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "dddd d MMMM")
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
@@ -3051,7 +3051,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         textFormat: Text.PlainText
                         text: (win.quickOk ? "→  " : "") + win.quickPreview
-                        color: win.quickOk ? Theme.icePrime : Theme.warn
+                        color: win.quickOk ? Theme.icePrime : Theme.warnMi
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         wrapMode: Text.WordWrap
@@ -3078,7 +3078,7 @@ AppWindow {
                                 visible: win.selEvents().length === 0
                                 width: parent.width
                                 text: qsTr("Nothing on this day. Double-click it, press N, or type above.")
-                                color: Theme.textDim
+                                color: Theme.textLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
                                 wrapMode: Text.WordWrap
@@ -3108,7 +3108,7 @@ AppWindow {
         SmoothRect {
             anchors.fill: parent; radius: 6
             color: Theme.soften(win.dragEv ? win.colourOf(win.dragEv) : Theme.accInk, 0.55)
-            border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aBorder)
+            border.width: Theme.hair; border.color: Theme.soften(Theme.textValue, Theme.aBorder)
         }
         Text {
             id: ghostTxt
@@ -3117,7 +3117,7 @@ AppWindow {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: win.dragEv ? win.dragEv.title + (win.dragTargetIso.length ? "  →  " + Qt.formatDate(new Date(win.dragTargetIso + "T00:00"), "ddd d") : "") : ""
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
@@ -3146,12 +3146,12 @@ AppWindow {
             id: undoRow
             anchors.centerIn: parent
             spacing: Theme.s4
-            SetGlyph { name: "check"; size: 14; color: Theme.ok }
+            SetGlyph { name: "check"; size: 14; color: Theme.okMi }
             Text {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: win.undoText
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 Layout.maximumWidth: 420
@@ -3160,7 +3160,7 @@ AppWindow {
             Ghost { compact: true; icon: "undo"; mark: qsTr("Undo"); onTapped: win.performUndo() }
             Item {
                 implicitWidth: 20; implicitHeight: 20
-                SetGlyph { anchors.centerIn: parent; name: "x"; size: 12; color: ubX.hovered ? Theme.text : Theme.textMuted }
+                SetGlyph { anchors.centerIn: parent; name: "x"; size: 12; color: ubX.hovered ? Theme.textValue : Theme.textSoft }
                 HoverHandler { id: ubX; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: { win.undoData = null; win.undoText = ""; } }
             }
@@ -3226,7 +3226,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: win.calMuted ? qsTr("its events stay on the calendar but never alert") : qsTr("its events alert as they are set")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                 elide: Text.ElideRight
             }
         }
@@ -3245,7 +3245,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: (win.calName.trim().length ? win.calName.trim() : qsTr("Calendar")) + "  ·  " + qsTr("an event looks like this")
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     elide: Text.ElideRight
@@ -3258,7 +3258,7 @@ AppWindow {
             Layout.fillWidth: true
             textFormat: Text.PlainText
             text: win.calError
-            color: Theme.danger
+            color: Theme.dangerMi
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             wrapMode: Text.WordWrap
@@ -3341,7 +3341,7 @@ AppWindow {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: win.subStatus
-            color: win.subStatusBad ? Theme.warn : Theme.textMuted
+            color: win.subStatusBad ? Theme.warnMi : Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             wrapMode: Text.WordWrap
@@ -3352,7 +3352,7 @@ AppWindow {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: win.subErr
-            color: Theme.danger
+            color: Theme.dangerMi
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             wrapMode: Text.WordWrap
@@ -3403,7 +3403,7 @@ AppWindow {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: "“" + win.exEventTitle + "”"
-            color: Theme.text
+            color: Theme.textValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             elide: Text.ElideRight
@@ -3456,7 +3456,7 @@ AppWindow {
                 invalid: win.exFrom.length > 0 && !/^\d{4}-\d{2}-\d{2}$/.test(win.exFrom)
                 onEdited: function (t) { win.exFrom = t.trim(); win.exTouched(); }
             }
-            Text { renderType: Theme.textCrisp; text: "–"; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+            Text { renderType: Theme.textCrisp; text: "–"; color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
             SetField {
                 Layout.fillWidth: true
                 numeric: true
@@ -3473,7 +3473,7 @@ AppWindow {
             textFormat: Text.PlainText
             text: win.exCount === 0 ? qsTr("Nothing to export for this choice.")
                 : (win.exCount === 1 ? qsTr("1 event") : qsTr("%1 events").arg(win.exCount)) + (win.exWho.length ? "  ·  " + win.exWho : "")
-            color: win.exCount === 0 ? Theme.warn : Theme.textMuted
+            color: win.exCount === 0 ? Theme.warnMi : Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             elide: Text.ElideRight
@@ -3493,7 +3493,7 @@ AppWindow {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: win.exErr.length > 0 ? win.exErr : win.exMsg
-            color: win.exErr.length > 0 ? (win.exExists ? Theme.warn : Theme.danger) : Theme.ok
+            color: win.exErr.length > 0 ? (win.exExists ? Theme.warnMi : Theme.dangerMi) : Theme.okMi
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             wrapMode: Text.WrapAnywhere
@@ -3543,7 +3543,7 @@ AppWindow {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: win.imErr
-            color: Theme.danger
+            color: Theme.dangerMi
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             wrapMode: Text.WrapAnywhere
@@ -3559,7 +3559,7 @@ AppWindow {
                 text: win.imPrev ? ((win.imPrev.count === 1 ? qsTr("1 event") : qsTr("%1 events").arg(win.imPrev.count))
                       + (win.imPrev.duplicates ? "  ·  " + qsTr("%1 already here").arg(win.imPrev.duplicates) : "")
                       + (win.imPrev.repeating ? "  ·  " + qsTr("%1 repeat").arg(win.imPrev.repeating) : "")) : ""
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.weight: Font.DemiBold
@@ -3570,7 +3570,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: win.imPrev && win.imPrev.sample ? win.imPrev.sample.join("  ·  ") : ""
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption + 1
                 elide: Text.ElideRight
@@ -3607,7 +3607,7 @@ AppWindow {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: win.imMsg
-            color: Theme.ok
+            color: Theme.okMi
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             wrapMode: Text.WordWrap
@@ -3678,7 +3678,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("holidays, clock changes, seasons")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                 elide: Text.ElideRight
             }
         }
@@ -3702,7 +3702,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("beside the hours in Week and Day")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                color: Theme.textLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                 elide: Text.ElideRight
             }
         }
@@ -3738,7 +3738,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: CL.hourLabel(win.prefs.dayStartHour, win.use12h)
-                color: Theme.text
+                color: Theme.textValue
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tHead
                 font.features: ({ "tnum": 1 })
@@ -3751,7 +3751,7 @@ AppWindow {
             textFormat: Text.PlainText
             text: qsTr("This machine's time zone: %1%2. The window reopens on the view you leave it on.")
                   .arg(win.tzCity(win.zone.name) || "?").arg(win.zone.abbr ? " (" + win.zone.abbr + ")" : "")
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             wrapMode: Text.WordWrap
@@ -3787,13 +3787,13 @@ AppWindow {
         RowLayout {
             Layout.fillWidth: true
             spacing: Theme.s3
-            SetGlyph { visible: win.quickPreview.length > 0; name: win.quickOk ? "cal" : "info"; size: 14; color: win.quickOk ? Theme.icePrime : Theme.warn }
+            SetGlyph { visible: win.quickPreview.length > 0; name: win.quickOk ? "cal" : "info"; size: 14; color: win.quickOk ? Theme.icePrime : Theme.warnMi }
             Text {
                 Layout.fillWidth: true
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
                 text: win.quickPreview.length ? win.quickPreview : qsTr("On %1 unless you say a day.").arg(Qt.formatDate(new Date(win.selYear, win.selMonth, win.selDay), "ddd d MMM"))
-                color: win.quickPreview.length ? (win.quickOk ? Theme.text : Theme.warn) : Theme.textDim
+                color: win.quickPreview.length ? (win.quickOk ? Theme.textValue : Theme.warnMi) : Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap
@@ -3843,10 +3843,10 @@ AppWindow {
                         implicitHeight: 24; radius: 6
                         color: Theme.soften(Theme.washInk, Theme.aFaint)
                         border.width: Theme.hair; border.color: Theme.soften(Theme.washInk, Theme.aWash)
-                        Text { anchors.centerIn: parent; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData[0]; color: Theme.text
+                        Text { anchors.centerIn: parent; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData[0]; color: Theme.textValue
                                font.family: Theme.fNum; font.pixelSize: Theme.tCaption + 1 }
                     }
-                    Text { Layout.fillWidth: true; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData[1]; color: Theme.textMuted
+                    Text { Layout.fillWidth: true; renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData[1]; color: Theme.textSoft
                            font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
                 }
             }

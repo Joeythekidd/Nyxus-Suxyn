@@ -15,8 +15,8 @@ Item {
     property color tint: "transparent"      // a reading near or at its limit: the band's own colour (the meter's warning)
     readonly property bool tinted: g.tint.a > 0
     readonly property var stops: g.tinted ? [Theme.soften(g.tint, 0.55), Theme.soften(g.tint, 0.70), Theme.soften(g.tint, 0.85), g.tint, g.tint]
-                               : g.warm ? [Theme.copperDeep, Theme.copper, Theme.copperGlow, Theme.copperGlow, Theme.copperGlow]
-                                        : g.slider ? [Theme.roseCobalt, Theme.roseIndigo, Theme.roseViolet, Theme.rosePink, Theme.copperGlow]
+                               : g.warm ? [Theme.weaveDeep, Theme.weave, Theme.weaveGlow, Theme.weaveGlow, Theme.weaveGlow]
+                                        : g.slider ? [Theme.roseCobalt, Theme.roseIndigo, Theme.roseViolet, Theme.rosePink, Theme.weaveGlow]
                                                    : Theme.roseRamp
     // the groove
     SmoothRect { anchors.fill: parent; radius: height / 2; color: Theme.roseGroove }

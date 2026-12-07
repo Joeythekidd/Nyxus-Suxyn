@@ -44,7 +44,7 @@ Item {
         radius: 1.5
         anchors.left: parent.left
         anchors.verticalCenter: parent.verticalCenter
-        color: Theme.copper
+        color: Theme.weave
     }
 
     Rectangle {
@@ -72,7 +72,7 @@ Item {
             font.pixelSize: Theme.tBody
             font.weight: Font.Black
             color: nav.selected ? Theme.icePeak
-                 : nav.muted ? Theme.textDim : Theme.textMuted
+                 : nav.muted ? Theme.textLabel : Theme.textSoft
         }
         Text {
             renderType: Theme.textCrisp
@@ -83,7 +83,7 @@ Item {
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             font.weight: nav.selected ? Font.DemiBold : Font.Normal
-            color: nav.selected ? Theme.text : nav.muted ? Theme.textDim : Theme.textMuted
+            color: nav.selected ? Theme.textValue : nav.muted ? Theme.textLabel : Theme.textSoft
         }
         Rectangle {
             visible: nav.badge > 0
@@ -100,7 +100,7 @@ Item {
                 text: nav.badge
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tMicro
-                color: Theme.text
+                color: Theme.textValue
             }
         }
         Text {
@@ -110,7 +110,7 @@ Item {
             font.family: Theme.fIcon
             font.pixelSize: Theme.tCaption
             font.weight: Font.Black
-            color: Theme.textDim
+            color: Theme.textLabel
         }
     }
 

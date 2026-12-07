@@ -26,7 +26,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: Theme.r2
-        color: Theme.soften(Theme.text, tile.on ? 0.06 : 0.035)
+        color: Theme.soften(Theme.textValue, tile.on ? 0.06 : 0.035)
         border.width: Theme.hair
         border.color: tile.on ? Theme.soften(Theme.weave, 0.55) : Theme.soften(Theme.washInk, 0.12)
         antialiasing: true
@@ -75,9 +75,9 @@ Item {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
-            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: tile.title; color: Theme.text; font.pixelSize: Theme.tHead
+            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: tile.title; color: Theme.textValue; font.pixelSize: Theme.tHead
                    font.family: Theme.fUiTitle; font.weight: Font.Medium; elide: Text.ElideRight; renderType: Theme.textCrisp }
-            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: tile.sub; color: Theme.textMuted; font.pixelSize: Theme.tCaption
+            Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: tile.sub; color: Theme.textSoft; font.pixelSize: Theme.tCaption
                    wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; renderType: Theme.textCrisp
                    Layout.preferredHeight: Math.ceil(Theme.tCaption * 1.4) * 2; verticalAlignment: Text.AlignTop }
         }
@@ -104,16 +104,16 @@ Item {
     }
 
     // ══ the sketches ══
-    component Dim: Text { color: Theme.textDim; font.pixelSize: Theme.tMicro; font.family: FaceKit.fNum; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
+    component Dim: Text { color: Theme.textLabel; font.pixelSize: Theme.tMicro; font.family: FaceKit.fNum; font.letterSpacing: 1.2; renderType: Theme.textCrisp }
 
     Component {
         id: pvClock
         Item {
             Dim { text: qsTr("CLOCK") }
-            Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -6; text: "10:42"; color: Theme.text; font.pixelSize: 40
+            Text { anchors.centerIn: parent; anchors.verticalCenterOffset: -6; text: "10:42"; color: Theme.textValue; font.pixelSize: 40
                    font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
             Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 10 }
-                   text: qsTr("TUESDAY 2 DECEMBER"); color: Theme.textMuted; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.4; renderType: Theme.textCrisp }
+                   text: qsTr("TUESDAY 2 DECEMBER"); color: Theme.textSoft; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.4; renderType: Theme.textCrisp }
             Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 3; radius: 1.5; color: Theme.soften(Theme.washInk, 0.10)
                 Rectangle { width: parent.width * 0.44; height: parent.height; radius: 1.5; color: Theme.weave } }
         }
@@ -142,8 +142,8 @@ Item {
                         required property var modelData
                         spacing: Theme.s4
                         Rectangle { width: 11; height: 11; radius: 3; color: modelData.d ? Theme.weave : "transparent"
-                            border.width: Theme.hair; border.color: modelData.d ? Theme.weave : Theme.textDim }
-                        Text { text: modelData.t; color: modelData.d ? Theme.textDim : Theme.text; font.pixelSize: 11
+                            border.width: Theme.hair; border.color: modelData.d ? Theme.weave : Theme.textLabel }
+                        Text { text: modelData.t; color: modelData.d ? Theme.textLabel : Theme.textValue; font.pixelSize: 11
                                font.strikeout: modelData.d; renderType: Theme.textCrisp }
                     }
                 }
@@ -177,11 +177,11 @@ Item {
             Dim { text: qsTr("WEATHER") }
             Row {
                 anchors.centerIn: parent; anchors.verticalCenterOffset: 4; spacing: Theme.s5
-                Text { text: "21°"; color: Theme.text; font.pixelSize: 38; font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
+                Text { text: "21°"; color: Theme.textValue; font.pixelSize: 38; font.weight: Font.Light; font.family: Theme.fUiTitle; renderType: Theme.textCrisp }
                 NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: "sun"; size: 30; color: Theme.goldGlow }
             }
             Text { anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 2 }
-                   text: qsTr("Clear  ·  feels 19°  ·  H 24 L 12"); color: Theme.textMuted; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                   text: qsTr("Clear  ·  feels 19°  ·  H 24 L 12"); color: Theme.textSoft; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
         }
     }
     Component {
@@ -196,12 +196,12 @@ Item {
                     GradientStop { position: 1; color: Theme.soften(Theme.seamInk, 0.55) } } }
                 Column {
                     anchors.verticalCenter: parent.verticalCenter; spacing: 5
-                    Text { text: qsTr("Midnight Drive"); color: Theme.text; font.pixelSize: 12; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                    Text { text: qsTr("Neon Harbor"); color: Theme.textMuted; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Midnight Drive"); color: Theme.textValue; font.pixelSize: 12; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Neon Harbor"); color: Theme.textSoft; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     Row { spacing: Theme.s5
-                        NyxIcon { name: "prev"; size: 12; color: Theme.textMuted }
+                        NyxIcon { name: "prev"; size: 12; color: Theme.textSoft }
                         NyxIcon { name: "play"; size: 12; color: Theme.rose ? Theme.weaveGlow : Theme.lookHot }
-                        NyxIcon { name: "next"; size: 12; color: Theme.textMuted } }
+                        NyxIcon { name: "next"; size: 12; color: Theme.textSoft } }
                 }
             }
         }

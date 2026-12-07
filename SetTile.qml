@@ -84,7 +84,7 @@ Item {
             Rectangle {
                 visible: tile.meter < 0
                 implicitWidth: Theme.px(4); implicitHeight: Theme.px(4)
-                color: tile.on ? Theme.ok : FaceKit.instDim
+                color: tile.on ? Theme.okMi : FaceKit.instDim
             }
         }
 

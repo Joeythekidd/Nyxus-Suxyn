@@ -69,7 +69,7 @@ Item {
             implicitHeight: 20
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: card.heading.toUpperCase(); color: Theme.textMuted
+                text: card.heading.toUpperCase(); color: Theme.textSoft
                 font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel
                 renderType: Theme.textCrisp
             }
@@ -127,7 +127,7 @@ Item {
             Layout.rightMargin: Theme.s2
             textFormat: Text.PlainText
             text: card.note
-            color: Theme.textDim
+            color: Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             wrapMode: Text.WordWrap

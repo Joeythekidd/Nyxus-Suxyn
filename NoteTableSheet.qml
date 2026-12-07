@@ -57,7 +57,7 @@ FocusScope {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("Insert a table")
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
             }
             RowLayout {
                 spacing: Theme.s6
@@ -97,7 +97,7 @@ FocusScope {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("%1 columns, %2 rows including the header. Arrow keys change the size.").arg(sh.cols).arg(sh.rows)
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
@@ -123,7 +123,7 @@ FocusScope {
             renderType: Theme.textCrisp
             textFormat: Text.PlainText
             text: st.label
-            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }
         SetButton { small: true; ghost: true; text: "−"; enabled: st.value > st.lo; onClicked: st.edited(st.value - 1) }
         Text {
@@ -131,7 +131,7 @@ FocusScope {
             Layout.preferredWidth: 26
             horizontalAlignment: Text.AlignHCenter
             text: String(st.value)
-            color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+            color: Theme.textValue; font.family: Theme.fNum; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
         }
         SetButton { small: true; ghost: true; text: "+"; enabled: st.value < st.hi; onClicked: st.edited(st.value + 1) }
     }

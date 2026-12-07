@@ -21,7 +21,7 @@ Item {
 
     readonly property int maxFns: 5
     // one accent family for the curves (Theme tokens: they follow the look)
-    readonly property var palette: [Theme.tealGlow, Theme.copperGlow, Theme.plumGlow, Theme.amberGlow, Theme.violetGlow]
+    readonly property var palette: [Theme.tealGlow, Theme.weaveGlow, Theme.plumLit, Theme.amberGlow, Theme.violetLit]
     property var fns: [{ t: "sin(x)", on: true, ci: 0 }, { t: "", on: true, ci: 1 }]
     property int fnCount: 2
     property var comp: []                       // compiled formulas, parallel to fns
@@ -209,7 +209,7 @@ Item {
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: -1
                             textFormat: Text.PlainText
-                            text: g.sub(row.index); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                            text: g.sub(row.index); color: Theme.textLabel; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: g.toggle(row.index) }
                     }
@@ -228,7 +228,7 @@ Item {
                     Layout.fillWidth: true; Layout.leftMargin: 30 + Theme.s3
                     visible: fld.invalid
                     textFormat: Text.PlainText
-                    text: row.cc.error; color: Theme.danger; elide: Text.ElideRight
+                    text: row.cc.error; color: Theme.dangerMi; elide: Text.ElideRight
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                 }
             }
@@ -356,7 +356,7 @@ Item {
             textFormat: Text.PlainText
             text: g.readout
             elide: Text.ElideRight
-            color: g.traceOn ? Theme.text : Theme.textMuted
+            color: g.traceOn ? Theme.textValue : Theme.textSoft
             font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -376,7 +376,7 @@ Item {
         var step = G.niceStep(Math.max(w, h) / ppu, Math.max(4, Math.max(w, h) / 90));
         var minor = step / 5;
         var font = '10px "' + Theme.fNum + '"';
-        var gridMinor = g.rgba(Theme.text, 0.05), gridMajor = g.rgba(Theme.text, 0.12), axisCol = g.rgba(Theme.text, 0.55);
+        var gridMinor = g.rgba(Theme.textValue, 0.05), gridMajor = g.rgba(Theme.textValue, 0.12), axisCol = g.rgba(Theme.textValue, 0.55);
         var i, v, p;
 
         // minor lines only while there is room (>= 9 px apart)
@@ -395,7 +395,7 @@ Item {
         var ax = Math.max(0, Math.min(w - 1, Math.round(g.toX(0)))) + 0.5, ay = Math.max(0, Math.min(h - 1, Math.round(g.toY(0)))) + 0.5;
         ctx.beginPath(); ctx.strokeStyle = axisCol; ctx.lineWidth = 1;
         ctx.moveTo(ax, 0); ctx.lineTo(ax, h); ctx.moveTo(0, ay); ctx.lineTo(w, ay); ctx.stroke();
-        ctx.font = font; ctx.fillStyle = g.rgba(Theme.textMuted, 0.95);
+        ctx.font = font; ctx.fillStyle = g.rgba(Theme.textSoft, 0.95);
         ctx.textBaseline = "top"; ctx.textAlign = "center";
         var ly = Math.min(h - 14, ay + 4);
         for (v = Math.ceil(x0 / step) * step; v <= g.fromX(w); v += step) {
@@ -476,7 +476,7 @@ Item {
                 ctx.fillStyle = g.rgba(Theme.surface, 0.82);
                 ctx.fillRect(bx, by, tw, 18);
                 ctx.strokeStyle = g.rgba(Theme.weave, 0.7); ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 17);
-                ctx.fillStyle = Theme.text; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(tag, bx + 6, by + 9);
+                ctx.fillStyle = Theme.textValue; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(tag, bx + 6, by + 9);
             }
         }
         ctx.restore();

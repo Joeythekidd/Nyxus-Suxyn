@@ -50,20 +50,20 @@ Item {
                     width: tb.on ? tabRow.openW : tabRow.iconW
                     height: tabRow.height
                     radius: Theme.r1
-                    color: tb.on ? Theme.soften(Theme.accFill, 0.30) : Theme.soften(Theme.textDim, tbHov.hovered ? Theme.aRim : 0.08)
+                    color: tb.on ? Theme.soften(Theme.accFill, 0.30) : Theme.soften(Theme.textLabel, tbHov.hovered ? Theme.aRim : 0.08)
                     border.width: 1
                     border.color: tb.on ? Theme.soften(Theme.accFill, 0.9) : Theme.soften(Theme.seamInk, tbHov.hovered ? Theme.aFocus : 0.6)
                     Behavior on width { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                     Row {
                         anchors.centerIn: parent
                         spacing: Theme.s3
-                        NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: tb.modelData.icon; size: 14; color: tb.on ? Theme.text : Theme.textMuted }
+                        NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: tb.modelData.icon; size: 14; color: tb.on ? Theme.textValue : Theme.textSoft }
                         Text {
                             visible: tb.on
                             anchors.verticalCenter: parent.verticalCenter
                             textFormat: Text.PlainText
                             text: tb.modelData.label
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                             font.weight: Font.DemiBold
@@ -176,7 +176,7 @@ Item {
                     anchors.horizontalCenter: frame.horizontalCenter
                     y: frame.y + frame.height + 4
                     text: String(th.n)
-                    color: th.cur ? Theme.text : Theme.textMuted
+                    color: th.cur ? Theme.textValue : Theme.textSoft
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tLabel
                     font.weight: th.cur ? Font.DemiBold : Font.Normal
@@ -274,16 +274,16 @@ Item {
                         width: dot.modelData === "" ? allT.implicitWidth + Theme.s5 : 22
                         height: 22
                         radius: 11
-                        color: dot.modelData === "" ? Theme.soften(Theme.textDim, dot.on ? 0.3 : 0.08) : Pal.marks[dot.modelData].fill
+                        color: dot.modelData === "" ? Theme.soften(Theme.textLabel, dot.on ? 0.3 : 0.08) : Pal.marks[dot.modelData].fill
                         opacity: dot.modelData === "" || dot.on || sd.noteFilter === "" ? 1 : 0.45
                         border.width: dot.on ? 2 : 1
-                        border.color: dot.on ? Theme.text : Theme.soften(Theme.seamInk, 0.7)
+                        border.color: dot.on ? Theme.textValue : Theme.soften(Theme.seamInk, 0.7)
                         Text {
                             id: allT
                             visible: dot.modelData === ""
                             anchors.centerIn: parent
                             text: qsTr("All")
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
@@ -328,7 +328,7 @@ Item {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: "“" + String(nr.modelData.text || "").replace(/\s+/g, " ") + "”"
-                            color: Theme.text
+                            color: Theme.textValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             wrapMode: Text.WordWrap
@@ -354,7 +354,7 @@ Item {
                             Layout.fillWidth: true
                             textFormat: Text.PlainText
                             text: nr.modelData.where || ""
-                            color: Theme.textMuted
+                            color: Theme.textSoft
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight
@@ -402,7 +402,7 @@ Item {
                         : sd.rd.findHits.length === 1 ? qsTr("1 match for “%1”").arg(sd.rd.lastQuery)
                         : qsTr("%1 matches for “%2”").arg(sd.rd.findHits.length).arg(sd.rd.lastQuery))
                     : sd.rd.lastQuery.length ? qsTr("No matches for “%1”").arg(sd.rd.lastQuery) : qsTr("Type in the find box above.")
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -441,7 +441,7 @@ Item {
         property string sub: ""
         property string trail: ""
         property string icon: ""
-        property color iconColor: Theme.textMuted
+        property color iconColor: Theme.textSoft
         property real indent: 0
         property bool current: false
         property bool strong: false
@@ -483,7 +483,7 @@ Item {
                 Layout.fillWidth: true
                 text: row.title   // plaintext-ok: rich only when the caller sets rich: true and escapes (Reader.markSnip uses win.esc)
                 textFormat: row.rich ? Text.StyledText : Text.PlainText
-                color: row.current ? Theme.text : (row.strong ? Theme.text : Theme.textMuted)
+                color: row.current ? Theme.textValue : (row.strong ? Theme.textValue : Theme.textSoft)
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.weight: row.current || row.strong ? Font.DemiBold : Font.Normal
@@ -497,7 +497,7 @@ Item {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 text: row.sub
-                color: Theme.textMuted
+                color: Theme.textSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 elide: Text.ElideRight
@@ -513,7 +513,7 @@ Item {
             anchors.rightMargin: Theme.s3
             anchors.verticalCenter: parent.verticalCenter
             text: row.trail
-            color: Theme.textMuted
+            color: Theme.textSoft
             font.family: Theme.fNum
             font.pixelSize: Theme.tMicro
             renderType: Theme.textCrisp

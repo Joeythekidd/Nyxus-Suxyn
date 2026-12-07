@@ -1278,7 +1278,7 @@ SetPage {
                         textFormat: Text.PlainText
                         text: String(tile.modelData.name || "DISPLAY") + "\n"
                               + tile.modelData.width + "×" + tile.modelData.height
-                        color: Theme.text
+                        color: Theme.textValue
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         font.family: Theme.fUi

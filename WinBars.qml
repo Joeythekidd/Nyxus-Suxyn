@@ -414,8 +414,8 @@ PanelWindow {
                                     SetEtch {
                                         anchors.fill: parent
                                         cut: Theme.instChamferSm
-                                        edge: closeArea.containsMouse ? Theme.soften(Theme.danger, 0.56) : FaceKit.instLineSoft
-                                        fill: closeArea.pressed ? Theme.soften(Theme.danger, 0.30) : closeArea.containsMouse ? Theme.soften(Theme.danger, 0.18) : "transparent"
+                                        edge: closeArea.containsMouse ? Theme.soften(Theme.dangerMi, 0.56) : FaceKit.instLineSoft
+                                        fill: closeArea.pressed ? Theme.soften(Theme.dangerMi, 0.30) : closeArea.containsMouse ? Theme.soften(Theme.dangerMi, 0.18) : "transparent"
                                     }
                                     NyxIcon {
                                         anchors.centerIn: parent

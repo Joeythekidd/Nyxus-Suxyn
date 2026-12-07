@@ -115,8 +115,8 @@ PanelWindow {
     }
 
     // an app switched off in App permissions still holds the mic but hears silence: dimmed, not lit
-    readonly property color micTone: PrivacyWatch.micLive ? Theme.weave : Theme.textMuted
-    readonly property color camTone: Theme.ok
+    readonly property color micTone: PrivacyWatch.micLive ? Theme.weave : Theme.textSoft
+    readonly property color camTone: Theme.okMi
     readonly property color screenTone: Theme.litState[6]
 
     Item {
@@ -176,7 +176,7 @@ PanelWindow {
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: root.summary
-                    color: Theme.text
+                    color: Theme.textValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -215,7 +215,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("In use now")
-                    color: Theme.textMuted
+                    color: Theme.textSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Font.Medium
@@ -259,7 +259,7 @@ PanelWindow {
                                 renderType: Theme.textCrisp
                                 textFormat: Text.PlainText
                                 text: line.modelData.title
-                                color: Theme.text
+                                color: Theme.textValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Medium
@@ -270,7 +270,7 @@ PanelWindow {
                                 textFormat: Text.PlainText
                                 text: root.names(line.modelData.apps)
                                       + (line.modelData.note !== "" ? "\n" + line.modelData.note : "")
-                                color: Theme.textMuted
+                                color: Theme.textSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.Wrap
@@ -298,7 +298,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         renderType: Theme.textCrisp
                         text: qsTr("Choose which apps may use them")
-                        color: Theme.textMuted
+                        color: Theme.textSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         wrapMode: Text.Wrap

@@ -53,13 +53,13 @@ Item {
         SetGlyph {
             name: !tc.face ? "folder" : (tc.face.inTrash ? "trash" : (tc.face.inRecent ? "clock" : (tc.face.inStarred ? "star" : (tc.face.searchMode ? "search" : "folder"))))
             size: 14
-            color: tc.current ? Theme.accInk : Theme.textMuted
+            color: tc.current ? Theme.accInk : Theme.textSoft
         }
         Text {
             Layout.fillWidth: true
             text: !tc.face ? "" : (tc.face.searchMode ? qsTr("Search: %1").arg(tc.face.filter || "…") : (tc.face.crumb || qsTr("Loading…")))
                   + (tc.split ? "  ⇆" : "")
-            color: tc.current ? Theme.text : Theme.textMuted
+            color: tc.current ? Theme.textValue : Theme.textSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             font.weight: tc.current ? Font.DemiBold : Font.Normal
@@ -71,7 +71,7 @@ Item {
             Layout.preferredHeight: 22
             opacity: tc.current || tcHov.hovered ? 1 : 0
             HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: tcxHov.hovered }
-            SetGlyph { anchors.centerIn: parent; name: "x"; size: 12; color: tcxHov.hovered ? Theme.text : Theme.textMuted }
+            SetGlyph { anchors.centerIn: parent; name: "x"; size: 12; color: tcxHov.hovered ? Theme.textValue : Theme.textSoft }
             HoverHandler { id: tcxHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: win.closeTab(tc.idx) }
         }
