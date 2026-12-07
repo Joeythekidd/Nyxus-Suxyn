@@ -783,7 +783,12 @@ PanelWindow {
         // later reference pictures, measured.
         fogCloudPx: 380
         fogCloudBulge: 1.0
-        fogCloudBody: seam.mixc(Theme.violetBody, Theme.plumDeep)
+        // polish-1207 N (Joseph 12-07, 6:11 AM screenshot): THIS is the pink. The bar's "visualiser" is the
+        // lyric line and the rising notes standing IN the fog (FogMusic) — not the old spectrum bars — so the
+        // colour you see during music is the fog's own CLOUD BODY. It was mix(violetBody #420f66, plumDeep
+        // #630e3c): purple into wine. The note lights were already ice, which is why fixing them changed
+        // nothing. Same lightness, ice hue, so the cloud keeps its depth and stops being magenta.
+        fogCloudBody: "#14323C"
         fogCloudCool: Theme.iceTeal
         fogCloudCoolMix: seam.fogKind === 1 ? seam.musicMix : 0
         // ── "bar" WEARS THE LAYERED LOOK · owner 2026-11-28 ──────────────
@@ -797,7 +802,7 @@ PanelWindow {
         // plum-black room (plumHaze), and a body almost as dark as the
         // plate it replaces. This cut measures (48,18,42) at the top and
         // H296 at the foot. The first cut was three times lighter and pink.
-        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? "#3a1a55" : seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
+        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? "#1B3A44" : seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
         // ── "bar": the fog is the bar ───────────────────────────────────
         // Solid, not see-through: the ITEM runs at 1.0 (below) and the light
         // is cut by the same factor instead, so the fog is as dark as the
