@@ -589,7 +589,7 @@ Flickable {
         property bool hovered: false
         property bool pressed: false
         cornerRadius: Theme.r2
-        seam: true
+        seam: false   // Sept-original: the widget card had no single-colour seam; the sweep rim was its edge
         lifted: gl.hovered || gl.pressed
     }
 

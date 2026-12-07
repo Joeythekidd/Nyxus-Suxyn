@@ -40,7 +40,7 @@ Item {
     // for a one-off (a focus ring, a pressed state).
     property int elevation: 1
     property real rim: elevation === 0 ? Theme.e0Rim
-                     : elevation === 1 ? Theme.e1Rim
+                     : elevation === 1 ? Theme.glassRim1
                      : elevation === 2 ? Theme.e2Rim : Theme.e3Rim
 
     // ── THE OUTER BLOOM AT REST (TRK-3651) ───────────────────────────
@@ -90,7 +90,7 @@ Item {
     property bool bloomAtRest: true
     property real bloomPx: !pane.bloomAtRest ? 0
                          : elevation === 0 ? Theme.e0Bloom
-                         : elevation === 1 ? Theme.e1Bloom
+                         : elevation === 1 ? Theme.glassBloom1
                          : elevation === 2 ? Theme.e2Bloom : Theme.e3Bloom
     property real bloomAlpha: 0.55
     property real crown: 0.42
@@ -184,11 +184,11 @@ Item {
                                              Theme.lookMagma ? 0.90 : 0, 0, 0)
         // Theme.lookSweep — ice is teal→plum, magma is ember. Unset
         // uniforms in pane.frag read as black, not the ICE plum rim.
-        property vector4d sweep0: Theme.lookStop(0)
-        property vector4d sweep1: Theme.lookStop(1)
-        property vector4d sweep2: Theme.lookStop(2)
-        property vector4d sweep3: Theme.lookStop(3)
-        property vector4d sweep4: Theme.lookStop(4)
+        property vector4d sweep0: Theme.glassSweepStop(0)
+        property vector4d sweep1: Theme.glassSweepStop(1)
+        property vector4d sweep2: Theme.glassSweepStop(2)
+        property vector4d sweep3: Theme.glassSweepStop(3)
+        property vector4d sweep4: Theme.glassSweepStop(4)
 
         Behavior on look {
             // vector4d interpolates componentwise, so rim / crown / bloom /
