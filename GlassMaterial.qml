@@ -116,8 +116,8 @@
 // cost is per-surface). Bar: BQ, do not edit Bar.qml; same `focused:`
 // pattern if they take it.
 //
-//     Pane {
-//         GlassEdge { ... }
+//     SeptPane {
+//         SeptGlassEdge { ... }
 //         GlassMaterial {
 //             anchors.fill: parent
 //             focused: Bus.launcherOpen

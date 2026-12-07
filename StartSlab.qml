@@ -199,7 +199,7 @@ Item {
     Item { id: floorSlot; anchors.fill: parent }
 
     // ── 1 · Start's paint ───────────────────────────────────────────────
-    PaneFine {
+    SeptPane {
         id: ground
         anchors.fill: parent
         elevation: slab.level
@@ -213,10 +213,9 @@ Item {
         // ABOVE the Pane: a rounded gradient here paints straight over the
         // cut corner, so the chamfer would not merely be missed, it would be
         // erased on every card in the build.
-        CutRectFine {
+        SeptCutRect {
             anchors.fill: parent
             radius: slab.cornerRadius
-            poolThin: Theme.glassPoolSwellA
             gradTop:  Theme.swellGroundTop
             gradMid:  Theme.swellGroundMid
             gradFoot: Theme.swellGroundFoot
@@ -226,7 +225,7 @@ Item {
         // `body: 0`. A GlassEdge body stacked on a surface that already has
         // one reads as a dark card on a dark card, and that failure is in
         // this build's history once already (WIP-259).
-        GlassEdgeFine {
+        SeptGlassEdge {
             anchors.fill: parent
             radiusTL: slab.cornerRadius; radiusTR: slab.cornerRadius
             radiusBR: slab.cornerRadius; radiusBL: slab.cornerRadius
@@ -239,7 +238,7 @@ Item {
             Behavior on edging { NumberAnimation { duration: Theme.durQuick } }
         }
 
-        MirrorEdgeFine {
+        SeptMirrorEdge {
             radiusTL: slab.cornerRadius; radiusTR: slab.cornerRadius
             radiusBR: slab.cornerRadius; radiusBL: slab.cornerRadius
             depth: slab.mirrorDepth

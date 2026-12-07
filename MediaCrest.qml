@@ -241,7 +241,7 @@ PanelWindow {
             radius: Theme.r3
         }
 
-        Pane {
+        SeptPane {
             anchors.fill: parent
             elevation: 2
             bloomPx: 0
@@ -272,7 +272,7 @@ PanelWindow {
             }
         }
 
-        GlassEdge {
+        SeptGlassEdge {
             anchors.fill: parent
             radiusTL: Theme.r3
             radiusTR: Theme.r3
@@ -285,7 +285,7 @@ PanelWindow {
             edging: 0.85
         }
         // Mirror: WidgetChip default zRole 1, same as Clock (TRK-3081/3082).
-        MirrorEdge {
+        SeptMirrorEdge {
             radiusTL: Theme.r3; radiusTR: Theme.r3
             radiusBR: Theme.r3; radiusBL: Theme.r3
             depth: 10

@@ -76,7 +76,7 @@ PanelWindow {
     }
 
     // ── the glass of the chip family (RecordHud / Toasts: SetSlab arithmetic) ──
-    component Slab: Pane {
+    component Slab: SeptPane {
         id: slab
         property int rad: Theme.r2
         elevation: 2
@@ -92,14 +92,14 @@ PanelWindow {
                 GradientStop { position: 1.00; color: Theme.swellGroundFoot }
             }
         }
-        GlassEdge {
+        SeptGlassEdge {
             edging: 0.70
             anchors.fill: parent
             radiusTL: slab.rad; radiusTR: slab.rad; radiusBR: slab.rad; radiusBL: slab.rad
             body: 0
             wash: 0
         }
-        MirrorEdge {
+        SeptMirrorEdge {
             radiusTL: slab.rad; radiusTR: slab.rad; radiusBR: slab.rad; radiusBL: slab.rad
             depth: 12
             strength: 0.62

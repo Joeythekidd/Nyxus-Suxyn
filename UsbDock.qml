@@ -71,7 +71,7 @@ PanelWindow {
         antialiasing: true
     }
 
-    Pane {
+    SeptPane {
         id: pane
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
@@ -91,7 +91,7 @@ PanelWindow {
                 GradientStop { position: 1.00; color: Theme.swellGroundFoot }
             }
         }
-        GlassEdge {
+        SeptGlassEdge {
             anchors.fill: parent
             radiusTL: Theme.r3; radiusTR: Theme.r3
             radiusBL: Theme.r3; radiusBR: Theme.r3

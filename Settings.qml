@@ -1145,7 +1145,7 @@ FloatingWindow {
             width: 440
             height: dropCol.implicitHeight + 2 * Theme.s4
 
-            SetSlab { anchors.fill: parent; level: 1; cornerRadius: Theme.r2 }
+            SeptSlab { anchors.fill: parent; level: 1; cornerRadius: Theme.r2 }
 
             ColumnLayout {
                 id: dropCol

@@ -13,7 +13,7 @@ import Quickshell.Hyprland
 // TRK-3370 — side column card onto the widgets' stack.
 // TRK-4145 — was `visible: !Theme.lookMagma` here too. Same
 // lift as Daily's; see the long note at that site.
-SetSlab {
+SeptSlab {
     id: stRoot
     required property var root
     required property var clock

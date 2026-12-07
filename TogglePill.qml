@@ -73,7 +73,7 @@ Item {
                 : (pill.active ? 0.8 : (hov.hovered ? 0.3 : 0)))
     }
 
-    Pane {
+    SeptPane {
         anchors.fill: parent
         anchors.bottomMargin: 4
         elevation: 1
@@ -109,7 +109,7 @@ Item {
         // `active` is how much light stands in the pane, not whether the pane
         // is made of glass. A pill that gained an edge only when lit would be
         // two different objects.
-        GlassEdge {
+        SeptGlassEdge {
             anchors.fill: parent
             radiusTL: Theme.r2
             radiusTR: Theme.r2

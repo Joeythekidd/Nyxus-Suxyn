@@ -629,7 +629,7 @@ PanelWindow {
                     visible: act.kbOn
                 }
 
-                Pane {
+                SeptPane {
                     // Direction A floor mode "token" (owner-approved option a): every
                     // FLOATING surface sits on the one floor token. This surface had none,
                     // so app windows read straight through it.
@@ -683,7 +683,7 @@ PanelWindow {
                         visible: act.armed
                     }
 
-                    GlassEdge {
+                    SeptGlassEdge {
                         anchors.fill: parent
                         radiusTL: Theme.r2
                         radiusTR: Theme.r2
@@ -715,7 +715,7 @@ PanelWindow {
                     // The mirror rim — Launcher.qml § the mirror rim carries
                     // the ruling (2026-08-14, "complete … system wide").
                     // Card weight, SetCard's own numbers.
-                    MirrorEdge {
+                    SeptMirrorEdge {
                         radiusTL: Theme.r2; radiusTR: Theme.r2
                         radiusBR: Theme.r2; radiusBL: Theme.r2
                         depth: 12
@@ -723,7 +723,7 @@ PanelWindow {
                     }
                     // 1 px glacier[4] seam (widget chips). glacier[0] is the
                     // hover rim, never a fill. Theme.danger only while armed.
-                    CutRect {
+                    SeptCutRect {
                         visible: !Theme.rose || act.armed
                         z: 7
                         anchors.fill: parent

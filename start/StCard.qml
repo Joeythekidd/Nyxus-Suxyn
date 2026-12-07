@@ -10,7 +10,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 // ── the Swell ────────────────────────────────────────────────────────
-Pane {
+SeptPane {
     id: card
     required property var root
     required property var clock
@@ -143,7 +143,7 @@ Pane {
     // straight across the app grid. Density comes from
     // `Theme § THE SWELL GROUND`, denser than WIP-259's over-the-paint
     // numbers because underneath it is the only thing doing the job.
-    CutRect {
+    SeptCutRect {
         anchors.fill: parent
         radius: Theme.r3
         gradTop:  Theme.swellGroundTop
@@ -317,7 +317,7 @@ Pane {
     // component the bar and the widget chips use. body 0 — density is
     // the swellGround under the swirl, not a second darkener over it
     // (WIP-259 / WIP-265). wash 0 — TRK-3056, no extra crown strip.
-    GlassEdge {
+    SeptGlassEdge {
         anchors.fill: parent
         radiusTL: Theme.r3
         radiusTR: Theme.r3
@@ -337,7 +337,7 @@ Pane {
         radiusBL: Theme.r3
     }
 
-    MirrorEdge {
+    SeptMirrorEdge {
         radiusTL: Theme.r3; radiusTR: Theme.r3
         radiusBR: Theme.r3; radiusBL: Theme.r3
         depth: 10
@@ -346,7 +346,7 @@ Pane {
 
     // 1 px glacier[4] — WidgetChip / SetSlab seam. CutRect so a chamfer
     // cannot leave a rounded spur on a cut card.
-    CutRect {
+    SeptCutRect {
         anchors.fill: parent
         radius: Theme.r3
         color: "transparent"

@@ -520,7 +520,7 @@ PanelWindow {
             }
         }
     }
-    Pane {
+    SeptPane {
         visible: seam.seamGlass && !seam.airBar && !seam.ownBody
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: Theme.chromeH
@@ -607,7 +607,7 @@ PanelWindow {
             }
         }
 
-        GlassEdge {
+        SeptGlassEdge {
             anchors.fill: parent
             body: 0
             wash: 0

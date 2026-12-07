@@ -99,7 +99,7 @@ Item {
     // §11.1: a live control is a chip of the material. Ice day stones stay
     // the face; this is the shared edge, not a second fill (body/glaze/bleed
     // off so it does not veil the elevated chips).
-    GlassEdge {
+    SeptGlassEdge {
         anchors.fill: parent
         radiusTL: Theme.r2
         radiusTR: Theme.r2

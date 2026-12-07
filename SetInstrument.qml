@@ -28,7 +28,7 @@ Item {
                                        : inst.level === 1 ? FaceKit.instWarn
                                        : inst.level < 0 ? FaceKit.instDim : Theme.ok
 
-    SetSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; lifted: true }
+    SeptSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; lifted: true }
 
     // accent wash in the top-left, like the mockup's .inst (sheen over 64 px)
     Rectangle {

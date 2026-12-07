@@ -376,7 +376,7 @@ PanelWindow {
     // the bar's 84 px exclusive zone and `parent.bottom` IS the top of the
     // chrome. Any margin here is counted twice — with `chromeH` the card's
     // foot photographed at y 912, a clear 84 px short of the horizon.
-    Pane {
+    SeptPane {
         id: card
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -427,7 +427,7 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
 
         // The same glass as the bar, the Start menu and the flyout.
-        GlassEdge {
+        SeptGlassEdge {
             // TRK-3653 - page-scale floating pane, SidePanel's rung.
             // It had no `edging`, so it took the component default while
             // the rest of the build had moved off it. Found by
@@ -455,7 +455,7 @@ PanelWindow {
         }
         // The mirror rim — Launcher.qml § the mirror rim carries the ruling
         // (2026-08-14, "complete … system wide"). Page weight.
-        MirrorEdge {
+        SeptMirrorEdge {
             radiusTL: Theme.r3; radiusTR: Theme.r3
             radiusBR: Theme.r0; radiusBL: Theme.r0
             depth: 20

@@ -211,7 +211,7 @@ SetPage {
             title: qsTr("Try it")
             sub: qsTr("Hold a key down to test the settings above")
 
-            Pane {
+            SeptPane {
                 implicitWidth: 200
                 implicitHeight: 28
                 elevation: 1

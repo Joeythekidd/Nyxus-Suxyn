@@ -94,7 +94,7 @@ RowLayout {
             // Quiet edge only. A 14 px groove is the thin pane, not a slab, so
             // the Glaze is off -- it already has a body of its own, which is
             // the condition GlassEdge documents for glaze 0.
-            GlassEdge {
+            SeptGlassEdge {
                 visible: !Theme.rose
                 anchors.fill: parent
                 radiusTL: track.radius

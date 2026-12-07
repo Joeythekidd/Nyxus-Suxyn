@@ -415,16 +415,16 @@ Scope {
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: false; onClicked: {} }
 
             // the same stack an app window stands on: opaque floor, glass, swell, edge, seam
-            CutRect { anchors.fill: parent; radius: Theme.r3; color: Theme.surface }
+            SeptCutRect { anchors.fill: parent; radius: Theme.r3; color: Theme.surface }
             Rectangle { anchors.fill: parent; radius: Theme.r3; color: Theme.panelMid }
-            CutRect {
+            SeptCutRect {
                 anchors.fill: parent
                 radius: Theme.r3
                 gradTop: Theme.swellGroundTop
                 gradMid: Theme.swellGroundMid
                 gradFoot: Theme.swellGroundFoot
             }
-            GlassEdge {
+            SeptGlassEdge {
                 anchors.fill: parent
                 radiusTL: Theme.r3; radiusTR: Theme.r3
                 radiusBR: Theme.r3; radiusBL: Theme.r3

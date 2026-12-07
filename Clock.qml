@@ -294,7 +294,7 @@ PanelWindow {
     readonly property color iceHover:    Theme.paleInk
     readonly property color iceFocus:    Theme.rose ? Theme.litState[0] : Theme.lookHot
 
-    Pane {
+    SeptPane {
         id: pane
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
@@ -343,7 +343,7 @@ PanelWindow {
         // looks *nearly* right — which is how three surfaces once had it and
         // three did not. Drawn with the shared component, never re-derived
         // from the recipe.
-        GlassEdge {
+        SeptGlassEdge {
             anchors.fill: parent
             radiusTL: Theme.r3
             radiusTR: Theme.r3
@@ -371,7 +371,7 @@ PanelWindow {
         }
         // Mirror rim: WidgetChip default zRole 1 (TRK-3081). Was flyout
         // 14/0.62; the chips beside this popup are 10/0.46.
-        MirrorEdge {
+        SeptMirrorEdge {
             radiusTL: Theme.r3; radiusTR: Theme.r3
             radiusBL: Theme.r3; radiusBR: Theme.r3
             depth: 10

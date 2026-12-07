@@ -275,7 +275,7 @@ PanelWindow {
         grid.positionViewAtIndex(root.cursor, GridView.Contain);
     }
 
-    Pane {
+    SeptPane {
         id: pane
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
@@ -309,7 +309,7 @@ PanelWindow {
         // re-derived from the recipe — gate 13pu catches a new surface that
         // skips it, which is exactly how three surfaces once had it and three
         // did not.
-        GlassEdge {
+        SeptGlassEdge {
             // TRK-3653 - floating popup pane, same class as ContextMenu.
             // It had no `edging`, so it took the component default while
             // the rest of the build had moved off it. Found by
@@ -328,7 +328,7 @@ PanelWindow {
             // second edge - the widgets never drew it. The beat bloom stays.
             haloAtRest: false
         }
-        MirrorEdge {
+        SeptMirrorEdge {
             radiusTL: Theme.r3; radiusTR: Theme.r3
             radiusBL: Theme.r3; radiusBR: Theme.r3
             depth: 14
@@ -381,7 +381,7 @@ PanelWindow {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 44
-                Pane {
+                SeptPane {
                     visible: !Theme.rose
                     anchors.fill: parent
                     elevation: 1

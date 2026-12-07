@@ -29,7 +29,7 @@ PanelWindow {
     readonly property color magmaHot: Theme.paintLayers.magma[5]
     readonly property color icePeak: Theme.litState[6]
 
-    Pane {
+    SeptPane {
         id: chip
         anchors.fill: parent
         elevation: 2
@@ -54,7 +54,7 @@ PanelWindow {
             }
         }
 
-        GlassEdge {
+        SeptGlassEdge {
             // TRK-3653 - small transient HUD - the chip rung, not the pane rung.
             // It had no `edging`, so it took the component default while
             // the rest of the build had moved off it. Found by
@@ -74,7 +74,7 @@ PanelWindow {
         // The mirror rim — Launcher.qml § the mirror rim carries the
         // ruling (2026-08-14, "complete … system wide"). Card weight,
         // SetCard's own numbers. Radii untouched.
-        MirrorEdge {
+        SeptMirrorEdge {
             radiusTL: Theme.r2; radiusTR: Theme.r2
             radiusBR: Theme.r2; radiusBL: Theme.r2
             depth: 12

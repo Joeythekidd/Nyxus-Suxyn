@@ -184,16 +184,16 @@ PanelWindow {
         }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: {} }
 
-        CutRect { anchors.fill: parent; radius: Theme.r2; color: Theme.surface }
+        SeptCutRect { anchors.fill: parent; radius: Theme.r2; color: Theme.surface }
         Rectangle { anchors.fill: parent; radius: Theme.r2; color: Theme.panelMid }
-        CutRect {
+        SeptCutRect {
             anchors.fill: parent
             radius: Theme.r2
             gradTop: Theme.swellGroundTop
             gradMid: Theme.swellGroundMid
             gradFoot: Theme.swellGroundFoot
         }
-        GlassEdge {
+        SeptGlassEdge {
             anchors.fill: parent
             radiusTL: Theme.r2; radiusTR: Theme.r2
             radiusBR: Theme.r2; radiusBL: Theme.r2

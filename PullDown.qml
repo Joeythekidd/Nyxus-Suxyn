@@ -355,7 +355,7 @@ Scope {
             // Pane + cut body + GlassEdge + MirrorEdge + cut outline. It
             // starts 24 px above the screen so the sheet has no top corners:
             // it hangs from the edge instead of floating under it.
-            Pane {
+            SeptPane {
                 x: 0
                 y: -Theme.s8
                 width: parent.width
@@ -365,14 +365,14 @@ Scope {
                 radius: Theme.r3
                 radiusTL: 0; radiusTR: 0
 
-                CutRect {
+                SeptCutRect {
                     anchors.fill: parent
                     radius: Theme.r3
                     gradTop:  Theme.swellGroundTop
                     gradMid:  Theme.swellGroundMid
                     gradFoot: Theme.swellGroundFoot
                 }
-                GlassEdge {
+                SeptGlassEdge {
                     anchors.fill: parent
                     radiusTL: 0; radiusTR: 0
                     radiusBR: Theme.r3; radiusBL: Theme.r3
@@ -380,13 +380,13 @@ Scope {
                     wash: 0
                     edging: 0.85
                 }
-                MirrorEdge {
+                SeptMirrorEdge {
                     radiusTL: 0; radiusTR: 0
                     radiusBR: Theme.r3; radiusBL: Theme.r3
                     depth: 10
                     strength: 0.58
                 }
-                CutRect {
+                SeptCutRect {
                     anchors.fill: parent
                     radius: Theme.r3
                     color: "transparent"

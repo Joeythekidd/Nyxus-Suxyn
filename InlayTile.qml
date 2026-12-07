@@ -53,13 +53,13 @@ Item {
         color: Theme.soften(Theme.void_, 0.72)
     }
     // 1 · floor + swell
-    Pane { anchors.fill: parent; elevation: 1; bloomAtRest: false; fill: Theme.panelMid; radius: t.rad; focusLevel: t.hot ? 0.45 : 0 }
-    CutRect {
+    SeptPane { anchors.fill: parent; elevation: 1; bloomAtRest: false; fill: Theme.panelMid; radius: t.rad; focusLevel: t.hot ? 0.45 : 0 }
+    SeptCutRect {
         anchors.fill: parent; radius: t.rad
         gradTop: Theme.swellGroundTop; gradMid: Theme.swellGroundMid; gradFoot: Theme.swellGroundFoot
     }
     // 2 · the translucent body: frosted tint, cool above, copper at the foot
-    CutRect {
+    SeptCutRect {
         anchors.fill: parent; radius: t.rad
         gradTop:  Qt.rgba(t.cool.r, t.cool.g, t.cool.b, t.hot ? 0.36 : 0.26)
         gradMid:  Qt.rgba(0.67, 0.31, 0.82, t.hot ? 0.18 : 0.12)
@@ -86,12 +86,12 @@ Item {
     }
 
     // 4 · the stack's own edges
-    GlassEdge {
+    SeptGlassEdge {
         anchors.fill: parent
         radiusTL: t.rad; radiusTR: t.rad; radiusBR: t.rad; radiusBL: t.rad
         body: 0; wash: 0; edging: t.hot ? 1.0 : 0.85
     }
-    MirrorEdge {
+    SeptMirrorEdge {
         radiusTL: t.rad; radiusTR: t.rad; radiusBR: t.rad; radiusBL: t.rad
         depth: 8; strength: t.hot ? 0.62 : 0.46
     }

@@ -149,7 +149,7 @@ Scope {
             // seam), replacing the glassFillStrong wash and the teal border.
             color: "transparent"
 
-            SetSlab {
+            SeptSlab {
                 anchors.fill: parent
                 cornerRadius: Theme.r3
             }
@@ -180,7 +180,7 @@ Scope {
                 }
             }
 
-            GlassEdge {
+            SeptGlassEdge {
                 anchors.fill: parent
                 radiusTL: card.radius
                 radiusTR: card.radius

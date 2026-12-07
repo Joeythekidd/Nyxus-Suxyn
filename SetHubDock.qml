@@ -314,7 +314,7 @@ Item {
     // TRK-3223 — the one opaque Settings material. A drawer that slides over
     // the page has to hide it completely; the old `panelMid` + swell stack
     // showed 10.6% of whatever was beneath.
-    SetSlab {
+    SeptSlab {
         id: pane
         anchors.fill: parent
         cornerRadius: Theme.r2
@@ -936,7 +936,7 @@ Item {
         // TRK-3223 — the same opaque material every other Settings surface
         // wears, so a dock card and a page card and one of his desktop
         // widgets are one object at three sizes.
-        SetSlab {
+        SeptSlab {
             anchors.fill: parent
             cornerRadius: Theme.r2
             level: 1

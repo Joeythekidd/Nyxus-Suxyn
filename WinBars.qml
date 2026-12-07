@@ -153,7 +153,7 @@ PanelWindow {
                             NumberAnimation { target: plate; property: "opacity"; to: 1; duration: Theme.durBase; easing.type: Easing.OutCubic }
                         }
 
-                        CutRect {
+                        SeptCutRect {
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.surface
@@ -180,14 +180,14 @@ PanelWindow {
                             property vector4d sweep3: Theme.lookStop(3)
                             property vector4d sweep4: Theme.lookStop(4)
                         }
-                        CutRect {
+                        SeptCutRect {
                             anchors.fill: parent
                             radius: Theme.r2
                             gradTop: Theme.swellGroundTop
                             gradMid: Theme.swellGroundMid
                             gradFoot: Theme.swellGroundFoot
                         }
-                        GlassEdge {
+                        SeptGlassEdge {
                             anchors.fill: parent
                             radiusTL: Theme.r2; radiusTR: Theme.r2
                             radiusBR: Theme.r2; radiusBL: Theme.r2
@@ -197,7 +197,7 @@ PanelWindow {
                             edging: 1.0
                             bleed: 1.0
                         }
-                        CutRect {
+                        SeptCutRect {
                             anchors.fill: parent
                             radius: Theme.r2
                             borderWidth: 1
