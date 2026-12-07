@@ -1193,12 +1193,12 @@ Singleton {
     // magenta filaments and a blush peak, so the paint reads as the rose light, not white.
     readonly property var paintRoseLight: [
         rosePink,    // BRIGHT: rose #FF4F9E (Joseph 3:50 PM "to white or bright": no pale stop anywhere)
-        "#1E3A9E",   // dark: deep cobalt  (glacier #123C80's weight)
-        "#3A0F8C",   // dark: deep violet  (glacier #2B0C80)
-        "#7A2AC0",   // mid violet         (glacier #6A2EC8)
+        "#1C3C4A",   // dark: deep teal    (was #1E3A9E cobalt; glacier #123C80's weight, on the Ink arc)
+        "#242C5C",   // dark: deep indigo  (was #3A0F8C violet)
+        "#574A96",   // mid violet         (was #7A2AC0, de-chromed onto the wheel)
         roseCobalt,  // seam: cobalt       (glacier #2E92E8)
         roseMagenta, // filament: magenta  (was pale pink)
-        "#FF6FAE"    // peak: rose, not blush white
+        "#C7A8DC"    // peak: soft orchid (was #FF6FAE hot pink at 100 % saturation - the one neon left)
     ]
 
     // ── the BAR's rose dye (Joseph 12-06 ~5 PM: the bar swirls still read "too white") · measured on the live bar:
@@ -1206,14 +1206,26 @@ Singleton {
     // dense bed came out near-white and, at the bar's 0.40 paint opacity, flat grey (median 90,92,95). The same hues at about
     // half the light: dense paint now saturates to rose/violet instead of white. Bar only; Start and the power menu keep
     // paintRoseLight.
+    // polish-1207 G (Joseph 12-07: "my swirls' colours don't match the rest of the system ... without changing
+    // anything but those colours"). He is right, and this array is why: NOT ONE of its seven stops was ever
+    // converted. While the shell moved to Midnight Ink, the bar's dye stayed the pre-Ink rose — #B0306E rose,
+    // #260A5E / #521A84 violet, #8E2C9E magenta, #C23A7C rose — at 64 to 100 % saturation, in hues (272, 334)
+    // that exist nowhere else in the system any more. It was the last high-chroma thing on the screen.
+    // WHAT MOVES: hue and chroma only. The LADDER SHAPE is untouched — bright / dark / dark / mid / seam /
+    // filament / peak, and the deliberately lowered lightness from 12-06 5 PM (dense paint piles up and the
+    // display's exposure curve tops out near-white, so the bar dye runs darker than paintRoseLight). The swirl
+    // physics, density and opacity do not move; only what colour the light is.
+    // WHERE THE HUES COME FROM: the same 186-322 arc as the app identity wheel and the glass's own iceLayer —
+    // teal into indigo into violet into orchid, ending on ice. So the bar now reads as the same light that is
+    // inside the glass and the app tiles, just larger and moving.
     readonly property var paintRoseBar: [
-        "#B0306E",   // BRIGHT: deep rose
-        "#14246A",   // dark: deep cobalt
-        "#260A5E",   // dark: deep violet
-        "#521A84",   // mid violet
-        "#2A48B4",   // seam: cobalt
-        "#8E2C9E",   // filament: magenta
-        "#C23A7C"    // peak: rose
+        "#3E8E99",   // BRIGHT: teal        (was #B0306E deep rose)
+        "#16303A",   // dark:   deep teal   (was #14246A cobalt)
+        "#1E2550",   // dark:   deep indigo (was #260A5E violet)
+        "#4A3F80",   // mid:    violet      (was #521A84, de-chromed onto the wheel)
+        "#2C5F6B",   // seam:   ice-cobalt  (was #2A48B4 blue)
+        "#7A5E9E",   // filament: orchid    (was #8E2C9E magenta)
+        "#9FD4DB"    // peak:   ice         (was #C23A7C rose)
     ]
 
     readonly property var paintPaleGlacier: [

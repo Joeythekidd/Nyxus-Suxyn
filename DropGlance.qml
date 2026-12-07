@@ -433,6 +433,20 @@ Item {
 
     // ── the hanging glass: the widget chip's own stack, square at the top so
     // the sheet reads as hung from the edge, not floating under it ──────────
+    // polish-1207 F — THE TOP DROP-DOWN WAS MISSED BY THE WHOLE INK PASS (Joseph, 12-07: "the top drop down
+    // isn't finished"). Rendered in the fence and he is right: it was the one floating surface in the system
+    // still reading plum/translucent while Settings, Start, the flyout and every sheet read near-black.
+    //
+    // ROOT CAUSE, and it is a recipe violation rather than a matter of taste. StartSlab.qml:154 states the
+    // rule: "floorOn: floating surfaces true, desktop-level false." Every other floating surface sets a floor
+    // (AskSheet, PrintSheet, AppWindow, Settings, Start, the flyout). This sheet set none, so its glass stayed
+    // fully translucent and the Sept stack's own plum layers dominated instead of sitting over a dark ground.
+    // The glass itself is NOT touched (rule 45): this adds the floor UNDER it, exactly as WidgetColumn's
+    // `Glass` does, at the one shared Theme.floorAlpha nobody may override locally.
+    DeepShadow {
+        anchors.fill: parent
+        radius: Theme.r3
+    }
     SeptPane {
         x: 0
         y: -Theme.s8
@@ -442,6 +456,15 @@ Item {
         fill: Theme.panelMid
         radius: Theme.r3
         radiusTL: 0; radiusTR: 0
+
+        // CutRectFine carries ONE radius, which is right here: the sheet starts at y = -Theme.s8, so its top
+        // corners sit off-screen above the edge and only the bottom pair is ever seen.
+        CutRectFine {
+            z: -1
+            anchors.fill: parent
+            radius: Theme.r3
+            color: Qt.rgba(Theme.elevated.r, Theme.elevated.g, Theme.elevated.b, Theme.floorAlpha)
+        }
 
         SeptCutRect {
             anchors.fill: parent
