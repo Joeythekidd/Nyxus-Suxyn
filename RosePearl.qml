@@ -12,19 +12,12 @@ Item {
     readonly property real k: pr.held ? 1.25 : pr.hot ? 1.125 : 1
     scale: pr.k
     Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveSnap } }
-    // lit from below: 0 5px 9px -2px rose .80
-    RectangularShadow { anchors.centerIn: parent; anchors.verticalCenterOffset: 5; width: 12; height: 12; radius: 6
-        blur: 9; color: Theme.soften(Theme.rosePink, pr.held ? 1 : pr.hot ? 0.95 : 0.80) }
-    // the hover / drag ring
+    // Midnight Ink: the knob is a raised matte tile with a hairline; hover / drag wake an ice ring
     Rectangle { anchors.centerIn: parent; width: 16 + 2 * (pr.held ? 4 : 3); height: width; radius: width / 2
-        color: Theme.soften(Theme.rosePink, pr.held ? 0.22 : 0.16); opacity: (pr.hot || pr.held) ? 1 : 0
+        color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, pr.held ? 0.22 : 0.16); opacity: (pr.hot || pr.held) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
-    Rectangle { anchors.fill: parent; anchors.margins: -1; radius: 9; color: Theme.soften(Theme.roseInk, 0.90) }
-    Rectangle { anchors.fill: parent; radius: 8; antialiasing: true; color: (pr.hot || pr.held) ? Theme.weaveGlow : Theme.weave
-        Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
-    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 7; antialiasing: true
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.roseWhite }
-            GradientStop { position: 0.3; color: Theme.roseWhite }
-            GradientStop { position: 1.0; color: Theme.rosePearl } } }
+    Rectangle { anchors.fill: parent; radius: 8; antialiasing: true
+        color: (pr.hot || pr.held) ? Theme.matteControlHover : Theme.matteControl
+        border.width: 1; border.color: (pr.hot || pr.held) ? Theme.accentIceDim : Theme.matteHairline
+        Rectangle { x: 4; y: 1; width: parent.width - 8; height: 1; color: Qt.rgba(1, 1, 1, 0.14) } }
 }

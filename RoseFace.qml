@@ -59,7 +59,7 @@ Item {
     Loader {
         anchors.fill: parent
         active: f._made && (!Theme.rose || !f.asRow || f._woke)       // a rose row has nothing until it is first touched
-        sourceComponent: !Theme.rose ? (f.plain ? plainFace : smoothFace) : f.asRow ? rowFace : f.asWell ? wellFace : plateFace
+        sourceComponent: !Theme.rose ? (f.plain ? plainFace : smoothFace) : f.asRow ? rowFace : f.asWell ? wellFace : (f.carved || f.asField) ? inputFace : plateFace
     }
     Loader {
         anchors.fill: parent
@@ -77,6 +77,9 @@ Item {
             HoverWash { anchors.fill: parent; rose: true; radius: f.roseRadius; hovered: f.hot && !f.on; pressed: f.pressed }
             RimLight { visible: f.on; anchors.fill: parent; radius: f.roseRadius; small: true; spill: 0; ignite: false; on: f.on; onLit: f.rowLit; pressed: f.pressed }
         } }
+    // Midnight Ink: what you type in or toggle is a small matte well; the caret / hover wakes its quiet ice edge
+    Component { id: inputFace
+        MatteWell { radius: f.roseRadius; grain: false; ringed: f.hot && !f.asField; focused: f.asField && f.hot } }
     Component { id: plateFace
         RimLight {
             radius: f.roseRadius

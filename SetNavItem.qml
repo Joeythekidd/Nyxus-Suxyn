@@ -21,8 +21,10 @@ Item {
     Layout.fillWidth: true
     implicitHeight: 38
 
-    Loader { active: Theme.rose && nav.selected; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rPlate; small: true; on: nav.selected
-        ignite: false; spill: 0.7; hot: hov.hovered } }
+    // Midnight Ink: the selected item is a brighter matte tile with a thin ice marker on its left edge
+    Rectangle { visible: Theme.rose && nav.selected; anchors.fill: parent; radius: Theme.rPlate; antialiasing: true
+        color: Theme.matteControlHover; border.width: 1; border.color: Theme.matteHairline
+        Rectangle { x: 0; y: 9; width: 2; height: parent.height - 18; radius: 1; color: Theme.accentIceDim } }
     HoverWash { visible: Theme.rose; rose: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; hovered: hov.hovered && !nav.selected }
     Rectangle {
         anchors.fill: parent

@@ -82,7 +82,7 @@ Item {
         carved: true; small: true; sink: false; spillA: 0
         rimFloor: 0.34; litHover: 0
         hot: hh.hovered || input.activeFocus
-        Rectangle { visible: Theme.rose; x: 4; y: parent.height - 1; width: parent.width - 8; height: 1
+        Rectangle { visible: false; x: 4; y: parent.height - 1; width: parent.width - 8; height: 1
             gradient: Gradient { orientation: Gradient.Horizontal
                 GradientStop { position: 0.0; color: Theme.soften(Theme.roseCobalt, input.activeFocus ? 1 : 0.62) }
                 GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, input.activeFocus ? 1 : 0.40) }

@@ -147,13 +147,22 @@ Item {
     width: parent ? parent.width : implicitWidth
     height: implicitHeight
 
-    StartSlab {
-        anchors.fill: parent
-        cornerRadius: Theme.r2
-        level: 1
-        floorOn: true
-        lifted: row.hot
-        ground: Theme.elevated
+    // Midnight Ink: a row is no longer its own card. Inside a SetCard the SECTION is one matte well and rows are
+    // separated by hairlines; a row used on its own (outside a SetCard) gets a well of its own.
+    readonly property bool inCard: row.parent !== null && row.parent.anyCaption !== undefined
+    readonly property bool lastInGroup: {
+        var k = row.parent ? row.parent.children : [], seen = false;
+        for (var i = k.length - 1; i >= 0; i--) {
+            if (k[i] === row) return !seen;
+            if (k[i] && k[i].visible && k[i].height > 0) seen = true;
+        }
+        return true;
+    }
+    MatteWell { visible: !row.inCard; anchors.fill: parent; radius: Theme.r2 }
+    Rectangle {
+        visible: row.inCard && !row.lastInGroup
+        x: Theme.s6; y: row.height - 1; width: row.width - 2 * Theme.s6; height: 1
+        color: Theme.matteHairline
     }
     Rectangle {
         anchors.fill: parent; radius: Theme.r2; antialiasing: true

@@ -49,8 +49,28 @@ Item {
     }
     Component.onCompleted: sw._findRow()
     onParentChanged: sw._findRow()
+    // Midnight Ink: the track is a small matte well, the knob a raised tile, ON = accentIceDim
+    Item {
+        id: mtrack
+        visible: Theme.rose
+        anchors.fill: parent
+        MatteWell { anchors.fill: parent; radius: height / 2; grain: false; ringed: hov.hovered || sw.rowHot }
+        Rectangle { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.accentIceDim
+            opacity: sw.checked ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.durHover } } }
+        Rectangle {
+            width: 16; height: 16; radius: 8; y: 4; antialiasing: true
+            x: sw.checked ? mtrack.width - 16 - 4 : 4
+            color: tap.pressed || hov.hovered ? Theme.matteControlHover : Theme.matteControl
+            border.width: 1; border.color: sw.checked ? Theme.iceHi : Theme.matteHairline
+            scale: tap.pressed ? 0.9 : 1.0
+            Behavior on x { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveSnap } }
+            Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
+        }
+    }
     RoseFace {
         id: track
+        visible: !Theme.rose
         on: sw.checked
         hot: hov.hovered || sw.rowHot
         pressed: tap.pressed
@@ -110,7 +130,7 @@ Item {
     Keys.onEnterPressed: sw.activate()
 
     RoseRing {
-        anchors.fill: track
+        anchors.fill: parent
         shown: sw.activeFocus && sw.enabled
         gap: 3; ringRadius: Theme.rFull; roseRadius: sw.height / 2
         today: Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
