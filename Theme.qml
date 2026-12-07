@@ -3217,6 +3217,15 @@ Singleton {
     readonly property color chipMiArcB:       "#6E8FA8"
     readonly property color chipMiRing:       Qt.rgba(200/255, 220/255, 255/255, 0.10)
     readonly property color chipMiInk:        "#C7CBD8"
+    // the mock's .chip states (Midnight Ink): sheen, hover ring / arc, the ON ice tile
+    readonly property color chipMiSheen:      Qt.rgba(214/255, 240/255, 255/255, 0.14)
+    readonly property color chipMiHotRing:    Qt.rgba(200/255, 220/255, 255/255, 0.20)
+    readonly property color chipMiHotArc:     Qt.rgba(214/255, 240/255, 255/255, 0.22)
+    readonly property color chipMiOnTop:      "#123A40"
+    readonly property color chipMiOnFoot:     "#081E22"
+    readonly property color chipMiOnArc:      Qt.rgba(214/255, 240/255, 255/255, 0.50)
+    readonly property color chipMiOnRing:     Qt.rgba(127/255, 196/255, 204/255, 0.42)
+    readonly property color chipMiDrop:       Qt.rgba(0, 0, 0, 0.35)
     readonly property real  chipRadiusK:    0.25                      // plate radius / plate size (116 / 460)
     readonly property real  chipArcInsetK:  0.117                     // arc inset from the plate side / plate width (54 / 460)
     readonly property real  chipArcYK:      0.074                     // arc centre below the plate top / plate height (34 / 460)

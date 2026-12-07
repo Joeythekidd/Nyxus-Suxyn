@@ -69,7 +69,47 @@ Item {
     }
     Component.onCompleted: rl._ready = true
 
+    // Midnight Ink: under rose the plate is the mock's matte tile (.chip / .btn.second); the shader below stays for
+    // the non-rose look, `heat` (real-warning colour), the play key, the etched cuts and unequal corners
+    readonly property bool _matte: Theme.rose && !rl.heat && !rl.playKey && rl.cutTL <= 0 && rl.cutBR <= 0 && rl.radiusL < 0
+    readonly property real _r: Math.min(rl.radius, Math.min(rl.width, rl.height) / 2)
+    Item {
+        id: mt
+        visible: rl._matte
+        anchors.fill: parent
+        opacity: rl.pressed && !rl.still ? 0.9 : 1
+        transform: Translate { y: rl.pressed && !rl.still && !rl.well ? 1 : 0 }
+        // the well (switch track, check box): the recessed look; ON lights it with the ice tile
+        MatteWell { visible: rl.well && rl.body; anchors.fill: parent; radius: rl._r; grain: false; ringed: rl._hov && !rl.on }
+        // a raised tile
+        Rectangle { visible: !rl.well && rl.body; x: 0; y: 1; width: parent.width; height: parent.height; radius: rl._r; color: Theme.chipMiDrop; opacity: 0.6 }
+        Rectangle {
+            visible: rl.body && !rl.well
+            anchors.fill: parent; radius: rl._r; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0; color: rl.on ? Theme.chipMiOnTop : (rl._hov ? Theme.matteControlHover : Theme.chipMiGroundTop) }
+                GradientStop { position: 1; color: rl.on ? Theme.chipMiOnFoot : Theme.chipMiGroundFoot } }
+        }
+        // ON on a well / light-only: the ice fill
+        Rectangle {
+            visible: rl.on && (rl.well || !rl.body)
+            anchors.fill: parent; radius: rl._r; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0; color: Theme.chipMiOnTop }
+                GradientStop { position: 1; color: Theme.chipMiOnFoot } }
+        }
+        // the sheen (1 px lit top line) and the ring
+        Rectangle { visible: rl.body && !rl.well || rl.on; x: Math.max(2, rl._r * 0.7); y: 1; width: Math.max(0, parent.width - 2 * x); height: 1
+            color: rl.on ? Theme.chipMiOnArc : (rl._hov ? Theme.chipMiHotArc : Theme.chipMiSheen) }
+        Rectangle {
+            visible: (rl.body && !rl.well) || rl.on
+            anchors.fill: parent; radius: rl._r; antialiasing: true; color: "transparent"
+            border.width: 1; border.color: rl.on ? Theme.chipMiOnRing : (rl._hov ? Theme.chipMiHotRing : Theme.chipMiRing)
+        }
+    }
+
     ShaderEffect {
+        visible: !rl._matte
         x: -rl.margin; y: -rl.margin
         width: Math.round(rl.width) + 2 * rl.margin; height: Math.round(rl.height) + 2 * rl.margin   // whole pixels: the rim stays 1 px
         property vector2d size: Qt.vector2d(width, height)
