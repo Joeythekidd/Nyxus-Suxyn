@@ -314,6 +314,7 @@ SetPage {
                     SetButton {
                         visible: Sys.hasAppNotifyRule(ar.modelData)
                         text: qsTr("Reset")
+                        second: true
                         small: true
                         ghost: true
                         onClicked: { Sys.clearAppNotifyRule(ar.modelData); page._rulesTick++; }

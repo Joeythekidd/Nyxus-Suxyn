@@ -1346,13 +1346,7 @@ AppWindow {
                 Layout.preferredHeight: win.prog ? 92 : win.displayH
                 visible: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph"
 
-                StartSlab {
-                    anchors.fill: parent
-                    cornerRadius: Theme.r2
-                    level: 1
-                    floorOn: true
-                    ground: Theme.elevated
-                }
+                MatteWell { anchors.fill: parent; radius: Theme.r2 }      // Midnight Ink: the display is a well
 
                 RowLayout {
                     id: chipRow

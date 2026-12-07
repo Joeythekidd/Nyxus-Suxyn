@@ -570,6 +570,7 @@ SetPage {
             available: page.lensHere && page.zoom > 1.001
             SetButton {
                 text: qsTr("Reset")
+                second: true
                 tone: page.tone
                 onClicked: page.lens("reset")
             }

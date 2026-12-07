@@ -212,6 +212,7 @@ Item {
         }
 
         // ── THE MATERIAL: the canonical floating slab (approved: SetSlab floorOn, seam, inset 1) ──
+        DeepShadow { anchors.fill: parent; radius: card.rad; crit: card.lit }
         StartSlab {
             anchors.fill: parent
             cornerRadius: card.rad

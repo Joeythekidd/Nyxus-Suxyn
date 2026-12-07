@@ -703,6 +703,7 @@ Item {
     }
 
     // ══ the card ════════════════════════════════════════════════════════════════════════════
+    DeepShadow { anchors.fill: parent; radius: Theme.r3 }
     StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; seam: true; floorOn: false }
     // a click on the card's own ground must not fall through to whatever dismisses the flyout
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }

@@ -480,6 +480,7 @@ SetPage {
             Row {
                 SetButton {
                     text: qsTr("Reset settings")
+                    second: true
                     danger: true
                     confirmText: qsTr("Yes, reset all Nyxus settings")
                     busy: resetProc.running

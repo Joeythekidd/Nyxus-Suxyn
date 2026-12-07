@@ -537,6 +537,7 @@ SetPage {
                     SetButton {
                         visible: !permReset.running || page.resetApp === String(permRow.modelData.app)
                         text: qsTr("Reset")
+                        second: true
                         danger: true
                         confirmText: qsTr("Click again · resets all of its permissions")
                         tone: page.tone

@@ -57,6 +57,8 @@ Item {
     // accented"; decided for the owner and logged): `primary` no longer paints anything. It is kept
     // so the pages that set it do not break, and the face it used to get is the face every button has.
     property bool primary: false
+    // Midnight Ink .btn.second: a matte tile with a hairline, no ice fill (Reset / Discard / Reset to defaults)
+    property bool second: false
     // 2026-11-25 instrument family: quiet variant (hairline, no ground) and
     // the compact size. Both default off, so every existing call is unchanged.
     // ROUND 2: `ghost` and `small` no longer change the button either (same face, edge, height,
@@ -307,6 +309,9 @@ Item {
             pressed: btn._down
         }
 
+        Rectangle { visible: Theme.rose && btn.second && !btn.primary && !btn.danger; anchors.fill: parent; radius: face.radius; antialiasing: true
+            color: btn._lit ? Theme.matteControlHover : Theme.matteControl; border.width: 1; border.color: Theme.matteHairline
+            opacity: btn._off ? 0.4 : 1 }
         // Midnight Ink: the primary button carries the top highlight (a lit 1 px line) and an ice-dim edge
         Rectangle { visible: Theme.rose && btn.primary && !btn._off && !btn.danger; x: Theme.r1; y: 1; width: parent.width - 2 * Theme.r1; height: 1
             color: Qt.rgba(1, 1, 1, 0.30) }

@@ -1360,6 +1360,7 @@ SetPage {
             sub: qsTr("Puts the screens back where they are now")
             SetButton {
                 text: qsTr("Reset")
+                second: true
                 tone: page.tone
                 onClicked: page.resetArrangement()
             }
@@ -1445,6 +1446,7 @@ SetPage {
             sub: qsTr("Keeps the mirroring as it is now")
             SetButton {
                 text: qsTr("Reset")
+                second: true
                 tone: page.tone
                 onClicked: page.resetMirrorDraft()
             }

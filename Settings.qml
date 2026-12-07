@@ -703,6 +703,7 @@ FloatingWindow {
         // canonical widget material with the floating-surface floor (1b / 1c). It used to be a
         // hand-drawn stack here at elevation 2: a 20 px bloom, a ReactiveEdge, a mirror at depth
         // 20 / strength 1.0 - brighter and busier than the widgets it is meant to match.
+        DeepShadow { anchors.fill: parent; radius: Theme.r3 }
         StartSlab {
             anchors.fill: parent
             cornerRadius: Theme.r3

@@ -489,6 +489,7 @@ Item {
     }
 
     // ==== the slab: five layers from ONE component ==================================================
+    DeepShadow { anchors.fill: parent; radius: Theme.r2 }
     StartSlab {
         id: slab
         anchors.fill: parent

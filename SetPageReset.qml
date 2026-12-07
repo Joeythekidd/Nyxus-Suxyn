@@ -181,6 +181,7 @@ SetPage {
                 SetButton {
                     visible: page.keyCount > 0 && page.loaded
                     text: qsTr("Reset all")
+                    second: true
                     danger: true
                     confirmText: qsTr("Reset everything")
                     onClicked: SettingsStore.resetAll()
