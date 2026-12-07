@@ -120,6 +120,7 @@ Item {
     }
     Text {
         visible: ai.letterPlate; anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: ai.name.charAt(0).toUpperCase()
         color: Qt.color(Theme.lookLayer[5])
         opacity: Theme.aLogo
