@@ -3177,6 +3177,9 @@ Singleton {
     readonly property color matteKnobOnTop:    "#F2FBFC"   // .tg[aria-checked]::after on knob — near-white, not a hole
     readonly property color matteKnobOnFoot:   "#CFE9EC"
     readonly property color matteTrackOnFoot:  "#2A565C"   // .tg[aria-checked] track  90deg from this to accentIceDim
+    readonly property color matteThumbTop:     "#EAF8FA"   // .sl .th                 the slider pearl, 180deg to foot
+    readonly property color matteThumbFoot:    "#B7DEE3"
+    readonly property color matteThumbRing:    Qt.rgba(6/255, 23/255, 26/255, 0.6)    // the dark 1 px collar that seats it
     // ── polish-1207 P3 · THE TRACK ──────────────────────────────────────────────────────────────────────────────────
     // --trackOff: the groove a slider, a meter or a progress bar runs in. The sliders and the Monitor / Files / Vitals
     // meters were drawing a bare hairline, so a value at 20 % was indistinguishable from a value at 0.

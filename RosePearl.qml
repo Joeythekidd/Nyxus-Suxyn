@@ -16,8 +16,15 @@ Item {
     Rectangle { anchors.centerIn: parent; width: 16 + 2 * (pr.held ? 4 : 3); height: width; radius: width / 2
         color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, pr.held ? 0.22 : 0.16); opacity: (pr.hot || pr.held) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
+    // polish-1207: the thumb is the PEARL, not a dark tile. The Ink port painted it `matteControl` (#15151F), so the
+    // one part of a slider you are meant to grab rendered as a black disc sitting on its own lit fill (fence
+    // polish-ab, Settings > Sound "Voice volume"). Same mistake as the switch knob. The mock's `.sl .th` is a
+    // near-white pearl seated by a DARK collar, with a contact shadow — the light is on the thing you touch.
+    Rectangle { anchors.centerIn: parent; width: 16; height: 16; radius: 8; antialiasing: true
+        color: Qt.rgba(0, 0, 0, 0.6); y: 1 }
     Rectangle { anchors.fill: parent; radius: 8; antialiasing: true
-        color: (pr.hot || pr.held) ? Theme.matteControlHover : Theme.matteControl
-        border.width: 1; border.color: (pr.hot || pr.held) ? Theme.accentIceDim : Theme.matteHairline
-        Rectangle { x: 4; y: 1; width: parent.width - 8; height: 1; color: Qt.rgba(1, 1, 1, 0.14) } }
+        gradient: Gradient {
+            GradientStop { position: 0; color: Theme.matteThumbTop }
+            GradientStop { position: 1; color: Theme.matteThumbFoot } }
+        border.width: 1; border.color: Theme.matteThumbRing }
 }
