@@ -3012,28 +3012,16 @@ Singleton {
     // the shader input exactly what the literal vectors gave it.
     // ── POOL DEPTH TINT (owner 2026-12-06: "make the plum/teal corner pools more visible") ──────────────
     // Peak alpha of the two corner pools GlassEdgeFine's bleed.frag draws (plum = poolA, teal = poolB). Were literals .100 / .070.
-    readonly property real glassPoolPlumA:   0.100
-    readonly property real glassPoolTealA:   0.070
+    readonly property real glassPoolPlumA:   0.48
+    readonly property real glassPoolTealA:   0.34
     // The third (bottom, plum-body) pool keeps its old alpha.
-    // ── SEPT-ORIGINAL GLASS (owner 2026-12-06: "I want the glass look back like I showed you", Sept 10 Calculator) ──
-    // Glass-specific tokens only (the global plum/teal/sweep tokens are untouched). Pools above are back to the original
-    // colours and strengths (.100/.070/.085, reach 1.0, no swell thinning, no seam pick-up); below, the Sep-06 perimeter sweep
-    // (pane.frag S0..S4, teal > azure > indigo > violet > wine plum) and the Sep-06 rim/bloom at elevation 1 (cards).
-    readonly property var glassSweepStops: lookMagma ? lookSweep : ["#0aa2d6", "#064f95", "#1e03ad", "#521e72", "#891955"]
-    function glassSweepStop(i) {
-        var s = glassSweepStops[i];
-        var c = (s && s.r !== undefined) ? s : Qt.color(s);
-        return Qt.vector4d(c.r, c.g, c.b, 1.0);
-    }
-    readonly property real glassRim1:   lookMagma ? e1Rim : 0.58
-    readonly property real glassBloom1: lookMagma ? e1Bloom : 0
     readonly property real glassPoolBodyA:   0.085
     // Pool radii multiplier (1.0 = the old reach): +18 %. Shared by bleed.frag and swell.frag (they must agree).
-    readonly property real glassPoolReach:   1.0
+    readonly property real glassPoolReach:   1.18
     // The swell (ground ramp, .84/.89/.93 alpha) thins to this alpha over the pools only; the body keeps its own.
-    readonly property real glassPoolSwellA:  0
+    readonly property real glassPoolSwellA:  0.70
     // The seam (1 px outline) takes the pool colour near the pools: how far (0..1) and its alpha at full pick-up.
-    readonly property real glassSeamPick:    0
+    readonly property real glassSeamPick:    1.0
     readonly property real glassSeamPickA:   0.65
     // ICE pool colours restored to the originals (GlassEdge.qml @ 99bfe9f, 2026-11-24): wine plum #AE206C / teal #0AA2D6 / plum-body #891955.
     // 48f6336 (11-29) had changed them to neon violet/cyan. Glass pools + seam pick-up only; the global plum tokens are untouched.
