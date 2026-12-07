@@ -12,7 +12,14 @@ import QtQuick
 //   thumb   slider needle (2 device px, 1-hair void gaps, 1-hair caps)
 Item {
     id: pb
+    // polish-1207 H: a read-only reading travels to its new value (Monitor's meters, the Hardware gauges, the
+    // flyout readouts all come through here). `thumb` means this pip bar IS a slider needle following the
+    // pointer, so it is excluded — easing a control under your own finger reads as lag, not as polish.
     property real frac: 0
+    Behavior on frac {
+        enabled: !pb.thumb
+        NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove }
+    }
     property bool hot: false
     property color on: FaceKit.instAcc
     property int pipH: Theme.instPipH

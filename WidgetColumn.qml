@@ -327,7 +327,15 @@ Flickable {
     component Groove: Item {
         id: b
         property bool warm: false
+        // polish-1207 H — A READING SWEEPS, IT DOES NOT SNAP (Joseph 12-07: the system needs "a little life
+        // into key elements"). Every meter, gauge and bar in the shell jumped straight to its new sample, which
+        // is what a NUMBER DISPLAY does; an INSTRUMENT travels to it. This is the cheapest life in the system:
+        // no new colour, no new element, no permanent animation — one eased move when the value actually
+        // changes, then static again. It uses the Theme duration tokens, so Reduce motion zeroes it for free.
+        // READ-ONLY displays only. A control that follows the pointer (a slider) must NEVER be eased: lag
+        // under your own finger reads as broken, not as polish.
         property real value: 0
+        Behavior on value { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         height: 8
         SmoothRect { visible: !Theme.rose; anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.soften(Theme.void_, 0.9)
             border.width: Theme.hair; border.color: Theme.soften(Theme.textValue, 0.07) }
@@ -350,7 +358,10 @@ Flickable {
     // the arc gauge, drawn at device resolution (FxRing)
     component Ring: Canvas {
         id: rg
+        // polish-1207 H: the gauge needle travels to the new reading (see the Groove note above). The arc is
+        // painted on change only, so the Behavior simply gives it more frames to paint through, not a clock.
         property real p: 0
+        Behavior on p { NumberAnimation { duration: Theme.durSettle; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         property color track: Qt.rgba(1, 1, 1, 0.08)
         property color arc: col.vitalsLine
         // ROSE (PORT.md 3.3 gauge): the arc on the ramp (each part the ramp at its place on the dial), a white tip,
