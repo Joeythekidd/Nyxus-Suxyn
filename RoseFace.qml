@@ -84,8 +84,10 @@ Item {
             Rectangle { visible: f.on && f.rowMarker; x: 0; y: Math.min(8, parent.height / 4); width: 2; height: parent.height - 2 * y; radius: 1; color: Theme.accentIceDim }
         } }
     // Midnight Ink: what you type in or toggle is a small matte well; the caret / hover wakes its quiet ice edge
+    // polish-1207 P1: a field / carved control is CONTROL-sized, so it takes the mock's `--hairStrong` edge
+    // (`.field`, `.cb`, `.radio`); the big data wells keep `--hair`. Before this a Filter box read as empty space.
     Component { id: inputFace
-        MatteWell { radius: f.roseRadius; grain: false; ringed: f.hot && !f.asField; focused: f.asField && f.hot } }
+        MatteWell { radius: f.roseRadius; grain: false; strong: true; ringed: f.hot && !f.asField; focused: f.asField && f.hot } }
     Component { id: plateFace
         RimLight {
             radius: f.roseRadius

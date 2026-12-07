@@ -13,6 +13,10 @@ Item {
     property bool focused: false
     property bool ringed: false
     property bool grain: true
+    // polish-1207 P1: a CONTROL-sized well (a switch track, a check box, a radio, a field, a seg track) wears the
+    // mock's heavier `--hairStrong` edge; the big wells that hold data keep `--hair`. Default stays the big-well line
+    // so every existing caller is unchanged.
+    property bool strong: false
     default property alias content: inner.data
 
     Rectangle {                                    // the fill
@@ -51,7 +55,7 @@ Item {
         anchors.fill: parent; radius: w.radius; antialiasing: true
         color: "transparent"
         border.width: 1
-        border.color: Theme.matteHairline
+        border.color: w.strong ? Theme.matteHairStrong : Theme.matteHairline
     }
     Rectangle {                                    // an active pane: a quiet ice-dim edge
         anchors.fill: parent; radius: w.radius; antialiasing: true

@@ -113,7 +113,7 @@ Item {
                 visible: tile.upd === null
                 textFormat: Text.PlainText
                 text: tile.inst ? qsTr("Installed") : (tile.store ? tile.store.fmtBytes(tile.app.instSize) : "")
-                color: tile.inst ? Theme.ok : Theme.textDim
+                color: tile.inst ? Theme.okMi : Theme.textDim
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight

@@ -130,10 +130,10 @@ Flickable {
                     spacing: Theme.s3
                     Layout.topMargin: Theme.s2
                     StoreChip { text: dt.view ? dt.s.srcLabel(dt.view) : ""; tone: dt.view ? dt.s.srcColor(dt.view) : Theme.accInk }
-                    StoreChip { visible: dt.inst; text: qsTr("Installed %1").arg(dt.info.installedVersion || ""); tone: Theme.ok }
+                    StoreChip { visible: dt.inst; text: qsTr("Installed %1").arg(dt.info.installedVersion || ""); tone: Theme.okMi }
                     StoreChip { visible: dt.upd !== null; text: dt.upd ? qsTr("Update to %1").arg(dt.upd.to) : ""; tone: Theme.weave; strong: true }
                     StoreChip { visible: dt.upd !== null && dt.upd.restart === true; text: qsTr("Needs a restart"); tone: Theme.weave }
-                    StoreChip { visible: dt.info.outOfDate === true; text: qsTr("Flagged out of date"); tone: Theme.warn }
+                    StoreChip { visible: dt.info.outOfDate === true; text: qsTr("Flagged out of date"); tone: Theme.warnMi }
                     StoreChip { visible: dt.a && !!dt.a.category; text: dt.a ? (dt.a.category || "") : ""; tone: Theme.textMuted }
                     Text {
                         renderType: Theme.textCrisp
@@ -342,7 +342,7 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: Theme.s3
                         visible: !(dt.s && dt.s.detailInfoLoading)
-                        StoreChip { visible: rr.rt.ageHas === true; text: rr.ageText(); tone: (rr.rt.ageLevel || 0) >= 2 ? Theme.warn : Theme.ok }
+                        StoreChip { visible: rr.rt.ageHas === true; text: rr.ageText(); tone: (rr.rt.ageLevel || 0) >= 2 ? Theme.warnMi : Theme.okMi }
                         StoreChip { visible: rr.rt.verified === true; text: rr.rt.verifiedBy ? qsTr("Verified · %1").arg(rr.rt.verifiedBy) : qsTr("Verified developer"); tone: Theme.accInk }
                         StoreChip { visible: (rr.rt.releaseCount || 0) > 0; text: rr.rt.releaseCount === 1 ? qsTr("1 release listed") : qsTr("%1 releases listed").arg(rr.rt.releaseCount); tone: Theme.textMuted }
                         StoreChip { visible: !!dt.as_.license; text: dt.as_.license || ""; tone: Theme.textMuted }
@@ -385,7 +385,7 @@ Flickable {
                                 color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                             }
                             StoreChip { visible: rel.index === 0 && dt.upd !== null; text: qsTr("New"); tone: Theme.weave }
-                            StoreChip { visible: rel.modelData.type && rel.modelData.type !== "stable"; text: rel.modelData.type || ""; tone: Theme.warn }
+                            StoreChip { visible: rel.modelData.type && rel.modelData.type !== "stable"; text: rel.modelData.type || ""; tone: Theme.warnMi }
                         }
                         Repeater {
                             model: rel.modelData.notes.slice(0, rel.index === 0 ? 10 : 3)
@@ -485,13 +485,13 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: aurCol.implicitHeight + 2 * Theme.s5
                     visible: dt.src === "aur"
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warn, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warn, 0.55) }
+                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warnMi, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warnMi, 0.55) }
                     ColumnLayout {
                         id: aurCol
                         anchors.fill: parent; anchors.margins: Theme.s5
                         spacing: Theme.s2
                         RowLayout { spacing: Theme.s3
-                            SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                            SetGlyph { name: "warn"; size: 14; color: Theme.warnMi }
                             Text { renderType: Theme.textCrisp; text: qsTr("Made by the community"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold } }
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true
@@ -600,7 +600,7 @@ Flickable {
                         readonly property bool have: !!dt.s.installedIndex[od.pkg]
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        SetGlyph { name: od.have ? "check" : "plus"; size: 12; color: od.have ? Theme.ok : Theme.textDim }
+                        SetGlyph { name: od.have ? "check" : "plus"; size: 12; color: od.have ? Theme.okMi : Theme.textDim }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0

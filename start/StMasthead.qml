@@ -116,7 +116,7 @@ RowLayout {
                     spacing: Theme.s3
                     Rectangle {
                         Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3
-                        color: Sys.wifiOn ? Theme.ok : Theme.textDim
+                        color: Sys.wifiOn ? Theme.okMi : Theme.textDim
                         Layout.alignment: Qt.AlignVCenter
                     }
                     Text {

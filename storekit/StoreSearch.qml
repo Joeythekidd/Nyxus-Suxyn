@@ -125,7 +125,7 @@ ColumnLayout {
             required property string modelData
             renderType: Theme.textCrisp
             text: qsTr("Not searched: %1").arg(modelData)
-            color: Theme.warn; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+            color: Theme.warnMi; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
         }
     }
 
@@ -216,7 +216,7 @@ ColumnLayout {
                                 text: row.isCap ? "" : (row.a.version || row.a.availVersion || "")
                                 color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                             }
-                            StoreChip { visible: !row.isCap && row.a.outOfDate === true; text: qsTr("Out of date"); tone: Theme.warn }
+                            StoreChip { visible: !row.isCap && row.a.outOfDate === true; text: qsTr("Out of date"); tone: Theme.warnMi }
                         }
                         Text {
                             renderType: Theme.textCrisp

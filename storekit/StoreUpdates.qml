@@ -131,7 +131,7 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true
                             text: up.runLine(modelData)
-                            color: modelData.selfcheck === "failed" || modelData.kind === "FAIL" ? Theme.warn : Theme.textMuted
+                            color: modelData.selfcheck === "failed" || modelData.kind === "FAIL" ? Theme.warnMi : Theme.textMuted
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
                         }
                     }
@@ -141,7 +141,7 @@ ColumnLayout {
                     visible: up.runs.length > 0 && up.runs[0].selfcheck === "failed"
                     Layout.fillWidth: true
                     text: qsTr("The self-check after the last automatic update reported a problem. Its full report is in %1.").arg(up.au.log || "/var/log/nyxus-autoupdate.log")
-                    color: Theme.warn; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                    color: Theme.warnMi; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                 }
             }
             ColumnLayout {
@@ -173,8 +173,8 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: up.lu && up.lu.ok !== undefined
         Layout.preferredHeight: luCol.implicitHeight + 2 * Theme.s5
-        RoseFace { asWell: true; roseRadius: Theme.rPlate; edgeInk: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : "transparent"; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
-                     border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : Theme.soften(Theme.washInk, Theme.aWash) }
+        RoseFace { asWell: true; roseRadius: Theme.rPlate; edgeInk: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warnMi, 0.5) : "transparent"; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
+                     border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warnMi, 0.5) : Theme.soften(Theme.washInk, Theme.aWash) }
         ColumnLayout {
             id: luCol
             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -205,7 +205,7 @@ ColumnLayout {
                                up.lu.pair ? qsTr("snapshots %1 → %2").arg(up.lu.pre).arg(up.lu.post) : qsTr("no snapshot pair recorded"),
                                up.lu.kernel ? qsTr("kernel or driver included") : "",
                                up.lu.status !== "completed" ? qsTr("did not finish") : ""].filter(function (x) { return x.length; }).join("  ·  ")
-                        color: up.lu.found && up.lu.status !== "completed" ? Theme.warn : Theme.textMuted
+                        color: up.lu.found && up.lu.status !== "completed" ? Theme.warnMi : Theme.textMuted
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                     }
                 }
@@ -256,11 +256,11 @@ ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
             Layout.preferredHeight: 44
-            SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warn, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warn, 0.5) }
+            SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warnMi, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warnMi, 0.5) }
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                 spacing: Theme.s4
-                SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                SetGlyph { name: "warn"; size: 14; color: Theme.warnMi }
                 Text { renderType: Theme.textCrisp; text: qsTr("Arch news since your last update:"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                 Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 SetButton { small: true; ghost: true; text: qsTr("Read"); onClicked: up.s.openUrl(modelData.link) }
@@ -452,7 +452,7 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: up.flat.length === 0
             spacing: Theme.s4
-            SetGlyph { Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : (up.s && up.s.updError ? "warn" : "check"); size: 32; color: up.s && up.s.updChecking ? Theme.accInk : (up.s && up.s.updError ? Theme.warn : Theme.ok) }
+            SetGlyph { Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : (up.s && up.s.updError ? "warn" : "check"); size: 32; color: up.s && up.s.updChecking ? Theme.accInk : (up.s && up.s.updError ? Theme.warnMi : Theme.okMi) }
             Text {
                 renderType: Theme.textCrisp
                 Layout.alignment: Qt.AlignHCenter

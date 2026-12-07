@@ -3157,6 +3157,30 @@ Singleton {
     readonly property color matteHairline:     Qt.rgba(200/255, 220/255, 255/255, 0.07)
     readonly property color matteShadowInner:  Qt.rgba(0, 0, 0, 0.45)
     readonly property real  matteGrainA:       0.03                 // monochrome noise, 2 to 3 % (textures/matte-grain.png)
+    // ── polish-1207 P1 · THE SECOND HAIRLINE ────────────────────────────────────────────────────────────────────────
+    // The mock has TWO, and the difference is what tells a CONTROL from a CONTENT WELL:
+    //   --hair       rgba(200,220,255,.07)  the big wells that hold data (a list, a page, a graph, a grouped section)
+    //   --hairStrong rgba(200,220,255,.12)  the control-sized surfaces (.tg track, .cb, .radio, .field, .btn.second,
+    //                                       the chosen .seg button, .pill)
+    // Only the first was ported on 12-07, so every control went out wearing the big-well hairline and read washed
+    // out: a switch you cannot find in a row (P2), a Filter box that looks like empty space, a seg with no track.
+    // A control is small, so its edge carries proportionally less ink — it needs the heavier line to read at all.
+    readonly property color matteHairStrong:   Qt.rgba(200/255, 220/255, 255/255, 0.12)
+    readonly property color matteSheen:        Qt.rgba(214/255, 240/255, 255/255, 0.06)   // --sheen:   a raised control's 1 px top line
+    readonly property color matteSheenHi:      Qt.rgba(214/255, 240/255, 255/255, 0.10)   // --sheenHi: the same, hovered / on a knob
+    // ── polish-1207 P2 · THE SWITCH ─────────────────────────────────────────────────────────────────────────────────
+    // Rendered 12-07 04:00 (fence polish-a, Settings > Sound): OFF was a flat matteControl knob on a matteWell track
+    // (~1.1:1 — the row looked like it had no switch), and ON was a BLACK knob punched out of a flat ice slab. The
+    // mock's `.tg` is the opposite way round: the knob is the lit part when it is on.
+    readonly property color matteKnobTop:      "#2A2A38"   // .tg::after              rest knob, 180deg to foot
+    readonly property color matteKnobFoot:     "#16161F"
+    readonly property color matteKnobOnTop:    "#F2FBFC"   // .tg[aria-checked]::after on knob — near-white, not a hole
+    readonly property color matteKnobOnFoot:   "#CFE9EC"
+    readonly property color matteTrackOnFoot:  "#2A565C"   // .tg[aria-checked] track  90deg from this to accentIceDim
+    // ── polish-1207 P3 · THE TRACK ──────────────────────────────────────────────────────────────────────────────────
+    // --trackOff: the groove a slider, a meter or a progress bar runs in. The sliders and the Monitor / Files / Vitals
+    // meters were drawing a bare hairline, so a value at 20 % was indistinguishable from a value at 0.
+    readonly property color matteTrackOff:     Qt.rgba(214/255, 240/255, 255/255, 0.07)
     readonly property color accentIce:         "#BFEFF4"
     readonly property color accentIceDim:      "#7FC4CC"
     readonly property color textValue:         "#ECEEF5"

@@ -309,9 +309,14 @@ Item {
             pressed: btn._down
         }
 
+        // .btn.second = control fill + the top sheen + the CONTROL hairline (polish-1207 P1: it was wearing the
+        // big-well .07 line and had no sheen, so a Reset / Discard button read as a flat patch)
         Rectangle { visible: Theme.rose && btn.second && !btn.primary && !btn.danger; anchors.fill: parent; radius: face.radius; antialiasing: true
-            color: btn._lit ? Theme.matteControlHover : Theme.matteControl; border.width: 1; border.color: Theme.matteHairline
-            opacity: btn._off ? 0.4 : 1 }
+            color: btn._lit ? Theme.matteControlHover : Theme.matteControl; border.width: 1
+            border.color: btn._lit ? Qt.rgba(200/255, 220/255, 255/255, 0.20) : Theme.matteHairStrong
+            opacity: btn._off ? 0.4 : 1
+            Rectangle { x: face.radius; y: 1; width: Math.max(0, parent.width - 2 * face.radius); height: 1
+                color: btn._lit ? Theme.matteSheenHi : Theme.matteSheen } }
         // Midnight Ink: the primary button carries the top highlight (a lit 1 px line) and an ice-dim edge
         Rectangle { visible: Theme.rose && btn.primary && !btn._off && !btn.danger; x: Theme.r1; y: 1; width: parent.width - 2 * Theme.r1; height: 1
             color: Qt.rgba(1, 1, 1, 0.30) }

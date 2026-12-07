@@ -63,14 +63,14 @@ ColumnLayout {
                         return qsTr("disabled");
                     return qsTr("unavailable");
                 }
-                tone: (win.inv.firmware && win.inv.firmware.secure_boot === true) ? Theme.ok : Theme.text
+                tone: (win.inv.firmware && win.inv.firmware.secure_boot === true) ? Theme.okMi : Theme.text
             }
             HwStatLine { win: hw.win;
                 label: qsTr("TPM")
                 value: (win.inv.firmware && win.inv.firmware.tpm && win.inv.firmware.tpm.present)
                        ? (qsTr("present") + (win.inv.firmware.tpm.version ? (" · v" + win.inv.firmware.tpm.version) : ""))
                        : ((win.inv.firmware) ? qsTr("absent") : "—")
-                tone: (win.inv.firmware && win.inv.firmware.tpm && win.inv.firmware.tpm.present) ? Theme.ok : Theme.text
+                tone: (win.inv.firmware && win.inv.firmware.tpm && win.inv.firmware.tpm.present) ? Theme.okMi : Theme.text
             }
             HwStatLine { win: hw.win; label: qsTr("Kernel"); value: (win.inv.firmware) ? win.n(win.inv.firmware.kernel) : "—" }
             HwStatLine { win: hw.win; label: qsTr("Architecture"); value: (win.inv.firmware) ? win.n(win.inv.firmware.arch) : "—" }

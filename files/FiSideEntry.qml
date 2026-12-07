@@ -33,6 +33,11 @@ Item {
         color: seDrop.containsDrag ? Theme.soften(Theme.accFill, 0.30) : (se.current ? Theme.soften(Theme.accFill, 0.20) : "transparent")
         border.width: se.current || seDrop.containsDrag ? 1 : 0
         border.color: Theme.soften(seDrop.containsDrag ? Theme.accInk : Theme.seamInk, 0.8)
+        // Midnight Ink (polish-1207 P4): the chosen place is the Settings-nav tile, not the lit ice box with a
+        // .42 ring that the ON plate gives it. A DRAG landing on it still lights up — that one is feedback, not
+        // a resting state, and it has to be unmistakable while the pointer is carrying a file.
+        asRow: Theme.rose && !seDrop.containsDrag
+        rowMarker: Theme.rose && se.current && !seDrop.containsDrag
     }
     Rectangle {
         visible: !Theme.rose && (se.current)
@@ -100,7 +105,8 @@ Item {
         anchors.rightMargin: Theme.s5
         anchors.bottomMargin: Theme.s3
         height: 3
-        Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.washDim, 0.18) }
+        // polish-1207 P3: the one track token (was soften(washDim, .18), a line you could not see the fill in)
+        Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.matteTrackOff }
         Rectangle {
             width: Math.max(2, Math.round(parent.width * Math.min(1, se.meter)))
             height: parent.height

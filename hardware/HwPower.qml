@@ -302,7 +302,7 @@ ColumnLayout {
             HwStatLine { win: pwrFlick.win;
                 label: qsTr("Health")
                 value: win.hasValue(win.batt.health_pct) ? (win.batt.health_pct + "%") : qsTr("not reported")
-                tone: (win.hasValue(win.batt.health_pct) && win.batt.health_pct < 80) ? Theme.warn : Theme.text
+                tone: (win.hasValue(win.batt.health_pct) && win.batt.health_pct < 80) ? Theme.warnMi : Theme.text
             }
             HwStatLine { win: pwrFlick.win; label: qsTr("Cycles"); value: (win.batt.cycle_count !== null && win.batt.cycle_count !== undefined) ? String(win.batt.cycle_count) : qsTr("not reported") }
             HwStatLine { win: pwrFlick.win; label: qsTr("Charge now"); value: win.hasValue(win.batt.now_wh) ? (Number(win.batt.now_wh).toFixed(1) + " Wh") : qsTr("not reported") }
@@ -325,7 +325,7 @@ ColumnLayout {
             HwStatLine { win: pwrFlick.win;
                 label: qsTr("AC adapter")
                 value: win.batt.ac === true ? qsTr("connected") : (win.batt.ac === false ? qsTr("on battery") : "—")
-                tone: win.batt.ac === true ? Theme.ok : Theme.text
+                tone: win.batt.ac === true ? Theme.okMi : Theme.text
             }
             HwStatLine { win: pwrFlick.win;
                 label: qsTr("Draw")

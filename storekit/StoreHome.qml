@@ -243,7 +243,7 @@ Flickable {
                         Layout.fillWidth: true
                         spacing: Theme.s4
                         SetGlyph { name: home.s && home.s.shownUpdates.length ? "refresh" : "check"; size: 16
-                                   color: home.s && home.s.shownUpdates.length ? Theme.accInk : Theme.ok }
+                                   color: home.s && home.s.shownUpdates.length ? Theme.accInk : Theme.okMi }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
@@ -308,7 +308,7 @@ Flickable {
                                 text: home.lastRun ? qsTr("Last run %1: %2").arg(home.s.fmtAgo(home.lastRun.ts))
                                                        .arg(home.lastRun.kind === "OK" ? (home.lastRun.selfcheck === "failed" ? qsTr("updated, self-check failed") : qsTr("updated"))
                                                             : home.lastRun.kind === "SKIP" ? qsTr("skipped") : home.lastRun.kind.toLowerCase()) : ""
-                                color: home.lastRun && home.lastRun.selfcheck === "failed" ? Theme.warn : Theme.textMuted
+                                color: home.lastRun && home.lastRun.selfcheck === "failed" ? Theme.warnMi : Theme.textMuted
                                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
                             }
@@ -388,7 +388,7 @@ Flickable {
                             renderType: Theme.textCrisp
                             textFormat: Text.PlainText
                             text: qsTr("%1 of %2 installed").arg(cc.modelData.installed).arg(cc.modelData.apps.length)
-                            color: cc.modelData.installed ? Theme.ok : Theme.textDim
+                            color: cc.modelData.installed ? Theme.okMi : Theme.textDim
                             font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                         }
                     }
@@ -539,11 +539,11 @@ Flickable {
                     Layout.preferredHeight: 112
                     Layout.preferredWidth: 1
                     RoseFace {
-                        roseRadius: Theme.rPlate; pressed: rfTap4.pressed; hot: nwHov.hovered; edgeInk: nw.manual ? Theme.soften(Theme.warn, 0.6) : "transparent"
+                        roseRadius: Theme.rPlate; pressed: rfTap4.pressed; hot: nwHov.hovered; edgeInk: nw.manual ? Theme.soften(Theme.warnMi, 0.6) : "transparent"
                         anchors.fill: parent; radius: Theme.r2
                         color: Theme.soften(Theme.void_, nwHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
-                        border.color: nw.manual ? Theme.soften(Theme.warn, 0.6) : nwHov.hovered ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
+                        border.color: nw.manual ? Theme.soften(Theme.warnMi, 0.6) : nwHov.hovered ? Theme.soften(Theme.seamInk, Theme.aFocus) : Theme.soften(Theme.washInk, Theme.aWash)
                     }
                     ColumnLayout {
                         anchors.fill: parent
@@ -556,7 +556,7 @@ Flickable {
                                 text: home.s.fmtDate(nw.modelData.ts)
                                 color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                             }
-                            StoreChip { visible: nw.manual; text: qsTr("Action needed"); tone: Theme.warn }
+                            StoreChip { visible: nw.manual; text: qsTr("Action needed"); tone: Theme.warnMi }
                             StoreChip { visible: nw.sinceUpdate && !nw.manual; text: qsTr("New"); tone: Theme.accInk }
                         }
                         Text {

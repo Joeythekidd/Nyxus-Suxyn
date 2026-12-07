@@ -83,9 +83,13 @@ Item {
         visible: n.cap.length === 0
         anchors.fill: parent
 
-        // ROSE: as the Settings index: the current entry is a plate that is ON
-        Loader { active: Theme.rose && n.current; anchors.fill: parent; sourceComponent: RimLight { radius: Theme.rPlate; small: true; on: n.current
-            ignite: false; spill: 0.7; hot: hh.hovered } }
+        // Midnight Ink (polish-1207 P4): the SAME chosen-entry treatment as the Settings index — a brighter
+        // matte tile with a thin ice marker on its left edge. It used to be a RimLight plate that is ON, which
+        // under Ink means the ice tile (#123A40) inside a .42 ice ring: a loud tinted box with a border all the
+        // way round, next to a Settings sidebar that uses a neutral tile and a 2 px marker. Two sidebars in one
+        // system cannot answer "which one am I on?" two different ways. The marker below is the one answer.
+        Rectangle { visible: Theme.rose && n.current; anchors.fill: parent; radius: Theme.rPlate; antialiasing: true
+            color: Theme.matteControlHover; border.width: 1; border.color: Theme.matteHairline }
         SmoothRect {
             visible: !Theme.rose
             anchors.fill: parent
@@ -96,10 +100,12 @@ Item {
         }
         Rectangle {
             visible: n.current
-            x: Theme.rose ? 2 : 0             // ROSE: it stands on the lit plate
+            x: 0
             anchors.verticalCenter: parent.verticalCenter
-            width: 4; height: 20; radius: 2
-            color: Theme.weave
+            // Midnight Ink: the marker is the 2 px ice line the Settings nav uses; the old 4 px copper bar was
+            // the pre-Ink mark and it sat on top of the (now removed) lit plate
+            width: Theme.rose ? 2 : 4; height: 20; radius: Theme.rose ? 1 : 2
+            color: Theme.rose ? Theme.accentIceDim : Theme.weave
         }
         HoverWash {
             anchors.fill: parent

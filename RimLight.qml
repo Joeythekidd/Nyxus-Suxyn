@@ -80,7 +80,7 @@ Item {
         opacity: rl.pressed && !rl.still ? 0.9 : 1
         transform: Translate { y: rl.pressed && !rl.still && !rl.well ? 1 : 0 }
         // the well (switch track, check box): the recessed look; ON lights it with the ice tile
-        MatteWell { visible: rl.well && rl.body; anchors.fill: parent; radius: rl._r; grain: false; ringed: rl._hov && !rl.on }
+        MatteWell { visible: rl.well && rl.body; anchors.fill: parent; radius: rl._r; grain: false; strong: true; ringed: rl._hov && !rl.on }
         // a raised tile
         Rectangle { visible: !rl.well && rl.body; x: 0; y: 1; width: parent.width; height: parent.height; radius: rl._r; color: Theme.chipMiDrop; opacity: 0.6 }
         Rectangle {

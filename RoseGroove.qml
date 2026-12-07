@@ -18,8 +18,13 @@ Item {
                                : g.warm ? [Theme.weaveDeep, Theme.weave, Theme.weaveGlow, Theme.weaveGlow, Theme.weaveGlow]
                                         : g.slider ? [Theme.roseCobalt, Theme.roseIndigo, Theme.roseViolet, Theme.rosePink, Theme.weaveGlow]
                                                    : Theme.roseRamp
-    // the groove
-    SmoothRect { anchors.fill: parent; radius: height / 2; color: Theme.roseGroove }
+    // the groove.
+    // polish-1207 P3: it was `Theme.roseGroove`, rgba(10,10,18,.8) — all but black. On a card that is itself nearly
+    // black that is not a groove, it is nothing, and the fill starting at #244B51 meant a slider at 20 % and a slider
+    // at 0 looked the same (fence polish-a, Settings > Sound "Voice volume", and Monitor's consumer bars). The mock's
+    // `--trackOff` is the other way round: a LIGHT translucent track, cut by the dark inner shadow from its top edge
+    // (which the next line already draws). Same recipe, visible reading.
+    SmoothRect { anchors.fill: parent; radius: height / 2; color: Theme.matteTrackOff }
     Rectangle { x: g.height / 2; y: 0; width: Math.max(0, g.width - g.height); height: 1; color: Theme.soften(Theme.roseInk, 0.9) }
     Rectangle { x: g.height / 2; y: g.height - 1; width: Math.max(0, g.width - g.height); height: 1; color: Theme.soften(Theme.roseLavender, 0.14) }
     // the fill: the ramp across its own width

@@ -30,7 +30,7 @@ Item {
         anchors.topMargin: 5
         size: 14
         name: nr.nt.icon || "info"
-        color: nr.nt.level === 2 ? Theme.danger : (nr.nt.level === 1 ? win.heat : (nr.nt.level === 0 ? Theme.ok : FaceKit.instDim))
+        color: nr.nt.level === 2 ? Theme.dangerMi : (nr.nt.level === 1 ? win.heat : (nr.nt.level === 0 ? Theme.okMi : FaceKit.instDim))
     }
     Text {
         renderType: Theme.textCrisp

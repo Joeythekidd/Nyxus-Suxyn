@@ -49,23 +49,49 @@ Item {
     }
     Component.onCompleted: sw._findRow()
     onParentChanged: sw._findRow()
-    // Midnight Ink: the track is a small matte well, the knob a raised tile, ON = accentIceDim
+    // Midnight Ink: the track is a small matte well, the knob a raised tile, ON = accentIceDim.
+    // polish-1207 P2 — THE KNOB IS THE LIT PART. Rendered 12-07 04:00 (fence polish-a, Settings > Sound) the first
+    // port had it backwards in both states: OFF was a flat `matteControl` knob on a `matteWell` track, ~1.1:1, so a
+    // row with a switch in it looked like a row with nothing in it; ON was a near-BLACK knob punched out of a flat
+    // ice slab, which reads as a hole rather than a control. The mock (`.tg`) is a lit track with a WHITE knob, both
+    // with a top sheen and the knob casting a small shadow, and the track a 90deg ramp rather than one flat colour.
     Item {
         id: mtrack
         visible: Theme.rose
         anchors.fill: parent
-        MatteWell { anchors.fill: parent; radius: height / 2; grain: false; ringed: hov.hovered || sw.rowHot }
-        Rectangle { anchors.fill: parent; radius: height / 2; antialiasing: true; color: Theme.accentIceDim
+        MatteWell { anchors.fill: parent; radius: height / 2; grain: false; strong: true; ringed: hov.hovered || sw.rowHot }
+        // ON: the track ramps across (deep teal into the ice), not one flat slab
+        Rectangle { anchors.fill: parent; radius: height / 2; antialiasing: true
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.matteTrackOnFoot }
+                GradientStop { position: 1; color: Theme.accentIceDim } }
             opacity: sw.checked ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durHover } } }
-        Rectangle {
-            width: 16; height: 16; radius: 8; y: 4; antialiasing: true
+            Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
+            // the lit track's own 1 px top line
+            Rectangle { x: 3; y: 1; width: Math.max(0, parent.width - 6); height: 1; radius: 1
+                color: Qt.rgba(227/255, 250/255, 252/255, 0.20) }
+        }
+        Rectangle {                                             // the knob's contact shadow (0 1px 2px rgb(0 0 0/.6))
+            width: 16; height: 16; radius: 8; y: 5; antialiasing: true
             x: sw.checked ? mtrack.width - 16 - 4 : 4
-            color: tap.pressed || hov.hovered ? Theme.matteControlHover : Theme.matteControl
-            border.width: 1; border.color: sw.checked ? Theme.iceHi : Theme.matteHairline
+            color: Qt.rgba(0, 0, 0, 0.6)
             scale: tap.pressed ? 0.9 : 1.0
             Behavior on x { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveSnap } }
             Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
+        }
+        Rectangle {
+            width: 16; height: 16; radius: 8; y: 4; antialiasing: true
+            x: sw.checked ? mtrack.width - 16 - 4 : 4
+            gradient: Gradient {
+                GradientStop { position: 0; color: sw.checked ? Theme.matteKnobOnTop
+                                                 : (tap.pressed || hov.hovered ? Theme.matteControlHover : Theme.matteKnobTop) }
+                GradientStop { position: 1; color: sw.checked ? Theme.matteKnobOnFoot : Theme.matteKnobFoot } }
+            scale: tap.pressed ? 0.9 : 1.0
+            Behavior on x { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveSnap } }
+            Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
+            // the knob's own top sheen (inset 0 1px 0 --sheenHi); on the lit knob it is already white, so it rests
+            Rectangle { visible: !sw.checked; x: 4; y: 1; width: parent.width - 8; height: 1; radius: 1
+                color: Theme.matteSheenHi }
         }
     }
     RoseFace {

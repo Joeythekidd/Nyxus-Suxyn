@@ -80,7 +80,7 @@ Flickable {
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                     spacing: Theme.s5
-                    SetGlyph { name: "user"; size: 16; color: Theme.warn }
+                    SetGlyph { name: "user"; size: 16; color: Theme.warnMi }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
@@ -252,7 +252,7 @@ Flickable {
                             Layout.fillWidth: true
                             spacing: Theme.s3
                             Rectangle { width: 6; height: 6; radius: 3
-                                        color: modelData.kind === "OK" ? (modelData.selfcheck === "failed" ? Theme.warn : Theme.ok) : (modelData.kind === "SKIP" || modelData.kind === "DRY-RUN") ? Theme.textDim : Theme.danger }
+                                        color: modelData.kind === "OK" ? (modelData.selfcheck === "failed" ? Theme.warnMi : Theme.okMi) : (modelData.kind === "SKIP" || modelData.kind === "DRY-RUN") ? Theme.textDim : Theme.dangerMi }
                             Text { renderType: Theme.textCrisp; Layout.preferredWidth: 84; text: Qt.formatDateTime(new Date(modelData.ts * 1000), "d MMM HH:mm")
                                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true

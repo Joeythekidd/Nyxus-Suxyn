@@ -592,7 +592,7 @@ Item {
                     readonly property color wellEdge: Theme.soften(Theme.seamInk, Theme.aBorder)
                     // [startglass-1206] nested glass = the recipe (WidgetColumn nests StartSlab r2 seam, no floor)
                     // [matte-well-1207] Phase A: the field is a MatteWell (no purple outline); focus = the thin ice ring
-                    MatteWell { anchors.fill: parent; radius: Theme.rPlate; focused: dSearch.activeFocus }
+                    MatteWell { anchors.fill: parent; radius: Theme.rPlate; strong: true; focused: dSearch.activeFocus }
                     HoverHandler { id: searchHov }
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter

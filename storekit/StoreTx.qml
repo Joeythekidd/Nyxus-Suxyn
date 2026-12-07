@@ -30,8 +30,8 @@ Item {
         return -1;
     }
     readonly property color tone: tx.running ? Theme.weave
-                                : (tx.s && tx.s.txState === "failed") ? Theme.danger
-                                : (tx.s && tx.s.txState === "done") ? Theme.ok : Theme.textMuted
+                                : (tx.s && tx.s.txState === "failed") ? Theme.dangerMi
+                                : (tx.s && tx.s.txState === "done") ? Theme.okMi : Theme.textMuted
     implicitHeight: head.implicitHeight + 2 * Theme.s5 + (tx.expanded ? logBox.height + Theme.s4 : 0)
     Behavior on implicitHeight { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
@@ -147,7 +147,7 @@ Item {
                     text: tx.running ? (tx.pr && tx.pr.label ? tx.pr.label : qsTr("Waiting for the package manager…"))
                                      : tx.failed && tx.s.txDetail.length ? tx.s.txDetail
                                      : (tx.s && tx.s.txLog.count ? tx.s.txLog.get(tx.s.txLog.count - 1).line : "")
-                    color: tx.failed && tx.s.txDetail.length ? Theme.soften(Theme.danger, 0.85) : Theme.textMuted
+                    color: tx.failed && tx.s.txDetail.length ? Theme.soften(Theme.dangerMi, 0.85) : Theme.textMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -261,8 +261,8 @@ Item {
                     renderType: Theme.textCrisp
                     textFormat: Text.PlainText
                     text: line
-                    color: line.indexOf("error") >= 0 || line.indexOf("failed") >= 0 ? Theme.danger
-                         : line.indexOf("warning") >= 0 ? Theme.warn : Theme.textMuted
+                    color: line.indexOf("error") >= 0 || line.indexOf("failed") >= 0 ? Theme.dangerMi
+                         : line.indexOf("warning") >= 0 ? Theme.warnMi : Theme.textMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WrapAnywhere

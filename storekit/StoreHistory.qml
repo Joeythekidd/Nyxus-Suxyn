@@ -58,7 +58,7 @@ ColumnLayout {
         }
         return t;
     }
-    function tone(k) { return k === "installed" || k === "reinstalled" ? Theme.ok : k === "removed" ? Theme.danger : k === "downgraded" ? Theme.warn : Theme.accInk; }
+    function tone(k) { return k === "installed" || k === "reinstalled" ? Theme.okMi : k === "removed" ? Theme.dangerMi : k === "downgraded" ? Theme.warnMi : Theme.accInk; }
     function glyph(k) { return k === "installed" || k === "reinstalled" ? "plus" : k === "removed" ? "minus" : k === "downgraded" ? "down" : "up"; }
     function word(k) { return k === "installed" ? qsTr("Installed") : k === "reinstalled" ? qsTr("Reinstalled") : k === "removed" ? qsTr("Uninstalled") : k === "downgraded" ? qsTr("Downgraded") : qsTr("Updated"); }
     function rowMenu(e) {

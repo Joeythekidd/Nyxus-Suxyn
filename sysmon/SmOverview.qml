@@ -156,7 +156,9 @@ ColumnLayout {
                         Rectangle {
                             visible: win.topKind !== 2
                             Layout.preferredWidth: 90; Layout.preferredHeight: 4; radius: 2
-                            color: Theme.soften(Theme.washInk, 0.08)
+                            // polish-1207 P3: the one track token, so the consumer bars read like every other
+                            // groove in the system instead of a flat line of their own
+                            color: Theme.matteTrackOff
                             Rectangle { width: parent.width * Math.min(1, tr.metric / 100); height: parent.height; radius: 2; color: win.topKind === 1 ? win.cPlum : win.topKind === 3 ? win.cLav : win.cTeal }
                         }
                         SmCellText {

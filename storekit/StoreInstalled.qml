@@ -250,7 +250,7 @@ ColumnLayout {
                             Layout.preferredWidth: 1
                         }
                         StoreChip { visible: ip.s.updateIndex[row.modelData.id] !== undefined; text: qsTr("Update"); tone: Theme.weave }
-                        StoreChip { visible: row.modelData.orphan === true; text: qsTr("Unneeded"); tone: Theme.warn }
+                        StoreChip { visible: row.modelData.orphan === true; text: qsTr("Unneeded"); tone: Theme.warnMi }
                     }
                     Text {
                         renderType: Theme.textCrisp
