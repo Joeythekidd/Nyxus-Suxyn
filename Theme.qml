@@ -2960,9 +2960,9 @@ Singleton {
     readonly property color paleInk:    rose ? "#BFEFF4" : lookPale
     readonly property color waterFill:  rose ? roseAzure : teal                       // rain, snow and humidity bars
     readonly property color plumFill:   rose ? roseViolet : plum                      // plum as a second series or a mark
-    readonly property color weave:      rose ? matteWarn : copper                      // the warm mark of what is chosen, new or "now"
-    readonly property color weaveGlow:  rose ? matteWarnGlow : copperGlow                 // the same as ink, or a lit end
-    readonly property color weaveDeep:  rose ? matteWarnDeep : copperDeep                // the cool start of a fill
+    readonly property color weave:      rose ? accentIce : copper                      // the warm mark of what is chosen, new or "now"
+    readonly property color weaveGlow:  rose ? iceHi : copperGlow                 // the same as ink, or a lit end
+    readonly property color weaveDeep:  rose ? iceDeep : copperDeep                // the cool start of a fill
     readonly property color seamInk:    rose ? (highContrast ? "#E3FAFC" : "#5E9299") : lookSeam                   // a hairline inside a surface (soften() it)
     // the small status lamp, for call sites outside the lock screen (StatusPip itself is shared with it): "live" is lavender
     // in rose, so it stays apart from the amber "waiting" and the warm "armed"
