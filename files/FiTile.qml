@@ -1,0 +1,55 @@
+import ".."
+import QtQuick
+
+// matte-tile-1206 STEP 2: a Files toolbar button drawn as the MatteTile (the extracted Start app-icon tile; ice/white strip = the default).
+// Same API as AppGhost (icon, mark, tip, keys, on, checked, enabled, tapped) so the toolbar changes only its type. No styling of its own:
+// the plate is MatteTile; the glyph is the house SetGlyph in the plate's own ink (Theme.matteInks[0]).
+Item {
+    id: t
+    property string icon: ""
+    property string mark: ""
+    property string tip: ""
+    property string keys: ""
+    property bool on: false
+    property bool checked: false
+    property int size: Theme.s10 - Theme.s2             // the plate: 36 px, 32 of it plate
+    signal tapped()
+
+    readonly property bool _lit: hov.hovered
+    implicitHeight: t.size
+    implicitWidth: t.size + (t.mark !== "" ? Theme.s2 + label.implicitWidth + Theme.s4 : 0)
+    opacity: !t.enabled ? 0.35 : (t.on || t.checked || t._lit) ? 1 : 0.86
+    Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
+
+    MatteTile {
+        id: tile
+        size: t.size
+        scale: tap.pressed ? 0.96 : 1
+        Behavior on scale { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
+        SetGlyph {
+            anchors.centerIn: parent
+            name: t.icon !== "" ? t.icon : "gear"
+            size: Theme.iconMenu
+            color: Theme.matteInks[0]
+        }
+    }
+    Text {
+        id: label
+        visible: t.mark !== ""
+        x: t.size + Theme.s2; anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: t.mark
+        color: Theme.text
+        font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.Medium
+        renderType: Theme.textCrisp
+    }
+    KitTip { hovered: hov.hovered; text: t.tip; kbd: t.keys }
+    HoverHandler { id: hov; enabled: t.enabled; cursorShape: Qt.PointingHandCursor }
+    TapHandler { id: tap; enabled: t.enabled; onTapped: t.tapped() }
+    Accessible.role: Accessible.Button
+    Accessible.name: t.tip !== "" ? t.tip : t.mark
+    Accessible.focusable: true
+    Accessible.checkable: t.checked
+    Accessible.checked: t.checked || t.on
+    Accessible.onPressAction: t.tapped()
+}

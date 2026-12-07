@@ -16,19 +16,15 @@ AppBar {
     // the ⋯ menu (View section), so nothing becomes unreachable.
     readonly property bool narrow: tb.width < 900
     readonly property bool tight: tb.width < 800        // measured: the narrow bar needs 784 px, the tight one 636
-    AppGhost { icon: "chevl"; tip: qsTr("Back"); keys: "Alt+←"; enabled: !!win.ap && win.ap.histIndex > 0; onTapped: win.ap.back() }
-    AppGhost { icon: "chev"; tip: qsTr("Forward"); keys: "Alt+→"; enabled: !!win.ap && win.ap.histIndex < win.ap.history.length - 1; onTapped: win.ap.forward() }
-    AppGhost { icon: "up"; tip: qsTr("Up one folder"); keys: "Alt+↑"; enabled: !!win.ap && win.ap.currentPath !== "/"; onTapped: win.ap.up() }
+    FiTile { icon: "chevl"; tip: qsTr("Back"); keys: "Alt+←"; enabled: !!win.ap && win.ap.histIndex > 0; onTapped: win.ap.back() }
+    FiTile { icon: "chev"; tip: qsTr("Forward"); keys: "Alt+→"; enabled: !!win.ap && win.ap.histIndex < win.ap.history.length - 1; onTapped: win.ap.forward() }
+    FiTile { icon: "up"; tip: qsTr("Up one folder"); keys: "Alt+↑"; enabled: !!win.ap && win.ap.currentPath !== "/"; onTapped: win.ap.up() }
     AppDiv {}
-    AppSeg {
-        small: tb.narrow
-        options: [{ value: "list", label: qsTr("List") }, { value: "grid", label: qsTr("Grid") },
-                  { value: "columns", label: tb.tight ? qsTr("Cols") : qsTr("Columns") }]
-        value: win.ap ? win.ap.viewMode : "list"
-        onSelected: function (v) { if (win.ap) win.ap.setView(v); }
-    }
+    FiTile { icon: "list"; tip: qsTr("List"); on: !win.ap || win.ap.viewMode === "list"; onTapped: { if (win.ap) win.ap.setView("list"); } }
+    FiTile { icon: "grid"; tip: qsTr("Grid"); on: !!win.ap && win.ap.viewMode === "grid"; onTapped: { if (win.ap) win.ap.setView("grid"); } }
+    FiTile { icon: "window"; tip: qsTr("Columns"); on: !!win.ap && win.ap.viewMode === "columns"; onTapped: { if (win.ap) win.ap.setView("columns"); } }
     AppDiv {}
-    AppGhost {
+    FiTile {
         id: newBtn
         icon: "plus"
         mark: tb.narrow ? "" : qsTr("New")
@@ -37,7 +33,7 @@ AppBar {
         onTapped: win.openMenuAt(newBtn, Qt.point(0, newBtn.height + 4), win.newEntries(), qsTr("New"))
     }
     trailing: [
-        AppGhost {
+        FiTile {
             icon: "search"
             tip: qsTr("Search")
             keys: "Ctrl+F"
@@ -46,7 +42,7 @@ AppBar {
             enabled: !!win.ap && !win.ap.inTrash
             onTapped: win.ap.searchMode ? win.ap.exitSearch() : win.ap.startSearch()
         },
-        AppGhost {
+        FiTile {
             visible: !tb.tight
             icon: "window"
             tip: qsTr("Split view")
@@ -56,7 +52,7 @@ AppBar {
             enabled: !win.pickMode
             onTapped: win.toggleSplit()
         },
-        AppGhost {
+        FiTile {
             visible: !tb.tight
             icon: "eye"
             tip: qsTr("Preview pane")
@@ -66,7 +62,7 @@ AppBar {
             onTapped: win.togglePreviewPane()
         },
         AppDiv {},
-        AppGhost {
+        FiTile {
             id: moreBtn
             icon: "more"
             tip: qsTr("More")
