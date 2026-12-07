@@ -201,6 +201,7 @@ Item {
     // ── 1 · Start's paint ───────────────────────────────────────────────
     SeptPane {
         id: ground
+        bloomAtRest: false   // Sept Launcher/flyout rule (TRK-3651): no outer glow at rest; the corners of a clipped window must not carry bloom
         anchors.fill: parent
         elevation: slab.level
         radius: slab.cornerRadius
