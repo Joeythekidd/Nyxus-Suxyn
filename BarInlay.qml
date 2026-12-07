@@ -28,7 +28,7 @@ Item {
 
     Repeater {
         model: Tasks.entries
-        delegate: AppIconChip {
+        delegate: MatteTile {
             id: tile
             required property var modelData
             required property int index
@@ -39,15 +39,14 @@ Item {
             }
             readonly property bool isHot: BarGeo.hover === tile.index
             size: 40
-            inset: 0
             x: BarGeo.rowX + tile.index * (Theme.dockSlot + Theme.s1) + (Theme.dockSlot - width) / 2
             y: inlay.tileCy - height / 2
             // [barart-1206] the Start menu's own icon rule (AppIconRule): the app's real art, plate and accent;
             // only an entry with NO icon falls back to the house glyph
             icon: String(modelData.icon || "")
-            glyph: inlay.glyphFor(modelData)
             name: String(modelData.name || "")
-            hot: isHot
+            // Midnight Ink: the Start pinned tile (MatteTile); an entry with NO icon wears the house glyph on the plate
+            SetGlyph { visible: tile.icon === ""; anchors.centerIn: parent; name: tile.icon === "" ? inlay.glyphFor(tile.modelData) : "gear"; size: Theme.iconMenu; color: Theme.matteInks[0] }
             opacity: rvv
             visible: rvv > 0.004
             transform: Translate { y: Math.round((1 - tile.rvv) * 8) - (tile.isHot ? 3 : 0) }
@@ -60,6 +59,7 @@ Item {
     // [barrefl2-1206] The wordmark text itself is drawn by Bar.qml (Top window) centred on this.
     IconChip {
         id: start
+        matte: true
         size: 40
         inset: 0
         width: BarGeo.sigilW
