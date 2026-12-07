@@ -81,7 +81,7 @@ Singleton {
     }
     // ICE glacier, never remapped. paintLayers.glacier becomes magma when
     // MAGMA is on; hairlines still read this.
-    readonly property var iceLayer: ["#33EEFF", "#123C80", "#2B0C80", "#6A2EC8", "#2E92E8", "#F7A2FF", "#FAF6FF"]
+    readonly property var iceLayer: ["#7fe8ff", "#123C80", "#2B0C80", "#274b7a", "#4f7fa6", "#b7e6f2", "#eefcff"]
 
     // TRK-4193 · THE EMBER STATE LAYER, and why it had to exist.
     //
@@ -206,8 +206,8 @@ Singleton {
     //   this. It is a deliberately WINE ladder, not an ember lane, and the
     //   two only ever shared a hex by coincidence.
     readonly property color tealHaze:   lookMagma ? "#2a0a07" : "#012c3b"
-    readonly property color tealDeep:   lookMagma ? "#7a1e0c" : "#026f97"
-    readonly property color tealBody:   lookMagma ? "#a33214" : "#048fc5"
+    readonly property color tealDeep:   lookMagma ? "#7a1e0c" : "#026282"
+    readonly property color tealBody:   lookMagma ? "#a33214" : "#0582ad"
     // TRK-4191 · the primary accent was still wearing the OLD ladder.
     // Owner, after the planet ramp went in: "we need to add it to where you
     // see it a lot i think thats whats missing and why im not see a change
@@ -289,28 +289,28 @@ Singleton {
     // token, it overrides his own written spec, and he was asleep. His
     // standing rule applies -- "i dont wanna waste any time on something i
     // wont get" -- so it waits for him rather than guessing.
-    readonly property color teal:       lookMagma ? "#ff4500" : "#06C8FF"
-    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#6FF2FF"
+    readonly property color teal:       lookMagma ? "#ff4500" : "#0aa2d6"
+    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#5cc6ea"
 
     readonly property color azureHaze:  lookMagma ? "#3a0e0a" : "#000f1c"
     readonly property color azureDeep:  lookMagma ? "#58100f" : "#01203e"
     readonly property color azureBody:  lookMagma ? "#6d1a13" : "#03386b"
-    readonly property color azure:      lookMagma ? "#d0331f" : "#0459c0"
-    readonly property color azureGlow:  lookMagma ? "#ff5b3a" : "#3fa6ff"
+    readonly property color azure:      lookMagma ? "#d0331f" : "#064f95"
+    readonly property color azureGlow:  lookMagma ? "#ff5b3a" : "#52a0ea"
 
     readonly property color indigoHaze: lookMagma ? "#2a0a07" : "#060125"
     readonly property color indigoDeep: lookMagma ? "#58100f" : "#0e0153"
     readonly property color indigoBody: lookMagma ? "#6d1a13" : "#160280"
-    readonly property color indigo:     lookMagma ? "#a33214" : "#2800d6"
-    readonly property color indigoGlow: lookMagma ? "#ff7847" : "#7a54ff"
+    readonly property color indigo:     lookMagma ? "#a33214" : "#1e03ad"
+    readonly property color indigoGlow: lookMagma ? "#ff7847" : "#7a63f0"
 
     readonly property color violetHaze: lookMagma ? "#3a0e0a" : "#0f0415"
-    readonly property color violetDeep: lookMagma ? "#58100f" : "#2A0C4A"
-    readonly property color violetBody: lookMagma ? "#6d1a13" : "#420f66"
-    readonly property color violet:     lookMagma ? "#a33214" : "#6A1FD6"
-    readonly property color violetGlow: lookMagma ? "#ff7847" : "#BB63FF"
+    readonly property color violetDeep: lookMagma ? "#58100f" : "#280c3a"
+    readonly property color violetBody: lookMagma ? "#6d1a13" : "#38134f"
+    readonly property color violet:     lookMagma ? "#a33214" : "#521e72"
+    readonly property color violetGlow: lookMagma ? "#ff7847" : "#aa6ece"
 
-    readonly property color plumHaze:   lookMagma ? "#58100f" : "#1E0A2E"
+    readonly property color plumHaze:   lookMagma ? "#58100f" : "#2e051b"
     readonly property color plumDeep:   lookMagma ? "#7a1e0c" : "#630e3c"
     // #8A3AC8, not #891654 — corrected 2026-08-10. The 08-09 unification
     // (`accent.json._border_unified`) ruled that the resting solid and the
@@ -323,11 +323,11 @@ Singleton {
     // disagree: a Quickshell panel edge against a GTK window edge. The
     // shift is 3/255 on green and 1/255 on blue; nobody would have caught
     // it by eye, which is exactly why it needed to be caught by a value.
-    readonly property color plumBody:   lookMagma ? "#050203" : "#9A28E4"
-    readonly property color plum:       lookMagma ? "#ff7847" : "#B935EE"
+    readonly property color plumBody:   lookMagma ? "#050203" : "#891955"
+    readonly property color plum:       lookMagma ? "#ff7847" : "#ae206c"
     // TRK-4147 — was #f7a83b, the same value `tealGlow` and `goldGlow` both
     // returned. Peach keeps it in the signature lane while separating it.
-    readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F7A2FF"
+    readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#d765a2"
     // the WINDOW GLOW pair (BorderPulse): glacier <-> plum glow on the ice/Alien look, exactly as Joseph approved
     // it live 2026-11-28; copper belongs to Magma (his rule: "copper on Magma, glacier on Glacier").
     readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#B7E6F2"
@@ -380,14 +380,14 @@ Singleton {
     readonly property color skyDeepA:      lookMagma ? "#3a0e0a" : "#0e0153"
     readonly property color skyDeepB:      lookMagma ? "#1b1514" : "#026282"
 
-    readonly property color goldHaze:   lookMagma ? "#2a0a07" : "#2a1508"
-    readonly property color goldDeep:   lookMagma ? "#7a1e0c" : "#5e3414"
-    readonly property color goldBody:   lookMagma ? "#a33214" : "#8a4a24"
+    readonly property color goldHaze:   lookMagma ? "#2a0a07" : "#251604"
+    readonly property color goldDeep:   lookMagma ? "#7a1e0c" : "#50310b"
+    readonly property color goldBody:   lookMagma ? "#a33214" : "#764a12"
     // TRK-4147 — gold answering #ff7847 meant the gold family was not gold at
     // all, it was the signature orange wearing gold's name. The gold lane is
     // the top of the ember range, so it gets to actually be yellow.
-    readonly property color gold:       lookMagma ? "#e8a021" : "#c0632f"
-    readonly property color goldGlow:   lookMagma ? "#f5d76e" : "#e5986a"
+    readonly property color gold:       lookMagma ? "#e8a021" : "#9b621b"
+    readonly property color goldGlow:   lookMagma ? "#f5d76e" : "#d8a464"
 
     // ── ramps · light → dark, for gradient bodies ────────────────────
     readonly property var tealRamp:   [tealGlow, teal, tealDeep]
@@ -409,11 +409,11 @@ Singleton {
     // sweepStops below. The pale-glacier HAIRLINE rule (lookSeam) covers
     // thin outlines only — broad area light (dock pools, ticks, glows)
     // off an ice stop read as leftover ICE on the magma floor.
-    readonly property color sweep0: lookMagma ? "#ff7847" : "#20BBED"
+    readonly property color sweep0: lookMagma ? "#ff7847" : "#0aa2d6"
     readonly property color sweep1: lookMagma ? "#a33214" : "#064f95"
     readonly property color sweep2: lookMagma ? "#4a100c" : "#1e03ad"
-    readonly property color sweep3: lookMagma ? "#1a0806" : "#5F2EA8"
-    readonly property color sweep4: lookMagma ? "#050203" : "#8A3AC8"
+    readonly property color sweep3: lookMagma ? "#1a0806" : "#521e72"
+    readonly property color sweep4: lookMagma ? "#050203" : "#891955"
     readonly property var sweepColors: [sweep0, sweep1, sweep2, sweep3, sweep4]
     readonly property var sweepStops: lookMagma
         ? ["#ff7847", "#a33214", "#4a100c", "#1a0806", "#050203"]
@@ -1465,6 +1465,13 @@ Singleton {
     readonly property color lookIce: lookHot
     readonly property var lookSweep: [sweep0, sweep1, sweep2, sweep3, sweep4]
     readonly property var lookRimSweep: lookMagma ? paintMagmaHorizon : paintPlumHorizon
+    // Sept-original perimeter sweep (ice): teal, azure, indigo, violet, wine plum (Sep 06 pane.frag S0..S4)
+    readonly property var glassRimSweep: lookMagma ? lookSweep : ["#0aa2d6", "#064f95", "#1e03ad", "#521e72", "#891955"]
+    function glassRimStop(i) {
+        var s = glassRimSweep[i];
+        var c = (s && s.r !== undefined) ? s : Qt.color(s);
+        return Qt.vector4d(c.r, c.g, c.b, 1.0);
+    }
     function lookStop(i) {
         var s = lookSweep[i];
         var c = (s && s.r !== undefined) ? s : Qt.color(s);
@@ -2199,8 +2206,8 @@ Singleton {
     // comment beside a correct value is how WIP-117 shipped — every later
     // reader had a written reason not to check the one thing that was wrong.)
     readonly property color glassBorder:     lookWidgetBorder
-    readonly property color glassGlow:       soften(tealGlow, 0.44)
-    readonly property color glassGlowViolet: soften(plumGlow, 0.40)
+    readonly property color glassGlow:       soften(teal, 0.30)
+    readonly property color glassGlowViolet: soften(violet, 0.28)
 
     readonly property int radius:      18
     readonly property int radiusSm:    12
@@ -2591,7 +2598,7 @@ Singleton {
     //   · a broad, very faint sheen on the top third, light lying on glass
     //   · light collecting at the base, which the Line already does
     readonly property int   glassLipH:    3
-    readonly property real  glassLipA:    0.42
+    readonly property real  glassLipA:    0.30
     // ⟵ and the Lip is TINTED, not black. Photographed at 5× over the owner's
     // wallpaper, a band of `void_` at 0.30 was invisible: the wallpaper under
     // the bar is already near-black, so darkening it darkens nothing, and the
@@ -2705,7 +2712,7 @@ Singleton {
     // 0.89 — measured on screen, they are the most covered thing in the
     // panel. A second token here would be a knob nothing turns.
     readonly property int   glassSheenH: 30
-    readonly property real  glassSheenA:  0.10
+    readonly property real  glassSheenA:  0.055
     // How far below the specular line the Lip starts. One pixel, everywhere:
     // the dark band has to touch the highlight or the two read as two separate
     // decorations instead of as one edge seen in section. `Bar.qml` asked for
@@ -3012,16 +3019,16 @@ Singleton {
     // the shader input exactly what the literal vectors gave it.
     // ── POOL DEPTH TINT (owner 2026-12-06: "make the plum/teal corner pools more visible") ──────────────
     // Peak alpha of the two corner pools GlassEdgeFine's bleed.frag draws (plum = poolA, teal = poolB). Were literals .100 / .070.
-    readonly property real glassPoolPlumA:   0.48
-    readonly property real glassPoolTealA:   0.34
+    readonly property real glassPoolPlumA:   0.100
+    readonly property real glassPoolTealA:   0.070
     // The third (bottom, plum-body) pool keeps its old alpha.
     readonly property real glassPoolBodyA:   0.085
     // Pool radii multiplier (1.0 = the old reach): +18 %. Shared by bleed.frag and swell.frag (they must agree).
-    readonly property real glassPoolReach:   1.18
+    readonly property real glassPoolReach:   1.0
     // The swell (ground ramp, .84/.89/.93 alpha) thins to this alpha over the pools only; the body keeps its own.
-    readonly property real glassPoolSwellA:  0.70
+    readonly property real glassPoolSwellA:  0
     // The seam (1 px outline) takes the pool colour near the pools: how far (0..1) and its alpha at full pick-up.
-    readonly property real glassSeamPick:    1.0
+    readonly property real glassSeamPick:    0
     readonly property real glassSeamPickA:   0.65
     // ICE pool colours restored to the originals (GlassEdge.qml @ 99bfe9f, 2026-11-24): wine plum #AE206C / teal #0AA2D6 / plum-body #891955.
     // 48f6336 (11-29) had changed them to neon violet/cyan. Glass pools + seam pick-up only; the global plum tokens are untouched.
@@ -3472,7 +3479,7 @@ Singleton {
     // gives a dirty smudge. Things nearer to you EMIT MORE LIGHT.
     // Read by Pane.qml as (rim intensity, bloom radius in px).
     readonly property real e0Rim: 0.38;  readonly property real e0Bloom:  0
-    readonly property real e1Rim: 0.72;  readonly property real e1Bloom:  10
+    readonly property real e1Rim: 0.58;  readonly property real e1Bloom:  0
     readonly property real e2Rim: 1.05;  readonly property real e2Bloom: 30
     readonly property real e3Rim: 1.35;  readonly property real e3Bloom: 48
 
