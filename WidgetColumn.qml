@@ -1102,9 +1102,8 @@ Flickable {
             }
             // the reading's band: rest, near the limit, at it (the colours MeterRow uses for the same states)
             function bandColor(b, rest) {
-                return b >= 2 ? (Theme.lookMagma ? Theme.goldGlow : Qt.color(Theme.paintLayers.magma[5]))
-                     : b === 1 ? (Theme.lookMagma ? Qt.color(Theme.paintLayers.magma[6]) : Qt.color(Theme.paintLayers.magma[0]))
-                     : rest;
+                // amber ONLY at the limit (a real warning); near it stays ice (Midnight Ink review 1:30)
+                return b >= 2 ? Theme.matteWarn : b === 1 ? Theme.iceHi : rest;
             }
             function rgba(c, a) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + a + ")"; }
             // one chart: grid, then each series (quietest first) as a smoothed line, the first with its area; the points
@@ -1967,11 +1966,16 @@ Flickable {
                         border.color: nr.modelData.done ? Theme.lookSeam : Theme.soften(Theme.textValue, boxArea.containsMouse ? 0.60 : 0.35)
                         // ROSE (PORT.md 3.2): a carved box, r 4, its rim at .66 (full on hover); ticked = the light rises, with a
                         // magenta glow under it and a white tick
-                        RimLight { visible: Theme.rose; anchors.fill: parent; radius: 4; small: true; well: true; rimFloor: 0.66
-                            on: nr.modelData.done === true; hot: boxArea.containsMouse || nr.hot; pressed: boxArea.pressed; spill: 0.55 }
+                        // Midnight Ink: a matte well box; ticked = an ice-lit jewel with a soft glow and an ice tick
+                        MatteWell { visible: Theme.rose && nr.modelData.done !== true; anchors.fill: parent; radius: 5; grain: false
+                            ringed: boxArea.containsMouse || nr.hot }
+                        Rectangle { visible: Theme.rose && nr.modelData.done === true; anchors.fill: parent; radius: 5; antialiasing: true
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.55) }
+                                GradientStop { position: 1; color: Qt.rgba(Theme.iceDeep.r, Theme.iceDeep.g, Theme.iceDeep.b, 0.85) } }
+                            border.width: 1; border.color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.55) }
                         transform: Translate { y: Theme.rose && boxArea.pressed ? 1 : 0 }
-                        NyxIcon { visible: Theme.rose && nr.modelData.done === true; anchors.centerIn: parent; anchors.verticalCenterOffset: 1; name: "check"; size: 12; color: Theme.roseShadowInk }
-                        NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.rose ? Theme.roseWhite : Theme.textValue }
+                        NyxIcon { visible: nr.modelData.done === true; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.rose ? Theme.iceHi : Theme.textValue }
                         MouseArea { id: boxArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
                             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor
                             onClicked: col.call("noteToggle", nr.modelData.idx) }
@@ -2235,8 +2239,20 @@ Flickable {
                             // today: a 24 px round plate, ON. Hover: the rim at .7 on a lavender .06 disc; picked: the rim on .08.
                             Rectangle { visible: Theme.rose && !cell.today && (cell.sel || (cell.inMonth && dayArea.containsMouse))
                                 x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12
-                                color: Theme.soften(Theme.roseLavender, cell.sel ? 0.08 : 0.06) }
-                            RimLight { visible: Theme.rose && cell.inMonth && (cell.today || cell.sel || dayArea.containsMouse)
+                                color: cell.sel ? Theme.selWash : Theme.soften(Theme.textValue, 0.06)
+                                border.width: cell.sel ? 1 : 0; border.color: Theme.selRing }
+                            // today (Midnight Ink): the jewel ring - an ice disc, a 1 px ice ring at .70, a lit top line, a soft glow
+                            Rectangle { visible: Theme.rose && cell.today
+                                x: col.mid(parent.width, 24) - 3; y: -1; width: 30; height: 30; radius: 15; color: "transparent"
+                                border.width: 3; border.color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.07) }
+                            Rectangle { visible: Theme.rose && cell.today
+                                x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12; antialiasing: true
+                                gradient: Gradient {
+                                    GradientStop { position: 0; color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.34) }
+                                    GradientStop { position: 1; color: Qt.rgba(Theme.iceDeep.r, Theme.iceDeep.g, Theme.iceDeep.b, 0.22) } }
+                                border.width: 1; border.color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.70)
+                                Rectangle { x: 5; y: 1; width: parent.width - 10; height: 1; color: Qt.rgba(1, 1, 1, 0.35) } }
+                            RimLight { visible: false && Theme.rose && cell.inMonth && (cell.today || cell.sel || dayArea.containsMouse)
                                 x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12; small: true
                                 on: cell.today; still: true; body: cell.today; spill: cell.today ? 0.8 : 0
                                 rimRest: cell.today || cell.sel ? 1 : 0.7
@@ -2268,8 +2284,8 @@ Flickable {
                                 }
                                 Rectangle { visible: !!cell.mk && cell.mk.rem > 0; width: 4; height: 2; radius: 1; color: Theme.textValue }
                                 Rectangle { visible: !!cell.mk && (cell.mk.hol === true || cell.mk.obs === true); width: 4; height: 2; radius: 1; color: Theme.textLabel }
-                                Rectangle { visible: !!cell.mk && cell.mk.dst === true; width: 4; height: 2; radius: 1; color: Theme.goldGlow }
-                                Rectangle { visible: !!cell.mk && cell.mk.note > 0; width: 4; height: 2; radius: 1; color: Theme.rosePink }
+                                Rectangle { visible: !!cell.mk && cell.mk.dst === true; width: 4; height: 2; radius: 1; color: Theme.accentIceDim }
+                                Rectangle { visible: !!cell.mk && cell.mk.note > 0; width: 4; height: 2; radius: 1; color: Theme.accentIce }
                             }
                             // the day marks: an event's category colour (up to three), reminder, holiday or season, clock change,
                             // observance, a note due
@@ -2510,8 +2526,9 @@ Flickable {
                             readonly property bool sel: modelData.sel
                             width: Math.min(wf.cw, Math.ceil(chipRow.implicitWidth) + 2 * (Theme.rose ? Theme.s3 : Theme.s4)); height: 22
                             // ROSE (PORT.md 3.1): a small plate, r 6; the picked city is ON. The weight never changes.
-                            RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rIn; small: true
-                                on: chip.sel; hot: chipArea.containsMouse; pressed: chipArea.pressed }
+                            Rectangle { visible: Theme.rose; anchors.fill: parent; radius: height / 2; antialiasing: true
+                                color: chip.sel ? Theme.selWash : (chipArea.containsMouse ? Theme.soften(Theme.textValue, 0.07) : Theme.soften(Theme.textValue, 0.04))
+                                border.width: 1; border.color: chip.sel ? Theme.selRing : Theme.soften(Theme.textValue, 0.12) }
                             transform: Translate { y: Theme.rose && chipArea.pressed ? 1 : 0 }
                             SmoothRect { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                 color: Theme.soften(Theme.textValue, chip.sel ? 0.10 : (chipArea.pressed ? 0.12 : (chipArea.containsMouse ? 0.08 : 0.05)))

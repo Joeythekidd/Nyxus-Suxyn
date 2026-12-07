@@ -29,21 +29,9 @@ ColumnLayout {
     // the caller says `hot`. The property stays declared so that the call
     // sites still passing it keep LOADING -- see the module docstring.
     property bool banded: true
-    readonly property color markOn: meter.hot
-                                    ? (Theme.lookMagma ? Theme.goldGlow : Theme.paintLayers.magma[5])
-                                    : meter.warn
-                                      ? (Theme.lookMagma
-                                         ? Qt.color(Theme.paintLayers.magma[6])
-                                         : Qt.color(Theme.paintLayers.magma[0]))
-                                      : Theme.litLook[5]
-    // Catch-light and the readout. magma stops are hex STRINGS. Qt.color()
-    // before .r (PQ 08-21); Theme.soften(markPeak) reads channels.
-    readonly property color markPeak: (!meter.hot && !meter.warn)
-                                      ? Theme.litLook[6]
-                                      : Theme.lookMagma
-                                        ? (meter.hot ? Theme.goldGlow
-                                                     : Qt.color(Theme.paintLayers.magma[6]))
-                                        : Qt.color(Theme.paintLayers.magma[0])
+    // amber only AT the limit (a real warning); near it the mark stays ice (Midnight Ink review)
+    readonly property color markOn: meter.hot ? Theme.matteWarn : Theme.litLook[5]
+    readonly property color markPeak: meter.hot ? Theme.matteWarnGlow : Theme.litLook[6]
 
     spacing: Theme.s3
 
@@ -78,7 +66,7 @@ ColumnLayout {
         y: Math.round(meterLabel.y + meterLabel.baselineOffset - baselineOffset)
         textFormat: Text.PlainText
         text: meter.readout
-        color: (meter.hot || meter.warn) ? meter.markPeak : Theme.icePrime
+        color: meter.hot ? meter.markPeak : Theme.icePrime
         font.family: Theme.fNum
         font.pixelSize: Theme.tMicro
     }
@@ -103,7 +91,7 @@ ColumnLayout {
         color: Theme.rose ? "transparent" : Theme.shelfDeep
         // ROSE: the one groove; copper only when the caller says it is hot
         RoseGroove { visible: Theme.rose; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6
-            warm: meter.hot || meter.warn; fillW: Math.round(width * Math.max(0, Math.min(1, meter.value))) }
+            warm: false; tint: meter.hot ? Theme.matteWarn : "transparent"; fillW: Math.round(width * Math.max(0, Math.min(1, meter.value))) }
 
         // Inner well — the cut inside the glass. 4 px at the top of the
         // groove. Not a 1 px hairline (Calendar: 2 px was invisible).
