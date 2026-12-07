@@ -51,28 +51,37 @@ Item {
         anchors.fill: parent; radius: w.radius
         layer.enabled: true; visible: false
     }
-    Rectangle {                                    // the hairline edge (inside the bounds, 1 px)
-        anchors.fill: parent; radius: w.radius; antialiasing: true
+    // ── THE EDGE (polish-1207 C1) ───────────────────────────────────────────────────────────────────────────
+    // It was THREE stacked full-size `Rectangle`s with a radius and a 1 px border — rest hairline, ringed,
+    // focused — two of which sat at opacity 0 nearly always. That cost three scene-graph nodes per well AND
+    // drew the line with Qt's Rectangle stroke, which `SmoothRect.qml` documents as the wrong tool: "Qt strokes
+    // a Rectangle border as a triangle strip; a 1 px rule on a rounded corner steps and dots." At 900 % the
+    // hairline visibly thinned and thickened around every arc.
+    // Now: ONE SmoothRect — an analytic signed-distance edge with exactly one DEVICE pixel of anti-aliasing and
+    // its geometry snapped to whole device pixels — whose stroke COLOUR crossfades between the three states.
+    // Crisper and one node instead of three.
+    readonly property color _edgeRest: w.strong ? Theme.matteHairStrong : Theme.matteHairline
+    readonly property color _edgeWant: w.focused ? Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.75)
+                                     : w.ringed  ? Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.55)
+                                                 : w._edgeRest
+    property color edgeInk: w._edgeWant
+    Behavior on edgeInk { ColorAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
+    SmoothRect {
+        anchors.fill: parent
+        radius: w.radius
         color: "transparent"
         border.width: 1
-        border.color: w.strong ? Theme.matteHairStrong : Theme.matteHairline
+        border.color: w.edgeInk
     }
-    Rectangle {                                    // an active pane: a quiet ice-dim edge
-        anchors.fill: parent; radius: w.radius; antialiasing: true
-        color: "transparent"
-        border.width: 1; border.color: Theme.accentIceDim
-        opacity: w.ringed ? 0.55 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
-    }
-    Rectangle {                                    // the focus ring: one thin ice line + a soft halo (typing / keyboard focus only)
-        anchors.fill: parent; radius: w.radius; antialiasing: true
-        color: "transparent"
-        border.width: 1; border.color: Theme.accentIce
-        opacity: w.focused ? 0.75 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
-        Rectangle {
-            anchors.fill: parent; anchors.margins: -3; radius: w.radius + 3; antialiasing: true
-            color: "transparent"; border.width: 3; border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.18)
+    // the focus halo, and only while focused (a Loader, so an unfocused well carries no node for it at all)
+    Loader {
+        anchors.fill: parent; anchors.margins: -3
+        active: w.focused
+        sourceComponent: SmoothRect {
+            radius: w.radius + 3
+            color: "transparent"
+            border.width: 3
+            border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.18)
         }
     }
     Item { id: inner; anchors.fill: parent }

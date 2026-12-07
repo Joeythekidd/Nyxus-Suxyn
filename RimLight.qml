@@ -101,9 +101,13 @@ Item {
         // the sheen (1 px lit top line) and the ring
         Rectangle { visible: rl.body && !rl.well || rl.on; x: Math.max(2, rl._r * 0.7); y: 1; width: Math.max(0, parent.width - 2 * x); height: 1
             color: rl.on ? Theme.chipMiOnArc : (rl._hov ? Theme.chipMiHotArc : Theme.chipMiSheen) }
-        Rectangle {
+        // polish-1207 C1: the plate's ring is analytic (SmoothRect: one device pixel of AA, geometry snapped to
+        // whole device pixels) instead of Qt's triangle-strip Rectangle stroke, which steps and dots around a
+        // rounded corner. This is the most-instantiated edge in the system — every chip, tile, button and
+        // flyout key wears it — so it is where the stepping was most visible.
+        SmoothRect {
             visible: (rl.body && !rl.well) || rl.on
-            anchors.fill: parent; radius: rl._r; antialiasing: true; color: "transparent"
+            anchors.fill: parent; radius: rl._r; color: "transparent"
             border.width: 1; border.color: rl.on ? Theme.chipMiOnRing : (rl._hov ? Theme.chipMiHotRing : Theme.chipMiRing)
         }
     }

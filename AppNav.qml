@@ -88,7 +88,7 @@ Item {
         // under Ink means the ice tile (#123A40) inside a .42 ice ring: a loud tinted box with a border all the
         // way round, next to a Settings sidebar that uses a neutral tile and a 2 px marker. Two sidebars in one
         // system cannot answer "which one am I on?" two different ways. The marker below is the one answer.
-        Rectangle { visible: Theme.rose && n.current; anchors.fill: parent; radius: Theme.rPlate; antialiasing: true
+        SmoothRect { visible: Theme.rose && n.current; anchors.fill: parent; radius: Theme.rPlate     // C1: analytic edge
             color: Theme.matteControlHover; border.width: 1; border.color: Theme.matteHairline }
         SmoothRect {
             visible: !Theme.rose

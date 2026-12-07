@@ -22,7 +22,7 @@ Item {
     implicitHeight: 38
 
     // Midnight Ink: the selected item is a brighter matte tile with a thin ice marker on its left edge
-    Rectangle { visible: Theme.rose && nav.selected; anchors.fill: parent; radius: Theme.rPlate; antialiasing: true
+    SmoothRect { visible: Theme.rose && nav.selected; anchors.fill: parent; radius: Theme.rPlate      // C1: analytic edge
         color: Theme.matteControlHover; border.width: 1; border.color: Theme.matteHairline
         Rectangle { x: 0; y: 9; width: 2; height: parent.height - 18; radius: 1; color: Theme.accentIceDim } }
     HoverWash { visible: Theme.rose; rose: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; hovered: hov.hovered && !nav.selected }

@@ -311,7 +311,7 @@ Item {
 
         // .btn.second = control fill + the top sheen + the CONTROL hairline (polish-1207 P1: it was wearing the
         // big-well .07 line and had no sheen, so a Reset / Discard button read as a flat patch)
-        Rectangle { visible: Theme.rose && btn.second && !btn.primary && !btn.danger; anchors.fill: parent; radius: face.radius; antialiasing: true
+        SmoothRect { visible: Theme.rose && btn.second && !btn.primary && !btn.danger; anchors.fill: parent; radius: face.radius
             color: btn._lit ? Theme.matteControlHover : Theme.matteControl; border.width: 1
             border.color: btn._lit ? Qt.rgba(200/255, 220/255, 255/255, 0.20) : Theme.matteHairStrong
             opacity: btn._off ? 0.4 : 1
@@ -320,7 +320,7 @@ Item {
         // Midnight Ink: the primary button carries the top highlight (a lit 1 px line) and an ice-dim edge
         Rectangle { visible: Theme.rose && btn.primary && !btn._off && !btn.danger; x: Theme.r1; y: 1; width: parent.width - 2 * Theme.r1; height: 1
             color: Qt.rgba(1, 1, 1, 0.30) }
-        Rectangle { visible: Theme.rose && btn.primary && !btn._off && !btn.danger; anchors.fill: parent; radius: face.radius; color: "transparent"
+        SmoothRect { visible: Theme.rose && btn.primary && !btn._off && !btn.danger; anchors.fill: parent; radius: face.radius; color: "transparent"
             border.width: 1; border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.55) }
 
         Row {

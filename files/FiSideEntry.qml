@@ -111,7 +111,9 @@ Item {
             width: Math.max(2, Math.round(parent.width * Math.min(1, se.meter)))
             height: parent.height
             radius: 1.5
-            color: se.meter > 0.9 ? Theme.dangerMi : (se.meter > 0.75 ? Theme.warnMi : Theme.accInk)
+            // polish-1207 C2: the shared threshold scale, so a drive here and a drive in Settings or Monitor
+            // all cross from cool to amber at the same numbers instead of each page inventing its own
+            color: Theme.inkThresh(se.meter)
         }
     }
     HoverHandler { id: seHov; cursorShape: Qt.PointingHandCursor }

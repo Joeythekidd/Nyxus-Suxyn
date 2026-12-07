@@ -13,6 +13,6 @@ Item {
         color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.10) }
     RectangularShadow { anchors.fill: parent; anchors.topMargin: 26; anchors.leftMargin: 18; anchors.rightMargin: 18; anchors.bottomMargin: -26
         radius: ds.radius; blur: 60; color: Qt.rgba(0, 0, 0, 0.8) }
-    Rectangle { visible: ds.crit; anchors.fill: parent; anchors.margins: -1; radius: ds.radius + 1; color: "transparent"
+    SmoothRect { visible: ds.crit; anchors.fill: parent; anchors.margins: -1; radius: ds.radius + 1; color: "transparent"
         border.width: 1; border.color: Qt.rgba(Theme.matteCrit.r, Theme.matteCrit.g, Theme.matteCrit.b, 0.35) }
 }

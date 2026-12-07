@@ -3128,7 +3128,48 @@ Singleton {
     readonly property color selRing:        Qt.rgba(191/255, 239/255, 244/255, 0.34)
     readonly property color hoverWashMi:    Qt.rgba(214/255, 240/255, 255/255, 0.045)
     readonly property color pressWashMi:    Qt.rgba(214/255, 240/255, 255/255, 0.08)
-    readonly property var   miCats:         ["#BFEFF4", "#7FC4CC", "#9DB2D8", "#6E8FA8", "#B8C6D6", "#8FA8C4"]   // one cool family
+    // ── CONTENT COLOUR vs INTERFACE COLOUR (polish-1207 C2, Joseph 12-07 ~04:40) ──────────────────────────────
+    // His report: "everything blends together because there is too much gray and single-tone cyan ... metrics,
+    // graphs, icons and active states have no clear visual contrast." Measured, he is right, and the cause is
+    // here: `miCats` below WAS six shades of one cool grey-blue (#BFEFF4 #7FC4CC #9DB2D8 #6E8FA8 #B8C6D6
+    // #8FA8C4), and `plumLit`/`violetLit`/`indigoLit` were all remapped into that same family — so three named
+    // HUES and six CATEGORIES all came out as the same colour. A pie chart of six greys is not a pie chart.
+    //
+    // THE RULE THIS KEEPS (theme-blend-with-glass, 12-06: he rejected "Patina" as "all like a green color" and
+    // set "no single dominant accent hue ... nothing jumps out of the glass's colour family"):
+    //   INTERFACE colour — buttons, toggles, focus, selection, nav — stays the ONE ice accent. Untouched.
+    //   CONTENT colour — series, categories, metrics, thresholds — may separate, because telling two lines
+    //   apart is INFORMATION, not decoration. This is his own content-vs-interface principle.
+    // Every stop below is taken from `iceLayer` (the glass's own 7 stops: #33EEFF #123C80 #2B0C80 #6A2EC8
+    // #2E92E8 #F7A2FF #FAF6FF) lifted to read on a near-black card, plus `copper` — which rule 43 names as the
+    // system's second accent ("ice/Glacier + copper") and which the Ink pass had switched off
+    // (`weave: rose ? accentIce : copper`). Nothing is invented; it squints back into the glass.
+    // WARM IS NOT A CATEGORY. Measured 12-07: copper #E08A52 is 10 deg of hue from statusWarn #E0B072 and 7 deg
+    // from statusDanger #E0A05A. A copper "category 5" next to an amber "this is a real warning" is the same
+    // colour to the eye, and an ambiguous palette is WORSE than a flat one. So warm gets exactly one job in
+    // this system — "this matters" (thresholds, and the single live/now mark) — and never means "series 5".
+    // The categories are therefore a COOL HUE LADDER, 21 to 42 deg apart and 5.8:1 to 13:1 on the card:
+    readonly property var   miCats:         ["#7FE4EF", "#5BA8E8", "#9B7BE0", "#D98FD8", "#A8BCD4", "#DCE8F5"]
+    //                                        cyan 186   azure 207  violet 259 orchid 301 steel 213  pale
+    // the same six as a DIM pair for fills / grounds that sit under their own line
+    readonly property var   miCatsDim:      ["#2C6A72", "#24506F", "#43356B", "#653F64", "#3E4A57", "#55606E"]
+    // ── THRESHOLD SCALE ──────────────────────────────────────────────────────────────────────────────────────
+    // A reading that is fine is COOL; amber appears only once a number genuinely matters, which is Joseph's
+    // 12-07 1:30 AM rule ("amber ONLY for real warnings") expressed as a scale instead of a single colour.
+    //   < 60 %  ice-dim      the normal state
+    //   < 80 %  cool steel   climbing, worth a glance, still not a warning
+    //   < 92 %  amber        a real warning
+    //   >= 92 % deep amber   critical
+    function inkThresh(f) {
+        return f < 0.60 ? theme.accentIceDim
+             : f < 0.80 ? theme.miCats[5]
+             : f < 0.92 ? theme.statusWarn
+                        : theme.statusDanger;
+    }
+    // the second accent, named so a caller can ask for it on purpose. INTERFACE use stays sparing (the "now"
+    // mark, a second series, a header rule) — never a button, never a focus ring; those are ice.
+    readonly property color accentWarm:     "#E08A52"
+    readonly property color accentWarmDim:  "#6B4028"
     readonly property var   miFillRamp:     ["#244B51", "#5FA6AF", "#BFEFF4"]
     readonly property color statusOk:       "#BFEFF4"
     readonly property color statusWarn:     "#E0B072"
@@ -3139,11 +3180,20 @@ Singleton {
     readonly property color windowRimA:       "#5E9299"
     readonly property color windowRimB:       "#46747B"
     readonly property color windowRimDark:    "#2B4549"
-    readonly property color plumLit:        rose ? "#9DB2D8" : plumGlow
-    readonly property color violetLit:      rose ? "#7FC4CC" : violetGlow
-    readonly property color indigoLit:      rose ? "#6E8FA8" : indigoGlow
-    readonly property color violetFill:     rose ? "#5FA6AF" : violet
-    readonly property color violetDark:     rose ? "#244B51" : violetDeep
+    // ── THE THREE NAMED HUES, GIVEN THEIR NAMES BACK (polish-1207 C2) ────────────────────────────────────────
+    // These three are what actually paint the icon ramps (GlyphIcon, SetDisc, Launcher app tones), the graph
+    // palettes (CalcGraph), the Hardware categories and the editor's syntax colours — about 20 call sites.
+    // The Ink pass mapped all three into one cool family: plum #9DB2D8 (blue-grey), violet #7FC4CC (teal),
+    // indigo #6E8FA8 (blue-grey). Three HUES rendering as one colour is the whole of "too much gray and
+    // single-tone cyan": an icon ramp that should sweep cyan->violet swept grey->grey.
+    // They now take their own stop from the glass's ladder (iceLayer #2E92E8 azure, #6A2EC8 violet, #F7A2FF
+    // orchid), lifted to read on a near-black card. 21 to 42 deg apart, so a ramp is a ramp again, and every
+    // one of them is a colour the glass itself is made of.
+    readonly property color indigoLit:      rose ? "#5BA8E8" : indigoGlow     // azure  207
+    readonly property color violetLit:      rose ? "#9B7BE0" : violetGlow     // violet 259
+    readonly property color plumLit:        rose ? "#D98FD8" : plumGlow       // orchid 301
+    readonly property color violetFill:     rose ? "#43356B" : violet         // the violet ground under its own line
+    readonly property color violetDark:     rose ? "#241C3E" : violetDeep
     readonly property color okMi:           rose ? statusOk : ok
     readonly property color warnMi:         rose ? statusWarn : warn
     readonly property color dangerMi:       rose ? statusDanger : danger
