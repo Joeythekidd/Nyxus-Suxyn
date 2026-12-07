@@ -758,7 +758,7 @@ PanelWindow {
     // behind the glow rather than as the thing containing it. Drawn under the
     // Line they were also being washed out by it at exactly the alpha where
     // the top edge is doing all the work.
-    SeptGlassEdge {
+    GlassEdge {
         // bar_five_layer on: the real stack (BarFiveLayer, in the seam window) owns the edge; this one stands down
         visible: SettingsStore.stringValue("bar_five_layer", "on") !== "on"
         // Pinned to the chrome, not filling the window. The Lip and Sheen
@@ -2736,7 +2736,7 @@ PanelWindow {
                 anchors.fill: parent
                 visible: midClock.dialEligible && midClock.showDial && !midClock.showNotice
 
-                SeptSlab {
+                SetSlab {
                     anchors.fill: parent
                     cornerRadius: Theme.r1
                 }
