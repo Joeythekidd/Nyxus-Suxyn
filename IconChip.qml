@@ -17,6 +17,7 @@ import "SetIcons.js" as SetIcons
 
 Item {
     id: chip
+    property bool matte: false
     property int size: Theme.s10          // the height (and the width unless set)
     property int inset: Theme.s2          // box minus plate on each axis (Start: 40 box, 36 plate); the bar uses 0
     property string glyph: ""             // a SetIcons house glyph name (drawn as the bar's etched line glyph)
@@ -49,6 +50,7 @@ Item {
     // the plate is THE flat material (FlatInset): shadow + gradient plate + edge + top rule. `plateOn: false`
     // (art that carries its own plate) keeps the shadow only, as before.
     FlatInset {
+        matte: chip.matte
         anchors.centerIn: parent; width: chip.plateW; height: chip.plateH
         radius: Math.round(chip.plateMin * Theme.chipRadiusK)
         plate: chip.plateOn
@@ -59,7 +61,7 @@ Item {
         anchors.centerIn: parent; width: chip.glyphPx; height: chip.glyphPx
         sourceSize: Qt.size(Math.round(chip.glyphPx * 4), Math.round(chip.glyphPx * 4))
         smooth: true; mipmap: true
-        source: chip.glyph !== "" ? SetIcons.glyphEtchUrl(chip.glyph, String(Theme.chipInk), 1) : ""
+        source: chip.glyph !== "" ? SetIcons.glyphEtchUrl(chip.glyph, String(chip.matte ? Theme.chipMiInk : Theme.chipInk), 1) : ""
     }
     Image {
         id: logoImg

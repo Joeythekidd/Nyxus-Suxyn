@@ -927,7 +927,7 @@ Flickable {
                             width: parent ? parent.width : 0
                             height: Theme.rose ? 32 : col.rowList
                             // ROSE (PORT.md 3.4): each zone's sun sits on a 24 px flat chip (the icon rule)
-                            IconChip { visible: Theme.rose; x: 0; anchors.verticalCenter: parent.verticalCenter; size: 24; inset: 0; name: " "; tone: Theme.chipArcA }
+                            IconChip { matte: true; visible: Theme.rose; x: 0; anchors.verticalCenter: parent.verticalCenter; size: 24; inset: 0; name: " "; tone: Theme.chipArcA }
                             NyxIcon { id: zIcon; x: Theme.rose ? 5 : 0; anchors.verticalCenter: parent.verticalCenter; size: Theme.rose ? 14 : 16
                                 name: zr.modelData.band === "night" ? "moon" : "sun"
                                 color: zr.modelData.band === "day" ? Theme.goldGlow : (zr.modelData.band === "night" ? Theme.textLabel : col.hot) }
@@ -2571,7 +2571,7 @@ Flickable {
                     Rectangle { x: 0; y: parent.height - 1; width: parent.width; height: 1; color: Theme.soften(Theme.roseLavender, 0.20) }
                     readonly property int grpW: 40 + Theme.s5 + Math.ceil(wxNum.implicitWidth) + 2 + Math.ceil(wxUnit.implicitWidth)
                     readonly property int gx: col.mid(wxHero.width, wxHero.grpW)
-                    IconChip { x: wxHero.gx; y: col.mid(64, 40); size: 40; inset: 0; name: " "; tone: Theme.chipArcA }
+                    IconChip { matte: true; x: wxHero.gx; y: col.mid(64, 40); size: 40; inset: 0; name: " "; tone: Theme.chipArcA }
                     Glyph { x: wxHero.gx + 8; y: col.mid(64, 24); name: col.h("wxIcon", "weather-overcast-symbolic"); size: 24; color: Theme.chipInk }
                     T { id: wxNum; x: wxHero.gx + 40 + Theme.s5; y: col.mid(64, 48); text: wxHero.tNum
                         font.family: Theme.fUiTitle; font.pixelSize: 44; font.weight: Font.Light; font.letterSpacing: -0.5; lineHeight: 48 }

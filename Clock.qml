@@ -403,7 +403,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s3
                 // [iconchip-1206] the widget's header mark is the flat IconChip (decision #95)
-                IconChip {
+                IconChip { matte: true;
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
                     size: 28

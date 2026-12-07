@@ -46,7 +46,7 @@ Item {
     // [iconchip-1206] above the small tier a disc is the flat IconChip carrying the house glyph of the same
     // subject (decision #95). A state-bearing drawing (wifi-N signal bars) keeps its drawn disc.
     readonly property bool asChip: !d.small && d.disc.indexOf("wifi-") !== 0
-    IconChip {
+    IconChip { matte: true;
         visible: d.asChip
         anchors.fill: parent
         size: d.size

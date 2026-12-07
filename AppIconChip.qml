@@ -7,6 +7,7 @@ import QtQuick
 
 Item {
     id: ai
+    property bool matte: false
     property string icon: ""
     property string name: ""
     property string glyph: ""        // used only while `icon` is empty
@@ -17,6 +18,7 @@ Item {
     width: size; height: size
     AppIconRule { id: rule; icon: ai.icon }
     IconChip {
+        matte: ai.matte
         anchors.fill: parent
         size: ai.size
         inset: ai.inset

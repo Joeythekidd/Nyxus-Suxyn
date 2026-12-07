@@ -40,7 +40,7 @@ Item {
     readonly property color ink5: Qt.color(Theme.lookLayer[5])
 
     // [iconchip-1206] the app tier is the shared IconChip (the Start menu's flat chip, decision #95)
-    IconChip {
+    IconChip { matte: true;
         visible: ai.mark === ""
         anchors.fill: parent
         size: ai.size

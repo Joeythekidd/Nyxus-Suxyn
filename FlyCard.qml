@@ -452,7 +452,7 @@ Item {
         }
         // ROSE (PORT.md 3.6): the row's icon is THE icon chip (decision #95) in the rose tint; a blush ring on hover.
         // An empty state's chip is a well with a dim glyph.
-        IconChip {
+        IconChip { matte: true;
             visible: r.icon !== "" && Theme.rose && !r.empty
             x: 0; y: Math.round((r.height - 28) / 2); size: 28; inset: 0
             glyph: Theme.rose && !r.empty ? r.icon : ""

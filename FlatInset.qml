@@ -21,6 +21,7 @@ import QtQuick.Shapes
 
 Item {
     id: fi
+    property bool matte: false
     property int radius: Theme.rPlate        // the Start chip's radius; wide shapes pass their own (it is capped at half the short side)
     property color litColor: Qt.color(Theme.lookLayer[0])
     property bool hot: false
@@ -39,7 +40,7 @@ Item {
                                  : fi.focused ? Theme.soften(Theme.weave, 0.9)
                                  : fi.checked ? Theme.soften(Theme.accent, Theme.aFocus)
                                  : fi.hot ? Theme.soften(fi.litColor, Theme.aBorder)
-                                 : Theme.chipRing
+                                 : (fi.matte ? Theme.chipMiRing : Theme.chipRing)
     readonly property int _edgeW: fi.edgeWidth > 0 ? fi.edgeWidth : fi.focused ? Theme.focusW : 1
 
     // contact shadow: a soft pool under the plate, in the deepest ground
@@ -60,9 +61,9 @@ Item {
         CutRectFine {
             id: body
             anchors.fill: parent; radius: fi.radius
-            gradTop: Theme.chipGroundTop
-            gradMid: Qt.tint(Theme.chipGroundTop, Qt.rgba(Theme.chipGroundFoot.r, Theme.chipGroundFoot.g, Theme.chipGroundFoot.b, 0.5))
-            gradFoot: Theme.chipGroundFoot
+            gradTop: (fi.matte ? Theme.chipMiGroundTop : Theme.chipGroundTop)
+            gradMid: Qt.tint((fi.matte ? Theme.chipMiGroundTop : Theme.chipGroundTop), Qt.rgba((fi.matte ? Theme.chipMiGroundFoot : Theme.chipGroundFoot).r, (fi.matte ? Theme.chipMiGroundFoot : Theme.chipGroundFoot).g, (fi.matte ? Theme.chipMiGroundFoot : Theme.chipGroundFoot).b, 0.5))
+            gradFoot: (fi.matte ? Theme.chipMiGroundFoot : Theme.chipGroundFoot)
             borderWidth: fi._edgeW; borderColor: fi._edge
         }
         Shape {   // the top bloom: a static radial gradient, no per-frame work
@@ -75,8 +76,8 @@ Item {
                     centerX: fi.width * 0.5; centerY: fi.height * 0.16
                     focalX: centerX; focalY: centerY
                     centerRadius: Math.min(fi.width, fi.height) * 0.7
-                    GradientStop { position: 0.0; color: Theme.chipBloom }
-                    GradientStop { position: 1.0; color: Theme.soften(Theme.chipBloom, 0) }
+                    GradientStop { position: 0.0; color: (fi.matte ? Theme.chipMiBloom : Theme.chipBloom) }
+                    GradientStop { position: 1.0; color: Theme.soften((fi.matte ? Theme.chipMiBloom : Theme.chipBloom), 0) }
                 }
                 PathRectangle { x: 0; y: 0; width: fi.width; height: fi.height; radius: Math.min(fi.radius, Math.min(fi.width, fi.height) / 2) }
             }
@@ -98,8 +99,8 @@ Item {
             radius: height / 2
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: fi.hot ? fi.litColor : Theme.chipArcA }
-                GradientStop { position: 1.0; color: Theme.chipArcB }
+                GradientStop { position: 0.0; color: fi.hot ? fi.litColor : (fi.matte ? Theme.chipMiArcA : Theme.chipArcA) }
+                GradientStop { position: 1.0; color: (fi.matte ? Theme.chipMiArcB : Theme.chipArcB) }
             }
         }
     }

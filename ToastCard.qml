@@ -265,7 +265,7 @@ Item {
 
         // ── the sender plate: only when the sender sent an icon or image ─────────────────
         // [iconchip-1206] the flat IconChip (decision #95); the sender's picture keeps its 20 px logo
-        IconChip {
+        IconChip { matte: true;
             id: plate
             visible: card.plateUp
             x: card.padL
