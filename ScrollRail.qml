@@ -227,8 +227,9 @@ Item {
     width: railW
     z: 6                                     // above the fade (z:5), below menus
     visible: scrollable
-    opacity: scrollable ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+    // Midnight Ink: a hairline thumb that FADES IN while scrolling / hovered and out when still
+    opacity: !scrollable ? 0 : (Theme.rose ? ((rail.lit || rail.grabbed) ? 1 : 0.0) : 1)
+    Behavior on opacity { NumberAnimation { duration: Theme.rose && !(rail.lit || rail.grabbed) ? Theme.durSettle : Theme.durQuick } }
 
     x: flick ? flick.width - width - inset : 0
     y: flick ? flick.contentY + inset : 0

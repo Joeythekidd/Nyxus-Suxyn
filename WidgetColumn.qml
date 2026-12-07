@@ -1096,7 +1096,7 @@ Flickable {
                 for (var i = 0; i < n; i++) {
                     var x0 = col.snap(i * pitch), x1 = col.snap((i + 1) * pitch - gap), bw = Math.max(1, x1 - x0);
                     var v = Math.max(0, Math.min(1, cores[i])), bh = col.snap(Math.max(2, v * h));
-                    c.fillStyle = col.cssOf(Theme.roseLavender, 0.08); c.fillRect(x0, 0, bw, h);
+                    c.fillStyle = col.cssOf(Theme.matteWell, 1); c.fillRect(x0, 0, bw, h);
                     c.fillStyle = vr; c.fillRect(x0, h - bh, bw, bh);
                 }
             }
@@ -1168,7 +1168,7 @@ Flickable {
                             visible: vf.hasView
                             anchors.verticalCenter: parent.verticalCenter
                             width: 8; height: 8; radius: 4; antialiasing: true
-                            color: vf.hasView && vf.view.inBand ? Theme.success.body : vf.bandColor(2, Theme.textLabel)
+                            color: vf.hasView && vf.view.inBand ? Theme.statusOk : vf.bandColor(2, Theme.textLabel)
                         }
                         T { visible: vf.hasView && vf.view.up !== ""; text: vf.hasView ? qsTr("Up %1").arg(vf.view.up) : ""
                             color: Theme.textLabel; font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel }

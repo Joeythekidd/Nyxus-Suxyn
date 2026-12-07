@@ -2891,7 +2891,7 @@ Singleton {
     readonly property color roseAzure:    "#7FC4CC"   // water data only
     readonly property color roseAzureText: "#9FD4DB"  // water, as text
     readonly property color roseInk:      "#0A0A12"
-    readonly property color roseTrack:    Qt.rgba(214/255, 240/255, 255/255, 0.07)
+    readonly property color roseTrack:    "#0E0E18"
     readonly property color roseEdgeCool: Qt.rgba(200/255, 220/255, 255/255, 0.12)
     readonly property color roseLavender: Qt.rgba(200/255, 220/255, 255/255, 1)        // the cool edge hue (soften() it)
     readonly property color roseLilac:    Qt.rgba(200/255, 220/255, 255/255, 1)        // the scroll thumb hue
