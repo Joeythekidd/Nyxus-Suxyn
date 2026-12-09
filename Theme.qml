@@ -2982,12 +2982,12 @@ Singleton {
     // (decision #99); water keeps its azure.
     readonly property color accFill:    rose ? roseViolet : accent                    // a fill or an edge that means "lit" (soften() it)
     readonly property color accInk:     rose ? "#9FD4DB" : accent                     // the accent as a glyph, a word, a thin line
-    readonly property color iceInk:     rose ? "#BFEFF4" : tokenAccentInteractive     // the ice accent as ink
-    readonly property color icePrime:   rose ? "#BFEFF4" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
+    readonly property color iceInk:     rose ? "#D8E8ED" : tokenAccentInteractive     // the ice accent as ink (glacier white 12-09)
+    readonly property color icePrime:   rose ? "#D8E8ED" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
     readonly property color icePeak:    rose ? "#E3FAFC" : tokenAccentPeak            // the brightest rung
     readonly property color tealInk:    rose ? "#7FC4CC" : tealGlow                   // teal that meant "playing / on / this one"
     readonly property color waterInk:   rose ? roseAzureText : tealGlow               // teal that means water (rain, snow, humidity)
-    readonly property color paleInk:    rose ? "#BFEFF4" : lookPale
+    readonly property color paleInk:    rose ? "#D8E8ED" : lookPale
     readonly property color waterFill:  rose ? roseAzure : teal                       // rain, snow and humidity bars
     readonly property color plumFill:   rose ? roseViolet : plum                      // plum as a second series or a mark
     readonly property color weave:      rose ? accentIce : copper                      // the warm mark of what is chosen, new or "now"
@@ -3151,7 +3151,7 @@ Singleton {
     readonly property color matteWarnDeep:  "#5A4018"
     readonly property color matteCrit:      "#E0A05A"          // --crit
     readonly property color iceHi:          "#E3FAFC"          // --iceHi
-    readonly property color iceDeep:        "#244B51"
+    readonly property color iceDeep:        "#2C3A40"
     readonly property color iceHaze:        "#0B1A1C"
     readonly property color duskInk:        "#7FC4CC"          // --dusk
     readonly property color selWash:        Qt.rgba(127/255, 196/255, 204/255, 0.12)
@@ -3272,8 +3272,10 @@ Singleton {
         var i = theme.appHueIndex[String(key)];
         return i === undefined ? theme.accentIceDim : theme.appHueDim[i];
     }
-    readonly property var   miFillRamp:     ["#244B51", "#5FA6AF", "#BFEFF4"]
-    readonly property color statusOk:       "#BFEFF4"
+    // 12-09 (Joseph, head): glacier-white ramp, was teal #244B51->#5FA6AF->#BFEFF4. Meter fills / graph fills /
+    // dial arcs read as cool silver->glacier white on the dark glass, no neon teal. statusOk (dots, 'ok', bars) too.
+    readonly property var   miFillRamp:     ["#2C3A40", "#5E9299", "#D8E8ED"]
+    readonly property color statusOk:       "#D8E8ED"
     readonly property color statusWarn:     "#E0B072"
     readonly property color statusDanger:   "#E0A05A"
     readonly property color windowGlow:       "#3D6C73"
@@ -3336,8 +3338,11 @@ Singleton {
     // --trackOff: the groove a slider, a meter or a progress bar runs in. The sliders and the Monitor / Files / Vitals
     // meters were drawing a bare hairline, so a value at 20 % was indistinguishable from a value at 0.
     readonly property color matteTrackOff:     Qt.rgba(214/255, 240/255, 255/255, 0.07)
-    readonly property color accentIce:         "#BFEFF4"
-    readonly property color accentIceDim:      "#7FC4CC"
+    // 12-09 (Joseph, head): glacier white, not neon teal. These drive weave/icePrime (dial arcs, graph lines,
+    // 'now' marks, active states). He wants luxury eye-candy that reads with the dark glass — the refined ice of
+    // the flyout, not the bright #BFEFF4 cyan. accentIce = the glacier highlight, accentIceDim = cool silver.
+    readonly property color accentIce:         "#D8E8ED"
+    readonly property color accentIceDim:      "#5E9299"
     readonly property color textValue:         "#ECEEF5"
     readonly property color textLabel:         "#A3A7B8"
     readonly property color textHintInk:       "#6A6E80"   // (named textHintInk: Theme.textHint is already the font-hinting enum)
