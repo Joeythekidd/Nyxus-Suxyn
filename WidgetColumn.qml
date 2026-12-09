@@ -688,7 +688,10 @@ Flickable {
         HueWash {
             anchors.fill: parent
             radius: Theme.r2
-            visible: Theme.rose
+            // 12-09 (Joseph, head): OFF. The per-widget hue bloom (clock/weather/vitals cyan, calendar plum)
+            // is exactly the "corners are teal / not all the same" he wants gone. Cards keep their neutral
+            // Sept glass edges but no colour tint — uniform dark glass like the keyboard/toast OSD.
+            visible: false
             edge: false
             hue: card.slug === "clock"      ? Theme.appHue[0]
                : card.slug === "weather"    ? Theme.appHue[1]
