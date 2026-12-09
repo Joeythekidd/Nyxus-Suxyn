@@ -2518,7 +2518,7 @@ Singleton {
         : solidify(panelTopBase)
     readonly property color panelMidBase:  lookMagma
         ? Qt.rgba(0.075, 0.059, 0.053, 0.90)
-        : Qt.rgba(0.010, 0.026, 0.034, 0.34)
+        : Qt.rgba(0.008, 0.016, 0.021, 0.93)
     // ── REDUCE TRANSPARENCY (polish-1207, decisions #43) ─────────────────
     // Opt-in, off by default. It lifts the ALPHA of the three panel fills and nothing else: every layer of the
     // glass (the rim sweep, the swell, GlassEdge, MirrorEdge, the seam) still draws, so the system keeps its
@@ -2532,7 +2532,7 @@ Singleton {
         : solidify(panelMidBase)
     readonly property color panelDeepBase: lookMagma
         ? Qt.rgba(0.051, 0.043, 0.039, 0.94)
-        : Qt.rgba(0.012, 0.032, 0.040, 0.48)
+        : Qt.rgba(0.009, 0.018, 0.024, 0.95)
     readonly property color panelDeep:     highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.98)
         : solidify(panelDeepBase)
