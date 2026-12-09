@@ -605,7 +605,7 @@ Flickable {
         // (Theme.elevated @ floorAlpha) as the bottom-bar flyout / notes — kills the galaxy-wallpaper
         // green bleed through the translucent glass and gives the uniform dark he wants.
         property bool floorOn: true
-        property real floorAlpha: 0.90
+        property real floorAlpha: 0.98
         CutRectFine {
             z: -1
             visible: gl.floorOn

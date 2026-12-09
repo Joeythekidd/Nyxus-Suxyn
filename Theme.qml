@@ -3417,7 +3417,7 @@ Singleton {
     // through. 0.90 chosen by measurement over a busy window, 2026-11-28.
 
 
-    readonly property real floorAlpha: 0.95
+    readonly property real floorAlpha: 0.98
 
     // The z ladder (grammar s8). Within a surface, then between surfaces.
     readonly property int zFloor:   0
