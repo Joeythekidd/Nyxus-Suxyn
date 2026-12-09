@@ -67,8 +67,11 @@ Item {
     // is free to be anything, but a generated sleeve that is brighter or
     // more saturated than the real covers beside it pulls the eye to the
     // one album we know least about.
-    readonly property color _c1: Qt.hsla((_h % 360) / 360, 0.42, 0.34, 1)
-    readonly property color _c2: Qt.hsla(((_h % 360) + 38) % 360 / 360, 0.46, 0.17, 1)
+    // 12-09 (Joseph, head): near-neutral dark sleeves. Was sat .42/.46 -> saturated teal/green/magenta
+    // squares = 'the whole app is teal'. Now a whisper of sat (.07) so albums still differ slightly, but
+    // they read as dark glass with no colour, like the rest of the system.
+    readonly property color _c1: Qt.hsla((_h % 360) / 360, 0.07, 0.17, 1)
+    readonly property color _c2: Qt.hsla(((_h % 360) + 38) % 360 / 360, 0.08, 0.10, 1)
 
     readonly property string _initial: {
         var s = (seed || "").replace(/^\s+/, "");

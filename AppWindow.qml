@@ -345,7 +345,10 @@ FloatingWindow {
         radius: Theme.r2
         hue: win.accent
         edge: false
-        visible: Theme.rose
+        // 12-09 (Joseph, head): OFF. The per-app hue wash ('Media magenta' etc., teal under rose) is the
+        // 'whole app is teal' / 'teal in everything else' he wants gone. Apps keep the neutral StartSlab glass,
+        // no colour tint — uniform dark like the OSD / the widget cards.
+        visible: false
     }
 
     // ── chrome ───────────────────────────────────────────────────────
