@@ -2981,18 +2981,20 @@ Singleton {
     // is today's token when `material_rose` is off, so off = today by construction. `weave*` is copper in both looks
     // (decision #99); water keeps its azure.
     readonly property color accFill:    rose ? roseViolet : accent                    // a fill or an edge that means "lit" (soften() it)
-    readonly property color accInk:     rose ? "#B6C6CC" : accent                     // the accent as a glyph, a word, a thin line (silver-ice 12-09)
-    readonly property color iceInk:     rose ? "#D8E8ED" : tokenAccentInteractive     // the ice accent as ink (glacier white 12-09)
-    readonly property color icePrime:   rose ? "#D8E8ED" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
+    readonly property color accInk:     rose ? "#5AAAE8" : accent                     // the accent as a glyph, a word, a thin line (cobalt 12-09)
+    readonly property color iceInk:     rose ? "#5AAAE8" : tokenAccentInteractive     // the ice accent as ink (cobalt 12-09)
+    readonly property color icePrime:   rose ? "#3E9BE0" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
     readonly property color icePeak:    rose ? "#E3FAFC" : tokenAccentPeak            // the brightest rung
-    readonly property color tealInk:    rose ? "#AEC0C7" : tealGlow                   // teal that meant "playing / on / this one" (silver-ice 12-09)
+    readonly property color tealInk:    rose ? "#F2955F" : tealGlow                   // "playing / on / this one" -> copper glow (12-09)
     readonly property color waterInk:   rose ? roseAzureText : tealGlow               // teal that means water (rain, snow, humidity)
-    readonly property color paleInk:    rose ? "#D8E8ED" : lookPale
+    readonly property color paleInk:    rose ? "#5AAAE8" : lookPale
     readonly property color waterFill:  rose ? roseAzure : teal                       // rain, snow and humidity bars
     readonly property color plumFill:   rose ? roseViolet : plum                      // plum as a second series or a mark
-    readonly property color weave:      rose ? accentIce : copper                      // the warm mark of what is chosen, new or "now"
-    readonly property color weaveGlow:  rose ? iceHi : copperGlow                 // the same as ink, or a lit end
-    readonly property color weaveDeep:  rose ? iceDeep : copperDeep                // the cool start of a fill
+    // 12-09 (Joseph, head): copper is the 'now/active/chosen' mark in BOTH looks (the documented ice+copper).
+    // rose used to flip this to ice-teal -> that was the 'teal everywhere'. Copper now, fading to blue in the fills.
+    readonly property color weave:      copper                                         // the warm mark of what is chosen, new or "now"
+    readonly property color weaveGlow:  copperGlow                                     // the same as ink, or a lit end
+    readonly property color weaveDeep:  copperDeep                                     // the cool start of a fill
     readonly property color seamInk:    rose ? (highContrast ? "#E3FAFC" : "#5E9299") : lookSeam                   // a hairline inside a surface (soften() it)
     // the small status lamp, for call sites outside the lock screen (StatusPip itself is shared with it): "live" is lavender
     // in rose, so it stays apart from the amber "waiting" and the warm "armed"
@@ -3274,8 +3276,9 @@ Singleton {
     }
     // 12-09 (Joseph, head): glacier-white ramp, was teal #244B51->#5FA6AF->#BFEFF4. Meter fills / graph fills /
     // dial arcs read as cool silver->glacier white on the dark glass, no neon teal. statusOk (dots, 'ok', bars) too.
-    readonly property var   miFillRamp:     ["#30373E", "#8A96A2", "#D8E8ED"]
-    readonly property color statusOk:       "#D8E8ED"
+    // 12-09 (Joseph, head): copper -> blue. Meter/arc/graph fills rise from copper through to cobalt blue.
+    readonly property var   miFillRamp:     ["#7A3418", "#D96B3C", "#2E92E8"]
+    readonly property color statusOk:       "#3E9BE0"
     readonly property color statusWarn:     "#E0B072"
     readonly property color statusDanger:   "#E0A05A"
     readonly property color windowGlow:       "#3D6C73"
@@ -3341,8 +3344,9 @@ Singleton {
     // 12-09 (Joseph, head): glacier white, not neon teal. These drive weave/icePrime (dial arcs, graph lines,
     // 'now' marks, active states). He wants luxury eye-candy that reads with the dark glass — the refined ice of
     // the flyout, not the bright #BFEFF4 cyan. accentIce = the glacier highlight, accentIceDim = cool silver.
-    readonly property color accentIce:         "#D8E8ED"
-    readonly property color accentIceDim:      "#8A96A2"
+    // 12-09 (Joseph, head): cobalt blue = the cool data accent (arcs, series, meters, 'ok'); pairs with copper weave.
+    readonly property color accentIce:         "#2E92E8"
+    readonly property color accentIceDim:      "#2F77B8"
     readonly property color textValue:         "#ECEEF5"
     readonly property color textLabel:         "#A3A7B8"
     readonly property color textHintInk:       "#6A6E80"   // (named textHintInk: Theme.textHint is already the font-hinting enum)
