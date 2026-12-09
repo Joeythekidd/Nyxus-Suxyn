@@ -600,8 +600,11 @@ Flickable {
         property bool hovered: false
         property bool pressed: false
         // the sticky note lifts onto an opaque floor while it is on top (StickyNote.qml); the Sep-06 card had no such state,
-        // so this is the one addition: StartSlab's floor, drawn UNDER the Sept stack (z -1), off unless asked.
-        property bool floorOn: false
+        // so this is the one addition: StartSlab's floor, drawn UNDER the Sept stack (z -1).
+        // 12-09 (Joseph, head): default ON so every widget card sits on the SAME dark floor
+        // (Theme.elevated @ floorAlpha) as the bottom-bar flyout / notes — kills the galaxy-wallpaper
+        // green bleed through the translucent glass and gives the uniform dark he wants.
+        property bool floorOn: true
         property real floorAlpha: 0.90
         CutRectFine {
             z: -1
