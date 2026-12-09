@@ -2981,11 +2981,11 @@ Singleton {
     // is today's token when `material_rose` is off, so off = today by construction. `weave*` is copper in both looks
     // (decision #99); water keeps its azure.
     readonly property color accFill:    rose ? roseViolet : accent                    // a fill or an edge that means "lit" (soften() it)
-    readonly property color accInk:     rose ? "#9FD4DB" : accent                     // the accent as a glyph, a word, a thin line
+    readonly property color accInk:     rose ? "#B6C6CC" : accent                     // the accent as a glyph, a word, a thin line (silver-ice 12-09)
     readonly property color iceInk:     rose ? "#D8E8ED" : tokenAccentInteractive     // the ice accent as ink (glacier white 12-09)
     readonly property color icePrime:   rose ? "#D8E8ED" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
     readonly property color icePeak:    rose ? "#E3FAFC" : tokenAccentPeak            // the brightest rung
-    readonly property color tealInk:    rose ? "#7FC4CC" : tealGlow                   // teal that meant "playing / on / this one"
+    readonly property color tealInk:    rose ? "#AEC0C7" : tealGlow                   // teal that meant "playing / on / this one" (silver-ice 12-09)
     readonly property color waterInk:   rose ? roseAzureText : tealGlow               // teal that means water (rain, snow, humidity)
     readonly property color paleInk:    rose ? "#D8E8ED" : lookPale
     readonly property color waterFill:  rose ? roseAzure : teal                       // rain, snow and humidity bars
@@ -3274,7 +3274,7 @@ Singleton {
     }
     // 12-09 (Joseph, head): glacier-white ramp, was teal #244B51->#5FA6AF->#BFEFF4. Meter fills / graph fills /
     // dial arcs read as cool silver->glacier white on the dark glass, no neon teal. statusOk (dots, 'ok', bars) too.
-    readonly property var   miFillRamp:     ["#2C3A40", "#5E9299", "#D8E8ED"]
+    readonly property var   miFillRamp:     ["#30373E", "#8A96A2", "#D8E8ED"]
     readonly property color statusOk:       "#D8E8ED"
     readonly property color statusWarn:     "#E0B072"
     readonly property color statusDanger:   "#E0A05A"
@@ -3342,7 +3342,7 @@ Singleton {
     // 'now' marks, active states). He wants luxury eye-candy that reads with the dark glass — the refined ice of
     // the flyout, not the bright #BFEFF4 cyan. accentIce = the glacier highlight, accentIceDim = cool silver.
     readonly property color accentIce:         "#D8E8ED"
-    readonly property color accentIceDim:      "#5E9299"
+    readonly property color accentIceDim:      "#8A96A2"
     readonly property color textValue:         "#ECEEF5"
     readonly property color textLabel:         "#A3A7B8"
     readonly property color textHintInk:       "#6A6E80"   // (named textHintInk: Theme.textHint is already the font-hinting enum)
