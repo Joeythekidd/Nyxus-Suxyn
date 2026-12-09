@@ -3302,8 +3302,8 @@ Singleton {
 
     // ── THE THREE MATERIALS: tokens (Joseph brief 3, 12-06 11:55 PM; the fixed set, plus the grain strength) ────────────────────────
     // Glass shell (untouched) > MatteTile (raised) > MatteWell (recessed). One accent: ice. Three text tiers.
-    readonly property color matteWellDeep:     "#0A0A12"
-    readonly property color matteWell:         "#0E0E18"
+    readonly property color matteWellDeep:     "#070708"
+    readonly property color matteWell:         "#0A0A0C"
     readonly property color matteControl:      "#15151F"
     readonly property color matteControlHover: "#1C1C29"
     readonly property color matteHairline:     Qt.rgba(200/255, 220/255, 255/255, 0.07)
