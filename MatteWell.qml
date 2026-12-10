@@ -23,12 +23,19 @@ Item {
     // dial centres he picked - deep at the top, lifting toward the floor, lit from below by a warm champagne pool,
     // a shade tucked under the top edge and one pearl catch-light along the bottom lip. `lit: false` = the old flat fill.
     property bool lit: true
-    Rectangle {                                    // the fill: velvet depth, top to floor
+    property bool glass: Theme.glassWells          // 12-10: clear glass instead of the opaque matte fill
+    Rectangle {                                    // the fill: velvet depth, top to floor (glass: see-through, light to deep)
         anchors.fill: parent
         radius: w.radius
-        color: Theme.matteWell
+        color: w.glass ? "transparent" : Theme.matteWell
         antialiasing: true
-        gradient: w.lit ? lensFill : null
+        gradient: w.glass ? glassFill : (w.lit ? lensFill : null)
+        Gradient {
+            id: glassFill
+            GradientStop { position: 0.0; color: Theme.glassWellTop }
+            GradientStop { position: 0.5; color: Theme.glassWellMid }
+            GradientStop { position: 1.0; color: Theme.glassWellFoot }
+        }
         Gradient {
             id: lensFill
             GradientStop { position: 0.0; color: Theme.matteWellDeep }
@@ -42,14 +49,35 @@ Item {
         layer.enabled: true
         layer.effect: MultiEffect { maskEnabled: true; maskSource: mask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
         Image {
-            visible: w.grain
+            visible: w.grain && !w.glass
             anchors.fill: parent
             source: Qt.resolvedUrl("textures/matte-grain.png")
             fillMode: Image.Tile; smooth: false; cache: true
             opacity: Theme.matteGrainA
         }
+        Rectangle {                                // glass: the glaze, a soft sheen over the upper half of the dome
+            visible: w.glass
+            x: 0; y: 0; width: parent.width; height: parent.height * 0.48
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.glassWellGlaze }
+                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0) }
+            }
+        }
+        Rectangle {                                // glass: the lit top edge, brightest at the centre
+            visible: w.glass && w.width > 2 * w.radius
+            x: w.radius * 0.6; y: 1; width: Math.max(0, parent.width - 1.2 * w.radius); height: 1
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0) }
+                GradientStop { position: 0.5; color: Theme.glassWellEdgeLit }
+                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0) } }
+        }
+        Rectangle {                                // glass: the dark lip along the foot = the glass's thickness
+            visible: w.glass && w.height >= 14
+            x: 0; y: parent.height - 2; width: parent.width; height: 2
+            color: Theme.glassWellLip
+        }
         Rectangle {                                // the warm pool: lit from below, fading up through the lower half
-            visible: w.lit
+            visible: w.lit && !w.glass
             x: 0; y: parent.height * 0.42; width: parent.width; height: parent.height * 0.58
             gradient: Gradient {
                 GradientStop { position: 0.0; color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0) }
@@ -65,6 +93,7 @@ Item {
                 GradientStop { position: 1.0; color: Qt.rgba(Theme.roseBlush.r, Theme.roseBlush.g, Theme.roseBlush.b, 0) } }
         }
         Rectangle {                                // inset 0 2px 5px: a short fall from the top edge (deeper when lit)
+            visible: !w.glass
             x: 0; y: 0; width: parent.width; height: w.lit ? 9 : 6
             gradient: Gradient {
                 GradientStop { position: 0.0; color: Theme.matteShadowInner }
@@ -87,7 +116,7 @@ Item {
     // Now: ONE SmoothRect — an analytic signed-distance edge with exactly one DEVICE pixel of anti-aliasing and
     // its geometry snapped to whole device pixels — whose stroke COLOUR crossfades between the three states.
     // Crisper and one node instead of three.
-    readonly property color _edgeRest: w.strong ? Theme.matteHairStrong : Theme.matteHairline
+    readonly property color _edgeRest: w.glass ? Theme.glassWellRim : (w.strong ? Theme.matteHairStrong : Theme.matteHairline)
     readonly property color _edgeWant: w.focused ? Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.62)
                                      : w.ringed  ? Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.36)
                                                  : w._edgeRest

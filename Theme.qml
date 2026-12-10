@@ -3324,6 +3324,17 @@ Singleton {
     readonly property color matteWell:         "#0C0B12"
     readonly property color matteControl:      "#17151E"
     readonly property color matteControlHover: "#201C29"
+    // 12-10 GLASS WELLS (Joseph 8 AM: "these colours stop me seeing the glass look ... I wanted that glass look on some of this
+    // stuff"): every MatteWell/RoseWell (clock face, world tiles, graph beds, weather plates, app wells) is CLEAR GLASS over the
+    // card - see-through fill, glaze, lit top edge, dark foot lip - instead of an opaque matte fill. false = the matte wells back.
+    readonly property bool glassWells: true
+    readonly property color glassWellTop:      Qt.rgba(246/255, 244/255, 247/255, 0.045)
+    readonly property color glassWellMid:      Qt.rgba(20/255, 14/255, 24/255, 0.16)
+    readonly property color glassWellFoot:     Qt.rgba(4/255, 3/255, 6/255, 0.42)
+    readonly property color glassWellRim:      Qt.rgba(214/255, 218/255, 224/255, 0.13)
+    readonly property color glassWellEdgeLit:  Qt.rgba(246/255, 244/255, 247/255, 0.34)
+    readonly property color glassWellGlaze:    Qt.rgba(246/255, 244/255, 247/255, 0.065)
+    readonly property color glassWellLip:      Qt.rgba(0, 0, 0, 0.55)
     readonly property color matteHairline:     Qt.rgba(214/255, 218/255, 224/255, 0.07)
     readonly property color matteShadowInner:  Qt.rgba(0, 0, 0, 0.45)
     readonly property real  matteGrainA:       0.03                 // monochrome noise, 2 to 3 % (textures/matte-grain.png)
