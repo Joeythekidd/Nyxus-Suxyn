@@ -417,7 +417,7 @@ Flickable {
     // its own place on the dial, and a white tip.
     // `warm`: the copper ramp (deep, copper, glow) in its place.
     function paintRoseRing(g, c, r, stroke, p0, warm) {
-        function at(t) { return warm ? Theme.heatAt(0.30 + 0.70 * t) : Theme.roseAt(t); }
+        function at(t) { return Theme.heatAt(t); }   // 12-10: by value - smoke, off-white, cream, then ember near the top
         var p = Math.max(0, Math.min(1, p0)), a0 = 0.75 * Math.PI, sweep = 1.5 * Math.PI;
         g.lineCap = "round"; g.lineWidth = stroke; g.strokeStyle = col.cssOf(Theme.roseTrack);
         g.beginPath(); g.arc(c, c, r, a0, a0 + sweep); g.stroke();
@@ -442,7 +442,7 @@ Flickable {
         // 12-09: a polished metal TUBE - specular on the outer edge, shade on the inner edge
         g.lineCap = "round";
         g.lineWidth = Math.max(1, stroke * 0.26);
-        g.strokeStyle = "rgba(255,246,234,0.40)"; g.beginPath(); g.arc(c, c, r + stroke * 0.24, a0, a0 + sweep * p); g.stroke();
+        g.strokeStyle = "rgba(255,252,246,0.34)"; g.beginPath(); g.arc(c, c, r + stroke * 0.24, a0, a0 + sweep * p); g.stroke();
         g.lineWidth = Math.max(1, stroke * 0.30);
         g.strokeStyle = "rgba(0,0,0,0.30)"; g.beginPath(); g.arc(c, c, r - stroke * 0.30, a0, a0 + sweep * p); g.stroke();
         var ae = a0 + sweep * p;
@@ -1201,8 +1201,9 @@ Flickable {
                 c.strokeStyle = col.cssOf(Theme.roseTrack); c.lineWidth = 1;
                 for (var k = 1; k < 4; k++) { var gy = col.crisp(k * h / 4); c.beginPath(); c.moveTo(0, gy); c.lineTo(w, gy); c.stroke(); }
                 if (!g) return;
-                var ramp = c.createLinearGradient(0, 0, w, 0);
-                for (var rs = 0; rs < Theme.roseRamp.length; rs++) ramp.addColorStop(Theme.roseRampAt[rs], col.cssOf(Theme.roseRamp[rs], 1));
+                // 12-10: a VERTICAL heat ramp - the line takes the colour of how high it runs (floor = 0, top = 100 %)
+                var ramp = c.createLinearGradient(0, h - 2, 0, 2);
+                for (var rs = 0; rs <= 10; rs++) ramp.addColorStop(rs / 10, col.cssOf(Theme.heatAt(0.18 + 0.82 * rs / 10), 1));
                 var order = g.series.slice().sort(function (a, b) { return b.tone - a.tone; });
                 for (var si = 0; si < order.length; si++) {
                     var s = order[si], n = s.pts.length;
@@ -1217,15 +1218,16 @@ Flickable {
                         for (var q = 1; q < n; q++) c.quadraticCurveTo(xs[q - 1], ys[q - 1], (xs[q - 1] + xs[q]) / 2, (ys[q - 1] + ys[q]) / 2);
                         c.lineTo(xs[n - 1], ys[n - 1]);
                     };
-                    var stroke = s.tone === 0 ? ramp : col.cssOf(s.tone === 1 ? Theme.roseBlush : Theme.weaveGlow);      // as its legend: the max line is heat
+                    var stroke = ramp;   // 12-10: every series is coloured by its height; the second is thinner, the third finer still
                     if (s.area && s.tone === 0) {
                         // the area: clipped to the shape, the ramp laid in 2 px bands that fade from .34 to 0 at the floor
                         c.save(); path(); c.lineTo(xs[n - 1], h); c.lineTo(xs[0], h); c.closePath(); c.clip();
                         c.fillStyle = ramp;
-                        for (var by = 0; by < h; by += 2) { c.globalAlpha = 0.34 * (1 - (by + 1) / h); c.fillRect(0, by, w, 2); }
+                        for (var by = 0; by < h; by += 2) { c.globalAlpha = 0.26 * (1 - (by + 1) / h); c.fillRect(0, by, w, 2); }
                         c.globalAlpha = 1; c.restore();
                     }
-                    path(); c.strokeStyle = stroke; c.lineWidth = s.tone === 2 ? 1 : 2; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
+                    path(); c.strokeStyle = stroke; c.globalAlpha = s.tone === 1 ? 0.80 : 1; c.lineWidth = s.tone === 0 ? 2 : (s.tone === 1 ? 1.5 : 1)
+                    c.lineJoin = "round"; c.lineCap = "round"; c.stroke(); c.globalAlpha = 1;
                     var tx = xs[n - 1], ty = ys[n - 1];
                     if (s.tone === 0) {
                         var gl = c.createRadialGradient(tx, ty, 0, tx, ty, 8);
@@ -1233,7 +1235,7 @@ Flickable {
                         gl.addColorStop(1, col.cssOf(Theme.roseTipGlow, 0));
                         c.fillStyle = gl; c.beginPath(); c.arc(tx, ty, 8, 0, 2 * Math.PI); c.fill();
                         c.fillStyle = col.cssOf(Theme.roseWhite, 1);
-                    } else c.fillStyle = stroke;
+                    } else c.fillStyle = col.cssOf(Theme.heatAt(0.18 + 0.82 * (h - 2 - ty) / Math.max(1, h - 4)), 1);
                     c.beginPath(); c.arc(tx, ty, s.tone === 2 ? 1.5 : 2, 0, 2 * Math.PI); c.fill();
                 }
             }
@@ -1244,7 +1246,7 @@ Flickable {
                 if (!cores || cores.length === 0) return;
                 var n = cores.length, gap = 2, pitch = (w + gap) / n;
                 var vr = c.createLinearGradient(0, h, 0, 0);
-                vr.addColorStop(0, col.cssOf(Theme.roseRamp[0], 1)); vr.addColorStop(0.5, col.cssOf(Theme.roseRamp[3], 1)); vr.addColorStop(1, col.cssOf(Theme.roseRamp[4], 1));  // 12-09: copper->blue->glint cores (was teal cobalt/violet/pink)
+                for (var vs = 0; vs <= 8; vs++) vr.addColorStop(vs / 8, col.cssOf(Theme.heatAt(0.10 + 0.90 * vs / 8), 1));   // 12-10: heat by height  // 12-09: copper->blue->glint cores (was teal cobalt/violet/pink)
                 for (var i = 0; i < n; i++) {
                     var x0 = col.snap(i * pitch), x1 = col.snap((i + 1) * pitch - gap), bw = Math.max(1, x1 - x0);
                     var v = Math.max(0, Math.min(1, cores[i])), bh = col.snap(Math.max(2, v * h));
@@ -1360,7 +1362,9 @@ Flickable {
                                 x: Math.max(0, col.mid(rgw.width, rgw.grpW)); y: 0
                                 width: rgw.dia; height: rgw.dia
                                 p: rgw.modelData.p
-                                // ROSE: the reading sits in a shallow round well (inset 12) lit from below
+                                // 12-10 (Joseph: "pure see-through glass?"): the reading sits under a CLEAR WATCH CRYSTAL, not in a
+                                // dark well - the card's plum glass shows straight through; a thin edge, a curved specular
+                                // across the top of the dome, the glass's thickness as a dark lower rim, a soft caustic at its foot.
                                 Loader {
                                     active: Theme.rose
                                     x: 12; y: 12; width: rgw.dia - 24; height: rgw.dia - 24
@@ -1368,27 +1372,36 @@ Flickable {
                                         Shape {
                                             anchors.fill: parent
                                             preferredRendererType: Shape.CurveRenderer
+                                            // the crystal's body: almost nothing - a breath of light at the top, a breath of shade at the foot
                                             ShapePath {
-                                                strokeColor: "transparent"
+                                                strokeColor: Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.16); strokeWidth: 1
                                                 fillGradient: LinearGradient { x1: 0; y1: 0; x2: 0; y2: height
-                                                    GradientStop { position: 0; color: Theme.wellTop } GradientStop { position: 1; color: Theme.wellFoot } }
-                                                PathAngleArc { centerX: width / 2; centerY: height / 2; radiusX: width / 2; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
-                                            }
-                                            ShapePath {
-                                                strokeColor: Theme.soften(Theme.roseLavender, 0.16); strokeWidth: 1
-                                                fillGradient: RadialGradient { centerX: width / 2; centerY: height; focalX: centerX; focalY: centerY; centerRadius: width * 0.75
-                                                    GradientStop { position: 0; color: Theme.soften(Theme.rosePool, 0.24) }
-                                                    GradientStop { position: 1; color: Theme.soften(Theme.rosePool, 0) } }
+                                                    GradientStop { position: 0.00; color: Qt.rgba(1, 1, 1, 0.075) }
+                                                    GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.012) }
+                                                    GradientStop { position: 1.00; color: Qt.rgba(0, 0, 0, 0.14) } }
                                                 PathAngleArc { centerX: width / 2; centerY: height / 2; radiusX: width / 2 - 0.5; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
                                             }
+                                            // the caustic: light gathered at the foot of the dome
+                                            ShapePath {
+                                                strokeColor: "transparent"
+                                                fillGradient: RadialGradient { centerX: width / 2; centerY: height * 0.92; focalX: centerX; focalY: centerY; centerRadius: width * 0.42
+                                                    GradientStop { position: 0; color: Qt.rgba(Theme.cream.r, Theme.cream.g, Theme.cream.b, 0.10) }
+                                                    GradientStop { position: 1; color: Qt.rgba(Theme.cream.r, Theme.cream.g, Theme.cream.b, 0) } }
+                                                PathAngleArc { centerX: width / 2; centerY: height / 2; radiusX: width / 2 - 1; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
+                                            }
                                         }
-                                        // the inset shade along the top of the well
                                         Shape {
                                             anchors.fill: parent
                                             preferredRendererType: Shape.CurveRenderer
+                                            // the specular: a curved highlight across the top of the dome
                                             ShapePath {
-                                                strokeColor: Theme.soften(Theme.roseInk, 0.85); strokeWidth: 1.5; fillColor: "transparent"; capStyle: ShapePath.RoundCap
-                                                PathAngleArc { centerX: width / 2; centerY: height / 2 + 0.75; radiusX: width / 2 - 1.25; radiusY: radiusX; startAngle: 200; sweepAngle: 140 }
+                                                strokeColor: Qt.rgba(1, 1, 1, 0.34); strokeWidth: 1.5; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                                                PathAngleArc { centerX: width / 2; centerY: height / 2; radiusX: width / 2 - 3; radiusY: radiusX; startAngle: 212; sweepAngle: 116 }
+                                            }
+                                            // the glass's thickness: a dark rim along the bottom edge
+                                            ShapePath {
+                                                strokeColor: Qt.rgba(0, 0, 0, 0.45); strokeWidth: 1.25; fillColor: "transparent"; capStyle: ShapePath.RoundCap
+                                                PathAngleArc { centerX: width / 2; centerY: height / 2 - 0.5; radiusX: width / 2 - 1.5; radiusY: radiusX; startAngle: 25; sweepAngle: 130 }
                                             }
                                         }
                                     }
@@ -1580,8 +1593,9 @@ Flickable {
                                         // ROSE: the ramp across the bar's own width
                                         gradient: Theme.rose ? tcRamp : null
                                         Gradient { id: tcRamp; orientation: Gradient.Horizontal
-                                            GradientStop { position: 0; color: Theme.roseCobalt } GradientStop { position: 0.5; color: Theme.roseViolet }
-                                            GradientStop { position: 1; color: Theme.rosePink } } }
+                                            GradientStop { position: 0; color: Theme.heatAt(0) }    // 12-10: warms to its own share
+                                            GradientStop { position: 0.5; color: Theme.heatAt((tr.it ? tr.it.frac : 0) * 0.5) }
+                                            GradientStop { position: 1; color: Theme.heatAt(tr.it ? tr.it.frac : 0) } } }
                                 }
                             }
                         }
@@ -1614,7 +1628,7 @@ Flickable {
                             // ROSE: the carved groove; fans and temperatures run copper (heat), a reading near its limit its band's colour
                             RoseGroove { visible: Theme.rose; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
                                 warm: !!(mr.it && mr.it.warm)
-                                tint: mr.it && mr.it.band > 0 ? vf.bandColor(mr.it.band, Theme.textValue) : "transparent"
+                                tint: mr.it && mr.it.band >= 2 ? vf.bandColor(mr.it.band, Theme.textValue) : "transparent"   // 12-10: near = its heat; AT the limit = amber
                                 fillW: Math.round(width * Math.max(0, Math.min(1, mr.it ? mr.it.v : 0))) }
                             SmoothRect { visible: !Theme.rose; anchors { left: parent.left; right: parent.right; bottom: parent.bottom } height: 6
                                 radius: 3; antialiasing: true; color: Theme.soften(Theme.void_, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.textValue, 0.07)

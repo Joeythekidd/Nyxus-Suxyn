@@ -2919,7 +2919,7 @@ Singleton {
     readonly property color roseCobalt:   "#0B0A0D"
     readonly property color roseIndigo:   "#2A2630"
     readonly property color roseViolet:   "#8E8B92"
-    readonly property color roseMagenta:  "#E4E2E6"
+    readonly property color roseMagenta:  "#EDE3D1"
     readonly property color rosePink:     "#ECEAEE"   // PORT.md calls it `rose`; that name is the switch here
     readonly property color roseBlush:    "#F6F4F7"
     readonly property color roseAzure:    "#B8B5BC"   // water data only
@@ -2948,13 +2948,13 @@ Singleton {
     readonly property color roseWaterPool: Qt.rgba(220/255, 218/255, 224/255, 0.08)     // the pool on a water well
     readonly property color roseWhite:    "#ffffff"   // lit text, ticks, the "now" point
     readonly property color roseNowGlow:  Qt.rgba(220/255, 218/255, 224/255, 0.3)      // a hero floor's glow under "now"
-    readonly property color roseTipGlow:  Qt.rgba(242/255, 240/255, 243/255, 0.45)     // the glow round a graph line's tip
+    readonly property color roseTipGlow:  Qt.rgba(244/255, 241/255, 236/255, 0.45)     // the glow round a graph line's tip
     readonly property color roseDimLine:  Qt.rgba(163/255, 167/255, 184/255, 0.75)     // a graph's quiet third line
     // ONE ramp (stops 0, .24, .50, .76, 1) for rim, sheet, lip and meters
     // 12-09 (Joseph, head): the ONE data-viz ramp = copper -> neutral -> cobalt blue (was all-teal cobalt/violet/
     // magenta/pink). Drives every gauge arc, meter, sparkline, trend via roseAt(). Literal values so the rose*
     // tokens (wallpaper light etc.) are untouched. No teal.
-    readonly property var   roseRamp:     [Qt.color("#1A171D"), Qt.color("#3A363E"), Qt.color("#6A666E"), Qt.color("#B8B5BC"), Qt.color("#F6F4F7")]   // colour OBJECTS: canvas cssOf() reads .r/.g/.b
+    readonly property var   roseRamp:     [Qt.color("#1A171D"), Qt.color("#3A363E"), Qt.color("#7E7A80"), Qt.color("#D6CFC4"), Qt.color("#EDE3D1")]   // colour OBJECTS: canvas cssOf() reads .r/.g/.b
     readonly property var   roseRampAt:   [0, 0.24, 0.50, 0.76, 1]
     // the lip: the ramp lifted 42 % toward white
     readonly property var   roseLip:      ["#1A171D", "#4A464E", "#8E8B92", "#CFCCD3", "#F6F4F7"]
@@ -2978,9 +2978,15 @@ Singleton {
     }
     // the heat ramp at t (copper deep -> copper -> glow): fans, temperatures
     function heatAt(t) {
+        // 12-10: a READING's colour by its value (Vitals graphs, dials, cores, temperature/fan meters)
         t = Math.max(0, Math.min(1, t));
-        const a = t < 0.55 ? Qt.color("#1A171D") : Qt.color("#6A666E"), b = t < 0.55 ? Qt.color("#6A666E") : Qt.color("#F2F0F3"), k = t < 0.55 ? t / 0.55 : (t - 0.55) / 0.45;
-        return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
+        const at = [0, 0.30, 0.55, 0.72, 0.86, 1.0];
+        const st = ["#3A363E", "#8E8B92", "#F4F1EC", "#EDE1CC", "#E6A27C", "#D9664A"];
+        for (let i = 1; i < at.length; i++) if (t <= at[i]) {
+            const k = (t - at[i - 1]) / (at[i] - at[i - 1]), a = Qt.color(st[i - 1]), b = Qt.color(st[i]);
+            return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
+        }
+        return Qt.color(st[st.length - 1]);
     }
 
     // ── ROSE, SYSTEM-WIDE (rose-wide-1206; additive, after builder 1's block) ─────────────────────────────────────
@@ -2990,7 +2996,7 @@ Singleton {
     readonly property color accFill:    rose ? roseViolet : accent                    // a fill or an edge that means "lit" (soften() it)
     readonly property color accInk:     rose ? "#D4D7DC" : accent                     // the accent as a glyph, a word, a thin line (cobalt 12-09)
     readonly property color iceInk:     rose ? "#D4D7DC" : tokenAccentInteractive     // the ice accent as ink (cobalt 12-09)
-    readonly property color icePrime:   rose ? "#E4E2E6" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
+    readonly property color icePrime:   rose ? "#F1EDE6" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
     readonly property color icePeak:    rose ? "#F6F4F7" : tokenAccentPeak            // the brightest rung
     readonly property color tealInk:    rose ? "#E4E2E6" : tealGlow                   // "playing / on / this one" -> copper glow (12-09)
     readonly property color waterInk:   rose ? roseAzureText : tealGlow               // teal that means water (rain, snow, humidity)
@@ -3000,7 +3006,7 @@ Singleton {
     // 12-09 (Joseph, head): copper is the 'now/active/chosen' mark in BOTH looks (the documented ice+copper).
     // rose used to flip this to ice-teal -> that was the 'teal everywhere'. Copper now, fading to blue in the fills.
     readonly property color weave:      rose ? "#4A464E" : copper                                         // the warm mark of what is chosen, new or "now"
-    readonly property color weaveGlow:  rose ? "#CFCCD3" : copperGlow                                     // the same as ink, or a lit end
+    readonly property color weaveGlow:  rose ? "#EDE3D1" : copperGlow                                     // the same as ink, or a lit end
     readonly property color weaveDeep:  copperDeep                                     // the cool start of a fill
     readonly property color seamInk:    rose ? (highContrast ? "#F8EFE4" : "#8E939B") : lookSeam                   // a hairline inside a surface (soften() it)
     // the small status lamp, for call sites outside the lock screen (StatusPip itself is shared with it): "live" is lavender
@@ -3338,11 +3344,11 @@ Singleton {
     // mock's `.tg` is the opposite way round: the knob is the lit part when it is on.
     readonly property color matteKnobTop:      "#2E2A36"   // .tg::after              rest knob, 180deg to foot
     readonly property color matteKnobFoot:     "#17151D"
-    readonly property color matteKnobOnTop:    "#FAF9FB"   // .tg[aria-checked]::after on knob — near-white, not a hole
-    readonly property color matteKnobOnFoot:   "#CFCDD2"
+    readonly property color matteKnobOnTop:    "#F8F4ED"   // .tg[aria-checked]::after on knob — near-white, not a hole
+    readonly property color matteKnobOnFoot:   "#E3D8C5"
     readonly property color matteTrackOnFoot:  "#050407"   // .tg[aria-checked] track  90deg from this to accentIceDim
-    readonly property color matteThumbTop:     "#F8F7F9"   // .sl .th                 the slider pearl, 180deg to foot
-    readonly property color matteThumbFoot:    "#CFCDD2"
+    readonly property color matteThumbTop:     "#F8F4ED"   // .sl .th                 the slider pearl, 180deg to foot
+    readonly property color matteThumbFoot:    "#DFD4C1"
     readonly property color matteThumbRing:    Qt.rgba(5/255, 4/255, 7/255, 0.7)    // the dark 1 px collar that seats it
     // ── polish-1207 P3 · THE TRACK ──────────────────────────────────────────────────────────────────────────────────
     // --trackOff: the groove a slider, a meter or a progress bar runs in. The sliders and the Monitor / Files / Vitals
@@ -3358,10 +3364,15 @@ Singleton {
     readonly property color blackOnyx:        "#050407"
     readonly property color blackJet:         "#0E0C11"
     readonly property color blackSmoke:       "#1A171D"
+    // 12-10 OFF-WHITE + CREAM (Joseph: "lets try off white and cream ... wherever it looks best"): the warm light on
+    // the three blacks - knobs, thumbs, slider ends, "on" glow, the accent ink. Never a fill colour of its own.
+    readonly property color offWhite:         "#F4F1EC"
+    readonly property color cream:            "#EDE3D1"
+    readonly property color creamDeep:        "#B9AD9A"
     readonly property color platinum:         "#D4D7DC"
     readonly property color platinumDim:      "#8E939B"
-    readonly property color accentIce:         "#E4E2E6"   // 12-10: pearl (was champagne)
-    readonly property color accentIceDim:      "#8E8B92"
+    readonly property color accentIce:         "#F1EDE6"   // 12-10: pearl (was champagne)
+    readonly property color accentIceDim:      "#9A948B"
     readonly property color textValue:         "#F2EDE5"   // 12-09: IVORY (Joseph: off-white / cream) - was cool #ECEEF5
     readonly property color textLabel:         "#B2AA9F"   // 12-09: warm greige, brighter for small type - was blue-grey #A3A7B8
     readonly property color textHintInk:       "#7C7469"   // (named textHintInk: Theme.textHint is already the font-hinting enum)
@@ -3427,7 +3438,7 @@ Singleton {
     readonly property color chipMiOnTop:      "#1A171D"   // smoke
     readonly property color chipMiOnFoot:     "#050407"   // onyx
     readonly property color chipMiOnArc:      Qt.rgba(226/255, 229/255, 234/255, 0.50)
-    readonly property color chipMiOnRing:     Qt.rgba(236/255, 234/255, 240/255, 0.30)
+    readonly property color chipMiOnRing:     Qt.rgba(237/255, 227/255, 209/255, 0.34)
     readonly property color chipMiDrop:       Qt.rgba(0, 0, 0, 0.35)
     readonly property real  chipRadiusK:    0.25                      // plate radius / plate size (116 / 460)
     readonly property real  chipArcInsetK:  0.117                     // arc inset from the plate side / plate width (54 / 460)

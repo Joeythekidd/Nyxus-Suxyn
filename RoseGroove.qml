@@ -14,10 +14,12 @@ Item {
     property bool slider: false             // a slider's groove: no bloom (the thumb is the light), fill radius 4
     property color tint: "transparent"      // a reading near or at its limit: the band's own colour (the meter's warning)
     readonly property bool tinted: g.tint.a > 0
+    // 12-10: a READING (not a slider) ends in the colour of its own value - it warms as it rises (Theme.heatAt);
+    // a slider is smoke into cream (the light you hold).
+    readonly property real v: g.width > 0 ? Math.max(0, Math.min(1, g.fillW / g.width)) : 0
     readonly property var stops: g.tinted ? [Theme.soften(g.tint, 0.55), Theme.soften(g.tint, 0.70), Theme.soften(g.tint, 0.85), g.tint, g.tint]
-                               : g.warm ? [Theme.weaveDeep, Theme.weave, Theme.weaveGlow, Theme.weaveGlow, Theme.weaveGlow]
-                                        : g.slider ? Theme.roseRamp   // 12-09: amount = copper fading into cobalt, same as meters/dials
-                                                   : Theme.roseRamp
+                               : (g.slider || !Theme.rose) ? Theme.roseRamp
+                                   : [Theme.heatAt(0), Theme.heatAt(g.v * 0.25), Theme.heatAt(g.v * 0.5), Theme.heatAt(g.v * 0.75), Theme.heatAt(g.v)]
     // the groove.
     // polish-1207 P3: it was `Theme.roseGroove`, rgba(10,10,18,.8) — all but black. On a card that is itself nearly
     // black that is not a groove, it is nothing, and the fill starting at #244B51 meant a slider at 20 % and a slider
@@ -42,9 +44,9 @@ Item {
         radius: g.slider ? height / 2 : Math.min(2, height / 2); antialiasing: true
         gradient: Gradient { orientation: Gradient.Horizontal
             GradientStop { position: 0.00; color: g.stops[0] }
-            GradientStop { position: g.warm ? 0.50 : 0.24; color: g.stops[1] }
-            GradientStop { position: g.warm ? 1.00 : 0.50; color: g.stops[2] }
-            GradientStop { position: 0.76; color: g.warm ? g.stops[2] : g.stops[3] }
+            GradientStop { position: 0.25; color: g.stops[1] }
+            GradientStop { position: 0.50; color: g.stops[2] }
+            GradientStop { position: 0.75; color: g.stops[3] }
             GradientStop { position: 1.00; color: g.stops[4] } }
         // polished metal: a specular streak along the top half, the underside in shade (one light, from above)
         Rectangle { anchors.fill: parent; radius: parent.radius; antialiasing: true
