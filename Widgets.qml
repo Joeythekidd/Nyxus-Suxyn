@@ -276,6 +276,9 @@ Scope {
     readonly property var vitRings: {
         var r = [{ n: qsTr("CPU"), p: Sys.cpuPercent / 100, t: Sys.cpuTempC > 0 ? Sys.cpuTempC + "°C" : "" }];
         if (Sys.hasGpu) r.push({ n: qsTr("GPU"), p: Sys.gpuPercent / 100, t: Sys.gpuTempC > 0 ? Sys.gpuTempC + "°C" : "", warm: true });
+        // 12-09 (Joseph: "are those the main ones"): memory is the third dial beside CPU and GPU
+        if (Sys.hasGpu) { var mt = String(Sys.memText || ""); r.push({ n: qsTr("RAM"), p: Sys.memPercent / 100, mem: true,
+            t: mt.indexOf("/") > 0 ? mt.split("/")[0].trim() + " GiB" : (Sys.memTempC > 0 ? Sys.memTempC + "°C" : "") }); }
         else r.push({ n: qsTr("RAM"), p: Sys.memPercent / 100, t: Sys.memTempC > 0 ? Sys.memTempC + "°C" : "" });
         return r;
     }

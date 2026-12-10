@@ -843,88 +843,119 @@ Flickable {
                 // ROSE (PORT.md 3.4): the time stands in a well whose floor is the 24 hours, lit up to now; over the floor the
                 // daylight is an arc from sunrise to sunset with the sun on it. Under the well: sunrise, how much of today
                 // has gone, sunset. The horizon is a Canvas painted once a minute (its inputs change once a minute).
+                // 12-09 CLOCK REDESIGN (Joseph: "redesign that please"): a watch face, not a dashboard.
+                // A CLEAR-GLASS plate holds the date in spaced caps and the time in thin pearl numerals; under it a
+                // single day band (night graphite -> dawn copper -> champagne noon -> dusk copper) lit up to now,
+                // with the sun as a pearl bead. Rose only; the other look keeps bigWrap below.
                 Item {
                     id: stage
                     visible: Theme.rose && cf.hasNew && col.h("clockBare", "") !== ""
-                    // the Large size has the larger numeral, as before ROSE (58 over 44)
-                    readonly property int big: cf.sz === 2 ? 58 : 44
-                    readonly property int lh: cf.sz === 2 ? 62 : 48
-                    width: parent.width; height: stageWell.height + 18
+                    readonly property int big: cf.sz === 2 ? 76 : 64
+                    readonly property int lh: big + 6
+                    width: parent.width; height: plate.height + 10 + band.height + 16
                     readonly property var dl: { var v = col.h("wxView", null); return v && v.daylight && v.daylight.riseMin !== undefined ? v.daylight : null; }
-                    // the day's fraction, to the minute (the binding runs each second, the value changes once a minute)
                     readonly property real f: Math.floor(col.h("clockDayFrac", 0) * 1440) / 1440
-                    readonly property int nowX: Math.max(4, Math.min(stage.width - 4, Math.round(stage.f * stage.width)))
-                    Item {
-                        id: stageWell
-                        width: parent.width; height: 56 + stage.lh
-                        RoseWell { anchors.fill: parent; floorLine: false; poolA: 0.54; nowX: stage.nowX }
-                        Rectangle { x: 0; y: parent.height - 1; width: parent.width; height: 1; color: Theme.soften(Theme.roseLavender, 0.20) }
-                        T { id: stT; x: col.mid(parent.width, width); y: 8; text: col.h("clockBare", "")
-                            font.family: Theme.fUiTitle; font.pixelSize: stage.big; font.weight: Font.Light; font.letterSpacing: -0.5; lineHeight: stage.lh }
-                        Column {
-                            x: stT.x + stT.width + Theme.s4; y: 8 + stage.lh - 6 - height
-                            T { text: col.h("clockSeconds", ""); mono: true; font.pixelSize: Theme.tLabel; color: Theme.textSoft; lineHeight: 16 }
-                            T { visible: text !== ""; text: col.h("clockAp", ""); font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
-                                color: Theme.textLabel; font.letterSpacing: 1.4; lineHeight: 14 }
-                        }
-                        Canvas {
-                            id: hz
-                            y: parent.height - 40; width: parent.width; height: 40
-                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                            canvasSize: Qt.size(width * dpr, height * dpr)
-                            renderTarget: Canvas.Image
-                            readonly property real f: stage.f
-                            readonly property var dl: stage.dl
-                            onFChanged: requestPaint()
-                            onDlChanged: requestPaint()
-                            onWidthChanged: requestPaint()
-                            onAvailableChanged: if (available) requestPaint()
-                            Component.onCompleted: requestPaint()
-                            onPaint: {
-                                var g = getContext("2d"); g.reset();
-                                var W = width, H = 40, x = stage.nowX, base = H - 0.5, peak = 30, cy = base - 2 * peak;
-                                g.lineWidth = 1;
-                                g.strokeStyle = col.cssOf(Theme.roseLavender, 0.28);          // 6, 12, 18 o'clock
-                                for (var i = 1; i < 4; i++) { var tx = Math.round(i * W / 4) + 0.5; g.beginPath(); g.moveTo(tx, H - 4); g.lineTo(tx, H - 1); g.stroke(); }
-                                if (!hz.dl) return;
-                                var rise = hz.dl.riseMin / 1440, set = hz.dl.setMin / 1440;
-                                var x0 = Math.round(rise * W) + 0.5, x1 = Math.round(set * W) + 0.5, xm = (x0 + x1) / 2;
-                                g.strokeStyle = col.cssOf(Theme.rosePearl, 0.58);             // sunrise and sunset feet
-                                g.beginPath(); g.moveTo(x0, H - 7); g.lineTo(x0, H - 1); g.moveTo(x1, H - 7); g.lineTo(x1, H - 1); g.stroke();
-                                g.strokeStyle = col.cssOf(Theme.roseLilac, 0.34);             // the daylight still ahead, dashed
-                                g.setLineDash([2, 3]);
-                                g.beginPath(); g.moveTo(x0, base); g.quadraticCurveTo(xm, cy, x1, base); g.stroke();
-                                g.setLineDash([]);
-                                var f = hz.f;
-                                if (!(f > rise && f < set)) return;
-                                // the travelled part is the same curve cut at t (de Casteljau), so the two never disagree
-                                var t = (x + 0.5 - x0) / (x1 - x0);
-                                var ax = x0 + (xm - x0) * t, ay = base + (cy - base) * t;
-                                var sx = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * xm + t * t * x1;
-                                var sy = (1 - t) * (1 - t) * base + 2 * (1 - t) * t * cy + t * t * base;
-                                g.strokeStyle = col.cssOf(Theme.roseWhite, 0.18);             // the plumb from the sun to the floor
-                                g.beginPath(); g.moveTo(x + 0.5, sy + 4); g.lineTo(x + 0.5, H); g.stroke();
-                                var rg = g.createLinearGradient(x0, 0, Math.max(x0 + 1, sx), 0);
-                                for (var k = 0; k < 4; k++) rg.addColorStop(k / 4, col.cssOf(Theme.roseRamp[k], 1));
-                                rg.addColorStop(1, col.cssOf(Theme.weaveGlow, 1));           // the path warms to copper at the sun
-                                g.strokeStyle = rg; g.lineWidth = 1.5; g.lineCap = "round";
-                                g.beginPath(); g.moveTo(x0, base); g.quadraticCurveTo(ax, ay, sx, sy); g.stroke();
-                                var sg = g.createRadialGradient(sx, sy, 0, sx, sy, 9);
-                                sg.addColorStop(0, col.cssOf(Theme.weaveGlow, 0.95)); sg.addColorStop(0.45, col.cssOf(Theme.weave, 0.34)); sg.addColorStop(1, col.cssOf(Theme.weave, 0));
-                                g.fillStyle = sg; g.beginPath(); g.arc(sx, sy, 9, 0, 2 * Math.PI); g.fill();
-                                g.fillStyle = col.cssOf(Theme.weaveGlow, 1); g.beginPath(); g.arc(sx, sy, 3, 0, 2 * Math.PI); g.fill();
-                                g.fillStyle = col.cssOf(Theme.roseHeatHot, 1); g.beginPath(); g.arc(sx, sy, 2, 0, 2 * Math.PI); g.fill();
+                    readonly property int nowX: Math.max(6, Math.min(stage.width - 6, Math.round(stage.f * stage.width)))
+                    Rectangle {
+                        id: plate
+                        width: parent.width; height: 14 + 14 + 2 + stage.lh + 12
+                        radius: Theme.rPlate + 2; antialiasing: true
+                        gradient: Gradient {
+                            GradientStop { position: 0.00; color: Qt.rgba(1, 1, 1, 0.060) }
+                            GradientStop { position: 0.42; color: Qt.rgba(1, 1, 1, 0.016) }
+                            GradientStop { position: 1.00; color: Qt.rgba(0, 0, 0, 0.22) } }
+                        border.width: 1; border.color: Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.12)
+                        // the floor of the glass catches the warm light of the room
+                        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
+                            height: parent.height * 0.46; radius: parent.radius - 1
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0) }
+                                GradientStop { position: 1; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0.075) } } }
+                        // the cut top edge: a pearl line that fades out at both corners
+                        Rectangle { x: parent.radius; y: 1; width: parent.width - 2 * parent.radius; height: 1
+                            gradient: Gradient { orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
+                                GradientStop { position: 0.5; color: Qt.rgba(1, 0.98, 0.95, 0.30) }
+                                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) } } }
+                        Text { id: stDate; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                            x: col.mid(parent.width, width); y: 14
+                            text: String(col.h("clockDateLong", "")).toUpperCase().replace(/ (\d+) /, "  ·  $1 ")
+                            color: Theme.platinum; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
+                            font.letterSpacing: 2.6; lineHeightMode: Text.FixedHeight; lineHeight: 14 }
+                        Row {
+                            id: stRow
+                            x: col.mid(parent.width, width); y: 14 + 14 + 2
+                            spacing: Theme.s4
+                            Text { id: stT; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                text: col.h("clockBare", ""); color: Theme.roseBlush
+                                font.family: Theme.fUiTitle; font.pixelSize: stage.big; font.weight: Font.ExtraLight
+                                font.letterSpacing: -1.0; font.features: { "tnum": 1 }
+                                lineHeightMode: Text.FixedHeight; lineHeight: stage.lh }
+                            Column {
+                                y: stage.lh - height - Math.round(stage.big * 0.16)
+                                spacing: 2
+                                Text { textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                    text: col.h("clockSeconds", ""); color: Theme.accentIce
+                                    font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.features: { "tnum": 1 } }
+                                Text { visible: text !== ""; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                    text: col.h("clockAp", ""); color: Theme.platinumDim
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold; font.letterSpacing: 2.0 }
                             }
                         }
-                        // the lit floor up to now, and the bright point that is now
-                        RoseNow { anchors.fill: parent; nowX: stage.nowX }
+                    }
+                    Canvas {
+                        id: band
+                        y: plate.height + 10; width: parent.width; height: 14
+                        readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                        canvasSize: Qt.size(width * dpr, height * dpr)
+                        renderTarget: Canvas.Image
+                        readonly property real f: stage.f
+                        readonly property var dl: stage.dl
+                        onFChanged: requestPaint()
+                        onDlChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onAvailableChanged: if (available) requestPaint()
+                        Component.onCompleted: requestPaint()
+                        onPaint: {
+                            var g = getContext("2d"); g.reset();
+                            var W = width, ty = 6, x = stage.nowX;
+                            var rise = band.dl ? band.dl.riseMin / 1440 : 0.30, set = band.dl ? band.dl.setMin / 1440 : 0.72;
+                            var night = "#2A2530";
+                            var gr = g.createLinearGradient(0, 0, W, 0);
+                            gr.addColorStop(0, night);
+                            gr.addColorStop(Math.max(0.001, rise - 0.05), night);
+                            gr.addColorStop(rise, "#B5502C");
+                            gr.addColorStop((rise + set) / 2, "#E6C79C");
+                            gr.addColorStop(set, "#B5502C");
+                            gr.addColorStop(Math.min(0.999, set + 0.05), night);
+                            gr.addColorStop(1, night);
+                            function track() { g.beginPath(); g.moveTo(1, ty); g.lineTo(W - 1, ty); g.stroke(); }
+                            g.lineCap = "round"; g.lineWidth = 2; g.strokeStyle = gr;
+                            g.globalAlpha = 0.26; track();                       // the rest of the day, unlit
+                            g.save(); g.beginPath(); g.rect(0, 0, x, 14); g.clip();
+                            g.globalAlpha = 1; track(); g.restore();            // the day so far, lit
+                            g.globalAlpha = 1; g.lineWidth = 1;
+                            g.strokeStyle = col.cssOf(Theme.platinum, 0.22);     // 6, 12, 18 o'clock
+                            for (var i = 1; i < 4; i++) { var tx = Math.round(i * W / 4) + 0.5; g.beginPath(); g.moveTo(tx, ty + 4); g.lineTo(tx, ty + 7); g.stroke(); }
+                            if (band.dl) {
+                                g.strokeStyle = col.cssOf(Theme.roseBlush, 0.55);  // sunrise and sunset
+                                var x0 = Math.round(rise * W) + 0.5, x1 = Math.round(set * W) + 0.5;
+                                g.beginPath(); g.moveTo(x0, ty - 4); g.lineTo(x0, ty + 4); g.moveTo(x1, ty - 4); g.lineTo(x1, ty + 4); g.stroke();
+                            }
+                            var day = stage.f > rise && stage.f < set;
+                            var hg = g.createRadialGradient(x, ty, 0, x, ty, 7);  // the bead's halo
+                            hg.addColorStop(0, col.cssOf(day ? Theme.weaveGlow : Theme.platinum, 0.55)); hg.addColorStop(1, col.cssOf(day ? Theme.weaveGlow : Theme.platinum, 0));
+                            g.fillStyle = hg; g.beginPath(); g.arc(x, ty, 7, 0, 2 * Math.PI); g.fill();
+                            g.fillStyle = col.cssOf(Theme.roseBlush, 1); g.beginPath(); g.arc(x, ty, 3, 0, 2 * Math.PI); g.fill();
+                            g.strokeStyle = col.cssOf(day ? Theme.weaveGlow : Theme.platinumDim, 0.9); g.beginPath(); g.arc(x, ty, 3.5, 0, 2 * Math.PI); g.stroke();
+                        }
                     }
                     Item {
-                        y: stageWell.height + 4; width: parent.width; height: 14
-                        T { x: 2; text: stage.dl ? stage.dl.rise : ""; font.pixelSize: Theme.tCaption; color: Theme.textLabel; lineHeight: 14 }
-                        T { x: col.mid(parent.width, width); text: qsTr("%1% of today").arg(Math.round(col.h("clockDayFrac", 0) * 100))
-                            font.pixelSize: Theme.tCaption; color: Theme.textSoft; lineHeight: 14 }
-                        T { x: parent.width - 2 - width; text: stage.dl ? stage.dl.set : ""; font.pixelSize: Theme.tCaption; color: Theme.textLabel; lineHeight: 14 }
+                        y: band.y + band.height + 2; width: parent.width; height: 14
+                        T { x: 0; text: stage.dl ? stage.dl.rise : ""; font.pixelSize: Theme.tCaption; color: Theme.textLabel; lineHeight: 14 }
+                        T { x: col.mid(parent.width, width); text: qsTr("%1% of today").arg(Math.round(col.h("clockDayFrac", 0) * 100)); mono: true
+                            font.pixelSize: Theme.tCaption; color: Theme.accentIce; lineHeight: 14 }
+                        T { x: parent.width - width; text: stage.dl ? stage.dl.set : ""; font.pixelSize: Theme.tCaption; color: Theme.textLabel; lineHeight: 14 }
                     }
                 }
                 Item {
@@ -942,18 +973,19 @@ Flickable {
                         T { visible: text !== ""; text: col.h("clockAp", ""); font.pixelSize: Theme.tCaption; color: Theme.textLabel; font.letterSpacing: Theme.trackMicro; lineHeight: Theme.lhLabel }
                     }
                 }
-                T { anchors.horizontalCenter: parent.horizontalCenter
+                T { visible: !(Theme.rose && stage.visible); anchors.horizontalCenter: parent.horizontalCenter
                     text: cf.hasNew ? col.h("clockDateLong", "") : col.h("clockDate", ""); font.pixelSize: Theme.tHead
                     color: Theme.rose ? Theme.textValue : Theme.textSoft; font.letterSpacing: Theme.rose ? 1.6 : 1.5 }
                 T { visible: cf.sz > 0 && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
-                    text: cf.hasNew && !(Theme.rose && stage.dl) ? col.h("clockPlaceLine", "") : col.h("clockPlace", "")      // ROSE: the horizon already says the sunset
+                    text: Theme.rose && stage.visible ? [col.h("clockPlace", ""), col.h("clockYearLine", "")].filter(function (s) { return s !== ""; }).join("  ·  ")
+                        : (cf.hasNew && !(Theme.rose && stage.dl) ? col.h("clockPlaceLine", "") : col.h("clockPlace", ""))
                     font.pixelSize: Theme.tCaption; color: Theme.textLabel }
                 // polish-1207 I, REVERTED (Joseph 12-07, looking at it live: "change that back to just basic
                 // clock and stuff as before"). Week / Day / Days left as three AppStats tiles ate three rows
                 // of the card and dominated a widget whose whole job is to show the time at a glance. The
                 // bounded-tile pattern is right for a DATA surface (Weather's Right Now, the Store) and wrong
                 // for a clock. `clockYearFacts` stays in Widgets.qml, unused, for anything that wants it.
-                T { visible: cf.sz > 0 && cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
+                T { visible: !(Theme.rose && stage.visible) && cf.sz > 0 && cf.hasNew && text !== ""; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: col.lhSub
                     text: col.h("clockYearLine", ""); font.pixelSize: Theme.tCaption; color: Theme.textLabel }
                 // how much of today has gone
                 Item {
@@ -967,9 +999,9 @@ Flickable {
                 // the world clock: ClockApp's own zone list, so a zone added there shows up here
                 Rectangle { visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.weave, 0.42) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.weave, Theme.rose ? 0.70 : 0.42) } } }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 Item {
                     visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0
                     width: parent.width; height: Theme.lhLabel
@@ -978,8 +1010,44 @@ Flickable {
                         text: qsTr("+%1 more in Clock").arg(col.h("clockZonesMore", 0)); font.pixelSize: Theme.tCaption
                         color: Theme.textLabel; lineHeight: Theme.lhLabel }
                 }
+                Grid {
+                    id: zGrid
+                    visible: Theme.rose && cf.sz > 0 && cf.hasNew && cf.zones.length > 0
+                    width: parent.width
+                    columns: Math.max(1, Math.min(3, cf.zones.length))
+                    spacing: Theme.s4
+                    readonly property real cw: Math.floor((width - (columns - 1) * spacing) / columns)
+                    Repeater {
+                        model: Theme.rose ? cf.zones : []
+                        delegate: Item {
+                            id: zc
+                            required property var modelData
+                            readonly property var tp: String(zc.modelData.time || "").split(" ")
+                            width: zGrid.cw; height: 68
+                            MatteWell { anchors.fill: parent; radius: Theme.rPlate }
+                            Text { x: 10; y: 9; width: parent.width - 34; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                text: zc.modelData.city; elide: Text.ElideRight; color: Theme.textLabel
+                                font.family: Theme.fUi; font.pixelSize: Theme.tCaption - 1; font.weight: Font.DemiBold
+                                font.letterSpacing: 1.2; font.capitalization: Font.AllUppercase }
+                            NyxIcon { x: parent.width - 10 - 12; y: 9; size: 12
+                                name: zc.modelData.band === "night" ? "moon" : "sun"
+                                color: zc.modelData.band === "day" ? Theme.accentIce : (zc.modelData.band === "night" ? Theme.platinumDim : Theme.weaveGlow) }
+                            Row { x: 10; y: 24; spacing: 3
+                                Text { textFormat: Text.PlainText; renderType: Theme.textCrisp; text: zc.tp[0] || ""
+                                    color: Theme.roseBlush; font.family: Theme.fUiTitle; font.pixelSize: 22; font.weight: Font.Light
+                                    font.features: { "tnum": 1 } }
+                                Text { anchors.baseline: parent.children[0].baseline; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                    text: zc.tp.slice(1).join(" "); color: Theme.platinumDim
+                                    font.family: Theme.fUi; font.pixelSize: Theme.tCaption - 1; font.weight: Font.DemiBold; font.letterSpacing: 1.0 } }
+                            Text { x: 10; y: 50; width: parent.width - 20; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                text: zc.modelData.dayShift === 0 ? zc.modelData.off : zc.modelData.day + "  ·  " + zc.modelData.off
+                                elide: Text.ElideRight; color: zc.modelData.dayShift === 0 ? Theme.textLabel : Theme.textSoft
+                                font.family: Theme.fUi; font.pixelSize: Theme.tCaption - 1 }
+                        }
+                    }
+                }
                 Column {
-                    visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0
+                    visible: !Theme.rose && cf.sz > 0 && cf.hasNew && cf.zones.length > 0
                     width: parent.width
                     Repeater {
                         model: cf.zones
@@ -1008,9 +1076,9 @@ Flickable {
                 // alarms, timers and what is ringing
                 Rectangle { visible: cf.hasNew && (cf.sz > 0 || cf.ringing.length > 0); width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.weave, 0.42) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.weave, Theme.rose ? 0.70 : 0.42) } } }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 Item {
                     visible: cf.hasNew && (cf.sz > 0 || cf.ringing.length > 0)
                     width: parent.width; height: Theme.lhLabel
@@ -1257,14 +1325,16 @@ Flickable {
                             id: rgw
                             required property int index
                             readonly property var modelData: col.h("vitRings", [])[rgw.index] || ({})
-                            readonly property int dia: 84
-                            readonly property real grpW: rgw.dia + Theme.s3 + Math.ceil(rgTxt.implicitWidth)
-                            width: Math.floor((rings.width - Theme.s5) / 2)
-                            height: rgw.dia
+                            // 12-09: three dials (CPU, GPU, RAM) stand side by side, each with its name + reading under it
+                            readonly property bool tri: col.h("vitRings", []).length >= 3
+                            readonly property int dia: rgw.tri ? 78 : 84
+                            readonly property real grpW: rgw.tri ? rgw.dia : rgw.dia + Theme.s3 + Math.ceil(rgTxt.implicitWidth)
+                            width: rgw.tri ? Math.floor((rings.width - 2 * Theme.s5) / 3) : Math.floor((rings.width - Theme.s5) / 2)
+                            height: rgw.tri ? rgw.dia + 6 + 16 : rgw.dia
                             Ring {
                                 id: rgRing
                                 warm: rgw.modelData.warm === true
-                                arc: rgw.modelData.warm === true ? Theme.weaveGlow : col.vitalsLine   // GPU warms to copper; CPU keeps the look's line
+                                arc: rgw.modelData.warm === true ? Theme.weaveGlow : (rgw.modelData.mem === true && Theme.rose ? Theme.platinum : col.vitalsLine)   // GPU copper, RAM platinum
                                 x: Math.max(0, col.mid(rgw.width, rgw.grpW)); y: 0
                                 width: rgw.dia; height: rgw.dia
                                 p: rgw.modelData.p
@@ -1317,23 +1387,27 @@ Flickable {
                                         font.pixelSize: Theme.tCaption; font.weight: Font.Medium; lineHeight: 14 }
                                 }
                             }
-                            Column {
+                            Grid {
                                 id: rgTxt
-                                x: rgRing.x + rgw.dia + Theme.s3; y: col.mid(rgw.height, height)
-                                spacing: Theme.rose ? 0 : Theme.s1
+                                columns: rgw.tri ? 2 : 1
+                                columnSpacing: Theme.s2
+                                verticalItemAlignment: Grid.AlignVCenter
+                                x: rgw.tri ? col.mid(rgw.width, width) : rgRing.x + rgw.dia + Theme.s3
+                                y: rgw.tri ? rgw.dia + 6 : col.mid(rgw.height, height)
+                                rowSpacing: Theme.rose ? 0 : Theme.s1
                                 T { text: rgw.modelData.n; color: Theme.rose ? Theme.textLabel : Theme.textSoft
-                                    font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.rose ? 1.4 : 1.5; lineHeight: Theme.rose ? 16 : Theme.lhLabel
+                                    font.pixelSize: rgw.tri ? Theme.tCaption : Theme.tLabel; font.letterSpacing: Theme.rose ? 1.4 : 1.5; lineHeight: Theme.rose ? 16 : Theme.lhLabel
                                     font.weight: Theme.rose ? Font.DemiBold : Font.Normal }
-                                T { text: rgw.modelData.t; mono: true; font.pixelSize: Theme.tHead; lineHeight: 20 }
+                                T { text: rgw.modelData.t; mono: true; font.pixelSize: rgw.tri ? Theme.tCaption + 1 : Theme.tHead; lineHeight: rgw.tri ? 16 : 20 }
                             }
                         }
                     }
                 }
                 Rectangle { visible: vf.sz > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.weave, 0.42) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.weave, Theme.rose ? 0.70 : 0.42) } } }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
 
                 // ── the live graphs ──
                 Item {
@@ -1449,9 +1523,9 @@ Flickable {
                 // ── who is using it: the top three by processor and by memory, same-named processes summed ──
                 Rectangle { visible: vf.sec; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.weave, 0.42) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.weave, Theme.rose ? 0.70 : 0.42) } } }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 Label { renderType: Theme.textCrisp; visible: vf.sec; text: qsTr("Top consumers") }
                 Row {
                     visible: vf.sec
@@ -1495,9 +1569,9 @@ Flickable {
                 // ── the machine: a meter each for storage, fans and battery, two to a row (the band picks the colour) ──
                 Rectangle { visible: vf.sec && vf.rowsList.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.weave, 0.42) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.weave, Theme.rose ? 0.70 : 0.42) } } }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 Label { renderType: Theme.textCrisp; visible: vf.sec && vf.rowsList.length > 0; text: qsTr("Machine") }
                 Grid {
                     visible: vf.sec && vf.rowsList.length > 0
@@ -1537,9 +1611,9 @@ Flickable {
                 // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
                 Rectangle { visible: vf.sec && vf.statsList.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.weave, 0.42) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.weave, Theme.rose ? 0.70 : 0.42) } } }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 // D3/D6: six facts on show, the rest one tap away on the header's own link. Every reading the
                 // card ever had is still here - the card just does not open at its tallest.
                 Item {
@@ -2299,7 +2373,7 @@ Flickable {
                             width: grid.cw; height: Theme.rose ? 30 : 26
                             // ROSE (PORT.md 3.5): this week lies in a well (34 high) so the eye lands on the row first; drawn by the
                             // week's first cell, under the rest of the row
-                            RoseWell { visible: Theme.rose && cell.index % 7 === 0 && col.h("calToday", -1) > 0
+                            RoseWell { visible: false && Theme.rose && cell.index % 7 === 0 && col.h("calToday", -1) > 0   // 12-09 Joseph: no week bar
                                            && Math.floor((cf.offset + col.h("calToday", -1) - 1) / 7) === Math.floor(cell.index / 7)
                                 x: 0; y: -2; z: -1; width: 7 * grid.cw; height: 34 }
                             // today: a 24 px round plate, ON. Hover: the rim at .7 on a lavender .06 disc; picked: the rim on .08.
@@ -2310,14 +2384,16 @@ Flickable {
                             // today (Midnight Ink): the jewel ring - an ice disc, a 1 px ice ring at .70, a lit top line, a soft glow
                             Rectangle { visible: Theme.rose && cell.today
                                 x: col.mid(parent.width, 24) - 3; y: -1; width: 30; height: 30; radius: 15; color: "transparent"
-                                border.width: 3; border.color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.07) }
+                                border.width: 3; border.color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0.10) }
+                            // 12-09: today is a JEWEL - a dark disc lit from its floor in copper, champagne ring, pearl sheen
                             Rectangle { visible: Theme.rose && cell.today
                                 x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12; antialiasing: true
                                 gradient: Gradient {
-                                    GradientStop { position: 0; color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.34) }
-                                    GradientStop { position: 1; color: Qt.rgba(Theme.iceDeep.r, Theme.iceDeep.g, Theme.iceDeep.b, 0.22) } }
-                                border.width: 1; border.color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.70)
-                                Rectangle { x: 5; y: 1; width: parent.width - 10; height: 1; color: Qt.rgba(1, 1, 1, 0.35) } }
+                                    GradientStop { position: 0; color: Theme.chipMiOnTop }
+                                    GradientStop { position: 0.50; color: Theme.chipMiOnFoot }
+                                    GradientStop { position: 1; color: Qt.tint(Theme.chipMiOnFoot, Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0.55)) } }
+                                border.width: 1; border.color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.78)
+                                Rectangle { x: 6; y: 1; width: parent.width - 12; height: 1; color: Qt.rgba(1, 0.98, 0.95, 0.42) } }
                             RimLight { visible: false && Theme.rose && cell.inMonth && (cell.today || cell.sel || dayArea.containsMouse)
                                 x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12; small: true
                                 on: cell.today; still: true; body: cell.today; spill: cell.today ? 0.8 : 0
@@ -3006,9 +3082,9 @@ Flickable {
                 // no details to show (a host with no forecast detail): the old sun line
                 Rectangle { visible: !wf.rich; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.roseCobalt, 0.60) : Theme.soften(Theme.lookSeam, 0.30) }
-                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.roseViolet, 0.30) : Theme.soften(Theme.weave, 0.42) }
-                        GradientStop { position: 1; color: Theme.soften(Theme.weave, Theme.rose ? 0.70 : 0.42) } } }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
+                        GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textSoft; font.pixelSize: Theme.tLabel }
                 T { visible: wf.sz > 0 && wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
                     lineHeight: 14; color: Theme.textLabel }
