@@ -3291,9 +3291,9 @@ Singleton {
     readonly property color windowGlow:       "#6A5440"
     readonly property color windowGlowStrike: "#D8BE98"
     readonly property color windowGlowDeep:   "#2A2018"
-    readonly property color windowRimA:       "#5E9299"
-    readonly property color windowRimB:       "#46747B"
-    readonly property color windowRimDark:    "#2B4549"
+    readonly property color windowRimA:       "#D2B07E"   // 12-09 Joseph "go ahead": the focus ring is metal - champagne
+    readonly property color windowRimB:       "#94704A"   //   ... sweeping into bronze (was teal #5E9299/#46747B)
+    readonly property color windowRimDark:    "#4A3626"
     // ── THE THREE NAMED HUES, GIVEN THEIR NAMES BACK (polish-1207 C2) ────────────────────────────────────────
     // These three are what actually paint the icon ramps (GlyphIcon, SetDisc, Launcher app tones), the graph
     // palettes (CalcGraph), the Hardware categories and the editor's syntax colours — about 20 call sites.

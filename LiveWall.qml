@@ -435,4 +435,34 @@ PanelWindow {
         property vector4d u_flow: Qt.vector4d(root.displacePx, root.paintBleed,
                                               root.paintLift, root.flowGain)
     }
+
+    // ── 12-09 THE ROOM'S LIGHT (Joseph: "go ahead", "make it count") ────────
+    // The sky was cold black and the shell is warm metal on plum glass, so the two never met. This is
+    // NOT a recolour of his picture: a very faint light laid over it - plum falling from the top-left,
+    // bronze from the bottom-right, a breath of copper rising behind the bar - painted ONCE (a static
+    // image; it repaints only on a size change), so it costs nothing while the desktop is idle.
+    Canvas {
+        id: roomLight
+        anchors.fill: parent
+        visible: root.wallEnabled
+        renderTarget: Canvas.Image
+        renderStrategy: Canvas.Immediate
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Component.onCompleted: requestPaint()
+        onPaint: {
+            var g = getContext("2d"); g.reset();
+            var W = width, H = height, R = Math.max(W, H);
+            function pool(x, y, r, rgb, a) {
+                var rg = g.createRadialGradient(x, y, 0, x, y, r);
+                rg.addColorStop(0, "rgba(" + rgb + "," + a + ")");
+                rg.addColorStop(0.55, "rgba(" + rgb + "," + (a * 0.38) + ")");
+                rg.addColorStop(1, "rgba(" + rgb + ",0)");
+                g.fillStyle = rg; g.fillRect(0, 0, W, H);
+            }
+            pool(-0.08 * W, -0.10 * H, 0.72 * R, "74,34,82", 0.26);      // plum, top-left
+            pool(1.06 * W, 1.08 * H, 0.70 * R, "96,58,30", 0.24);        // bronze, bottom-right
+            pool(0.50 * W, 1.22 * H, 0.55 * R, "170,86,44", 0.10);       // copper, rising behind the bar
+        }
+    }
 }

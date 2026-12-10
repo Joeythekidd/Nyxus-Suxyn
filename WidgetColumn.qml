@@ -864,7 +864,7 @@ Flickable {
                     readonly property int nowX: Math.max(6, Math.min(stage.width - 6, Math.round(stage.f * stage.width)))
                     Rectangle {
                         id: plate
-                        width: parent.width; height: 14 + 14 + 2 + stage.lh + 12
+                        width: parent.width; height: 14 + 14 + 2 + stage.lh + 2 + 22
                         radius: Theme.rPlate + 2; antialiasing: true
                         gradient: Gradient {
                             GradientStop { position: 0.00; color: Qt.rgba(1, 1, 1, 0.060) }
@@ -907,6 +907,22 @@ Flickable {
                                     text: col.h("clockAp", ""); color: Theme.platinumDim
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold; font.letterSpacing: 2.0 }
                             }
+                        }
+                        // 12-09 THE SIGNATURE: NYXUS engraved into the dial's glass, like a maker's name on a watch face.
+                        // Orbitron (the original Nyxus face), wide-tracked; cut in: a dark edge above, a pearl catch-light
+                        // below, champagne in the cut.
+                        Item {
+                            id: dialMark
+                            readonly property string word: "NYXUS"
+                            width: dmFill.implicitWidth; height: 12
+                            x: col.mid(parent.width, width - 4.2); y: parent.height - 20   // tracking trails the last letter
+                            Text { y: -1; text: dialMark.word; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                color: Qt.rgba(0, 0, 0, 0.75); font.family: Theme.fTech; font.pixelSize: 9; font.weight: Font.Medium; font.letterSpacing: 4.2 }
+                            Text { y: 1; text: dialMark.word; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                color: Qt.rgba(1, 0.97, 0.92, 0.16); font.family: Theme.fTech; font.pixelSize: 9; font.weight: Font.Medium; font.letterSpacing: 4.2 }
+                            Text { id: dmFill; y: 0; text: dialMark.word; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.92)
+                                font.family: Theme.fTech; font.pixelSize: 9; font.weight: Font.Medium; font.letterSpacing: 4.2 }
                         }
                     }
                     Canvas {
