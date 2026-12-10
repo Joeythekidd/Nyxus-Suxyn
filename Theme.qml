@@ -2950,7 +2950,7 @@ Singleton {
     // 12-09 (Joseph, head): the ONE data-viz ramp = copper -> neutral -> cobalt blue (was all-teal cobalt/violet/
     // magenta/pink). Drives every gauge arc, meter, sparkline, trend via roseAt(). Literal values so the rose*
     // tokens (wallpaper light etc.) are untouched. No teal.
-    readonly property var   roseRamp:     ["#D96B3C", "#C47B5A", "#9090A0", "#4A88C8", "#2E92E8"]
+    readonly property var   roseRamp:     ["#D96B3C", "#C47B5A", "#8E93A4", "#3E8FD8", "#8FCBF2"]
     readonly property var   roseRampAt:   [0, 0.24, 0.50, 0.76, 1]
     // the lip: the ramp lifted 42 % toward white
     readonly property var   roseLip:      ["#4E7B82", "#7FB7BF", "#A9DCE2", "#CDEFF3", "#EEFBFC"]
