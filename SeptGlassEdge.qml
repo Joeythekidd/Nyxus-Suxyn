@@ -254,4 +254,29 @@ Item {
         property vector4d band: Qt.vector4d(Theme.glassLipTop, Theme.glassLipH,
                                             Theme.glassSheenH, 0)
     }
+
+    // 12-10 THE ONE LIGHT: on top of the glass stack, under the content (shaders/sept/light.frag)
+    property real lightSheen: -1
+    ShaderEffect {
+        id: oneLight
+        anchors.fill: parent
+        visible: Theme.glassLight && edge.width > 8 && edge.height > 8
+        blending: true
+        fragmentShader: Qt.resolvedUrl("shaders/sept/light.frag.qsb")
+        property vector4d geom: Qt.vector4d(width, height, 1.0, edge.lightSheen)
+        property vector4d radii: Qt.vector4d(edge.radiusTL, edge.radiusTR, edge.radiusBR, edge.radiusBL)
+        property vector4d chamfer: Qt.vector4d(edge.chamfer, 0, 0, 0)
+        property vector4d colLit: Qt.vector4d(0.965, 0.957, 0.969, 1)
+        property vector4d colShade: Qt.vector4d(0.30, 0.30, 0.33, 1)   // 12-10: graphite, not plum
+    }
+    NumberAnimation {
+        id: sheenRun
+        target: edge; property: "lightSheen"
+        from: -0.25; to: 1.35; duration: 950
+        easing.type: Easing.InOutQuad
+        onStopped: edge.lightSheen = -1
+    }
+    function _sheen() { if (Theme.glassLight && !Prefs.reducedMotion && edge.width > 40) sheenRun.restart(); }
+    onVisibleChanged: if (visible) _sheen()
+    Component.onCompleted: _sheen()
 }

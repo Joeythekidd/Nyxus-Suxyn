@@ -907,7 +907,7 @@ Item {
         property vector4d cBodyA: root._v4(Theme.spectrumBody[0])
         property vector4d cBodyB: root._v4(Theme.spectrumBody[1])
         property vector4d cTip: root._v4(Theme.spectrumTip)
-        property vector4d cSpine: root._v4(Theme.lookMagma ? Theme.lookSeam : "#A390A6")   // 12-10: the spine hairline joins the theme (mauve-platinum, was glacier blue lookSeam); bar edges keep lookSeam
+        property vector4d cSpine: root._v4(Theme.lookMagma ? Theme.lookSeam : "#3E4249")   // 12-10: the spine hairline joins the theme (mauve-platinum, was glacier blue lookSeam); bar edges keep lookSeam
 
         // ── the LED cell and the reflection · TRK-3778 ──────────────────
         //   x  PITCH    px between cell centres — 6 gives 7 cells above the
@@ -1092,7 +1092,7 @@ Item {
                      Math.max(root._edgePad,
                               Math.min(root.width - root._edgePad, cx)),
                      root._glyphs[Math.floor(Math.random() * root._glyphs.length)],
-                     down ? Theme.spectrumTip : Theme.paintLayers.glacier[5],
+                     down ? Theme.spectrumTip : (Theme.rose ? Theme.spectrumBody[1] : Theme.paintLayers.glacier[5]),   // 12-10 Joseph: notes cream, not the lavender glacier[5]
                      down ? 20 : 14 + Math.round(6 * bv),
                      (Math.random() - 0.5) * 26,
                      false);

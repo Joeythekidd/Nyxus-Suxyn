@@ -84,7 +84,7 @@ Window {
     // token the desktop uses for the same job, so the login card cannot
     // drift from the session it opens into again:
     //
-    //   seam        Theme.lookSeam              — as Media, SetSlab, Widgets
+    //   seam        Theme.lockSeam              — as Media, SetSlab, Widgets
     //   focus ring  Theme.tokenAccentInteractive — as Hardware, Store chrome
     //   rest ring   Theme.tokenAccentHairline    — as Calculator's wells
     //
@@ -95,7 +95,7 @@ Window {
     // inside one red→rose arc before TRK-4139 started pulling them apart.
     // The look arrives instead through the two rings and through panelMid,
     // which is a warm near-black under MAGMA and a cold one under ICE.
-    readonly property color lookSeamColor: Theme.lookSeam
+    readonly property color lookSeamColor: Theme.lockSeam
     readonly property color lookPrimary:   Theme.tokenAccentInteractive
     readonly property color lookHairline:  Theme.tokenAccentHairline
 

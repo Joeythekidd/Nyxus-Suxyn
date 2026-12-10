@@ -265,7 +265,7 @@ Item {
         color: "transparent"
         poolPick: Theme.glassSeamPick
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.lookSeam,
+        borderColor: Theme.soften(Theme.rose ? Theme.uiSeam : Theme.lookSeam,   // 12-10 Joseph: bar/Start/flyout edges match the widget cards (graphite, not glacier blue)
                                   slab.lifted ? 0.85
                                   : (Theme.lookMagma ? 0.62 : 0.45))
         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }

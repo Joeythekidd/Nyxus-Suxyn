@@ -69,7 +69,7 @@ Item {
     // spec's "group sections using the dark rust to separate them
     // structurally", at the smallest scale in the build.
     readonly property color hoverFill: _magma ? Theme.elevated : "#16222a"
-    readonly property color hoverEdge: _magma ? Theme.lookSeam : "#2b4450"
+    readonly property color hoverEdge: _magma ? Theme.lockSeam : "#2b4450"
     readonly property color restEdge:  _magma ? Theme.surface  : "#1a2830"
     readonly property color hoverText: _magma ? Theme.text     : "#edf1ff"
     readonly property int pad: 34

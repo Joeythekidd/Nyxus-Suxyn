@@ -58,11 +58,11 @@ layout(std140, binding = 0) uniform buf {
 // The signature sweep, accent.json _gradient.sweep. Hardcoded here for the
 // same reason swirl_splat.frag hardcodes it: a .qsb has no access to QML.
 // If the palette moves, both shaders move with it.
-const vec3 S0 = vec3(0.039, 0.635, 0.839);   // #0aa2d6 teal
-const vec3 S1 = vec3(0.024, 0.310, 0.584);   // #064f95 azure
-const vec3 S2 = vec3(0.118, 0.012, 0.678);   // #1e03ad indigo
-const vec3 S3 = vec3(0.322, 0.118, 0.447);   // #521e72 violet
-const vec3 S4 = vec3(0.537, 0.098, 0.333);   // #891955 plum
+const vec3 S0 = vec3(0.333, 0.341, 0.365);   // 12-10 neutral graphite-pearl (was #0aa2d6 teal)
+const vec3 S1 = vec3(0.282, 0.290, 0.314);   // (was #064f95 azure)
+const vec3 S2 = vec3(0.243, 0.259, 0.286);   // (was #1e03ad indigo)
+const vec3 S3 = vec3(0.208, 0.208, 0.231);   // (was #521e72 violet)
+const vec3 S4 = vec3(0.173, 0.173, 0.192);   // (was #891955 plum) - Joseph 12-10: no purple edges
 
 vec3 sweepColor(float t) {
     t = clamp(t, 0.0, 1.0) * 4.0;

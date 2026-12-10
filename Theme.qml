@@ -158,10 +158,10 @@ Singleton {
     // is live", not to repaint MAGMA in ICE's colours.
     readonly property var stateLayer: lookMagma ? emberLayer : iceLayer
     // Floor hub wears BOTH layers at once (ice/plum + magma). Never remapped.
-    readonly property color iceTeal: "#06C8FF"   // 12-09: kept original - the BAR (BarSeam fog) reads it; bar is never re-themed
+    readonly property color iceTeal: rose ? "#E4E2E6" : "#06C8FF"   // 12-10 neutral in rose   // 12-09: kept original - the BAR (BarSeam fog) reads it; bar is never re-themed
     readonly property color icePlum: "#B935EE"
     readonly property color icePlumGlow: "#F7A2FF"
-    readonly property color iceCyan: "#33EEFF"   // 12-09: kept original - the BAR (BarSeam inlay/fog key) reads it
+    readonly property color iceCyan: rose ? "#E4E2E6" : "#33EEFF"   // 12-10 neutral in rose   // 12-09: kept original - the BAR (BarSeam inlay/fog key) reads it
     readonly property color magmaEmber: "#ff7847"
     readonly property color magmaGold: "#f7a83b"
 
@@ -295,8 +295,8 @@ Singleton {
     readonly property color azureHaze:  lookMagma ? "#3a0e0a" : "#000f1c"
     readonly property color azureDeep:  lookMagma ? "#58100f" : "#01203e"
     readonly property color azureBody:  lookMagma ? "#6d1a13" : "#03386b"
-    readonly property color azure:      lookMagma ? "#d0331f" : "#0459c0"
-    readonly property color azureGlow:  lookMagma ? "#ff5b3a" : "#3fa6ff"
+    readonly property color azure:      lookMagma ? "#d0331f" : rose ? "#8E8B92" : "#0459c0"   // 12-10 neutral in rose
+    readonly property color azureGlow:  lookMagma ? "#ff5b3a" : rose ? "#CFCCD3" : "#3fa6ff"
 
     readonly property color indigoHaze: lookMagma ? "#2a0a07" : "#060125"
     readonly property color indigoDeep: lookMagma ? "#58100f" : "#0e0153"
@@ -331,7 +331,7 @@ Singleton {
     // the WINDOW GLOW pair (BorderPulse): glacier <-> plum glow on the ice/Alien look, exactly as Joseph approved
     // it live 2026-11-28; copper belongs to Magma (his rule: "copper on Magma, glacier on Glacier").
     readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#D8D6DB"
-    readonly property color windowGlowWarm: lookMagma ? "#F2955F" : "#D765A2"
+    readonly property color windowGlowWarm: lookMagma ? "#F2955F" : rose ? "#050407" : "#D765A2"   // 12-10 no pink window glow
 
     // ── TRK-4213 · THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
     // 428b23d added a 7-uniform nebula palette to starlight.frag and bound
@@ -409,11 +409,11 @@ Singleton {
     // sweepStops below. The pale-glacier HAIRLINE rule (lookSeam) covers
     // thin outlines only — broad area light (dock pools, ticks, glows)
     // off an ice stop read as leftover ICE on the magma floor.
-    readonly property color sweep0: lookMagma ? "#ff7847" : "#20BBED"
-    readonly property color sweep1: lookMagma ? "#a33214" : "#064f95"
-    readonly property color sweep2: lookMagma ? "#4a100c" : "#1e03ad"
-    readonly property color sweep3: lookMagma ? "#1a0806" : "#5F2EA8"
-    readonly property color sweep4: lookMagma ? "#050203" : "#8A3AC8"
+    readonly property color sweep0: lookMagma ? "#ff7847" : rose ? "#2C2C31" : "#20BBED"
+    readonly property color sweep1: lookMagma ? "#a33214" : rose ? "#35353B" : "#064f95"
+    readonly property color sweep2: lookMagma ? "#4a100c" : rose ? "#3E4249" : "#1e03ad"
+    readonly property color sweep3: lookMagma ? "#1a0806" : rose ? "#484A50" : "#5F2EA8"
+    readonly property color sweep4: lookMagma ? "#050203" : rose ? "#55575D" : "#8A3AC8"
     readonly property var sweepColors: [sweep0, sweep1, sweep2, sweep3, sweep4]
     readonly property var sweepStops: lookMagma
         ? ["#ff7847", "#a33214", "#4a100c", "#1a0806", "#050203"]
@@ -806,12 +806,12 @@ Singleton {
         // polish-1207 M: glacier[5] is #F2B5FF — an ORCHID PINK, and it colours the KICK, so the loudest
         // moment of the visualiser was the pinkest thing on the bar. Moved onto the ice ladder at the same
         // lightness, so the kick keeps its weight against the air stop and the TRK-4202 contrast floor holds.
-        "#94749A",  // 12-10: mauve — the kick (was ice #9FD4DB)
-        "#F4F1EC"   // 12-10: off-white — the air (was ice #EAFEFF)
+        "#B8B5BC",  // 12-10 9:42: pearl — the kick
+        "#EDE3D1"   // 12-10 9:42: the theme cream — the air
     ]
     // ICE: magma tip on glacier body. MAGMA: ice tip on gold body, so the
     // analyser does not melt into the ember bar.
-    readonly property color spectrumTip: lookMagma ? "#fff8f5" : "#E6A27C"   // 12-10: the struck beat = apricot (heat)   // polish-1207: was #ff7847 orange - the one warm thing left in the visualiser
+    readonly property color spectrumTip: lookMagma ? "#fff8f5" : "#F4F1EC"   // 12-10: the struck beat = apricot (heat)   // polish-1207: was #ff7847 orange - the one warm thing left in the visualiser
 
     // ── THE FREQUENCY RAMP — TRK-3778 ───────────────────────────────────
     // ⚠ THIS SUPERSEDES THE BODY GRADIENT ABOVE FOR THE FIELD'S HUE, and it
@@ -1065,16 +1065,16 @@ Singleton {
         // The two halves named in the theme's own description now both
         // appear, in the right order, at the right hues: plum at the floor,
         // glacier at the ceiling.
-        "#6E4C76",  // sub-bass — plumBody, solved to the floor  contrast 2.41
-        "#7E5C86",  //            plum opening toward violet     contrast 2.82
-        "#94749A",  //            violet, the bridge to blue     contrast 3.37
-        "#A390A6",  //                                        contrast 4.06
-        "#B0ACB4",  //                                        contrast 6.48
-        "#C6C3CA",  //                                        contrast 10.33
-        "#D4D7DC",  // glacier[0]   accent-interactive        contrast 13.49
-        "#F4F1EC",  //                                        contrast 14.95
+        "#2A2830",  // sub-bass — plumBody, solved to the floor  contrast 2.41
+        "#3A373F",  //            plum opening toward violet     contrast 2.82
+        "#4E4B53",  //            violet, the bridge to blue     contrast 3.37
+        "#6A666E",  //                                        contrast 4.06
+        "#8E8B92",  //                                        contrast 6.48
+        "#B8B5BC",  //                                        contrast 10.33
+        "#CFCCD3",  // glacier[0]   accent-interactive        contrast 13.49
+        "#E4E2E6",  //                                        contrast 14.95
         "#EDE3D1",  //                                        contrast 16.56
-        "#F7F1E6"   // 12-10 theme: plum -> mauve -> graphite -> platinum -> off-white -> cream (was teal/cyan) · accent-peak, the catch-light · the air contrast 18.23
+        "#F4F1EC"   // 12-10 theme: plum -> mauve -> graphite -> platinum -> off-white -> cream (was teal/cyan) · accent-peak, the catch-light · the air contrast 18.23
     ]
     // Positions on the frequency axis, 0 = lowest band, 1 = highest. The
     // 0.7300 → 0.7302 pair IS the step; do not widen it (see above).
@@ -1480,7 +1480,10 @@ Singleton {
     // panels, menus and controls; in rose those take a graphite-platinum seam measured to the widget cards' edge.
     // (Glass recipe, bar, lock/greeter and the floor scenes keep lookSeam.)
     readonly property color uiSeam: rose && !highContrast ? "#3E4249" : lookSeam
-    readonly property color lookSeam: highContrast ? (lookMagma ? "#c98a7a" : "#9fb4e6") : (lookMagma ? "#501f1a" : lookLayer[4])
+    // 12-10 Joseph "get rid of that purple/teal ... its everywhere": in rose the seam is graphite. The lock + greeter keep
+    // today's exact colour through lockSeam (login/lock are never changed without his OK).
+    readonly property color lockSeam: highContrast ? (lookMagma ? "#c98a7a" : "#9fb4e6") : (lookMagma ? "#501f1a" : lookLayer[4])
+    readonly property color lookSeam: highContrast ? (lookMagma ? "#c98a7a" : "#9fb4e6") : (lookMagma ? "#501f1a" : (rose ? "#3E4249" : lookLayer[4]))
     // ICE stays 1 px. MAGMA needs 2 or the glacier line vanishes into ember.
     readonly property int lookOutlineW: lookMagma ? 2 : 1
     readonly property color lookPale: lookLayer[5]
@@ -1489,7 +1492,10 @@ Singleton {
     readonly property color lookDark: lookLayer[1]
     readonly property color lookWidgetBorder: lookMagma ? "#4a2318" : plumBody
     readonly property color lookIce: lookHot
-    readonly property var lookSweep: [sweep0, sweep1, sweep2, sweep3, sweep4]
+    // 12-10 9 AM Joseph: "on the bottom bar the edges are a different colour ... too light for this system": in rose the
+    // sweep (bar hairlines, pools, rails, sweepAt/driftAt) is DARK plum-orchid instead of teal -> azure -> indigo.
+    readonly property var lookSweep: rose ? ["#2C2C31", "#35353B", "#3E4249", "#484A50", "#55575D"]   // 12-10 9:40: neutral graphite - Joseph: "get rid of that purple" on edges/lines
+                                                          : [sweep0, sweep1, sweep2, sweep3, sweep4]
     readonly property var lookRimSweep: lookMagma ? paintMagmaHorizon : paintPlumHorizon
     function lookStop(i) {
         var s = lookSweep[i];
@@ -2947,7 +2953,7 @@ Singleton {
     readonly property color rosePool:     Qt.rgba(236/255, 234/255, 240/255, 0.04)      // the violet pool on a well's floor
     readonly property color roseWaterPool: Qt.rgba(220/255, 218/255, 224/255, 0.08)     // the pool on a water well
     readonly property color roseWhite:    "#ffffff"   // lit text, ticks, the "now" point
-    readonly property color roseNowGlow:  Qt.rgba(220/255, 218/255, 224/255, 0.3)      // a hero floor's glow under "now"
+    readonly property color roseNowGlow:  orchidAccent ? Qt.rgba(196/255, 139/255, 190/255, 0.30) : Qt.rgba(220/255, 218/255, 224/255, 0.3)      // a hero floor's glow under "now"
     readonly property color roseTipGlow:  Qt.rgba(244/255, 241/255, 236/255, 0.45)     // the glow round a graph line's tip
     readonly property color roseDimLine:  Qt.rgba(163/255, 167/255, 184/255, 0.75)     // a graph's quiet third line
     // ONE ramp (stops 0, .24, .50, .76, 1) for rim, sheet, lip and meters
@@ -3005,9 +3011,9 @@ Singleton {
     readonly property color plumFill:   rose ? roseViolet : plum                      // plum as a second series or a mark
     // 12-09 (Joseph, head): copper is the 'now/active/chosen' mark in BOTH looks (the documented ice+copper).
     // rose used to flip this to ice-teal -> that was the 'teal everywhere'. Copper now, fading to blue in the fills.
-    readonly property color weave:      rose ? "#4A464E" : copper                                         // the warm mark of what is chosen, new or "now"
-    readonly property color weaveGlow:  rose ? "#EDE3D1" : copperGlow                                     // the same as ink, or a lit end
-    readonly property color weaveDeep:  copperDeep                                     // the cool start of a fill
+    readonly property color weave:      rose ? (orchidAccent ? orchidMid : "#4A464E") : copper                                         // the warm mark of what is chosen, new or "now"
+    readonly property color weaveGlow:  rose ? (orchidAccent ? orchidLit : "#EDE3D1") : copperGlow                                     // the same as ink, or a lit end
+    readonly property color weaveDeep:  rose && orchidAccent ? orchidDeep : copperDeep                                     // the cool start of a fill
     readonly property color seamInk:    rose ? (highContrast ? "#F8EFE4" : "#8E939B") : lookSeam                   // a hairline inside a surface (soften() it)
     // the small status lamp, for call sites outside the lock screen (StatusPip itself is shared with it): "live" is lavender
     // in rose, so it stays apart from the amber "waiting" and the warm "armed"
@@ -3310,9 +3316,9 @@ Singleton {
     // orchid), lifted to read on a near-black card. 21 to 42 deg apart, so a ramp is a ramp again, and every
     // one of them is a colour the glass itself is made of.
     readonly property color indigoLit:      rose ? "#B8B5BC" : indigoGlow     // azure  207
-    readonly property color violetLit:      rose ? "#ABA4C2" : violetGlow     // 12-09: pewter-lavender (was #9B7BE0)
+    readonly property color violetLit:      rose ? "#B8B5BC" : violetGlow   // 12-10 pearl (was pewter-lavender #ABA4C2)     // 12-09: pewter-lavender (was #9B7BE0)
     readonly property color plumLit:        rose ? "#C8B6C6" : plumGlow       // 12-09: platinum with a whisper of the glass plum (was orchid #D98FD8)
-    readonly property color violetFill:     rose ? "#43356B" : violet         // the violet ground under its own line
+    readonly property color violetFill:     rose ? "#1A171D" : violet   // 12-10 smoke (was violet #43356B)         // the violet ground under its own line
     readonly property color violetDark:     rose ? "#241C3E" : violetDeep
     readonly property color okMi:           rose ? statusOk : ok
     readonly property color warnMi:         rose ? statusWarn : warn
@@ -3328,6 +3334,16 @@ Singleton {
     // stuff"): every MatteWell/RoseWell (clock face, world tiles, graph beds, weather plates, app wells) is CLEAR GLASS over the
     // card - see-through fill, glaze, lit top edge, dark foot lip - instead of an opaque matte fill. false = the matte wells back.
     readonly property bool glassWells: true
+    // 12-10 ORCHID (Joseph: "lets do 2 and 3"): ONE lit colour, a brighter cousin of the plum glass, ONLY for what is on, now,
+    // selected, today, playing, due or chosen (the old copper "weave" meaning). Everything else stays pearl + blacks.
+    // false = the pearl/black accents back.
+    readonly property bool orchidAccent: false   // 12-10 9:41 Joseph: "its everywhere get rid of it asap" - orchid OFF; accents back to pearl/black
+    // 12-10 THE ONE LIGHT (Joseph "lets do 2 and 3"): every glass surface lit from the top-left (pearl edge + glow), its
+    // bottom-right edges in plum, and one soft sheen across it when it appears (none with Reduce motion). false = off.
+    readonly property bool glassLight: true
+    readonly property color orchidLit:   "#C48BBE"   // text / glyph / lit end on dark (7:1 on the wells)
+    readonly property color orchidMid:   "#8E4C86"   // rings, borders, marks
+    readonly property color orchidDeep:  "#3A1A37"   // the start of a fill
     // 12-10 (Joseph 8:10 AM "darken the main glass more so that plum looking colour in the corner is darker"): the Bleed's
     // colour pools (plum #ae206c top-left, teal, plum foot) at half strength on every glass surface. The bar opts out
     // (BarSeam bleedScale 1) so its layered plum is unchanged. 1.0 = as before.
@@ -3364,7 +3380,7 @@ Singleton {
     readonly property color matteKnobFoot:     "#17151D"
     readonly property color matteKnobOnTop:    "#F8F4ED"   // .tg[aria-checked]::after on knob — near-white, not a hole
     readonly property color matteKnobOnFoot:   "#E3D8C5"
-    readonly property color matteTrackOnFoot:  "#050407"   // .tg[aria-checked] track  90deg from this to accentIceDim
+    readonly property color matteTrackOnFoot:  orchidAccent ? "#5A2A54" : "#050407"   // .tg[aria-checked] track  90deg from this to accentIceDim
     readonly property color matteThumbTop:     "#F8F4ED"   // .sl .th                 the slider pearl, 180deg to foot
     readonly property color matteThumbFoot:    "#DFD4C1"
     readonly property color matteThumbRing:    Qt.rgba(5/255, 4/255, 7/255, 0.7)    // the dark 1 px collar that seats it
@@ -3435,11 +3451,11 @@ Singleton {
     readonly property color chipGroundFoot: rose ? "#05030f" : "#020506"                 // icon plate ground, diagonal end (bottom-right)
     readonly property color chipBloom:      rose ? Qt.rgba(100/255, 80/255, 255/255, 0.36)
                                                  : Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.30)  // top bloom: #52a0ea 0.30 -> 0, radial at (0.5, 0.16), r 0.7
-    readonly property color chipArcA:       rose ? "#6f8bff" : "#52a0ea"                 // the top arc line, left end
-    readonly property color chipArcB:       rose ? "#ff4f9e" : "#064f95"                 // the top arc line, right end
+    readonly property color chipArcA:       rose ? "#8E8B92" : "#52a0ea"   // 12-10 graphite (was blue #6f8bff)                 // the top arc line, left end
+    readonly property color chipArcB:       rose ? "#CFCCD3" : "#064f95"   // 12-10 pearl (was pink #ff4f9e)                 // the top arc line, right end
     readonly property color chipRing:       rose ? Qt.rgba(130/255, 120/255, 255/255, 0.30)
                                                  : Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.22)  // the edge ring: #52a0ea at 0.22
-    readonly property color chipInk:        rose ? "#e1e4ff" : "#b7e6f2"                 // the glyph ink of the icon art
+    readonly property color chipInk:        rose ? "#E4E2E6" : "#b7e6f2"   // 12-10 neutral pearl                 // the glyph ink of the icon art
     // MIDNIGHT INK plate (the mock's --chipTop/--chipFoot/--chipPool/--chipRing/--chipArc/--chipInk). The BAR keeps the chip* values above
     // (it must stay pixel-identical); every other IconChip / FlatInset user sets `matte: true` and reads these.
     readonly property color chipMiGroundTop:  "#171722"
@@ -3453,10 +3469,10 @@ Singleton {
     readonly property color chipMiSheen:      Qt.rgba(226/255, 229/255, 234/255, 0.14)
     readonly property color chipMiHotRing:    Qt.rgba(214/255, 218/255, 224/255, 0.20)
     readonly property color chipMiHotArc:     Qt.rgba(226/255, 229/255, 234/255, 0.22)
-    readonly property color chipMiOnTop:      "#1A171D"   // smoke
-    readonly property color chipMiOnFoot:     "#050407"   // onyx
-    readonly property color chipMiOnArc:      Qt.rgba(226/255, 229/255, 234/255, 0.50)
-    readonly property color chipMiOnRing:     Qt.rgba(237/255, 227/255, 209/255, 0.34)
+    readonly property color chipMiOnTop:      orchidAccent ? "#4A2246" : "#1A171D"   // smoke
+    readonly property color chipMiOnFoot:     orchidAccent ? "#200D1D" : "#050407"   // onyx
+    readonly property color chipMiOnArc:      orchidAccent ? Qt.rgba(214/255, 170/255, 208/255, 0.70) : Qt.rgba(226/255, 229/255, 234/255, 0.50)
+    readonly property color chipMiOnRing:     orchidAccent ? Qt.rgba(196/255, 139/255, 190/255, 0.55) : Qt.rgba(237/255, 227/255, 209/255, 0.34)
     readonly property color chipMiDrop:       Qt.rgba(0, 0, 0, 0.35)
     readonly property real  chipRadiusK:    0.25                      // plate radius / plate size (116 / 460)
     readonly property real  chipArcInsetK:  0.117                     // arc inset from the plate side / plate width (54 / 460)
@@ -3965,7 +3981,7 @@ Singleton {
     // accent roles — glacier[i], rev 3 §1.2
     readonly property color tokenAccentInteractive:  rose ? accentIce : lookLayer[0]   // 12-09: focus = cobalt, not cyan #33EEFF
     readonly property color tokenAccentDeep:         lookLayer[3]
-    readonly property color tokenAccentHairline:     lookLayer[4]
+    readonly property color tokenAccentHairline:     rose ? uiSeam : lookLayer[4]   // 12-10 Joseph: Start edge turned teal on open (pearl mixed with glacier blue) -> graphite
     readonly property color tokenAccentPrimary:      lookLayer[5]
     readonly property color tokenAccentPeak:         lookLayer[6]
     readonly property color tokenAccentPinned:       plum

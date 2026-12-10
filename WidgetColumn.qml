@@ -918,12 +918,12 @@ Flickable {
                             width: dmFill.implicitWidth; height: 12
                             x: col.mid(parent.width, width - 4.2); y: parent.height - 20   // tracking trails the last letter
                             Text { y: -1; text: dialMark.word; textFormat: Text.PlainText; renderType: Theme.textCrisp
-                                color: Qt.rgba(0, 0, 0, 0.75); font.family: Theme.fTech; font.pixelSize: 9; font.weight: Font.Medium; font.letterSpacing: 4.2 }
+                                color: Qt.rgba(0, 0, 0, 0.75); font.family: "Michroma"; font.pixelSize: 8; font.weight: Font.Normal; font.letterSpacing: 3.4 }
                             Text { y: 1; text: dialMark.word; textFormat: Text.PlainText; renderType: Theme.textCrisp
-                                color: Qt.rgba(1, 0.97, 0.92, 0.16); font.family: Theme.fTech; font.pixelSize: 9; font.weight: Font.Medium; font.letterSpacing: 4.2 }
+                                color: Qt.rgba(1, 0.97, 0.92, 0.16); font.family: "Michroma"; font.pixelSize: 8; font.weight: Font.Normal; font.letterSpacing: 3.4 }
                             Text { id: dmFill; y: 0; text: dialMark.word; textFormat: Text.PlainText; renderType: Theme.textCrisp
                                 color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.92)
-                                font.family: Theme.fTech; font.pixelSize: 9; font.weight: Font.Medium; font.letterSpacing: 4.2 }
+                                font.family: "Michroma"; font.pixelSize: 8; font.weight: Font.Normal; font.letterSpacing: 3.4 }
                         }
                     }
                     Canvas {
@@ -2642,6 +2642,8 @@ Flickable {
         Item {
             id: wf
             readonly property int sz: col.sz("weather")
+            // 12-10 Joseph "weather, that's too much for the widget": compact = hours row, 5 days, 3 tiles; the full detail lives in Weather
+            readonly property bool compact: Theme.rose
             readonly property int minH: wf.sz === 1 ? 302 : 0
             readonly property var alert: col.h("wxAlert", null)
             readonly property var v: col.h("wxView", null)
@@ -2651,7 +2653,7 @@ Flickable {
             readonly property bool week: col.h("wxWeek", false)
             // D6: the detail tiles (wind, gusts, humidity, UV, rain, daylight ...) were a two-row block.
             // The first three are always on show; the rest open in place on the section's own link.
-            property bool tilesAll: wf.sz === 2 || Theme.rose   // 12-09 Joseph: "more in depth" - every detail on show
+            property bool tilesAll: wf.sz === 2 || (Theme.rose && !wf.compact)   // 12-10 compact: 3 tiles · 12-09 Joseph: "more in depth" - every detail on show
             readonly property var tiles: wf.rich ? wf.v.detail.tiles : []
             readonly property var tilesShown: wf.tilesAll ? wf.tiles : wf.tiles.slice(0, 3)
             readonly property string alertNote: wf.alert && wf.alert.note !== undefined && wf.alert.note !== null
@@ -2978,7 +2980,7 @@ Flickable {
 
                     // the rest of the day: temperature as a line, chance of rain as bars under it
                     Item {
-                        visible: wf.rich && wf.v.trend.temps.length > 2
+                        visible: !wf.compact && wf.rich && wf.v.trend.temps.length > 2
                         width: parent.width; height: Theme.rose ? 66 : 28 + 13
                         // ROSE: the trend lies in a well; rain is 5 px bars, cobalt at the foot to azure at a lit cap, under the
                         // temperature drawn in the ramp with a white point at now
@@ -3049,7 +3051,7 @@ Flickable {
                     // over a groove); the two times sit either side of the groove on one line now, which also
                     // fills the width evenly instead of leaving the right half of the label row empty.
                     Item {
-                        visible: wf.v.daylight !== null
+                        visible: !wf.compact && wf.v.daylight !== null
                         width: parent.width; height: Theme.lhLabel
                         T { id: dlRise; anchors { left: parent.left; verticalCenter: parent.verticalCenter }
                             text: wf.v.daylight ? wf.v.daylight.rise : ""; color: Theme.textSoft
@@ -3068,14 +3070,14 @@ Flickable {
                 Item {
                     visible: Theme.rose && wf.sz > 0 && wf.rich && wf.v.days.length > 0
                     width: parent.width; height: Theme.lhLabel
-                    Label { renderType: Theme.textCrisp; text: qsTr("%1-day forecast").arg(wf.rich ? wf.v.days.length : 10) }
+                    Label { renderType: Theme.textCrisp; text: qsTr("%1-day forecast").arg(wf.rich ? (wf.compact ? Math.min(5, wf.v.days.length) : wf.v.days.length) : 10) }
                 }
                 Column {
                     visible: wf.sz > 0 && wf.rich && (wf.week || Theme.rose) && wf.v.days.length > 0
                     width: parent.width
                     spacing: Theme.rose ? 2 : 0
                     Repeater {
-                        model: wf.rich ? wf.v.days : []
+                        model: wf.rich ? (wf.compact ? wf.v.days.slice(0, 5) : wf.v.days) : []
                         delegate: Item {
                             id: dr
                             required property var modelData
@@ -3154,7 +3156,7 @@ Flickable {
                                 required property var modelData
                                 width: Math.floor((wf.cw - 2 * Theme.s3) / 3); height: Theme.rose ? 52 : 40
                                 // ROSE (PORT.md 3.1): a still plate, r 6
-                                RimLight { visible: Theme.rose; anchors.fill: parent; radius: Theme.rIn; small: true; still: true; spill: 0 }
+                                MatteWell { visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate }   // 12-10: the world-clock tile glass (was a RimLight plate)
                                 SmoothRect { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                     color: Theme.soften(Theme.textValue, 0.045); border.width: Theme.hair; border.color: Theme.soften(Theme.textValue, 0.07) }
                                 Column {
@@ -3175,7 +3177,7 @@ Flickable {
                                     x: Theme.s4; y: Theme.s4; width: parent.width - 2 * Theme.s4; height: parent.height - Theme.s4
                                     T { width: parent.width; text: tl.modelData.label; elide: Text.ElideRight; color: Theme.textLabel
                                         font.pixelSize: Theme.tCaption; lineHeight: 14; font.capitalization: Font.AllUppercase; font.letterSpacing: 1.2 }
-                                    T { id: tlV; y: 18; width: Math.min(Math.ceil(implicitWidth), parent.width); text: tl.modelData.value; elide: Text.ElideRight; mono: true
+                                    T { id: tlV; y: 18; width: Math.min(Math.ceil(implicitWidth), parent.width); text: tl.modelData.value; elide: Text.ElideRight; mono: false
                                         font.weight: Font.DemiBold; lineHeight: 18 }
                                     T { id: tlS; visible: tl.modelData.sub !== "" && tlV.width + Theme.s2 + implicitWidth <= parent.width; x: tlV.width + Theme.s2; y: col.onBase(tlV, tlS)
                                         width: Math.max(0, Math.min(Math.ceil(implicitWidth), parent.width - x)); text: tl.modelData.sub; elide: Text.ElideRight
@@ -3203,7 +3205,7 @@ Flickable {
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
                         GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textSoft; font.pixelSize: Theme.tLabel }
-                T { visible: wf.sz > 0 && wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
+                T { visible: !wf.compact && wf.sz > 0 && wf.rich; text: qsTr("Open-Meteo · US National Weather Service"); font.pixelSize: Theme.tCaption
                     lineHeight: 14; color: Theme.textLabel }
             }
         }

@@ -954,9 +954,9 @@ PanelWindow {
     // unmistakably this build.
     Repeater {
         model: [
-            { h: Theme.seamH, a: 0.72 },
-            { h: 7,           a: 0.15 },
-            { h: 20,          a: 0.055 }
+            { h: Theme.seamH, a: 0.30 }   /* 12-10: darker (was .72) - Joseph: bar edges match the card edges */,
+            { h: 7,           a: 0.07 },
+            { h: 20,          a: 0.03 }
         ]
         delegate: Rectangle {
             id: hairline
@@ -1358,10 +1358,10 @@ PanelWindow {
                 // ink than a fitted one at the same size, so it steps up one
                 // rung of the ladder to hold the same visual weight beside the
                 // sigil.
-                font.family: Theme.fMark
-                font.pixelSize: Theme.tTitle
-                font.weight: Theme.wBody
-                font.letterSpacing: Theme.trackMark
+                font.family: "Michroma"   // 12-10 Joseph: match the clock mark (was the brush script fMark)
+                font.pixelSize: 14
+                font.weight: Font.Normal
+                font.letterSpacing: 2.6
                 color: sigil.lit ? Theme.text : Theme.textMuted
                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
             }

@@ -140,17 +140,17 @@ Item {
         property real well: rl.well ? 1 : 0
         property color c0: rl.heat ? Theme.roseHeatDeep : Theme.roseCobalt
         property color c1: rl.heat ? Theme.roseHeatMid : Theme.roseIndigo
-        property color c2: rl.heat ? Theme.weave : Theme.roseViolet
+        property color c2: rl.heat ? (Theme.orchidAccent ? "#4A464E" : Theme.weave) : Theme.roseViolet   // 12-10: rims stay pearl, orchid is for states
         property color c3: rl.heat ? Theme.roseHeatHi : Theme.roseMagenta
-        property color c4: rl.heat ? Theme.weaveGlow : Theme.rosePink
+        property color c4: rl.heat ? (Theme.orchidAccent ? "#EDE3D1" : Theme.weaveGlow) : Theme.rosePink
         property color inkTop: rl.inkTop
         property color inkFoot: rl.inkFoot
         property real crown: rl.crownV
         property real cutTL: rl.cutTL
         property real cutBR: rl.cutBR
         property real radiusL: rl.radiusL < 0 ? -1 : Math.min(rl.radiusL, Math.min(rl.width, rl.height) / 2)
-        property color w0: Theme.weave
-        property color w1: Theme.weaveGlow
+        property color w0: Theme.orchidAccent ? "#4A464E" : Theme.weave
+        property color w1: Theme.orchidAccent ? "#EDE3D1" : Theme.weaveGlow
         fragmentShader: Qt.resolvedUrl("shaders/rimlight.frag.qsb")
     }
 }

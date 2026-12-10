@@ -59,9 +59,9 @@ Item {
 
     Repeater {
         model: [
-            { h: Theme.seamH, a: 0.72 },
-            { h: 7,           a: 0.15 },
-            { h: 20,          a: 0.055 }
+            { h: Theme.seamH, a: 0.30 }   /* 12-10: darker (was .72) - Joseph: bar edges match the card edges */,
+            { h: 7,           a: 0.07 },
+            { h: 20,          a: 0.03 }
         ]
         delegate: Rectangle {
             id: hairline

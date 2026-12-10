@@ -96,6 +96,8 @@ PanelWindow {
     //   0 fog · 1 bar, plum · 2 bar, glacier · 3 bar, magma · 4 fog, magma
     // `bar_fog_tone: alien` (default) = the plum fog painted in the Nyxus-Alien content palette:
     // plum #AA50D0 body, lavender #E69BF0 light, teal #20BBED underglow. Same renderer as plum (kind 1).
+    // 12-10 Joseph (notes "still orchid", no teal): the alien fog keeps its plum body #8a46b0; its key light is pearl (was
+    // lavender #E69BF0, which lit the notes orchid) and its underglow/ambient dark plum (were teal #20BBED / #1B3A44).
     readonly property bool alienTone: Prefs.barFogTone === "alien"
     readonly property int fogKind: airBar ? (Theme.lookMagma ? 3 : (Prefs.barFogTone === "glacier" ? 2 : 1))
                                           : (Theme.lookMagma ? 4 : 0)
@@ -802,7 +804,7 @@ PanelWindow {
         // plum-black room (plumHaze), and a body almost as dark as the
         // plate it replaces. This cut measures (48,18,42) at the top and
         // H296 at the foot. The first cut was three times lighter and pink.
-        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? "#1B3A44" : seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
+        fogAmb: [ Theme.lookMagma ? Theme.plumDeep : Theme.violet, seam.alienTone ? "#1C1018" : seam.mixc(Theme.violetDeep, Theme.plumHaze), "#123a5e", seam.mixc(Theme.violetDeep, Theme.plumHaze), Theme.plumDeep ][seam.fogKind]
         // ── "bar": the fog is the bar ───────────────────────────────────
         // Solid, not see-through: the ITEM runs at 1.0 (below) and the light
         // is cut by the same factor instead, so the fog is as dark as the
@@ -838,7 +840,7 @@ PanelWindow {
         fogFar: 0.3
         fogGrain: seam.airBar && !seam.fluidFog ? 0.06 : 1.0   // no popcorn: the edge curls, it does not crust
         fogShadow: seam.airBar && !seam.fluidFog ? (seam.fogKind === 1 ? 1.0 : 0.8) : 1.0
-        fogKey:  [ Theme.lookPeak, seam.alienTone ? "#E69BF0" : seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
+        fogKey:  [ Theme.lookPeak, seam.alienTone ? "#E4E2E6" : seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPale, seam.mixc(Theme.lookPale, Theme.iceCyan), Theme.lookPeak ][seam.fogKind]
         // Lightning is blue-white whatever the fog is wearing — it is the
         // one light in here that is not the look's. MAGMA's is its hot cream.
         boltColor: Theme.lookMagma ? Theme.lookPeak : "#e6e2ff"
@@ -895,9 +897,9 @@ PanelWindow {
         // the two ends of the one gradient everything in the fog glows in
         // (swirl_view.frag § ITS LIGHT): low and high. In "bar·plum" they are
         // the treble clef's, warm orange-cream below and teal-mint above.
-        inlayWarm:  [ "#BFEFF4", "#B49ABA", "#B49ABA",   Theme.iceCyan, "#ffb070" ][seam.fogKind]   // 12-10 notes: mauve low end (cream dimmed in the fog read as bronze)   // polish-1207: was #f29ccf pink
+        inlayWarm:  [ "#BFEFF4", "#EDE3D1", "#EDE3D1",   Theme.iceCyan, "#ffb070" ][seam.fogKind]   // 12-10 notes: the theme cream (low) + off-white (high), same as the visualizer   // polish-1207: was #f29ccf pink
         inlayCool:  [ "#7FC4CC", "#F4F1EC", "#F4F1EC",   Theme.iceCyan, "#ffd8a8" ][seam.fogKind]   // 12-10 notes: pearl off-white high end   // polish-1207: the dimmer of the ice pair
-        fogGlow: [ Theme.lookPale, seam.alienTone ? "#20BBED" : seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
+        fogGlow: [ Theme.lookPale, seam.alienTone ? "#3A1A37" : seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
         // Owner 2026-09-10: swirls on the bar when music is not playing;
         // spectrum FlipPlate is the face when it is. `visible` stays on so
         // the solver keeps a field ready; opacity follows Bus.barMusicUp

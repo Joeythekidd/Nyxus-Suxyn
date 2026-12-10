@@ -459,6 +459,7 @@ vec3 inlayPal(vec2 p) {
 // lit colour, brightened, with a little of the letter's tint. Nothing in
 // here subtracts light from anything.
 void smokeLayer(float vOff, vec2 uv, vec2 P, vec3 S, float tau, float m5, float hF, inout vec4 th, inout vec3 glow) {
+    S = vec3(dot(S, vec3(0.2126, 0.7152, 0.0722)));   // 12-10: the smoke round notes + lyrics is grey, never the fog's pink
     vec2 luv = vec2(uv.x, uv.y * 0.5 + vOff);
     vec4 wn = textureLod(inlay, luv, 3.2);
     vec4 wf = textureLod(inlay, luv, 5.6);
@@ -973,7 +974,11 @@ vec4 fogColor(vec2 uv, vec2 tuv, vec3 raw, float rise, float thin, float bias) {
             float aF = 1.0 - exp(-tauF);
             float aB = 1.0 - exp(-(tau - tauF));
             vec3 Sl = clamp(S + glow, 0.0, 1.0);
-            col = Sl * aF + (1.0 - aF) * (th.rgb + (1.0 - th.a) * (Sl * aB));
+            // 12-10 Joseph ("music notes are still orchid"): the fog veil IN FRONT of a note / lyric is the plum fog
+            // light, which turned cream notes orchid. Where a note sits the veil goes grey (same brightness);
+            // the fog everywhere else keeps its plum.
+            vec3 SlN = mix(Sl, vec3(dot(Sl, vec3(0.2126, 0.7152, 0.0722))), clamp(th.a * 1.6, 0.0, 1.0));
+            col = SlN * aF + (1.0 - aF) * (th.rgb + (1.0 - th.a) * (Sl * aB));
             aOut = aF + (1.0 - aF) * (th.a + (1.0 - th.a) * aB);
             thA = th.a;
         }

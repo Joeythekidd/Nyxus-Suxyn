@@ -247,7 +247,7 @@ Item {
             height: card.lit ? card.height - 2 * Theme.s5 : Math.max(Theme.s5, title.implicitHeight - Theme.s2)
             radius: width / 2
             antialiasing: true
-            color: card.lit ? card.markCritical : Theme.weave     // copper weave: the routine tick is the warm 'new' mark
+            color: card.lit ? card.markCritical : (Theme.orchidAccent ? "#4A464E" : Theme.weave)     // 12-10: graphite stripe, no purple · copper weave: the routine tick is the warm 'new' mark
         }
 
         // ── the dwell hairline: along the foot, draining from the right ───────────────────
@@ -260,7 +260,7 @@ Item {
             antialiasing: true
             visible: card.showDwell && !card.lit
             width: Math.max(0, (parent.width - Theme.s6 * 2) * card._dwell)
-            color: Theme.soften(Theme.weave, card._hold ? 0.85 : 0.45)     // copper weave: the dwell timer is warm
+            color: Theme.soften(Theme.orchidAccent ? "#4A464E" : Theme.weave, card._hold ? 0.85 : 0.45)     // 12-10 graphite · copper weave: the dwell timer is warm
             Behavior on color { ColorAnimation { duration: card.ms(Theme.durQuick) } }
         }
 
