@@ -319,9 +319,9 @@ Flickable {
         visible: Theme.rose
         anchors.fill: parent
         gradient: Gradient { orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.soften(Theme.roseCobalt, 0.60) }
-            GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, 0.30) }
-            GradientStop { position: 1; color: Theme.soften(Theme.weave, 0.70) } }
+            GradientStop { position: 0; color: Theme.soften(Theme.weave, 0.70) }
+            GradientStop { position: 0.5; color: Theme.soften("#9090A0", 0.30) }
+            GradientStop { position: 1; color: Theme.soften(Theme.accentIce, 0.70) } }
     }
     // meter groove with its fill (FxBar)
     component Groove: Item {
@@ -354,7 +354,7 @@ Flickable {
     }
     // the Vitals line colour (arc + CPU trace): one look token. Magma's lookLayer[4] is a near-black rung
     // (1.41:1 on its ground); the lit-part peak reads, Glacier keeps its own hairline rung.
-    readonly property color vitalsLine: Theme.lookMagma ? Theme.instLit : Theme.lookLayer[4]
+    readonly property color vitalsLine: Theme.lookMagma ? Theme.instLit : Theme.accentIce  // 12-09: cobalt blue CPU trace/arc (was teal lookLayer[4])
     // the arc gauge, drawn at device resolution (FxRing)
     component Ring: Canvas {
         id: rg

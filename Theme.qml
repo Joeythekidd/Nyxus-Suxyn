@@ -2947,7 +2947,10 @@ Singleton {
     readonly property color roseTipGlow:  Qt.rgba(191/255, 239/255, 244/255, 0.55)     // the glow round a graph line's tip
     readonly property color roseDimLine:  Qt.rgba(163/255, 167/255, 184/255, 0.75)     // a graph's quiet third line
     // ONE ramp (stops 0, .24, .50, .76, 1) for rim, sheet, lip and meters
-    readonly property var   roseRamp:     [roseCobalt, roseIndigo, roseViolet, roseMagenta, rosePink]
+    // 12-09 (Joseph, head): the ONE data-viz ramp = copper -> neutral -> cobalt blue (was all-teal cobalt/violet/
+    // magenta/pink). Drives every gauge arc, meter, sparkline, trend via roseAt(). Literal values so the rose*
+    // tokens (wallpaper light etc.) are untouched. No teal.
+    readonly property var   roseRamp:     ["#D96B3C", "#C47B5A", "#9090A0", "#4A88C8", "#2E92E8"]
     readonly property var   roseRampAt:   [0, 0.24, 0.50, 0.76, 1]
     // the lip: the ramp lifted 42 % toward white
     readonly property var   roseLip:      ["#4E7B82", "#7FB7BF", "#A9DCE2", "#CDEFF3", "#EEFBFC"]
