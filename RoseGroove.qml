@@ -16,7 +16,7 @@ Item {
     readonly property bool tinted: g.tint.a > 0
     readonly property var stops: g.tinted ? [Theme.soften(g.tint, 0.55), Theme.soften(g.tint, 0.70), Theme.soften(g.tint, 0.85), g.tint, g.tint]
                                : g.warm ? [Theme.weaveDeep, Theme.weave, Theme.weaveGlow, Theme.weaveGlow, Theme.weaveGlow]
-                                        : g.slider ? [Theme.roseCobalt, Theme.roseIndigo, Theme.roseViolet, Theme.rosePink, Theme.weaveGlow]
+                                        : g.slider ? Theme.roseRamp   // 12-09: amount = copper fading into cobalt, same as meters/dials
                                                    : Theme.roseRamp
     // the groove.
     // polish-1207 P3: it was `Theme.roseGroove`, rgba(10,10,18,.8) — all but black. On a card that is itself nearly

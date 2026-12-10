@@ -1481,7 +1481,7 @@ Singleton {
     readonly property int lookOutlineW: lookMagma ? 2 : 1
     readonly property color lookPale: lookLayer[5]
     readonly property color lookPeak: lookLayer[6]
-    readonly property color lookHot:  lookLayer[0]
+    readonly property color lookHot:  rose ? "#5AAAE8" : lookLayer[0]   // 12-09: not cyan
     readonly property color lookDark: lookLayer[1]
     readonly property color lookWidgetBorder: lookMagma ? "#4a2318" : plumBody
     readonly property color lookIce: lookHot
@@ -2610,7 +2610,7 @@ Singleton {
     // else in this file: the BODY rung, not the haze and not the glow. It is
     // an alias on purpose rather than a fourth literal — one more hand-typed
     // #AA50D0 is one more thing to miss when the accent moves.
-    readonly property color accent:          accentSolid
+    readonly property color accent:          rose ? accentIce : accentSolid   // 12-09: ON state = cobalt (was plum #AA50D0)
 
     // ── GLASS EDGES ──────────────────────────────────────────────────
     // What actually says "this is a thick pane" in a flat interface:
@@ -2920,8 +2920,8 @@ Singleton {
     readonly property color roseBlush:    "#EAF2FB"
     readonly property color roseAzure:    "#7FB0E0"   // water data only
     readonly property color roseAzureText: "#A3C8EC"  // water, as text
-    readonly property color roseInk:      "#0A0A12"
-    readonly property color roseTrack:    "#0E0E18"
+    readonly property color roseInk:      "#090B12"
+    readonly property color roseTrack:    "#0D1119"
     readonly property color roseEdgeCool: Qt.rgba(200/255, 220/255, 255/255, 0.12)
     readonly property color roseLavender: Qt.rgba(200/255, 220/255, 255/255, 1)        // the cool edge hue (soften() it)
     readonly property color roseLilac:    Qt.rgba(200/255, 220/255, 255/255, 1)        // the scroll thumb hue
@@ -2950,7 +2950,7 @@ Singleton {
     // 12-09 (Joseph, head): the ONE data-viz ramp = copper -> neutral -> cobalt blue (was all-teal cobalt/violet/
     // magenta/pink). Drives every gauge arc, meter, sparkline, trend via roseAt(). Literal values so the rose*
     // tokens (wallpaper light etc.) are untouched. No teal.
-    readonly property var   roseRamp:     ["#D96B3C", "#C47B5A", "#8E93A4", "#3E8FD8", "#8FCBF2"]
+    readonly property var   roseRamp:     [Qt.color("#D96B3C"), Qt.color("#C47B5A"), Qt.color("#8E93A4"), Qt.color("#3E8FD8"), Qt.color("#8FCBF2")]   // colour OBJECTS: canvas cssOf() reads .r/.g/.b
     readonly property var   roseRampAt:   [0, 0.24, 0.50, 0.76, 1]
     // the lip: the ramp lifted 42 % toward white
     readonly property var   roseLip:      ["#3E5F8A", "#7FA6D0", "#A9C8E8", "#CDE0F3", "#EEF5FC"]
@@ -3007,7 +3007,7 @@ Singleton {
     readonly property color washInk:    rose ? roseLavender : text                    // a quiet ground that used to be a grey wash of text
     readonly property color washDim:    rose ? roseLavender : textDim                 // the same, of textDim
     // the seven-rung ladder (bright, dark x3, hairline, pale, peak) for the surfaces that index a layer: same slots, rose light
-    readonly property var   roseLadder: [Qt.color("#C9DFF5"), Qt.color("#0E0E18"), Qt.color("#15151F"), Qt.color("#5A93D0"), Qt.color("#6684A8"), Qt.color("#A3C8EC"), Qt.color("#EAF2FB")]
+    readonly property var   roseLadder: [Qt.color("#C9DFF5"), Qt.color("#0D1119"), Qt.color("#141822"), Qt.color("#5A93D0"), Qt.color("#6684A8"), Qt.color("#A3C8EC"), Qt.color("#EAF2FB")]
     readonly property var   litState:   rose ? roseLadder : stateLayer
     readonly property var   litLook:    rose ? roseLadder : lookLayer
     readonly property var   litIce:     rose ? roseLadder : iceLayer
@@ -3310,10 +3310,10 @@ Singleton {
 
     // ── THE THREE MATERIALS: tokens (Joseph brief 3, 12-06 11:55 PM; the fixed set, plus the grain strength) ────────────────────────
     // Glass shell (untouched) > MatteTile (raised) > MatteWell (recessed). One accent: ice. Three text tiers.
-    readonly property color matteWellDeep:     "#070708"
-    readonly property color matteWell:         "#0A0A0C"
-    readonly property color matteControl:      "#15151F"
-    readonly property color matteControlHover: "#1C1C29"
+    readonly property color matteWellDeep:     "#06080C"
+    readonly property color matteWell:         "#090B10"
+    readonly property color matteControl:      "#141822"
+    readonly property color matteControlHover: "#1B2131"
     readonly property color matteHairline:     Qt.rgba(200/255, 220/255, 255/255, 0.07)
     readonly property color matteShadowInner:  Qt.rgba(0, 0, 0, 0.45)
     readonly property real  matteGrainA:       0.03                 // monochrome noise, 2 to 3 % (textures/matte-grain.png)
@@ -3332,8 +3332,8 @@ Singleton {
     // Rendered 12-07 04:00 (fence polish-a, Settings > Sound): OFF was a flat matteControl knob on a matteWell track
     // (~1.1:1 — the row looked like it had no switch), and ON was a BLACK knob punched out of a flat ice slab. The
     // mock's `.tg` is the opposite way round: the knob is the lit part when it is on.
-    readonly property color matteKnobTop:      "#2A2A38"   // .tg::after              rest knob, 180deg to foot
-    readonly property color matteKnobFoot:     "#16161F"
+    readonly property color matteKnobTop:      "#2B3140"   // .tg::after              rest knob, 180deg to foot
+    readonly property color matteKnobFoot:     "#161A24"
     readonly property color matteKnobOnTop:    "#F4F8FC"   // .tg[aria-checked]::after on knob — near-white, not a hole
     readonly property color matteKnobOnFoot:   "#D3E1F0"
     readonly property color matteTrackOnFoot:  "#2A4A72"   // .tg[aria-checked] track  90deg from this to accentIceDim
@@ -3922,7 +3922,7 @@ Singleton {
     // task 11, not task 0.
 
     // accent roles — glacier[i], rev 3 §1.2
-    readonly property color tokenAccentInteractive:  lookLayer[0]
+    readonly property color tokenAccentInteractive:  rose ? accentIce : lookLayer[0]   // 12-09: focus = cobalt, not cyan #33EEFF
     readonly property color tokenAccentDeep:         lookLayer[3]
     readonly property color tokenAccentHairline:     lookLayer[4]
     readonly property color tokenAccentPrimary:      lookLayer[5]

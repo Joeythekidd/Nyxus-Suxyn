@@ -84,9 +84,9 @@ Item {
         hot: hh.hovered || input.activeFocus
         Rectangle { visible: false; x: 4; y: parent.height - 1; width: parent.width - 8; height: 1
             gradient: Gradient { orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(Theme.roseCobalt, input.activeFocus ? 1 : 0.62) }
-                GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, input.activeFocus ? 1 : 0.40) }
-                GradientStop { position: 1.0; color: Theme.soften(Theme.rosePink, input.activeFocus ? 1 : 0.62) } } }
+                GradientStop { position: 0.0; color: Theme.soften(Theme.weave, input.activeFocus ? 1 : 0.62) }
+                GradientStop { position: 0.5; color: Theme.soften(Theme.accentIce, input.activeFocus ? 1 : 0.40) }
+                GradientStop { position: 1.0; color: Theme.soften(Theme.roseMagenta, input.activeFocus ? 1 : 0.62) } } }
         SmoothRect { visible: Theme.rose && (field.invalid || input.activeFocus); anchors.fill: parent; radius: Theme.rIn; color: "transparent"
             border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.dangerMi : Theme.ringInk }
         anchors.fill: parent
