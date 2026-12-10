@@ -158,10 +158,10 @@ Singleton {
     // is live", not to repaint MAGMA in ICE's colours.
     readonly property var stateLayer: lookMagma ? emberLayer : iceLayer
     // Floor hub wears BOTH layers at once (ice/plum + magma). Never remapped.
-    readonly property color iceTeal: "#3E8FD8"
+    readonly property color iceTeal: "#06C8FF"   // 12-09: kept original - the BAR (BarSeam fog) reads it; bar is never re-themed
     readonly property color icePlum: "#B935EE"
     readonly property color icePlumGlow: "#F7A2FF"
-    readonly property color iceCyan: "#8FCBF2"
+    readonly property color iceCyan: "#33EEFF"   // 12-09: kept original - the BAR (BarSeam inlay/fog key) reads it
     readonly property color magmaEmber: "#ff7847"
     readonly property color magmaGold: "#f7a83b"
 
@@ -289,8 +289,8 @@ Singleton {
     // token, it overrides his own written spec, and he was asleep. His
     // standing rule applies -- "i dont wanna waste any time on something i
     // wont get" -- so it waits for him rather than guessing.
-    readonly property color teal:       lookMagma ? "#ff4500" : "#3E8FD8"
-    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#8FCBF2"
+    readonly property color teal:       lookMagma ? "#ff4500" : "#B8915F"
+    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#E6C79C"
 
     readonly property color azureHaze:  lookMagma ? "#3a0e0a" : "#000f1c"
     readonly property color azureDeep:  lookMagma ? "#58100f" : "#01203e"
@@ -330,7 +330,7 @@ Singleton {
     readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F7A2FF"
     // the WINDOW GLOW pair (BorderPulse): glacier <-> plum glow on the ice/Alien look, exactly as Joseph approved
     // it live 2026-11-28; copper belongs to Magma (his rule: "copper on Magma, glacier on Glacier").
-    readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#C4D8F0"
+    readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#E8D5B8"
     readonly property color windowGlowWarm: lookMagma ? "#F2955F" : "#D765A2"
 
     // ── TRK-4213 · THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
@@ -1196,8 +1196,8 @@ Singleton {
     // magenta filaments and a blush peak, so the paint reads as the rose light, not white.
     readonly property var paintRoseLight: [
         rosePink,    // BRIGHT: rose #FF4F9E (Joseph 3:50 PM "to white or bright": no pale stop anywhere)
-        "#0B1530",   // dark: deep navy    (12-09 Joseph: no teal; was #0E2A32 deep ice)
-        "#131A3A",   // dark: ink-cobalt   (12-09: was #13303A deep ice-teal)
+        "#170D16",   // dark: plum black    (12-09 Joseph: no teal; was #0E2A32 deep ice)
+        "#20121C",   // dark: deep plum   (12-09: was #13303A deep ice-teal)
         roseIndigo,  // mid:  cobalt #2F5F9E
         roseCobalt,  // seam: deep cobalt #1E3A5F
         "#C9774A",   // filament: copper glint (12-09: copper fades into cobalt, like the widgets; was roseMagenta)
@@ -1481,7 +1481,7 @@ Singleton {
     readonly property int lookOutlineW: lookMagma ? 2 : 1
     readonly property color lookPale: lookLayer[5]
     readonly property color lookPeak: lookLayer[6]
-    readonly property color lookHot:  rose ? "#5AAAE8" : lookLayer[0]   // 12-09: not cyan
+    readonly property color lookHot:  rose ? "#F2955F" : lookLayer[0]   // 12-09: not cyan
     readonly property color lookDark: lookLayer[1]
     readonly property color lookWidgetBorder: lookMagma ? "#4a2318" : plumBody
     readonly property color lookIce: lookHot
@@ -2912,24 +2912,24 @@ Singleton {
     // crown of what is ON, focus, "now", what is chosen, and heat. Azure = water only.
     readonly property bool  rose: Prefs.materialRose
     // 1.1 the palette
-    readonly property color roseCobalt:   "#1E3A5F"
-    readonly property color roseIndigo:   "#2F5F9E"
-    readonly property color roseViolet:   "#5A93D0"
-    readonly property color roseMagenta:  "#A3C8EC"
-    readonly property color rosePink:     "#C9DFF5"   // PORT.md calls it `rose`; that name is the switch here
-    readonly property color roseBlush:    "#EAF2FB"
-    readonly property color roseAzure:    "#7FB0E0"   // water data only
-    readonly property color roseAzureText: "#A3C8EC"  // water, as text
-    readonly property color roseInk:      "#090B12"
-    readonly property color roseTrack:    "#0D1119"
-    readonly property color roseEdgeCool: Qt.rgba(200/255, 220/255, 255/255, 0.12)
-    readonly property color roseLavender: Qt.rgba(200/255, 220/255, 255/255, 1)        // the cool edge hue (soften() it)
-    readonly property color roseLilac:    Qt.rgba(200/255, 220/255, 255/255, 1)        // the scroll thumb hue
+    readonly property color roseCobalt:   "#3A2216"
+    readonly property color roseIndigo:   "#7A4A2E"
+    readonly property color roseViolet:   "#B8915F"
+    readonly property color roseMagenta:  "#E6C79C"
+    readonly property color rosePink:     "#F0DCC0"   // PORT.md calls it `rose`; that name is the switch here
+    readonly property color roseBlush:    "#F8EFE4"
+    readonly property color roseAzure:    "#D6B48A"   // water data only
+    readonly property color roseAzureText: "#E6C79C"  // water, as text
+    readonly property color roseInk:      "#0A0A12"
+    readonly property color roseTrack:    "#0E0D16"
+    readonly property color roseEdgeCool: Qt.rgba(232/255, 222/255, 208/255, 0.12)
+    readonly property color roseLavender: Qt.rgba(232/255, 222/255, 208/255, 1)        // the cool edge hue (soften() it)
+    readonly property color roseLilac:    Qt.rgba(232/255, 222/255, 208/255, 1)        // the scroll thumb hue
     readonly property color roseScale:    Qt.rgba(163/255, 167/255, 184/255, 0.86)     // a graph's scale figures
     readonly property color rosePearl:    "#C7CBD8"   // a lit knob / thumb, foot
     readonly property color roseKnobTop:  "#C7CBD8"   // an off knob, top
     readonly property color roseKnobFoot: "#8E92A4"   // an off knob, foot
-    readonly property color roseCalBlue:  "#9DB2D8"   // a calendar event mark
+    readonly property color roseCalBlue:  "#D6B48A"   // a calendar event mark
     readonly property color roseHeatDeep: "#7A3418"   // the heat ramp (the power key): deep, copper, glow
     readonly property color roseHeatMid:  "#D96B3C"
     readonly property color roseHeatHi:   "#F2955F"
@@ -2937,23 +2937,23 @@ Singleton {
     readonly property color roseShadowInk: Qt.rgba(0/255, 0/255, 0/255, 0.6)         // text on a lit plate: 0 1px 2px
     readonly property color roseBadgeInk: Qt.rgba(10/255, 10/255, 18/255, 0.7)           // a badge's body
     readonly property color roseGroove:   Qt.rgba(10/255, 10/255, 18/255, 0.8)           // a meter / slider groove
-    readonly property color roseRainFoot: Qt.rgba(90/255, 147/255, 208/255, 0.42)      // rain bars, foot
-    readonly property color roseRainTip:  Qt.rgba(163/255, 200/255, 236/255, 0.95)      // rain bars, tip
-    readonly property color roseRainCap:  Qt.rgba(234/255, 242/255, 251/255, 0.95)     // rain bars, the 3 x 1 lit cap
-    readonly property color rosePool:     Qt.rgba(127/255, 176/255, 224/255, 0.06)      // the violet pool on a well's floor
-    readonly property color roseWaterPool: Qt.rgba(127/255, 176/255, 224/255, 0.08)     // the pool on a water well
+    readonly property color roseRainFoot: Qt.rgba(192/255, 138/255, 94/255, 0.42)      // rain bars, foot
+    readonly property color roseRainTip:  Qt.rgba(230/255, 199/255, 156/255, 0.95)      // rain bars, tip
+    readonly property color roseRainCap:  Qt.rgba(248/255, 239/255, 228/255, 0.95)     // rain bars, the 3 x 1 lit cap
+    readonly property color rosePool:     Qt.rgba(214/255, 170/255, 120/255, 0.06)      // the violet pool on a well's floor
+    readonly property color roseWaterPool: Qt.rgba(214/255, 170/255, 120/255, 0.08)     // the pool on a water well
     readonly property color roseWhite:    "#ffffff"   // lit text, ticks, the "now" point
-    readonly property color roseNowGlow:  Qt.rgba(127/255, 176/255, 224/255, 0.3)      // a hero floor's glow under "now"
-    readonly property color roseTipGlow:  Qt.rgba(201/255, 223/255, 245/255, 0.55)     // the glow round a graph line's tip
+    readonly property color roseNowGlow:  Qt.rgba(214/255, 170/255, 120/255, 0.3)      // a hero floor's glow under "now"
+    readonly property color roseTipGlow:  Qt.rgba(240/255, 220/255, 192/255, 0.55)     // the glow round a graph line's tip
     readonly property color roseDimLine:  Qt.rgba(163/255, 167/255, 184/255, 0.75)     // a graph's quiet third line
     // ONE ramp (stops 0, .24, .50, .76, 1) for rim, sheet, lip and meters
     // 12-09 (Joseph, head): the ONE data-viz ramp = copper -> neutral -> cobalt blue (was all-teal cobalt/violet/
     // magenta/pink). Drives every gauge arc, meter, sparkline, trend via roseAt(). Literal values so the rose*
     // tokens (wallpaper light etc.) are untouched. No teal.
-    readonly property var   roseRamp:     [Qt.color("#D96B3C"), Qt.color("#C47B5A"), Qt.color("#8E93A4"), Qt.color("#3E8FD8"), Qt.color("#8FCBF2")]   // colour OBJECTS: canvas cssOf() reads .r/.g/.b
+    readonly property var   roseRamp:     [Qt.color("#6A2E18"), Qt.color("#B5502C"), Qt.color("#E07848"), Qt.color("#EBBE8C"), Qt.color("#F8EBDA")]   // colour OBJECTS: canvas cssOf() reads .r/.g/.b
     readonly property var   roseRampAt:   [0, 0.24, 0.50, 0.76, 1]
     // the lip: the ramp lifted 42 % toward white
-    readonly property var   roseLip:      ["#3E5F8A", "#7FA6D0", "#A9C8E8", "#CDE0F3", "#EEF5FC"]
+    readonly property var   roseLip:      ["#7A4A2E", "#B8915F", "#E6C79C", "#F0DCC0", "#F8EFE4"]
     // 1.2 NEW in round 4
     readonly property real  rimRest:      0.46
     readonly property real  litHover:     0.28
@@ -2984,13 +2984,13 @@ Singleton {
     // is today's token when `material_rose` is off, so off = today by construction. `weave*` is copper in both looks
     // (decision #99); water keeps its azure.
     readonly property color accFill:    rose ? roseViolet : accent                    // a fill or an edge that means "lit" (soften() it)
-    readonly property color accInk:     rose ? "#5AAAE8" : accent                     // the accent as a glyph, a word, a thin line (cobalt 12-09)
-    readonly property color iceInk:     rose ? "#5AAAE8" : tokenAccentInteractive     // the ice accent as ink (cobalt 12-09)
-    readonly property color icePrime:   rose ? "#3E9BE0" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
-    readonly property color icePeak:    rose ? "#EAF2FB" : tokenAccentPeak            // the brightest rung
+    readonly property color accInk:     rose ? "#E6C79C" : accent                     // the accent as a glyph, a word, a thin line (cobalt 12-09)
+    readonly property color iceInk:     rose ? "#E6C79C" : tokenAccentInteractive     // the ice accent as ink (cobalt 12-09)
+    readonly property color icePrime:   rose ? "#E6C79C" : tokenAccentPrimary         // the pale accent as a bar, a value, a series
+    readonly property color icePeak:    rose ? "#F8EFE4" : tokenAccentPeak            // the brightest rung
     readonly property color tealInk:    rose ? "#F2955F" : tealGlow                   // "playing / on / this one" -> copper glow (12-09)
     readonly property color waterInk:   rose ? roseAzureText : tealGlow               // teal that means water (rain, snow, humidity)
-    readonly property color paleInk:    rose ? "#5AAAE8" : lookPale
+    readonly property color paleInk:    rose ? "#F0DCC0" : lookPale
     readonly property color waterFill:  rose ? roseAzure : teal                       // rain, snow and humidity bars
     readonly property color plumFill:   rose ? roseViolet : plum                      // plum as a second series or a mark
     // 12-09 (Joseph, head): copper is the 'now/active/chosen' mark in BOTH looks (the documented ice+copper).
@@ -2998,7 +2998,7 @@ Singleton {
     readonly property color weave:      copper                                         // the warm mark of what is chosen, new or "now"
     readonly property color weaveGlow:  copperGlow                                     // the same as ink, or a lit end
     readonly property color weaveDeep:  copperDeep                                     // the cool start of a fill
-    readonly property color seamInk:    rose ? (highContrast ? "#EAF2FB" : "#6684A8") : lookSeam                   // a hairline inside a surface (soften() it)
+    readonly property color seamInk:    rose ? (highContrast ? "#F8EFE4" : "#8A7A6A") : lookSeam                   // a hairline inside a surface (soften() it)
     // the small status lamp, for call sites outside the lock screen (StatusPip itself is shared with it): "live" is lavender
     // in rose, so it stays apart from the amber "waiting" and the warm "armed"
     function pipInk(kind) { return kind === "magma" ? paintLayers.magma[5] : kind === "amber" ? goldGlow : rose ? accInk : tokenAccentInteractive; }
@@ -3007,7 +3007,7 @@ Singleton {
     readonly property color washInk:    rose ? roseLavender : text                    // a quiet ground that used to be a grey wash of text
     readonly property color washDim:    rose ? roseLavender : textDim                 // the same, of textDim
     // the seven-rung ladder (bright, dark x3, hairline, pale, peak) for the surfaces that index a layer: same slots, rose light
-    readonly property var   roseLadder: [Qt.color("#C9DFF5"), Qt.color("#0D1119"), Qt.color("#141822"), Qt.color("#5A93D0"), Qt.color("#6684A8"), Qt.color("#A3C8EC"), Qt.color("#EAF2FB")]
+    readonly property var   roseLadder: [Qt.color("#F0DCC0"), Qt.color("#0E0B10"), Qt.color("#171219"), Qt.color("#B8915F"), Qt.color("#8A7A6A"), Qt.color("#E6C79C"), Qt.color("#F8EFE4")]
     readonly property var   litState:   rose ? roseLadder : stateLayer
     readonly property var   litLook:    rose ? roseLadder : lookLayer
     readonly property var   litIce:     rose ? roseLadder : iceLayer
@@ -3098,8 +3098,8 @@ Singleton {
     readonly property color instPipOff:    lookMagma ? Qt.rgba(0.588, 0.227, 0.133, 0.42) : soften(Qt.color(lookLayer[4]), 0.32)  // an unlit pip
     readonly property color instLit:       lookMagma ? "#ffb27a" : Qt.color(lookLayer[6])                                        // the peak of a lit part
     readonly property color instGlow:      lookMagma ? Qt.rgba(1.0, 0.471, 0.157, 0.36) : soften(Qt.color(lookLayer[0]), 0.34)    // glow off a lit part
-    readonly property color instScroll:    lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.745, 0.820, 0.949, 0.26)     // scrollbar thumb
-    readonly property color instScrollHot: lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.745, 0.820, 0.949, 0.48)     // scrollbar thumb, hot
+    readonly property color instScroll:    lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.902, 0.800, 0.660, 0.26)     // scrollbar thumb
+    readonly property color instScrollHot: lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.902, 0.800, 0.660, 0.48)     // scrollbar thumb, hot
     readonly property color instFocus:     lookMagma ? "#ffb27a" : Qt.color(lookLayer[0])                                        // focus ring
     readonly property color instMuted:     lookMagma ? "#dacdc6" : textMuted   // tinted muted text
     readonly property color instDim:       lookMagma ? "#b49f95" : textDim     // tinted dim text
@@ -3151,18 +3151,18 @@ Singleton {
     // same from the same token (tealGlow is that amber on Magma).
     // ── MIDNIGHT INK palette (the mock: scratch/midnight-ink-1207/page/css/theme.css) ─────────────────────────────────────────
     readonly property color textSoft:       "#C3C8D6"          // --inkSoft (the body tier between value and label)
-    readonly property color matteWarn:      "#E0B072"          // --warn: muted amber, the only warm
+    readonly property color matteWarn:      "#F0A33C"          // --warn: muted amber, the only warm
     readonly property color matteWarnGlow:  "#ECC489"
     readonly property color matteWarnDeep:  "#5A4018"
     readonly property color matteCrit:      "#E0A05A"          // --crit
-    readonly property color iceHi:          "#EAF2FB"          // --iceHi
-    readonly property color iceDeep:        "#2C3442"
+    readonly property color iceHi:          "#F8EFE4"          // --iceHi
+    readonly property color iceDeep:        "#342A24"
     readonly property color iceHaze:        "#0B1A1C"
-    readonly property color duskInk:        "#7FB0E0"          // --dusk
-    readonly property color selWash:        Qt.rgba(127/255, 176/255, 224/255, 0.12)
-    readonly property color selRing:        Qt.rgba(201/255, 223/255, 245/255, 0.34)
-    readonly property color hoverWashMi:    Qt.rgba(214/255, 240/255, 255/255, 0.045)
-    readonly property color pressWashMi:    Qt.rgba(214/255, 240/255, 255/255, 0.08)
+    readonly property color duskInk:        "#D6B48A"          // --dusk
+    readonly property color selWash:        Qt.rgba(214/255, 170/255, 120/255, 0.12)
+    readonly property color selRing:        Qt.rgba(240/255, 220/255, 192/255, 0.34)
+    readonly property color hoverWashMi:    Qt.rgba(240/255, 232/255, 220/255, 0.045)
+    readonly property color pressWashMi:    Qt.rgba(240/255, 232/255, 220/255, 0.08)
     // ── CONTENT COLOUR vs INTERFACE COLOUR (polish-1207 C2, Joseph 12-07 ~04:40) ──────────────────────────────
     // His report: "everything blends together because there is too much gray and single-tone cyan ... metrics,
     // graphs, icons and active states have no clear visual contrast." Measured, he is right, and the cause is
@@ -3184,10 +3184,10 @@ Singleton {
     // colour to the eye, and an ambiguous palette is WORSE than a flat one. So warm gets exactly one job in
     // this system — "this matters" (thresholds, and the single live/now mark) — and never means "series 5".
     // The categories are therefore a COOL HUE LADDER, 21 to 42 deg apart and 5.8:1 to 13:1 on the card:
-    readonly property var   miCats:         ["#5BA8E8", "#D9874F", "#8FA3C8", "#E9C9A8", "#A8BCD4", "#DCE8F5"]
+    readonly property var   miCats:         ["#E6C79C", "#D96B3C", "#9C8E82", "#B8915F", "#C9B8A6", "#F2E8DC"]
     //                                        cyan 186   azure 207  violet 259 orchid 301 steel 213  pale
     // the same six as a DIM pair for fills / grounds that sit under their own line
-    readonly property var   miCatsDim:      ["#24506F", "#6B3A20", "#3E4A60", "#6B5A48", "#3E4A57", "#55606E"]
+    readonly property var   miCatsDim:      ["#5A4A36", "#6B3A20", "#3E3832", "#5A4030", "#4A4038", "#5E5650"]
     // ── THRESHOLD SCALE ──────────────────────────────────────────────────────────────────────────────────────
     // A reading that is fine is COOL; amber appears only once a number genuinely matters, which is Joseph's
     // 12-07 1:30 AM rule ("amber ONLY for real warnings") expressed as a scale instead of a single colour.
@@ -3212,7 +3212,7 @@ Singleton {
     // redesigned anyways ... no bar changes until the redesign." So this holds plumLit's 12-07 a7ab95b4 value
     // and is read by BOTH AppIconRule and SetAppIcon, so the icon is the same colour everywhere it is drawn.
     // When the bar redesign lands, point it back at plumLit.
-    readonly property color iconPlateChromium: "#9DB2D8"
+    readonly property color iconPlateChromium: "#D2C2AE"
 
     // ══ APP IDENTITY (polish-1207 D, Joseph 12-07 ~05:00) ════════════════════════════════════════════════════
     // "break it all up so it's separate but flows as one ... it's almost all one colour ... not alive ... plain
@@ -3235,10 +3235,10 @@ Singleton {
     // out: 5.9:1 to 12.7:1 on the card. NO GREEN (he rejected "Patina" for being "all like a green color" and
     // said it again on 12-07) and NO WARM — warm stays reserved for "this matters" (see inkThresh), because
     // copper measures 7-10 deg from the warning ambers.
-    readonly property var appHue: ["#A3CBEE", "#8FC0EC", "#86BDEA", "#83A6E2", "#8390E2", "#8D83E2",
-                                   "#A183E2", "#BA8FDC", "#CF8FDC", "#DC8FD5", "#DC8FBF"]
-    readonly property var appHueDim: ["#2A4A62", "#26445F", "#25455F", "#2A3C5A", "#2A315A", "#2F2A5A",
-                                      "#3A2A5A", "#453154", "#4E3154", "#543151", "#543147"]
+    readonly property var appHue: ["#F3E6D3", "#E8CFA8", "#DDB884", "#C99E68", "#B5854F", "#A86B45",
+                                   "#C8774E", "#D98A6A", "#C49488", "#A8968A", "#8E8278"]
+    readonly property var appHueDim: ["#5A5044", "#56483A", "#52422E", "#4C3A26", "#44321E", "#40281A",
+                                      "#4A2A1A", "#4E3024", "#463430", "#3E3632", "#36302C"]
     //          0 cyan  1 sky  2 azure  3 steel  4 indigo  5 blue-violet  6 violet  7 purple  8 orchid  9 magenta  10 pink
     // Related apps sit on neighbouring stops so the family still reads as a family: time/sky together, storage
     // together, writing together, media together.
@@ -3280,13 +3280,13 @@ Singleton {
     // 12-09 (Joseph, head): glacier-white ramp, was teal #244B51->#5FA6AF->#BFEFF4. Meter fills / graph fills /
     // dial arcs read as cool silver->glacier white on the dark glass, no neon teal. statusOk (dots, 'ok', bars) too.
     // 12-09 (Joseph, head): copper -> blue. Meter/arc/graph fills rise from copper through to cobalt blue.
-    readonly property var   miFillRamp:     ["#7A3418", "#D96B3C", "#2E92E8"]
-    readonly property color statusOk:       "#3E9BE0"
-    readonly property color statusWarn:     "#E0B072"
-    readonly property color statusDanger:   "#E0A05A"
-    readonly property color windowGlow:       "#3D5A7E"
-    readonly property color windowGlowStrike: "#9FBDE0"
-    readonly property color windowGlowDeep:   "#141E2C"
+    readonly property var   miFillRamp:     ["#7A3418", "#D96B3C", "#EBBE8C"]
+    readonly property color statusOk:       "#E6C79C"
+    readonly property color statusWarn:     "#F0A33C"
+    readonly property color statusDanger:   "#E2525C"
+    readonly property color windowGlow:       "#6A5440"
+    readonly property color windowGlowStrike: "#D8BE98"
+    readonly property color windowGlowDeep:   "#2A2018"
     readonly property color windowRimA:       "#5E9299"
     readonly property color windowRimB:       "#46747B"
     readonly property color windowRimDark:    "#2B4549"
@@ -3299,7 +3299,7 @@ Singleton {
     // They now take their own stop from the glass's ladder (iceLayer #2E92E8 azure, #6A2EC8 violet, #F7A2FF
     // orchid), lifted to read on a near-black card. 21 to 42 deg apart, so a ramp is a ramp again, and every
     // one of them is a colour the glass itself is made of.
-    readonly property color indigoLit:      rose ? "#5BA8E8" : indigoGlow     // azure  207
+    readonly property color indigoLit:      rose ? "#D6B48A" : indigoGlow     // azure  207
     readonly property color violetLit:      rose ? "#9B7BE0" : violetGlow     // violet 259
     readonly property color plumLit:        rose ? "#D98FD8" : plumGlow       // orchid 301
     readonly property color violetFill:     rose ? "#43356B" : violet         // the violet ground under its own line
@@ -3310,11 +3310,11 @@ Singleton {
 
     // ── THE THREE MATERIALS: tokens (Joseph brief 3, 12-06 11:55 PM; the fixed set, plus the grain strength) ────────────────────────
     // Glass shell (untouched) > MatteTile (raised) > MatteWell (recessed). One accent: ice. Three text tiers.
-    readonly property color matteWellDeep:     "#06080C"
-    readonly property color matteWell:         "#090B10"
-    readonly property color matteControl:      "#141822"
-    readonly property color matteControlHover: "#1B2131"
-    readonly property color matteHairline:     Qt.rgba(200/255, 220/255, 255/255, 0.07)
+    readonly property color matteWellDeep:     "#07060B"
+    readonly property color matteWell:         "#0C0B12"
+    readonly property color matteControl:      "#17151E"
+    readonly property color matteControlHover: "#201C29"
+    readonly property color matteHairline:     Qt.rgba(232/255, 222/255, 208/255, 0.07)
     readonly property color matteShadowInner:  Qt.rgba(0, 0, 0, 0.45)
     readonly property real  matteGrainA:       0.03                 // monochrome noise, 2 to 3 % (textures/matte-grain.png)
     // ── polish-1207 P1 · THE SECOND HAIRLINE ────────────────────────────────────────────────────────────────────────
@@ -3325,31 +3325,31 @@ Singleton {
     // Only the first was ported on 12-07, so every control went out wearing the big-well hairline and read washed
     // out: a switch you cannot find in a row (P2), a Filter box that looks like empty space, a seg with no track.
     // A control is small, so its edge carries proportionally less ink — it needs the heavier line to read at all.
-    readonly property color matteHairStrong:   Qt.rgba(200/255, 220/255, 255/255, 0.12)
-    readonly property color matteSheen:        Qt.rgba(214/255, 240/255, 255/255, 0.06)   // --sheen:   a raised control's 1 px top line
-    readonly property color matteSheenHi:      Qt.rgba(214/255, 240/255, 255/255, 0.10)   // --sheenHi: the same, hovered / on a knob
+    readonly property color matteHairStrong:   Qt.rgba(232/255, 222/255, 208/255, 0.12)
+    readonly property color matteSheen:        Qt.rgba(240/255, 232/255, 220/255, 0.06)   // --sheen:   a raised control's 1 px top line
+    readonly property color matteSheenHi:      Qt.rgba(240/255, 232/255, 220/255, 0.10)   // --sheenHi: the same, hovered / on a knob
     // ── polish-1207 P2 · THE SWITCH ─────────────────────────────────────────────────────────────────────────────────
     // Rendered 12-07 04:00 (fence polish-a, Settings > Sound): OFF was a flat matteControl knob on a matteWell track
     // (~1.1:1 — the row looked like it had no switch), and ON was a BLACK knob punched out of a flat ice slab. The
     // mock's `.tg` is the opposite way round: the knob is the lit part when it is on.
-    readonly property color matteKnobTop:      "#2B3140"   // .tg::after              rest knob, 180deg to foot
-    readonly property color matteKnobFoot:     "#161A24"
-    readonly property color matteKnobOnTop:    "#F4F8FC"   // .tg[aria-checked]::after on knob — near-white, not a hole
-    readonly property color matteKnobOnFoot:   "#D3E1F0"
-    readonly property color matteTrackOnFoot:  "#2A4A72"   // .tg[aria-checked] track  90deg from this to accentIceDim
-    readonly property color matteThumbTop:     "#EEF3FA"   // .sl .th                 the slider pearl, 180deg to foot
-    readonly property color matteThumbFoot:    "#BCCDE3"
+    readonly property color matteKnobTop:      "#2E2A36"   // .tg::after              rest knob, 180deg to foot
+    readonly property color matteKnobFoot:     "#17151D"
+    readonly property color matteKnobOnTop:    "#FBF6EF"   // .tg[aria-checked]::after on knob — near-white, not a hole
+    readonly property color matteKnobOnFoot:   "#E2CFB4"
+    readonly property color matteTrackOnFoot:  "#7A3418"   // .tg[aria-checked] track  90deg from this to accentIceDim
+    readonly property color matteThumbTop:     "#FAF4EC"   // .sl .th                 the slider pearl, 180deg to foot
+    readonly property color matteThumbFoot:    "#D9C2A0"
     readonly property color matteThumbRing:    Qt.rgba(6/255, 23/255, 26/255, 0.6)    // the dark 1 px collar that seats it
     // ── polish-1207 P3 · THE TRACK ──────────────────────────────────────────────────────────────────────────────────
     // --trackOff: the groove a slider, a meter or a progress bar runs in. The sliders and the Monitor / Files / Vitals
     // meters were drawing a bare hairline, so a value at 20 % was indistinguishable from a value at 0.
-    readonly property color matteTrackOff:     Qt.rgba(214/255, 240/255, 255/255, 0.07)
+    readonly property color matteTrackOff:     Qt.rgba(240/255, 232/255, 220/255, 0.07)
     // 12-09 (Joseph, head): glacier white, not neon teal. These drive weave/icePrime (dial arcs, graph lines,
     // 'now' marks, active states). He wants luxury eye-candy that reads with the dark glass — the refined ice of
     // the flyout, not the bright #BFEFF4 cyan. accentIce = the glacier highlight, accentIceDim = cool silver.
     // 12-09 (Joseph, head): cobalt blue = the cool data accent (arcs, series, meters, 'ok'); pairs with copper weave.
-    readonly property color accentIce:         "#2E92E8"
-    readonly property color accentIceDim:      "#2F77B8"
+    readonly property color accentIce:         "#E6C79C"
+    readonly property color accentIceDim:      "#B8915F"
     readonly property color textValue:         "#ECEEF5"
     readonly property color textLabel:         "#A3A7B8"
     readonly property color textHintInk:       "#6A6E80"   // (named textHintInk: Theme.textHint is already the font-hinting enum)
@@ -3362,16 +3362,16 @@ Singleton {
     readonly property color matteGroundB:  "#020506"          //   ... to bottom-right
     readonly property real  matteBloomA:   0.30               // the bloom's peak alpha (a radial pool at the top)
     readonly property real  matteEdgeA:    0.22               // the 2 px edge's alpha (in the hue)
-    readonly property var   matteHues: [["#52a0ea", "#064f95"], ["#7a63f0", "#1e03ad"], ["#aa6ece", "#521e72"], ["#d765a2", "#ae206c"], ["#7FB0E0", "#2F5F9E"]]
+    readonly property var   matteHues: [["#E8CFA8", "#7A5A34"], ["#D96B3C", "#6A2A12"], ["#C99E68", "#5A3E20"], ["#D98A6A", "#6A2E22"], ["#F3E6D3", "#7A6A58"]]
                                        // 0 files/weather/account...  1 settings/terminal/clock  2 store/notes/calendar  3 media  4 calculator
-    readonly property var   matteInks:  ["#c4d6ef", "#edf1ff", "#eef4ff", "#e0ada9", "#071318", "#cd5e56"]   // the glyph strokes of the app SVGs
-    readonly property var   matteIceHue: ["#BFD3EE", "#4F7FA6"]   // the default strip for everything that is not an app (ice / white)
+    readonly property var   matteInks:  ["#F0E2CE", "#F6EEE4", "#F8F2EA", "#e0ada9", "#071318", "#cd5e56"]   // the glyph strokes of the app SVGs
+    readonly property var   matteIceHue: ["#E8D5B8", "#8A6A48"]   // the default strip for everything that is not an app (ice / white)
     // the plate a MatteTile draws for an outside app's bare logo (chromium, thunderbird): the 69d8ca9 glacier values, fixed
-    readonly property color matteOutTop:  Qt.darker(Qt.color("#2E92E8"), 2.2)
-    readonly property color matteOutMid:  Qt.darker(Qt.color("#123C80"), 3.4)
-    readonly property color matteOutFoot: Qt.darker(Qt.color("#123C80"), 14)
-    readonly property color matteOutEdge: soften(Qt.color("#2E92E8"), 0.10)
-    readonly property color matteOutRule: Qt.color("#8FCBF2")  // the top rule of a plain outside plate (the glacier lookLayer[0])
+    readonly property color matteOutTop:  Qt.darker(Qt.color("#B8915F"), 2.2)
+    readonly property color matteOutMid:  Qt.darker(Qt.color("#6A4A2E"), 3.4)
+    readonly property color matteOutFoot: Qt.darker(Qt.color("#6A4A2E"), 14)
+    readonly property color matteOutEdge: soften(Qt.color("#E6C79C"), 0.10)
+    readonly property color matteOutRule: Qt.color("#E6C79C")  // the top rule of a plain outside plate (the glacier lookLayer[0])
     readonly property color matteOutRuleChromium: "#F7A2FF"    // ... and chromium's (plumGlow)
     readonly property color plateTop:  lookMagma ? Qt.tint(Qt.lighter(surfaceBase, 1.4), Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.22))
                                                  : Qt.darker(Qt.color(iceLayer[4]), 2.2)
@@ -3403,19 +3403,19 @@ Singleton {
     // (it must stay pixel-identical); every other IconChip / FlatInset user sets `matte: true` and reads these.
     readonly property color chipMiGroundTop:  "#171722"
     readonly property color chipMiGroundFoot: "#0A0A12"
-    readonly property color chipMiBloom:      Qt.rgba(127/255, 176/255, 224/255, 0.06)
-    readonly property color chipMiArcA:       "#9DB2D8"
-    readonly property color chipMiArcB:       "#6E8FA8"
-    readonly property color chipMiRing:       Qt.rgba(200/255, 220/255, 255/255, 0.10)
-    readonly property color chipMiInk:        "#C7CBD8"
+    readonly property color chipMiBloom:      Qt.rgba(214/255, 170/255, 120/255, 0.06)
+    readonly property color chipMiArcA:       "#E6C79C"
+    readonly property color chipMiArcB:       "#B8915F"
+    readonly property color chipMiRing:       Qt.rgba(232/255, 222/255, 208/255, 0.10)
+    readonly property color chipMiInk:        "#E9DFD2"
     // the mock's .chip states (Midnight Ink): sheen, hover ring / arc, the ON ice tile
-    readonly property color chipMiSheen:      Qt.rgba(214/255, 240/255, 255/255, 0.14)
-    readonly property color chipMiHotRing:    Qt.rgba(200/255, 220/255, 255/255, 0.20)
-    readonly property color chipMiHotArc:     Qt.rgba(214/255, 240/255, 255/255, 0.22)
-    readonly property color chipMiOnTop:      "#12284A"
-    readonly property color chipMiOnFoot:     "#08152A"
-    readonly property color chipMiOnArc:      Qt.rgba(214/255, 240/255, 255/255, 0.50)
-    readonly property color chipMiOnRing:     Qt.rgba(127/255, 176/255, 224/255, 0.42)
+    readonly property color chipMiSheen:      Qt.rgba(240/255, 232/255, 220/255, 0.14)
+    readonly property color chipMiHotRing:    Qt.rgba(232/255, 222/255, 208/255, 0.20)
+    readonly property color chipMiHotArc:     Qt.rgba(240/255, 232/255, 220/255, 0.22)
+    readonly property color chipMiOnTop:      "#3A2216"
+    readonly property color chipMiOnFoot:     "#180E09"
+    readonly property color chipMiOnArc:      Qt.rgba(240/255, 232/255, 220/255, 0.50)
+    readonly property color chipMiOnRing:     Qt.rgba(214/255, 170/255, 120/255, 0.42)
     readonly property color chipMiDrop:       Qt.rgba(0, 0, 0, 0.35)
     readonly property real  chipRadiusK:    0.25                      // plate radius / plate size (116 / 460)
     readonly property real  chipArcInsetK:  0.117                     // arc inset from the plate side / plate width (54 / 460)

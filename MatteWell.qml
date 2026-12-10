@@ -19,11 +19,22 @@ Item {
     property bool strong: false
     default property alias content: inner.data
 
-    Rectangle {                                    // the fill
+    // 12-09 (Joseph: "rich, in depth, like inside the dials"): the well is a LENS now, the same recipe as the Vitals
+    // dial centres he picked - deep at the top, lifting toward the floor, lit from below by a warm champagne pool,
+    // a shade tucked under the top edge and one pearl catch-light along the bottom lip. `lit: false` = the old flat fill.
+    property bool lit: true
+    Rectangle {                                    // the fill: velvet depth, top to floor
         anchors.fill: parent
         radius: w.radius
         color: Theme.matteWell
         antialiasing: true
+        gradient: w.lit ? lensFill : null
+        Gradient {
+            id: lensFill
+            GradientStop { position: 0.0; color: Theme.matteWellDeep }
+            GradientStop { position: 0.55; color: Theme.matteWell }
+            GradientStop { position: 1.0; color: Qt.tint(Theme.matteWell, Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.045)) }
+        }
     }
     Item {                                         // grain + inner top shadow, clipped to the rounded shape
         id: tex
@@ -37,8 +48,24 @@ Item {
             fillMode: Image.Tile; smooth: false; cache: true
             opacity: Theme.matteGrainA
         }
-        Rectangle {                                // inset 0 2px 5px: a short fall from the top edge
-            x: 0; y: 0; width: parent.width; height: 6
+        Rectangle {                                // the warm pool: lit from below, fading up through the lower half
+            visible: w.lit
+            x: 0; y: parent.height * 0.42; width: parent.width; height: parent.height * 0.58
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0) }
+                GradientStop { position: 1.0; color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.075) }
+            }
+        }
+        Rectangle {                                // the catch-light on the bottom lip, brightest at the centre
+            visible: w.lit && w.height >= 14
+            x: w.radius; y: parent.height - 1; width: Math.max(0, parent.width - 2 * w.radius); height: 1
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Qt.rgba(Theme.roseBlush.r, Theme.roseBlush.g, Theme.roseBlush.b, 0) }
+                GradientStop { position: 0.5; color: Qt.rgba(Theme.roseBlush.r, Theme.roseBlush.g, Theme.roseBlush.b, 0.16) }
+                GradientStop { position: 1.0; color: Qt.rgba(Theme.roseBlush.r, Theme.roseBlush.g, Theme.roseBlush.b, 0) } }
+        }
+        Rectangle {                                // inset 0 2px 5px: a short fall from the top edge (deeper when lit)
+            x: 0; y: 0; width: parent.width; height: w.lit ? 9 : 6
             gradient: Gradient {
                 GradientStop { position: 0.0; color: Theme.matteShadowInner }
                 GradientStop { position: 0.35; color: Qt.rgba(Theme.matteShadowInner.r, Theme.matteShadowInner.g, Theme.matteShadowInner.b, Theme.matteShadowInner.a * 0.45) }

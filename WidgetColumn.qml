@@ -320,7 +320,7 @@ Flickable {
         anchors.fill: parent
         gradient: Gradient { orientation: Gradient.Horizontal
             GradientStop { position: 0; color: Theme.soften(Theme.weave, 0.70) }
-            GradientStop { position: 0.5; color: Theme.soften("#9090A0", 0.30) }
+            GradientStop { position: 0.5; color: Theme.soften(Theme.accentIceDim, 0.40) }
             GradientStop { position: 1; color: Theme.soften(Theme.accentIce, 0.70) } }
     }
     // meter groove with its fill (FxBar)

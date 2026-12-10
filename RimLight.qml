@@ -98,6 +98,16 @@ Item {
                 GradientStop { position: 0; color: Theme.chipMiOnTop }
                 GradientStop { position: 1; color: Theme.chipMiOnFoot } }
         }
+        // 12-09 (Joseph: "rich, jewel-like"): the light rises from underneath - a copper bloom on the floor of a
+        // plate that is ON (a breath of it on hover), under the champagne ring and the pearl top sheen
+        Rectangle {
+            visible: rl.body && (rl.on || rl._hov)
+            anchors.fill: parent; radius: rl._r; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0) }
+                GradientStop { position: 0.40; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0) }
+                GradientStop { position: 1.0; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, rl.on ? 0.24 * rl.onLit : 0.07) } }
+        }
         // the sheen (1 px lit top line) and the ring
         Rectangle { visible: rl.body && !rl.well || rl.on; x: Math.max(2, rl._r * 0.7); y: 1; width: Math.max(0, parent.width - 2 * x); height: 1
             color: rl.on ? Theme.chipMiOnArc : (rl._hov ? Theme.chipMiHotArc : Theme.chipMiSheen) }
