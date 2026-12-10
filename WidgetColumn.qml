@@ -1375,11 +1375,20 @@ Flickable {
                                             // the crystal's body: almost nothing - a breath of light at the top, a breath of shade at the foot
                                             ShapePath {
                                                 strokeColor: Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.16); strokeWidth: 1
+                                                // 12-10 (Joseph: "i still want that nice black behind it"): a BLACK DIAL FACE under the crystal
                                                 fillGradient: LinearGradient { x1: 0; y1: 0; x2: 0; y2: height
-                                                    GradientStop { position: 0.00; color: Qt.rgba(1, 1, 1, 0.075) }
-                                                    GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.012) }
-                                                    GradientStop { position: 1.00; color: Qt.rgba(0, 0, 0, 0.14) } }
+                                                    GradientStop { position: 0.00; color: Theme.wellTop }
+                                                    GradientStop { position: 1.00; color: Theme.wellFoot } }
                                                 PathAngleArc { centerX: width / 2; centerY: height / 2; radiusX: width / 2 - 0.5; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
+                                            }
+                                            // the crystal over the face: a breath of light at the top, clearing toward the middle
+                                            ShapePath {
+                                                strokeColor: "transparent"
+                                                fillGradient: LinearGradient { x1: 0; y1: 0; x2: 0; y2: height
+                                                    GradientStop { position: 0.00; color: Qt.rgba(1, 1, 1, 0.085) }
+                                                    GradientStop { position: 0.40; color: Qt.rgba(1, 1, 1, 0.010) }
+                                                    GradientStop { position: 1.00; color: Qt.rgba(1, 1, 1, 0.0) } }
+                                                PathAngleArc { centerX: width / 2; centerY: height / 2; radiusX: width / 2 - 1; radiusY: radiusX; startAngle: 0; sweepAngle: 360 }
                                             }
                                             // the caustic: light gathered at the foot of the dome
                                             ShapePath {
