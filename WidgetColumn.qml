@@ -1143,7 +1143,7 @@ Flickable {
                 if (!cores || cores.length === 0) return;
                 var n = cores.length, gap = 2, pitch = (w + gap) / n;
                 var vr = c.createLinearGradient(0, h, 0, 0);
-                vr.addColorStop(0, col.cssOf(Theme.roseCobalt, 1)); vr.addColorStop(0.55, col.cssOf(Theme.roseViolet, 1)); vr.addColorStop(1, col.cssOf(Theme.rosePink, 1));
+                vr.addColorStop(0, col.cssOf(Theme.roseRamp[0], 1)); vr.addColorStop(0.5, col.cssOf(Theme.roseRamp[3], 1)); vr.addColorStop(1, col.cssOf(Theme.roseRamp[4], 1));  // 12-09: copper->blue->glint cores (was teal cobalt/violet/pink)
                 for (var i = 0; i < n; i++) {
                     var x0 = col.snap(i * pitch), x1 = col.snap((i + 1) * pitch - gap), bw = Math.max(1, x1 - x0);
                     var v = Math.max(0, Math.min(1, cores[i])), bh = col.snap(Math.max(2, v * h));
