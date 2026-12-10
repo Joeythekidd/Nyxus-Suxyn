@@ -105,8 +105,8 @@ Item {
             anchors.fill: parent; radius: rl._r; antialiasing: true
             gradient: Gradient {
                 GradientStop { position: 0.0; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0) }
-                GradientStop { position: 0.40; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0) }
-                GradientStop { position: 1.0; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, rl.on ? 0.24 * rl.onLit : 0.07) } }
+                GradientStop { position: 0.48; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0) }
+                GradientStop { position: 1.0; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, rl.on ? 0.34 * rl.onLit : 0.07) } }
         }
         // the sheen (1 px lit top line) and the ring
         Rectangle { visible: rl.body && !rl.well || rl.on; x: Math.max(2, rl._r * 0.7); y: 1; width: Math.max(0, parent.width - 2 * x); height: 1

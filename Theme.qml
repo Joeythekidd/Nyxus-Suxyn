@@ -3416,8 +3416,8 @@ Singleton {
     readonly property color chipMiSheen:      Qt.rgba(226/255, 229/255, 234/255, 0.14)
     readonly property color chipMiHotRing:    Qt.rgba(214/255, 218/255, 224/255, 0.20)
     readonly property color chipMiHotArc:     Qt.rgba(226/255, 229/255, 234/255, 0.22)
-    readonly property color chipMiOnTop:      "#3A2216"
-    readonly property color chipMiOnFoot:     "#180E09"
+    readonly property color chipMiOnTop:      "#231B1F"
+    readonly property color chipMiOnFoot:     "#120C0C"
     readonly property color chipMiOnArc:      Qt.rgba(226/255, 229/255, 234/255, 0.50)
     readonly property color chipMiOnRing:     Qt.rgba(214/255, 170/255, 120/255, 0.42)
     readonly property color chipMiDrop:       Qt.rgba(0, 0, 0, 0.35)
