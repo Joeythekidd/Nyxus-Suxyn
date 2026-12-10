@@ -1944,7 +1944,7 @@ Singleton {
     // 8-bit quantisation at this darkness is why they land at 8.6 and 10.0
     // rather than exactly 5.3; that is the encoding, not a compromise.
     readonly property color surfaceBase:   lookMagma ? "#1b1514" : "#040b0e"
-    readonly property color elevatedBase:  lookMagma ? "#261c1a" : "#040B0F"   // 12-09 (Joseph): a shade darker glass (was #071318), less teal in the ground
+    readonly property color elevatedBase:  lookMagma ? "#261c1a" : "#08050A"   // 12-10: plum-black (was teal-black #040B0F)   // 12-09 (Joseph): a shade darker glass (was #071318), less teal in the ground
     readonly property color surface:       highContrast ? "#030303" : surfaceBase
     readonly property color elevated:      highContrast ? "#070707" : elevatedBase
 
@@ -2419,13 +2419,13 @@ Singleton {
     // one now. Only the hue moves: ~8° red -> ~213° basalt.
     readonly property color swellGroundTop:  lookMagma
         ? Qt.rgba(0.075, 0.086, 0.102, 0.84)
-        : Qt.rgba(0.006, 0.014, 0.020, 0.84)
+        : Qt.rgba(0.016, 0.008, 0.018, 0.84)   // 12-10 plum-black
     readonly property color swellGroundMid:  lookMagma
         ? Qt.rgba(0.059, 0.067, 0.082, 0.89)
-        : Qt.rgba(0.005, 0.011, 0.017, 0.89)
+        : Qt.rgba(0.013, 0.006, 0.015, 0.89)   // 12-10 plum-black
     readonly property color swellGroundFoot: lookMagma
         ? Qt.rgba(0.043, 0.051, 0.063, 0.93)
-        : Qt.rgba(0.004, 0.008, 0.014, 0.93)
+        : Qt.rgba(0.010, 0.005, 0.012, 0.93)   // 12-10 plum-black
 
     readonly property color paintGroundTop:  lookMagma
         ? Qt.rgba(0.040, 0.012, 0.008, 0.00)
@@ -2522,7 +2522,7 @@ Singleton {
         : solidify(panelTopBase)
     readonly property color panelMidBase:  lookMagma
         ? Qt.rgba(0.075, 0.059, 0.053, 0.90)
-        : Qt.rgba(0.008, 0.016, 0.021, 0.93)
+        : Qt.rgba(0.020, 0.010, 0.022, 0.93)   // 12-10: plum-black (was teal-black 0.008, 0.016, 0.021)
     // ── REDUCE TRANSPARENCY (polish-1207, decisions #43) ─────────────────
     // Opt-in, off by default. It lifts the ALPHA of the three panel fills and nothing else: every layer of the
     // glass (the rim sweep, the swell, GlassEdge, MirrorEdge, the seam) still draws, so the system keeps its
@@ -3331,7 +3331,10 @@ Singleton {
     // 12-10 (Joseph 8:10 AM "darken the main glass more so that plum looking colour in the corner is darker"): the Bleed's
     // colour pools (plum #ae206c top-left, teal, plum foot) at half strength on every glass surface. The bar opts out
     // (BarSeam bleedScale 1) so its layered plum is unchanged. 1.0 = as before.
-    readonly property real glassBleedDim: 0.5
+    // 12-10 8:15 AM Joseph: "it lost that plum look, it went back to that teal look" -> keep the plum, make it DEEPER:
+    // plum pools near full, the teal pool cut, and the glass ground moved from teal-black to plum-black.
+    readonly property real glassBleedDim: 0.85
+    readonly property real glassTealCut: 0.8
     readonly property color glassWellTop:      Qt.rgba(246/255, 244/255, 247/255, 0.045)
     readonly property color glassWellMid:      Qt.rgba(20/255, 14/255, 24/255, 0.16)
     readonly property color glassWellFoot:     Qt.rgba(4/255, 3/255, 6/255, 0.42)

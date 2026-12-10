@@ -100,7 +100,7 @@ void main() {
     c += pool(uv, vec2(0.17, 0.11), vec2(0.62, 0.48),
               vec3(0.68235, 0.12549, 0.42353), 0.100, strength);   // #ae206c
     c += pool(uv, vec2(0.83, 0.74), vec2(0.44, 0.58),
-              vec3(0.03922, 0.63529, 0.83922), 0.070, strength);   // #0aa2d6
+              vec3(0.03922, 0.63529, 0.83922), 0.070, strength * (1.0 - clamp(geom.w, 0.0, 1.0)));   // #0aa2d6 · 12-10: geom.w cuts the teal pool (0 = unchanged)
     c += pool(uv, vec2(0.52, 0.97), vec2(0.72, 0.38),
               vec3(0.53725, 0.09804, 0.33333), 0.085, strength);   // #891654
 

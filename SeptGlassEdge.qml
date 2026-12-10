@@ -204,7 +204,7 @@ Item {
         // Must match the Pane it edges, or the bleed rounds a corner the
         // panel cuts. Same source, so they cannot disagree.
         property vector4d chamfer: Qt.vector4d(edge.chamfer, 0, 0, 0)
-        property vector4d geom: Qt.vector4d(width, height, edge.bleed * edge.bleedScale, 0)
+        property vector4d geom: Qt.vector4d(width, height, edge.bleed * edge.bleedScale, Theme.glassTealCut)
         property vector4d radii: Qt.vector4d(edge.radiusTL, edge.radiusTR,
                                              edge.radiusBR, edge.radiusBL)
     }
