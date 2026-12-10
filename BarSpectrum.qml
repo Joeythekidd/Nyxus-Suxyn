@@ -907,7 +907,7 @@ Item {
         property vector4d cBodyA: root._v4(Theme.spectrumBody[0])
         property vector4d cBodyB: root._v4(Theme.spectrumBody[1])
         property vector4d cTip: root._v4(Theme.spectrumTip)
-        property vector4d cSpine: root._v4(Theme.lookSeam)
+        property vector4d cSpine: root._v4(Theme.lookMagma ? Theme.lookSeam : "#A390A6")   // 12-10: the spine hairline joins the theme (mauve-platinum, was glacier blue lookSeam); bar edges keep lookSeam
 
         // ── the LED cell and the reflection · TRK-3778 ──────────────────
         //   x  PITCH    px between cell centres — 6 gives 7 cells above the

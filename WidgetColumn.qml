@@ -403,7 +403,8 @@ Flickable {
     // ROSE: a temperature's colour on a 0..1 scale: the ramp, then copper for the warmest fifth
     function tempAt(t) {
         // 12-09: cold reads as steel, mild as champagne, warm as copper - the two metals, no blue
-        var st = [Qt.color("#3A363E"), Qt.color("#8E8B92"), Qt.color("#CFCCD3"), Qt.color("#F6F4F7")]   // 12-10: smoke -> pearl, at = [0, 0.38, 0.66, 1];
+        var st = [Qt.color("#3A363E"), Qt.color("#8E8B92"), Qt.color("#CFCCD3"), Qt.color("#F6F4F7")],   // 12-10: smoke -> pearl
+            at = [0, 0.38, 0.66, 1];
         t = Math.max(0, Math.min(1, t));
         for (var i = 1; i < 4; i++) if (t <= at[i]) {
             var u = (t - at[i - 1]) / (at[i] - at[i - 1]), a = st[i - 1], b = st[i];

@@ -806,12 +806,12 @@ Singleton {
         // polish-1207 M: glacier[5] is #F2B5FF — an ORCHID PINK, and it colours the KICK, so the loudest
         // moment of the visualiser was the pinkest thing on the bar. Moved onto the ice ladder at the same
         // lightness, so the kick keeps its weight against the air stop and the TRK-4202 contrast floor holds.
-        "#9FD4DB",  // ice mid  — the kick (was #F2B5FF orchid pink)
-        "#EAFEFF"   // ice peak — the air (was #FAF6FF, a warm white)
+        "#94749A",  // 12-10: mauve — the kick (was ice #9FD4DB)
+        "#F4F1EC"   // 12-10: off-white — the air (was ice #EAFEFF)
     ]
     // ICE: magma tip on glacier body. MAGMA: ice tip on gold body, so the
     // analyser does not melt into the ember bar.
-    readonly property color spectrumTip: lookMagma ? "#fff8f5" : "#FFFFFF"   // polish-1207: was #ff7847 orange - the one warm thing left in the visualiser
+    readonly property color spectrumTip: lookMagma ? "#fff8f5" : "#E6A27C"   // 12-10: the struck beat = apricot (heat)   // polish-1207: was #ff7847 orange - the one warm thing left in the visualiser
 
     // ── THE FREQUENCY RAMP — TRK-3778 ───────────────────────────────────
     // ⚠ THIS SUPERSEDES THE BODY GRADIENT ABOVE FOR THE FIELD'S HUE, and it
@@ -1065,16 +1065,16 @@ Singleton {
         // The two halves named in the theme's own description now both
         // appear, in the right order, at the right hues: plum at the floor,
         // glacier at the ceiling.
-        "#164A56",  // sub-bass — plumBody, solved to the floor  contrast 2.41
-        "#1E6475",  //            plum opening toward violet     contrast 2.82
-        "#2A8097",  //            violet, the bridge to blue     contrast 3.37
-        "#3f6fd8",  //                                        contrast 4.06
-        "#2f9fe0",  //                                        contrast 6.48
-        "#3fd0e8",  //                                        contrast 10.33
-        "#4DE8FF",  // glacier[0]   accent-interactive        contrast 13.49
-        "#9ff2f6",  //                                        contrast 14.95
-        "#c8f8fb",  //                                        contrast 16.56
-        "#eafeff"   // accent-peak, the catch-light · the air contrast 18.23
+        "#6E4C76",  // sub-bass — plumBody, solved to the floor  contrast 2.41
+        "#7E5C86",  //            plum opening toward violet     contrast 2.82
+        "#94749A",  //            violet, the bridge to blue     contrast 3.37
+        "#A390A6",  //                                        contrast 4.06
+        "#B0ACB4",  //                                        contrast 6.48
+        "#C6C3CA",  //                                        contrast 10.33
+        "#D4D7DC",  // glacier[0]   accent-interactive        contrast 13.49
+        "#F4F1EC",  //                                        contrast 14.95
+        "#EDE3D1",  //                                        contrast 16.56
+        "#F7F1E6"   // 12-10 theme: plum -> mauve -> graphite -> platinum -> off-white -> cream (was teal/cyan) · accent-peak, the catch-light · the air contrast 18.23
     ]
     // Positions on the frequency axis, 0 = lowest band, 1 = highest. The
     // 0.7300 → 0.7302 pair IS the step; do not widen it (see above).

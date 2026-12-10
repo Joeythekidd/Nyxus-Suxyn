@@ -895,8 +895,8 @@ PanelWindow {
         // the two ends of the one gradient everything in the fog glows in
         // (swirl_view.frag § ITS LIGHT): low and high. In "bar·plum" they are
         // the treble clef's, warm orange-cream below and teal-mint above.
-        inlayWarm:  [ "#BFEFF4", Theme.iceCyan, "#a9dcf7",   Theme.iceCyan, "#ffb070" ][seam.fogKind]   // polish-1207: was #f29ccf pink
-        inlayCool:  [ "#7FC4CC", Theme.iceCyan, "#cbbcff",   Theme.iceCyan, "#ffd8a8" ][seam.fogKind]   // polish-1207: the dimmer of the ice pair
+        inlayWarm:  [ "#BFEFF4", "#B49ABA", "#B49ABA",   Theme.iceCyan, "#ffb070" ][seam.fogKind]   // 12-10 notes: mauve low end (cream dimmed in the fog read as bronze)   // polish-1207: was #f29ccf pink
+        inlayCool:  [ "#7FC4CC", "#F4F1EC", "#F4F1EC",   Theme.iceCyan, "#ffd8a8" ][seam.fogKind]   // 12-10 notes: pearl off-white high end   // polish-1207: the dimmer of the ice pair
         fogGlow: [ Theme.lookPale, seam.alienTone ? "#20BBED" : seam.mixc(Theme.plumGlow, Theme.plum), "#274b7a", seam.mixc(Theme.plumGlow, Theme.plum), Theme.lookPale ][seam.fogKind]
         // Owner 2026-09-10: swirls on the bar when music is not playing;
         // spectrum FlipPlate is the face when it is. `visible` stays on so
