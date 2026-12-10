@@ -3,6 +3,7 @@
 // Behaviors on state changes only (durQuick, curveSnap); nothing per frame.
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 
 Item {
     id: pr
@@ -20,6 +21,9 @@ Item {
     // one part of a slider you are meant to grab rendered as a black disc sitting on its own lit fill (fence
     // polish-ab, Settings > Sound "Voice volume"). Same mistake as the switch knob. The mock's `.sl .th` is a
     // near-white pearl seated by a DARK collar, with a contact shadow — the light is on the thing you touch.
+    // 12-09: a real cast shadow (soft, falls below) under the contact shadow
+    Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 2; width: 20; height: 20; radius: 10; antialiasing: true
+        color: Qt.rgba(0, 0, 0, 0.22) }
     Rectangle { anchors.centerIn: parent; width: 16; height: 16; radius: 8; antialiasing: true
         color: Qt.rgba(0, 0, 0, 0.6); y: 1 }
     Rectangle { anchors.fill: parent; radius: 8; antialiasing: true
@@ -27,4 +31,17 @@ Item {
             GradientStop { position: 0; color: Theme.matteThumbTop }
             GradientStop { position: 1; color: Theme.matteThumbFoot } }
         border.width: 1; border.color: Theme.matteThumbRing }
+    // the pearl's specular hotspot, up and to the left (the light is above)
+    Shape {
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+            strokeColor: "transparent"
+            fillGradient: RadialGradient { centerX: 6; centerY: 5; focalX: 6; focalY: 4.5; centerRadius: 6
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.95) }
+                GradientStop { position: 0.45; color: Qt.rgba(1, 1, 1, 0.30) }
+                GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0) } }
+            PathAngleArc { centerX: 8; centerY: 8; radiusX: 7.5; radiusY: 7.5; startAngle: 0; sweepAngle: 360 }
+        }
+    }
 }

@@ -25,6 +25,12 @@ Item {
     // `--trackOff` is the other way round: a LIGHT translucent track, cut by the dark inner shadow from its top edge
     // (which the next line already draws). Same recipe, visible reading.
     SmoothRect { anchors.fill: parent; radius: height / 2; color: Theme.matteTrackOff }
+    // 12-09 (Joseph "real, not fake"): carved - shade falls from the top edge into the channel, light returns at the floor
+    Rectangle { anchors.fill: parent; radius: height / 2; antialiasing: true
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.55) }
+            GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.10) }
+            GradientStop { position: 1.0; color: Qt.rgba(Theme.roseBlush.r, Theme.roseBlush.g, Theme.roseBlush.b, 0.05) } } }
     Rectangle { x: g.height / 2; y: 0; width: Math.max(0, g.width - g.height); height: 1; color: Theme.soften(Theme.roseInk, 0.9) }
     Rectangle { x: g.height / 2; y: g.height - 1; width: Math.max(0, g.width - g.height); height: 1; color: Theme.soften(Theme.roseLavender, 0.14) }
     // the fill: the ramp across its own width
@@ -40,6 +46,13 @@ Item {
             GradientStop { position: g.warm ? 1.00 : 0.50; color: g.stops[2] }
             GradientStop { position: 0.76; color: g.warm ? g.stops[2] : g.stops[3] }
             GradientStop { position: 1.00; color: g.stops[4] } }
+        // polished metal: a specular streak along the top half, the underside in shade (one light, from above)
+        Rectangle { anchors.fill: parent; radius: parent.radius; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(1, 0.97, 0.92, 0.42) }
+                GradientStop { position: 0.32; color: Qt.rgba(1, 0.97, 0.92, 0.10) }
+                GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0) }
+                GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.28) } } }
         // the lit tip
         Rectangle { visible: fill.width >= 8; anchors.right: parent.right; width: 6; height: parent.height; radius: parent.radius
             gradient: Gradient { orientation: Gradient.Horizontal

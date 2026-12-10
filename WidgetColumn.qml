@@ -415,6 +415,11 @@ Flickable {
         var p = Math.max(0, Math.min(1, p0)), a0 = 0.75 * Math.PI, sweep = 1.5 * Math.PI;
         g.lineCap = "round"; g.lineWidth = stroke; g.strokeStyle = col.cssOf(Theme.roseTrack);
         g.beginPath(); g.arc(c, c, r, a0, a0 + sweep); g.stroke();
+        // 12-09: the track is CARVED - shade on its outer (upper) wall, a pearl lip on the inner floor
+        g.lineWidth = Math.max(1, stroke * 0.22);
+        g.strokeStyle = "rgba(0,0,0,0.55)"; g.beginPath(); g.arc(c, c, r + stroke * 0.36, a0, a0 + sweep); g.stroke();
+        g.strokeStyle = col.cssOf(Theme.roseBlush, 0.07); g.beginPath(); g.arc(c, c, r - stroke * 0.38, a0, a0 + sweep); g.stroke();
+        g.lineWidth = stroke;
         if (p <= 0.002) return;
         g.lineWidth = stroke * 2.4; g.strokeStyle = col.cssOf(at(p), 0.15);
         g.beginPath(); g.arc(c, c, r, a0, a0 + sweep * p); g.stroke();
@@ -428,6 +433,12 @@ Flickable {
             g.strokeStyle = col.cssOf(at((t0 + t1) / 2), 1);
             g.beginPath(); g.arc(c, c, r, a0 + sweep * t0, a0 + sweep * Math.min(p, t1 + 0.004)); g.stroke();
         }
+        // 12-09: a polished metal TUBE - specular on the outer edge, shade on the inner edge
+        g.lineCap = "round";
+        g.lineWidth = Math.max(1, stroke * 0.26);
+        g.strokeStyle = "rgba(255,246,234,0.40)"; g.beginPath(); g.arc(c, c, r + stroke * 0.24, a0, a0 + sweep * p); g.stroke();
+        g.lineWidth = Math.max(1, stroke * 0.30);
+        g.strokeStyle = "rgba(0,0,0,0.30)"; g.beginPath(); g.arc(c, c, r - stroke * 0.30, a0, a0 + sweep * p); g.stroke();
         var ae = a0 + sweep * p;
         g.fillStyle = col.cssOf(Theme.roseWhite, 1);
         g.beginPath(); g.arc(c + r * Math.cos(ae), c + r * Math.sin(ae), stroke / 2 - 0.5, 0, 2 * Math.PI); g.fill();
@@ -1147,8 +1158,9 @@ Flickable {
                 for (var i = 0; i < n; i++) {
                     var x0 = col.snap(i * pitch), x1 = col.snap((i + 1) * pitch - gap), bw = Math.max(1, x1 - x0);
                     var v = Math.max(0, Math.min(1, cores[i])), bh = col.snap(Math.max(2, v * h));
-                    c.fillStyle = col.cssOf(Theme.matteWell, 1); c.fillRect(x0, 0, bw, h);
+                    c.fillStyle = col.cssOf(Theme.matteWell, 0.45); c.fillRect(x0, 0, bw, h);   // 12-09: a fine recessed column, not a black box
                     c.fillStyle = vr; c.fillRect(x0, h - bh, bw, bh);
+                    if (bh > 2) { c.fillStyle = col.cssOf(Theme.roseBlush, 0.55); c.fillRect(x0, h - bh, bw, 1); }   // the pearl cap: light on the bar's top
                 }
             }
             // the reading's band: rest, near the limit, at it (the colours MeterRow uses for the same states)
@@ -1184,6 +1196,9 @@ Flickable {
                         c.beginPath(); c.moveTo(xs[0], ys[0]);
                         for (var q2 = 1; q2 < n; q2++) { var mx2 = (xs[q2 - 1] + xs[q2]) / 2, my2 = (ys[q2 - 1] + ys[q2]) / 2; c.quadraticCurveTo(xs[q2 - 1], ys[q2 - 1], mx2, my2); }
                         c.lineTo(xs[n - 1], ys[n - 1]);
+                    }
+                    if (s.tone === 0) {   // 12-09: the primary line glows - light, not ink
+                        c.save(); c.strokeStyle = vf.rgba(col0, 0.16); c.lineWidth = 6; c.lineJoin = "round"; c.lineCap = "round"; c.stroke(); c.restore();
                     }
                     c.strokeStyle = col0; c.lineWidth = s.tone === 2 ? 1 : 2; c.lineJoin = "round"; c.lineCap = "round"; c.stroke();
                     c.fillStyle = col0; c.beginPath(); c.arc(xs[n - 1], ys[n - 1], s.tone === 2 ? 2 : 3, 0, 2 * Math.PI); c.fill();
