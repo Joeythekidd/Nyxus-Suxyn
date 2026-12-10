@@ -319,9 +319,9 @@ Flickable {
         visible: Theme.rose
         anchors.fill: parent
         gradient: Gradient { orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.soften(Theme.weave, 0.70) }
-            GradientStop { position: 0.5; color: Theme.soften(Theme.accentIceDim, 0.40) }
-            GradientStop { position: 1; color: Theme.soften(Theme.accentIce, 0.70) } }
+            GradientStop { position: 0; color: Theme.soften(Theme.platinum, 0) }      // 12-09: one divider everywhere -
+            GradientStop { position: 0.5; color: Theme.soften(Theme.platinum, 0.16) } // a platinum hairline fading at both ends
+            GradientStop { position: 1; color: Theme.soften(Theme.platinum, 0) } }
     }
     // meter groove with its fill (FxBar)
     component Groove: Item {
@@ -402,8 +402,14 @@ Flickable {
     readonly property color selColor: Theme.rose ? Theme.soften(Theme.roseViolet, 0.45) : Theme.soften(Theme.accent, 0.45)
     // ROSE: a temperature's colour on a 0..1 scale: the ramp, then copper for the warmest fifth
     function tempAt(t) {
-        if (t <= 0.8) return Theme.roseAt(Math.max(0, t) / 0.8);
-        return Qt.tint(Theme.rosePink, Theme.soften(Theme.weaveGlow, Math.min(1, (t - 0.8) / 0.2)));
+        // 12-09: cold reads as steel, mild as champagne, warm as copper - the two metals, no blue
+        var st = [Qt.color("#6A7078"), Qt.color("#D4D7DC"), Qt.color("#E6C79C"), Qt.color("#D96B3C")], at = [0, 0.38, 0.66, 1];
+        t = Math.max(0, Math.min(1, t));
+        for (var i = 1; i < 4; i++) if (t <= at[i]) {
+            var u = (t - at[i - 1]) / (at[i] - at[i - 1]), a = st[i - 1], b = st[i];
+            return Qt.rgba(a.r + (b.r - a.r) * u, a.g + (b.g - a.g) * u, a.b + (b.b - a.b) * u, 1);
+        }
+        return st[3];
     }
     // ROSE: a colour as a Canvas style string
     function cssOf(c, a) { return "rgba(" + Math.round(c.r * 255) + "," + Math.round(c.g * 255) + "," + Math.round(c.b * 255) + "," + (a === undefined ? c.a : a) + ")"; }
@@ -2605,7 +2611,7 @@ Flickable {
             readonly property bool week: col.h("wxWeek", false)
             // D6: the detail tiles (wind, gusts, humidity, UV, rain, daylight ...) were a two-row block.
             // The first three are always on show; the rest open in place on the section's own link.
-            property bool tilesAll: wf.sz === 2
+            property bool tilesAll: wf.sz === 2 || Theme.rose   // 12-09 Joseph: "more in depth" - every detail on show
             readonly property var tiles: wf.rich ? wf.v.detail.tiles : []
             readonly property var tilesShown: wf.tilesAll ? wf.tiles : wf.tiles.slice(0, 3)
             readonly property string alertNote: wf.alert && wf.alert.note !== undefined && wf.alert.note !== null
@@ -2719,32 +2725,98 @@ Flickable {
                 Item {
                     id: wxHero
                     visible: Theme.rose
-                    width: parent.width; height: 88
+                    width: parent.width; height: hPlate.height + 8 + 14
                     readonly property string tAll: col.h("wxTemp", "")
                     readonly property int degAt: wxHero.tAll.indexOf("°")
                     readonly property string tNum: wxHero.degAt >= 0 ? wxHero.tAll.slice(0, wxHero.degAt) : wxHero.tAll
                     readonly property string tUnit: wxHero.degAt >= 0 ? wxHero.tAll.slice(wxHero.degAt) : ""
                     readonly property var rg: wf.rich ? wf.v.range : null
-                    readonly property int nowX: wxHero.rg ? Math.max(6, Math.min(wxHero.width - 6, Math.round(wxHero.rg.frac * wxHero.width))) : -1
-                    RoseWell { anchors.fill: parent; floorLine: false; poolA: 0.54; nowX: wxHero.nowX }
-                    Rectangle { x: 0; y: parent.height - 1; width: parent.width; height: 1; color: Theme.soften(Theme.roseLavender, 0.20) }
-                    readonly property int grpW: 40 + Theme.s5 + Math.ceil(wxNum.implicitWidth) + 2 + Math.ceil(wxUnit.implicitWidth)
-                    readonly property int gx: col.mid(wxHero.width, wxHero.grpW)
-                    IconChip { matte: true; x: wxHero.gx; y: col.mid(64, 40); size: 40; inset: 0; name: " "; tone: Theme.chipArcA }
-                    Glyph { x: wxHero.gx + 8; y: col.mid(64, 24); name: col.h("wxIcon", "weather-overcast-symbolic"); size: 24; color: Theme.chipInk }
-                    T { id: wxNum; x: wxHero.gx + 40 + Theme.s5; y: col.mid(64, 48); text: wxHero.tNum
-                        font.family: Theme.fUiTitle; font.pixelSize: 44; font.weight: Font.Light; font.letterSpacing: -0.5; lineHeight: 48 }
-                    T { id: wxUnit; x: wxNum.x + wxNum.width + 2; y: wxNum.y + 2; text: wxHero.tUnit
-                        font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.Light; lineHeight: 28 }
-                    T { visible: !!wxHero.rg; x: 8; y: parent.height - 6 - 12; text: wxHero.rg ? wxHero.rg.lo : ""; mono: true
-                        font.pixelSize: Theme.tMicro; lineHeight: 12; color: Theme.roseScale }
-                    T { visible: !!wxHero.rg; x: parent.width - 8 - width; y: parent.height - 6 - 12; text: wxHero.rg ? wxHero.rg.hi : ""; mono: true
-                        font.pixelSize: Theme.tMicro; lineHeight: 12; color: Theme.roseScale }
-                    RoseNow { visible: !!wxHero.rg; anchors.fill: parent; nowX: wxHero.nowX }
+                    Rectangle {
+                        id: hPlate
+                        width: parent.width; height: 88
+                        radius: Theme.rPlate + 2; antialiasing: true
+                        gradient: Gradient {
+                            GradientStop { position: 0.00; color: Qt.rgba(1, 1, 1, 0.060) }
+                            GradientStop { position: 0.42; color: Qt.rgba(1, 1, 1, 0.016) }
+                            GradientStop { position: 1.00; color: Qt.rgba(0, 0, 0, 0.22) } }
+                        border.width: 1; border.color: Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.12)
+                        Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
+                            height: parent.height * 0.46; radius: parent.radius - 1
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0) }
+                                GradientStop { position: 1; color: Qt.rgba(Theme.weaveGlow.r, Theme.weaveGlow.g, Theme.weaveGlow.b, 0.075) } } }
+                        Rectangle { x: parent.radius; y: 1; width: parent.width - 2 * parent.radius; height: 1
+                            gradient: Gradient { orientation: Gradient.Horizontal
+                                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
+                                GradientStop { position: 0.5; color: Qt.rgba(1, 0.98, 0.95, 0.30) }
+                                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) } } }
+                        // the sky, in a lens
+                        Item { id: hLens; x: 14; y: col.mid(parent.height, 52); width: 52; height: 52
+                            MatteWell { anchors.fill: parent; radius: 26 }
+                            Glyph { anchors.centerIn: parent; name: col.h("wxIcon", "weather-overcast-symbolic"); size: 28; color: Theme.roseBlush } }
+                        Text { id: wxNum; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                            x: hLens.x + hLens.width + 14; y: col.mid(parent.height, 64) - 2
+                            text: wxHero.tNum; color: Theme.roseBlush
+                            font.family: Theme.fUiTitle; font.pixelSize: 58; font.weight: Font.ExtraLight; font.letterSpacing: -1.0
+                            font.features: { "tnum": 1 }; lineHeightMode: Text.FixedHeight; lineHeight: 64 }
+                        Text { id: wxUnit; textFormat: Text.PlainText; renderType: Theme.textCrisp
+                            x: wxNum.x + wxNum.width + 2; y: wxNum.y + 10; text: wxHero.tUnit; color: Theme.platinumDim
+                            font.family: Theme.fUiTitle; font.pixelSize: 20; font.weight: Font.Light }
+                        Column {
+                            id: hSide
+                            readonly property real room: hPlate.width - 14 - (wxUnit.x + wxUnit.width + Theme.s5)
+                            anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                            width: Math.max(40, hSide.room)
+                            spacing: 2
+                            Text { width: parent.width; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                                textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                text: wf.rich && wf.v.text !== "" ? wf.v.text : col.h("wxCond", ""); color: Theme.textValue
+                                font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
+                            Text { visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                                textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                text: col.h("wxFeels", ""); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                            Text { visible: text !== ""; width: parent.width; horizontalAlignment: Text.AlignRight; elide: Text.ElideRight
+                                textFormat: Text.PlainText; renderType: Theme.textCrisp
+                                text: wf.rich && wf.v.windNow ? qsTr("Wind %1").arg(wf.v.windNow) : ""; color: Theme.textLabel
+                                font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                        }
+                    }
+                    // today's low to high, steel to copper, lit up to now
+                    Item {
+                        y: hPlate.height + 8; width: parent.width; height: 14
+                        T { id: hLo; x: 0; text: wxHero.rg ? wxHero.rg.lo : ""; mono: true; font.pixelSize: Theme.tCaption; color: Theme.platinum; lineHeight: 14 }
+                        T { id: hHi; anchors.right: parent.right; text: wxHero.rg ? wxHero.rg.hi : ""; mono: true; font.pixelSize: Theme.tCaption; color: Theme.accentIce; lineHeight: 14 }
+                        Canvas {
+                            id: hBand
+                            x: hLo.width + Theme.s4; width: parent.width - hLo.width - hHi.width - 2 * Theme.s4; height: 14
+                            readonly property real fr: wxHero.rg ? Math.max(0, Math.min(1, wxHero.rg.frac)) : -1
+                            onFrChanged: requestPaint(); onWidthChanged: requestPaint()
+                            onAvailableChanged: if (available) requestPaint()
+                            Component.onCompleted: requestPaint()
+                            onPaint: {
+                                var g = getContext("2d"); g.reset();
+                                var W = width, ty = 7;
+                                var gr = g.createLinearGradient(0, 0, W, 0);
+                                gr.addColorStop(0, col.cssOf(col.tempAt(0.25), 1)); gr.addColorStop(0.5, col.cssOf(col.tempAt(0.6), 1)); gr.addColorStop(1, col.cssOf(col.tempAt(0.9), 1));
+                                g.lineCap = "round"; g.lineWidth = 2; g.strokeStyle = gr;
+                                g.globalAlpha = 0.28; g.beginPath(); g.moveTo(1, ty); g.lineTo(W - 1, ty); g.stroke();
+                                if (hBand.fr < 0) return;
+                                var x = Math.max(4, Math.min(W - 4, hBand.fr * W));
+                                g.save(); g.beginPath(); g.rect(0, 0, x, 14); g.clip();
+                                g.globalAlpha = 1; g.beginPath(); g.moveTo(1, ty); g.lineTo(W - 1, ty); g.stroke(); g.restore();
+                                g.globalAlpha = 1;
+                                var hg = g.createRadialGradient(x, ty, 0, x, ty, 7);
+                                hg.addColorStop(0, col.cssOf(Theme.weaveGlow, 0.55)); hg.addColorStop(1, col.cssOf(Theme.weaveGlow, 0));
+                                g.fillStyle = hg; g.beginPath(); g.arc(x, ty, 7, 0, 2 * Math.PI); g.fill();
+                                g.fillStyle = col.cssOf(Theme.roseBlush, 1); g.beginPath(); g.arc(x, ty, 3, 0, 2 * Math.PI); g.fill();
+                                g.lineWidth = 1; g.strokeStyle = col.cssOf(Theme.weaveGlow, 0.9); g.beginPath(); g.arc(x, ty, 3.5, 0, 2 * Math.PI); g.stroke();
+                            }
+                        }
+                    }
                 }
                 // D7: the condition and the feels/hi-lo were two centred lines under the numeral; they are
                 // ONE centred line now. Still centred, still both readings - one line box instead of two.
-                T { anchors.horizontalCenter: parent.horizontalCenter; lineHeight: Theme.lhLabel
+                T { visible: !Theme.rose; anchors.horizontalCenter: parent.horizontalCenter; lineHeight: Theme.lhLabel
                     width: Math.min(Math.ceil(implicitWidth), wf.cw); elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter; font.pixelSize: Theme.tLabel; color: Theme.textSoft
                     text: (Theme.rose && wf.rich && wf.v.text !== "" ? wf.v.text : col.h("wxCond", ""))      // ROSE: the hero says the temperature
@@ -2807,13 +2879,13 @@ Flickable {
                     // `wf.v` is null until forecast.json has been read, and this binding runs before then:
                     // the unguarded wf.v.days.length threw "Cannot read property 'length' of undefined" on
                     // every start with the ten-day face remembered (seen in live d18d114 too, line 1495)
-                    Label { renderType: Theme.textCrisp; text: wf.week ? qsTr("%1-day forecast").arg(wf.rich ? wf.v.days.length : 10) : qsTr("Next 24 hours") }
-                    Link { anchors.right: parent.right; y: col.mid(parent.height, height)
+                    Label { renderType: Theme.textCrisp; text: wf.week && !Theme.rose ? qsTr("%1-day forecast").arg(wf.rich ? wf.v.days.length : 10) : qsTr("Next 24 hours") }
+                    Link { visible: !Theme.rose; anchors.right: parent.right; y: col.mid(parent.height, height)
                         text: wf.week ? qsTr("Today") : qsTr("%1 days").arg(wf.rich ? wf.v.days.length : 10)
                         onTapped: col.call("wxToggleWeek") }
                 }
                 Column {
-                    visible: wf.sz > 0 && wf.rich && !wf.week
+                    visible: wf.sz > 0 && wf.rich && (!wf.week || Theme.rose)
                     width: parent.width
                     spacing: Theme.s3
                     // the next six hours
@@ -2953,10 +3025,15 @@ Flickable {
 
                 // DAYS: label, sky, chance of rain, low, the range on the ten days' scale, high. A tap picks the day for
                 // the details below; a second tap on it goes back to right now.
+                Item {
+                    visible: Theme.rose && wf.sz > 0 && wf.rich && wf.v.days.length > 0
+                    width: parent.width; height: Theme.lhLabel
+                    Label { renderType: Theme.textCrisp; text: qsTr("%1-day forecast").arg(wf.rich ? wf.v.days.length : 10) }
+                }
                 Column {
-                    visible: wf.sz > 0 && wf.rich && wf.week && wf.v.days.length > 0
+                    visible: wf.sz > 0 && wf.rich && (wf.week || Theme.rose) && wf.v.days.length > 0
                     width: parent.width
-                    spacing: 0
+                    spacing: Theme.rose ? 2 : 0
                     Repeater {
                         model: wf.rich ? wf.v.days : []
                         delegate: Item {
@@ -2981,7 +3058,7 @@ Flickable {
                                 font.weight: dr.index === 0 ? Font.DemiBold : Font.Normal }
                             Glyph { x: 58; anchors.verticalCenter: parent.verticalCenter; name: dr.modelData.icon; size: 18 }
                             T { x: 84; width: 44; anchors.verticalCenter: parent.verticalCenter; mono: true; font.pixelSize: Theme.tCaption
-                                text: dr.modelData.popText; color: dr.modelData.wet ? (Theme.rose ? Theme.roseAzureText : Theme.tealGlow) : Theme.textLabel }
+                                text: dr.modelData.popText; color: dr.modelData.wet ? (Theme.rose ? Theme.platinum : Theme.tealGlow) : Theme.textLabel }
                             T { x: 128; width: 34; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; mono: true
                                 text: dr.modelData.lo; color: Theme.textSoft }
                             Item {
@@ -3021,7 +3098,7 @@ Flickable {
                             spacing: Theme.s4
                             T { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.sub : ""
                                 font.pixelSize: Theme.tCaption; lineHeight: Theme.lhLabel; color: Theme.textLabel }
-                            Link { anchors.verticalCenter: parent.verticalCenter; visible: wf.tiles.length > 3
+                            Link { anchors.verticalCenter: parent.verticalCenter; visible: !Theme.rose && wf.tiles.length > 3
                                 text: wf.tilesAll ? qsTr("Fewer") : qsTr("+%1 more").arg(wf.tiles.length - 3)
                                 onTapped: wf.tilesAll = !wf.tilesAll }
                         }
@@ -3060,7 +3137,7 @@ Flickable {
                                         font.pixelSize: Theme.tCaption; lineHeight: 14; font.capitalization: Font.AllUppercase; font.letterSpacing: 1.2 }
                                     T { id: tlV; y: 18; width: Math.min(Math.ceil(implicitWidth), parent.width); text: tl.modelData.value; elide: Text.ElideRight; mono: true
                                         font.weight: Font.DemiBold; lineHeight: 18 }
-                                    T { id: tlS; visible: tl.modelData.sub !== "" && tlV.width + Theme.s2 < parent.width; x: tlV.width + Theme.s2; y: col.onBase(tlV, tlS)
+                                    T { id: tlS; visible: tl.modelData.sub !== "" && tlV.width + Theme.s2 + implicitWidth <= parent.width; x: tlV.width + Theme.s2; y: col.onBase(tlV, tlS)
                                         width: Math.max(0, Math.min(Math.ceil(implicitWidth), parent.width - x)); text: tl.modelData.sub; elide: Text.ElideRight
                                         color: Theme.textLabel; font.pixelSize: Theme.tCaption; lineHeight: 14 }
                                 }
@@ -3071,7 +3148,7 @@ Flickable {
 
                 // the ten-day face has no meter: the day's sunrise and sunset, as the meter's two ends
                 Item {
-                    visible: wf.sz > 0 && wf.rich && wf.week && (wf.v.detail.rise !== "" || wf.v.detail.set !== "")
+                    visible: !Theme.rose && wf.sz > 0 && wf.rich && wf.week && (wf.v.detail.rise !== "" || wf.v.detail.set !== "")
                     width: parent.width; height: Theme.lhLabel
                     T { anchors.verticalCenter: parent.verticalCenter; text: wf.rich ? wf.v.detail.rise : ""
                         color: Theme.textSoft; font.pixelSize: Theme.tLabel; lineHeight: Theme.lhLabel }
