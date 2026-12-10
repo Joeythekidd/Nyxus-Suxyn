@@ -596,7 +596,7 @@ Item {
                     HoverHandler { id: searchHov }
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
-                        text: "⌕"; color: dSearch.activeFocus ? Theme.accentIceDim : Theme.textLabel
+                        text: "⌕"; color: dSearch.activeFocus ? Theme.platinum : Theme.textLabel
                         font.family: Theme.fUi; font.pixelSize: Theme.tHead; lineHeightMode: Text.FixedHeight; lineHeight: start.lhHead
                         renderType: Theme.textCrisp
                     }
@@ -632,7 +632,7 @@ Item {
                         }
                         cursorDelegate: Rectangle {
                             width: 1; height: Theme.lhBody
-                            color: Theme.accentIceDim
+                            color: Theme.weaveGlow   // 12-09: the caret is the one warm mark in the field
                             SequentialAnimation on opacity {
                                 running: dSearch.activeFocus
                                 loops: Animation.Infinite

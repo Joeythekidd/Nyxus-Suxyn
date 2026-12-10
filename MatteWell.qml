@@ -88,8 +88,8 @@ Item {
     // its geometry snapped to whole device pixels — whose stroke COLOUR crossfades between the three states.
     // Crisper and one node instead of three.
     readonly property color _edgeRest: w.strong ? Theme.matteHairStrong : Theme.matteHairline
-    readonly property color _edgeWant: w.focused ? Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, 0.75)
-                                     : w.ringed  ? Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.55)
+    readonly property color _edgeWant: w.focused ? Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.62)
+                                     : w.ringed  ? Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.36)
                                                  : w._edgeRest
     property color edgeInk: w._edgeWant
     Behavior on edgeInk { ColorAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
@@ -108,7 +108,7 @@ Item {
             radius: w.radius + 3
             color: "transparent"
             border.width: 3
-            border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.18)
+            border.color: Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.10)
         }
     }
     Item { id: inner; anchors.fill: parent }

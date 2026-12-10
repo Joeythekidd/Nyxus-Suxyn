@@ -69,9 +69,9 @@ AppWindow {
     property bool keysOpen: false           // the keyboard-shortcut sheet
     readonly property var cur: win.tabIndex >= 0 && win.tabIndex < tabsModel.count ? stack.paneAt(win.tabIndex) : null
     readonly property int zoomPct: Math.round(100 * win.prefs.fontSize / 14)
-    readonly property var pal: ({ plain: Theme.textValue, kw: Theme.iceCyan, type: Theme.violetFill, str: Theme.weave, num: Theme.gold,
-                                  com: Theme.textLabel, fn: Theme.azure, op: Theme.textSoft, tag: Theme.iceCyan, attr: Theme.gold,
-                                  key: Theme.azure, head: Theme.iceCyan, emph: Theme.violetFill, add: Theme.okMi, del: Theme.dangerMi,
+    readonly property var pal: ({ plain: Theme.textValue, kw: (Theme.rose ? Theme.platinum : Theme.iceCyan), type: Theme.violetFill, str: Theme.weave, num: Theme.gold,
+                                  com: Theme.textLabel, fn: (Theme.rose ? Theme.roseMagenta : Theme.azure), op: Theme.textSoft, tag: (Theme.rose ? Theme.platinum : Theme.iceCyan), attr: Theme.gold,
+                                  key: (Theme.rose ? Theme.roseMagenta : Theme.azure), head: (Theme.rose ? Theme.roseMagenta : Theme.iceCyan), emph: Theme.violetFill, add: Theme.okMi, del: Theme.dangerMi,
                                   meta: Theme.plumFill, vari: Theme.gold })
 
     ListModel { id: tabsModel }   // roles: tid, title, path, dirty, ro

@@ -116,7 +116,7 @@ AppWindow {
     function keyOf(m) { return (m.acct || win.acctId) + ":" + (m.folder || win.folder) + ":" + m.uid; }
     function acctById(id) { for (var i = 0; i < win.accounts.length; i++) if (win.accounts[i].id === id) return win.accounts[i]; return null; }
     function acctName(a) { return a ? (a.label && a.label.length ? a.label : a.email) : ""; }
-    readonly property var acctTones: [Theme.iceCyan, Theme.weave, Theme.violetFill, Theme.azure, Theme.gold, Theme.plumFill, Theme.okMi, Theme.weaveGlow]
+    readonly property var acctTones: [(Theme.rose ? Theme.platinum : Theme.iceCyan), Theme.weave, Theme.violetFill, (Theme.rose ? Theme.roseMagenta : Theme.azure), Theme.gold, Theme.plumFill, Theme.okMi, Theme.weaveGlow]
     function toneAt(i) { return win.acctTones[((i || 0) % 8 + 8) % 8]; }
     function acctTone(id) { var a = win.acctById(id); return a ? win.toneAt(a.colour) : Theme.textLabel; }
     readonly property var flagTones: [Theme.dangerMi, Theme.weave, Theme.gold, Theme.okMi, Theme.azure, Theme.violetFill, Theme.plumFill]
@@ -126,7 +126,7 @@ AppWindow {
         var p = s.split(/[\s.@_-]+/).filter(function (x) { return x.length; });
         return ((p[0] || "?").charAt(0) + (p.length > 1 ? p[1].charAt(0) : "")).toUpperCase();
     }
-    readonly property var avatarTones: [Theme.iceCyan, Theme.weave, Theme.violetFill, Theme.azure, Theme.gold, Theme.plumFill]
+    readonly property var avatarTones: [(Theme.rose ? Theme.platinum : Theme.iceCyan), Theme.weave, Theme.violetFill, (Theme.rose ? Theme.roseMagenta : Theme.azure), Theme.gold, Theme.plumFill]
     function tone(s) { var h = 0, t = String(s || ""); for (var i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) & 0xffff; return win.avatarTones[h % win.avatarTones.length]; }
     function who(a) { return a ? (a.name && a.name.length ? a.name : a.email) : ""; }
     function whoList(l) { return (l || []).map(function (a) { return win.who(a); }).join(", "); }
