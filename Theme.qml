@@ -3328,6 +3328,10 @@ Singleton {
     // stuff"): every MatteWell/RoseWell (clock face, world tiles, graph beds, weather plates, app wells) is CLEAR GLASS over the
     // card - see-through fill, glaze, lit top edge, dark foot lip - instead of an opaque matte fill. false = the matte wells back.
     readonly property bool glassWells: true
+    // 12-10 (Joseph 8:10 AM "darken the main glass more so that plum looking colour in the corner is darker"): the Bleed's
+    // colour pools (plum #ae206c top-left, teal, plum foot) at half strength on every glass surface. The bar opts out
+    // (BarSeam bleedScale 1) so its layered plum is unchanged. 1.0 = as before.
+    readonly property real glassBleedDim: 0.5
     readonly property color glassWellTop:      Qt.rgba(246/255, 244/255, 247/255, 0.045)
     readonly property color glassWellMid:      Qt.rgba(20/255, 14/255, 24/255, 0.16)
     readonly property color glassWellFoot:     Qt.rgba(4/255, 3/255, 6/255, 0.42)
