@@ -461,8 +461,7 @@ PanelWindow {
                 g.fillStyle = rg; g.fillRect(0, 0, W, H);
             }
             pool(-0.08 * W, -0.10 * H, 0.72 * R, "74,34,82", 0.26);      // plum, top-left
-            pool(1.06 * W, 1.08 * H, 0.70 * R, "96,58,30", 0.24);        // bronze, bottom-right
-            pool(0.50 * W, 1.22 * H, 0.55 * R, "170,86,44", 0.10);       // copper, rising behind the bar
+            pool(1.06 * W, 1.08 * H, 0.70 * R, "4,3,6", 0.38);           // 12-10: onyx shadow, bottom-right (no bronze/copper)
         }
     }
 }

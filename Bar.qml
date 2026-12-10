@@ -1908,7 +1908,7 @@ PanelWindow {
                             width: parent.width
                             height: 3
                             radius: 1.5
-                            color: desk.here ? (Theme.rose ? Theme.weave : Theme.sweep2) : Theme.textMuted   // 12-09: copper, not indigo
+                            color: desk.here ? (Theme.rose ? Theme.accentIce : Theme.sweep2) : Theme.textMuted   // 12-09: copper, not indigo
                             opacity: desk.here ? 1.0 : (deskHov.hovered ? 0.8 : 0.34)
                             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
