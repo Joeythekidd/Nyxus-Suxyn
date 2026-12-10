@@ -988,7 +988,7 @@ Scope {
                                 radius: Theme.r2
                                 color: rowHov.hovered || row.activeFocus ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
                                 border.width: row.activeFocus ? Theme.focusW : 1
-                                border.color: row.activeFocus ? Theme.weave : Theme.soften(Theme.lookSeam, rowHov.hovered ? 0.6 : 0.25)
+                                border.color: row.activeFocus ? Theme.weave : Theme.soften(Theme.uiSeam, rowHov.hovered ? 0.6 : 0.25)
                             }
                             RowLayout {
                                 anchors.fill: parent

@@ -12,7 +12,7 @@ import QtQuick.Layouts
 // and does NOT follow the look), and it is now the shell's own index entry,
 // SetIndexRow.qml, token for token:
 //
-//   current   ground Theme.accent @ 0.20 · edge Theme.lookSeam @ 0.80 · r2
+//   current   ground Theme.accent @ 0.20 · edge Theme.uiSeam @ 0.80 · r2
 //             a 4 px Theme.accent tick on the left edge, 20 tall
 //   hover     HoverWash, the one shared hover treatment (never on the current
 //             entry: it is where you already are)

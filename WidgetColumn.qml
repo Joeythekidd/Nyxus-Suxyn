@@ -1005,7 +1005,7 @@ Flickable {
                 // the world clock: ClockApp's own zone list, so a zone added there shows up here
                 Rectangle { visible: cf.sz > 0 && cf.hasNew && cf.zones.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.uiSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
                         GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 Item {
@@ -1082,7 +1082,7 @@ Flickable {
                 // alarms, timers and what is ringing
                 Rectangle { visible: cf.hasNew && (cf.sz > 0 || cf.ringing.length > 0); width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.uiSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
                         GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 Item {
@@ -1411,7 +1411,7 @@ Flickable {
                 }
                 Rectangle { visible: vf.sz > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.uiSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
                         GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
 
@@ -1529,7 +1529,7 @@ Flickable {
                 // ── who is using it: the top three by processor and by memory, same-named processes summed ──
                 Rectangle { visible: vf.sec; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.uiSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
                         GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 Label { renderType: Theme.textCrisp; visible: vf.sec; text: qsTr("Top consumers") }
@@ -1575,7 +1575,7 @@ Flickable {
                 // ── the machine: a meter each for storage, fans and battery, two to a row (the band picks the colour) ──
                 Rectangle { visible: vf.sec && vf.rowsList.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.uiSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
                         GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 Label { renderType: Theme.textCrisp; visible: vf.sec && vf.rowsList.length > 0; text: qsTr("Machine") }
@@ -1617,7 +1617,7 @@ Flickable {
                 // ── the small facts: load, tasks, swap, VRAM, named temperatures, sound, Bluetooth ──
                 Rectangle { visible: vf.sec && vf.statsList.length > 0; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.uiSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
                         GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 // D3/D6: six facts on show, the rest one tap away on the header's own link. Every reading the
@@ -1941,7 +1941,7 @@ Flickable {
                                     anchors.fill: parent; radius: Theme.r1; antialiasing: true
                                     color: tb.on ? Theme.soften(Theme.accent, 0.32) : "transparent"
                                     border.width: 1
-                                    border.color: tb.on ? Theme.lookSeam : Theme.soften(Theme.textValue, tbArea.containsMouse ? 0.22 : 0.10)
+                                    border.color: tb.on ? Theme.uiSeam : Theme.soften(Theme.textValue, tbArea.containsMouse ? 0.22 : 0.10)
                                 }
                                 HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: tbArea.containsMouse && !tb.on; pressed: tbArea.pressed }
                                 T {
@@ -2037,7 +2037,7 @@ Flickable {
                 Rectangle {
                     visible: sf.nameEdit !== -2
                     anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; color: Theme.rose ? Theme.wellTop : Theme.soften(Theme.void_, 0.92)
-                    border.width: 1; border.color: Theme.rose ? Theme.weaveGlow : Theme.lookSeam
+                    border.width: 1; border.color: Theme.rose ? Theme.weaveGlow : Theme.uiSeam
                     TextInput {
                         id: nameField
                         anchors { fill: parent; leftMargin: 12; rightMargin: 12 }
@@ -2109,7 +2109,7 @@ Flickable {
                         width: 16; height: 16; radius: Theme.s2; antialiasing: true
                         color: Theme.rose ? "transparent" : nr.modelData.done ? Theme.soften(Theme.accent, 0.55) : (boxArea.containsMouse ? Theme.soften(Theme.textValue, 0.10) : "transparent")
                         border.width: Theme.rose ? 0 : Theme.hair
-                        border.color: nr.modelData.done ? Theme.lookSeam : Theme.soften(Theme.textValue, boxArea.containsMouse ? 0.60 : 0.35)
+                        border.color: nr.modelData.done ? Theme.uiSeam : Theme.soften(Theme.textValue, boxArea.containsMouse ? 0.60 : 0.35)
                         // ROSE (PORT.md 3.2): a carved box, r 4, its rim at .66 (full on hover); ticked = the light rises, with a
                         // magenta glow under it and a white tick
                         // Midnight Ink: a matte well box; ticked = an ice-lit jewel with a soft glow and an ice tick
@@ -2411,7 +2411,7 @@ Flickable {
                                 color: cell.today ? Theme.soften(Theme.accent, 0.55)
                                      : Theme.soften(Theme.textValue, dayArea.pressed ? 0.14 : (cell.sel ? 0.08 : 0.06))
                                 border.width: cell.today || cell.sel ? Theme.hair : 0
-                                border.color: cell.today ? Theme.lookSeam : Theme.soften(Theme.accent, Theme.aStrong)
+                                border.color: cell.today ? Theme.uiSeam : Theme.soften(Theme.accent, Theme.aStrong)
                             }
                             T { visible: !Theme.rose && cell.inMonth; anchors.centerIn: parent; text: cell.d; mono: true
                                 font.pixelSize: Theme.tBody; font.weight: cell.today ? Font.DemiBold : Font.Normal }
@@ -3159,7 +3159,7 @@ Flickable {
                 // no details to show (a host with no forecast detail): the old sun line
                 Rectangle { visible: !wf.rich; width: parent.width; height: Theme.hair
                     gradient: Gradient { orientation: Gradient.Horizontal   // card divider: seam → copper (ROSE: cobalt → violet → copper)
-                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.lookSeam, 0.30) }
+                        GradientStop { position: 0; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.uiSeam, 0.30) }
                         GradientStop { position: Theme.rose ? 0.5 : 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0.16) : Theme.soften(Theme.weave, 0.42) }
                         GradientStop { position: 1; color: Theme.rose ? Theme.soften(Theme.platinum, 0) : Theme.soften(Theme.weave, 0.42) } } }
                 T { visible: !wf.rich; text: col.h("wxSun", ""); color: Theme.textSoft; font.pixelSize: Theme.tLabel }

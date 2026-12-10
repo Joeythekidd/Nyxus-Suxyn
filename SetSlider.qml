@@ -182,7 +182,7 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     width: 2; height: 2; radius: 1
-                    color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.45) : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.45) : Theme.soften(Theme.uiSeam, Theme.aStrong)
                     x: (rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap)))
                     y: 12
                 }
@@ -195,7 +195,7 @@ Item {
             x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
             color: Theme.rose ? "transparent" : Theme.textValue
             border.width: Theme.rose ? 0 : 1
-            border.color: drag.active || hov.hovered ? Theme.weave : Theme.lookSeam
+            border.color: drag.active || hov.hovered ? Theme.weave : Theme.uiSeam
             scale: !Theme.rose && drag.active ? 1.12 : 1.0
             Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
             RosePearl { visible: Theme.rose; hot: hov.hovered || sld.activeFocus; held: drag.active }

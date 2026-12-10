@@ -379,7 +379,7 @@ PanelWindow {
         }
 
         // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────
-        // 1 px, `iceSeam` = Theme.lookSeam. Declared at the top of this file
+        // 1 px, `iceSeam` = Theme.uiSeam. Declared at the top of this file
         // since TRK-3056 and never drawn: the popup had the floor, the
         // paint, the ramp and the edge, and stopped one layer short. The
         // chips it sits beside carry it, so this is the cue that made a

@@ -13,7 +13,7 @@ import QtQuick.Layouts
 //   width    `wide` (200) by default; `narrow` (168) for an app whose content
 //            needs the room. Both sit on the 4 px grid.
 //   rhythm   Theme.s2 between entries, Theme.s6 above a section cap
-//   edge     one Theme.lookSeam @ Theme.aRule hairline on the content side
+//   edge     one Theme.uiSeam @ Theme.aRule hairline on the content side
 //
 // A rail is where an app's DEPTH goes: views, sources, saved places, filters,
 // categories — sections with counts, not one flat list. Owner, 2026-11-29:

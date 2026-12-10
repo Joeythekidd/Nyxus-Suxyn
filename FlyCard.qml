@@ -410,7 +410,7 @@ Item {
             visible: !Theme.rose
             anchors.fill: parent; radius: Theme.r2
             color: r.hot ? Theme.soften(r.danger ? Theme.dangerMi : Theme.accent, Theme.gVeil) : "transparent"
-            border.width: r.hot ? 1 : 0; border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
+            border.width: r.hot ? 1 : 0; border.color: Theme.soften(Theme.uiSeam, Theme.aBorder)
             Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         }
         // the house hover (wash + 1 px sheen over Theme.durHover) and press dim, as every row and tile
@@ -557,7 +557,7 @@ Item {
             x: parent.width - width - Theme.s4; y: Theme.s4 + 1
             color: Theme.rose ? Theme.roseBadgeInk : (c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.textValue, Theme.aFaint))
             border.width: 1; border.color: Theme.rose ? (c.on ? Theme.soften(Theme.weaveGlow, 0.70) : Theme.soften(Theme.roseLavender, 0.20))
-                                                      : Theme.soften(c.on ? Theme.lookSeam : Theme.textValue, c.on ? Theme.aFocus : Theme.aWash)
+                                                      : Theme.soften(c.on ? Theme.uiSeam : Theme.textValue, c.on ? Theme.aFocus : Theme.aWash)
             T { id: bdg; anchors.centerIn: parent; text: c.badge; mono: true; lineHeight: 14
                 font.pixelSize: Theme.tCaption; color: c.on ? (Theme.rose ? Theme.roseWhite : Theme.textValue) : Theme.textSoft } }
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
@@ -599,7 +599,7 @@ Item {
         signal tapped()
         width: big ? 44 : 36; height: big ? 44 : 36; radius: big ? width / 2 : (Theme.rose ? Theme.rPlate : Theme.r2)
         color: Theme.rose ? "transparent" : (big ? Theme.soften(Theme.accent, tbHov.hovered ? Theme.gVeil : Theme.aHover) : "transparent")
-        border.width: Theme.rose ? 0 : (big ? 1 : 0); border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+        border.width: Theme.rose ? 0 : (big ? 1 : 0); border.color: Theme.soften(Theme.uiSeam, Theme.aFocus)
         opacity: tb.lit ? 1 : 0.35
         // ROSE (PORT.md 3.1): the play key is a round plate, lit while it plays; prev / next are bare icons that get a
         // 40 px r 10 plate on hover. Press sinks the key 1 px.
@@ -722,7 +722,7 @@ Item {
                 radiusL: Theme.rose ? height / 2 : -1          // round on the avatar's side
                 hovered: whoHov.hovered; pressed: whoTap.pressed }
             SmoothRect { id: av; width: 40; height: 40; radius: 20
-                color: Theme.rose ? Theme.roseInk : Theme.soften(Theme.accent, Theme.aHover); border.width: Theme.rose ? 0 : 1; border.color: Theme.lookSeam
+                color: Theme.rose ? Theme.roseInk : Theme.soften(Theme.accent, Theme.aHover); border.width: Theme.rose ? 0 : 1; border.color: Theme.uiSeam
                 // ROSE (PORT.md 3.6): a dark disc, cobalt leaning in from the lower left and rose from the upper right,
                 // the rim at full
                 Loader { active: Theme.rose; anchors.fill: parent
@@ -789,7 +789,7 @@ Item {
                 color: (Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? Theme.dangerMi : Theme.okMi }
             T { x: 30; y: 6; width: 36; text: Sys.batteryPercent + "%"; font.pixelSize: Theme.tLabel; lineHeight: 16 } }
         Rectangle { visible: !Theme.rose; x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.5) }
+            GradientStop { position: 0; color: Theme.soften(Theme.uiSeam, 0.5) }
             GradientStop { position: 0.6; color: Theme.soften(Theme.accent, 0.4) }
             GradientStop { position: 1; color: Theme.soften(Theme.weave, 0.75) } } }
         // ROSE (PORT.md 3.6 + decision #99): the header rule, cobalt .85 -> violet .50 -> copper .85 (it always ended copper)
@@ -1208,7 +1208,7 @@ Item {
                                         color: Theme.rose ? Theme.soften(Theme.roseViolet, Theme.aFocus) : Theme.soften(Theme.accent, Theme.aFocus) }
                                     SmoothRect { id: ncDisc; x: Theme.s5; y: Theme.s4; width: 28; height: 28; radius: 14
                                         color: Theme.rose ? Theme.inkTop : Theme.soften(Theme.accent, Theme.aHover); border.width: 1
-                                        border.color: Theme.rose ? Theme.soften(Theme.roseViolet, Theme.aFocus) : Theme.soften(Theme.lookSeam, Theme.aFocus)
+                                        border.color: Theme.rose ? Theme.soften(Theme.roseViolet, Theme.aFocus) : Theme.soften(Theme.uiSeam, Theme.aFocus)
                                         T { anchors.centerIn: parent; lineHeight: 16; font.weight: Font.DemiBold; font.pixelSize: Theme.tLabel
                                             text: String(nc.modelData.appName || ng.modelData.app || "?").charAt(0).toUpperCase() } }
                                     Column { id: ncCol; x: Theme.s5 + 28 + Theme.s4; y: Theme.s4; width: parent.width - x - Theme.s5; spacing: 2

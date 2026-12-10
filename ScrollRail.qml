@@ -199,7 +199,7 @@ Item {
     readonly property color icePrimary:  Theme.stateLayer[5]
     readonly property color iceFocus: Theme.stateLayer[0]
     readonly property color icePeak: Theme.stateLayer[6]
-    readonly property color iceHairline: Theme.lookSeam
+    readonly property color iceHairline: Theme.uiSeam
 
     // Only meaningful when there is something to scroll.
     readonly property bool scrollable: flick && flick.contentHeight > flick.height + 1

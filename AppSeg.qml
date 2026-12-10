@@ -82,7 +82,7 @@ FocusScope {
                                : Theme.soften(Theme.textLabel, chip.lit ? Theme.aRim : 0.08)
                 border.width: 1
                 border.color: chip.on ? Theme.soften(Theme.weave, 0.8)     // copper weave: the chosen segment's edge
-                                      : Theme.soften(Theme.lookSeam, chip.lit ? Theme.aFocus : 0.6)
+                                      : Theme.soften(Theme.uiSeam, chip.lit ? Theme.aFocus : 0.6)
                 Text {
                     id: chipText
                     anchors.centerIn: parent

@@ -36,7 +36,7 @@ Item {
             GradientStop { position: 1.0; color: Theme.soften(nav.iceWash, nav.selected ? 0.16 : 0.04) }
         }
         border.width: nav.selected ? 1 : 0
-        border.color: Theme.soften(Theme.lookSeam, 0.35)
+        border.color: Theme.soften(Theme.uiSeam, 0.35)
     }
 
     Rectangle {

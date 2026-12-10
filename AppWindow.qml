@@ -255,7 +255,7 @@ FloatingWindow {
     readonly property int headerH: Theme.instTitleH
     readonly property int edge: Theme.s6
     readonly property color ice: Theme.lookPale
-    readonly property color iceHair: Theme.lookSeam
+    readonly property color iceHair: Theme.uiSeam
 
     // Safe: the alias target declares no children of its own.
     default property alias content: contentSlot.data

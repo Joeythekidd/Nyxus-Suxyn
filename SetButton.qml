@@ -260,7 +260,7 @@ Item {
     //   ghost                no ground, hairline edge
     //   danger               ember family; arms on the first press (unchanged)
     // ROUND 2 · ONE STYLE (2026-11-28): every variant now has the SAME face (Theme.textLabel at aWash),
-    // the same edge (Theme.lookSeam at aStrong), the same 32 px height and the same padding, glyph and
+    // the same edge (Theme.uiSeam at aStrong), the same 32 px height and the same padding, glyph and
     // type, and differs only in INK: neutral Theme.textValue for default / primary / ghost, the danger ink
     // for danger. The states keep their own paint: armed (the ember fill and edge, DemiBold, the
     // confirm label), focus (the 2 px ring), busy (the dots), done, disabled (face at 0.4).
@@ -299,7 +299,7 @@ Item {
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
                     : btn._on ? Theme.soften(Theme.accent, Theme.aFocus)
                     : (btn._lit && !btn.danger) ? Theme.soften(Theme.weave, 0.5)     // copper weave: hover edge
-                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    : Theme.soften(Theme.uiSeam, Theme.aStrong)
 
         HoverWash {
             visible: !Theme.rose

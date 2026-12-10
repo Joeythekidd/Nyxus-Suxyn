@@ -253,7 +253,7 @@ PanelWindow {
             // "darken behind the music bar". Theme.panelMid is shared with the
             // bar, clock, launcher, emoji picker and context menu; moving the
             // token would darken all of them to fix one surface.
-            fill: Qt.rgba(0.010, 0.026, 0.034, 0.62)   // was panelMid @ 0.34
+            fill: Qt.rgba(0.078, 0.046, 0.082, 0.72)   // 12-09: plum-black like the widget cards (was teal-black .62)
         }
         Rectangle {
             anchors.fill: parent
@@ -282,14 +282,14 @@ PanelWindow {
             // (WIP-259 / WIP-265). Edging matches Clock / WidgetChip.
             body: 0
             wash: 0
-            edging: 0.85
+            edging: 0.40   // 12-09 Joseph: edges dark like the widgets (was .85)
         }
         // Mirror: WidgetChip default zRole 1, same as Clock (TRK-3081/3082).
         SeptMirrorEdge {
             radiusTL: Theme.r3; radiusTR: Theme.r3
             radiusBR: Theme.r3; radiusBL: Theme.r3
             depth: 10
-            strength: 0.46
+            strength: 0.22
         }
 
         // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────────
@@ -303,7 +303,7 @@ PanelWindow {
             color: "transparent"
             antialiasing: true
             border.width: Theme.lookOutlineW
-            border.color: Theme.soften(Theme.seamInk, 0.55)
+            border.color: Qt.rgba(Theme.platinum.r, Theme.platinum.g, Theme.platinum.b, 0.11)   // 12-09: measured to the widget cards' edge (#1B2026), not lookSeam (blue here)
         }
 
         // Ice hairline on the floor of the card — a player, not a notice.
@@ -316,7 +316,7 @@ PanelWindow {
             height: 2
             radius: 1
             color: root.icePrimary
-            opacity: 0.55
+            opacity: 0.14
         }
 
         // ── THE PLAYER, AND IT IS PINNED TO THE FLOOR ───────── TRK-3979

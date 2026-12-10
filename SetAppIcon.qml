@@ -59,7 +59,7 @@ Item {
         gradTop: Theme.violetDark
         gradMid: Qt.tint(Theme.violetDark, Theme.soften(Theme.violetDark, Theme.aBorder))
         gradFoot: Theme.violetDark
-        borderWidth: 1; borderColor: Theme.soften(Theme.lookSeam, Theme.aBorder)
+        borderWidth: 1; borderColor: Theme.soften(Theme.uiSeam, Theme.aBorder)
     }
     Text {
         visible: ai.mark !== ""; anchors.centerIn: parent

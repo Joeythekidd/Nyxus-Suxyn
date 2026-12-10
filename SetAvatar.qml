@@ -21,7 +21,7 @@ Item {
             GradientStop { position: 1; color: Theme.rose ? Theme.litLook[3] : Theme.paintLayers.glacier[3] }
         }
         border.width: 1
-        border.color: Theme.soften(Theme.lookSeam, 0.8)
+        border.color: Theme.soften(Theme.uiSeam, 0.8)
         visible: pic.status !== Image.Ready
         // ROSE (PORT.md 3.6): a dark disc, cobalt leaning in from the lower left, rose from the upper right, the rim full
         Loader { anchors.fill: parent; active: Theme.rose; sourceComponent: Item {
@@ -68,7 +68,7 @@ Item {
         radius: width / 2
         color: "transparent"
         border.width: Theme.rose ? 0 : 2
-        border.color: Theme.soften(Theme.lookSeam, 0.8)
+        border.color: Theme.soften(Theme.uiSeam, 0.8)
         RimLight { visible: Theme.rose; anchors.fill: parent; radius: width / 2; body: false; spill: 0; still: true; rimRest: 1 }
     }
 }

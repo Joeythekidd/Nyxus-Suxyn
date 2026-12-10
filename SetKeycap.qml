@@ -11,7 +11,7 @@ Rectangle {
     radius: 4
     color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(Theme.textValue, 0.05)
     border.width: 1
-    border.color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.24) : Theme.soften(Theme.lookSeam, 0.4)
+    border.color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.24) : Theme.soften(Theme.uiSeam, 0.4)
     Text {
         renderType: Theme.textCrisp
         id: label

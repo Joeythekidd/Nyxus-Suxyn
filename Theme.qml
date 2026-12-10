@@ -1476,6 +1476,10 @@ Singleton {
     // 7-stop when MAGMA is on, so lookLayer is always paintLayers.glacier.
     readonly property var lookLayer: paintLayers.glacier
     // MAGMA hairline is pale glacier (#F2B5FF), not magma[4]. Fills stay ember.
+    // 12-09: the edge of app / popup surfaces. lookSeam is glacier[4] (#2E92E8, blue) and showed as a blue rim on
+    // panels, menus and controls; in rose those take a graphite-platinum seam measured to the widget cards' edge.
+    // (Glass recipe, bar, lock/greeter and the floor scenes keep lookSeam.)
+    readonly property color uiSeam: rose && !highContrast ? "#3E4249" : lookSeam
     readonly property color lookSeam: highContrast ? (lookMagma ? "#c98a7a" : "#9fb4e6") : (lookMagma ? "#501f1a" : lookLayer[4])
     // ICE stays 1 px. MAGMA needs 2 or the glacier line vanishes into ember.
     readonly property int lookOutlineW: lookMagma ? 2 : 1
@@ -1975,9 +1979,9 @@ Singleton {
     //
     // ⚠ ICE KEEPS ITS EXACT SHIPPED HEXES. It is a cold theme end to end and
     // its cool type is correct; this is the counterpart it never had.
-    readonly property color textBase:      lookMagma ? "#fff8f5" : "#edf1ff"
-    readonly property color textMutedBase: lookMagma ? "#c9c0bc" : "#c9d0e8"
-    readonly property color textDimBase:   lookMagma ? "#9e9592" : "#a8aecc"
+    readonly property color textBase:      lookMagma ? "#fff8f5" : "#F4EFE8"
+    readonly property color textMutedBase: lookMagma ? "#c9c0bc" : "#D3CCC2"
+    readonly property color textDimBase:   lookMagma ? "#9e9592" : "#B0A89D"
     readonly property color text:          highContrast ? "#ffffff" : textBase
     readonly property color textMuted:     highContrast ? "#f0f0f0" : textMutedBase
     readonly property color textDim:       highContrast ? "#d8d8d8" : textDimBase
@@ -3150,7 +3154,7 @@ Singleton {
     // 0.30 bloom of #ffa500 over the ground, and a 0.22 edge of the same). The drawn plate does the
     // same from the same token (tealGlow is that amber on Magma).
     // ── MIDNIGHT INK palette (the mock: scratch/midnight-ink-1207/page/css/theme.css) ─────────────────────────────────────────
-    readonly property color textSoft:       "#C3C8D6"          // --inkSoft (the body tier between value and label)
+    readonly property color textSoft:       "#D4CDC3"          // --inkSoft (the body tier between value and label)
     readonly property color matteWarn:      "#F0A33C"          // --warn: muted amber, the only warm
     readonly property color matteWarnGlow:  "#ECC489"
     readonly property color matteWarnDeep:  "#5A4018"
@@ -3354,9 +3358,9 @@ Singleton {
     readonly property color platinumDim:      "#8E939B"
     readonly property color accentIce:         "#E6C79C"
     readonly property color accentIceDim:      "#B8915F"
-    readonly property color textValue:         "#ECEEF5"
-    readonly property color textLabel:         "#A3A7B8"
-    readonly property color textHintInk:       "#6A6E80"   // (named textHintInk: Theme.textHint is already the font-hinting enum)
+    readonly property color textValue:         "#F2EDE5"   // 12-09: IVORY (Joseph: off-white / cream) - was cool #ECEEF5
+    readonly property color textLabel:         "#B2AA9F"   // 12-09: warm greige, brighter for small type - was blue-grey #A3A7B8
+    readonly property color textHintInk:       "#7C7469"   // (named textHintInk: Theme.textHint is already the font-hinting enum)
 
     // ── MATTE TILE (matte-tile-1206; Joseph 11:45 PM: reuse the Start app-icon tile, extracted, not approximated) ─────
     // The NYXUS-Dark app plate (/usr/share/icons/NYXUS-Dark/scalable/apps/nyxus-*.svg, Sept 8), same template on a 512 box.
@@ -3644,8 +3648,8 @@ Singleton {
     readonly property int tHead:    typePx(15)
     readonly property int tBody:    typePx(13)
     readonly property int tLabel:   typePx(12)
-    readonly property int tCaption: typePx(10)
-    readonly property int tMicro:   typePx(9)
+    readonly property int tCaption: typePx(11)   // 12-09: 10 read soft on glass
+    readonly property int tMicro:   typePx(10)
     // 1× panel: FreeType native glyphs, not Qt's distance-field raster.
     // Fractional scale would prefer QtRendering; this machine is scale 1.
     readonly property int textRender: Text.NativeRendering
@@ -3655,7 +3659,7 @@ Singleton {
     // with harder stem edges (measured +15..20% edge, no wider layout, no colour fringes), and it
     // stays sharp under scale and rotation. Change this ONE line to Text.QtRendering to undo the
     // whole pass. (textRender above stays as it was for the apps that already chose it.)
-    readonly property int textCrisp: Text.CurveRendering
+    readonly property int textCrisp: Text.NativeRendering   // 12-09: hinted FreeType - small type was soft under CurveRendering (Joseph "blurry")
 
     // ── weight ───────────────────────────────────────────────────────
     // Four weights, named by their job rather than their number, because

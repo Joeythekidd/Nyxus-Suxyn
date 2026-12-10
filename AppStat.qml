@@ -96,7 +96,7 @@ Item {
         color: s.lit ? Theme.soften(Theme.accent, Theme.aHover)
                      : Theme.soften(Theme.textValue, Theme.aFaint)
         border.width: 1
-        border.color: s.lit ? Theme.soften(Theme.lookSeam, Theme.aFocus)
+        border.color: s.lit ? Theme.soften(Theme.uiSeam, Theme.aFocus)
                             : Theme.soften(Theme.textValue, Theme.aWash)
 
         HoverWash {

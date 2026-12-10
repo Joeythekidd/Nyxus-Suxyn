@@ -95,7 +95,7 @@ Item {
         border.width: input.activeFocus || field.invalid ? 2 : 1
         border.color: field.invalid ? Theme.dangerMi
                     : input.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                    : Theme.soften(Theme.lookSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
+                    : Theme.soften(Theme.uiSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
     }
     // the built-in right-click menu, unless the caller brought one
     property bool _ownMenu: false

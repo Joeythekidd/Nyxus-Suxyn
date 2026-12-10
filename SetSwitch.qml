@@ -112,7 +112,7 @@ Item {
                           : Theme.soften(Theme.textLabel, hov.hovered ? Theme.aHover : Theme.aRim)
         border.width: 1
         border.color: sw.checked ? Theme.soften(Theme.weave, hov.hovered ? 0.95 : 0.75)     // copper weave: the rim of what is on
-                                 : Theme.soften(Theme.lookSeam, hov.hovered ? Theme.aFocus : Theme.aStrong)
+                                 : Theme.soften(Theme.uiSeam, hov.hovered ? Theme.aFocus : Theme.aStrong)
         Rectangle {
             id: knob
             width: 16; height: 16; radius: 8; y: 4
