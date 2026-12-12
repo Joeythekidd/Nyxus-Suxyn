@@ -67,8 +67,8 @@ sys.path.insert(0, os.environ.get("NYXUS_APP_DIR") or "/opt/nyxus")
 # files, and this one already has a home.
 _OS_RELEASE = Path("/etc/os-release")
 PROJECT = "Nyxus Suxyn"
-WEBSITE = "https://github.com/sierengowskisierengowski-cpu/Nyxus-Suxyn"
-COPYRIGHT = "© 2026 the owner A. Sierengowski"
+WEBSITE = "https://github.com/Joeythekidd/Nyxus-Suxyn"
+COPYRIGHT = "© 2026 Joseph A. Sierengowski"
 LICENSE_HINT = "NYX-J5W-2026-SIERENGOWSKI-LOCKED"
 
 STATE = Path(os.path.expanduser("~/.config/nyxus/window-state.json"))
@@ -278,7 +278,7 @@ def show_about(win, app_name: str, comments: str = "") -> None:
             if cls is None:
                 continue
             dlg = cls(application_name=title, version=ver,
-                      developer_name="the owner A. Sierengowski",
+                      developer_name="Joseph A. Sierengowski",
                       copyright=COPYRIGHT, website=WEBSITE,
                       comments=comments or f"Part of {PROJECT}.")
             try:
