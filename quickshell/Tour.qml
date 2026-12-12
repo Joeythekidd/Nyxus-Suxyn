@@ -117,7 +117,7 @@ PanelWindow {
         id: stage
         anchors.fill: parent
         opacity: root.shown ? 1 : 0
-        Behavior on opacity { NumberAnimation { id: cardFade; duration: Theme.durQuick } }
+        Behavior on opacity { NumberAnimation { id: cardFade; duration: Theme.openMs(root.shown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.shown) } }
 
         // no hole: one flat dim
         Rectangle { anchors.fill: parent; color: root.dim; visible: !root.hasHole }
@@ -140,14 +140,14 @@ PanelWindow {
                 radius: Theme.r2
                 color: "transparent"
                 border.width: 2
-                border.color: Theme.soften(Theme.copper, 0.95)
+                border.color: Theme.swSoft(Theme.swWeave, 0.95)
                 Behavior on x { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 Behavior on y { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 Behavior on width { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 Behavior on height { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 Rectangle {
                     anchors.fill: parent; anchors.margins: -5; radius: parent.radius + 5
-                    color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.copper, 0.35)
+                    color: "transparent"; border.width: 1; border.color: Theme.swSoft(Theme.swWeave, 0.35)
                     SequentialAnimation on opacity {
                         running: root.shown && !Theme.stillMotion; loops: Animation.Infinite
                         NumberAnimation { from: 1; to: 0.15; duration: 1100; easing.type: Easing.InOutSine }
@@ -179,9 +179,9 @@ PanelWindow {
             radius: Theme.r2
             color: Theme.soften(Theme.surface, 0.96)
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.6)
+            border.color: Theme.swSoft(Theme.seamInk, 0.6)
             opacity: root.shown ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+            Behavior on opacity { NumberAnimation { duration: Theme.openMs(root.shown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.shown) } }
 
             // where the card goes: beside the hole (right, then left, then above, then below),
             // inside the screen; the whole-screen stops put it where their own data says.
@@ -213,7 +213,7 @@ PanelWindow {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 0.5; color: Theme.soften(Theme.copper, 0.9) }
+                    GradientStop { position: 0.5; color: Theme.swSoft(Theme.swWeave, 0.9) }
                     GradientStop { position: 1; color: "transparent" }
                 }
             }
@@ -225,31 +225,34 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("TOUR · %1 OF %2").arg(root.at + 1).arg(root.count)
-                    color: Theme.copper; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.6
+                    color: Theme.swWeave; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.6
                 }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: root.cur.title
-                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
+                    color: Theme.swText; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                 }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
+                    textFormat: Text.PlainText
                     text: root.cur.body
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 Row {
                     visible: !!root.cur.keyHint && root.cur.keyHint.length > 0
                     spacing: Theme.s3
                     Repeater {
                         model: root.cur.keyHint || []
-                        delegate: Rectangle {
+                        delegate: RoseFace {
                             id: kc
                             required property string modelData
+                            plain: true; small: true; still: true; spillA: 0; edgeInk: Theme.swSoft(Theme.swWeave, 0.7)
                             height: 26; width: Math.max(30, kt.implicitWidth + Theme.s6); radius: Theme.r1
-                            color: Theme.soften(Theme.text, 0.06)
-                            border.width: 1; border.color: Theme.soften(Theme.copper, 0.7)
+                            color: Theme.swSoft(Theme.washInk, 0.06)
+                            border.width: 1; border.color: Theme.swSoft(Theme.swWeave, 0.7)
                             Text { id: kt; anchors.centerIn: parent; renderType: Theme.textCrisp; text: kc.modelData
-                                   color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                                   color: Theme.swText; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
                         }
                     }
                 }
@@ -267,7 +270,7 @@ PanelWindow {
                                 id: pd
                                 required property int index
                                 width: pd.index === root.at ? 16 : 6; height: 6; radius: 3
-                                color: pd.index === root.at ? Theme.copper : Theme.soften(Theme.textDim, 0.4)
+                                color: pd.index === root.at ? Theme.swWeave : Theme.soften(Theme.swLabel, 0.4)
                                 Behavior on width { NumberAnimation { duration: Theme.durQuick } }
                             }
                         }

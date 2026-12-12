@@ -102,7 +102,7 @@ Item {
     visible: show.running
     focus: show.running
     clip: true
-    Rectangle { anchors.fill: parent; color: Theme.void_ }       // true black, content colour
+    Rectangle { anchors.fill: parent; color: Theme.swaVoid }       // true black, content colour
 
     PhotosShowLayer { id: a; anchors.fill: parent; transition: show.transition; every: show.every; onReady: show.reveal(a); onFailed: show.drop(a.path, false) }
     PhotosShowLayer { id: b; anchors.fill: parent; transition: show.transition; every: show.every; onReady: show.reveal(b); onFailed: show.drop(b.path, false) }
@@ -151,8 +151,8 @@ Item {
                 Layout.leftMargin: Theme.s3
                 Layout.rightMargin: Theme.s3
                 text: (show.at + 1) + " / " + show.order.length
-                color: Theme.textMuted
-                font.family: Theme.fNum
+                color: Theme.swaTextSoft
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
@@ -184,11 +184,11 @@ Item {
         opacity: show.idle && !show.paused ? 0 : 0.85
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         text: String(show.stills[show.order[show.at]] || "").split("/").pop()
-        color: Theme.text
+        color: Theme.swaTextValue
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         style: Text.Outline
-        styleColor: Theme.soften(Theme.void_, 0.6)
+        styleColor: Theme.soften(Theme.swaVoid, 0.6)
         renderType: Theme.textCrisp
     }
 

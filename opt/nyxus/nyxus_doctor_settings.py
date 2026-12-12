@@ -2,7 +2,7 @@
 # ============================================
 # NYXUS SUXYN — doctor, settings half
 # Copyright (c) 2026 Joseph A. Sierengowski
-# Released under the MIT licence (see LICENSE)
+# All Rights Reserved
 # NYX-J5W-2026-SIERENGOWSKI-LOCKED
 # ============================================
 """nyxus_doctor_settings.py — which settings on THIS machine differ from what

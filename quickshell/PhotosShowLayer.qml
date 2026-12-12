@@ -17,7 +17,7 @@ Item {
     z: ly.onTop ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: ly.transition === "slide" ? 650 : 1100; easing.type: Easing.InOutQuad } }
     transform: Translate {
-        x: Theme.px(ly.transition === "slide" ? (1 - ly.opacity) * (ly.onTop ? ly.width * 0.06 : -ly.width * 0.06) : 0)
+        x: ly.transition === "slide" ? (1 - ly.opacity) * (ly.onTop ? ly.width * 0.06 : -ly.width * 0.06) : 0
     }
     // Hand this layer its next picture. When it already holds that very picture (stepping back one, or the
     // second picture of a two-picture album) the source does not change, so no status change would ever say
@@ -40,7 +40,7 @@ Item {
         autoTransform: true
         smooth: true
         sourceSize: Qt.size(ly.width * 1.25, ly.height * 1.25)
-        scale: ly.transition === "kenburns" ? 1.0 + 0.08 * ly.drift : 1.0   // pixel-lint: motion — the slow zoom of a slideshow photo is the effect itself; it never rests and a photo is content, not interface
+        scale: ly.transition === "kenburns" ? 1.0 + 0.08 * ly.drift : 1.0
         transformOrigin: Item.Center
         onStatusChanged: {
             if (status === Image.Ready && !ly.onTop) ly.ready();

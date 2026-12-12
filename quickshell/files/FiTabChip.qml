@@ -32,33 +32,34 @@ Item {
         x: tc.dragged ? Math.max(-tc.idx * strip.slot, Math.min((win.tabs.length - 1 - tc.idx) * strip.slot, strip.dragDx)) : tc.asideNow
     }
     // the held tab is lifted off the row: an opaque floor, so the tabs it passes over do not show through
-    SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: tc.dragged; color: Theme.elevated }
-    SmoothRect {
+    SmoothRect { property color swaInk: Theme.swaSheetInk; SwaPool { sheet: true } anchors.fill: parent; radius: Theme.r2; visible: tc.dragged; color: Theme.mxBleed ? "transparent" : Theme.swaSheetInk }
+    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+        small: true; spillA: 0; ignite: false; sink: false; on: tc.current || tc.dragged || tcDrop.containsDrag; hot: tcHov.hovered; pressed: tcMouse.pressed
         anchors.fill: parent
         radius: Theme.r2
-        color: tcDrop.containsDrag ? Theme.soften(Theme.accent, 0.30)
-               : (tc.dragged ? Theme.soften(Theme.accent, 0.34)
-                  : (tc.current ? Theme.soften(Theme.accent, 0.20) : Theme.soften(Theme.textDim, 0.06)))
+        color: tcDrop.containsDrag ? Theme.soften(Theme.swaAccFill, 0.30)
+               : (tc.dragged ? Theme.soften(Theme.swaAccFill, 0.34)
+                  : (tc.current ? Theme.soften(Theme.swaAccFill, 0.20) : Theme.soften(Theme.swaWashDim, 0.06)))
         border.width: 1
-        border.color: tc.dragged ? Theme.soften(Theme.accent, 0.9)
-                                 : Theme.soften(Theme.lookSeam, tc.current ? 0.8 : 0.35)
+        border.color: tc.dragged ? Theme.soften(Theme.swaAccFill, 0.9)
+                                 : Theme.soften(Theme.swaSeamInk, tc.current ? 0.8 : 0.35)
     }
-    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: tcHov.hovered && !tc.current && strip.dragFrom < 0; pressed: tcMouse.pressed && !tc.current }
+    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: tcHov.hovered && !tc.current && strip.dragFrom < 0; pressed: tcMouse.pressed && !tc.current }
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.s4
         anchors.rightMargin: Theme.s2
         spacing: Theme.s3
-        SetGlyph {
+        SetGlyph { mx: Theme.mx
             name: !tc.face ? "folder" : (tc.face.inTrash ? "trash" : (tc.face.inRecent ? "clock" : (tc.face.inStarred ? "star" : (tc.face.searchMode ? "search" : "folder"))))
             size: 14
-            color: tc.current ? Theme.accent : Theme.textMuted
+            color: tc.current ? Theme.swaAccInk : Theme.swaTextSoft
         }
         Text {
             Layout.fillWidth: true
             text: !tc.face ? "" : (tc.face.searchMode ? qsTr("Search: %1").arg(tc.face.filter || "…") : (tc.face.crumb || qsTr("Loading…")))
                   + (tc.split ? "  ⇆" : "")
-            color: tc.current ? Theme.text : Theme.textMuted
+            color: tc.current ? Theme.swaTextValue : Theme.swaTextSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             font.weight: tc.current ? Font.DemiBold : Font.Normal
@@ -69,8 +70,8 @@ Item {
             Layout.preferredWidth: 22
             Layout.preferredHeight: 22
             opacity: tc.current || tcHov.hovered ? 1 : 0
-            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: tcxHov.hovered }
-            SetGlyph { anchors.centerIn: parent; name: "x"; size: 12; color: tcxHov.hovered ? Theme.text : Theme.textMuted }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: tcxHov.hovered }
+            SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "x"; size: 12; color: tcxHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft }
             HoverHandler { id: tcxHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: win.closeTab(tc.idx) }
         }

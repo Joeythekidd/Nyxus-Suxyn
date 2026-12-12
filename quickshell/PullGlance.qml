@@ -43,7 +43,7 @@ import "NyxOpen.js" as NyxOpen
 Scope {
     id: pd
 
-    readonly property var screen: Prefs.primaryScreen   // Q-010: the main screen (was screens[0])
+    readonly property var screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     readonly property bool open: Bus.pullDownOpen
 
     function _fullscreenNow() {
@@ -55,7 +55,7 @@ Scope {
     onFullscreenChanged: if (pd.fullscreen) Bus.pullDownOpen = false
 
     readonly property bool edgeWanted: SettingsStore.boolValue("pulldown_edge", true)
-    readonly property bool onTv: Prefs.tvScreen(pd.screen)
+    readonly property bool onTv: pd.screen && String(pd.screen.name || "").indexOf("HDMI") === 0
     readonly property bool armed: pd.edgeWanted && !pd.fullscreen && !pd.onTv && !Prefs.arcadeMode
 
     readonly property int holdMs: 200
@@ -72,7 +72,9 @@ Scope {
     property real t: pd.open ? 1 : 0
     Behavior on t {
         enabled: !Prefs.reducedMotion
-        NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+        // one-surface-1212: the sheet keeps its own slide out of the top edge; only the timing joins the shared open
+        // motion (down on the rise curve, back up quicker on the sink curve), as the menus and the big panels do
+        NumberAnimation { duration: Theme.openMs(pd.open, true); easing.type: Easing.BezierSpline; easing.bezierCurve: pd.open ? Theme.curveRise : Theme.curveSink }
     }
 
     Connections {
@@ -315,7 +317,7 @@ Scope {
         id: saveProc
         command: ["true"]
         onExited: function (code) {
-            glanceHost._flashSave(code === 0 ? qsTr("saved %1").arg(Qt.formatTime(new Date(), "h:mm:ss")) : qsTr("save failed (%1)").arg(code));
+            glanceHost._flashSave(code === 0 ? qsTr("saved %1").arg(Qt.formatTime(new Date(), Prefs.timeFmtSeconds)) : qsTr("save failed (%1)").arg(code));
             glanceHost.listScratch();
         }
     }
@@ -458,7 +460,7 @@ Scope {
             x: Math.round((parent.width - pd.gripW) / 2)
             y: 3
             width: pd.gripW; height: 2; radius: 1
-            color: edgeTap.pressed ? Theme.copperGlow : (edgeHover.hovered ? Theme.copper : Theme.soften(Theme.lookSeam, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
+            color: edgeTap.pressed ? Theme.swLight : (edgeHover.hovered ? Theme.swWeave : Theme.swSoft(Theme.seamInk, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
     }

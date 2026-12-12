@@ -12,7 +12,14 @@ import QtQuick
 //   thumb   slider needle (2 device px, 1-hair void gaps, 1-hair caps)
 Item {
     id: pb
+    // polish-1207 H: a read-only reading travels to its new value (Monitor's meters, the Hardware gauges, the
+    // flyout readouts all come through here). `thumb` means this pip bar IS a slider needle following the
+    // pointer, so it is excluded — easing a control under your own finger reads as lag, not as polish.
     property real frac: 0
+    Behavior on frac {
+        enabled: !pb.thumb
+        NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove }
+    }
     property bool hot: false
     property color on: FaceKit.instAcc
     property int pipH: Theme.instPipH
@@ -28,9 +35,21 @@ Item {
                                     FaceKit.instPipOff, FaceKit.instLit, FaceKit.instWarn, FaceKit.instLine].join("|")
     on_KeyChanged: cv.requestPaint()
     PxSnap { id: snp }
+    // ROSE (PORT.md 3.3 meter): a reading is one carved groove with the ramp across its fill, not a run of pips. A counted
+    // bar (signal strength, steps) keeps its cells and takes the ramp across the lit ones. A caller's copper (fans,
+    // temperatures) and `hot` stay the heat ramp.
+    readonly property bool ramp: !pb.hot && Qt.colorEqual(pb.on, FaceKit.instAcc)
+    readonly property bool warm: pb.hot || Qt.colorEqual(pb.on, Theme.swaWeave) || Qt.colorEqual(pb.on, Theme.swaWeaveGlow)
+    readonly property bool groove: Theme.rose && pb.count <= 0 && (pb.ramp || pb.warm)
+    RoseGroove { mx: Theme.mx; visible: pb.groove && !Theme.mxBleed; y: pb.thumb ? 4 : 0; width: pb.width; height: pb.pipH; warm: pb.warm; slider: pb.thumb
+        fillW: Math.round(width * Math.max(0, Math.min(1, pb.frac))) }
+    // 12-11 black from the glass: a white fade up to solid at the reading; hot = the whole fill at full strength
+    MbBar { visible: pb.groove && Theme.mxBleed; y: pb.thumb ? 4 : 0; width: pb.width; height: pb.pipH; trackH: Math.min(4, pb.pipH); value: pb.frac; full: pb.hot; knob: pb.thumb }
+    RosePearl { visible: pb.groove && pb.thumb && !Theme.mxBleed; y: 4 + pb.pipH / 2 - 8; x: Math.round(Math.max(0, Math.min(pb.width - 16, pb.width * pb.frac - 8))) }
 
     Canvas {
         id: cv
+        visible: !pb.groove
         property real d: Theme.dpr
         property int g: Math.max(1, Math.round(2 * d))
         property int pw0: Math.max(2, Math.round(3 * d))
@@ -38,13 +57,14 @@ Item {
         property int n: pb.count > 0 ? pb.count : Math.max(1, Math.floor((wdev + g) / (pw0 + g)))
         property int pw: pb.count > 0 ? Math.max(1, Math.max(2, Math.floor((wdev + g) / n)) - g) : pw0
         property int span: n * (pw + g) - g
-        width: Theme.px(span / d)
+        width: span / d
         height: pb.height
         canvasSize: Qt.size(Math.max(1, width), Math.max(1, pb.height))
         renderTarget: Canvas.Image
         antialiasing: false
         transform: Translate { x: snp.dx; y: snp.dy }
         onSpanChanged: requestPaint()
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d"); ctx.reset();
             ctx.scale(1 / d, 1 / d);
@@ -54,7 +74,7 @@ Item {
             var L = Math.round(n * Math.max(0, Math.min(1, pb.frac)));
             var acc = pb.hot ? FaceKit.instWarn : pb.on, lit = pb.hot ? FaceKit.instWarn : FaceKit.instLit;
             for (var i = 0; i < n; ++i) {
-                ctx.fillStyle = i < L ? (i === L - 1 ? lit : acc) : FaceKit.instPipOff;
+                ctx.fillStyle = i < L ? (Theme.rose && pb.ramp ? Theme.swaRoseAt(L > 1 ? i / (L - 1) : 1) : i === L - 1 ? lit : acc) : FaceKit.instPipOff;
                 ctx.fillRect(i * (pw + g), py, pw, ph);
             }
             if (pb.ticks) {
@@ -66,7 +86,7 @@ Item {
             if (pb.thumb) {
                 var x = Math.max(0, Math.min(span - 1, Math.round(L * (pw + g) - g / 2 - hw)));
                 var tw = Math.max(2, Math.round(2 * d));
-                ctx.fillStyle = Theme.void_; ctx.fillRect(x - hw, 0, tw + 2 * hw, H - tk);
+                ctx.fillStyle = Theme.swaVoid; ctx.fillRect(x - hw, 0, tw + 2 * hw, H - tk);
                 ctx.fillStyle = FaceKit.instLit; ctx.fillRect(x, 0, tw, H - tk);
                 ctx.fillRect(x - hw, 0, tw + 2 * hw, Math.round(2 * d));
                 ctx.fillRect(x - hw, H - tk - Math.round(2 * d), tw + 2 * hw, Math.round(2 * d));

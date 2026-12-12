@@ -16,6 +16,7 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import "./appkit"
+import "EditorSyntax.js" as Syn
 
 AppWindow {
     id: win
@@ -33,10 +34,10 @@ AppWindow {
     property string draft: ""
     property bool busy: false
     property string status: qsTr("Ask this machine.")
-    readonly property color ice: Theme.tokenAccentPrimary
-    readonly property color iceHair: Theme.tokenAccentHairline
-    readonly property color magma: Theme.paintLayers.magma[5]
-    readonly property color coral: Theme.copperGlow     // was a literal "#e07a5f" (Theme-token rule)
+    readonly property color ice: Theme.swaIcePrime
+    readonly property color iceHair: Theme.swaLitLook[4]
+    readonly property color magma: Theme.mxBleed ? Theme.swaW : Theme.paintLayers.magma[5]
+    readonly property color coral: Theme.swaWeaveGlow     // was a literal "#e07a5f" (Theme-token rule)
 
     // ── conversations ──────────────────────────────────────────────────────
     property var chats: []
@@ -53,7 +54,7 @@ AppWindow {
         if (isNaN(d.getTime()))
             return "";
         var now = new Date();
-        if (d.toDateString() === now.toDateString()) return Qt.formatTime(d, "HH:mm");
+        if (d.toDateString() === now.toDateString()) return Qt.formatTime(d, Prefs.timeFmt);
         if (now - d < 6 * 86400000) return Qt.formatDate(d, "ddd");
         return Qt.formatDate(d, "d MMM");
     }
@@ -178,7 +179,7 @@ AppWindow {
     function save() {
         if (!win.messages.length) return;
         var name = "Brain " + Qt.formatDateTime(new Date(), "yyyy-MM-dd HHmm") + ".md";
-        saveProc.environment = ({ D: (Quickshell.env("HOME") || "") + "/Documents", N: name, T: "# " + (win.chatTitle || "Brain") + " — " + Qt.formatDateTime(new Date(), "d MMMM yyyy, HH:mm") + "\n\n" + win.transcript() + "\n" });
+        saveProc.environment = ({ D: (Quickshell.env("HOME") || "") + "/Documents", N: name, T: "# " + (win.chatTitle || "Brain") + " — " + Qt.formatDateTime(new Date(), ("d MMMM yyyy, " + Prefs.timeFmt)) + "\n\n" + win.transcript() + "\n" });
         saveProc.running = false;
         saveProc.running = true;
         win.status = qsTr("Saved to Documents/%1").arg(name);
@@ -416,11 +417,11 @@ AppWindow {
                                 width: Math.min(chatCol.width - 8, 680)
                                 height: Theme.up4(msg.implicitHeight + 2 * Theme.s4)
                                 x: mine ? Math.max(0, chatCol.width - width) : 0
-                                SetEtch {
+                                SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
                                     anchors.fill: parent
                                     cut: Theme.instChamfer
                                     edge: bub.mine ? FaceKit.instLine : FaceKit.instLineSoft
-                                    fill: bub.mine ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34)
+                                    fill: bub.mine ? FaceKit.instWash : FaceKit.a(Theme.swaVoid, 0.34)
                                 }
                                 TextEdit {
                                     id: msg
@@ -428,14 +429,14 @@ AppWindow {
                                     anchors.right: parent.right
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.margins: Theme.s4
-                                    text: bub.modelData.text
+                                    text: bub.mine ? bub.modelData.text : Syn.safeMarkdown(bub.modelData.text)   // the engine may repeat a mail it read: no raw HTML, no pictures (Q-039f D1)
                                     // the engine writes Markdown (bold, lists, code); what the person typed stays as typed
                                     textFormat: bub.mine ? TextEdit.PlainText : TextEdit.MarkdownText
                                     readOnly: true
                                     selectByMouse: true
                                     color: FaceKit.text
-                                    selectionColor: Theme.soften(Theme.accent, 0.40)
-                                    selectedTextColor: Theme.text
+                                    selectionColor: Theme.soften(Theme.swaAccFill, 0.40)
+                                    selectedTextColor: Theme.swaTextValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.instTBody
                                     font.hintingPreference: Theme.textHint
@@ -460,7 +461,7 @@ AppWindow {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
                         text: qsTr("Ask this machine")
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle
                         font.weight: Font.DemiBold
@@ -490,11 +491,11 @@ AppWindow {
                                 implicitHeight: 40
                                 HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: win.askAgain(chip.modelData.q) }
-                                SetEtch {
+                                SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
                                     anchors.fill: parent
                                     cut: Theme.instChamfer
                                     edge: chipHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
-                                    fill: chipHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34)
+                                    fill: chipHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.swaVoid, 0.34)
                                 }
                                 RowLayout {
                                     anchors.fill: parent
@@ -506,7 +507,7 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: chip.modelData.q
-                                        color: Theme.text
+                                        color: Theme.swaTextValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
                                         elide: Text.ElideRight

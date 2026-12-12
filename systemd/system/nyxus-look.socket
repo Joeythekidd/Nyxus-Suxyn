@@ -1,0 +1,16 @@
+# m-21: the one door to the look file. Only members of `users` may connect (the live user and every
+# installed account are in it); the helper itself accepts nothing but `ice` or `magma`.
+# Enabled on the image: iso-builder/profile/airootfs/etc/systemd/system/sockets.target.wants/.
+[Unit]
+Description=Nyxus login-screen look (request socket)
+
+[Socket]
+ListenStream=/run/nyxus-look.sock
+SocketGroup=users
+SocketMode=0660
+Accept=yes
+MaxConnections=8
+MaxConnectionsPerSource=2
+
+[Install]
+WantedBy=sockets.target

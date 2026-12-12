@@ -95,7 +95,7 @@ DEFAULT_BG = "transparent"
 CONTEXT_MENU = "nyxus-context-menu.sh"
 CONTEXT_MENU_FALLBACK = Path("/usr/local/bin") / CONTEXT_MENU
 
-# ── ASK THE SHELL FIRST ─────────────────────────────────────────
+# ── WIP-557 · ASK THE SHELL FIRST ─────────────────────────────────────────
 # The script above draws rofi. rofi is a different toolkit, so the desktop's
 # right-click menu never matched anything else on the screen, and the owner
 # reported it as "the odd one that didnt belong and wasnt themed" more than
@@ -244,7 +244,7 @@ def paints_background(cfg: dict) -> bool:
     )
 
 
-# ── WHY `bg_color = "transparent"` NEVER ONCE TOOK EFFECT ───────
+# ── WIP-783 · WHY `bg_color = "transparent"` NEVER ONCE TOOK EFFECT ───────
 # The class `window.nyx-transparent` is the opt-out that `etc/skel/.config/
 # gtk-4.0/gtk.css` already ships, in its own words, "for the surfaces that
 # genuinely want the wallpaper straight through". This surface is the largest
@@ -430,7 +430,7 @@ def eject_device(path: str) -> None:
 
 
 # Ice chrome for Recents / USB — same glacier CTAs as Notes. Never a
-# Gtk.MessageDialog as the only UI.
+# Gtk.MessageDialog as the only UI (TRK-3188).
 ICE_PANE_CSS = f"""
 .desk-ice {{ background-color: {VOID}; color: {ICE_PEAK}; }}
 .desk-ice-kicker {{
@@ -898,10 +898,12 @@ def uris_to_paths(uri_list: str) -> list[Path]:
 
 
 # ---------- icon model ----------
-ICON_W = 96
-ICON_H = 96
-ICON_PAD_X = 24
-ICON_PAD_Y = 28
+# 12-11 (desk-icons-1211): smaller, like macOS/Windows. A medium tile is 76 x 92 (48 px picture, 2-line label);
+# with the gaps below a grid cell is 82 x 100. Before: 96 x 96 tile, 56 px picture, 120 x 124 cell.
+ICON_W = 76
+ICON_H = 92
+ICON_PAD_X = 6
+ICON_PAD_Y = 8
 ICON_GRID_W = ICON_W + ICON_PAD_X
 ICON_GRID_H = ICON_H + ICON_PAD_Y
 DESKTOP_DIR = HOME / "Desktop"
@@ -928,8 +930,8 @@ ICON_STATE_FILE = CFG_DIR / "desktop-icons.json"
 # "new item" moves it to the Trash, undoing a Trash puts the file back where it was.
 UNDO_FILE = HOME / ".local" / "state" / "nyxus" / "desktop-undo.json"
 UNDO_MAX = 20
-ICON_SIZES = {"small": (76, 40), "medium": (96, 56), "large": (128, 84)}   # cell side, picture size
-ICON_IMG = 56
+ICON_SIZES = {"small": (64, 80, 36), "medium": (76, 92, 48), "large": (104, 124, 72)}   # tile width, tile height, picture size
+ICON_IMG = 48
 
 
 def read_state() -> dict:
@@ -951,8 +953,8 @@ def write_state(data: dict) -> None:
 
 def apply_icon_size(name: str) -> None:
     global ICON_W, ICON_H, ICON_GRID_W, ICON_GRID_H, ICON_IMG
-    side, img = ICON_SIZES.get(name, ICON_SIZES["medium"])
-    ICON_W = ICON_H = side
+    w, h, img = ICON_SIZES.get(name, ICON_SIZES["medium"])
+    ICON_W, ICON_H = w, h
     ICON_IMG = img
     ICON_GRID_W = ICON_W + ICON_PAD_X
     ICON_GRID_H = ICON_H + ICON_PAD_Y
@@ -1047,6 +1049,46 @@ def sort_entries(paths: "list[Path]", mode: str = "name") -> "list[Path]":
 _ICON_THEME = None
 
 
+_ADW_SYM: Optional[dict] = None
+
+
+def line_glyph(entry: "DesktopEntry") -> Optional[str]:
+    """12-09: the path of a one-colour line glyph for this item, from Adwaita's symbolic set.
+
+    The session icon theme (NYXUS-Rose) ships its "-symbolic" names as full-colour tiles with a
+    blue-violet-pink rim, which GTK flattens into a blob; Adwaita's are true line glyphs that take
+    the CSS colour. None = no sensible glyph (the item keeps its colour icon)."""
+    global _ADW_SYM
+    if _ADW_SYM is None:
+        _ADW_SYM = {}
+        root = Path("/usr/share/icons/Adwaita/symbolic")
+        try:
+            for f in root.glob("*/*-symbolic.svg"):
+                _ADW_SYM.setdefault(f.name[:-len("-symbolic.svg")], str(f))
+        except Exception:
+            pass
+    def pick(*names):
+        for n in names:
+            if n and n in _ADW_SYM:
+                return _ADW_SYM[n]
+        return None
+    if entry.is_dir:
+        return pick("folder")
+    low = entry.name.lower()
+    if entry.is_launcher:
+        hint = ("tv" if " tv" in low or low.startswith("tv") else
+                "applications-games" if "game" in low or "steam" in low else None)
+        return pick(entry.icon_name, hint, "application-x-executable")
+    m = entry.mime or ""
+    major = m.split("/")[0] if "/" in m else ""
+    return pick(entry.icon_name,
+                {"image": "image-x-generic", "video": "video-x-generic", "audio": "audio-x-generic",
+                 "font": "font-x-generic"}.get(major),
+                "x-office-document" if m in ("application/pdf", "application/msword") else None,
+                "package-x-generic" if any(k in m for k in ("zip", "tar", "compressed", "archive")) else None,
+                "text-x-generic")
+
+
 def safe_icon_name(entry: "DesktopEntry") -> str:
     """A theme icon name that exists, or a generic one that does.
 
@@ -1070,6 +1112,58 @@ def safe_icon_name(entry: "DesktopEntry") -> str:
     except Exception as e:                      # theme not ready: be generic
         log.debug("icon theme check failed: %s", e)
     return "text-x-generic"
+
+
+# --- icon-theme guard (crash 2026-12-04 00:02, SIGSEGV) ---------------------
+# GTK's real_choose_icon() falls back to "image-missing" for any icon it can't
+# find -- and if the *current theme itself* has no "image-missing" (e.g. the
+# cursor-only NYXUS-Aurora/Magma themes, or a half-written theme dir during a
+# look/theme change) that fallback calls itself with the same arguments
+# forever: ~52 000 nested frames, stack overflow, SIGSEGV.  So never let the
+# display's icon theme be one that lacks image-missing.
+_ICON_FALLBACKS = ("NYXUS-Dark", "Adwaita", "Papirus-Dark", "breeze")
+_ICON_GUARD_BUSY = False
+
+
+def theme_has_fallback_icon(settings, theme_name: str) -> bool:
+    """True if `theme_name` can resolve "image-missing" (so GTK can't loop)."""
+    try:
+        probe = Gtk.IconTheme.new()
+        probe.set_theme_name(theme_name)
+        return bool(probe.has_icon("image-missing"))
+    except Exception as e:
+        log.warning("icon theme probe for %r failed: %s", theme_name, e)
+        return False
+
+
+def guard_icon_theme(settings) -> bool:
+    """Make sure GTK's current icon theme has image-missing; else switch to a
+    sane one.  Returns True if it had to switch."""
+    global _ICON_GUARD_BUSY
+    if _ICON_GUARD_BUSY:
+        return False
+    cur = settings.get_property("gtk-icon-theme-name") or ""
+    if cur and theme_has_fallback_icon(settings, cur):
+        return False
+    _ICON_GUARD_BUSY = True
+    try:
+        for cand in _ICON_FALLBACKS:
+            if cand != cur and theme_has_fallback_icon(settings, cand):
+                log.warning("icon theme %r has no image-missing (GTK would "
+                            "recurse to a crash); using %r", cur, cand)
+                settings.set_property("gtk-icon-theme-name", cand)
+                return True
+        log.error("no icon theme with image-missing found (current %r)", cur)
+    finally:
+        _ICON_GUARD_BUSY = False
+    return False
+
+
+def install_icon_theme_guard(display) -> None:
+    settings = Gtk.Settings.get_for_display(display)
+    guard_icon_theme(settings)
+    settings.connect("notify::gtk-icon-theme-name",
+                     lambda s, _p: guard_icon_theme(s))
 
 
 class DesktopEntry:
@@ -1191,7 +1285,7 @@ class DesktopEntry:
     def _trust(self) -> None:
         # GLib refuses Gio.DesktopAppInfo.launch() for ~/Desktop/*.desktop
         # that are not marked trusted (no dialog on a layer-shell surface,
-        # so the click is a silent no-op). chmod +x is necessary
+        # so the click is a silent no-op — WIP-660). chmod +x is necessary
         # and not sufficient; gio metadata is the other half.
         try:
             mode = self.path.stat().st_mode
@@ -1233,7 +1327,7 @@ class DesktopEntry:
             return None
         # pygobject returns (ok, argv) — a 2-tuple. list() of that tuple is
         # [True, ['pkexec', ...]] and Popen TypeErrors, which is a silent
-        # no-op for Install Nyxus Suxyn. Unpack, then shlex.
+        # no-op for Install Nyxus Suxyn (WIP-660). Unpack, then shlex.
         argv = None
         try:
             parsed = GLib.shell_parse_argv(cmdline)
@@ -1285,6 +1379,110 @@ class DesktopEntry:
             log.error("launch failed for %s: %s", self.path, e)
 
 
+# ---------- "black from the glass" switch (12-11) ----------
+# settings key `theme_bleed` in ~/.config/nyxus/settings.json, default true. false = the icons look exactly as before
+# (the old stylesheet, byte for byte). Read at start and again whenever settings.json changes.
+def _setting_on(key: str) -> bool:
+    """A yes/no settings key, default true (missing, unreadable = true)."""
+    try:
+        d = json.loads((CFG_DIR / "settings.json").read_text())
+        v = d.get(key, True) if isinstance(d, dict) else True
+        return not (v is False or str(v).lower() in ("false", "0", "off", "no"))
+    except Exception:
+        return True
+
+
+def glass_rich_on() -> bool:
+    return _setting_on("glass_rich")
+
+
+def glass_tone_on() -> bool:
+    return _setting_on("glass_tone")
+
+
+def theme_bleed_on() -> bool:
+    try:
+        d = json.loads((CFG_DIR / "settings.json").read_text())
+        v = d.get("theme_bleed", True) if isinstance(d, dict) else True
+        return not (v is False or str(v).lower() in ("false", "0", "off", "no"))
+    except Exception:
+        return True
+
+
+BLEED = theme_bleed_on()
+RICH = glass_rich_on()
+TONE = glass_tone_on()
+
+# ---------- the usable area (12-11): never behind the bar, never under the widget column ----------
+GRID_X0 = 16          # left margin of the first column
+GRID_Y0 = 24          # top margin of the first row
+GRID_PAD_R = 12       # clear gap kept to the widget column / the right edge
+GRID_PAD_B = 16       # clear gap kept above the bar (the brief asks for >= 12 px)
+
+
+def hypr_json(*args) -> object:
+    """`hyprctl -j <args>` as parsed JSON, or None (not Hyprland, no hyprctl, error). Logged, never raised."""
+    try:
+        out = subprocess.run(["hyprctl", "-j", *args], capture_output=True, text=True, timeout=2)
+        if out.returncode != 0:
+            log.debug("hyprctl %s: rc=%s %s", args, out.returncode, out.stderr.strip())
+            return None
+        return json.loads(out.stdout or "null")
+    except Exception as e:
+        log.debug("hyprctl %s: %s", args, e)
+        return None
+
+
+def usable_area(connector: str, surf_w: int, surf_h: int, mon_w: int, mon_h: int) -> dict:
+    """Where icons may go, in this surface's own coordinates.
+
+    The desktop surface is anchored to all four edges, so the compositor already shrinks it by every exclusive zone
+    (the bar's 84 px): its real size IS the area the bar leaves. The bar's glass is drawn taller than its exclusive
+    zone, so Hyprland's own list of layers is read as well: the bar's real top edge and the widget column's real left
+    edge are taken from it. Nothing is hard-coded here; with no hyprctl the surface size alone is used.
+    """
+    w = surf_w if surf_w > 0 else mon_w
+    h = surf_h if surf_h > 0 else mon_h
+    src = "surface" if surf_w > 0 and surf_h > 0 else "monitor"
+    off_x = off_y = 0
+    bar_top = None
+    col_left = None
+    layers = hypr_json("layers")
+    if isinstance(layers, dict):
+        levels = (layers.get(connector) or {}).get("levels") or {}
+        for lvl in levels.values():
+            for l in lvl or []:
+                ns = l.get("namespace", "")
+                if ns == "nyxus-desktop":
+                    off_x, off_y = int(l.get("x", 0)), int(l.get("y", 0))
+                elif ns == "nyxus-bar":
+                    bar_top = int(l.get("y", 0)) if bar_top is None else min(bar_top, int(l.get("y", 0)))
+                elif ns == "nyxus-widget-column":
+                    col_left = int(l.get("x", 0))
+    if src == "monitor":
+        mons = hypr_json("monitors")
+        if isinstance(mons, list):
+            for m in mons:
+                if m.get("name") == connector:
+                    rs = m.get("reserved") or [0, 0, 0, 0]       # left, top, right, bottom as Hyprland reports them
+                    try:
+                        h = h - int(rs[3]) - int(rs[1])
+                        w = w - int(rs[0]) - int(rs[2])
+                        src = "monitor-reserved"
+                    except Exception:
+                        pass
+    x1 = w - GRID_PAD_R
+    y1 = h - GRID_PAD_B
+    if bar_top is not None:
+        y1 = min(y1, bar_top - off_y - GRID_PAD_B)
+    if col_left is not None and col_left - off_x > GRID_X0 + ICON_W:
+        x1 = min(x1, col_left - off_x - GRID_PAD_R)
+    cols = max(1, (x1 - GRID_X0 + ICON_PAD_X) // ICON_GRID_W)
+    rows = max(1, (y1 - GRID_Y0 + ICON_PAD_Y) // ICON_GRID_H)
+    return {"x0": GRID_X0, "y0": GRID_Y0, "x1": x1, "y1": y1, "cols": int(cols), "rows": int(rows),
+            "src": src, "bar_top": bar_top, "col_left": col_left, "w": w, "h": h}
+
+
 class IconWidget(Gtk.Box):
     """A single desktop icon: image + label, selectable, draggable, renameable."""
 
@@ -1297,6 +1495,7 @@ class IconWidget(Gtk.Box):
         on_drag_begin,  # callable() -> list[IconWidget] to include in drag
         on_drag_end,    # callable(IconWidget)
         on_rename,      # callable(IconWidget, new_name)
+        on_drag_started=None,  # callable(IconWidget): the drag really began (the surface remembers the grab point)
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.entry = entry
@@ -1306,9 +1505,14 @@ class IconWidget(Gtk.Box):
         self._on_drag_begin = on_drag_begin
         self._on_drag_end = on_drag_end
         self._on_rename = on_rename
+        self._on_drag_started = on_drag_started or (lambda _i: None)
         self._selected = False
         self._renaming = False
         self._last_primary = 0.0
+        self._pending_collapse = False     # pressed an icon that is part of a multi-selection: collapse only if no drag follows
+        self._drag_active = False
+        self._press_xy = (0.0, 0.0)        # where inside the tile the press landed (the drag carries the tile by that point)
+        self.sel_count = lambda: 1         # set by the surface: how many icons are selected right now
 
         self.set_size_request(ICON_W, ICON_H)
         self.add_css_class("nyxus-desktop-icon")
@@ -1325,20 +1529,53 @@ class IconWidget(Gtk.Box):
             thumb = Path(entry.icon_file)
         else:
             thumb = thumbnail_for(entry.path, entry.mime)
+        # 12-09: a themed glyph sits on a glass plate (CSS .is-glyph) at a smaller size, so the plate
+        # fills the same ICON_IMG box; a real thumbnail keeps the whole box and its own colour (.is-thumb)
+        def _glyph():
+            # the plate is the whole ICON_IMG box; the glyph is centred on it: an Adwaita line glyph drawn in
+            # platinum (like the Start menu's), or - when there is none - the item's own icon, toned down
+            self.image.set_size_request(ICON_IMG, ICON_IMG)
+            self.image.add_css_class("is-glyph")
+            path = line_glyph(entry)
+            if path:
+                self.image.set_from_gicon(Gio.FileIcon.new(Gio.File.new_for_path(path)))
+                self.image.set_pixel_size(max(16, round(ICON_IMG * 0.40)))
+                self.image.add_css_class("is-sym")
+            else:
+                self.image.set_from_icon_name(safe_icon_name(entry))
+                self.image.set_pixel_size(max(20, round(ICON_IMG * 0.60)))
         if thumb is not None:
             try:
                 self.image.set_from_file(str(thumb))
+                self.image.add_css_class("is-thumb")
             except Exception:
-                self.image.set_from_icon_name(safe_icon_name(entry))
+                _glyph()
         else:
-            self.image.set_from_icon_name(safe_icon_name(entry))
-        self.append(self.image)
+            _glyph()
+        self.dot = None
+        if BLEED:
+            # black-from-the-glass look: the picture sits in an overlay so a selected icon can show its one white point
+            ov = Gtk.Overlay()
+            ov.set_halign(Gtk.Align.CENTER)
+            ov.set_child(self.image)
+            self.dot = Gtk.Box()
+            self.dot.add_css_class("nyxus-desktop-dot")
+            self.dot.set_size_request(5, 5)
+            self.dot.set_halign(Gtk.Align.END)
+            self.dot.set_valign(Gtk.Align.START)
+            self.dot.set_margin_top(3)
+            self.dot.set_margin_end(3)
+            self.dot.set_can_target(False)
+            ov.add_overlay(self.dot)
+            self.append(ov)
+        else:
+            self.append(self.image)
 
         # label (swapped with Entry on rename)
         self.label_box = Gtk.Box()
         self.label_box.set_halign(Gtk.Align.CENTER)
         self.label = Gtk.Label(label=entry.name)
-        self.label.set_max_width_chars(12)
+        self.label.set_max_width_chars(10)
         self.label.set_wrap(True)
         self.label.set_wrap_mode(2)
         self.label.set_lines(2)
@@ -1353,6 +1590,7 @@ class IconWidget(Gtk.Box):
         click = Gtk.GestureClick()
         click.set_button(0)
         click.connect("pressed", self._on_press)
+        click.connect("released", self._on_release)
         self.add_controller(click)
 
         # drag source — produces text/uri-list for external drops
@@ -1369,8 +1607,13 @@ class IconWidget(Gtk.Box):
                   x: float, y: float) -> None:
         if self._renaming:
             return
-        gesture.set_state(Gtk.EventSequenceState.CLAIMED)
         button = gesture.get_current_button()
+        # 12-11 ROOT CAUSE of "I cannot move the icons": this handler used to CLAIM every press. A claimed press
+        # sequence denies the other gestures on the widget, and the DragSource below is one of them, so a drag could
+        # never start (the press was always eaten by this click gesture). Only the right button is claimed now; a left
+        # press is left unclaimed so the DragSource can take the sequence once the pointer has moved.
+        if button != Gdk.BUTTON_PRIMARY:
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
         event = gesture.get_last_event(None)
         modifiers = event.get_modifier_state() if event else 0
         additive = bool(modifiers & (Gdk.ModifierType.CONTROL_MASK
@@ -1382,7 +1625,22 @@ class IconWidget(Gtk.Box):
             self._on_context(self.entry)
             return
         if button == Gdk.BUTTON_PRIMARY:
+            self._press_xy = (x, y)
+            # pressing one icon of a multi-selection must NOT drop the others yet: they are about to be dragged
+            # together. If no drag follows, the release collapses the selection to this icon (like Windows).
+            if (self._selected and not additive and self.sel_count() > 1
+                    and (time.monotonic() - self._last_primary) > self.DOUBLE_CLICK_S and n < 2):
+                self._pending_collapse = True
+                self._last_primary = time.monotonic()
+                return
+            self._pending_collapse = False
             self.primary_click(additive, n)
+
+    def _on_release(self, gesture: Gtk.GestureClick, n: int, x: float, y: float) -> None:
+        if self._pending_collapse:
+            self._pending_collapse = False
+            if not self._drag_active and not self._renaming:
+                self._on_select(self, False)
 
     DOUBLE_CLICK_S = 0.45
 
@@ -1416,6 +1674,8 @@ class IconWidget(Gtk.Box):
         # If this icon isn't selected, select it exclusively first.
         if not self._selected:
             self._on_select(self, False)
+        self._pending_collapse = False
+        self._press_xy = (x, y)
         # Build URI list for all currently selected icons.
         try:
             members = self._on_drag_begin() or [self]
@@ -1429,17 +1689,20 @@ class IconWidget(Gtk.Box):
 
     def _on_drag_begin_evt(self, src: Gtk.DragSource,
                            drag: Gdk.Drag) -> None:
-        # Visual: icon pixbuf as drag image (best-effort)
+        # Visual: the whole tile rides under the pointer, held by the point where it was grabbed (best-effort)
+        self._drag_active = True
         try:
-            paintable = Gtk.WidgetPaintable.new(self.image)
-            src.set_icon(paintable, 28, 28)
+            paintable = Gtk.WidgetPaintable.new(self)
+            src.set_icon(paintable, int(self._press_xy[0]), int(self._press_xy[1]))
         except Exception:
             pass
         self.add_css_class("dragging")
+        self._on_drag_started(self)
 
     def _on_drag_end_evt(self, src: Gtk.DragSource,
                         drag: Gdk.Drag, deleted: bool) -> None:
         self.remove_css_class("dragging")
+        self._drag_active = False
         self._on_drag_end(self)
 
     # -- selection state --
@@ -1464,7 +1727,7 @@ class IconWidget(Gtk.Box):
         self.label_box.remove(self.label)
         self._entry = Gtk.Entry()
         self._entry.set_text(self.entry.name)
-        self._entry.set_max_width_chars(12)
+        self._entry.set_max_width_chars(10)
         self._entry.set_halign(Gtk.Align.CENTER)
         self._entry.add_css_class("nyxus-desktop-icon-rename")
         self._entry.connect("activate", self._commit_rename)
@@ -1524,7 +1787,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
         super().__init__(application=app)
         self.monitor = monitor
         self.cfg = cfg
-        # before any content exists, so there is never a frame of
+        # WIP-783 — before any content exists, so there is never a frame of
         # the app-window glass on the desktop. See transparent_css_class().
         _tcls = transparent_css_class(cfg)
         if _tcls:
@@ -1537,6 +1800,8 @@ class DesktopSurface(Gtk.ApplicationWindow):
         DESKTOP_DIR.mkdir(parents=True, exist_ok=True)
         self._populate_icons()
         self.connect("map", lambda *_: self._queue_region())
+        # the surface only gets its real size (the monitor minus the bar) after it maps: lay out again if it differs
+        self.connect("map", lambda *_: [GLib.timeout_add(t, self.relayout_if_changed) for t in (250, 900, 2500)])
         # ensure we tear down cleanly on close (hot-unplug etc.)
         self.connect("close-request", self._on_close)
 
@@ -1735,7 +2000,11 @@ class DesktopSurface(Gtk.ApplicationWindow):
         drop.set_gtypes([Gdk.FileList.__gtype__,
                          GLib.Bytes.__gtype__, str])
         drop.connect("drop", self._on_drop)
+        drop.connect("motion", self._on_drop_motion)
+        drop.connect("leave", lambda *_: self._hide_drop_pool())
         self.icon_layer.add_controller(drop)
+        self._drag_ctx = None
+        self._drop_pool = None
 
     def _hit_is_icon(self, x: float, y: float) -> bool:
         """True if (x,y) lands inside an icon widget on the icon layer."""
@@ -1755,7 +2024,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
                   x: float, y: float) -> None:
         hit = self._hit_is_icon(x, y)
         button = gesture.get_current_button()
-        # right-click produced nothing on a booted image and there was
+        # WIP-39: right-click produced nothing on a booted image and there was
         # no way to tell whether the press ever reached this handler. Log every
         # press, so an empty desktop.log means the click never arrived (another
         # surface above BOTTOM, or the layer not focusable) while a logged
@@ -1947,20 +2216,19 @@ class DesktopSurface(Gtk.ApplicationWindow):
             paths = uris_to_paths(value)
         if not paths:
             return False
+        ctx = self._drag_ctx
+        self._hide_drop_pool()
+        moved_internal = False
         for src in paths:
             try:
                 if src.resolve().parent == DESKTOP_DIR.resolve():
-                    sx, sy = self._snap(int(x - ICON_W // 2), int(y - ICON_H // 2))
-                    sx = max(0, min(sx, self.monitor.get_geometry().width - ICON_W))
-                    sy = max(0, min(sy, self.monitor.get_geometry().height - ICON_H))
-                    for ico in self.icons:
-                        if ico.entry.path.resolve() == src.resolve():
-                            self._drag_from = {str(ico.entry.path): list(getattr(ico, "_pos", (sx, sy)))}
-                            self.icon_layer.move(ico, sx, sy)
-                            ico._pos = (sx, sy)
-                            self._persist_position(ico.entry.path, sx, sy)
-                            log.info("moved icon %s to %s,%s", src.name, sx, sy)
-                            break
+                    if ctx is not None and not moved_internal:
+                        # an icon of this desktop dropped on this desktop: the whole dragged group moves together,
+                        # the grabbed icon landing where the pointer let go (held by the point it was grabbed at)
+                        anchor = ctx["anchor"]
+                        ox, oy = ctx["grab"]
+                        self._apply_moves(ctx["members"], anchor, int(x - ox), int(y - oy))
+                        moved_internal = True
                     continue
                 act = Gdk.DragAction(0)
                 try:
@@ -2171,14 +2439,9 @@ class DesktopSurface(Gtk.ApplicationWindow):
             return {}
 
     def _save_positions(self, positions: dict) -> None:
-        try:
-            existing = {}
-            if ICON_STATE_FILE.exists():
-                existing = json.loads(ICON_STATE_FILE.read_text())
-            existing["positions"] = positions
-            ICON_STATE_FILE.write_text(json.dumps(existing, indent=2))
-        except Exception as e:
-            log.warning("icon state write failed: %s", e)
+        existing = read_state()
+        existing["positions"] = positions
+        write_state(existing)           # atomic (tmp + rename)
 
     def _populate_icons(self) -> None:
         # tear down previous icons
@@ -2193,19 +2456,9 @@ class DesktopSurface(Gtk.ApplicationWindow):
             self._queue_region()
             return
         positions = {} if state.get("auto_arrange") is True else self._load_positions()
-        # auto-grid: row-major then column-wrap, leaving margin for top bar
-        grid_x = 16
-        grid_y = 48
-        margin_right = 16
-        margin_bottom = 16
-        try:
-            geom = self.monitor.get_geometry()
-            max_rows = max(1,
-                (geom.height - grid_y - margin_bottom) // ICON_GRID_H)
-            max_cols = max(1,
-                (geom.width - grid_x - margin_right) // ICON_GRID_W)
-        except Exception:
-            max_rows, max_cols = 8, 12
+        a = self._area()
+        max_rows, max_cols = a["rows"], a["cols"]
+        self._area_sig = self._sig(a)
 
         try:
             entries = sort_entries(
@@ -2216,8 +2469,7 @@ class DesktopSurface(Gtk.ApplicationWindow):
             log.error("scan ~/Desktop failed: %s", e)
             entries = []
 
-        col = 0
-        row = 0
+        built: list = []
         for path in entries:
             try:
                 entry = DesktopEntry(path)
@@ -2232,30 +2484,119 @@ class DesktopSurface(Gtk.ApplicationWindow):
                 on_drag_begin=self._collect_selected_for_drag,
                 on_drag_end=self._on_icon_drag_end,
                 on_rename=self._on_icon_rename,
+                on_drag_started=self._on_icon_drag_started,
             )
-            saved = positions.get(str(path))
+            ico.sel_count = lambda: sum(1 for i in self.icons if i.is_selected)
+            built.append(ico)
+        snap = self._snap_enabled()
+        taken: set = set()
+        spots: dict = {}
+        saved_items, fresh_items = [], []
+        for ico in built:
+            saved = positions.get(str(ico.entry.path))
             if saved and isinstance(saved, list) and len(saved) == 2:
-                x, y = int(saved[0]), int(saved[1])
-            else:
-                # column-major: fill column top→bottom, then next column
-                x = grid_x + col * ICON_GRID_W
-                y = grid_y + row * ICON_GRID_H
-                row += 1
-                if row >= max_rows:
-                    row = 0
-                    col += 1
-                    if col >= max_cols:
-                        # overflow: stack remaining at last cell — caller
-                        # can scroll/sort; we never paint off-screen
-                        col = max_cols - 1
-                        row = max_rows - 1
+                try:
+                    saved_items.append((ico, int(saved[0]), int(saved[1])))
+                    continue
+                except Exception:
+                    pass
+            fresh_items.append(ico)
+        saved_items.sort(key=lambda t: (t[1], t[2]))
+        overflow = 0
+        for ico, x, y in saved_items:
+            if snap:
+                cell = self._cell_of(x, y, a)
+                if cell in taken:
+                    cell = self._nearest_free(cell, taken, a)
+                if cell is None:
+                    overflow += 1
+                    cell = (max_cols - 1, max_rows - 1)
+                taken.add(cell)
+                spots[ico] = self._cell_xy(*cell)
+            else:                      # free placement (View > snap off): kept where it was, but never off the usable area
+                spots[ico] = self._clamp_free(x, y, a)
+                taken.add(self._cell_of(x, y, a))
+        # new items: fill a column top to bottom, then the next column (wrap, like Windows)
+        scan = [(c, r) for c in range(max_cols) for r in range(max_rows)]
+        k = 0
+        for ico in fresh_items:
+            while k < len(scan) and scan[k] in taken:
+                k += 1
+            if k < len(scan):
+                cell = scan[k]
+                k += 1
+            else:                      # more icons than cells: stack on the last cell, never off screen
+                overflow += 1
+                cell = (max_cols - 1, max_rows - 1)
+            taken.add(cell)
+            spots[ico] = self._cell_xy(*cell)
+        for ico in built:
+            x, y = spots[ico]
             self.icon_layer.put(ico, x, y)
             ico._pos = (x, y)
             self.icons.append(ico)
-        log.info("populated %d icons on %s (grid=%dx%d)",
-                 len(self.icons), self.monitor.get_connector(),
-                 max_cols, max_rows)
+        log.info("populated %d icons on %s (grid=%dx%d, area %d,%d..%d,%d via %s, bar_top=%s column_left=%s%s)",
+                 len(self.icons), self.monitor.get_connector(), max_cols, max_rows,
+                 a["x0"], a["y0"], a["x1"], a["y1"], a["src"], a["bar_top"], a["col_left"],
+                 f", {overflow} stacked" if overflow else "")
         self._queue_region()
+
+    # -- the grid --
+    def _area(self) -> dict:
+        try:
+            geom = self.monitor.get_geometry()
+            mw, mh = geom.width, geom.height
+        except Exception:
+            mw, mh = 1920, 1080
+        try:
+            sw, sh = self.get_width(), self.get_height()
+        except Exception:
+            sw = sh = 0
+        a = usable_area(self.monitor.get_connector() or "", sw, sh, mw, mh)
+        self._grid_a = a
+        return a
+
+    @staticmethod
+    def _sig(a: dict) -> tuple:
+        return (a["x1"], a["y1"], a["cols"], a["rows"], ICON_GRID_W, ICON_GRID_H)
+
+    def _cell_xy(self, c: int, r: int) -> tuple:
+        return GRID_X0 + c * ICON_GRID_W, GRID_Y0 + r * ICON_GRID_H
+
+    def _cell_of(self, x: int, y: int, a: Optional[dict] = None) -> tuple:
+        a = a or getattr(self, "_grid_a", None) or self._area()
+        c = int(round((x - GRID_X0) / ICON_GRID_W))
+        r = int(round((y - GRID_Y0) / ICON_GRID_H))
+        return max(0, min(a["cols"] - 1, c)), max(0, min(a["rows"] - 1, r))
+
+    def _nearest_free(self, want: tuple, taken: set, a: Optional[dict] = None) -> Optional[tuple]:
+        """The free cell closest to `want` (straight-line distance; ties go to the one lower in the column, then left)."""
+        a = a or getattr(self, "_grid_a", None) or self._area()
+        best = None
+        for c in range(a["cols"]):
+            for r in range(a["rows"]):
+                if (c, r) in taken:
+                    continue
+                d = (c - want[0]) ** 2 + (r - want[1]) ** 2
+                key = (d, c, r)
+                if best is None or key < best[0]:
+                    best = (key, (c, r))
+        return best[1] if best else None
+
+    def _clamp_free(self, x: int, y: int, a: Optional[dict] = None) -> tuple:
+        a = a or getattr(self, "_grid_a", None) or self._area()
+        return (max(a["x0"], min(x, a["x1"] - ICON_W)), max(a["y0"], min(y, a["y1"] - ICON_H)))
+
+    def relayout_if_changed(self) -> bool:
+        """The bar, the widget column or the surface changed size: lay the icons out again (only when the area moved)."""
+        try:
+            a = self._area()
+            if getattr(self, "_area_sig", None) != self._sig(a) and self.get_mapped():
+                log.info("usable area changed %s -> %s: laying the icons out again", getattr(self, "_area_sig", None), self._sig(a))
+                self._populate_icons()
+        except Exception as e:
+            log.warning("relayout failed: %s", e)
+        return False
 
     def refresh_icons(self) -> None:
         """Public hook called by DesktopApp when ~/Desktop changes."""
@@ -2263,29 +2604,18 @@ class DesktopSurface(Gtk.ApplicationWindow):
 
     def align_icons(self) -> bool:
         """View > Align icons to grid: every icon goes to its nearest free cell (nothing overlaps)."""
-        gx, gy = 16, 48
-        geom = self.monitor.get_geometry()
-        max_rows = max(1, (geom.height - gy - 16) // ICON_GRID_H)
-        max_cols = max(1, (geom.width - gx - 16) // ICON_GRID_W)
+        a = self._area()
         taken: set = set()
         before = self._load_positions()
         after = {}
         for ico in sorted(self.icons, key=lambda i: (getattr(i, "_pos", (0, 0))[0], getattr(i, "_pos", (0, 0))[1])):
-            x, y = getattr(ico, "_pos", (gx, gy))
-            c = min(max_cols - 1, max(0, round((x - gx) / ICON_GRID_W)))
-            r = min(max_rows - 1, max(0, round((y - gy) / ICON_GRID_H)))
-            best = None
-            for rr in range(max_rows):
-                for cc in range(max_cols):
-                    if (cc, rr) in taken:
-                        continue
-                    d = abs(cc - c) + abs(rr - r)
-                    if best is None or d < best[0]:
-                        best = (d, cc, rr)
-            if best is None:
+            x, y = getattr(ico, "_pos", (GRID_X0, GRID_Y0))
+            want = self._cell_of(x, y, a)
+            cell = want if want not in taken else self._nearest_free(want, taken, a)
+            if cell is None:
                 continue
-            taken.add((best[1], best[2]))
-            after[str(ico.entry.path)] = [gx + best[1] * ICON_GRID_W, gy + best[2] * ICON_GRID_H]
+            taken.add(cell)
+            after[str(ico.entry.path)] = list(self._cell_xy(*cell))
         merged = dict(before)
         merged.update(after)
         self._save_positions(merged)
@@ -2328,9 +2658,9 @@ class DesktopSurface(Gtk.ApplicationWindow):
         return 0, 0
 
     def _on_icon_context(self, entry: DesktopEntry) -> None:
-        # same pre-flight as bare-desktop right-click. The shell
+        # TRK-1510: same pre-flight as bare-desktop right-click. The shell
         # draws the themed icon menu; `_spawn_menu("icon", …)` is the
-        # fallback when it does not answer. Pickers for Open with /
+        # fallback when it does not answer (WIP-126). Pickers for Open with /
         # Rename / Delete stay in `nyxus-context-menu.sh act`, which both
         # front ends call — they are not a reason to keep the whole menu on
         # rofi.
@@ -2342,18 +2672,18 @@ class DesktopSurface(Gtk.ApplicationWindow):
         # a drag may leave the icon's own rectangle: take the whole surface
         # for its duration so the drop (and the final pointer position) land
         # here instead of on whatever is under the pointer.
-        self.update_input_region(full=True)
+        self.update_input_region(full=True)     # NOTE: kept from before; see the 12-11 notes in the hand-back
         sel = [i for i in self.icons if i.is_selected]
         return sel if sel else []
 
     def _snap_enabled(self) -> bool:
         try:
             if not ICON_STATE_FILE.exists():
-                return False
+                return True          # 12-11: icons snap to the grid unless View > snap is switched off
             data = json.loads(ICON_STATE_FILE.read_text())
-            return data.get("snap_to_grid", False) is True
+            return data.get("snap_to_grid", True) is True
         except Exception:
-            return False
+            return True
 
     def _snap(self, x: int, y: int) -> tuple[int, int]:
         if not self._snap_enabled():
@@ -2364,38 +2694,115 @@ class DesktopSurface(Gtk.ApplicationWindow):
         row = round((y - gy) / ICON_GRID_H)
         return gx + col * ICON_GRID_W, gy + row * ICON_GRID_H
 
+    def _on_icon_drag_started(self, ico: IconWidget) -> None:
+        members = [i for i in self.icons if i.is_selected] or [ico]
+        if ico not in members:
+            members.append(ico)
+        self._drag_ctx = {"anchor": ico, "members": members, "grab": tuple(ico._press_xy),
+                          "origin": {id(m): tuple(getattr(m, "_pos", (0, 0))) for m in members}}
+        log.info("drag started: %s (+%d)", ico.entry.name, len(members) - 1)
+
     def _on_icon_drag_end(self, ico: IconWidget) -> None:
-        try:
-            self._on_icon_drag_end_inner(ico)
-        finally:
-            self._queue_region()
+        # The move itself happens in _on_drop (it knows where the pointer let go). Here: put the surface back.
+        log.info("drag ended: %s", ico.entry.name)
+        self._hide_drop_pool()
+        self._drag_ctx = None
+        self._queue_region()
         if read_state().get("auto_arrange") is True:
             GLib.idle_add(lambda: (self.refresh_icons(), False)[1])   # the order wins: the icon returns to its slot
 
-    def _on_icon_drag_end_inner(self, ico: IconWidget) -> None:
-        # When an icon was dragged but landed back on the desktop (no other
-        # drop target consumed it), persist its new position. We use the
-        # pointer position via Gdk.Display.get_pointer().
-        try:
-            display = Gdk.Display.get_default()
-            seat = display.get_default_seat()
-            pointer = seat.get_pointer()
-            surface = self.get_surface()
-            if surface is None:
-                return
-            ok, px, py, _ = surface.get_device_position(pointer)
-            if not ok:
-                return
-            x, y = self._snap(int(px - ICON_W // 2), int(py - ICON_H // 2))
-            x = max(0, min(x, self.monitor.get_geometry().width - ICON_W))
-            y = max(0, min(y, self.monitor.get_geometry().height - ICON_H))
-            self._drag_from = {str(ico.entry.path): list(getattr(ico, "_pos", (x, y)))}
-            self.icon_layer.move(ico, x, y)
-            ico._pos = (x, y)
-            self._persist_position(ico.entry.path, x, y)
-            log.info("drag-end %s at %s,%s", ico.entry.path.name, x, y)
-        except Exception as e:
-            log.warning("drag end position save failed: %s", e)
+    # -- the drop-target pool: where the grabbed icon will land --
+    def _target_cell_for(self, x: float, y: float):
+        ctx = self._drag_ctx
+        if ctx is None:
+            return None
+        ox, oy = ctx["grab"]
+        a = getattr(self, "_grid_a", None) or self._area()
+        tx, ty = int(x - ox), int(y - oy)
+        if not self._snap_enabled():
+            return self._clamp_free(tx, ty, a)
+        moving = set(ctx["members"])
+        anchor = ctx["anchor"]
+        taken = {self._cell_of(*i._pos, a) for i in self.icons if i not in moving}
+        want = self._cell_of(tx, ty, a)
+        cell = want if want not in taken else self._nearest_free(want, taken, a)
+        return self._cell_xy(*cell) if cell else None
+
+    def _on_drop_motion(self, target, x: float, y: float):
+        pos = self._target_cell_for(x, y)
+        if pos is None:
+            self._hide_drop_pool()
+        else:
+            if self._drop_pool is None:
+                self._drop_pool = Gtk.Box()
+                self._drop_pool.add_css_class("nyxus-desktop-drop")
+                self._drop_pool.set_can_target(False)
+                self._drop_pool.set_size_request(ICON_W, ICON_H)
+                self.icon_layer.put(self._drop_pool, pos[0], pos[1])
+                try:                       # under the icons, not over them
+                    self._drop_pool.insert_before(self.icon_layer, self.icon_layer.get_first_child())
+                except Exception:
+                    pass
+            else:
+                self.icon_layer.move(self._drop_pool, pos[0], pos[1])
+        return Gdk.DragAction.MOVE
+
+    def _hide_drop_pool(self) -> None:
+        if getattr(self, "_drop_pool", None) is not None:
+            try:
+                self.icon_layer.remove(self._drop_pool)
+            except Exception:
+                pass
+            self._drop_pool = None
+
+    def _apply_moves(self, members: list, anchor: "IconWidget", tx: int, ty: int) -> None:
+        """The dragged group landed with the grabbed icon's top-left at (tx, ty). Every member moves by the same
+        distance, snaps to its grid cell and is bumped to the nearest free cell if that one is taken; nothing
+        overlaps. Every icon's place is saved (not only the moved ones), so the rest of the desktop stays put on
+        the next start."""
+        a = self._area()
+        ax, ay = getattr(anchor, "_pos", (tx, ty))
+        dx, dy = tx - ax, ty - ay
+        snap = self._snap_enabled()
+        moving = set(members)
+        old = {}
+        if snap:
+            # the group moves as one block, by whole cells; the block is held inside the usable area as a whole
+            # (it never folds against an edge), and only the icons NOT being moved can make one bump.
+            dc = int(round(dx / ICON_GRID_W))
+            dr = int(round(dy / ICON_GRID_H))
+            cells = {m: self._cell_of(*m._pos, a) for m in members}
+            dc = max(-min(c for c, _ in cells.values()), min(a["cols"] - 1 - max(c for c, _ in cells.values()), dc))
+            dr = max(-min(r for _, r in cells.values()), min(a["rows"] - 1 - max(r for _, r in cells.values()), dr))
+            taken = {self._cell_of(*i._pos, a) for i in self.icons if i not in moving}
+            order = [anchor] + sorted([m for m in members if m is not anchor], key=lambda m: (cells[m][1], cells[m][0]))
+            for m in order:
+                want = (cells[m][0] + dc, cells[m][1] + dr)
+                cell = want if want not in taken else self._nearest_free(want, taken, a)
+                if cell is None:
+                    continue
+                taken.add(cell)
+                nx, ny = self._cell_xy(*cell)
+                if (nx, ny) != tuple(m._pos):
+                    old[str(m.entry.path)] = list(m._pos)
+                    self.icon_layer.move(m, nx, ny)
+                    m._pos = (nx, ny)
+        else:
+            for m in members:
+                nx, ny = self._clamp_free(m._pos[0] + dx, m._pos[1] + dy, a)
+                if (nx, ny) != tuple(m._pos):
+                    old[str(m.entry.path)] = list(m._pos)
+                    self.icon_layer.move(m, nx, ny)
+                    m._pos = (nx, ny)
+        positions = self._load_positions()
+        for i in self.icons:
+            positions[str(i.entry.path)] = list(i._pos)
+        self._save_positions(positions)
+        if old:
+            undo_push("moves", f"Undo move of {len(old)} item{'s' if len(old) != 1 else ''}",
+                      {"items": [{"path": k, "old": v} for k, v in old.items()]})
+        log.info("moved %d icon(s); %s now at %s", len(old), anchor.entry.name, anchor._pos)
+        self._queue_region()
 
     def _persist_position(self, path: Path, x: int, y: int) -> None:
         positions = self._load_positions()
@@ -2524,6 +2931,220 @@ class IPCServer(threading.Thread):
 
 # ---------- application ----------
 _APP: "Optional[DesktopApp]" = None
+DESK_ICON_CSS = b"""
+/* 12-09 VELVET & METAL (the owner: "the glass look really showing", stock icons read as another OS).
+ * A themed icon sits on its own small plate of smoked plum glass: lit from the top (a pearl top edge),
+ * a breath of copper in its floor, a soft contact shadow under it. The stock glyph is toned into the
+ * palette with -gtk-icon-filter (the plate is not filtered); photo thumbnails keep their true colour.
+ * Hover catches a champagne edge; the selected icon is the bronze jewel. Labels are ivory. */
+.nyxus-desktop-icon {
+    padding: 6px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    background: none;
+    transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+.nyxus-desktop-icon image.is-glyph {
+    padding: 0;
+    border-radius: 16px;
+    background-color: rgba(14, 12, 17, 0.78);   /* jet */
+    background-image: linear-gradient(to bottom,
+        rgba(255, 250, 242, 0.11) 0%,
+        rgba(255, 250, 242, 0.025) 46%,
+        rgba(0, 0, 0, 0.00) 62%,
+        rgba(5, 4, 7, 0.30) 100%);
+    border: 1px solid rgba(212, 215, 220, 0.14);
+    box-shadow: inset 0 1px rgba(255, 246, 234, 0.22),
+                inset 0 -1px rgba(0, 0, 0, 0.40),
+                0 3px 9px rgba(0, 0, 0, 0.50);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+/* a line glyph: platinum ink with a pressed-in shadow, no filter (it is already one colour) */
+.nyxus-desktop-icon image.is-glyph.is-sym {
+    color: #DCDFE4;
+}
+.nyxus-desktop-icon:hover image.is-glyph.is-sym { color: #F2EDE5; }
+.nyxus-desktop-icon.selected image.is-glyph.is-sym { color: #FFFFFF; }
+.nyxus-desktop-icon image.is-thumb {
+    box-shadow: 0 0 0 1px rgba(212, 215, 220, 0.18), 0 3px 9px rgba(0, 0, 0, 0.50);
+}
+.nyxus-desktop-icon:hover {
+    background-color: rgba(255, 248, 236, 0.04);
+    border-color: rgba(212, 215, 220, 0.08);
+}
+.nyxus-desktop-icon:hover image.is-glyph {
+    border-color: rgba(220, 218, 224, 0.34);
+    box-shadow: inset 0 1px rgba(255, 246, 234, 0.32),
+                inset 0 -1px rgba(0, 0, 0, 0.40),
+                0 4px 12px rgba(0, 0, 0, 0.55),
+                0 0 12px rgba(0, 0, 0, 0.45);
+}
+.nyxus-desktop-icon.selected {
+    background-color: rgba(26, 23, 29, 0.72);   /* smoke */
+    background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 0%, rgba(5, 4, 7, 0.40) 100%);
+    border-color: rgba(220, 218, 224, 0.40);
+    box-shadow: inset 0 1px rgba(255, 246, 234, 0.18);
+}
+.nyxus-desktop-icon.selected image.is-glyph {
+    border-color: rgba(220, 218, 224, 0.55);
+}
+
+.nyxus-desktop-icon-label {
+    color: #F2EDE5;
+    font-size: 11px;
+    font-weight: 500;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92),
+                 0 0 6px rgba(0, 0, 0, 0.65);
+    padding: 1px 5px;
+    background: none;
+    border-radius: 6px;
+}
+.nyxus-desktop-icon.selected .nyxus-desktop-icon-label {
+    color: #FFFFFF;
+    background: rgba(5, 4, 7, 0.70);
+    text-shadow: none;
+}
+"""
+
+# 12-11 BLACK FROM THE GLASS (theme_bleed, default true). the owner: "make sure those get same treatment".
+# The system look (memory black-on-black-no-grey, shell Theme.mb*): every tile is a black POOL bleeding out of
+# the glass, no rim / border / hairline / highlight, and no grey, cream, gold or purple. Blacks are only Onyx
+# #050407 (deep) and Jet #0E0C11 (body); white is the only light. The feather is a wide soft box-shadow (GTK has
+# no radial-bleed primitive, so a blurred shadow with a spread is the cheap equivalent of MbPool).
+#   rest      picture on a Jet pool, feathered ~14 px
+#   hover     the pool deepens to #000 and spreads
+#   selected  the deepest pool + one 5 px white point
+#   focus     a 1.5 px white ring (keyboard focus only)
+# Loaded INSTEAD of DESK_ICON_CSS above (never on top of it) only while theme_bleed is on; with it off DESK_ICON_CSS is
+# loaded alone, exactly as before.
+DESK_ICON_CSS_BLEED = b"""
+/* 12-11: the user gtk.css (USER 800) still carries the Sept "crystal well" rule: every desktop-icon
+   image min 72x72 + 8px padding + a well texture. That made the medium tile's picture 88px tall and
+   the labels ran under the next icon. This sheet sits above USER, so it takes those back. */
+.nyxus-desktop-icon image {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    background-image: none;
+}
+.nyxus-desktop-icon {
+    padding: 4px;
+    border-radius: 14px;
+    border: none;
+    background: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+.nyxus-desktop-icon:focus-visible {
+    outline: 1.5px solid #FFFFFF;
+    outline-offset: -2px;
+}
+.nyxus-desktop-icon image.is-glyph {
+    padding: 0;
+    border: none;
+    border-radius: 14px;
+    background-color: #0E0C11;
+    background-image: none;
+    box-shadow: 0 0 14px 5px rgba(5, 4, 7, 0.90);
+    transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+.nyxus-desktop-icon image.is-glyph.is-sym { color: #F3EEF2; }
+.nyxus-desktop-icon image.is-thumb {
+    border-radius: 10px;
+    border: none;
+    box-shadow: 0 0 14px 5px rgba(5, 4, 7, 0.85);
+    transition: box-shadow 220ms ease;
+}
+.nyxus-desktop-icon:hover image.is-glyph {
+    background-color: #000000;
+    box-shadow: 0 0 20px 9px rgba(0, 0, 0, 0.95);
+}
+.nyxus-desktop-icon:hover image.is-glyph.is-sym { color: #FFFFFF; }
+.nyxus-desktop-icon:hover image.is-thumb { box-shadow: 0 0 20px 9px rgba(0, 0, 0, 0.92); }
+.nyxus-desktop-icon.selected image.is-glyph {
+    background-color: #000000;
+    box-shadow: 0 0 22px 11px #000000;
+}
+.nyxus-desktop-icon.selected image.is-glyph.is-sym { color: #FFFFFF; }
+.nyxus-desktop-icon.selected image.is-thumb { box-shadow: 0 0 22px 11px #000000; }
+.nyxus-desktop-dot {
+    background-color: transparent;
+    border-radius: 3px;
+    min-width: 5px;
+    min-height: 5px;
+}
+.nyxus-desktop-icon.selected .nyxus-desktop-dot { background-color: #FFFFFF; }
+
+.nyxus-desktop-icon-label {
+    color: #F3EEF2;
+    font-size: 11px;
+    font-weight: 500;
+    text-shadow: 0 0 5px rgba(5, 4, 7, 0.95), 0 1px 2px rgba(5, 4, 7, 0.90);
+    padding: 1px 4px;
+    background: none;
+    border-radius: 7px;
+    box-shadow: none;
+    transition: background-color 220ms ease, box-shadow 220ms ease;
+}
+.nyxus-desktop-icon:hover .nyxus-desktop-icon-label {
+    background-color: rgba(0, 0, 0, 0.70);
+    box-shadow: 0 0 8px 3px rgba(0, 0, 0, 0.70);
+}
+.nyxus-desktop-icon.selected .nyxus-desktop-icon-label {
+    color: #FFFFFF;
+    background-color: #000000;
+    box-shadow: 0 0 9px 4px #000000;
+    text-shadow: none;
+}
+/* the rename field and the rubber band, in the same language (the base sheet's cyan/magenta is the old look) */
+.nyxus-desktop-icon-rename {
+    background-color: #050407;
+    background-image: none;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 7px;
+    box-shadow: 0 0 9px 3px rgba(5, 4, 7, 0.95);
+}
+.nyxus-desktop-icon-rename:focus-within { outline: 1.5px solid #FFFFFF; outline-offset: -1px; }
+.nyxus-desktop-drop {
+    background-color: #000000;
+    border-radius: 14px;
+    border: none;
+    box-shadow: 0 0 18px 8px rgba(0, 0, 0, 0.80);
+}
+.nyxus-desktop-marquee {
+    background: rgba(5, 4, 7, 0.55);
+    border: none;
+    border-radius: 6px;
+    box-shadow: 0 0 12px 3px rgba(5, 4, 7, 0.55);
+}
+"""
+
+# richglass-1212 (the owner 12-12: no boxes or shapes in the black, the glass tone = dark rich plum). Laid ON TOP of the bleed
+# sheet while settings key `glass_rich` is on (default true; false = the icons exactly as before). At rest an icon is its
+# glyph and its name on the wallpaper, no tile and no shade; under the pointer and selected it is a plum lift, a step over the shell's so it shows on the wallpaper's own plum.
+DESK_ICON_CSS_RICH = b"""
+.nyxus-desktop-icon image.is-glyph { background-color: transparent; box-shadow: none; }
+.nyxus-desktop-icon image.is-thumb { box-shadow: none; }
+.nyxus-desktop-icon:hover image.is-glyph,
+.nyxus-desktop-icon.selected image.is-glyph { background-color: #220C20; box-shadow: 0 0 10px 4px rgba(34, 12, 32, 0.90); }
+.nyxus-desktop-icon:hover image.is-thumb,
+.nyxus-desktop-icon.selected image.is-thumb { box-shadow: 0 0 10px 4px rgba(34, 12, 32, 0.90); }
+.nyxus-desktop-icon:hover .nyxus-desktop-icon-label,
+.nyxus-desktop-icon.selected .nyxus-desktop-icon-label { background-color: #220C20; box-shadow: 0 0 7px 3px rgba(34, 12, 32, 0.90); }
+.nyxus-desktop-icon-rename { background-color: #220C20; box-shadow: 0 0 9px 3px rgba(34, 12, 32, 0.95); }
+.nyxus-desktop-drop { background-color: #220C20; box-shadow: 0 0 14px 6px rgba(34, 12, 32, 0.80); }
+.nyxus-desktop-marquee { background: rgba(34, 12, 32, 0.60); box-shadow: 0 0 10px 3px rgba(34, 12, 32, 0.60); }
+"""
+
+# glass_tone (12-12 1:20 AM, the owner: "i dont wanna see that grey stuff coming through"): COLOUR only, same tiles and
+# shapes. The Jet tile #0E0C11 is blue-grey and read as a grey box on the darker plum glass: the plum's own darkest hue.
+DESK_ICON_CSS_TONE = b"""
+.nyxus-desktop-icon image.is-glyph { background-color: #080207; box-shadow: 0 0 14px 5px rgba(0, 0, 0, 0.90); }
+.nyxus-desktop-icon image.is-thumb { box-shadow: 0 0 14px 5px rgba(0, 0, 0, 0.85); }
+"""
+
 CSS = b"""
 .nyxus-desktop-icons { background: transparent; }
 
@@ -2560,82 +3181,6 @@ CSS = b"""
  * The body stays light (0.30 hover / 0.42 selected) rather than the 0.66 a full
  * pane carries. sec.4.4: a body heavy enough to hide the wallpaper is not glass --
  * and on the desktop specifically, the wallpaper is the point. */
-.nyxus-desktop-icon {
-    padding: 6px;
-    border-radius: 10px;
-    border: 1px solid transparent;
-    transition: background-color 120ms ease, border-color 120ms ease;
-}
-.nyxus-desktop-icon:hover {
-    background-color: rgba(3, 7, 10, 0.30);
-    background-image:
-        linear-gradient(to right,
-            rgba( 10, 162, 214, 0.44)   0%,
-            rgba(  6,  79, 149, 0.40)  28%,
-            rgba( 30,   3, 173, 0.38)  56%,
-            rgba( 82,  30, 114, 0.40)  80%,
-            rgba(137,  25,  85, 0.44) 100%),
-        linear-gradient(to bottom,
-            rgba(  3,  10,  12, 0.52),
-            rgba(  3,  10,  12, 0.00)),
-        linear-gradient(to bottom,
-            rgba(237, 241, 255, 0.055),
-            rgba(237, 241, 255, 0.000)),
-        linear-gradient(to bottom,
-            rgba(153, 219, 235, 0.050)   0%,
-            rgba( 76, 140, 153, 0.012)  30%,
-            rgba(  3,  12,  14, 0.130) 100%);
-    background-size: 100% 1px, 100% 3px, 100% 14px, 100% 100%;
-    background-position: 0 0, 0 1px, 0 4px, 0 0;
-    background-repeat: no-repeat;
-    border-color: rgba(10, 162, 214, 0.35);
-}
-/* Selection is the same object with the light turned up -- sec.4.3, one design at
- * two intensities, never two designs. Only the body and the Crown's alpha move;
- * the stack, the sizes and the positions are identical to :hover. */
-.nyxus-desktop-icon.selected {
-    background-color: rgba(3, 7, 10, 0.42);
-    background-image:
-        linear-gradient(to right,
-            rgba( 10, 162, 214, 0.85)   0%,
-            rgba(  6,  79, 149, 0.80)  28%,
-            rgba( 30,   3, 173, 0.78)  56%,
-            rgba( 82,  30, 114, 0.80)  80%,
-            rgba(137,  25,  85, 0.85) 100%),
-        linear-gradient(to bottom,
-            rgba(  3,  10,  12, 0.52),
-            rgba(  3,  10,  12, 0.00)),
-        linear-gradient(to bottom,
-            rgba(237, 241, 255, 0.075),
-            rgba(237, 241, 255, 0.000)),
-        linear-gradient(to bottom,
-            rgba(153, 219, 235, 0.070)   0%,
-            rgba( 76, 140, 153, 0.018)  30%,
-            rgba(  3,  12,  14, 0.130) 100%);
-    background-size: 100% 1px, 100% 3px, 100% 14px, 100% 100%;
-    background-position: 0 0, 0 1px, 0 4px, 0 0;
-    background-repeat: no-repeat;
-    border-color: rgba(137, 25, 85, 0.72);
-}
-
-.nyxus-desktop-icon-label {
-    color: #ffffff;
-    font-size: 11px;
-    font-weight: 500;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85),
-                 0 0 4px rgba(0, 0, 0, 0.7);
-    padding: 2px 4px;
-    background: rgba(4, 11, 14, 0.55);
-    border-radius: 4px;
-}
-.nyxus-desktop-icon.selected .nyxus-desktop-icon-label {
-    background-image: linear-gradient(100deg,
-        rgba( 10, 162, 214, 0.55)   0%,
-        rgba( 30,  3, 173, 0.60)  60%,
-        rgba(82,  30, 114, 0.62) 100%);
-    color: #edf1ff;
-    text-shadow: none;
-}
 .nyxus-desktop-icon.dragging {
     opacity: 0.55;
 }
@@ -2740,7 +3285,7 @@ class DesktopApp(Gtk.Application):
         elif key == "hide_icons":
             st["hide_icons"] = flag(st.get("hide_icons") is True); label = "Undo show/hide icons"
         elif key == "snap_to_grid":
-            st["snap_to_grid"] = flag(st.get("snap_to_grid") is True); label = "Undo grid setting"
+            st["snap_to_grid"] = flag(st.get("snap_to_grid", True) is True); label = "Undo grid setting"
         elif key == "align":
             if st.get("auto_arrange") is True or st.get("hide_icons") is True:
                 return True
@@ -2777,6 +3322,14 @@ class DesktopApp(Gtk.Application):
                 else:
                     pos.pop(d["path"], None)
                 st["positions"] = pos; write_state(st)
+            elif kind == "moves":          # one drag of several icons: all of them go back
+                st = read_state(); pos = st.get("positions", {})
+                for it2 in d.get("items", []):
+                    if it2.get("old"):
+                        pos[it2["path"]] = it2["old"]
+                    else:
+                        pos.pop(it2["path"], None)
+                st["positions"] = pos; write_state(st)
             elif kind == "rename":
                 old, new = Path(d["old"]), Path(d["new"])
                 if new.exists() and not old.exists():
@@ -2809,6 +3362,10 @@ class DesktopApp(Gtk.Application):
 
     def do_startup(self) -> None:  # type: ignore[override]
         Gtk.Application.do_startup(self)
+        try:
+            install_icon_theme_guard(Gdk.Display.get_default())
+        except Exception as e:                  # never block startup on this
+            log.warning("icon theme guard not installed: %s", e)
         provider = Gtk.CssProvider()
         provider.load_from_data(bg_css(self.cfg) + CSS)
         Gtk.StyleContext.add_provider_for_display(
@@ -2816,6 +3373,45 @@ class DesktopApp(Gtk.Application):
             provider,
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
         )
+        # 12-09: the icon plates + platinum glyphs sit above the user's gtk.css (image { color } at USER 800)
+        self._icon_providers: list = []
+        self.apply_icon_css()
+        # theme_bleed lives in settings.json: follow it live (the one-step undo needs no restart)
+        try:
+            self._settings_mon = Gio.File.new_for_path(str(CFG_DIR / "settings.json")).monitor_file(
+                Gio.FileMonitorFlags.NONE, None)
+            self._settings_mon.connect("changed", lambda *_: GLib.timeout_add(300, self._on_settings_changed))
+        except Exception as e:
+            log.warning("settings watch not installed: %s", e)
+
+    def apply_icon_css(self) -> None:
+        """Load the icon stylesheet for the current theme_bleed: DESK_ICON_CSS (the old look, unchanged, the one
+        provider exactly as before) when it is off, DESK_ICON_CSS_BLEED (self-contained) when it is on."""
+        global BLEED, RICH, TONE
+        BLEED = theme_bleed_on()
+        RICH = glass_rich_on()
+        TONE = glass_tone_on()
+        disp = Gdk.Display.get_default()
+        for prov in getattr(self, "_icon_providers", []):
+            try:
+                Gtk.StyleContext.remove_provider_for_display(disp, prov)
+            except Exception:
+                pass
+        self._icon_providers = []
+        for i, data in enumerate(((DESK_ICON_CSS_BLEED + DESK_ICON_CSS_RICH,) if RICH else (DESK_ICON_CSS_BLEED + DESK_ICON_CSS_TONE,) if TONE else (DESK_ICON_CSS_BLEED,)) if BLEED else (DESK_ICON_CSS,)):
+            prov = Gtk.CssProvider()
+            prov.load_from_data(data)
+            Gtk.StyleContext.add_provider_for_display(
+                disp, prov, Gtk.STYLE_PROVIDER_PRIORITY_USER + 10 + i)
+            self._icon_providers.append(prov)
+        log.info("icon css: theme_bleed=%s (%d sheet%s)", BLEED, len(self._icon_providers),
+                 "" if len(self._icon_providers) == 1 else "s")
+
+    def _on_settings_changed(self) -> bool:
+        if theme_bleed_on() != BLEED or glass_rich_on() != RICH or glass_tone_on() != TONE:
+            self.apply_icon_css()
+            self.refresh_all()
+        return False
 
     def do_activate(self) -> None:  # type: ignore[override]
         display = Gdk.Display.get_default()
@@ -2869,9 +3465,23 @@ class DesktopApp(Gtk.Application):
                             if ln.startswith(b"openlayer>>") and \
                                     ln[len(b"openlayer>>"):] != b"nyxus-desktop":
                                 GLib.idle_add(self._schedule_raise)
+                            if ln.startswith((b"openlayer>>", b"closelayer>>")):
+                                GLib.idle_add(self._schedule_relayout)
             except Exception as e:
                 log.debug("layer watch: %s", e)
             time.sleep(5)
+
+    def _schedule_relayout(self) -> bool:
+        """The bar or the widget column came or went: after a moment, lay the icons out again if the area changed."""
+        if getattr(self, "_relayout_id", 0):
+            GLib.source_remove(self._relayout_id)
+        def run() -> bool:
+            self._relayout_id = 0
+            for win in list(self.windows_by_monitor.values()):
+                win.relayout_if_changed()
+            return False
+        self._relayout_id = GLib.timeout_add(700, run)
+        return False
 
     def _schedule_raise(self) -> bool:
         if self._raise_source_id:

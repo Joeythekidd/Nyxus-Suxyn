@@ -23,8 +23,6 @@
 // use glacier[3] `#274b7a` (glow, not a 3:1 rim). Throttled ≥ updateMs.
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
-import Quickshell.Hyprland
 import QtQuick
 
 Item {
@@ -45,7 +43,7 @@ Item {
     // files changes nothing you can see while the shell is running — that trap
     // is exactly how the defect below survived.
     //
-    // ── 2026-08-17 — THE FLOOR, AND A DRIFT THIS EXPOSED ─────────
+    // ── WIP-777 · 2026-08-17 — THE FLOOR, AND A DRIFT THIS EXPOSED ─────────
     // The byte-identity rule above was BROKEN and had been since WIP-531
     // (2026-08-12). That task took the three near-whites out of the window rim
     // on the owner's own complaint ("that pink i dont want") — it changed the
@@ -100,7 +98,7 @@ Item {
     //   d8a464 = _ramps.gold[2] (_palette_fixed.gold_glow/rich_gold)   9.167:1
     readonly property var heavyStops: ["9b621b", "d8a464", "9b621b", "d8a464", "9b621b", "d8a464"]
 
-    // ══ the look-aware rim · 2026-09-15 ════════════════════════
+    // ══ TRK-4173 · the look-aware rim · 2026-09-15 ════════════════════════
     // Owner, on a MAGMA desktop: "i dont see the borders glowing and
     // pulsating to the music".
     //
@@ -148,11 +146,15 @@ Item {
     // colour and back is the entire point. Agreeing with applyHyprLook
     // matters more here than matching glacier's ratio digit for digit.
     readonly property bool _magma: Theme.lookMagma
-    readonly property string cLightA:   root._magma ? "f7a83b" : "7fe8ff"
-    readonly property string cLightB:   root._magma ? "ffd27a" : "b7e6f2"
-    readonly property string cDarkEnd:  root._magma ? "b0653a" : "4f7fa6"
-    readonly property string cHaloDeep: root._magma ? "6b2a15" : "274b7a"
-    // ── STRIKE COLOUR · why magma goes WHITE-HOT ──────────────
+    // 12-12 (the owner: "make the edge match the rest of the system"): under black-from-the-glass the rim is the WIDGETS'
+    // dark edge (#383739 measured on Vitals), the halo plum, and the beat strikes it white. No gold, cream or teal.
+    // No gold, cream or teal. _tone = Theme.mxBleed; the other looks are unchanged.
+    readonly property bool _tone: Theme.mxBleed && !Theme.lookMagma
+    readonly property string cLightA:   root._tone ? "403e45" : root._magma ? "f7a83b" : root.hex6(Theme.windowRimA)
+    readonly property string cLightB:   root._tone ? "38363c" : root._magma ? "ffd27a" : root.hex6(Theme.windowRimB)
+    readonly property string cDarkEnd:  root._tone ? "2a282e" : root._magma ? "b0653a" : root.hex6(Theme.windowRimDark)
+    readonly property string cHaloDeep: root._tone ? "3a1436" : root._magma ? "6b2a15" : root.hex6(Theme.windowGlowDeep)
+    // ── STRIKE COLOUR · why magma goes WHITE-HOT · TRK-4176 ──────────────
     // First pass used ff7847 / ff9a3c -- the look's own ember and gold.
     // Correct by the contrast table, and nearly invisible in motion, for a
     // reason the ice column hides: on ICE the strike jumps FAMILY, glacier
@@ -172,8 +174,8 @@ Item {
     // could: every value on the path from b0653a to fff3d0 is BRIGHTER than
     // the resting stop, so the 3:1 state minimum is cleared by more during
     // the strike than at rest, not less.
-    readonly property string cStrikeA:  root._magma ? "fff3d0" : "aa6ece"
-    readonly property string cStrikeB:  root._magma ? "ffdfa0" : "d765a2"
+    readonly property string cStrikeA:  root._tone ? "ffffff" : root._magma ? "fff3d0" : root.hex6(Theme.windowGlowStrike)
+    readonly property string cStrikeB:  root._tone ? "ffffff" : root._magma ? "ffdfa0" : root.hex6(Theme.windowGlowStrike)
     // How far the strike is allowed to pull the rim off its resting pair.
     // ICE stays at the long-standing 0.72 -- it changes hue family, so it
     // never needed more. MAGMA is a luminance-only move toward a colour
@@ -182,24 +184,25 @@ Item {
     // to be visible at all.
     readonly property real strikeMix: root._magma ? 0.95 : 0.72
     // 2026-11-27 (the owner: "plum and glacier fading into each other", then 11-28: the GLOW only, keep
-    // the edges): glacier look only, the outer glow drifts glacier[5] <-> Theme.plumGlow. Magma unchanged.
+    // the edges): glacier look only, the outer glow drifts glacier[5] <-> Theme.plumLit. Magma unchanged.
     // 2026-12-02 (suxyn-glow-follows-look): the GLOW colours are no longer literals. They are read from
     // Theme, so every window's shadow follows the one live look and re-pushes the moment a token moves.
     // Cool end = the look's teal glow (the ice/Alien accent), warm end = burnt copper (the warm accent
     // woven into the one look), strike = the lit copper. The rim/edges below stay the original glacier
     // pair on purpose (the owner 11-28: the glow only, never the edges). Theme tokens are opaque, so
     // "#rrggbb" -> "rrggbb" is exact.
+    // 2026-12-06 · ROSE (decision #97): with `material_rose` on the GLOW drifts periwinkle <-> rose. The edges stay glacier.
+    readonly property bool _rose: Theme.rose && !root._magma
     function hex6(c): string { return String(c).replace("#", "").slice(-6).toLowerCase(); }
-    readonly property string gCool:   root.hex6(Theme.windowGlowCool)    // ice: glacier #b7e6f2 (approved 11-28)
-    readonly property string gWarm:   root.hex6(Theme.windowGlowWarm)    // ice: plum glow #d765a2
-    readonly property string gStrike: root.hex6(Theme.windowGlowWarm)   // the beat strike lights toward the warm end, as before
+    readonly property string gCool:   root._tone ? "6a2862" : root.hex6(root._magma ? Theme.windowGlowCool : Theme.windowGlow)    // ice: glacier #b7e6f2 (approved 11-28)
+    readonly property string gWarm:   root._tone ? "4a1a45" : root.hex6(root._magma ? Theme.windowGlowWarm : Theme.windowGlow)
+    readonly property string gStrike: root._tone ? "8a3a80" : root.hex6(root._magma ? Theme.windowGlowWarm : Theme.windowGlowStrike)   // the beat strike lights toward the warm end, as before
     function glowAt(t: real): string { return mixHex(root.gCool, root.gWarm, t); }
-    // A look/token change can come with Prefs.applyHyprLook() writing the rim itself, so these re-send
-    // every keyword rather than only the ones whose text moved (Q-002).
-    onGCoolChanged: root._forceAll()
-    onGWarmChanged: root._forceAll()
-    onGStrikeChanged: root._forceAll()
-    on_MagmaChanged: root._forceAll()
+    Connections { target: Theme; function onMxBleedChanged() { root.request(); } }
+    onGCoolChanged: root.request()
+    on_ToneChanged: root.request()
+    onGWarmChanged: root.request()
+    onGStrikeChanged: root.request()
     readonly property string cIce:      "7fe8ff"
     readonly property string cPlum:     "ae206c"
     readonly property string cIceGlow:  "b7e6f2"
@@ -209,7 +212,7 @@ Item {
     // carry a 16 s fade and the explicit goal was to not be "the old 50 ms
     // beat writer".
     //
-    // 120 ms cannot render a beat. After the decay fix a strike
+    // TRK-4176: 120 ms cannot render a beat. After the decay fix a strike
     // rises and falls in ~114 ms, which is SHORTER than the write interval —
     // so the writer samples the strike envelope at a slower rate than the
     // envelope itself and lands on a random phase of it, missing most peaks
@@ -221,7 +224,12 @@ Item {
     // attack and the fall rather than one arbitrary point on it. It is still
     // a batched hyprctl, one process per write, and only while audio is hot;
     // the slow fade alone would not justify it, a beat does.
-    readonly property int updateMs: 500
+    // 12-12 ~3:35 AM the owner: "dosent even go to the beat of the music like it use to". 500 ms (perf work) undersampled every
+    // ~114 ms strike. Fast ONLY while music is hot; idle stays at 500 ms so idle CPU is unchanged.
+    // 12-12 ~3:45 AM the owner: "no make the edge the same as the widgets take the pulsate to the beat away ... I just want the
+    // edge to match everything else": under _tone the edge is STILL (no beat, no fade), only the widget colours.
+    readonly property bool _beatLive: !root._tone && Beat.enabled && Beat.hot && !Prefs.reducedMotion
+    readonly property int updateMs: root._beatLive ? 60 : 500
     readonly property int fadeMs: 16000     // one light↔dark glacier cycle
     property bool _dirty: false
     property real iceT: 0                   // 0 light glacier … 1 darker
@@ -247,7 +255,7 @@ Item {
     // Cost is unchanged: no new writer and no new timer. The existing 120 ms
     // fade timer already calls request() ~8x/s and now simply samples a value
     // that moves. The old 50 ms beat writer is NOT coming back.
-    readonly property real strike: (Beat.enabled && Beat.hot) ? Beat.kick : 0
+    readonly property real strike: (!root._tone && Beat.enabled && Beat.hot) ? Beat.kick : 0
 
     // The active window carries the beat; everything else only breathes with
     // it. Every rim on screen striking at full depth stops reading as rhythm
@@ -268,10 +276,6 @@ Item {
     property int  _restAlphaIn:  0x33
     property string _restHex:    root.cLightB
     property string _restHexIn:  "000000"
-    // The probes below answer after the first write; the resting halo they read is sent then (Q-002: the
-    // writer no longer re-sends everything every tick, so it has to be told).
-    on_RestRangeChanged: root.request()
-    on_RestAlphaChanged: root.request()
     // Idle halo is glacier[5], not the compositor's leftover #1e03ad
     // (NYXUS purple). The slow fade mixes this toward glacier[3].
 
@@ -351,106 +355,23 @@ Item {
         }
     }
 
-    // ══ WHEN NOBODY CAN SEE A RIM, NOTHING IS WRITTEN (Q-002 / AUD-009, 2026-12-04) ══════════════════
-    // This used to run forever: a 500 ms timer and one `hyprctl --batch` of EIGHT keywords per tick, locked,
-    // blanked, on an empty desktop, all day. Every `keyword` that names a border or a decoration makes
-    // Hyprland damage every monitor and re-lay-out every window (hyprctl.cpp dispatchKeyword), so an idle
-    // desktop re-composited in full twice a second and qs forked hyprctl twice a second for it.
-    //
-    // The glow itself is unchanged — same 16 s fade, same 500 ms writes, same colours, same strike. What
-    // changed is WHEN it is written:
-    //   · `live` — only while a rim can actually be seen:
-    //       locked       the session lock covers every output (shell.qml passes Lock's own `locked`)
-    //       covered      the screensaver is up over every output (shell.qml passes its `shown`)
-    //       away         5 min with no input and no idle inhibitor (ext-idle-notify; a playing video
-    //                    holds an inhibitor, so a film keeps its rims). Music that is audibly playing
-    //                    (`Beat.hot`) counts as being there: the strike keeps pulsing to it.
-    //                    ⚠ ONLY when something will cover the screen by then anyway (Q-002 D1, Gate 2):
-    //                    the screensaver is on and its delay is <= the away timeout (`_awayCovers`).
-    //                    With the saver off (or set longer) nothing covers the screen, a person reading
-    //                    a long page with hands off the mouse would SEE the rim stop breathing, and the
-    //                    look is never traded for speed (decision #20) — so then `away` stops nothing.
-    //                    The shell has no display-off (DPMS) setting of its own to test; a blanked
-    //                    output is already handled by the compositor not presenting frames.
-    //       no window    Hyprland borders and shadows exist only on windows; with no window on any
-    //                    shown workspace there is no rim anywhere to change.
-    //     While not live the timer stops (no wakeups) and the fade PARKS: its phase only advances while
-    //     live, so when a rim can be seen again it carries on from the colour it was left at, not with a
-    //     jump to wherever a wall clock would have put it.
-    //   · per keyword — a keyword is sent only when its text differs from what was last sent. The three
-    //     constants (border_size, rounding_power, borderangle) go once, and again after anything that
-    //     can have replaced them: a Hyprland config reload, a look change, coming back from not-live.
-    //     Near the ends of the fade the 8-bit colours repeat for a few ticks; those ticks send nothing.
-    // `away` is AwayWatch's (Q-002b): the same IdleMonitor (300 s, inhibitors respected) and the same
-    // Beat.hot rule that lived here, moved to one place so the bar fog's away pause reads the identical answer.
-    // The D1 condition (`_awayCovers`) stays HERE: it is the rim's own rule, not the fog's.
-    property bool locked: false
-    property bool covered: false
-    // D1: true only when the screensaver will be up over the screen no later than `away` fires.
-    readonly property bool _awayCovers: Prefs.saverEnabled && Prefs.saverSecs <= AwayWatch.timeoutSecs
-    // A window counts when its workspace is the one shown on its monitor (`active`), or it sits on a special
-    // workspace (scratchpad) that a monitor is showing right now. Minimised windows live on
-    // `special:minimized`, which is never shown, so they do not keep the writer awake. Fail OPEN: a window
-    // whose workspace is not known yet counts as shown, so a rim is never left stale by a tracking gap.
-    // (Checked read-only against the live Hyprland 0.56.2 with Quickshell 0.3.2, 2026-12-04: toplevels map
-    // to workspaces, `active` is true only for the shown one, special:minimized is id -98 / active false,
-    // and a monitor's IPC object carries `specialWorkspace` {id: 0} when none is open.)
-    readonly property var _specialShown: {
-        const ms = (Hyprland.monitors && Hyprland.monitors.values) ? Hyprland.monitors.values : [];
-        const out = [];
-        for (let i = 0; i < ms.length; i++) {
-            const o = ms[i] ? ms[i].lastIpcObject : null;
-            const sp = o ? o.specialWorkspace : null;
-            if (sp && Number(sp.id) !== 0) out.push(Number(sp.id));
-        }
-        return out;
-    }
-    readonly property bool _windowsShown: {
-        const tl = (Hyprland.toplevels && Hyprland.toplevels.values) ? Hyprland.toplevels.values : [];
-        const sp = root._specialShown;
-        for (let i = 0; i < tl.length; i++) {
-            const ws = tl[i] ? tl[i].workspace : null;
-            if (!ws || (ws.id >= 0 && ws.active) || (ws.id < 0 && sp.indexOf(ws.id) >= 0))
-                return true;
-        }
-        return false;
-    }
-    readonly property bool live: !root.locked && !root.covered && root._windowsShown
-                                 && (!root._awayCovers || !AwayWatch.away)
-    onLiveChanged: {
-        if (!root.live) return;
-        root._lastTickMs = Date.now();
-        root._forceAll();
-    }
-    Connections {
-        target: Hyprland
-        // A config reload (an edit to hyprland.conf, autoreload) puts every option back to the file's
-        // value, constants included, so the next write re-sends all of them.
-        function onRawEvent(event) {
-            if (event.name === "configreloaded") root._forceAll();
-            // a scratchpad opened or closed: the monitors' IPC objects carry which one is shown
-            else if (event.name === "activespecial" || event.name === "activespecialv2") specialRefresh.restart();
-        }
-    }
-
-    Timer { id: specialRefresh; interval: 60; onTriggered: Hyprland.refreshMonitors() }
-
     // ── slow glacier fade (owner 11:29: keep the glow, no music) ─────────
-    // The phase is real time accumulated while live (one tick is ~updateMs; a late tick is capped at two),
-    // so while it runs it moves exactly like the old `Date.now()` sine.
-    property real _phaseMs: Date.now() % root.fadeMs
-    property real _lastTickMs: Date.now()
     Timer {
         interval: root.updateMs
         repeat: true
-        running: root.live
+        running: !Prefs.reducedMotion && !root._tone
         onTriggered: {
-            const now = Date.now();
-            root._phaseMs = (root._phaseMs + Math.max(0, Math.min(2 * root.updateMs, now - root._lastTickMs))) % root.fadeMs;
-            root._lastTickMs = now;
-            root.iceT = 0.5 + 0.5 * Math.sin(root._phaseMs * Math.PI * 2 / root.fadeMs);
+            root.iceT = 0.5 + 0.5 * Math.sin(Date.now() * Math.PI * 2 / root.fadeMs);
             root.request();
         }
+    }
+    // 12-12 ~4:05 AM: under _tone the edge is still, so nothing re-wrote it after an outside writer (nyxus-beatd's exit left a
+    // brown rim). Re-assert the still edge every 5 s: one batched hyprctl per 5 s, idle cost negligible.
+    Timer {
+        interval: 5000
+        repeat: true
+        running: root._tone
+        onTriggered: root.write()
     }
 
     // ── the writer: one hyprctl, at most every updateMs ─────────────────
@@ -458,12 +379,6 @@ Item {
         if (throttle.running) { _dirty = true; return; }
         write();
         throttle.start();
-    }
-    // keyword -> the exact text last sent. Cleared = the next write sends every keyword.
-    property var _sent: ({})
-    function _forceAll(): void {
-        root._sent = ({});
-        root.request();
     }
     Timer {
         id: throttle
@@ -495,6 +410,11 @@ Item {
         let parts = [];
         for (let i = 0; i < 6; i++)
             parts.push("rgba(" + (i % 2 === 0 ? a : b) + "ff)");
+        // 12-11 BLACK FROM THE GLASS (sw-apps-1211): the focused window is told by the one light at its lit corner, fading
+        // into Onyx (it stands a little brighter on a beat); every other window simply ends in black. No ring, no gold.
+        const bleed = Theme.mxBleed && !root._magma;
+        if (bleed)
+            parts = ["rgba(ffffff" + Math.round(255 * (0.62 + 0.14 * (1 - t) + 0.24 * k)).toString(16).padStart(2, "0") + ")", "rgba(ffffff1a)", "rgba(050407ff)"];
 
         const aHi = Math.min(0x55, Math.round(0x33 * (1 + t * 0.35))).toString(16).padStart(2, "0");
         const aLo = Math.min(0x44, Math.round(0x26 * (1 + t * 0.35))).toString(16).padStart(2, "0");
@@ -502,12 +422,13 @@ Item {
         const ki = Math.max(0, Math.min(1, root.strikeInactive));
         const inParts = "rgba(" + mixHex(mixHex(root.cDarkEnd, root.cHaloDeep, t), root.cStrikeA, ki) + aHi + ") rgba("
                       + mixHex(mixHex(root.cHaloDeep, root.cDarkEnd, t), root.cStrikeA, ki) + aLo + ")";
+        const inBleed = "rgba(0504078c) rgba(05040754)";
 
         // THE HALO BLOOM. The shadow is the widest, softest thing the rim
         // owns, so pushing its range and alpha on the beat is what makes the
         // edge look like it is breathing rather than just changing colour.
         // This is the term you see from across the room.
-        // the beat terms were k*0.55 on range and k*1.30 on alpha.
+        // TRK-4176: the beat terms were k*0.55 on range and k*1.30 on alpha.
         // With `kick` pinned at a mean of 0.816 and never falling below
         // 0.668, those terms were effectively a constant offset rather than
         // a modulation -- the halo sat permanently near its bloom and had
@@ -515,21 +436,20 @@ Item {
         // these push the peak further so the swell is unmistakable: range
         // now 22 at rest to ~41 on a hit, alpha 0x3a to the 0xe0 ceiling.
         const shRange = Math.round(root._restRange * (1 + t * 0.18 + k * 0.90));
-        const shA = Math.min(0xe0, Math.round(root._restAlpha * (1 + t * 0.55 + k * 2.10)))
+        // Midnight Ink: one SOFT edge glow (the mock), so the halo is held to 55 % of the compositor's resting alpha
+        const shA = Math.min(0xe0, Math.round(root._restAlpha * (root._rose ? 0.55 : 1) * (1 + t * 0.55 + k * 2.10)))
                         .toString(16).padStart(2, "0");
         const shIn = Math.min(0x66, Math.round(root._restAlphaIn * (1 + t * 0.40 + ki * 0.60)))
                         .toString(16).padStart(2, "0");
         const shBase = root._magma ? mixHex(root.cLightB, root.cHaloDeep, t) : root.glowAt(t);
-        const shCol = mixHex(shBase, root._magma ? root.cStrikeB : root.gStrike, k * 0.65);
-        const shColIn = mixHex(root.cDarkEnd, root.cHaloDeep, t);
+        const shCol = bleed ? "050407" : mixHex(shBase, root._magma ? root.cStrikeB : root.gStrike, k * 0.65);      // bleed: the halo is black and swells
+        const shColIn = bleed ? "050407" : mixHex(root.cDarkEnd, root.cHaloDeep, t);
 
-        // Q-002: the same eight keywords with the same text as before, as [keyword, value] pairs, so that
-        // only the ones whose text changed are sent (see WHEN NOBODY CAN SEE A RIM above).
-        const kw = [
-            ["general:col.active_border", parts.join(" ") + " 45deg"],
-            ["general:col.inactive_border", inParts + " 135deg"],
+        Quickshell.execDetached(HyprCompat.batchCommand(
+            "keyword general:col.active_border " + parts.join(" ") + " 45deg ; "
+          + "keyword general:col.inactive_border " + (bleed ? inBleed : inParts) + " 135deg ; "
           // ── border_size: 1, which is what the profile actually declares ──
-          // this line forced 3 while `nyxus-hyprland-general.conf`
+          // WIP-779: this line forced 3 while `nyxus-hyprland-general.conf`
           // and `hyprland.conf` BOTH declare 1, under a comment in this file
           // claiming "both say 3". They do not. Because a `hyprctl keyword`
           // beats a config and this writer runs every `updateMs` (120 ms),
@@ -550,7 +470,7 @@ Item {
           // real finding, and the note above about the rotating sweep no
           // longer needing 3 px still stands.
           //
-          // 2026-09-15: 1 px went too far the other way. The
+          // TRK-4175, 2026-09-15: 1 px went too far the other way. The
           // owner asked to see the pulse working and could not, and a 1 px
           // line is not visible as a pulse from a seating distance no
           // matter how correct its contrast is. 2 px is the compromise:
@@ -566,34 +486,12 @@ Item {
           // WIP-777 focus-contrast floor — enforced PER STOP, per look, in
           // the TRK-4173 table near the top of this file — and they are
           // untouched above.
-            ["general:border_size", "2"],
-            ["decoration:rounding_power", "2"],
-            ["animation", "borderangle,0"],
-            ["decoration:shadow:range", String(shRange)],
-            ["decoration:shadow:color", "rgba(" + shCol + shA + ")"],
-            ["decoration:shadow:color_inactive", "rgba(" + shColIn + shIn + ")"]
-        ];
-        const sent = root._sent;
-        let batch = "";
-        for (let i = 0; i < kw.length; i++) {
-            const key = kw[i][0], val = kw[i][1];
-            if (key === "animation" && HyprCompat.lua) continue;   // 0.57 has no borderangle keyword (as before)
-            if (sent[key] === val) continue;
-            batch += (batch === "" ? "" : " ; ") + "keyword " + key + " " + val;
-            sent[key] = val;
-        }
-        if (batch === "") return;
-        root.writes++;
-        Quickshell.execDetached(HyprCompat.batchCommand(batch));
-    }
-    // How many hyprctl batches this file has started (read by `qs ipc call borderpulse state`).
-    property int writes: 0
-    IpcHandler {
-        target: "borderpulse"
-        function state(): string {
-            return JSON.stringify({ live: root.live, locked: root.locked, covered: root.covered, away: AwayWatch.idle, awayCovers: root._awayCovers,
-                                    windowsShown: root._windowsShown, writes: root.writes, iceT: root.iceT });
-        }
+          + "keyword general:border_size 2 ; "
+          + "keyword decoration:rounding_power 2 ; "
+          + (HyprCompat.lua ? "" : "keyword animation borderangle,0 ; ")
+          + "keyword decoration:shadow:range " + shRange + " ; "
+          + "keyword decoration:shadow:color rgba(" + shCol + shA + ") ; "
+          + "keyword decoration:shadow:color_inactive rgba(" + shColIn + shIn + ")"));
     }
 
     // Mix two "rrggbb" hexes by t (0..1). Light glacier t=0; darker t=1.

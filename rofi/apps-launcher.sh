@@ -28,7 +28,7 @@ menu() {
   Browser
   Launcher (drun)
 🔧 Tools
-  Wallpaper Studio
+  Wallpaper
   Screenshot (region)
   Key Cheat Sheet
   Power Menu
@@ -65,7 +65,7 @@ case "$pick" in
   *Files*)            nyxus-files 2>/dev/null || nautilus ~ ;;
   *Browser*)          (command -v chromium >/dev/null && chromium) || firefox ;;
   *Launcher*)         rofi -show drun -theme "$THEME" ;;
-  *Wallpaper\ Studio*) /usr/local/bin/nyxus wallpaper_studio & ;;
+  *Wallpaper*)        /usr/local/bin/nyxus-settings wallpaper & ;;
   *Screenshot*)       nyxus-screenshot region ;;
   *Cheat\ Sheet*)     bash ~/.config/rofi/cheatsheet.sh & ;;
   *Power\ Menu*)      bash ~/.config/rofi/power.sh ;;

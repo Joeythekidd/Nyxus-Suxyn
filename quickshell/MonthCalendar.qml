@@ -58,14 +58,14 @@ Item {
     // Ice day stone — same rungs as SetIceFace. Today was Theme.sweep0→sweep2
     // (`#0aa2d6` fill, banned). Magma none. Hover glacier[5], focus glacier[0].
     readonly property color iceElevated: Theme.elevated                 // #071318
-    readonly property color iceSeam:     Theme.lookSeam   // #4f7fa6
-    readonly property color icePeak: Theme.stateLayer[6]   // #eefcff
-    readonly property color iceHover: Theme.stateLayer[5]   // #b7e6f2
-    readonly property color iceFocus: Theme.stateLayer[0]   // #7fe8ff
+    readonly property color iceSeam:     Theme.seamInk   // #4f7fa6
+    readonly property color icePeak: Theme.litState[6]   // #eefcff
+    readonly property color iceHover: Theme.litState[5]   // #b7e6f2
+    readonly property color iceFocus: Theme.litState[0]   // #7fe8ff
 
     // Emitted when a day is tapped. The calendar does not own what happens
     // next — a month grid is the wrong place to host an editor — so it reports
-    // the day and whoever embedded it decides. one store, many views.
+    // the day and whoever embedded it decides. WIP-108: one store, many views.
     signal daySelected(int y, int m, int d)
 
     function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
@@ -81,7 +81,7 @@ Item {
         calRoot.viewMonth = calRoot.now.getMonth();
     }
 
-    // ── THE GRID IS AS MANY ROWS AS THE MONTH HAS ────────────
+    // ── TRK-2902 · THE GRID IS AS MANY ROWS AS THE MONTH HAS ────────────
     // Computed from the month, not counted by hand: offset + length, rounded
     // up to whole weeks. A 28-day February that begins on a Monday resolves
     // to FOUR rows.
@@ -99,7 +99,10 @@ Item {
     // §11.1: a live control is a chip of the material. Ice day stones stay
     // the face; this is the shared edge, not a second fill (body/glaze/bleed
     // off so it does not veil the elevated chips).
-    GlassEdge {
+    SeptGlassEdge {
+        // one-surface-1212: the month grid is content printed on the panel's glass; a second glass edge around it is a
+        // nested surface (the owner 12-12), so it is not drawn under the one-surface rule. Undo: glass_one_surface = false.
+        visible: !Theme.oneSurface
         anchors.fill: parent
         radiusTL: Theme.r2
         radiusTR: Theme.r2
@@ -118,16 +121,17 @@ Item {
         property string glyphName: "chevronLeft"
         signal tapped()
         width: 24; height: 24
-        Rectangle {
+        RoseFace {
+            plain: true; asRow: true; hot: arrowHov.hovered; pressed: arrowTap.pressed
             anchors.fill: parent
             radius: Theme.s2
-            color: Theme.soften(Theme.stateLayer[5], arrowTap.pressed ? 0.26 : (arrowHov.hovered ? 0.16 : 0))
+            color: Theme.soften(Theme.litState[5], arrowTap.pressed ? 0.26 : (arrowHov.hovered ? 0.16 : 0))
         }
         ChipGlyph {
             x: 4; y: 4
             name: arrow.glyphName
-            color: arrowTap.pressed ? Theme.stateLayer[0]
-                 : (arrowHov.hovered ? Theme.text : Theme.textMuted)
+            color: arrowTap.pressed ? Theme.litState[0]
+                 : (arrowHov.hovered ? Theme.swText : Theme.swBody)
         }
         HoverHandler { id: arrowHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: arrowTap; onTapped: arrow.tapped() }
@@ -153,8 +157,9 @@ Item {
                 renderType: Theme.textCrisp
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.round((parent.height - height) / 2)
+                textFormat: Text.PlainText
                 text: calRoot.monthNames[calRoot.viewMonth] + " " + calRoot.viewYear
-                color: !calRoot.onThisMonth && titleTap.pressed ? calRoot.iceFocus : Theme.text
+                color: !calRoot.onThisMonth && titleTap.pressed ? calRoot.iceFocus : Theme.swText
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 font.weight: Font.Medium
@@ -170,8 +175,8 @@ Item {
                 x: Math.round(title.x + title.width + Theme.s3)
                 y: Math.round(title.y + title.baselineOffset - todayLink.baselineOffset)
                 text: qsTr("TODAY")
-                color: todayTap.pressed ? Theme.text
-                     : (todayHov.hovered ? calRoot.icePeak : Theme.lookHot)
+                color: todayTap.pressed ? Theme.swText
+                     : (todayHov.hovered ? calRoot.icePeak : Theme.rose ? Theme.weaveGlow : Theme.lookHot)
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.weight: Theme.wStrong
@@ -199,8 +204,9 @@ Item {
                     // Centred over its column, on a whole pixel.
                     x: calRoot.gridX + index * calRoot.cellW
                        + Math.round((calRoot.cellW - implicitWidth) / 2)
+                    textFormat: Text.PlainText
                     text: modelData
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
@@ -260,7 +266,11 @@ Item {
 
                     // Today only is a stone. Rest days stay open — 42 elevated
                     // discs read as a waffle, not a month.
-                    Rectangle {
+                    RoseFace {
+                        // ROSE (PORT.md 3.5): today is a lit disc, the chosen day a woken rim
+                        plain: true; small: true; roseRadius: calRoot.stone / 2; spillA: cell.isToday ? 0.6 : 0
+                        rimRest: 0; inkBody: cell.isToday || cell.isSelected || cellHov.hovered
+                        on: cell.isToday; hot: cellHov.hovered || cell.isSelected; pressed: cellTap.pressed
                         x: Math.floor((cell.width - calRoot.stone) / 2)
                         y: 0
                         width: calRoot.stone
@@ -272,28 +282,29 @@ Item {
                              : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.14)
                              : (cellHov.hovered ? Theme.soften(calRoot.iceHover, 0.18) : "transparent")))
                         border.width: (cell.isToday || cell.isSelected || cellHov.hovered) ? 1 : 0
-                        border.color: cell.isToday ? Theme.soften(Theme.copper, 0.85)     // copper weave: today's edge
+                        border.color: cell.isToday ? Theme.soften(Theme.weave, 0.85)     // copper weave: today's edge
                                     : (cell.isSelected ? Theme.soften(calRoot.iceHover, 0.70) : calRoot.iceHover)
 
                         Rectangle {
-                            visible: cell.isToday
+                            visible: cell.isToday && !Theme.rose
                             x: 6; y: 3
                             width: 8
                             height: 1
-                            // teal catch, not glacier[6] ice.
-                            color: Theme.soften(Theme.teal, cellHov.hovered ? 0.70 : 0.38)
+                            // TRK-3057 — teal catch, not glacier[6] ice.
+                            color: Theme.soften((Theme.mxBleed ? Theme.mbW : Theme.teal), cellHov.hovered ? 0.70 : 0.38)
                         }
 
                         Text {
                             renderType: Theme.textCrisp
                             anchors.centerIn: parent
+                            textFormat: Text.PlainText
                             text: cell.dayNum
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: cell.isToday ? Font.DemiBold
                                        : (cell.isHoliday ? Font.Medium : Font.Normal)
-                            color: cell.isToday ? Theme.teal
-                                 : (cell.isHoliday ? Theme.tealGlow : Theme.textMuted)
+                            color: cell.isToday ? (Theme.rose ? Theme.roseWhite : (Theme.mxBleed ? Theme.mbW : Theme.teal))
+                                 : (cell.isHoliday ? Theme.tealInk : Theme.textSoft)
                         }
                     }
 
@@ -314,22 +325,22 @@ Item {
                         Rectangle {
                             visible: cell.isHoliday || cell.isSeason
                             width: 3; height: 3; radius: 1
-                            color: Theme.teal
+                            color: Theme.rose ? Theme.rosePink : (Theme.mxBleed ? Theme.mbW : Theme.teal)
                         }
                         Rectangle {
                             visible: cell.isDst
                             width: 3; height: 3; radius: 1
-                            color: Theme.goldGlow
+                            color: Theme.swGoldGlow
                         }
                         Rectangle {
                             visible: (cell.isObservance || cell.isObserved) && !cell.isHoliday
                             width: 3; height: 3; radius: 1
-                            color: Theme.textDim
+                            color: Theme.swLabel
                         }
                         Rectangle {
                             visible: cell.extra > 0
                             width: 3; height: 3
-                            color: Theme.gold
+                            color: (Theme.mxBleed ? Theme.mbW : Theme.gold)
                         }
                     }
 

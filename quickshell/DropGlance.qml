@@ -219,12 +219,13 @@ Item {
         property string text: ""
         property real tone: 0.3
         property string tail: ""
-        property color tailColor: Theme.textMuted
+        property color tailColor: Theme.swBody
         spacing: Theme.s4
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: head.text
-            color: Theme.textDim
+            color: Theme.swLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -244,11 +245,12 @@ Item {
     }
 
     // a recessed well the lists and the editor sit in
-    component Well: Rectangle {
+    component Well: RoseFace {
+        plain: true; bleedPool: true; asWell: true; roseRadius: Theme.rPlate
         radius: Theme.r1
-        color: Theme.soften(Theme.text, 0.035)
+        color: Theme.swSoft(Theme.washInk, 0.035)
         border.width: 1
-        border.color: Theme.soften(Theme.lookSeam, Theme.lookMagma ? 0.5 : 0.38)
+        border.color: Theme.soften(Theme.seamInk, Theme.lookMagma ? 0.5 : 0.38)
     }
 
     // a quiet text button (PIN, COPY …) — tracked micro caps that lights on hover
@@ -259,26 +261,28 @@ Item {
         signal clicked()
         implicitWidth: lab.implicitWidth + Theme.s4
         implicitHeight: 20
-        Rectangle {
+        RoseFace {
+            plain: true; bleedPool: true; small: true; on: mini.on; pressed: rfTap1.pressed; hot: mh.hovered; visible: !Theme.rose || mini.on || mh.hovered; roseRadius: 4; spillA: 0
             anchors.fill: parent
             radius: 4
-            color: mini.on ? Theme.soften(Theme.tokenAccentPrimary, 0.22) : (mh.hovered ? Theme.soften(Theme.text, 0.10) : "transparent")
+            color: mini.on ? Theme.soften(Theme.swPrime, 0.22) : (mh.hovered ? Theme.swSoft(Theme.washInk, 0.10) : "transparent")
             border.width: mini.on ? 1 : 0
-            border.color: Theme.soften(Theme.tokenAccentPrimary, 0.6)
+            border.color: Theme.soften(Theme.swPrime, 0.6)
         }
         Text {
             id: lab
             anchors.centerIn: parent
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: mini.text
-            color: mini.on ? Theme.text : (mh.hovered ? Theme.text : Theme.textMuted)
+            color: mini.on ? Theme.swText : (mh.hovered ? Theme.swText : Theme.swBody)
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
             font.letterSpacing: Theme.trackMicro
         }
         HoverHandler { id: mh }
-        TapHandler { onTapped: mini.clicked() }
+        TapHandler { id: rfTap1; onTapped: mini.clicked() }
     }
 
     function _ago(ts) {
@@ -335,8 +339,8 @@ Item {
         property string kind: "clouds"
         property bool day: true
         property real sz: 26
-        property color ink: Theme.text
-        property color sub: Theme.textMuted
+        property color ink: Theme.swText
+        property color sub: Theme.swBody
         width: sz; height: sz
         Canvas {
             id: wmCanvas
@@ -346,11 +350,12 @@ Item {
                 function onKindChanged() { wmCanvas.requestPaint(); }
                 function onDayChanged() { wmCanvas.requestPaint(); }
             }
+            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
                 var w = width, h = height, cx = w * 0.5, cy = h * 0.5, r = w * 0.26;
-                ctx.lineWidth = Math.max(1.4, w * 0.065);   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
+                ctx.lineWidth = Math.max(1.4, w * 0.065);
                 ctx.lineCap = "round"; ctx.lineJoin = "round";
                 var sunC = wm.day ? wm.ink : wm.sub;
                 function sun(ox, oy, rr) {
@@ -395,12 +400,12 @@ Item {
                     cloud(cx, cy - h * 0.08, w * 0.19); ctx.strokeStyle = wm.sub;
                     for (var i = 0; i < 3; i++) { var yy = cy + h * 0.18 + i * h * 0.12; ctx.beginPath(); ctx.moveTo(cx - w * 0.22, yy); ctx.lineTo(cx + w * 0.22, yy); ctx.stroke(); }
                 }
-                else if (k === "rain" || k === "heavyrain" || k === "drizzle" || k === "sleet") { cloud(cx, cy - h * 0.1, w * 0.18); drops(cx, cy + h * 0.24, k === "drizzle" ? 2 : 4, Theme.soften(Theme.tokenAccentPrimary, 0.9)); }
+                else if (k === "rain" || k === "heavyrain" || k === "drizzle" || k === "sleet") { cloud(cx, cy - h * 0.1, w * 0.18); drops(cx, cy + h * 0.24, k === "drizzle" ? 2 : 4, Theme.soften(Theme.swPrime, 0.9)); }
                 else if (k === "snow") {
                     cloud(cx, cy - h * 0.1, w * 0.18); ctx.fillStyle = wm.sub;
                     for (var i = 0; i < 3; i++) { var x = cx - w * 0.16 + i * w * 0.16; ctx.beginPath(); ctx.arc(x, cy + h * 0.26, w * 0.03, 0, Math.PI * 2); ctx.fill(); }
                 }
-                else if (k === "storm") { cloud(cx, cy - h * 0.1, w * 0.18); ctx.fillStyle = Theme.goldGlow; ctx.beginPath(); ctx.moveTo(cx, cy + h * 0.08); ctx.lineTo(cx - w * 0.08, cy + h * 0.28); ctx.lineTo(cx + w * 0.01, cy + h * 0.28); ctx.lineTo(cx - w * 0.06, cy + h * 0.46); ctx.lineTo(cx + w * 0.12, cy + h * 0.2); ctx.lineTo(cx + w * 0.02, cy + h * 0.2); ctx.closePath(); ctx.fill(); }
+                else if (k === "storm") { cloud(cx, cy - h * 0.1, w * 0.18); ctx.fillStyle = Theme.swGoldGlow; ctx.beginPath(); ctx.moveTo(cx, cy + h * 0.08); ctx.lineTo(cx - w * 0.08, cy + h * 0.28); ctx.lineTo(cx + w * 0.01, cy + h * 0.28); ctx.lineTo(cx - w * 0.06, cy + h * 0.46); ctx.lineTo(cx + w * 0.12, cy + h * 0.2); ctx.lineTo(cx + w * 0.02, cy + h * 0.2); ctx.closePath(); ctx.fill(); }
                 else if (k === "wind") { ctx.strokeStyle = wm.ink; for (var i = 0; i < 3; i++) { var yy = cy - h * 0.14 + i * h * 0.16; ctx.beginPath(); ctx.moveTo(cx - w * 0.24, yy); ctx.lineTo(cx + w * 0.12, yy); ctx.arc(cx + w * 0.12, yy + w * 0.06, w * 0.06, -Math.PI / 2, Math.PI / 2, false); ctx.lineTo(cx - w * 0.06, yy + w * 0.12); ctx.stroke(); } }
                 else { cloud(cx, cy, w * 0.2); }           // clouds / overcast
             }
@@ -416,53 +421,41 @@ Item {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width; height: 3; radius: 1.5
-            color: Theme.soften(Theme.text, 0.1)
+            color: Theme.swSoft(Theme.washInk, 0.1)
         }
         Rectangle {
             visible: pr.frac >= 0
             anchors.verticalCenter: parent.verticalCenter
             width: Math.round(parent.width * Math.max(0, Math.min(1, pr.frac))); height: 3; radius: 1.5
-            color: Theme.tokenAccentPrimary
+            color: Theme.swPrime
         }
     }
 
     // ── the hanging glass: the widget chip's own stack, square at the top so
     // the sheet reads as hung from the edge, not floating under it ──────────
-    Pane {
+    // polish-1207 F — THE TOP DROP-DOWN WAS MISSED BY THE WHOLE INK PASS (the owner, 12-07: "the top drop down
+    // isn't finished"). Rendered in the fence and he is right: it was the one floating surface in the system
+    // still reading plum/translucent while Settings, Start, the flyout and every sheet read near-black.
+    //
+    // MEASURED, not eyeballed: the sheet body samples rgb(15,15,25) — already the same near-black as a
+    // Settings window, so the "plum wash" I first read off the render was wrong and a floor changed nothing
+    // (before/after sampled identical). What this surface was actually missing was the DEEP SHADOW every
+    // other floating surface got in stage 3b-2 (Settings, Start, the flyout, toasts, the power menu) and
+    // never received here. The glass itself is untouched (rule 45).
+    DeepShadow {
+        anchors.fill: parent
+        radius: Theme.r3
+    }
+    // one-glass-builder-1212: stands on the one shared slab (was its own pane, swell, edge, mirror and seam; same values)
+    StartSlab {
         x: 0
         y: -Theme.s8
         width: parent.width
         height: parent.height + Theme.s8
-        elevation: 2
-        fill: Theme.panelMid
-        radius: Theme.r3
-        radiusTL: 0; radiusTR: 0
-
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r3
-            gradTop:  Theme.swellGroundTop
-            gradMid:  Theme.swellGroundMid
-            gradFoot: Theme.swellGroundFoot
-        }
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: 0; radiusTR: 0
-            radiusBR: Theme.r3; radiusBL: Theme.r3
-            body: 0; wash: 0; edging: Theme.edgeG(0.85)
-        }
-        MirrorEdge {
-            radiusTL: 0; radiusTR: 0
-            radiusBR: Theme.r3; radiusBL: Theme.r3
-            depth: 10; strength: 0.58
-        }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            borderWidth: Theme.lookOutlineW
-            borderColor: Theme.seamC(Theme.lookMagma ? 0.62 : 0.45)
-        }
+        cornerRadius: Theme.r3; radiusTL: 0; radiusTR: 0
+        level: 2; seam: true
+        bloomAtRest: true
+        mirrorStrength: 0.58
     }
 
     // ══ HEADER · time, weather, now playing — one slim line ══════════════
@@ -492,17 +485,17 @@ Item {
                 font.weight: Theme.wLabel
                 font.letterSpacing: Theme.trackTech
                 font.features: ({ "tnum": 1 })
-                color: Theme.text
+                color: Theme.swText
             }
             Text {
                 renderType: Theme.textCrisp
                 text: g.host ? g.host.clockDate : ""
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
-                color: Theme.textMuted
+                color: Theme.swBody
             }
         }
-        Rectangle { visible: g.host && (g.host.wxHas || g.host.mpHas); Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.lookSeam, 0.5) }
+        Rectangle { visible: g.host && (g.host.wxHas || g.host.mpHas); Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.seamInk, 0.5) }
 
         // weather
         RowLayout {
@@ -515,17 +508,17 @@ Item {
                 font.family: Theme.fTech
                 font.pixelSize: Theme.tTitle
                 font.weight: Theme.wLabel
-                color: Theme.text
+                color: Theme.swText
             }
             Text {
                 renderType: Theme.textCrisp
                 text: g.host ? (g.host.wxCond + "   " + g.host.wxHiLo) : ""
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
-                color: Theme.textMuted
+                color: Theme.swBody
             }
         }
-        Rectangle { visible: g.host && g.host.wxHas; Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.lookSeam, 0.5) }
+        Rectangle { visible: g.host && g.host.wxHas; Layout.preferredWidth: 1; Layout.preferredHeight: 22; color: Theme.soften(Theme.seamInk, 0.5) }
 
         // now playing
         RowLayout {
@@ -534,7 +527,7 @@ Item {
             Layout.maximumWidth: 420
             Rectangle {
                 Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5
-                color: g.host && g.host.mpPlaying ? Theme.tokenAccentPrimary : Theme.textDim
+                color: g.host && g.host.mpPlaying ? Theme.swPrime : Theme.swLabel
             }
             Text {
                 renderType: Theme.textCrisp
@@ -543,7 +536,7 @@ Item {
                 text: g.host ? (g.host.mpTitle + (g.host.mpSub ? "  —  " + g.host.mpSub : "")) : ""
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
-                color: Theme.text
+                color: Theme.swText
             }
             ProgressRail { Layout.preferredWidth: 96; frac: g.host ? g.host.mpFrac : -1 }
             Text {
@@ -551,7 +544,7 @@ Item {
                 text: g.host ? g.host.mpTimes : ""
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tMicro
-                color: Theme.textDim
+                color: Theme.swLabel
             }
         }
 
@@ -587,7 +580,7 @@ Item {
                 text: qsTr("SCRATCH & SCRIPTS"); tone: 0.1
                 tail: g.host && g.host.runBusy ? qsTr("RUNNING…")
                       : (g.host && g.host.saveStatus ? g.host.saveStatus.toUpperCase() : (g.dirty ? qsTr("UNSAVED") : ""))
-                tailColor: g.host && g.host.runBusy ? Theme.tokenAccentPrimary : Theme.textMuted
+                tailColor: g.host && g.host.runBusy ? Theme.swPrime : Theme.swBody
             }
 
             // toolbar: path · language · New · Save · Run
@@ -637,7 +630,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("RECENT")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
@@ -671,12 +664,13 @@ Item {
                                 required property int index
                                 readonly property bool cur: sf.modelData.path === pathField.text
                                 readonly property bool kb: scratchList.activeFocus && scratchList.currentIndex === sf.index
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; bleedPool: true; asRow: true; on: sf.cur; pressed: rfTap2.pressed; hot: sfh.hovered || sf.kb; rowLit: 0.35; edgeInk: sf.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
                                     anchors.fill: parent
                                     radius: 4
-                                    color: sf.cur ? Theme.soften(Theme.tokenAccentPrimary, 0.16) : (sfh.hovered || sf.kb ? Theme.soften(Theme.text, 0.08) : "transparent")
+                                    color: sf.cur ? Theme.soften(Theme.swPrime, 0.16) : (sfh.hovered || sf.kb ? Theme.swSoft(Theme.washInk, 0.08) : "transparent")
                                     border.width: sf.kb ? 1 : 0
-                                    border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
+                                    border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
                                 }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -686,21 +680,22 @@ Item {
                                         width: parent.width
                                         elide: Text.ElideRight
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: sf.modelData.name
                                         font.family: g.monoFamily
                                         font.pixelSize: Theme.typePx(11)
-                                        color: sf.cur ? Theme.text : Theme.textMuted
+                                        color: sf.cur ? Theme.swText : Theme.swBody
                                     }
                                     Text {
                                         renderType: Theme.textCrisp
                                         text: sf.modelData.ago
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tMicro
-                                        color: Theme.textDim
+                                        color: Theme.swLabel
                                     }
                                 }
                                 HoverHandler { id: sfh; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: { scratchList.currentIndex = sf.index; if (g.host) g.host.openScratch(sf.modelData.path); } }
+                                TapHandler { id: rfTap2; onTapped: { scratchList.currentIndex = sf.index; if (g.host) g.host.openScratch(sf.modelData.path); } }
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { scratchList.currentIndex = sf.index; g.scratchMenu(sf.modelData); } }
                             }
                             Text {
@@ -710,7 +705,7 @@ Item {
                                 text: qsTr("Nothing saved yet")
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
-                                color: Theme.textMuted
+                                color: Theme.swBody
                             }
                         }
                     }
@@ -725,7 +720,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("EDITOR")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
@@ -743,7 +738,7 @@ Item {
                             id: gutter
                             x: 1; y: 1
                             width: 34; height: parent.height - 2
-                            color: Theme.soften(Theme.text, 0.04)
+                            color: Theme.swSoft(Theme.washInk, 0.04)
                             Item {
                                 x: 0; y: Theme.s3 - edFlick.contentY
                                 width: parent.width
@@ -758,7 +753,7 @@ Item {
                                         text: index + 1
                                         font.family: g.monoFamily
                                         font.pixelSize: g.monoPx - 1
-                                        color: Theme.textDim
+                                        color: Theme.swLabel
                                     }
                                 }
                             }
@@ -785,8 +780,8 @@ Item {
                                 font.family: g.monoFamily
                                 font.pixelSize: g.monoPx
                                 font.kerning: false
-                                color: Theme.text
-                                text: Syn.highlight(ed.text, g.lang, g.pal)
+                                color: Theme.swText
+                                text: Syn.highlight(ed.text, g.lang, g.pal)   // plaintext-ok: ScratchSyntax escapes every token (_esc)
                             }
                             TextEdit {
                                 id: ed
@@ -798,14 +793,14 @@ Item {
                                 font.pixelSize: g.monoPx
                                 font.kerning: false
                                 color: "transparent"
-                                selectionColor: Theme.soften(Theme.tokenAccentPrimary, 0.34)
+                                selectionColor: Theme.soften(Theme.swPrime, 0.34)
                                 selectedTextColor: "transparent"
                                 selectByMouse: true
                                 persistentSelection: true
                                 tabStopDistance: tm.advanceWidth * 4
                                 cursorDelegate: Rectangle {
                                     width: 2
-                                    color: Theme.tokenAccentPrimary
+                                    color: Theme.swPrime
                                     visible: ed.activeFocus
                                 }
                                 TextMetrics { id: tm; font: ed.font; text: "M" }
@@ -834,7 +829,7 @@ Item {
                             text: qsTr("Write or paste a note or a script…   Ctrl+Enter runs · Ctrl+S saves")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: Theme.textDim
+                            color: Theme.swLabel
                         }
                     }
 
@@ -845,7 +840,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             text: qsTr("OUTPUT")
-                            color: Theme.textDim
+                            color: Theme.swLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
@@ -854,9 +849,9 @@ Item {
                         Rectangle {
                             visible: g.host && g.host.runExit !== undefined && g.host.runExit !== null && g.host.runExit >= 0 && !g.host.runBusy
                             radius: 4
-                            color: Theme.soften(g.host && g.host.runExit === 0 ? Theme.ok : Theme.danger, 0.2)
+                            color: Theme.soften(g.host && g.host.runExit === 0 ? Theme.swOk : Theme.swDanger, 0.2)
                             border.width: 1
-                            border.color: Theme.soften(g.host && g.host.runExit === 0 ? Theme.ok : Theme.danger, 0.6)
+                            border.color: Theme.soften(g.host && g.host.runExit === 0 ? Theme.swOk : Theme.swDanger, 0.6)
                             Layout.preferredHeight: 18
                             Layout.preferredWidth: exitLab.implicitWidth + Theme.s5
                             Text {
@@ -868,7 +863,7 @@ Item {
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Font.Medium
                                 font.letterSpacing: Theme.trackMicro
-                                color: Theme.text
+                                color: Theme.swText
                             }
                         }
                         Text {
@@ -878,7 +873,7 @@ Item {
                             text: g.host && g.host.runCmd ? "$ " + g.host.runCmd : ""
                             font.family: g.monoFamily
                             font.pixelSize: Theme.typePx(11)
-                            color: Theme.textMuted
+                            color: Theme.swBody
                         }
                     }
                     Well {
@@ -905,7 +900,7 @@ Item {
                                           : (g.host && g.host.runExit >= 0 ? qsTr("(no output)") : qsTr("Press Run — what the script prints appears here."))
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
-                                    color: Theme.textDim
+                                    color: Theme.swLabel
                                 }
                                 Text {
                                     visible: g.host && g.host.runOut !== ""
@@ -915,7 +910,7 @@ Item {
                                     text: g.host ? g.host.runOut : ""
                                     font.family: g.monoFamily
                                     font.pixelSize: Theme.typePx(11)
-                                    color: Theme.text
+                                    color: Theme.swText
                                 }
                                 Text {
                                     visible: g.host && g.host.runErr !== ""
@@ -925,7 +920,7 @@ Item {
                                     text: g.host ? g.host.runErr : ""
                                     font.family: g.monoFamily
                                     font.pixelSize: Theme.typePx(11)
-                                    color: Theme.danger
+                                    color: Theme.swDanger
                                 }
                             }
                         }
@@ -981,12 +976,13 @@ Item {
                         readonly property bool kb: fileList.activeFocus && fileList.currentIndex === fr.index
                         width: fileList.width
                         height: 38
-                        Rectangle {
+                        RoseFace {
+                            plain: true; bleedPool: true; asRow: true; pressed: frMouse.pressed; hot: frh.hovered || fr.kb; edgeInk: fr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
                             anchors.fill: parent
                             radius: 4
-                            color: frh.hovered || fr.kb ? Theme.soften(Theme.text, 0.08) : "transparent"
+                            color: frh.hovered || fr.kb ? Theme.swSoft(Theme.washInk, 0.08) : "transparent"
                             border.width: fr.kb ? 1 : 0
-                            border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
+                            border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
                         }
                         Column {
                             anchors.verticalCenter: parent.verticalCenter
@@ -996,19 +992,21 @@ Item {
                                 width: parent.width
                                 elide: Text.ElideMiddle
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: fr.modelData.name
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
-                                color: Theme.text
+                                color: Theme.swText
                             }
                             Text {
                                 width: parent.width
                                 elide: Text.ElideRight
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: fr.modelData.sub
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
-                                color: Theme.textDim
+                                color: Theme.swLabel
                             }
                         }
                         HoverHandler { id: frh; cursorShape: Qt.PointingHandCursor }
@@ -1044,7 +1042,7 @@ Item {
                         text: qsTr("No recent files")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textMuted
+                        color: Theme.swBody
                     }
                 }
             }
@@ -1103,33 +1101,36 @@ Item {
                         function blink() { cr.flash = true; flashOff.restart(); }
                         width: clipList.width
                         height: 36
-                        Rectangle {
+                        RoseFace {
+                            plain: true; bleedPool: true; asRow: true; on: cr.flash; pressed: rfTap3.pressed; hot: crh.hovered || cr.kb; edgeInk: cr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
                             anchors.fill: parent
                             radius: 4
-                            color: cr.flash ? Theme.soften(Theme.tokenAccentPrimary, 0.28) : (crh.hovered || cr.kb ? Theme.soften(Theme.text, 0.08) : "transparent")
+                            color: cr.flash ? Theme.soften(Theme.swPrime, 0.28) : (crh.hovered || cr.kb ? Theme.swSoft(Theme.washInk, 0.08) : "transparent")
                             border.width: cr.kb ? 1 : 0
-                            border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
+                            border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
                             x: Theme.s3
-                            width: parent.width - Theme.s3 * 2 - pinBtn.width - Theme.s2
+                            width: parent.width - Theme.s3 * 2 - clipPinBtn.width - Theme.s2
                             elide: Text.ElideRight
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: cr.flash ? qsTr("Copied") : g.clipLabel(cr.modelData.text)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: cr.flash ? Theme.text : (cr.modelData.kind && cr.modelData.kind !== "text" ? Theme.textMuted : Theme.text)
+                            color: cr.flash ? Theme.swText : (cr.modelData.kind && cr.modelData.kind !== "text" ? Theme.swBody : Theme.swText)
                         }
                         HoverHandler { id: crh; cursorShape: Qt.PointingHandCursor }
                         TapHandler {
+                            id: rfTap3
                             onTapped: { clipList.currentIndex = cr.index; if (g.host) g.host.clipCopy(cr.modelData); cr.blink(); }
                         }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: { clipList.currentIndex = cr.index; g.clipMenu(cr.modelData); } }
                         Timer { id: flashOff; interval: 700; onTriggered: cr.flash = false }
                         Mini {
-                            id: pinBtn
+                            id: clipPinBtn
                             anchors.right: parent.right
                             anchors.rightMargin: Theme.s2
                             anchors.verticalCenter: parent.verticalCenter
@@ -1145,7 +1146,7 @@ Item {
                         text: qsTr("Nothing copied yet")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textMuted
+                        color: Theme.swBody
                     }
                 }
             }
@@ -1157,7 +1158,7 @@ Item {
                     text: qsTr("Click to copy · right-click for more")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
-                    color: Theme.textDim
+                    color: Theme.swLabel
                 }
                 AppGhost {
                     compact: true
@@ -1224,8 +1225,9 @@ Item {
                             spacing: Theme.s3
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: String(nr.modelData.app).toUpperCase()
-                                color: Theme.textDim
+                                color: Theme.swLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Font.Medium
@@ -1235,7 +1237,7 @@ Item {
                             Text {
                                 renderType: Theme.textCrisp
                                 text: String(nr.modelData.count || "")
-                                color: Theme.textMuted
+                                color: Theme.swBody
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tMicro
                             }
@@ -1244,16 +1246,17 @@ Item {
                         Item {
                             visible: nr.modelData.kind === "row"
                             anchors.fill: parent
-                            Rectangle {
+                            RoseFace {
+                                plain: true; bleedPool: true; asRow: true; pressed: rfTap4.pressed; hot: nrh.hovered || nr.kb || nr.opened; edgeInk: nr.kb ? Theme.swSoft(Theme.weave, 0.7) : "transparent"
                                 anchors.fill: parent
                                 radius: 4
-                                color: nrh.hovered || nr.kb || nr.opened ? Theme.soften(Theme.text, 0.06) : "transparent"
+                                color: nrh.hovered || nr.kb || nr.opened ? Theme.swSoft(Theme.washInk, 0.06) : "transparent"
                                 border.width: nr.kb ? 1 : 0
-                                border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: keyboard row edge
+                                border.color: Theme.swSoft(Theme.weave, 0.7)     // copper weave: keyboard row edge
                             }
                             Rectangle {
                                 x: Theme.s2; y: 8; width: 3; height: parent.height - 16; radius: 1.5
-                                color: nr.modelData.urgent ? Theme.danger : Theme.soften(Theme.tokenAccentPrimary, 0.5)
+                                color: nr.modelData.urgent ? Theme.swDanger : Theme.soften(Theme.swPrime, 0.5)
                             }
                             Column {
                                 x: Theme.s5
@@ -1263,11 +1266,12 @@ Item {
                                     width: parent.width
                                     elide: Text.ElideRight
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: nr.modelData.summary || ""
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     font.weight: Font.Medium
-                                    color: Theme.text
+                                    color: Theme.swText
                                 }
                                 Text {
                                     id: nBody
@@ -1276,10 +1280,11 @@ Item {
                                     wrapMode: nr.opened ? Text.Wrap : Text.NoWrap
                                     maximumLineCount: nr.opened ? 12 : 1
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: nr.opened ? String(nr.modelData.body || "") : String(nr.modelData.body || "").replace(/\s+/g, " ")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro + 1
-                                    color: Theme.textMuted
+                                    color: Theme.swBody
                                 }
                             }
                             Text {
@@ -1289,10 +1294,10 @@ Item {
                                 text: nr.modelData.ts ? g._ago(nr.modelData.ts) : ""
                                 font.family: Theme.fNum
                                 font.pixelSize: Theme.tMicro
-                                color: Theme.textDim
+                                color: Theme.swLabel
                             }
                             HoverHandler { id: nrh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: { noteList.currentIndex = nr.index; g.toggleNotice(nr.modelData); } }
+                            TapHandler { id: rfTap4; onTapped: { noteList.currentIndex = nr.index; g.toggleNotice(nr.modelData); } }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { noteList.currentIndex = nr.index; g.noticeMenu(nr.modelData); } }
                         }
                         Text {
@@ -1300,11 +1305,12 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             x: Theme.s5
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: qsTr("+ %1 older from %2 — show").arg(nr.modelData.count || 0).arg(nr.modelData.app || "")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.underline: moreHov.hovered || nr.kb
-                            color: moreHov.hovered || nr.kb ? Theme.text : Theme.textDim
+                            color: moreHov.hovered || nr.kb ? Theme.swText : Theme.swLabel
                             HoverHandler { id: moreHov; enabled: nr.modelData.kind === "more"; cursorShape: Qt.PointingHandCursor }
                             TapHandler { enabled: nr.modelData.kind === "more"; onTapped: g.showAllFrom(nr.modelData.app) }
                         }
@@ -1316,7 +1322,7 @@ Item {
                         text: qsTr("No notifications yet")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textMuted
+                        color: Theme.swBody
                     }
                 }
             }
@@ -1328,7 +1334,7 @@ Item {
                     text: qsTr("Kept 30 days · click to read")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
-                    color: Theme.textDim
+                    color: Theme.swLabel
                 }
                 AppGhost {
                     compact: true
@@ -1344,8 +1350,8 @@ Item {
 
     // syntax palette — interface tokens, so it follows the look
     readonly property var pal: ({
-        plain: String(Theme.text), kw: String(Theme.violetGlow), str: String(Theme.plumGlow),
-        com: String(Theme.textDim), num: String(Theme.goldGlow), fn: String(Theme.tealGlow),
-        op: String(Theme.textMuted)
+        plain: String(Theme.swText), kw: String(Theme.swVioletLit), str: String(Theme.plumLit),
+        com: String(Theme.swLabel), num: String(Theme.swGoldGlow), fn: String(Theme.swTealGlow),
+        op: String(Theme.swBody)
     })
 }

@@ -5,7 +5,7 @@ pragma ComponentBehavior: Bound
 // who may reach the machine, scan) not by helper filename. HEMERA scan
 // and the four nyxus-secure switches stay the live apply paths. Secure
 // Boot / TPM / LUKS are reports. Fingerprint and Howdy are reports —
-// there is no glass enrol UI. Lock now is
+// there is no glass enrol UI (TRK-3129 / TRK-3117). Lock now is
 // nyxus-lock-guard, the same command the shelf menu uses. Idle lock delay is
 // Settings ▸ Keep awake (`power.lock_secs`); the shell timer calls the same
 // guard, so there is no second lock implementation.
@@ -26,7 +26,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -37,13 +37,15 @@ SetPage {
     title: qsTr("Security")
     blurb: qsTr("Lock the screen, see what the firmware reports and what may reach this computer.")
 
-    readonly property color iceOn: Theme.stateLayer[5]
-    readonly property color iceHair: Theme.lookSeam
+    readonly property color iceOn: Theme.mxBleed ? Theme.mbW : Theme.litState[5]
+    readonly property color iceHair: Theme.mxBleed ? Theme.mbA(0.08) : Theme.seamInk
 
     property var posture: ({})
     property var hemera: ({})
     property var vault: []
     property var history: []
+    property int vaultShown: 8           // long lists open a page at a time
+    property int historyShown: 8
     property bool hemeraPresent: false
     property string applySpec: ""
     property string vaultAction: ""
@@ -110,7 +112,7 @@ SetPage {
     function applySecure(spec) {
         page.applySpec = spec;
         page.lastNote = "";
-        // pkexec resolves the program through the caller's PATH.
+        // TRK-3435: pkexec resolves the program through the caller's PATH.
         secureApply.command = ["env", page.rootPath,
                                "/usr/bin/pkexec", "nyxus-secure", "apply", spec];
         secureApply.running = true;
@@ -463,7 +465,59 @@ SetPage {
     property string openVault: ""
     function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "shield"; artState: ({ m: page.ringTotal, n: page.postureRead ? page.ringStanding : 0 })
+            title: !page.postureRead ? qsTr("Reading this computer's protection") : page.ringStanding === page.ringTotal ? qsTr("Everything is on") : qsTr("%1 of %2 are on").arg(page.ringStanding).arg(page.ringTotal)
+            status: !page.postureRead ? qsTr("Reading") : page.ringStanding === page.ringTotal ? qsTr("Protected") : qsTr("Needs attention")
+            statusTone: !page.postureRead ? "dim" : page.ringStanding === page.ringTotal ? "ok" : "hot"
+            sub: !page.postureRead ? qsTr("Firewall, System Shield, restore points, updates, scan and quarantine") : page.ringOff.length === 0 ? qsTr("Firewall, System Shield, restore points, updates, a recent scan and an empty quarantine") : qsTr("Look at: %1").arg(page.ringOff.join(", "))
+            reads: !page.postureRead ? [] : [
+                { label: qsTr("Firewall"), value: page.fwState === "on" ? qsTr("On") : page.fwState === "stopped" ? qsTr("Stopped") : qsTr("Off"), hot: page.fwState !== "on", note: page.fwState === "on" ? qsTr("blocking what is uninvited") : page.fwState === "stopped" ? qsTr("set on, but not running") : qsTr("anyone may knock"), go: function () { Bus.openSettings("firewall"); } },
+                { label: qsTr("Disk"), value: Number(page.posture.luks) > 0 ? qsTr("Encrypted") : qsTr("Open"), note: Number(page.posture.luks) > 0 ? qsTr("unreadable without the key") : qsTr("chosen when installing") },
+                { label: qsTr("Secure Boot"), value: page.posture.sb === "1" ? qsTr("On") : page.posture.sb === "0" ? qsTr("Off") : "", note: page.posture.sb === "1" ? qsTr("only signed systems start") : page.posture.sb === "0" ? qsTr("any system can start") : qsTr("not reported"), go: function () { Bus.openSettings("secboot"); } },
+                { label: qsTr("Last scan"), value: typeof page.hemera.scanDays === "number" ? (page.hemera.scanDays === 0 ? qsTr("Today") : String(page.hemera.scanDays)) : "", unit: typeof page.hemera.scanDays === "number" && page.hemera.scanDays > 0 ? (page.hemera.scanDays === 1 ? qsTr("day ago") : qsTr("days ago")) : "", note: !page.hemeraPresent ? qsTr("The scanner is not running") : typeof page.hemera.scanDays === "number" ? (Number(page.hemera.awaiting || 0) > 0 ? qsTr("%1 waiting for you").arg(page.hemera.awaiting) : qsTr("nothing waiting")) : qsTr("No finished scan yet") } ]
+            problem: page.lastNote !== "" && !page.lastOk ? page.lastNote : ""
+            note: page.lastNote !== "" && page.lastOk ? page.lastNote : ""
+            SetButton { visible: page.hemeraPresent; text: qsTr("Scan now"); icon: "search"; busy: scanProc.running; busyText: qsTr("Scanning…"); onClicked: scanProc.running = true }
+            SetButton { text: qsTr("Firewall"); icon: "shield"; onClicked: Bus.openSettings("firewall") }
+            SetButton { text: qsTr("Privacy"); icon: "eye"; onClicked: Bus.openSettings("privacy") }
+        }
+    }
+    // the six protections, each with its own state and the place to change it
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed && page.postureRead; visible: active
+        sourceComponent: SetCard {
+            heading: qsTr("Protections"); bare: true
+            summary: qsTr("%1 of %2").arg(page.ringStanding).arg(page.ringTotal)
+            summaryTone: page.ringStanding === page.ringTotal ? "ok" : "warn"
+            GridLayout {
+                id: pg
+                Layout.fillWidth: true
+                columns: Theme.typeScale >= 1.5 ? 1 : pg.width >= 900 ? 3 : 2; columnSpacing: Theme.s5; rowSpacing: Theme.s4
+                readonly property var how: ({
+                    firewall: ["shield", qsTr("Blocks connections nobody asked for"), page.fwState === "on" ? qsTr("On") : page.fwState === "stopped" ? qsTr("Set on, but not running") : qsTr("Off"), "firewall"],
+                    apparmor: ["lock", qsTr("Keeps an app inside what it needs"), page.shieldOn ? qsTr("On") : qsTr("Off"), ""],
+                    snapshots: ["refresh", qsTr("A way back when an update goes wrong"), page.posture.snapKnown !== "1" ? qsTr("Not readable from here") : page.posture.snapLatest !== "" ? qsTr("Ready") : qsTr("None yet"), "backup"],
+                    updates: ["dl", qsTr("Security fixes arrive with them"), page.posture.upgradeDays === "" ? qsTr("Not known") : Number(page.posture.upgradeDays) === 0 ? qsTr("Updated today") : Number(page.posture.upgradeDays) === 1 ? qsTr("Updated yesterday") : qsTr("Updated %1 days ago").arg(page.posture.upgradeDays), "updates"],
+                    scan: ["search", qsTr("Looks through downloads and temporary files"), !page.hemeraPresent ? qsTr("The scanner is not running") : typeof page.hemera.scanDays === "number" ? (page.hemera.scanDays === 0 ? qsTr("Today") : page.hemera.scanDays === 1 ? qsTr("Yesterday") : qsTr("%1 days ago").arg(page.hemera.scanDays)) : qsTr("Never"), ""],
+                    quarantine: ["box", qsTr("Where found files are held"), !page.hemeraPresent ? qsTr("The scanner is not running") : Number(page.hemera.awaiting || 0) === 0 ? qsTr("Empty") : qsTr("%1 waiting for you").arg(page.hemera.awaiting), ""]
+                })
+                Repeater {
+                    model: page.ringNames
+                    delegate: SetStateTile { required property var modelData
+                        readonly property var h: pg.how[modelData.id] || ["shield", "", "", ""]
+                        glyph: h[0]; blurb: h[1]; line: h[2]; title: modelData.label; on: page.ringOn[modelData.id] === true; links: h[3] !== ""; onActivated: Bus.openSettings(h[3]) }
+                }
+            }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Protection")
         tone: page.tone
 
@@ -491,9 +545,15 @@ SetPage {
     }
 
     SetCard {
+        // Optional integration: shown only on a machine where that endpoint-protection daemon is installed
+        // (a stranger's install has none, so the card would only say "not installed").
+        visible: page.idsInstalled
         heading: qsTr("Endpoint protection")
         tone: page.tone
         SetRow {
+            // M-18: shown ONLY where the optional engine's service is actually installed
+            // (the owner's machine). A stranger's install never sees "not installed".
+            available: page.idsInstalled
             icon: "shieldok"
             title: !page.idsRead ? qsTr("Reading Cerberus")
                  : !page.idsInstalled ? qsTr("Cerberus is not installed")
@@ -817,7 +877,7 @@ SetPage {
 
         // one row per finding; opening it shows its three actions, one row each
         Repeater {
-            model: page.vault
+            model: page.vault.slice(0, page.vaultShown)
             delegate: ColumnLayout {
                 id: vt
                 required property var modelData
@@ -834,22 +894,23 @@ SetPage {
                     navigates: true
                     onActivated: page.openVault = vt.open ? "" : vt.vid
                 }
+                // (built only while this finding is open: with 245 findings the three hidden rows each made ~1000 rows, and
+                // this page took 1 GB of memory and then the shell with it; measured 12-11, settings-hub-1211)
+                Loader { Layout.fillWidth: true; active: vt.open; visible: active; sourceComponent: ColumnLayout {
+                spacing: Theme.s2
                 SetRow {
-                    visible: vt.open
                     icon: "undo"
                     title: qsTr("Restore it")
                     sub: qsTr("Puts the file back where it was found")
                     SetButton { text: qsTr("Restore"); tone: page.tone; onClicked: page.doVault("restore", vt.vid) }
                 }
                 SetRow {
-                    visible: vt.open
                     icon: "box"
                     title: qsTr("Keep it here")
                     sub: qsTr("Leaves it isolated and stops asking")
                     SetButton { text: qsTr("Keep"); tone: page.tone; onClicked: page.doVault("keep", vt.vid) }
                 }
                 SetRow {
-                    visible: vt.open
                     icon: "trash"
                     title: qsTr("Delete it")
                     sub: qsTr("Removes the file for good")
@@ -861,7 +922,16 @@ SetPage {
                         onClicked: page.doVault("delete", vt.vid)
                     }
                 }
+                } }
             }
+        }
+        SetRow {
+            visible: page.vault.length > page.vaultShown
+            icon: "list"
+            title: qsTr("Show %1 more").arg(Math.min(20, page.vault.length - page.vaultShown))
+            sub: qsTr("%1 of %2 shown").arg(Math.min(page.vaultShown, page.vault.length)).arg(page.vault.length)
+            navigates: true
+            onActivated: page.vaultShown += 20
         }
     }
 
@@ -879,7 +949,7 @@ SetPage {
         }
 
         Repeater {
-            model: page.history
+            model: page.history.slice(0, page.historyShown)
             delegate: SetRow {
                 required property var modelData
                 icon: "history"
@@ -888,9 +958,17 @@ SetPage {
                 valueText: {
                     var ts = Number(modelData.ts || 0);
                     if (ts <= 0) return "";
-                    return Qt.formatDateTime(new Date(ts * 1000), "d MMM yyyy, HH:mm");
+                    return Qt.formatDateTime(new Date(ts * 1000), ("d MMM yyyy, " + Prefs.timeFmt));
                 }
             }
+        }
+        SetRow {
+            visible: page.history.length > page.historyShown
+            icon: "list"
+            title: qsTr("Show %1 more").arg(Math.min(20, page.history.length - page.historyShown))
+            sub: qsTr("%1 of %2 shown").arg(Math.min(page.historyShown, page.history.length)).arg(page.history.length)
+            navigates: true
+            onActivated: page.historyShown += 20
         }
     }
 }

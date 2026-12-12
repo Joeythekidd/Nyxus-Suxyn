@@ -48,7 +48,7 @@ FocusScope {
         anchors.fill: parent
         radius: Theme.r1
         opacity: sh._p
-        color: Theme.soften(Theme.void_, 0.55)
+        color: Theme.soften(Theme.swaVoid, 0.55)
     }
     MouseArea {
         anchors.fill: parent
@@ -90,8 +90,9 @@ FocusScope {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: sh.title
-                    color: Theme.text
+                    color: Theme.swaTextValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
@@ -102,8 +103,9 @@ FocusScope {
                     visible: sh.subtitle.length > 0
                     Layout.fillWidth: true
                     Layout.topMargin: -Theme.s2
+                    textFormat: Text.PlainText
                     text: sh.subtitle
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     wrapMode: Text.WordWrap

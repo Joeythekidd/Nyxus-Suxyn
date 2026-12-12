@@ -12,13 +12,15 @@ Item {
     property string icon: "warn"
     property string text: ""
     default property alias action: act.data
-    readonly property color tone: kind === "error" ? Theme.danger : Theme.warn
+    readonly property color tone: kind === "error" ? Theme.dangerMi : Theme.swWarn
 
     implicitWidth: 360
     implicitHeight: Theme.up4(Math.max(Theme.gramRowRoomy, msg.implicitHeight + 2 * Theme.s5, act.height + 2 * Theme.s4))
     Layout.fillWidth: true
 
+    MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "tile"; radius: Theme.r2 }
     StartSlab {
+        visible: !Theme.mxBleed
         anchors.fill: parent
         cornerRadius: Theme.r2
         level: 1
@@ -26,6 +28,7 @@ Item {
         ground: Theme.elevated
     }
     SmoothRect {
+        visible: !Theme.mxBleed
         anchors.fill: parent; radius: Theme.r2
         color: Theme.soften(bn.tone, Theme.gVeil)
         border.width: 1; border.color: Theme.soften(bn.tone, Theme.aRule)
@@ -40,9 +43,10 @@ Item {
         x: disc.x + disc.width + Theme.s5
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - Theme.s6 - (act.width > 0 ? act.width + Theme.s5 : 0)
+        textFormat: Text.PlainText
         text: bn.text
         wrapMode: Text.WordWrap
-        color: Theme.text
+        color: Theme.mxBleed ? Theme.mbT1 : Theme.textValue
         font.family: Theme.fUi; font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
     }

@@ -21,8 +21,8 @@ Item {
     // THE palette. Glacier: surface/void, the rose-to-cyan ring, pale ink. Magma: the same tokens
     // are the ember ring and the warm ink.
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
-                                            Theme.tealGlow, Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum,
-                                            Theme.textBase, Theme.ok, Theme.danger, Theme.warn,
+                                            Theme.rose ? Theme.icePrime : Theme.swTealGlow, Theme.indigoLit, Theme.violetLit, Theme.plumLit, Theme.plumFill,
+                                            Theme.textBase, Theme.okMi, Theme.dangerMi, Theme.swWarn,
                                             Theme.iconPaletteDot4, Theme.aGlyphFaint, Theme.lookMagma)
     readonly property string drawnName: d.disc !== "" ? d.disc : (SetIcons.GLYPH_DISC[d.glyph] || "")
     // TWO TIERS (grammar 9d): above 20 px the full disc; at 20 px and under the glyph ALONE, no
@@ -32,10 +32,10 @@ Item {
     readonly property string src: {
         if (d.small) {
             if (d.drawnName !== "" && SetIcons.hasSm(d.drawnName))
-                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, Theme.aGlyphFaint,
-                                         [Theme.indigoGlow, Theme.violetGlow, Theme.plumGlow, Theme.plum], Theme.iconPaletteDot4, Math.round(d.size * d.dpr));
+                return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.rose ? Theme.icePrime : Theme.swTealGlow, Theme.okMi, Theme.dangerMi, Theme.swWarn, Theme.aGlyphFaint,
+                                         [Theme.indigoLit, Theme.violetLit, Theme.plumLit, Theme.plumFill], Theme.iconPaletteDot4);
             var g = (d.drawnName !== "" && SetIcons.ART_FALLBACK[d.drawnName] !== undefined) ? SetIcons.ART_FALLBACK[d.drawnName] : d.glyph;
-            return SetIcons.glyphSmUrl(g, String(Theme.textBase), undefined, Math.round(d.size * d.dpr));
+            return SetIcons.glyphSmUrl(g, String(Theme.swBase));
         }
         if (d.drawnName !== "") {
             if (SetIcons.hasArt(d.drawnName)) return SetIcons.artUrl(d.drawnName, d.pal);
@@ -43,9 +43,25 @@ Item {
         }
         return SetIcons.discUrl(d.glyph, d.pal);
     }
-    Image {
+    // [iconchip-1206] above the small tier a disc is the flat IconChip carrying the house glyph of the same
+    // subject (decision #95). A state-bearing drawing (wifi-N signal bars) keeps its drawn disc.
+    readonly property bool asChip: !d.small && d.disc.indexOf("wifi-") !== 0
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): an icon chip is a small deep pool carrying a white house glyph (no ring)
+    readonly property bool bleed: Theme.mxBleed
+    MbPool { visible: d.bleed && d.asChip; anchors.fill: parent; kind: "chip"; radius: width / 2; wear: false
+        SetGlyph { mx: true; anchors.centerIn: parent; size: Math.round(d.size * 0.5); color: Theme.mbW
+            name: d.asChip ? SetIcons.resolve(d.disc !== "" ? d.disc : d.glyph).glyph : "gear" } }
+    IconChip { mx: Theme.mx; matte: true;
+        visible: d.asChip && !d.bleed
         anchors.fill: parent
-        source: d.src
+        size: d.size
+        inset: 0
+        glyph: d.asChip ? SetIcons.resolve(d.disc !== "" ? d.disc : d.glyph).glyph : ""
+    }
+    Image {
+        visible: !d.asChip
+        anchors.fill: parent
+        source: d.asChip ? "" : d.src
         sourceSize: Qt.size(Math.round(d.size * d.dpr), Math.round(d.size * d.dpr))
         fillMode: Image.PreserveAspectFit
         smooth: true; mipmap: true

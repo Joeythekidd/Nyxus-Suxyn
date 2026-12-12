@@ -1,323 +1,262 @@
 # Nyxus Suxyn
 
-**A complete Arch-based Linux desktop distribution** — Hyprland compositor,
-a Quickshell shell built from scratch, two full themes, and a Calamares
-installer, all baked into a bootable ISO.
+**A desktop operating system on Arch Linux, with its own shell, its own apps and its own Settings, drawn from layered black glass over a live field of stars.**
 
-Not a theme pack. Not a dotfiles dump. `quickshell/` is 220 QML files and
-42 GPU fragment shaders; `bin/` and `opt/nyxus/` are ~300 supporting programs;
-`iso-builder/` turns all of it into an image you can hand to someone else.
+[![The Nyxus Suxyn desktop: live stars behind dark plum glass, clock and vitals widgets on the right, the bar along the bottom](docs/assets/desktop.webp)](docs/assets/desktop.webp)
 
-**Live page:** <https://joeythekidd.github.io/Nyxus-Suxyn/>
+There is no GNOME or KDE underneath. Hyprland places the windows. Everything you look at, click or read is this project: the bar, Start, the widgets, the title bars, the lock and login screens, more than twenty apps, and a Settings app with 60 pages.
 
-[![ICE desktop](docs/assets/ice-desktop.jpg)](docs/assets/ice-desktop.jpg)
+It started in April 2026 as **Nyxus**, Joseph Sierengowski's security-focused Arch build. In September 2026 he forked it into **Suxyn** and rebuilt the desktop around one look.
 
-## Who this is for
-
-People who want a hand-built, opinionated Hyprland desktop — not a
-configuration framework, not a distro-agnostic dotfiles repo. It ships as a
-full installable system (ISO + Calamares) *and* as a shell you can lay over
-an existing Arch + Hyprland install. If you want to swap the compositor, the
-bar toolkit or the icon set, this project says so plainly:
-[`CONTRIBUTING.md`](CONTRIBUTING.md) calls that a fork, not a pull request.
-
-## What makes it distinct
-
-- **Two complete looks, not a colour slider.** ICE (pale glacier and plum)
-  and MAGMA (volcanic glass and ember) each reach every surface — bar, dock,
-  lock screen, launcher, flyouts, Settings, widgets, wallpaper and shaders.
-  One toggle in **Settings → Appearance** writes palette, swirl, sky mode
-  and wallpaper base together, so the look can't desynchronise, and the
-  choice survives logout and reboot.
-- **A shader-driven shell.** Live GPU dock reflections (`Reflection.qml`,
-  `shaders/mirror.frag`), a fluid-sim swirl (`shaders/swirl_*.frag`, a real
-  Navier–Stokes solve), a starlight sky, and an audio-reactive spectrum
-  visualizer driven by real PipeWire audio — 42 fragment shaders across
-  `quickshell/shaders/` and `cava/shaders/`.
-- **A full application suite**, not just a bar: Files, Notes, Calendar,
-  Calculator, Reader, Viewer, system monitor, Settings, Store, Weather and
-  Help, plus a media player with real MPRIS control (`quickshell/*.qml`
-  fronting 71 Python modules in `opt/nyxus/`).
-- **An ISO that refuses to lie about itself.** `iso-builder/build-iso.sh`
-  fails the build if a `nyxus-*` binary the shell references isn't staged,
-  if the baker's own hostname/username/Wi-Fi/coordinates leak in, or if the
-  live kernel module set looks like the build machine instead of a generic
-  one. See [Build from source](#build-from-source).
-- **Portable by construction, not by luck.** Paths resolve the invoking
-  user's home rather than a hardcoded account, and hardware detection
-  (`nyxus-hwdetect`, `nyxus-hwcaps`) runs at install time on the target
-  machine, not the build machine.
+[Why it matters](#why-it-matters) · [The look](#the-look) · [How it's built](#how-its-built) · [Apps](#apps) · [Try it](#try-it) · [Status](#status) · [Project web page](https://joeythekidd.github.io/Nyxus-Suxyn/)
 
 ---
 
-## Screenshots
+## Why it matters
 
-Every image below is a real capture in [`docs/assets/`](docs/assets/), one
-theme per column.
+Linux usually asks you to choose. Tiling window managers are fast and beautiful, and you configure them by editing text files. Full desktops give you settings and right-click menus, and they look like everybody else's. Suxyn is one system that does both jobs.
 
-| | ICE | MAGMA |
-|---|---|---|
-| Desktop | ![ICE desktop](docs/assets/ice-desktop.jpg) | ![MAGMA desktop](docs/assets/magma-desktop.jpg) |
-| Bar & dock | ![ICE bar](docs/assets/ice-bar.jpg) | ![MAGMA bar](docs/assets/magma-bar.jpg) |
-| Flyout | ![ICE flyout](docs/assets/ice-flyout.jpg) | ![MAGMA flyout](docs/assets/magma-flyout.jpg) |
-| Lock screen | ![ICE lock](docs/assets/ice-lock.jpg) | ![MAGMA lock](docs/assets/magma-lock.jpg) |
-| Settings | ![ICE settings](docs/assets/ice-settings.jpg) | ![MAGMA settings](docs/assets/magma-settings.jpg) |
-| Media player | ![ICE media](docs/assets/ice-media.jpg) | ![MAGMA media](docs/assets/magma-media.jpg) |
+### It tiles, and it is also a normal desktop
 
-More captures — greeter, Start, widgets, Appearance, the spectrum
-visualizer — are in [`docs/assets/`](docs/assets/), along with short
-clips of things a still frame can't show: the dock's live reflections
-([`borders.webm`](docs/assets/borders.webm)), the flyout
-([`flyout.webm`](docs/assets/flyout.webm)), the swirl dye
-([`swirl.webm`](docs/assets/swirl.webm)), and a live ICE↔MAGMA switch
-([`themeswitch.webm`](docs/assets/themeswitch.webm)).
+Out of the box, windows float. They have title bars with minimise, maximise and close, you drag them where you want, and the desktop has icons and a right-click menu. Press **Super + Alt + T** and the same session becomes a tiling window manager. Press it again and it goes back.
 
-*The in-development Floor hub (arcade/theatre/music) wears both theme layers
-at once and has no committed screenshot yet — see
-[`docs/FLOOR-LOOK.md`](docs/FLOOR-LOOK.md).*
-
----
-
-## Install
-
-### Get the ISO
-
-The current build:
-
-| | |
+| You want to | You do |
 |---|---|
-| File | `nyxus-suxyn-2026.09.18-x86_64.iso` |
-| Size | 5,486,188,544 bytes (5.49 GB) |
-| SHA-256 | `c403dc0d1f3462fd61a9e2f4ca6baddf8d81f1fb4b15fd855fe1acb1a3c9375f` |
-| Volume label | `NYXUS_SUXYN` |
-| Boot | Hybrid ISO — UEFI and BIOS/CSM, verified byte-for-byte against a flashed USB |
+| Move or resize a window | Drag its title bar or its edge |
+| Snap it to a half or a quarter | **Super + arrows**, with **Shift** or **Ctrl** for the corners |
+| Pick from six snap layouts | Rest the pointer on the maximise button |
+| See every window and desktop | **Super + Tab** for Task View, then drag a window onto another desktop |
+| Switch windows | **Alt + Tab** |
+| Tile everything | **Super + Alt + T** |
+| Get a menu for the thing under the pointer | Right-click it: files, widgets, the bar, title bars, the desktop |
 
-**This exact image is not attached anywhere as a download yet.** GitHub caps
-a single release asset at 2 GiB and this image is more than double that, so
-a GitHub Release isn't an option — see
-[`docs/ISO.md`](docs/ISO.md#where-the-image-can-actually-go) for the
-distribution routes under consideration (torrent, a plain HTTPS host).
-Until a link exists, build it yourself below, or verify a copy you already
-have against the checksum above:
+### Every setting has a page
 
-```bash
-sha256sum nyxus-suxyn-2026.09.18-x86_64.iso
-# must read c403dc0d1f3462fd61a9e2f4ca6baddf8d81f1fb4b15fd855fe1acb1a3c9375f
+You should not need a terminal to own a computer. Settings has **60 pages in 12 categories**, with one search box over all of them.
 
-bin/nyxus-iso-verify nyxus-suxyn-2026.09.18-x86_64.iso   # integrity + signature, if signed
+[![Settings, Network and internet: Wi-Fi, networks in range, wired and VPN](docs/assets/settings-network.webp)](docs/assets/settings-network.webp)
+
+| Category | Pages | What is in it |
+|---|---:|---|
+| System | 11 | Display, sound, notifications, power, idle, storage, drives, window behaviour, workspaces, sessions, health |
+| Bluetooth & devices | 7 | Bluetooth, phone, printers, USB, mouse, keyboard, shortcuts |
+| Network & internet | 2 | Wi-Fi, wired, VPN, sharing |
+| Personalization | 7 | Appearance, wallpaper, lock screen, fonts, cursor, widgets, bar |
+| Apps | 12 | Installed apps, startup, the Store, and a page for each of eight core apps |
+| Accounts | 2 | Your account, online accounts |
+| Time & language | 2 | Date and time, language and region |
+| Accessibility | 1 | Vision, motion, hearing and interaction |
+| Privacy & security | 6 | Security, privacy, app permissions, firewall, screen sharing, Secure Boot |
+| Updates & backup | 4 | Updates, backup and rollback, recovery, reset |
+| About | 2 | This machine and its hardware |
+| Developer | 4 | Services, logs, test benches |
+
+The firewall page opens and closes ports. The display page sets refresh rate, scale and colour profiles. The updates page takes a restore point before it installs anything. On many Linux setups those are three different command-line tools.
+
+None of these ideas is new on its own. Windows and macOS have deep settings, and Linux has excellent tiling. Having both in one hand-built desktop is the part you rarely get.
+
+---
+
+## The look
+
+One look runs through the whole system: near-black glass with a deep plum inside it, soft white text, and a single white light that falls on every surface from the top left. No window or app is meant to bring its own colours.
+
+[![Settings, Display: resolution, refresh rate, scale and colour](docs/assets/settings-display.webp)](docs/assets/settings-display.webp)
+
+---
+
+## How it's built
+
+The shell is written in QML on [Quickshell](https://quickshell.org), and the visuals are GLSL fragment shaders compiled for Qt. This repository holds 69 shader sources for the shell. The effects below are written for this project, not taken from an effects library.
+
+### The stars
+
+[![The star field at actual size: single hard points of light on black, with plum glass behind](docs/assets/stars.webp)](docs/assets/stars.webp)
+
+The background is a live shader modelled on the fibre-optic starlight ceiling in a Rolls-Royce. A fibre tip is a hard point of light, not a photographed star, so there is no bloom and there are no spikes.
+
+- **One star, one pixel.** Each star's centre is snapped to a pixel centre. At the reference size its eight neighbours stay exactly black.
+- **Five layers, no visible grid.** Stars sit on five lattices with cells 31 to 157 pixels wide, each rotated by a different angle. A hash decides which cells hold a star and where it sits inside the cell.
+- **Every star twinkles alone.** Each one has its own phase and rate, from two sine waves whose ratio is irrational, so the pattern never visibly repeats.
+- **It is cheap.** One draw call, with no textures and no stored frames. The twinkle maths runs only for the tiny share of pixels that are inside a star. When the sky isn't on screen, its clock stops.
+
+In these screenshots the stars sit over a full-screen piece of the same plum glass the widgets are made of. That layer is optional (`sky_glass` in the settings file, off on a new install). Without it the stars sit on pure black. The lock screen and screensaver use the same star shader.
+
+Source: [`shaders/headliner.frag`](quickshell/shaders/headliner.frag), [`HeadlinerSky.qml`](quickshell/HeadlinerSky.qml), [`Headliner.qml`](quickshell/Headliner.qml)
+
+### The swirls
+
+[![The bar at rest, with smoke-coloured swirls moving through the glass](docs/assets/bar-swirls.webp)](docs/assets/bar-swirls.webp)
+
+The smoke moving through the bar is a fluid simulation. It solves the Navier–Stokes equations on the GPU with the standard "stable fluids" method, so it curls around your pointer the way ink does in water.
+
+```text
+splat → curl → vorticity → divergence → clear → pressure ×22
+      → subtract gradient → advect velocity → advect dye → display
 ```
 
-Then write it to a stick (`/dev/sdX` is the **whole disk**, check with
-`lsblk` first):
+- **Nine shaders, run in a chain.** Each pass writes a texture the next one reads. Vorticity confinement feeds the small eddies back in, which is why you get filaments and spirals and not a soft blur.
+- **A small solver for any size of surface.** Velocity is solved at 96 pixels on the short side and dye at 224 by default. Only the last pass runs at full resolution.
+- **It steps 60 times a second** at the default quality, even on a 165 Hz screen. Stepping faster would cost more and look the same.
+- **It can rest.** Set Motion to "On hover" in Settings > Personalization > Appearance, and the solver switches off 12 seconds after you stop touching it.
+
+The same engine can drive the **living wallpaper**. Pick a galaxy picture and only its spiral arms move, stirred by your cursor. Everything else in the picture stays still.
+
+Source: [`Swirl.qml`](quickshell/Swirl.qml), [`shaders/swirl_*.frag`](quickshell/shaders), [`LiveWall.qml`](quickshell/LiveWall.qml)
+
+### Music in the bar
+
+[![The bar while music plays: a white spectrum line with notes drifting above it](docs/assets/bar-visualizer.webp)](docs/assets/bar-visualizer.webp)
+
+When music plays, the swirls give way to a spectrum line across the whole bar, with notes drifting through the glass and the lyrics, when there are any, in time with the song.
+
+- **It listens to the sound itself.** The engine reads raw audio from PipeWire, so it works with any player, a browser or a game.
+- **It finds real beats.** It analyses the sound about 94 times a second, splits it into bands tuned to human hearing, and detects new notes with the published SuperFlux method.
+- **It predicts the next one.** A phase-locked loop follows the tempo, so the visuals can land on the beat and not just after it.
+- **Silence is silence.** If nothing is playing, nothing pretends to.
+
+Lyrics come from a file beside the song if you have one. Looking them up online at [LRCLIB](https://lrclib.net) is off until you turn it on.
+
+Source: [`nyxus-beat-engine`](quickshell/nyxus-beat-engine), [`Beat.qml`](quickshell/Beat.qml), [`BarSpectrum.qml`](quickshell/BarSpectrum.qml), [`FogMusic.qml`](quickshell/FogMusic.qml)
+
+### The login Earth
+
+[![The login screen: the NYXUS wordmark, a glass sign-in card, and a silver planet turning below](docs/assets/login-earth.webp)](docs/assets/login-earth.webp)
+
+Power on, and a silver planet turns at the foot of the screen under a field of stars. The boot screen and the login screen are drawn as one scene. The first frame of the login matches the boot screen, so the picture carries over. Then the wordmark rises and the sign-in card flies in.
+
+- **The planet is rendered ahead of time**, as a 90-frame loop at 25 frames a second. Python scripts in this repository draw the boot and login versions from the same source, so they match.
+- **The stars are live.** They use the same shader as the desktop, with an occasional shooting star from a second shader.
+- **The card is real glass.** It blurs the actual stars and planet behind it.
+- **It is built to fail safely.** If this screen cannot load, the login falls back to ReGreet, then tuigreet, then agreety.
+
+The **lock screen** has a different Earth, computed live. It uses NASA day and night imagery, the real position of the Sun for the line between day and night, and recent satellite cloud pictures. It redraws once a minute, so it costs almost nothing while you are away.
+
+Source: [`greeter/Greeter.qml`](quickshell/greeter/Greeter.qml), [`boot/render-earth-v6.py`](boot/render-earth-v6.py), [`LockEarth.qml`](quickshell/LockEarth.qml), [`shaders/lockearth.frag`](quickshell/shaders/lockearth.frag)
+
+### The glass
+
+<img align="right" width="300" src="docs/assets/widgets.webp" alt="The clock and vitals widgets: two cards of dark plum glass with white readings">
+
+A panel here is not a dark rectangle with some transparency. It is a stack, drawn from back to front:
+
+1. **Floor.** An opaque base, so text behind a window never shows through it.
+2. **Pane.** The body of the glass, with pools of plum light inside it.
+3. **Swell.** A slow ramp from top to bottom that gives the sheet a curve.
+4. **Edge.** A thin lit rim that follows the shape exactly.
+5. **Mirror.** A faint reflection just inside the rim.
+
+Two more things make it read as one material:
+
+- **One light.** A single shader lights every surface from the top left. Those edges catch white and the far edges fall into plum.
+- **Black glass.** Darker areas, like the well behind a reading, are modelled as thick glass. The shader works out how far your view travels through the slab and darkens it to match (Beer–Lambert absorption), so the rim is the deepest part.
+
+Ramps this dark show bands on most screens, so the shaders add a tiny amount of dither to keep them smooth. All of it uses colours from one file, [`Theme.qml`](quickshell/Theme.qml).
+
+Source: [`StartSlab.qml`](quickshell/StartSlab.qml), [`MbGlass.qml`](quickshell/MbGlass.qml), [`shaders/mbglass.frag`](quickshell/shaders/mbglass.frag), [`shaders/sept/`](quickshell/shaders/sept)
+
+<br clear="right">
+
+### The rest of the system
+
+| Part | What it is built with |
+|---|---|
+| Windows and input | [Hyprland](https://hyprland.org), with the session set up in [`hypr/`](hypr) |
+| Shell and apps | QML on Quickshell and Qt 6: about 226,000 lines in 677 files |
+| Background work | 36 Python helpers, so file and network work stays out of the interface |
+| Media playback | A C++ engine on Qt 6 with its own equaliser, loudness levelling and analyser, in [`engine/`](engine) |
+| Admin tasks | Small root helpers in [`libexec/`](libexec), each behind its own polkit permission |
+| Updates and rollback | pacman, with btrfs snapshots taken by snapper first |
+| Installer image | archiso and Calamares, in [`iso-builder/`](iso-builder) |
+
+---
+
+## Apps
+
+| Calculator | Clock | Screenshot |
+|---|---|---|
+| [![Calculator](docs/assets/app-calculator.webp)](docs/assets/app-calculator.webp) | [![Clock, on the Timers page](docs/assets/app-clock.webp)](docs/assets/app-clock.webp) | [![Screenshot tool](docs/assets/app-screenshot.webp)](docs/assets/app-screenshot.webp) |
+| Standard, scientific, programmer, unit conversion, dates and graphs | World clock, alarms, timers, stopwatch and focus sessions | Region, window, screen or scrolling capture, copy text from a picture, screen recording |
+
+[![Help: a searchable manual built into the desktop](docs/assets/app-help.webp)](docs/assets/app-help.webp)
+
+*Help is a searchable manual of 55 pages. Press **F1** in any app.*
+
+Also built in: Files, Notes, Calendar, Mail, Weather, Media, Photos, Reader, Editor, Archive, Store, Monitor, Hardware, Clipboard, and Brain (a local AI chat that needs your own [Ollama](https://ollama.com) install). They are at different stages. The screenshots here show only parts that are finished.
+
+---
+
+## Try it
+
+> [!IMPORTANT]
+> This is early software. It has been tested on the author's own two laptops and in a virtual machine. Back up first.
+
+### On a machine that already runs Arch and Hyprland
+
+This installs the shell over your current setup. Read the script before you run it.
 
 ```bash
-sudo dd if=nyxus-suxyn-2026.09.18-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+git clone https://github.com/Joeythekidd/Nyxus-Suxyn.git ~/src/Nyxus-Suxyn
+cd ~/src/Nyxus-Suxyn
+less tools/apply-shell.sh               # see what it will do
+tools/apply-shell.sh --preflight-only   # check your machine, change nothing
+tools/apply-shell.sh                    # install; your old config is saved first
 ```
 
-Full requirements, tested hardware and verification detail:
-[`docs/ISO.md`](docs/ISO.md).
+You need the packages listed in [`DEPENDENCIES.md`](DEPENDENCIES.md). The script does not install them.
 
-### Build from source
+- **What it replaces:** your user configuration for Quickshell, Hyprland, GTK, Qt, the terminal and the launcher. It does not touch the boot process.
+- **How to undo it:** the old Quickshell and Hyprland config is saved in `~/.local/share/nyxus/shell-bak-<timestamp>/`, and `RESTORE.txt` there has the exact commands.
+- **What needs admin rights:** the helpers behind accounts, firewall, backup and updates. If `sudo` would ask for a password, the script prints those commands for you to run yourself. Until you do, those Settings pages cannot make changes.
+
+### As a full system
+
+There is no public ISO download yet. You can build the image yourself on an Arch machine:
 
 ```bash
-sudo pacman -S archiso   # provides mkarchiso, if not already installed
+sudo pacman -S archiso
 sudo iso-builder/build-iso.sh
 ```
 
-This is what the script actually does, read out of
-[`iso-builder/build-iso.sh`](iso-builder/build-iso.sh) and
-[`iso-builder/README.md`](iso-builder/README.md):
+It needs a 64-bit PC, 4 GB of memory and 25 GB of disk, with 8 GB and 40 GB recommended. Secure Boot must be off, and the automatic partitioning does not encrypt the disk. Read [`docs/ISO.md`](docs/ISO.md) first for requirements, tested hardware and how to check an image.
 
-- Stages `bin/`, `libexec/`, `opt/nyxus/`, `quickshell/`, `hypr/`, the GTK
-  trees and the other per-app config directories into the profile's
-  `airootfs`, plus the Calamares branding from `installer/`.
-- Works in `/var/tmp/suxyn-iso` by default (not `/tmp`, deliberately — `/tmp`
-  is tmpfs and a multi-gigabyte build there can OOM the machine).
-- Derives the version stamp from the HEAD commit date (`SOURCE_DATE_EPOCH`),
-  so the same commit produces the same ISO name on any machine, any day.
-- **Fails the build** rather than shipping it quietly broken, if:
-  - any `nyxus-*` command the shell spawns isn't declared in
-    `iso-builder/required-commands.txt` (`scripts/check-deps.py`), or is
-    declared but not actually staged under `/usr/local/{bin,sbin,libexec}`;
-  - the build host's own hostname, username, Wi-Fi credentials or personal
-    coordinates would leak into the image;
-  - the live kernel module set looks like the build machine's hardware
-    instead of the common Intel/AMD/NVIDIA set every unknown PC needs.
-- Runs `mkarchiso -v -w "${WORKDIR}/work" -o iso-builder/out "${STAGE}"` to
-  produce the image, then writes `.sha256`, `.b2` (BLAKE2) and a
-  `.buildinfo` beside it (commit, package-list digest, tool versions), and
-  a detached GPG `.sig` if `NYXUS_SIGN_KEY` is set.
-- Is **auditable and repeatable, not bit-reproducible** — `mkarchiso` and
-  `pacman`'s mirror state see to that. `docs/ISO.md` explains exactly what
-  is and isn't pinned, and how to read the resolved package list back out
-  of a built image.
+### First keys to know
 
-Output lands in `iso-builder/out/` (gitignored — these images are multiple
-gigabytes and must never be committed).
-
-### On an existing Arch + Hyprland system
-
-For a machine that already has `git` and the
-[stack this expects](DEPENDENCIES.md):
-
-```bash
-curl -fsSL https://joeythekidd.github.io/Nyxus-Suxyn/get.sh | bash
-```
-
-That clones to `~/src/Nyxus-Suxyn` and runs a pre-flight diagnostic. To then
-deploy to the current user (a timestamped backup is made first):
-
-```bash
-~/src/Nyxus-Suxyn/tools/apply-shell.sh
-```
-
-This installs the shell **and** the `bin/` tools to `~/.local/bin`. It warns
-if that directory isn't on your `PATH`.
-
-Prefer to inspect first? Clone by hand and run the pieces yourself:
-
-```bash
-git clone --depth 1 https://github.com/Joeythekidd/Nyxus-Suxyn.git ~/src/Nyxus-Suxyn
-~/src/Nyxus-Suxyn/tools/apply-shell.sh --preflight-only   # diagnose, change nothing
-~/src/Nyxus-Suxyn/tools/apply-shell.sh                    # deploy, with rollback snapshot
-```
-
-### Update / rollback
-
-```bash
-~/src/Nyxus-Suxyn/tools/update-shell.sh          # fast-forward pull + redeploy
-~/src/Nyxus-Suxyn/tools/update-shell.sh --check  # check only, change nothing
-```
-
-Every deploy snapshots the previous `~/.config/quickshell` and
-`~/.config/hypr` to `~/.local/share/nyxus/shell-bak-<timestamp>/`, with a
-`RESTORE.txt` written beside it containing the exact commands to undo it.
+**Super + Space** opens Start · **Super + I** opens Settings · **Super + /** lists every shortcut · **F1** opens Help · **Super + V** shows clipboard history
 
 ---
 
-## Hardware
+## Status
 
-Developed on an Alienware 15 (DA15265 — Ryzen 7 260, Radeon 780M +
-RTX 5050 Mobile, UEFI, `eDP-1` 1920×1200 @ 165 Hz), and confirmed a second
-time on an MSI laptop (`docs/from-msi/`). Two machines, both the author's —
-see [`docs/ISO.md`](docs/ISO.md#tested-hardware) for exactly what has and
-hasn't been tried. Machine-specific values ship commented out with generic
-fallbacks; hardware detection runs at install time on the target, not the
-build host. If something still assumes the author's laptop, that's a bug —
-`CONTRIBUTING.md` says so explicitly.
+Suxyn runs every day on its author's laptop. It is not finished.
 
----
+Progress is measured against a list of **486 things a complete desktop OS should do**. Counting a partly finished item as half, it is **48% complete**. On 11 December 2026:
 
-## Repository layout
+| | Finished | Partly | Not yet | Complete |
+|---|---:|---:|---:|---:|
+| The 98 essentials | 57 | 29 | 12 | **73%** |
+| All 486 | 160 | 147 | 179 | **48%** |
 
-| Path | What it is |
-|---|---|
-| `quickshell/` | The shell itself — bar, dock, Start, lock, flyouts, Settings, greeter, the in-development Floor hub, and the QML front ends for the Nyxus apps. 220 `.qml` files, ~105,000 lines, 33 of the repo's 42 fragment shaders. |
-| `opt/nyxus/` | The Python application-suite backend behind those apps — 71 modules (files browser, notes, calendar, settings pages, crash reporting, doctor/diagnostics, help). Staged to `/opt/nyxus` on the ISO. |
-| `bin/` | 223 executables, 219 of them `nyxus-*` tools (media, brightness, backup, lyrics, diagnostics, wallpaper, updates, ISO verification, …). Staged to `/usr/local/bin` on the ISO and to `~/.local/bin` by `tools/apply-shell.sh`. |
-| `libexec/` | 11 privileged helpers staged to `/usr/local/libexec` — the actual root/polkit boundary (account, backup, greeter auth, login-config, package installs, parental controls, sound defaults, update, USB watch, Widevine, welcome). |
-| `polkit/` | 17 `.policy` actions authorising the helpers above. |
-| `security/` | PAM policy and tmpfiles config for an experimental PIN-at-greeter unlock. The working implementation — and the two HIGH-severity findings against it — lives on the unmerged `wt/pin` branch; see [`SECURITY-REVIEW.md`](SECURITY-REVIEW.md). What's here on `main` is inert groundwork: not staged by `build-iso.sh` or `apply-shell.sh` (verified). |
-| `engine/` | A standalone C++/Qt6 QML module (`Nyxus.Media`: track library, MPRIS, equaliser, a real spectrum analyser) plus a standalone player, built with CMake. Not yet imported by `quickshell/` and not staged by the ISO build (verified — no reference in `iso-builder/build-iso.sh`). |
-| `desktop/` | One `.desktop` launcher (`nyxus-media.desktop`). Not currently staged by the ISO build or `apply-shell.sh` (verified). |
-| `hypr/` | Hyprland compositor config, `hypridle`/`hyprlock` config, a retired `hyprpaper.conf` (superseded by `awww`/`swww`), and `hypr/walls/` — the shipped wallpaper set. |
-| `installer/` | Calamares branding only — slideshow, Qt stylesheet, logo. It does not build or install anything by itself. |
-| `iso-builder/` | The ArchISO profile and `build-iso.sh`, the bake script. See [Build from source](#build-from-source). |
-| `scripts/` | 20 build-time and developer checks: dependency auditing (`check-deps.py`), asset/licence auditing (`check-assets.py`), shader compilation, GTK CSS validation, and the other gates `build-iso.sh` runs before it will finish. |
-| `tools/` | Deploy/update/preflight for an existing system (`apply-shell.sh`, `update-shell.sh`, `preflight-shell.sh`), ISO-adjacent helpers (`nyxus-bake`, `bake-iso-container.sh`), and the wallpaper generator (`wallgen/`). |
-| `tools/house/` | Optional, machine-local TV extras. `nyxus-neon-tv` opens the 4K Neon Abyss WebGL light show on the Vizio with **Super+Ctrl+L** (toggle); **1–3** changes palette, **H** hides labels. Five neon environments include an original, scalable psychedelic-fantasy garden, and the show follows Nyxus's existing PipeWire playback-beat feed (no microphone or second analyzer). It is on-demand, never autostarts, and is not included in the ISO. |
-| `gtk-3.0/`, `gtk-4.0/` | GTK theming — dark defaults and accent overrides, staged to `/etc/skel/.config` on the ISO. |
-| `qt5ct/`, `qt6ct/` | Matching Qt theming for Qt apps outside GTK. |
-| `ghostty/` | Default terminal config and palette. |
-| `kitty/`, `alacritty/` | Alternate terminal configs, themed the same way. |
-| `rofi/` | App launcher and the `Super+/` shortcut cheat sheet. |
-| `wlogout/` | Logout/power menu, bound to `Super+Shift+E`. |
-| `dunst/`, `swaync/` | Notification-daemon themes kept for reference. **Neither runs by default** — Quickshell's own `NotificationServer` (`quickshell/Sys.qml`) owns the notifications bus, and `hypr/hyprland.conf` documents that the `dunst` autostart line was deliberately removed at bake time (verified). `swaync` is still installed as the Settings → Notifications busctl backend. |
-| `btop/`, `cava/` | System-monitor and audio-visualiser themes/config — `cava/shaders/` supplies 9 of the 42 fragment shaders. |
-| `icons/` | Three bundled themes: `NYXUS-Dark` and `NYXUS-Magma` (icons), `NYXUS-Aurora` (cursors). |
-| `fonts/` | Bundled font(s) under `fonts/nyxus/`. |
-| `sounds/` | `sounds/nyxus/` — generated UI sound stingers. |
-| `docs/` | The showcase page (`index.html` + `assets/`) and the project documentation in the table below. |
+**Being worked on now:** a simpler glass, where each panel is one unbroken sheet and the content is printed straight onto it. It is not in this version yet.
+
+**Not there yet:** a public ISO, disk encryption in the automatic installer, Secure Boot, right-to-left languages, and complete translations (Spanish and French are partial). NVIDIA cards older than the GTX 16 series run on the slower open driver.
 
 ---
 
 ## Documentation
 
-| File | What |
+| Read this | For |
 |---|---|
-| [`DEPENDENCIES.md`](DEPENDENCIES.md) | The stack this expects before deploy, and what's enforced vs. assumed |
-| [`docs/ISO.md`](docs/ISO.md) | Building the ISO, verifying a download, tested hardware, where an image can be published |
-| [`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) | Every bundled image, sound and icon — where it came from and its licence |
-| [`docs/FLOOR-LOOK.md`](docs/FLOOR-LOOK.md), [`docs/FLOOR-BUILD.md`](docs/FLOOR-BUILD.md), [`docs/FLOOR-LIBRARY.md`](docs/FLOOR-LIBRARY.md) | Design lock, rendering approach, and library layout for the in-development Floor (arcade/theatre/music) hub |
-| [`docs/ARCADE-CENTER.md`](docs/ARCADE-CENTER.md) | Build plan for a dedicated arcade-cabinet session on top of the same shell |
-| [`docs/AUDIT-20260914.md`](docs/AUDIT-20260914.md) | A full build audit as of one specific revision (`fc08af3`, 2026-09-14) — a snapshot, not a live inventory |
-| [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) | The release engineering log: numbered findings, fixes and verifications on the road to a releasable ISO |
-| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Scope, conventions, and how to adapt or fork it |
-| [`SECURITY.md`](SECURITY.md) | Security model and how to report a vulnerability |
-| [`SECURITY-REVIEW.md`](SECURITY-REVIEW.md) | Findings against the unmerged experimental PIN-unlock branch |
-| [`LICENSE`](LICENSE) | MIT — code, and the first-party artwork catalogued in the asset manifest |
+| [`docs/USER-GUIDE.md`](docs/USER-GUIDE.md) | Install, first run, updates, recovery, privacy |
+| [`docs/ISO.md`](docs/ISO.md) | Building and checking the image, tested hardware |
+| [`docs/BUILDING.md`](docs/BUILDING.md) | From a fresh clone to a passing build |
+| [`docs/dev/REPO-OVERVIEW.md`](docs/dev/REPO-OVERVIEW.md) | What every folder is for |
+| [`docs/dev/APP-GUIDE.md`](docs/dev/APP-GUIDE.md) | Writing an app or a Settings page |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | Conventions, and when to fork instead |
+| [`SECURITY.md`](SECURITY.md) | Security model and how to report a problem |
 
-Some of the documents above describe a specific revision rather than the
-live tree (noted inline where that's the case) — they're kept because the
-measurement they record is still true of *that* commit, not because they
-describe today's file counts.
+## Licence
 
----
+Code and first-party artwork are [MIT](LICENSE). Third-party pieces keep their own licences: the bundled fonts, the Hyprland notices, and the NASA imagery, which is public domain. [`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) lists where every image, sound and icon came from, including the few that were made with an AI image generator.
 
-## Working on the shell
-
-Reload with `qs ipc call nyxus reload`.
-
-**Shader changes need more than a reload.** Edit the `.frag`, rebuild with
-`quickshell/shaders/build.sh` (or `scripts/build-shaders.sh` to rebuild and
-cross-check all of them), copy both files, then `SIGTERM` the Quickshell
-process — `reload` does not pick up a rebuilt `.qsb`.
-
-Run `tools/apply-shell.sh --preflight-only` before deploying to validate
-GPU, Hyprland/Quickshell versions, PipeWire, and monitor assumptions.
-
-### A note on the comments
-
-This codebase keeps long narrative headers explaining *why* a thing is the
-way it is, including the traps that were hit getting there. They are not
-clutter — several are the only reason a subtle bug was found at all. If you
-change something they describe, update the story. See
-[`CONTRIBUTING.md`](CONTRIBUTING.md) for the conventions this is expected
-to follow.
-
----
-
-## Licence and credits
-
-Code and first-party artwork are **MIT** — see [`LICENSE`](LICENSE).
-
-MIT is a software licence and says nothing about artwork, so
-[`docs/ASSET-MANIFEST.md`](docs/ASSET-MANIFEST.md) traces every bundled
-image, sound and icon to how it was produced (generated by a script in this
-repo, hand-authored, or AI-generated) rather than assuming a bare licence
-file covers all of it. Two things it flags that are worth repeating here:
-
-- A handful of `cava/shaders/*.frag` files came from upstream `cava`
-  (MIT) with no licence header of their own. A sixth, `eye_of_phi.frag`,
-  carried an upstream comment crediting a Shadertoy source under terms
-  (CC BY-NC-SA) that are not compatible with this repository's licence; it
-  has been removed from the tree (it was never referenced by any Nyxus
-  config).
-- Fonts (`Inter`, `JetBrains Mono Nerd Font`, `Adwaita Sans`/`Mono`) and the
-  icon/cursor themes' inherited fallbacks (`Papirus-Dark`, `Adwaita`,
-  `hicolor`) are referenced by name, not distributed — they're separate
-  packages under their own licences.
-
-Built by Joseph "Nyxus" Sierengowski.
-
----
-
-## Disclaimer
-
-Shared as-is under the MIT licence — see the
-[warranty and liability terms](LICENSE). `tools/apply-shell.sh` replaces
-**user-level** shell configuration on a machine that already runs the
-stack, after taking a backup; it does not touch the boot chain. The ISO
-builder and Calamares installer *do* install an operating system and
-modify the boot chain — use them deliberately. Review any script before
-running it with `curl | bash`.
+Built by Joseph A. Sierengowski, working with AI coding agents.

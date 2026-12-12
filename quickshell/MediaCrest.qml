@@ -9,7 +9,7 @@ pragma ComponentBehavior: Bound
 // NOW PLAYING line notifications already use on the right. Click that
 // line to raise the card again. The clock stays the clock.
 //
-// ── 2026-08-22, the card used to VANISH while audio played ─────
+// ── 2026-08-22, TRK-2600: the card used to VANISH while audio played ─────
 // It was gated on `Sys.playerHasTrack`, and `Sys.player` skips any player
 // whose title is empty. Chromium registers its MPRIS name the moment a media
 // session starts but fills `Metadata` from the page's MediaSession API, so a
@@ -52,7 +52,7 @@ PanelWindow {
                                   && !Bus.mediaCrestDocked
                                   && !Bus.launcherOpen && !Bus.powerOpen
                                   && !Bus.flyoutOpen
-    readonly property bool onTv: Prefs.tvScreen(root.screen)
+    readonly property bool onTv: root.screen && String(root.screen.name || "").indexOf("HDMI") === 0
 
     visible: root.shown && !root.onTv && !Prefs.arcadeMode
     mask: Region { item: root.shown ? card : null }
@@ -67,11 +67,14 @@ PanelWindow {
     implicitHeight: card.height + 12 + Theme.bloomPad
     implicitWidth: 580 + Theme.bloomPad * 2
 
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary: Theme.stateLayer[5]
-    readonly property color iceHairline: Theme.lookSeam
-    readonly property color iceOn: Theme.paintLayers.glacier[3]
-    readonly property color icePeak: Theme.stateLayer[6]
+    // 12-11 BLACK FROM THE GLASS (sw-shell-1211): under Theme.mxBleed the light is white and nothing is gold
+    readonly property bool bleed: Theme.mxBleed
+    readonly property color iceInteractive: root.bleed ? Theme.mbW : Theme.litState[0]
+    readonly property color icePrimary: root.bleed ? Theme.mbT1 : Theme.litState[5]
+    readonly property color iceHairline: Theme.seamInk
+    readonly property color iceOn: Theme.litLook[3]
+    readonly property color icePeak: root.bleed ? Theme.mbW : Theme.litState[6]
+    readonly property real remSec: Math.max(0, root.lenSec - root.posSec)
 
     // ══ THE LYRICS BUTTON ═══════════════════════════════════ TRK-3979 ══
     //
@@ -131,7 +134,7 @@ PanelWindow {
     }
 
     // ── ⚠ THE KEEP CHIP'S ONE COMMAND ────────────────────────── TRK-3959
-    // shipped-first PATH through `env`, so argv never crosses a
+    // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
     // shell. Identical form to Bar.qml's `shippedPath` and SetPage*'s
     // `execPath`; HardwareCaps.qml carries the ruling.
     readonly property string execPath: "PATH="
@@ -221,7 +224,7 @@ PanelWindow {
         // Pane/GlassEdge round corners and a square scissor showed at
         // once. Bloom is off so the shader cannot square the rim either.
 
-        // same sky-under-glass as Clock / WidgetChip. This card
+        // TRK-3082: same sky-under-glass as Clock / WidgetChip. This card
         // is Overlay over windows; without the crop it is a hole.
         SkyBehind {
             anchors.fill: parent
@@ -241,7 +244,7 @@ PanelWindow {
             radius: Theme.r3
         }
 
-        Pane {
+        SeptPane {
             anchors.fill: parent
             elevation: 2
             bloomPx: 0
@@ -253,7 +256,7 @@ PanelWindow {
             // "darken behind the music bar". Theme.panelMid is shared with the
             // bar, clock, launcher, emoji picker and context menu; moving the
             // token would darken all of them to fix one surface.
-            fill: Qt.rgba(0.010, 0.026, 0.034, 0.62)   // was panelMid @ 0.34
+            fill: Qt.rgba(0.078, 0.046, 0.082, 0.72)   // 12-09: plum-black like the widget cards (was teal-black .62)
         }
         Rectangle {
             anchors.fill: parent
@@ -263,7 +266,7 @@ PanelWindow {
             // theme's values carried up in alpha only, so the hue and the
             // top-to-foot deepening are unchanged.
             gradient: Gradient {
-                // was three hardcoded COLD rgba literals, the only
+                // TRK-4196: was three hardcoded COLD rgba literals, the only
                 // ones of their shape in the tree, which is why this card read
                 // blue-black under MAGMA while the widget column read warm.
                 GradientStop { position: 0.00; color: Theme.paneTop }
@@ -272,42 +275,44 @@ PanelWindow {
             }
         }
 
-        GlassEdge {
+        SeptGlassEdge {
             anchors.fill: parent
             radiusTL: Theme.r3
             radiusTR: Theme.r3
             radiusBR: Theme.r3
             radiusBL: Theme.r3
             // Density is sky + swell under the paint, not GlassEdge.body
-            // Edging matches Clock / WidgetChip.
+            // (WIP-259 / WIP-265). Edging matches Clock / WidgetChip.
             body: 0
             wash: 0
-            edging: 0.85
+            edging: 0.40   // 12-09 the owner: edges dark like the widgets (was .85)
         }
         // Mirror: WidgetChip default zRole 1, same as Clock (TRK-3081/3082).
-        MirrorEdge {
+        SeptMirrorEdge {
             radiusTL: Theme.r3; radiusTR: Theme.r3
             radiusBR: Theme.r3; radiusBL: Theme.r3
             depth: 10
-            strength: 0.46
+            strength: 0.22
         }
 
-        // ── 4 · THE SEAM ─────────────────────────────────────
+        // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────────
         // 1 px glacier[4]. The crest had layers 0 (SkyBehind), 1, 2 and 3
         // and stopped there — the only borders in this file are on the
         // controls inside it. Same rung and same resting alpha as
         // `SetSlab.qml` and `Widgets.qml` WidgetChip.
         Rectangle {
+            visible: !root.bleed
             anchors.fill: parent
             radius: Theme.r3
             color: "transparent"
             antialiasing: true
             border.width: Theme.lookOutlineW
-            border.color: Theme.soften(Theme.lookSeam, 0.55)
+            border.color: Qt.rgba(Theme.swPlat.r, Theme.swPlat.g, Theme.swPlat.b, 0.11)   // 12-09: measured to the widget cards' edge (#1B2026), not lookSeam (blue here)
         }
 
         // Ice hairline on the floor of the card — a player, not a notice.
         Rectangle {
+            visible: !root.bleed
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -316,7 +321,7 @@ PanelWindow {
             height: 2
             radius: 1
             color: root.icePrimary
-            opacity: 0.55
+            opacity: 0.14
         }
 
         // ── THE PLAYER, AND IT IS PINNED TO THE FLOOR ───────── TRK-3979
@@ -365,7 +370,6 @@ PanelWindow {
                     anchors.fill: parent
                     visible: false
                     layer.enabled: true
-                    layer.textureSize: Theme.texSize(width, height)
                     Rectangle {
                         anchors.fill: parent
                         radius: Theme.r2
@@ -380,11 +384,13 @@ PanelWindow {
                     maskSource: artMask
                 }
 
+                RoseWell { mx: Theme.mx; visible: Theme.rose && art.status !== Image.Ready; anchors.fill: parent; radius: Theme.rPlate }
+                MbPool { visible: root.bleed && art.status !== Image.Ready; anchors.fill: parent; kind: "deep"; plain: true; radius: Theme.r2; reading: false }
                 Rectangle {
                     visible: art.status !== Image.Ready
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.soften(root.iceHairline, 0.22)
+                    color: root.bleed || Theme.rose ? "transparent" : Theme.soften(root.iceHairline, 0.22)
                     MediaGlyph {
                         anchors.centerIn: parent
                         name: "note"
@@ -400,20 +406,24 @@ PanelWindow {
                     color: "transparent"
                     border.width: 1
                     border.color: Theme.soften(root.icePeak, 0.45)
+                    visible: !Theme.rose && !root.bleed
                 }
+                RimLight { mx: Theme.mx; visible: Theme.rose && !root.bleed; anchors.fill: parent; radius: Theme.rPlate; body: false; spill: 0; still: true; rimRest: 0.56 }
 
                 // Progress as a floor hairline on the sleeve, not a ring
                 // that escaped the card. Absent with no known length.
                 Rectangle {
-                    visible: root.hasTimeline
+                    visible: root.hasTimeline && !root.bleed
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.margins: 6
                     height: 3
                     radius: 1
-                    color: Theme.soften(Theme.text, 0.16)
+                    color: Theme.rose ? "transparent" : Theme.soften(Theme.washInk, 0.16)
+                    RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; slider: true; fillW: Math.round(parent.width * root.frac) }
                     Rectangle {
+                        visible: !Theme.rose
                         width: parent.width * root.frac
                         height: parent.height
                         radius: 1
@@ -448,13 +458,17 @@ PanelWindow {
                     Layout.preferredHeight: 18
                     Layout.preferredWidth: srcLabel.implicitWidth + Theme.s5
                     radius: 9
-                    color: Theme.soften(root.iceInteractive, 0.14)
+                    MbPool { visible: root.bleed; anchors.fill: parent; kind: "chip"; radius: 9 }
+                    color: root.bleed ? "transparent" : Theme.rose ? Theme.roseBadgeInk : Theme.soften(root.iceInteractive, 0.14)
+                    border.width: Theme.rose && !root.bleed ? 1 : 0
+                    border.color: Theme.soften(Theme.roseLavender, 0.20)
                     Text {
                         renderType: Theme.textCrisp
                         id: srcLabel
                         anchors.centerIn: parent
-                        text: root.sourceName
-                        color: root.icePrimary
+                        textFormat: Text.PlainText
+                        text: root.bleed ? root.sourceName.toUpperCase() : root.sourceName
+                        color: root.bleed ? Theme.mbT2 : root.icePrimary
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
@@ -466,7 +480,7 @@ PanelWindow {
                 //
                 // Owner, 2026-09-08: "i need something to show if its
                 // recording or no so i no" -- the SECOND time he asked, and
-                // he already had the bar lamp. Two things were
+                // he already had the bar lamp (TRK-3830). Two things were
                 // wrong and only one of them was the lamp's size:
                 //
                 //  1 · THIS is the surface he actually watches. His own
@@ -485,7 +499,7 @@ PanelWindow {
                 //
                 // ⚠ NOTHING HERE IS HARDCODED AND NOTHING HERE IS A WISH.
                 // Every state comes from `TapeState`, which is the daemon's
-                // own file AND its heartbeat: a tape killed by an
+                // own file AND its heartbeat (TRK-3829): a tape killed by an
                 // OOM or a reboot takes this chip with it inside 45 s. The
                 // chip does not move on the press either -- it acts, and
                 // lets the watched file move the visual. If arming fails the
@@ -518,7 +532,12 @@ PanelWindow {
                     readonly property bool hot: TapeState.phase === "keeping"
                     readonly property bool warm: TapeState.phase === "waiting" || TapeState.phase === "saved"
                     readonly property bool broke: TapeState.phase === "stopped"
-                    color: hot ? Theme.soften(Theme.spectrumTip, 0.20)
+                    // ROSE: copper is heat only, so the tape lamp is pink and the chip is a badge
+                    readonly property color lamp: Theme.rose ? Theme.rosePink : Theme.spectrumTip
+                    border.width: Theme.rose && !root.bleed ? 1 : 0
+                    border.color: hot ? Theme.soften(Theme.roseBlush, 0.55) : Theme.soften(Theme.roseLavender, 0.20)
+                    MbPool { visible: root.bleed; anchors.fill: parent; kind: "chip"; radius: 9; hover: keepHov.hovered; feather: Theme.mbRow }
+                    color: root.bleed ? "transparent" : Theme.rose ? Theme.roseBadgeInk : hot ? Theme.soften(Theme.spectrumTip, 0.20)
                            : broke ? Theme.soften(Theme.spectrumTip, 0.12)
                            : Theme.soften(root.iceInteractive, 0.14)
                     opacity: keepHov.hovered ? 1.0
@@ -535,16 +554,17 @@ PanelWindow {
                         // are recognisably one indicator in two places.
                         Rectangle {
                             id: keepDot
+                            readonly property bool bl: root.bleed
                             anchors.verticalCenter: parent.verticalCenter
                             width: 8
                             height: 8
                             radius: 4
-                            color: keepChip.hot ? Theme.spectrumTip
+                            color: keepChip.hot ? (keepDot.bl ? Theme.mbW : keepChip.lamp)
                                                 : "transparent"
-                            border.width: Theme.strokeW(keepChip.warm ? 1.5 : 1)
-                            border.color: (keepChip.hot || keepChip.warm
+                            border.width: keepDot.bl ? 1 : keepChip.warm ? 1.5 : 1
+                            border.color: keepDot.bl ? Theme.mbT2 : (keepChip.hot || keepChip.warm
                                            || keepChip.broke)
-                                          ? Theme.spectrumTip : Theme.textDim
+                                          ? keepChip.lamp : Theme.swLabel
                             opacity: keepChip.broke ? 0.75 : 1.0
                         }
                         Text {
@@ -570,8 +590,9 @@ PanelWindow {
                             elide: Text.ElideRight
                             text: keepHov.hovered ? TapeState.phrase
                                                   : TapeState.word
-                            color: (keepChip.hot || keepChip.broke)
-                                   ? Theme.text : root.icePrimary
+                            color: root.bleed ? ((keepChip.hot || keepChip.broke) ? Theme.mbW : Theme.mbT2)
+                                   : (keepChip.hot || keepChip.broke)
+                                   ? Theme.swText : root.icePrimary
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
@@ -591,7 +612,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Media output")
-                    color: outHov.hovered ? root.iceInteractive : Theme.textMuted
+                    color: outHov.hovered ? root.iceInteractive : (root.bleed ? Theme.mbT3 : Theme.swBody)
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
@@ -603,11 +624,12 @@ PanelWindow {
                 Item {
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
+                    MbPool { visible: root.bleed; anchors.fill: parent; kind: "none"; radius: 14; hover: dockHov.hovered; feather: Theme.mbRow }
                     MediaGlyph {
                         anchors.centerIn: parent
                         name: "chevronDown"
                         size: 16
-                        color: dockHov.hovered ? root.iceInteractive : Theme.textMuted
+                        color: dockHov.hovered ? root.iceInteractive : (root.bleed ? Theme.mbT2 : Theme.swBody)
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
                     HoverHandler { id: dockHov; cursorShape: Qt.PointingHandCursor }
@@ -620,10 +642,10 @@ PanelWindow {
                 Layout.fillWidth: true
                 text: MediaSource.displayTitle.length
                       ? MediaSource.displayTitle : qsTr("Now playing")
-                color: Theme.text
+                color: root.bleed ? Theme.mbW : Theme.swText
                 font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tTitle
-                font.weight: Theme.wStrong
+                font.weight: root.bleed ? Font.DemiBold : Theme.wStrong
                 elide: Text.ElideRight
                 maximumLineCount: 1
             }
@@ -633,9 +655,10 @@ PanelWindow {
                 // When the source publishes nothing, this says so in words
                 // rather than falling through to the audio device, which read
                 // as an artist called "Built-in Audio Analogue Stereo".
+                textFormat: Text.PlainText
                 text: MediaSource.displaySubtitle.length
                       ? MediaSource.displaySubtitle : root.deviceName
-                color: Theme.textMuted
+                color: root.bleed ? Theme.mbT3 : Theme.swBody
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -656,7 +679,7 @@ PanelWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: text !== ""
-                // reconnected. This read `MediaSource.lyricNote`,
+                // TRK-3979 — reconnected. This read `MediaSource.lyricNote`,
                 // was left dangling at `""` when that file was reverted on
                 // 2026-09-08, and the property is back (MediaSource § THE
                 // PANEL'S HALF) as a STRING ONLY: nothing branches on it.
@@ -667,7 +690,7 @@ PanelWindow {
                 // looking broken.
                 text: (Prefs.lyricsOnline && !root.lyricsOpen)
                       ? MediaSource.lyricNote : ""
-                color: Theme.textDim
+                color: root.bleed ? Theme.mbT3 : Theme.swLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 elide: Text.ElideRight
@@ -683,21 +706,26 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: root.fmt(root.posSec)
-                    color: Theme.textDim
-                    font.family: Theme.fNum
+                    color: root.bleed ? Theme.mbT2 : Theme.swLabel
+                    font.features: { "tnum": 1 }
+                    font.family: root.bleed ? Theme.fUi : Theme.fNum
                     font.pixelSize: Theme.tMicro
                 }
                 Item {
                     id: track
                     Layout.fillWidth: true
                     Layout.preferredHeight: 14
+                    MbBar { visible: root.bleed; anchors.verticalCenter: parent.verticalCenter; width: parent.width; value: root.frac; knob: MediaSource.canSeek || trackMa.containsMouse; knobD: trackMa.containsMouse || trackMa.pressed ? 11 : 9 }
                     Rectangle {
+                        visible: !root.bleed
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
                         height: 4
                         radius: 2
-                        color: Theme.soften(Theme.text, 0.14)
+                        color: Theme.rose ? "transparent" : Theme.soften(Theme.washInk, 0.14)
+                        RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; slider: true; fillW: Math.round(parent.width * root.frac) }
                         Rectangle {
+                            visible: !Theme.rose
                             width: parent.width * root.frac
                             height: parent.height
                             radius: 2
@@ -711,9 +739,17 @@ PanelWindow {
                         height: 10
                         radius: 5
                         color: root.iceInteractive
-                        visible: MediaSource.canSeek
+                        visible: MediaSource.canSeek && !Theme.rose && !root.bleed
+                    }
+                    RosePearl {
+                        visible: Theme.rose && MediaSource.canSeek && !root.bleed
+                        x: Math.round(Math.max(0, Math.min(track.width - 16, track.width * root.frac - 8)))
+                        anchors.verticalCenter: parent.verticalCenter
+                        hot: trackMa.containsMouse; held: trackMa.pressed
                     }
                     MouseArea {
+                        id: trackMa
+                        hoverEnabled: Theme.rose || root.bleed
                         anchors.fill: parent
                         enabled: MediaSource.canSeek
                         cursorShape: Qt.PointingHandCursor
@@ -723,9 +759,10 @@ PanelWindow {
                 }
                 Text {
                     renderType: Theme.textCrisp
-                    text: root.fmt(root.lenSec)
-                    color: Theme.textDim
-                    font.family: Theme.fNum
+                    text: root.bleed ? "\u2212" + root.fmt(root.remSec) : root.fmt(root.lenSec)
+                    color: root.bleed ? Theme.mbT2 : Theme.swLabel
+                    font.features: { "tnum": 1 }
+                    font.family: root.bleed ? Theme.fUi : Theme.fNum
                     font.pixelSize: Theme.tMicro
                 }
             }
@@ -738,11 +775,12 @@ PanelWindow {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
                     opacity: MediaSource.canGoPrevious ? 1 : 0.35
+                    MbPool { visible: root.bleed; anchors.fill: parent; kind: "none"; radius: 18; hover: prevHov.hovered; feather: Theme.mbRow }
                     MediaGlyph {
                         anchors.centerIn: parent
                         name: "prev"
                         size: 16
-                        color: prevHov.hovered ? root.iceInteractive : Theme.textMuted
+                        color: prevHov.hovered ? root.iceInteractive : (root.bleed ? Theme.mbT1 : Theme.swBody)
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
                     HoverHandler { id: prevHov; cursorShape: Qt.PointingHandCursor }
@@ -755,7 +793,12 @@ PanelWindow {
                     // ON is a FILLED GROUND, per the 2026-08-22 ladder — the
                     // one control on this card that is "engaged" wears
                     // glacier[3]; hover lifts it, it does not recolour it.
-                    Rectangle {
+                    Rectangle { visible: root.bleed; anchors.centerIn: parent; width: playTap.pressed ? 46 : 48; height: width; radius: width / 2; antialiasing: true
+                        color: playTap.pressed ? Theme.mbT2 : playHov.hovered ? Theme.mbT1 : Theme.mbW
+                        Behavior on color { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs } } }
+                    RoseFace {
+                        bare: root.bleed
+                        plain: true; roseRadius: 24; on: MediaSource.playing; hot: playHov.hovered; pressed: playTap.pressed; rimRest: 0.62
                         anchors.centerIn: parent
                         width: 48
                         height: 48
@@ -769,21 +812,22 @@ PanelWindow {
                         anchors.centerIn: parent
                         name: MediaSource.playing ? "pause" : "play"
                         size: 20
-                        color: root.icePeak
+                        color: root.bleed ? Theme.mbK0 : root.icePeak
                     }
                     HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: MediaSource.togglePlaying() }
+                    TapHandler { id: playTap; onTapped: MediaSource.togglePlaying() }
                 }
 
                 Item {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
                     opacity: MediaSource.canGoNext ? 1 : 0.35
+                    MbPool { visible: root.bleed; anchors.fill: parent; kind: "none"; radius: 18; hover: nextHov.hovered; feather: Theme.mbRow }
                     MediaGlyph {
                         anchors.centerIn: parent
                         name: "next"
                         size: 16
-                        color: nextHov.hovered ? root.iceInteractive : Theme.textMuted
+                        color: nextHov.hovered ? root.iceInteractive : (root.bleed ? Theme.mbT1 : Theme.swBody)
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
                     HoverHandler { id: nextHov; cursorShape: Qt.PointingHandCursor }
@@ -793,11 +837,12 @@ PanelWindow {
                 Item {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
+                    MbPool { visible: root.bleed; anchors.fill: parent; kind: "none"; radius: 18; hover: moreHov.hovered; feather: Theme.mbRow }
                     MediaGlyph {
                         anchors.centerIn: parent
                         name: "more"
                         size: 16
-                        color: moreHov.hovered ? root.iceInteractive : Theme.textMuted
+                        color: moreHov.hovered ? root.iceInteractive : (root.bleed ? Theme.mbT1 : Theme.swBody)
                         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                     }
                     HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
@@ -827,8 +872,10 @@ PanelWindow {
                 // ON is a FILLED GROUND -- the same 2026-08-22 ladder the
                 // play button above obeys, so "open" reads the same way
                 // "playing" does.
-                Rectangle {
+                RoseFace {
                     id: lyricPill
+                    bare: root.bleed
+                    plain: true; small: true; roseRadius: 12; on: root.lyricsOpen; pressed: rfTap1.pressed; hot: lyricHov.hovered
                     Layout.preferredHeight: 24
                     Layout.preferredWidth: lyricWord.implicitWidth + Theme.s6
                     radius: 12
@@ -841,15 +888,18 @@ PanelWindow {
                                                root.lyricsOpen ? 0.55 : 0.30)
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
 
+                    MbPool { visible: root.bleed; anchors.fill: parent; kind: root.lyricsOpen ? "deep" : "soft"; radius: 12; hover: lyricHov.hovered; feather: Theme.mbRow; reading: false
+                        MbDot { visible: root.lyricsOpen; anchors.verticalCenter: parent.verticalCenter; x: 8 } }
                     Text {
                         renderType: Theme.textCrisp
                         id: lyricWord
                         anchors.centerIn: parent
+                        anchors.horizontalCenterOffset: root.bleed && root.lyricsOpen ? 4 : 0
                         text: qsTr("Lyrics")
                         // 14.8:1 at rest and 17.6:1 open, over this card's
                         // own ground composited against a WHITE window --
                         // the worst backdrop an Overlay layer can have.
-                        color: root.lyricsOpen ? Theme.text : root.icePrimary
+                        color: root.bleed ? Theme.mbW : root.lyricsOpen ? Theme.swText : root.icePrimary
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         font.weight: Font.Medium
@@ -861,7 +911,7 @@ PanelWindow {
                     // carries the ruling and the tape chip beside this one
                     // already obeys it.
                     HoverHandler { id: lyricHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.lyricsOpen = !root.lyricsOpen }
+                    TapHandler { id: rfTap1; onTapped: root.lyricsOpen = !root.lyricsOpen }
                 }
             }
         }
@@ -888,8 +938,8 @@ PanelWindow {
                 id: sheetHead
                 anchors.top: parent.top
                 anchors.left: parent.left
-                text: qsTr("Lyrics")
-                color: root.icePrimary
+                text: root.bleed ? qsTr("LYRICS") : qsTr("Lyrics")
+                color: root.bleed ? Theme.mbT2 : root.icePrimary
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.weight: Font.Medium
@@ -911,7 +961,7 @@ PanelWindow {
                 visible: root.lyricsHave
                 text: MediaSource.lyricExact ? qsTr("timed")
                                              : qsTr("timings estimated")
-                color: Theme.textDim
+                color: Theme.swLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
             }
@@ -944,10 +994,12 @@ PanelWindow {
                     // (13.0:1) and the rest of the song is dim (9.1:1).
                     // Every one of those is over the 4.5:1 body floor with
                     // a white window behind the card.
-                    color: index === MediaSource.lyricLineIdx
-                           ? Theme.text
+                    color: root.bleed ? (index === MediaSource.lyricLineIdx ? Theme.mbW
+                           : (Math.abs(index - MediaSource.lyricLineIdx) === 1 ? Theme.mbT2 : Theme.mbT3))
+                           : index === MediaSource.lyricLineIdx
+                           ? Theme.swText
                            : (Math.abs(index - MediaSource.lyricLineIdx) === 1
-                              ? Theme.textMuted : Theme.textDim)
+                              ? Theme.swBody : Theme.swLabel)
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     font.weight: index === MediaSource.lyricLineIdx
@@ -998,7 +1050,7 @@ PanelWindow {
                         horizontalAlignment: Text.AlignHCenter
                         text: root.lyricsNote
                         wrapMode: Text.WordWrap
-                        color: Theme.textMuted          // 13.0:1, worst case
+                        color: Theme.swBody          // 13.0:1, worst case
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                     }
@@ -1031,6 +1083,7 @@ PanelWindow {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: 1
+                visible: !root.bleed
                 color: Theme.soften(root.iceHairline, 0.45)
             }
         }

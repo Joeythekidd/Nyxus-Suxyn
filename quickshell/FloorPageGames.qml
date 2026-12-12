@@ -168,11 +168,12 @@ Item {
                 }
                 Text {
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: page.featured
                          ? (page.featured.title + "  ·  " + page.featured.sub)
                          : qsTr("Mounted library  ·  Return opens the cabinet")
                     color: Theme.textMuted
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tTitle
                 }
             }
@@ -184,7 +185,7 @@ Item {
                 CutRect {
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.elevated
+                    color: Theme.sheetInk
                     borderWidth: Theme.lookOutlineW
                     borderColor: Theme.soften(Theme.iceCyan, backHov.hovered ? 0.90 : 0.45)
                 }
@@ -193,7 +194,7 @@ Item {
                     anchors.centerIn: parent
                     text: qsTr("Esc  ·  home")
                     color: Theme.iceCyan
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tTitle
                     font.weight: Theme.wStrong
                 }

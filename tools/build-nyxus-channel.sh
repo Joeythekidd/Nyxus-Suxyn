@@ -54,6 +54,27 @@ declare -A AUR_KEYS=(
     [wlogout]="E25D679AF73C6D2F"
 )
 
+# Nyxus's own COMPILED package(s), built from this repo's committed tree
+# (git archive HEAD, exactly as tools/nyxus-release builds them). Everything
+# else Nyxus ships is staged as files by build-iso.sh, but the Media engine is
+# C++ and has to be compiled; without it an installed system had no player and
+# Media opened the old in-shell app (ship audit M-16).
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+LOCAL_PKGS=(nyxus-media)
+declare -A LOCAL_PATHS=(
+    [nyxus-media]="engine packaging/nyxus-media"
+)
+LOCAL_COMMON="packaging/common.sh LICENSE"
+# Same version rule as nyxus-release: <commits touching the paths>.<date of the newest>.
+local_version() { # $1 pkg
+    local paths="${LOCAL_PATHS[$1]} ${LOCAL_COMMON}" n d
+    # shellcheck disable=SC2086
+    n="$(git -C "${REPO_ROOT}" rev-list --count HEAD -- ${paths})"
+    # shellcheck disable=SC2086
+    d="$(git -C "${REPO_ROOT}" log -1 --format=%cd --date=format:%Y%m%d -- ${paths})"
+    printf '%s.%s' "${n}" "${d}"
+}
+
 log() { printf 'nyxus-channel: %s\n' "$*"; }
 die() { printf 'nyxus-channel: ERROR %s\n' "$*" >&2; exit 1; }
 
@@ -74,7 +95,17 @@ for pkg in "${AUR_PKGS[@]}"; do
     fi
 done
 
-if (( ${#missing[@]} == 0 )) && [[ -f "${ARCHDIR}/${DBNAME}.db.tar.gz" ]]; then
+local_missing=()
+for pkg in "${LOCAL_PKGS[@]}"; do
+    ver="$(local_version "${pkg}")"
+    if compgen -G "${ARCHDIR}/${pkg}-${ver}-1-"*.pkg.tar.* >/dev/null; then
+        log "channel already carries ${pkg} ${ver}"
+    else
+        local_missing+=("${pkg}")
+    fi
+done
+
+if (( ${#missing[@]} == 0 && ${#local_missing[@]} == 0 )) && [[ -f "${ARCHDIR}/${DBNAME}.db.tar.gz" ]]; then
     log "channel is complete, nothing to do"
     ls -1 "${ARCHDIR}"/*.pkg.tar.* | sed 's/^/  /'
     exit 0
@@ -133,16 +164,48 @@ for pkg in "${missing[@]}"; do
     done
 done
 
+for pkg in "${local_missing[@]}"; do
+    ver="$(local_version "${pkg}")"
+    B="${BUILDROOT}/local-${pkg}"
+    install -d "${B}"
+    git -C "${REPO_ROOT}" archive --format=tar --prefix=nyxus/ -o "${B}/nyxus-src.tar" HEAD \
+        || die "git archive failed for ${pkg}"
+    cp "${REPO_ROOT}/packaging/common.sh" "${REPO_ROOT}/packaging/${pkg}/"* "${B}/"
+    printf '%s %s-1  (commit %s, local channel build)\n' "${pkg}" "${ver}" \
+        "$(git -C "${REPO_ROOT}" rev-parse --short HEAD)" > "${B}/${pkg}.changelog"
+    sed -i -e "s/^pkgver=.*/pkgver=${ver}/" -e "s/^pkgrel=.*/pkgrel=1/" "${B}/PKGBUILD"
+    [[ "$(id -u)" -eq 0 ]] && chown -R "${BUILD_USER}:${BUILD_USER}" "${B}"
+    log "building ${pkg} ${ver} from $(git -C "${REPO_ROOT}" rev-parse --short HEAD)"
+    ( cd "${B}" && "${AS_BUILDER[@]}" makepkg -s --noconfirm --needed ) \
+        || die "makepkg failed for ${pkg}"
+    shopt -s nullglob
+    built=("${B}/${pkg}-${ver}-1-"*.pkg.tar.*)
+    shopt -u nullglob
+    (( ${#built[@]} )) || die "makepkg reported success but produced no package for ${pkg}"
+    for p in "${built[@]}"; do
+        install -m644 "${p}" "${ARCHDIR}/"
+        log "added $(basename "${p}")"
+    done
+done
+
 log "indexing the channel"
 repo-add "${ARCHDIR}/${DBNAME}.db.tar.gz" "${ARCHDIR}"/*.pkg.tar.* >/dev/null \
     || die "repo-add failed"
+# Older local builds stay on disk (nothing is deleted), and repo-add keeps the
+# LAST file it is given per name, in glob order (9.x sorts after 10.x). Add the
+# version this commit built once more, so it is the one the image installs.
+for pkg in "${LOCAL_PKGS[@]}"; do
+    cur=("${ARCHDIR}/${pkg}-$(local_version "${pkg}")-1-"*.pkg.tar.zst)
+    [[ -f "${cur[0]}" ]] || die "no ${pkg} $(local_version "${pkg}") package in the channel"
+    repo-add "${ARCHDIR}/${DBNAME}.db.tar.gz" "${cur[0]}" >/dev/null || die "repo-add failed for ${pkg}"
+done
 
 # The guard: a repo that pacman cannot read is the same as no repo, and
 # that failure would surface again inside mkarchiso rather than here.
 [[ -f "${ARCHDIR}/${DBNAME}.db.tar.gz" ]] || die "no database after repo-add"
 
 # And a channel missing one of the two is just as fatal, only later.
-for pkg in "${AUR_PKGS[@]}"; do
+for pkg in "${AUR_PKGS[@]}" "${LOCAL_PKGS[@]}"; do
     compgen -G "${ARCHDIR}/${pkg}-[0-9]*.pkg.tar."* >/dev/null \
         || die "channel was indexed but ${pkg} is not in it"
 done

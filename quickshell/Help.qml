@@ -264,9 +264,9 @@ AppWindow {
         return false;
     }
 
-    readonly property color ice: Theme.tokenAccentPrimary
-    readonly property color iceHair: Theme.tokenAccentHairline
-    readonly property color magma: Theme.paintLayers.magma[5]
+    readonly property color ice: Theme.swaIcePrime
+    readonly property color iceHair: Theme.swaLitLook[4]
+    readonly property color magma: Theme.mxBleed ? Theme.swaW : Theme.paintLayers.magma[5]
     // What the sidebar draws: Home + Shortcuts, the bookmarks, then category headers + topics — or search hits.
     readonly property var rows: {
         var out = [];
@@ -381,11 +381,6 @@ AppWindow {
 
     onOpenChanged: if (open) { win.refresh(); win.takeTopic(); }
 
-
-    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
-    // shell crash it reopens HERE and not on its first page.
-    readonly property string restoreWhere: win.slug
-    onRestoreWhereChanged: SessionRestore.note("help", win.restoreWhere)
     IpcHandler {
         target: "help"
         function ready(): string { return "ready"; }
@@ -544,11 +539,11 @@ AppWindow {
         implicitHeight: 92
         HoverHandler { id: tileHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: tile.tapped() }
-        SetEtch {
+        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
             anchors.fill: parent
             cut: Theme.instChamfer
             edge: tileHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
-            fill: tileHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34)
+            fill: tileHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.swaVoid, 0.34)
         }
         ColumnLayout {
             anchors.fill: parent
@@ -557,12 +552,13 @@ AppWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s3
-                GlyphIcon { name: tile.icon; size: 16; color: tile.hot ? Theme.copper : win.ice }
+                GlyphIcon { name: tile.icon; size: 16; color: tile.hot ? Theme.swaWeave : win.ice }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: tile.title
-                    color: Theme.text
+                    color: Theme.swaTextValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     font.weight: Font.DemiBold
@@ -573,9 +569,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                // width allowance for hinted text (Theme.textRoom): it reaches at most half way into the tile's right
-                // margin (4 of 8 px); a line that needs more wraps, which this text box is built for
-                Layout.rightMargin: -(Theme.textRoom(tile.width - 2 * Theme.s4, Theme.s2) - (tile.width - 2 * Theme.s4))
+                textFormat: Text.PlainText
                 text: tile.sub
                 color: FaceKit.instMuted
                 font.family: Theme.fUi
@@ -591,7 +585,7 @@ AppWindow {
         Layout.fillWidth: true
         Layout.topMargin: Theme.s4
         color: FaceKit.instDim
-        font.family: FaceKit.fNum
+        font.family: Theme.swaNum; font.features: Theme.swaTnum
         font.pixelSize: Theme.instTLabel
         font.weight: Font.DemiBold
         font.letterSpacing: 0.14 * Theme.instTLabel
@@ -706,7 +700,7 @@ AppWindow {
                     spacing: 0
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
-                        text: win.isHome ? qsTr("How can we help?") : win.pageTitle; color: Theme.text
+                        text: win.isHome ? qsTr("How can we help?") : win.pageTitle; color: Theme.swaTextValue
                         font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                     }
                     Text {
@@ -714,7 +708,7 @@ AppWindow {
                         text: win.isHome ? qsTr("%1 pages · search on the left, or pick a place to start").arg(win.topics.length)
                               : (win.isKeys ? (win.bindsLoaded ? qsTr("%1 shortcuts, read live from the desktop").arg(win.keyCount) : qsTr("Reading the desktop's shortcuts…"))
                                  : (win.pageCat.length ? win.pageCat : qsTr("Help")) + (win.bookAt >= 0 ? qsTr("  ·  topic %1 of %2").arg(win.bookAt + 1).arg(win.book.length) : ""))
-                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
+                        color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                     }
                 }
                 trailing: [
@@ -735,6 +729,7 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: win.note
                     color: FaceKit.instMuted
                     font.family: Theme.fUi
@@ -768,8 +763,8 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: win.findText.length === 0 ? "" : (win.findHits.length ? qsTr("%1 of %2").arg(win.findAt + 1).arg(win.findHits.length) : qsTr("not on this page"))
-                    color: win.findText.length && !win.findHits.length ? Theme.copperGlow : FaceKit.instMuted
-                    font.family: Theme.fNum
+                    color: win.findText.length && !win.findHits.length ? Theme.swaWeaveGlow : FaceKit.instMuted
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: Theme.tCaption
                 }
                 SetButton { small: true; ghost: true; icon: "prev"; enabled: win.findHits.length > 1; onClicked: win.findStep(-1) }
@@ -894,7 +889,7 @@ AppWindow {
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
                         ListView {
                             id: keyList
                             anchors.fill: parent
@@ -911,9 +906,10 @@ AppWindow {
                                 width: keyList.width - Theme.s4
                                 height: krow.modelData.head ? 34 : Math.round(30 * win.zoom)
                                 HoverHandler { id: kHov }
-                                TapHandler { enabled: !krow.modelData.head; onTapped: { win.keySel = krow.index; keyHost.forceActiveFocus(); } onDoubleTapped: { win.copy(krow.modelData.keys); win.note = qsTr("Shortcut copied"); } }
+                                TapHandler { id: rfTap1; enabled: !krow.modelData.head; onTapped: { win.keySel = krow.index; keyHost.forceActiveFocus(); } onDoubleTapped: { win.copy(krow.modelData.keys); win.note = qsTr("Shortcut copied"); } }
                                 TapHandler { enabled: !krow.modelData.head; acceptedButtons: Qt.RightButton; onTapped: { win.keySel = krow.index; win.keyMenu(krow.modelData); } }
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; asRow: true; on: win.keySel === krow.index; pressed: rfTap1.pressed; hot: kHov.hovered
                                     visible: !krow.modelData.head
                                     anchors.fill: parent
                                     anchors.topMargin: 1
@@ -930,7 +926,7 @@ AppWindow {
                                     anchors.bottomMargin: Theme.s2
                                     text: String(krow.modelData.does).toUpperCase()
                                     color: FaceKit.instDim
-                                    font.family: FaceKit.fNum
+                                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                                     font.pixelSize: Theme.instTLabel
                                     font.weight: Font.DemiBold
                                     font.letterSpacing: 0.14 * Theme.instTLabel
@@ -945,8 +941,8 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
                                         text: krow.modelData.does
-                                        color: Theme.text
-                                        font.family: Theme.uiFont(Math.round(Theme.tLabel * win.zoom))
+                                        color: Theme.swaTextValue
+                                        font.family: Theme.fUi
                                         font.pixelSize: Math.round(Theme.tLabel * win.zoom)
                                         elide: Text.ElideRight
                                     }
@@ -954,21 +950,21 @@ AppWindow {
                                         spacing: 4
                                         Repeater {
                                             model: krow.modelData.head ? [] : String(krow.modelData.keys).split("+")
-                                            Rectangle {
+                                            Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.5); SwaPool {}
                                                 required property string modelData
                                                 width: capT.implicitWidth + 12
                                                 height: Math.round(20 * win.zoom)
                                                 radius: 4
-                                                color: FaceKit.a(Theme.void_, 0.5)
+                                                color: Theme.mxBleed ? "transparent" : FaceKit.a(Theme.swaVoid, 0.5)
                                                 border.width: 1
-                                                border.color: win.iceHair
+                                                border.color: Theme.mxBleed ? "transparent" : win.iceHair
                                                 Text {
                                                     id: capT
                                                     renderType: Theme.textCrisp
                                                     anchors.centerIn: parent
                                                     text: parent.modelData
                                                     color: FaceKit.text
-                                                    font.family: Theme.fNum
+                                                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                                                     font.pixelSize: Math.round(Theme.tMicro * win.zoom)
                                                 }
                                             }
@@ -1009,11 +1005,11 @@ AppWindow {
                             readOnly: true
                             selectByMouse: true
                             persistentSelection: true
-                            text: win.shownBody
+                            text: win.shownBody   // plaintext-ok: bundled help pages (nyxus_help_content.py), never outside text
                             color: FaceKit.text
-                            selectionColor: Theme.soften(Theme.accent, 0.40)
-                            selectedTextColor: Theme.text
-                            font.family: Theme.uiFont(Math.round(Theme.instTBody * win.zoom))
+                            selectionColor: Theme.soften(Theme.swaAccFill, 0.40)
+                            selectedTextColor: Theme.swaTextValue
+                            font.family: Theme.fUi
                             font.pixelSize: Math.round(Theme.instTBody * win.zoom)
                             font.hintingPreference: Theme.textHint
                             renderType: Theme.textRender

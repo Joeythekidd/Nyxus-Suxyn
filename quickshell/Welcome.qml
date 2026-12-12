@@ -61,7 +61,8 @@ PanelWindow {
     }
     function writeFlag(how) {
         flagWrite.command = ["sh", "-c",
-            'mkdir -p "$HOME/.local/state/nyxus" && printf \'{"done": true, "how": "%s", "at": "%s"}\\n\' "$1" "$(date -Iseconds)" > "$HOME/.local/state/nyxus/firstrun.json"',
+            '[ -e /run/archiso ] && exit 0; '   // live ISO session: never write first-run state into a throw-away home
+          + 'mkdir -p "$HOME/.local/state/nyxus" && printf \'{"done": true, "how": "%s", "at": "%s"}\\n\' "$1" "$(date -Iseconds)" > "$HOME/.local/state/nyxus/firstrun.json"',
             "sh", how];
         flagWrite.running = true;
     }
@@ -72,10 +73,12 @@ PanelWindow {
 
     // ── the once-only check, at shell start ─────────────────────────────
     // Reads the flag; only an explicit {"done": false} (the installer's file) opens the welcome.
+    // Never in the live ISO session (/run/archiso): the live user's home is thrown away, the screen carries the
+    // Install button, and the installed account gets its own first run. "Run the welcome again" still works.
     Process {
         id: flagRead
         running: true
-        command: ["sh", "-c", 'cat "$HOME/.local/state/nyxus/firstrun.json" 2>/dev/null || true']
+        command: ["sh", "-c", '[ -e /run/archiso ] && exit 0; cat "$HOME/.local/state/nyxus/firstrun.json" 2>/dev/null || true']   // /run/archiso = the live ISO session: no auto-welcome over the Install desktop
         stdout: StdioCollector {
             onStreamFinished: {
                 var t = String(this.text).trim();
@@ -190,7 +193,7 @@ PanelWindow {
         anchors.fill: parent
         color: Theme.soften(Theme.void_, 0.80)
         opacity: root.shown ? 1 : 0
-        Behavior on opacity { NumberAnimation { id: fade; duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { id: fade; duration: Theme.openMs(root.shown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.shown) } }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function (w) { w.accepted = true; } }
     }
 
@@ -222,11 +225,11 @@ PanelWindow {
             radius: Theme.r3
             color: Theme.soften(Theme.surface, 0.94)
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.55)
+            border.color: Theme.swSoft(Theme.seamInk, 0.55)
             opacity: root.shown ? 1 : 0
-            scale: root.shown ? 1 : 0.97   // pixel-lint: motion — the open/close move only: it is 0.97 while the card is fully transparent and settles on exactly 1 when shown
-            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-            Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+            scale: root.shown ? 1 : 0.97
+            Behavior on opacity { NumberAnimation { duration: Theme.openMs(root.shown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.shown) } }
+            Behavior on scale { NumberAnimation { duration: Theme.openMs(root.shown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.shown) } }
 
             // the copper hairline along the top: the one accent, the way every Nyxus slab carries it
             Rectangle {
@@ -235,7 +238,7 @@ PanelWindow {
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 0.5; color: Theme.soften(Theme.copper, 0.9) }
+                    GradientStop { position: 0.5; color: Theme.swSoft(Theme.swWeave, 0.9) }
                     GradientStop { position: 1; color: "transparent" }
                 }
             }
@@ -251,7 +254,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("%1 · STEP %2 OF %3").arg(root.steps[root.step].eyebrow).arg(root.step + 1).arg(root.steps.length)
-                        color: Theme.copper
+                        color: Theme.swWeave
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tCaption
                         font.letterSpacing: 1.6
@@ -259,8 +262,9 @@ PanelWindow {
                     Text {
                         Layout.fillWidth: true
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: root.steps[root.step].title
-                        color: Theme.text
+                        color: Theme.swText
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tDisplay
                         elide: Text.ElideRight
@@ -305,7 +309,7 @@ PanelWindow {
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: dot.cur ? 18 : 8; height: 8; radius: 4
-                                    color: dot.cur ? Theme.copper : (dot.index < root.step ? Theme.soften(Theme.accent, 0.75) : Theme.soften(Theme.textDim, 0.35))
+                                    color: dot.cur ? Theme.swWeave : (dot.index < root.step ? Theme.soften(Theme.accFill, 0.75) : Theme.soften(Theme.swLabel, 0.35))
                                     Behavior on width { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                                 }
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.go(dot.index) }
@@ -359,17 +363,17 @@ PanelWindow {
                         Layout.fillWidth: true; Layout.topMargin: Theme.s2
                         renderType: Theme.textCrisp
                         text: "WELCOME TO"
-                        color: Theme.copper
+                        color: Theme.swWeave
                         font.family: root.wordmarkFont; font.pixelSize: Theme.tLabel; font.letterSpacing: 5
                     }
                     Text {
                         Layout.fillWidth: true; Layout.topMargin: -Theme.s4
                         renderType: Theme.textCrisp
                         text: "NYXUS."
-                        color: Theme.text
+                        color: Theme.swText
                         font.family: root.wordmarkFont; font.pixelSize: Math.round(Theme.tDisplay * 1.5); font.letterSpacing: 7
                     }
-                    Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.copper, 0.8) }
+                    Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.swSoft(Theme.swWeave, 0.8) }
                     Repeater {
                         model: Bus.manifestoParas
                         Text {
@@ -377,14 +381,14 @@ PanelWindow {
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
                             text: modelData
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
+                            color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
                         }
                     }
                     Text {
                         Layout.fillWidth: true; Layout.topMargin: Theme.s3; Layout.bottomMargin: Theme.s4
                         wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
                         text: Bus.manifestoSign.toUpperCase()
-                        color: Theme.accent
+                        color: Theme.swAccInk
                         font.family: root.wordmarkFont; font.pixelSize: Theme.tCaption + 1; font.letterSpacing: 2.6
                     }
                 }
@@ -407,17 +411,17 @@ PanelWindow {
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                         text: qsTr("Hello, and welcome to Nyxus.")
-                        color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
+                        color: Theme.swText; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
                         text: qsTr("A minute of choices and this computer is yours: your picture, the network, a wallpaper, what you share, and the few keys that make everything quick.")
-                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                        color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
                         text: qsTr("Nothing here is permanent. Every choice lives in Settings, and you can open this welcome again from Settings, About.")
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        color: Theme.swLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                 }
             }
@@ -452,7 +456,7 @@ PanelWindow {
                         Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                         renderType: Theme.textCrisp
                         visible: root.faceNote !== ""
-                        text: root.faceNote; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        text: root.faceNote; color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                 }
                 ColumnLayout {
@@ -461,7 +465,7 @@ PanelWindow {
                     spacing: Theme.s5
                     Text {
                         renderType: Theme.textCrisp
-                        text: qsTr("WHAT SHOULD WE CALL YOU?"); color: Theme.textDim
+                        text: qsTr("WHAT SHOULD WE CALL YOU?"); color: Theme.swLabel
                         font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.4
                     }
                     SetField {
@@ -474,26 +478,28 @@ PanelWindow {
                     }
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: qsTr("Used in greetings. The login name stays %1.").arg(root.userName)
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        color: Theme.swLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                     Text {
                         renderType: Theme.textCrisp; visible: root.pictures.length > 0
                         Layout.topMargin: Theme.s4
-                        text: qsTr("OR PICK ONE OF YOUR NEWEST PICTURES"); color: Theme.textDim
+                        text: qsTr("OR PICK ONE OF YOUR NEWEST PICTURES"); color: Theme.swLabel
                         font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.letterSpacing: 1.4
                     }
                     Row {
                         spacing: Theme.s4
                         Repeater {
                             model: root.pictures
-                            Rectangle {
+                            RoseFace {
                                 id: pt
                                 required property string modelData
+                                plain: true; small: true; roseRadius: 32; spillA: 0; hot: pm.containsMouse || activeFocus; pressed: pm.pressed; edgeInk: hot ? Theme.swWeave : "transparent"; edgeInkW: 2
                                 width: 64; height: 64; radius: 32
-                                color: Theme.soften(Theme.textDim, 0.15)
+                                color: Theme.soften(Theme.washDim, 0.15)
                                 border.width: pm.containsMouse || activeFocus ? 2 : 1
-                                border.color: pm.containsMouse || activeFocus ? Theme.copper : Theme.soften(Theme.lookSeam, 0.5)
+                                border.color: pm.containsMouse || activeFocus ? Theme.swWeave : Theme.swSoft(Theme.seamInk, 0.5)
                                 activeFocusOnTab: true
                                 Keys.onReturnPressed: root.setFace(pt.modelData)
                                 Keys.onSpacePressed: root.setFace(pt.modelData)
@@ -502,7 +508,6 @@ PanelWindow {
                                     source: "file://" + pt.modelData; sourceSize.width: 128; sourceSize.height: 128
                                     fillMode: Image.PreserveAspectCrop; asynchronous: true
                                     layer.enabled: true
-                                    layer.textureSize: Theme.texSize(width, height)
                                 }
                                 MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.setFace(pt.modelData) }
                             }
@@ -524,10 +529,11 @@ PanelWindow {
                 spacing: Theme.s4
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: !Sys.hasWifi ? qsTr("This computer has no Wi-Fi adapter. If it is on a cable, it is already online; you can carry on.")
                          : !Sys.wifiOn ? qsTr("Wi-Fi is off. Turn it on from the quick settings (the flyout) any time.")
                          : qsTr("Pick your network. A new one asks for its password here and remembers it.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -577,13 +583,14 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     visible: Sys.hasWifi && Sys.wifiOn && wp.nets.length === 0
-                    text: qsTr("Looking for networks…"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    text: qsTr("Looking for networks…"); color: Theme.swLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     visible: text !== ""
+                    textFormat: Text.PlainText
                     text: Sys.wifiBusy ? qsTr("Connecting to %1…").arg(Sys.wifiBusyName) : (Sys.wifiErr !== "" ? Sys.wifiErr : Sys.wifiNote)
-                    color: Sys.wifiErr !== "" && !Sys.wifiBusy ? Theme.danger : Theme.textMuted
+                    color: Sys.wifiErr !== "" && !Sys.wifiBusy ? Theme.swDanger : Theme.swBody
                     font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 }
                 Item { Layout.fillHeight: true }
@@ -593,7 +600,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("You can skip this: networks live in the flyout and in Settings, Network.")
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        color: Theme.swLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                 }
             }
@@ -609,7 +616,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     text: qsTr("Click one to try it on the desktop right now. More are in Settings, Wallpaper.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 GridLayout {
                     Layout.fillWidth: true
@@ -619,17 +626,18 @@ PanelWindow {
                     columnSpacing: Theme.s4
                     Repeater {
                         model: root.walls.slice(0, 8)
-                        delegate: Rectangle {
+                        delegate: RoseFace {
                             id: wt
+                            plain: true; spillA: 0; ignite: false; hot: wm.containsMouse || activeFocus; pressed: wm.pressed; edgeInk: on ? Theme.swWeave : hot ? Theme.swSoft(Theme.swWeave, 0.6) : "transparent"; edgeInkW: 2
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredHeight: 100
                             radius: Theme.r1
-                            color: Theme.soften(Theme.textDim, 0.12)
-                            readonly property bool on: root.wallCurrent === wt.modelData.path
+                            color: Theme.soften(Theme.washDim, 0.12)
+                            on: root.wallCurrent === wt.modelData.path
                             border.width: wt.on || wm.containsMouse || activeFocus ? 2 : 1
-                            border.color: wt.on ? Theme.copper : (wm.containsMouse || activeFocus ? Theme.soften(Theme.copper, 0.6) : Theme.soften(Theme.lookSeam, 0.5))
+                            border.color: wt.on ? Theme.swWeave : (wm.containsMouse || activeFocus ? Theme.swSoft(Theme.swWeave, 0.6) : Theme.swSoft(Theme.seamInk, 0.5))
                             activeFocusOnTab: true
                             Keys.onReturnPressed: root.applyWall(wt.modelData)
                             Keys.onSpacePressed: root.applyWall(wt.modelData)
@@ -643,10 +651,10 @@ PanelWindow {
                                 visible: wt.on
                                 anchors { right: parent.right; bottom: parent.bottom; margins: Theme.s3 }
                                 width: ck.implicitWidth + Theme.s5; height: 20; radius: 10
-                                color: Theme.soften(Theme.void_, 0.82); border.width: 1; border.color: Theme.copper
+                                color: Theme.soften(Theme.void_, 0.82); border.width: 1; border.color: Theme.swWeave
                                 Text {
                                     id: ck; anchors.centerIn: parent; renderType: Theme.textCrisp
-                                    text: qsTr("In use"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                    text: qsTr("In use"); color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 }
                             }
                             MouseArea { id: wm; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.applyWall(wt.modelData) }
@@ -656,7 +664,7 @@ PanelWindow {
                 Text {
                     visible: root.walls.length === 0
                     renderType: Theme.textCrisp
-                    text: qsTr("Looking for wallpapers…"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    text: qsTr("Looking for wallpapers…"); color: Theme.swLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
             }
         }
@@ -671,7 +679,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     text: qsTr("Three choices. Each switch shows what this computer is doing right now and changes it as soon as you flip it. Crash reports never leave this computer. Weather location asks outside services, and Phone link talks to a phone you pair.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 SetRow {
                     icon: "log"
@@ -695,7 +703,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("More is in Settings, Privacy.")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.swLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 }
             }
         }
@@ -726,15 +734,16 @@ PanelWindow {
                             spacing: Theme.s3
                             Repeater {
                                 model: kr.modelData.k
-                                delegate: Rectangle {
+                                delegate: RoseFace {
                                     id: kc
                                     required property string modelData
+                                    plain: true; small: true; still: true; spillA: 0; edgeInk: Theme.swSoft(Theme.swWeave, 0.7)
                                     height: 30; width: Math.max(34, kt.implicitWidth + Theme.s6); radius: Theme.r1
-                                    color: Theme.soften(Theme.text, 0.06)
-                                    border.width: 1; border.color: Theme.soften(Theme.copper, 0.7)
+                                    color: Theme.swSoft(Theme.washInk, 0.06)
+                                    border.width: 1; border.color: Theme.swSoft(Theme.swWeave, 0.7)
                                     Text {
                                         id: kt; anchors.centerIn: parent; renderType: Theme.textCrisp
-                                        text: kc.modelData; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
+                                        text: kc.modelData; color: Theme.swText; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
                                     }
                                 }
                             }
@@ -742,10 +751,10 @@ PanelWindow {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: kr.modelData.t; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead }
+                            Text { renderType: Theme.textCrisp; text: kr.modelData.t; color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tHead }
                             Text {
                                 Layout.fillWidth: true; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
-                                text: kr.modelData.s; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                text: kr.modelData.s; color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                             }
                         }
                     }
@@ -765,12 +774,12 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                     text: qsTr("That's everything.")
-                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
+                    color: Theme.swText; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle
                 }
                 Text {
                     Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.25
                     text: qsTr("Want a quick look around? The tour points at the real Start button, search, the flyout, the widgets, Task View and Settings, one at a time. Help has it any time under Take the tour.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 SetButton {
                     Layout.alignment: Qt.AlignHCenter

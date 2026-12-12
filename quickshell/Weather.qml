@@ -628,7 +628,7 @@ AppWindow {
                     if (j.ok === false) { win.found = []; win.findNote = j.error || qsTr("Could not search."); return; }
                     win.found = j.results || [];
                     win.findNote = win.found.length ? ""
-                        : qsTr("No place called “%1”. Try the town and state, like Gaylord, MI, or a ZIP code.").arg(j.query || win.query);
+                        : qsTr("No place called “%1”. Try the town and state, like Denver, CO, or a ZIP code.").arg(j.query || win.query);
                 } catch (e) { win.finding = false; win.found = []; win.findNote = qsTr("Could not search. Try again."); }
             }
         }
@@ -671,12 +671,13 @@ AppWindow {
         default property alias body: inner.data
         Layout.fillWidth: true
         implicitHeight: Theme.up4(pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight)
-        SmoothRect {
+        RoseFace {
+            asWell: true; roseRadius: Theme.rPlate
             anchors.fill: parent
             radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint)
+            color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
             border.width: 1
-            border.color: Theme.soften(Theme.text, Theme.aWash)
+            border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
         }
         RowLayout {
             id: head
@@ -687,8 +688,9 @@ AppWindow {
             AppCap { Layout.fillWidth: true; label: pnl.title }
             Text {
                 visible: pnl.note.length > 0
+                textFormat: Text.PlainText
                 text: pnl.note
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
@@ -706,7 +708,7 @@ AppWindow {
 
     // plain readable line of text in the app's own voice
     component Say: Text {
-        color: Theme.text
+        color: Theme.swaTextValue
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -714,7 +716,7 @@ AppWindow {
         Layout.fillWidth: true
     }
     component Dim: Text {
-        color: Theme.textDim
+        color: Theme.swaTextLabel
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         renderType: Theme.textCrisp
@@ -726,7 +728,7 @@ AppWindow {
     component Spark: Canvas {
         id: sp
         property var values: []
-        property color line: Theme.accent
+        property color line: Theme.swaAccInk
         property bool fillUnder: true
         onValuesChanged: requestPaint()
         onLineChanged: requestPaint()
@@ -755,7 +757,7 @@ AppWindow {
                 for (i = 1; i < v.length; i++) ctx.lineTo(X(i), Y(v[i]));
             }
             ctx.strokeStyle = sp.line;
-            ctx.lineWidth = 1.5;   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
+            ctx.lineWidth = 1.5;
             ctx.lineJoin = "round";
             ctx.stroke();
             ctx.beginPath();
@@ -779,7 +781,7 @@ AppWindow {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width; height: 4; radius: 2
-            color: Theme.soften(Theme.text, Theme.aWash)
+            color: Theme.soften(Theme.swaWashInk, Theme.aWash)
         }
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
@@ -788,8 +790,8 @@ AppWindow {
             height: 6; radius: 3
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.soften(Theme.teal, 0.85) }
-                GradientStop { position: 1; color: Theme.soften(Theme.warn, 0.95) }
+                GradientStop { position: 0; color: Theme.soften(Theme.swaWaterFill, 0.85) }
+                GradientStop { position: 1; color: Theme.soften(Theme.swaWarnMi, 0.95) }
             }
         }
     }
@@ -805,11 +807,11 @@ AppWindow {
             id: trk
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width - numT.width - Theme.s3; height: 4; radius: 2
-            color: Theme.soften(Theme.text, Theme.aWash)
+            color: Theme.soften(Theme.swaWashInk, Theme.aWash)
             Rectangle {
-                width: Theme.px(parent.width * Math.max(0, Math.min(100, Number(pb.pop || 0))) / 100)
+                width: parent.width * Math.max(0, Math.min(100, Number(pb.pop || 0))) / 100
                 height: parent.height; radius: 2
-                color: Theme.soften(Theme.teal, 0.9)
+                color: Theme.soften(Theme.swaWaterFill, 0.9)
             }
         }
         Text {
@@ -819,8 +821,8 @@ AppWindow {
             width: 34
             horizontalAlignment: Text.AlignRight
             text: win.n(pb.pop) + "%"
-            color: Number(pb.pop) >= 30 ? Theme.text : Theme.textDim
-            font.family: Theme.fNum
+            color: Number(pb.pop) >= 30 ? Theme.swaTextValue : Theme.swaTextLabel
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp
         }
@@ -842,11 +844,14 @@ AppWindow {
         readonly property int puffs: kind === "clear" ? (cloud > 25 ? 2 : 1) : (gray >= 1 ? 6 : 4)
         function rnd(i, k) { var x = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return x - Math.floor(x); }
 
+        // bleed: the sky is the deepest pool in the window; only the light in it (sun, stars, rain) is drawn
+        MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "deep"; radius: Theme.r2; wear: false }
         Rectangle {
+            visible: !Theme.mxBleed
             anchors.fill: parent
             gradient: Gradient {
-                GradientStop { position: 0; color: sky.day ? Theme.soften(Theme.teal, 0.62 - sky.gray * 0.30) : Theme.soften(Theme.void_, 0.96) }
-                GradientStop { position: 1; color: sky.day ? Theme.soften(Theme.lookSeam, 0.40 - sky.gray * 0.10) : Theme.soften(Theme.accent, 0.20) }
+                GradientStop { position: 0; color: sky.day ? Theme.soften(Theme.swaWaterFill, 0.62 - sky.gray * 0.30) : Theme.soften(Theme.swaVoid, 0.96) }
+                GradientStop { position: 1; color: sky.day ? Theme.soften(Theme.swaSeamInk, 0.40 - sky.gray * 0.10) : Theme.soften(Theme.swaAccFill, 0.20) }
             }
         }
         // stars, crisp, a few brighter and slowly twinkling
@@ -854,22 +859,22 @@ AppWindow {
             model: !sky.day && sky.gray < 1 ? 46 : (!sky.day ? 12 : 0)
             Rectangle {
                 required property int index
-                width: Theme.px(sky.rnd(index, 3) > 0.85 ? 3 : (sky.rnd(index, 3) > 0.5 ? 2 : 1))
+                width: sky.rnd(index, 3) > 0.85 ? 3 : (sky.rnd(index, 3) > 0.5 ? 2 : 1)
                 height: width; radius: width / 2
                 x: Math.round(sky.rnd(index, 1) * sky.width)
                 y: Math.round(sky.rnd(index, 2) * sky.height * 0.85)
-                color: Theme.lookPale
+                color: Theme.swaPaleInk
                 opacity: 0.45 + 0.5 * Math.abs(Math.sin((sky.phase * 4 + sky.rnd(index, 4)) * Math.PI))
             }
         }
         // the sun: a solid disc with two crisp rings
         Item {
             visible: sky.day && sky.gray < 1
-            x: Theme.px(sky.width * 0.50); y: 16 + Math.sin(sky.phase * Math.PI * 2) * 3
+            x: sky.width * 0.50; y: 16 + Math.sin(sky.phase * Math.PI * 2) * 3
             width: 56; height: 56
-            Rectangle { anchors.centerIn: parent; width: 56; height: 56; radius: 28; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.warn, 0.30) }
-            Rectangle { anchors.centerIn: parent; width: 44; height: 44; radius: 22; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.warn, 0.50) }
-            Rectangle { anchors.centerIn: parent; width: 32; height: 32; radius: 16; color: Theme.soften(Theme.goldGlow, 1); border.width: 1; border.color: Theme.warn }
+            Rectangle { anchors.centerIn: parent; width: 56; height: 56; radius: 28; color: "transparent"; border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWarnMi, 0.30) }
+            Rectangle { anchors.centerIn: parent; width: 44; height: 44; radius: 22; color: "transparent"; border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWarnMi, 0.50) }
+            Rectangle { property color swaInk: Theme.swaFill(Theme.swaGoldGlow, 1); SwaPool {} anchors.centerIn: parent; width: 32; height: 32; radius: 16; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaGoldGlow, 1); border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.swaWarnMi }
         }
         // clouds: solid puffs joined into one shape, flattened so overlaps do not show, drifting
         Repeater {
@@ -878,29 +883,28 @@ AppWindow {
                 id: cl
                 required property int index
                 readonly property real h: 30 + sky.rnd(index, 6) * 22
-                width: Theme.px(h * (2.6 + sky.rnd(index, 5) * 1.2))
+                width: h * (2.6 + sky.rnd(index, 5) * 1.2)
                 height: h
-                y: Theme.px(8 + sky.rnd(index, 7) * (sky.height * 0.50))
-                x: ((sky.rnd(index, 8) + sky.phase * (0.5 + sky.rnd(index, 9) * 0.7)) % 1) * (sky.width + width) - width   // pixel-lint: motion — a cloud that never stops drifting: sub-pixel steps keep the drift smooth
-                opacity: Math.min(0.92, 0.50 + sky.cloud / 200 + sky.gray * 0.12)
+                y: 8 + sky.rnd(index, 7) * (sky.height * 0.50)
+                x: ((sky.rnd(index, 8) + sky.phase * (0.5 + sky.rnd(index, 9) * 0.7)) % 1) * (sky.width + width) - width
+                opacity: Theme.mxBleed ? 0.16 + sky.gray * 0.06 : Math.min(0.92, 0.50 + sky.cloud / 200 + sky.gray * 0.12)
                 layer.enabled: true
-                layer.textureSize: Theme.texSize(width, height)
-                readonly property color tone: sky.day ? Theme.lookPale : Theme.soften(Theme.text, 1).darker(2.4)
-                Rectangle { y: Theme.px(cl.h * 0.42); width: cl.width; height: Theme.px(cl.h * 0.58); radius: height / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
-                Rectangle { x: Theme.px(cl.width * 0.14); y: Theme.px(cl.h * 0.12); width: Theme.px(cl.h * 0.74); height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
-                Rectangle { x: Theme.px(cl.width * 0.38); y: 0; width: Theme.px(cl.h * 0.96); height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
-                Rectangle { x: Theme.px(cl.width * 0.62); y: Theme.px(cl.h * 0.20); width: Theme.px(cl.h * 0.66); height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
+                readonly property color tone: Theme.mxBleed ? Theme.swaT2 : sky.day ? Theme.swaPaleInk : Theme.soften(Theme.swaTextValue, 1).darker(2.4)
+                Rectangle { y: cl.h * 0.42; width: cl.width; height: cl.h * 0.58; radius: height / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
+                Rectangle { x: cl.width * 0.14; y: cl.h * 0.12; width: cl.h * 0.74; height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
+                Rectangle { x: cl.width * 0.38; y: 0; width: cl.h * 0.96; height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
+                Rectangle { x: cl.width * 0.62; y: cl.h * 0.20; width: cl.h * 0.66; height: width; radius: width / 2; color: Qt.darker(cl.tone, sky.gray >= 1 ? 1.25 : 1.0) }
             }
         }
         // fog
         Repeater {
             model: sky.kind === "fog" ? 4 : 0
-            Rectangle {
+            Rectangle { property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.22); SwaPool {}
                 required property int index
-                width: Theme.px(sky.width * 0.9); height: 22; radius: 11
-                x: ((index * 0.31 + sky.phase) % 1) * sky.width * 0.4   // pixel-lint: motion — mist bands that never stop drifting: sub-pixel steps keep the drift smooth
-                y: Theme.px(sky.height * (0.18 + index * 0.2))
-                color: Theme.soften(Theme.text, 0.22)
+                width: sky.width * 0.9; height: 22; radius: 11
+                x: ((index * 0.31 + sky.phase) % 1) * sky.width * 0.4
+                y: sky.height * (0.18 + index * 0.2)
+                color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.22)
             }
         }
         // rain: thin, hard-edged, slanted
@@ -909,10 +913,10 @@ AppWindow {
             Rectangle {
                 required property int index
                 width: 2; height: 10 + sky.rnd(index, 11) * 8
-                color: Theme.tealGlow
+                color: Theme.swaWaterInk
                 rotation: 14
                 x: sky.rnd(index, 12) * (sky.width + 40) - 20
-                y: ((sky.rnd(index, 13) + sky.phase * (sky.kind === "drizzle" ? 3 : 6) * (0.8 + sky.rnd(index, 14) * 0.5)) % 1) * (sky.height + 20) - 10   // pixel-lint: motion — falling rain, always in motion: sub-pixel steps keep the fall smooth
+                y: ((sky.rnd(index, 13) + sky.phase * (sky.kind === "drizzle" ? 3 : 6) * (0.8 + sky.rnd(index, 14) * 0.5)) % 1) * (sky.height + 20) - 10
                 opacity: 0.55 + sky.rnd(index, 15) * 0.4
             }
         }
@@ -922,16 +926,16 @@ AppWindow {
             Rectangle {
                 required property int index
                 width: 3 + Math.round(sky.rnd(index, 21) * 3); height: width; radius: width / 2
-                color: Theme.lookPale
+                color: Theme.swaPaleInk
                 x: sky.rnd(index, 22) * sky.width + Math.sin((sky.phase * 6 + sky.rnd(index, 23)) * Math.PI * 2) * 8
-                y: ((sky.rnd(index, 24) + sky.phase * 2 * (0.6 + sky.rnd(index, 25) * 0.6)) % 1) * (sky.height + 10) - 5   // pixel-lint: motion — falling snow, always in motion: sub-pixel steps keep the fall smooth
+                y: ((sky.rnd(index, 24) + sky.phase * 2 * (0.6 + sky.rnd(index, 25) * 0.6)) % 1) * (sky.height + 10) - 5
                 opacity: 0.75 + sky.rnd(index, 26) * 0.25
             }
         }
         Rectangle {
             anchors.fill: parent
             visible: sky.kind === "storm"
-            color: Theme.lookPale
+            color: Theme.swaPaleInk
             opacity: { var q = (sky.phase * 8) % 1; return q > 0.93 ? (1 - q) * 5 : 0; }
         }
     }
@@ -943,12 +947,13 @@ AppWindow {
         property bool first: false
         width: 60
         height: 104
-        SmoothRect {
+        RoseFace { bare: Theme.mxBleed; SwaPlate {}
+            hot: hcHov.hovered || hc.first && !Theme.mxBleed; on: hc.first && Theme.mxBleed; litHover: hc.first ? 0.6 : Theme.litHover; edgeInk: hc.first && !Theme.mxBleed ? Theme.soften(Theme.swaWeave, 0.75) : "transparent"
             anchors.fill: parent
             radius: Theme.r1
-            color: hc.first ? Theme.soften(Theme.accent, 0.22) : Theme.soften(Theme.text, hcHov.hovered ? Theme.aWash : Theme.aFaint)
+            color: hc.first ? Theme.soften(Theme.swaAccFill, 0.22) : Theme.soften(Theme.swaTextValue, hcHov.hovered ? Theme.aWash : Theme.aFaint)
             border.width: 1
-            border.color: hc.first ? Theme.soften(Theme.copper, 0.75) : Theme.soften(Theme.text, Theme.aWash)   // copper weave: the live 'now' chip
+            border.color: hc.first ? Theme.soften(Theme.swaWeave, 0.75) : Theme.soften(Theme.swaWashInk, Theme.aWash)   // copper weave: the live 'now' chip
         }
         ColumnLayout {
             anchors.fill: parent
@@ -958,29 +963,29 @@ AppWindow {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: hc.first ? qsTr("Now") : win.tShort(hc.row.t)
-                color: hc.first ? Theme.text : Theme.textMuted
-                font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
+                color: hc.first ? Theme.swaTextValue : Theme.swaTextSoft
+                font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
                 renderType: Theme.textCrisp
             }
             Item {
                 Layout.alignment: Qt.AlignHCenter
                 implicitWidth: 22; implicitHeight: 22
-                NyxIcon { anchors.centerIn: parent; name: win.glyph(hc.row.kind, hc.row.day); size: 22; color: hc.first ? Theme.text : Theme.textMuted }
+                NyxIcon { anchors.centerIn: parent; name: win.glyph(hc.row.kind, hc.row.day); size: 22; color: hc.first ? Theme.swaTextValue : Theme.swaTextSoft }
             }
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: win.deg(hc.row.temp)
-                color: Theme.text
-                font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; font.weight: Font.Bold
                 renderType: Theme.textCrisp
             }
             Text {
                 Layout.fillWidth: true
                 horizontalAlignment: Text.AlignHCenter
                 text: hc.row.pop !== null && hc.row.pop !== undefined && hc.row.pop >= 10 ? hc.row.pop + "%" : " "
-                color: Theme.soften(Theme.tealGlow, 0.95)
-                font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                color: Theme.soften(Theme.swaWaterInk, 0.95)
+                font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
             }
         }
@@ -991,15 +996,15 @@ AppWindow {
     component AlertBar: Item {
         id: ab
         property var a: ({})
-        readonly property color tone: ab.a.level === "warning" ? Theme.danger : ab.a.level === "watch" ? Theme.warn : Theme.accent
+        readonly property color tone: ab.a.level === "warning" ? Theme.swaDangerMi : ab.a.level === "watch" ? Theme.swaWarnMi : Theme.swaAccInk
         Layout.fillWidth: true
         implicitHeight: Theme.up4(abRow.implicitHeight + 2 * Theme.s4)
-        SmoothRect {
+        SmoothRect { property color swaInk: Theme.swaFill(ab.tone, 0.12); SwaPool {}
             anchors.fill: parent
             radius: Theme.r1
-            color: Theme.soften(ab.tone, 0.12)
+            color: Theme.mxBleed ? "transparent" : Theme.soften(ab.tone, 0.12)
             border.width: 1
-            border.color: Theme.soften(ab.tone, 0.65)
+            border.color: Theme.mxBleed ? "transparent" : Theme.soften(ab.tone, 0.65)
         }
         RowLayout {
             id: abRow
@@ -1013,15 +1018,16 @@ AppWindow {
                 Text {
                     Layout.fillWidth: true
                     text: ab.a.event || qsTr("Weather alert")
-                    color: Theme.text
+                    color: Theme.swaTextValue
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
                     elide: Text.ElideRight
                 }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: (ab.a.headline && ab.a.headline.length ? ab.a.headline : (ab.a.sender || ""))
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
                     elide: Text.ElideRight
@@ -1070,15 +1076,16 @@ AppWindow {
                         anchors.right: parent.right; anchors.rightMargin: Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
                         width: 22; height: 22
-                        SmoothRect {
+                        RoseFace {
+                            asRow: true; pressed: rfTap1.pressed; hot: xHov.hovered; roseRadius: 11
                             anchors.fill: parent
                             radius: 11
-                            color: xHov.hovered ? Theme.soften(Theme.text, Theme.aHover) : Theme.soften(Theme.text, Theme.aWash)
+                            color: xHov.hovered ? Theme.soften(Theme.swaWashInk, Theme.aHover) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                         }
-                        NyxIcon { anchors.centerIn: parent; name: "x"; size: 12; color: Theme.textMuted }
+                        NyxIcon { anchors.centerIn: parent; name: "x"; size: 12; color: Theme.swaTextSoft }
                         HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: xHov.hovered; text: qsTr("Remove place"); alignEnd: true }
-                        TapHandler { onTapped: win.removePlace(pr.modelData.name) }
+                        KitTip { mx: Theme.mx; hovered: xHov.hovered; text: qsTr("Remove place"); alignEnd: true }
+                        TapHandler { id: rfTap1; onTapped: win.removePlace(pr.modelData.name) }
                     }
                 }
             }
@@ -1161,7 +1168,7 @@ AppWindow {
                 Layout.leftMargin: Theme.s5
                 Layout.rightMargin: Theme.s4
                 wrapMode: Text.WordWrap
-                color: win.hereErr.length > 0 ? Theme.warn : Theme.textDim
+                color: win.hereErr.length > 0 ? Theme.swaWarnMi : Theme.swaTextLabel
                 text: win.hereErr.length > 0 ? win.hereErr
                       : win.here.on === true && win.here.name ? qsTr("You are in %1. Updates by itself.").arg(win.here.name + (win.here.admin ? ", " + win.here.admin : ""))
                       : qsTr("Show the weather where you are, and keep it current as you travel.")
@@ -1182,7 +1189,7 @@ AppWindow {
                 Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4
                 text: win.alerts.length > 0 ? qsTr("%1 in force: %2").arg(win.alerts.length).arg(win.alerts[0].event)
                       : (win.wx.alertsOk === false ? qsTr("Not available for this place (United States only).") : qsTr("None in force."))
-                color: win.alerts.length > 0 ? Theme.warn : Theme.textDim
+                color: win.alerts.length > 0 ? Theme.swaWarnMi : Theme.swaTextLabel
             }
             AppNav { cap: qsTr("Today"); visible: win.has }
             Dim { visible: win.has; Layout.leftMargin: Theme.s5; Layout.rightMargin: Theme.s4; text: qsTr("Sunrise %1  ·  sunset %2").arg(win.tFull(win.today.sunrise)).arg(win.tFull(win.today.sunset)) }
@@ -1262,12 +1269,12 @@ AppWindow {
                             id: hero
                             Layout.fillWidth: true
                             Layout.preferredHeight: 184
-                            SmoothRect {
+                            SmoothRect { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.6); SwaPool {}
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: Theme.soften(Theme.void_, 0.6)
+                                color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.6)
                                 border.width: 1
-                                border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+                                border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aFocus)
                             }
                             Item {
                                 anchors.fill: parent
@@ -1286,10 +1293,10 @@ AppWindow {
                                 // a scrim so the words stay readable over any sky
                                 Rectangle {
                                     anchors.left: parent.left; anchors.top: parent.top; anchors.bottom: parent.bottom
-                                    width: Theme.px(parent.width * 0.62)
+                                    width: parent.width * 0.62
                                     gradient: Gradient {
                                         orientation: Gradient.Horizontal
-                                        GradientStop { position: 0; color: Theme.soften(Theme.void_, 0.82) }
+                                        GradientStop { position: 0; color: Theme.soften(Theme.swaVoid, 0.82) }
                                         GradientStop { position: 1; color: "transparent" }
                                     }
                                 }
@@ -1297,19 +1304,20 @@ AppWindow {
                             // place and time, top left
                             ColumnLayout {
                                 x: Theme.s6; y: Theme.s5
-                                width: Theme.px(parent.width * 0.58)
+                                width: parent.width * 0.58
                                 spacing: 0
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: win.shownName
-                                    color: Theme.text
+                                    color: Theme.swaTextValue
                                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                     renderType: Theme.textCrisp; elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     text: (win.shownAdmin.length ? win.shownAdmin + "  ·  " : "") + qsTr("%1 local").arg(win.tFull(win.cityNow))
-                                    color: Theme.textMuted
+                                    color: Theme.swaTextSoft
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp; elide: Text.ElideRight
                                 }
@@ -1318,35 +1326,37 @@ AppWindow {
                             ColumnLayout {
                                 x: Theme.s6
                                 anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s5
-                                width: Theme.px(parent.width * 0.62)
+                                width: parent.width * 0.62
                                 spacing: Theme.s1
                                 RowLayout {
                                     spacing: Theme.s5
-                                    NyxIcon { name: win.glyph(win.now.kind, win.now.day); size: 32; color: Theme.text }
+                                    NyxIcon { name: win.glyph(win.now.kind, win.now.day); size: 32; color: Theme.swaTextValue }
                                     Row {
                                         spacing: Theme.s2
-                                        SetNum { text: win.n(win.now.temp); size: Theme.instTHero }
-                                        Text { y: Theme.s2; text: win.unit; color: Theme.textMuted; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; renderType: Theme.textCrisp }
+                                        SetNum { family: Theme.swaTech; weight: Theme.swaHeroW(Font.DemiBold); text: win.n(win.now.temp); size: Theme.instTHero }
+                                        Text { y: Theme.s2; text: win.unit; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tTitle; renderType: Theme.textCrisp }
                                     }
                                     Text {
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: win.now.text || ""
-                                        color: Theme.text
-                                        font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                                        color: Theme.swaTextValue
+                                        font.family: Theme.fUi; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp; elide: Text.ElideRight
                                     }
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     text: qsTr("High %1  ·  Low %2  ·  feels like %3").arg(win.deg(win.today.hi)).arg(win.deg(win.today.lo)).arg(win.deg(win.now.feel))
-                                    color: Theme.textMuted
+                                    color: Theme.swaTextSoft
                                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                     renderType: Theme.textCrisp; elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: win.rainWords().text
-                                    color: win.rainWords().wet ? Theme.tealGlow : Theme.textDim
+                                    color: win.rainWords().wet ? Theme.swaWaterInk : Theme.swaTextLabel
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp; elide: Text.ElideRight
                                 }
@@ -1358,18 +1368,19 @@ AppWindow {
                                 anchors.top: parent.top; anchors.topMargin: Theme.s5
                                 width: 96; height: parent.height - 2 * Theme.s5
                                 readonly property bool dark: win.now.day === false
-                                Rectangle {
+                                Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.88); SwaPool {}
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     y: 0; width: 84; height: 84; radius: 42
-                                    color: Theme.soften(Theme.void_, 0.88)
-                                    border.width: 1; border.color: Theme.soften(Theme.text, moonBlock.dark ? 0.40 : 0.18)
+                                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.88)
+                                    border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaTextValue, moonBlock.dark ? 0.40 : 0.18)
                                 }
                                 MoonDisc { anchors.horizontalCenter: parent.horizontalCenter; y: 6; width: 72; height: 72 }
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     y: 92
+                                    textFormat: Text.PlainText
                                     text: win.moon().name
-                                    color: Theme.text
+                                    color: Theme.swaTextValue
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
                                     renderType: Theme.textCrisp
                                 }
@@ -1377,8 +1388,8 @@ AppWindow {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     y: 108
                                     text: qsTr("%1% lit").arg(win.moon().lit)
-                                    color: Theme.textMuted
-                                    font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                                    color: Theme.swaTextSoft
+                                    font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp
                                 }
                             }
@@ -1392,7 +1403,7 @@ AppWindow {
                                     text: win.fetching ? qsTr("Updating…")
                                         : win.offline ? (win.failKind === "offline" ? qsTr("Offline") : win.failKind === "slow" ? qsTr("Slow") : qsTr("Service error"))
                                         : win.status
-                                    color: win.offline ? Theme.warn : Theme.textDim
+                                    color: win.offline ? Theme.swaWarnMi : Theme.swaTextLabel
                                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp
                                 }
@@ -1444,22 +1455,22 @@ AppWindow {
                                     Text {
                                         Layout.preferredWidth: 56
                                         text: win.dayShort(wkRow.modelData.date, wkRow.index)
-                                        color: wkRow.index === 0 ? Theme.text : Theme.textMuted
+                                        color: wkRow.index === 0 ? Theme.swaTextValue : Theme.swaTextSoft
                                         font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: wkRow.index === 0 ? Font.DemiBold : Font.Normal
                                         renderType: Theme.textCrisp
                                     }
-                                    NyxIcon { name: win.glyph(wkRow.modelData.kind, true); size: 18; color: Theme.textMuted }
+                                    NyxIcon { name: win.glyph(wkRow.modelData.kind, true); size: 18; color: Theme.swaTextSoft }
                                     PopBar { Layout.preferredWidth: 78; pop: wkRow.modelData.pop }
                                     Text {
                                         Layout.preferredWidth: 32; horizontalAlignment: Text.AlignRight
-                                        text: win.deg(wkRow.modelData.lo); color: Theme.textDim
-                                        font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
+                                        text: win.deg(wkRow.modelData.lo); color: Theme.swaTextLabel
+                                        font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                                     }
                                     RangeBar { Layout.fillWidth: true; lo: wkRow.modelData.lo; hi: wkRow.modelData.hi }
                                     Text {
                                         Layout.preferredWidth: 32
-                                        text: win.deg(wkRow.modelData.hi); color: Theme.text
-                                        font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp
+                                        text: win.deg(wkRow.modelData.hi); color: Theme.swaTextValue
+                                        font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp
                                     }
                                     TapHandler { onTapped: { win.selDay = wkRow.index; win.setView("days"); } }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win._menuTaken = true; win.dayMenu(wkRow.modelData, wkRow.index); } }
@@ -1579,13 +1590,13 @@ AppWindow {
                                         visible: hrow.newDay && hrow.index > 0
                                         Layout.fillWidth: true; Layout.preferredHeight: 1
                                         Layout.topMargin: Theme.s2; Layout.bottomMargin: Theme.s2
-                                        color: Theme.soften(Theme.text, Theme.aWash)
+                                        color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                                     }
                                     Text {
                                         visible: hrow.newDay
                                         Layout.topMargin: Theme.s2
                                         text: Qt.formatDate(new Date(String(hrow.modelData.t).slice(0, 10) + "T12:00:00"), "dddd, MMM d")
-                                        color: Theme.textMuted
+                                        color: Theme.swaTextSoft
                                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp
                                     }
@@ -1593,15 +1604,15 @@ AppWindow {
                                         Layout.fillWidth: true
                                         Layout.preferredHeight: 26
                                         spacing: Theme.s3
-                                        Text { Layout.preferredWidth: 64; text: hrow.index === 0 ? qsTr("Now") : win.tShort(hrow.modelData.t); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        NyxIcon { Layout.preferredWidth: 24; name: win.glyph(hrow.modelData.kind, hrow.modelData.day); size: 18; color: Theme.textMuted }
-                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.temp); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.feel); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 64; text: hrow.index === 0 ? qsTr("Now") : win.tShort(hrow.modelData.t); color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        NyxIcon { Layout.preferredWidth: 24; name: win.glyph(hrow.modelData.kind, hrow.modelData.day); size: 18; color: Theme.swaTextSoft }
+                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.temp); color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.feel); color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         PopBar { Layout.preferredWidth: 84; pop: hrow.modelData.pop }
-                                        Text { Layout.preferredWidth: 58; text: hrow.modelData.precip > 0 ? win.amt(hrow.modelData.precip) : "—"; color: hrow.modelData.precip > 0 ? Theme.tealGlow : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 82; text: win.n(hrow.modelData.wind) + " " + (hrow.modelData.dir || ""); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 44; text: win.n(hrow.modelData.hum) + "%"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 28; text: hrow.modelData.uv > 0 ? win.n(hrow.modelData.uv) : "—"; color: hrow.modelData.uv >= 6 ? Theme.warn : Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 58; text: hrow.modelData.precip > 0 ? win.amt(hrow.modelData.precip) : "—"; color: hrow.modelData.precip > 0 ? Theme.swaWaterInk : Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 82; text: win.n(hrow.modelData.wind) + " " + (hrow.modelData.dir || ""); color: Theme.swaTextSoft; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 44; text: win.n(hrow.modelData.hum) + "%"; color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 28; text: hrow.modelData.uv > 0 ? win.n(hrow.modelData.uv) : "—"; color: hrow.modelData.uv >= 6 ? Theme.swaWarnMi : Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         Item { Layout.fillWidth: true }
                                     }
                                 }
@@ -1657,36 +1668,37 @@ AppWindow {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: 44
                                     readonly property bool sel: dr.index === win.selDay
-                                    SmoothRect {
+                                    RoseFace {
+                                        asRow: true; on: dr.sel; pressed: rfTap2.pressed; hot: drHov.hovered; rowLit: 0.4
                                         anchors.fill: parent
                                         radius: Theme.r1
-                                        color: dr.sel ? Theme.soften(Theme.accent, 0.20) : (drHov.hovered ? Theme.soften(Theme.text, Theme.aFaint) : "transparent")
+                                        color: dr.sel ? Theme.soften(Theme.swaAccFill, 0.20) : (drHov.hovered ? Theme.soften(Theme.swaWashInk, Theme.aFaint) : "transparent")
                                         border.width: dr.sel ? 1 : 0
-                                        border.color: Theme.soften(Theme.copper, 0.7)     // copper weave: the chosen day's edge
+                                        border.color: Theme.soften(Theme.swaWeave, 0.7)     // copper weave: the chosen day's edge
                                     }
                                     RowLayout {
                                         anchors.fill: parent
                                         anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4
                                         spacing: Theme.s4
                                         ColumnLayout {
-                                            Layout.preferredWidth: 92
+                                            Layout.preferredWidth: 92; Layout.fillWidth: !Theme.mxBleed      // the range bar gets the room, not the day's name
                                             spacing: 0
-                                            Text { text: win.dayName(dr.modelData.date, dr.index); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.fillWidth: true }
-                                            Text { text: win.dayDate(dr.modelData.date); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                                            Text { textFormat: Text.PlainText; text: win.dayName(dr.modelData.date, dr.index); color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp; elide: Text.ElideRight; Layout.fillWidth: true }
+                                            Text { text: win.dayDate(dr.modelData.date); color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                                         }
-                                        NyxIcon { name: win.glyph(dr.modelData.kind, true); size: 20; color: Theme.textMuted }
-                                        Text { Layout.preferredWidth: win.wide ? 118 : 0; visible: win.wide; text: dr.modelData.text; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp; elide: Text.ElideRight }
+                                        NyxIcon { name: win.glyph(dr.modelData.kind, true); size: 20; color: Theme.swaTextSoft }
+                                        Text { Layout.preferredWidth: win.wide ? 118 : 0; visible: win.wide; textFormat: Text.PlainText; text: dr.modelData.text; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp; elide: Text.ElideRight }
                                         PopBar { Layout.preferredWidth: 80; pop: dr.modelData.pop }
                                         Text {
                                             Layout.preferredWidth: 52
                                             text: dr.modelData.snow > 0 ? win.f1(dr.modelData.snow) + " " + (win.imperial ? "in" : "cm") : (dr.modelData.precip > 0 ? win.amt(dr.modelData.precip) + " " + win.punit : "")
-                                            color: Theme.tealGlow; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                                            color: Theme.swaWaterInk; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                                         }
-                                        Text { Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight; text: win.deg(dr.modelData.lo); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 34; horizontalAlignment: Text.AlignRight; text: win.deg(dr.modelData.lo); color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         RangeBar { Layout.fillWidth: true; lo: dr.modelData.lo; hi: dr.modelData.hi }
-                                        Text { Layout.preferredWidth: 34; text: win.deg(dr.modelData.hi); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 34; text: win.deg(dr.modelData.hi); color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
                                     }
-                                    TapHandler { onTapped: win.selDay = dr.index }
+                                    TapHandler { id: rfTap2; onTapped: win.selDay = dr.index }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win._menuTaken = true; win.dayMenu(dr.modelData, dr.index); } }
                                     HoverHandler { id: drHov; cursorShape: Qt.PointingHandCursor }
                                 }
@@ -1753,7 +1765,7 @@ AppWindow {
                                 Item {
                                     Layout.fillWidth: true
                                     Layout.preferredHeight: Math.round(width * 550 / 600)
-                                    Rectangle { anchors.fill: parent; color: Theme.soften(Theme.void_, 0.7); radius: Theme.r1 }
+                                    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.7); SwaPool {} anchors.fill: parent; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.7); radius: Theme.r1 }
                                     AnimatedImage {
                                         id: rdImg
                                         anchors.fill: parent
@@ -1772,7 +1784,7 @@ AppWindow {
                                         wrapMode: Text.WordWrap
                                         visible: win.radar.ok !== true
                                         text: win.radarBusy ? qsTr("Getting the radar…") : (win.radar.error || qsTr("Radar not loaded yet."))
-                                        color: Theme.textMuted
+                                        color: Theme.swaTextSoft
                                         font.family: Theme.fUi; font.pixelSize: Theme.tBody
                                         renderType: Theme.textCrisp
                                     }
@@ -1868,13 +1880,13 @@ AppWindow {
                                         spacing: Theme.s2
                                         Row {
                                             spacing: Theme.s2
-                                            SetNum { text: win.n(win.now.wind); size: Theme.instTHero * 0.7 }
-                                            Text { y: Theme.s3; text: win.wunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                            SetNum { family: Theme.swaTech; weight: Theme.swaHeroW(Font.DemiBold); text: win.n(win.now.wind); size: Theme.instTHero * 0.7 }
+                                            Text { y: Theme.s3; text: win.wunit; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         }
                                         Dim { text: qsTr("From the %1  ·  gusts to %2 %3").arg(win.now.dir || "—").arg(win.n(win.now.gust)).arg(win.wunit) }
                                     }
                                 }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.wind; }); line: Theme.accent }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.wind; }); line: Theme.swaAccInk }
                                 Dim { text: qsTr("Next 48 hours") }
                             }
                             Panel {
@@ -1883,10 +1895,10 @@ AppWindow {
                                 Layout.alignment: Qt.AlignTop
                                 Row {
                                     spacing: Theme.s2
-                                    SetNum { text: win.now.press === null || win.now.press === undefined ? "—" : String(win.now.press); size: Theme.instTHero * 0.7 }
-                                    Text { y: Theme.s3; text: win.pressunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                    SetNum { family: Theme.swaTech; weight: Theme.swaHeroW(Font.DemiBold); text: win.now.press === null || win.now.press === undefined ? "—" : String(win.now.press); size: Theme.instTHero * 0.7 }
+                                    Text { y: Theme.s3; text: win.pressunit; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                 }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 50; values: dtFlick.hh.map(function (r) { return r.press; }); line: Theme.accent }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 50; values: dtFlick.hh.map(function (r) { return r.press; }); line: Theme.swaAccInk }
                                 Dim { text: qsTr("Next 48 hours. Falling pressure usually means weather on the way; rising means it clears.") }
                             }
                             Panel {
@@ -1897,12 +1909,12 @@ AppWindow {
                                     spacing: Theme.s5
                                     Row {
                                         spacing: Theme.s2
-                                        SetNum { text: win.n(win.now.hum); size: Theme.instTHero * 0.7 }
-                                        Text { y: Theme.s3; text: "%"; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        SetNum { family: Theme.swaTech; weight: Theme.swaHeroW(Font.DemiBold); text: win.n(win.now.hum); size: Theme.instTHero * 0.7 }
+                                        Text { y: Theme.s3; text: "%"; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                     }
                                     Dim { anchors.verticalCenter: parent.verticalCenter; Layout.fillWidth: false; text: qsTr("Dew point %1").arg(win.deg(win.now.dew)) }
                                 }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.hum; }); line: Theme.teal }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.hum; }); line: Theme.swaWaterFill }
                                 Dim { text: qsTr("Humidity, next 48 hours. Dew point above %1 feels sticky.").arg(win.imperial ? "60°" : "16°") }
                             }
                             Panel {
@@ -1911,11 +1923,11 @@ AppWindow {
                                 Layout.alignment: Qt.AlignTop
                                 Row {
                                     spacing: Theme.s2
-                                    SetNum { text: win.f1(win.now.uv); size: Theme.instTHero * 0.7 }
-                                    Text { y: Theme.s3; text: qsTr("now, peak %1 today").arg(win.f1(win.today.uv)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                    SetNum { family: Theme.swaTech; weight: Theme.swaHeroW(Font.DemiBold); text: win.f1(win.now.uv); size: Theme.instTHero * 0.7 }
+                                    Text { y: Theme.s3; text: qsTr("now, peak %1 today").arg(win.f1(win.today.uv)); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                 }
                                 UvScale { Layout.fillWidth: true; Layout.preferredHeight: 26; uv: Number(win.now.uv || 0) }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.slice(0, 24).map(function (r) { return r.uv; }); line: Theme.warn }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.slice(0, 24).map(function (r) { return r.uv; }); line: Theme.swaWarnMi }
                                 Dim { text: qsTr("Next 24 hours. From 3 on, sunscreen; from 8, shade at midday.") }
                             }
                             Panel {
@@ -1926,16 +1938,16 @@ AppWindow {
                                     spacing: Theme.s6
                                     Row {
                                         spacing: Theme.s2
-                                        SetNum { text: win.f1(win.now.vis); size: Theme.instTHero * 0.7 }
-                                        Text { y: Theme.s3; text: win.vunit; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        SetNum { family: Theme.swaTech; weight: Theme.swaHeroW(Font.DemiBold); text: win.f1(win.now.vis); size: Theme.instTHero * 0.7 }
+                                        Text { y: Theme.s3; text: win.vunit; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                     }
                                     Row {
                                         spacing: Theme.s2
-                                        SetNum { text: win.n(win.now.cloud); size: Theme.instTHero * 0.7 }
-                                        Text { y: Theme.s3; text: qsTr("%  cloud, %1").arg(win.cloudWord(win.now.cloud)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        SetNum { family: Theme.swaTech; weight: Theme.swaHeroW(Font.DemiBold); text: win.n(win.now.cloud); size: Theme.instTHero * 0.7 }
+                                        Text { y: Theme.s3; text: qsTr("%  cloud, %1").arg(win.cloudWord(win.now.cloud)); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                     }
                                 }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.cloud; }); line: Theme.textMuted }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.map(function (r) { return r.cloud; }); line: Theme.swaTextSoft }
                                 Dim { text: qsTr("Cloud cover, next 48 hours.") }
                             }
                             Panel {
@@ -1986,12 +1998,13 @@ AppWindow {
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { sa.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
             if (sa.rise < 0 || sa.set <= sa.rise) return;
             var w = width, h = height, base = h - 18, pad = 10;
-            ctx.strokeStyle = Theme.soften(Theme.text, 0.28);
+            ctx.strokeStyle = Theme.soften(Theme.swaTextValue, 0.28);
             ctx.lineWidth = 1;
             ctx.beginPath(); ctx.moveTo(0, base); ctx.lineTo(w, base); ctx.stroke();
             function px(k) { return pad + (w - 2 * pad) * k; }
@@ -2002,19 +2015,19 @@ AppWindow {
             var steps = 60, i, kk;
             ctx.moveTo(px(0), py(0));
             for (i = 1; i <= steps; i++) { kk = i / steps; if (kk > Math.min(1, Math.max(0, k))) break; ctx.lineTo(px(kk), py(kk)); }
-            ctx.strokeStyle = Theme.warn; ctx.lineWidth = 2; ctx.stroke();
+            ctx.strokeStyle = Theme.swaWarnMi; ctx.lineWidth = 2; ctx.stroke();
             ctx.beginPath();
             for (i = 0; i <= steps; i++) { kk = i / steps; if (i === 0) ctx.moveTo(px(kk), py(kk)); else ctx.lineTo(px(kk), py(kk)); }
-            ctx.strokeStyle = Theme.soften(Theme.text, 0.22); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
+            ctx.strokeStyle = Theme.soften(Theme.swaWashInk, 0.22); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
             if (k >= 0 && k <= 1) {
                 ctx.beginPath(); ctx.arc(px(k), py(k), 5, 0, Math.PI * 2);
-                ctx.fillStyle = Theme.warn; ctx.fill();
+                ctx.fillStyle = Theme.swaWarnMi; ctx.fill();
             } else {
                 ctx.beginPath(); ctx.arc(px(k < 0 ? 0 : 1), base, 4, 0, Math.PI * 2);
-                ctx.fillStyle = Theme.textDim; ctx.fill();
+                ctx.fillStyle = Theme.mxBleed ? Theme.swaW : Theme.swaTextLabel; ctx.fill();
             }
-            ctx.fillStyle = Theme.textMuted;
-            ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\"";
+            ctx.fillStyle = Theme.swaTextSoft;
+            ctx.font = Theme.tCaption + "px \"" + Theme.swaNum + "\"";
             ctx.textAlign = "left"; ctx.fillText("↑ " + win.tFull(win.today.sunrise), 2, h - 3);
             ctx.textAlign = "right"; ctx.fillText("↓ " + win.tFull(win.today.sunset), w - 2, h - 3);
         }
@@ -2045,20 +2058,20 @@ AppWindow {
                     id: bar
                     required property var modelData
                     required property int index
-                    width: Theme.pxCell(index, nc.rows.length, parent.width, 2)
+                    width: (parent.width - (nc.rows.length - 1) * 2) / Math.max(1, nc.rows.length)
                     height: parent.height
                     readonly property real v: nc.quarter ? Number(bar.modelData.v || 0) : Number(bar.modelData.pop || 0)
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width; height: 3; radius: 1
-                        color: Theme.soften(Theme.text, Theme.aWash)
+                        color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                     }
                     Rectangle {
                         anchors.bottom: parent.bottom
                         width: parent.width
-                        height: Theme.px(Math.max(bar.v > 0 ? 3 : 0, parent.height * bar.v / nc.peak))
+                        height: Math.max(bar.v > 0 ? 3 : 0, parent.height * bar.v / nc.peak)
                         radius: 2
-                        color: nc.quarter ? Theme.soften(Theme.teal, 0.92) : Theme.soften(Theme.teal, 0.25 + 0.65 * bar.v / 100)
+                        color: nc.quarter ? Theme.soften(Theme.swaWaterFill, 0.92) : Theme.soften(Theme.swaWaterFill, 0.25 + 0.65 * bar.v / 100)
                     }
                 }
             }
@@ -2070,17 +2083,17 @@ AppWindow {
             Text {
                 anchors.left: parent.left
                 text: qsTr("now")
-                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: nc.quarter ? qsTr("+%1 h").arg(Math.round(nc.rows.length / 8 * 10) / 10) : win.tShort((nc.rows[Math.floor(nc.rows.length / 2)] || {}).t || "")
-                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
             }
             Text {
                 anchors.right: parent.right
                 text: nc.quarter ? qsTr("+%1 h").arg(Math.round(nc.rows.length / 4 * 10) / 10) : win.tShort((nc.rows[nc.rows.length - 1] || {}).t || "")
-                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
             }
         }
     }
@@ -2093,6 +2106,7 @@ AppWindow {
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { hch.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
@@ -2107,14 +2121,14 @@ AppWindow {
             lo = Math.floor(lo / 5) * 5 - 2; hi = Math.ceil(hi / 5) * 5 + 2;
             function X(k) { return L + w * k / (n - 1); }
             function Y(v) { return T + ht * (1 - (v - lo) / (hi - lo)); }
-            ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\"";
+            ctx.font = Theme.tCaption + "px \"" + Theme.swaNum + "\"";
             ctx.lineWidth = 1;
             // grid + y labels
             var step = (hi - lo) > 30 ? 10 : 5;
             for (var g = Math.ceil(lo / step) * step; g <= hi; g += step) {
-                ctx.strokeStyle = Theme.soften(Theme.text, 0.10);
+                ctx.strokeStyle = Theme.soften(Theme.swaWashInk, 0.10);
                 ctx.beginPath(); ctx.moveTo(L, Y(g)); ctx.lineTo(L + w, Y(g)); ctx.stroke();
-                ctx.fillStyle = Theme.textDim; ctx.textAlign = "right";
+                ctx.fillStyle = Theme.swaTextLabel; ctx.textAlign = "right";
                 ctx.fillText(g + "°", L - 6, Y(g) + 4);
             }
             // chance of rain: bars from the floor, a third of the height at 100 %
@@ -2122,8 +2136,9 @@ AppWindow {
             for (i = 0; i < n; i++) {
                 var p = Number(h[i].pop || 0);
                 if (p <= 0) continue;
-                ctx.fillStyle = Theme.soften(Theme.teal, 0.18 + 0.5 * p / 100);
+                ctx.fillStyle = Theme.soften(Theme.swaWaterFill, 0.18 + 0.5 * p / 100);
                 var bh = ht * 0.34 * p / 100;
+                if (Theme.mxBleed) { var gf = ctx.createLinearGradient(0, T + ht, 0, T + ht - bh); gf.addColorStop(0, "rgba(255,255,255,0.08)"); gf.addColorStop(0.55, "rgba(255,255,255,0.40)"); gf.addColorStop(1, "#FFFFFF"); ctx.fillStyle = gf; }
                 ctx.fillRect(X(i) - bw / 2, T + ht - bh, bw, bh);
             }
             // night bands are marked by the x labels: a tick at every day change, a label every 6 h
@@ -2131,11 +2146,11 @@ AppWindow {
             for (i = 0; i < n; i++) {
                 var hr = Number(String(h[i].t).substr(11, 2));
                 if (hr === 0) {
-                    ctx.strokeStyle = Theme.soften(Theme.text, 0.25);
+                    ctx.strokeStyle = Theme.soften(Theme.swaTextValue, 0.25);
                     ctx.beginPath(); ctx.moveTo(X(i), T); ctx.lineTo(X(i), T + ht); ctx.stroke();
                 }
                 if (hr % 6 === 0) {
-                    ctx.fillStyle = Theme.textDim;
+                    ctx.fillStyle = Theme.swaTextLabel;
                     ctx.fillText(win.tShort(h[i].t).replace(" ", ""), X(i), height - 5);
                 }
             }
@@ -2150,10 +2165,10 @@ AppWindow {
                 ctx.strokeStyle = color; ctx.lineWidth = wd; ctx.lineJoin = "round";
                 ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
             }
-            line("feel", Theme.soften(Theme.text, 0.55), [4, 3], 1);
-            line("temp", Theme.copperGlow, [], 2);          // copper weave: temperature is the heat line
+            line("feel", Theme.soften(Theme.swaTextValue, 0.55), [4, 3], 1);
+            line("temp", Theme.swaWeaveGlow, [], 2);          // copper weave: temperature is the heat line
             // the first point
-            if (h[0].temp !== null) { ctx.beginPath(); ctx.arc(X(0), Y(h[0].temp), 3.5, 0, Math.PI * 2); ctx.fillStyle = Theme.copperGlow; ctx.fill(); }
+            if (h[0].temp !== null) { ctx.beginPath(); ctx.arc(X(0), Y(h[0].temp), 3.5, 0, Math.PI * 2); ctx.fillStyle = Theme.swaWeaveGlow; ctx.fill(); }
         }
     }
 
@@ -2165,6 +2180,7 @@ AppWindow {
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { rch.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
@@ -2172,18 +2188,19 @@ AppWindow {
             if (n < 2) return;
             var L = 34, R = 6, T = 8, B = 20, w = width - L - R, ht = height - T - B, i;
             function X(k) { return L + w * k / (n - 1); }
-            ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\"";
+            ctx.font = Theme.tCaption + "px \"" + Theme.swaNum + "\"";
             [0, 50, 100].forEach(function (g) {
                 var y = T + ht * (1 - g / 100);
-                ctx.strokeStyle = Theme.soften(Theme.text, 0.10); ctx.lineWidth = 1;
+                ctx.strokeStyle = Theme.soften(Theme.swaWashInk, 0.10); ctx.lineWidth = 1;
                 ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + w, y); ctx.stroke();
-                ctx.fillStyle = Theme.textDim; ctx.textAlign = "right"; ctx.fillText(g + "%", L - 6, y + 4);
+                ctx.fillStyle = Theme.swaTextLabel; ctx.textAlign = "right"; ctx.fillText(g + "%", L - 6, y + 4);
             });
             var bw = Math.max(2, w / n - 2);
             for (i = 0; i < n; i++) {
                 var p = Number(h[i].pop || 0);
-                ctx.fillStyle = Theme.soften(Theme.teal, 0.20 + 0.65 * p / 100);
+                ctx.fillStyle = Theme.soften(Theme.swaWaterFill, 0.20 + 0.65 * p / 100);
                 var bh = ht * p / 100;
+                if (Theme.mxBleed) { var gf = ctx.createLinearGradient(0, T + ht, 0, T + ht - bh); gf.addColorStop(0, "rgba(255,255,255,0.08)"); gf.addColorStop(0.55, "rgba(255,255,255,0.40)"); gf.addColorStop(1, "#FFFFFF"); ctx.fillStyle = gf; }
                 ctx.fillRect(X(i) - bw / 2, T + ht - bh, bw, bh);
             }
             var peak = win.imperial ? 0.1 : 2;
@@ -2193,13 +2210,13 @@ AppWindow {
                 var y2 = T + ht * (1 - Number(h[i].precip || 0) / peak);
                 if (i === 0) ctx.moveTo(X(i), y2); else ctx.lineTo(X(i), y2);
             }
-            ctx.strokeStyle = Theme.text; ctx.lineWidth = 1.5; ctx.stroke();   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
-            ctx.fillStyle = Theme.textDim; ctx.textAlign = "right";
+            ctx.strokeStyle = Theme.swaTextValue; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.fillStyle = Theme.swaTextLabel; ctx.textAlign = "right";
             ctx.fillText(win.amt(peak) + " " + win.punit + "/h", L + w - 4, T + 10);
             ctx.textAlign = "center";
             for (i = 0; i < n; i++) {
                 var hr = Number(String(h[i].t).substr(11, 2));
-                if (hr % 6 === 0) { ctx.fillStyle = Theme.textDim; ctx.fillText(win.tShort(h[i].t).replace(" ", ""), X(i), height - 5); }
+                if (hr % 6 === 0) { ctx.fillStyle = Theme.swaTextLabel; ctx.fillText(win.tShort(h[i].t).replace(" ", ""), X(i), height - 5); }
             }
         }
     }
@@ -2221,7 +2238,7 @@ AppWindow {
                     id: col
                     required property var modelData
                     required property int index
-                    width: Theme.pxCell(index, win.days.length, parent.width, Theme.s3)
+                    width: (parent.width - (win.days.length - 1) * Theme.s3) / Math.max(1, win.days.length)
                     height: parent.height
                     ColumnLayout {
                         anchors.fill: parent
@@ -2229,8 +2246,8 @@ AppWindow {
                         Text {
                             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
                             text: col.modelData.precip > 0 ? win.amt(col.modelData.precip) : "—"
-                            color: col.modelData.precip > 0 ? Theme.text : Theme.textDim
-                            font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                            color: col.modelData.precip > 0 ? Theme.swaTextValue : Theme.swaTextLabel
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                         Item {
                             Layout.fillWidth: true; Layout.fillHeight: true
@@ -2238,17 +2255,17 @@ AppWindow {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 anchors.bottom: parent.bottom
                                 width: Math.min(28, parent.width)
-                                height: Theme.px(Math.max(col.modelData.precip > 0 ? 3 : 0, parent.height * Number(col.modelData.precip || 0) / db.peak))
+                                height: Math.max(col.modelData.precip > 0 ? 3 : 0, parent.height * Number(col.modelData.precip || 0) / db.peak)
                                 radius: 3
-                                color: col.modelData.snow > 0 ? Theme.lookPale : Theme.soften(Theme.teal, 0.9)
+                                color: col.modelData.snow > 0 ? Theme.swaPaleInk : Theme.soften(Theme.swaWaterFill, 0.9)
                                 opacity: col.index === 0 ? 1 : 0.8
                             }
                         }
                         Text {
                             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
                             text: win.dayShort(col.modelData.date, col.index)
-                            color: col.index === 0 ? Theme.text : Theme.textMuted
-                            font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                            color: col.index === 0 ? Theme.swaTextValue : Theme.swaTextSoft
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                     }
                 }
@@ -2263,11 +2280,12 @@ AppWindow {
         onDegChanged: requestPaint()
         onWidthChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { cp.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
             var c = width / 2, r = c - 4;
-            ctx.strokeStyle = Theme.soften(Theme.text, 0.28); ctx.lineWidth = 1;
+            ctx.strokeStyle = Theme.soften(Theme.swaTextValue, 0.28); ctx.lineWidth = 1;
             ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2); ctx.stroke();
             for (var i = 0; i < 16; i++) {
                 var a = i * Math.PI / 8, l = i % 4 === 0 ? 7 : 3;
@@ -2276,16 +2294,16 @@ AppWindow {
                 ctx.lineTo(c + Math.sin(a) * r, c - Math.cos(a) * r);
                 ctx.stroke();
             }
-            ctx.fillStyle = Theme.textMuted; ctx.font = Theme.tCaption + "px \"" + Theme.fNum + "\""; ctx.textAlign = "center";
+            ctx.fillStyle = Theme.swaTextSoft; ctx.font = Theme.tCaption + "px \"" + Theme.swaNum + "\""; ctx.textAlign = "center";
             ctx.fillText("N", c, 15); ctx.fillText("S", c, width - 8);
             ctx.fillText("E", width - 10, c + 4); ctx.fillText("W", 10, c + 4);
             if (cp.deg === null || cp.deg === undefined) return;
             var t = (Number(cp.deg) + 180) * Math.PI / 180;       // wind is reported as where it comes FROM
             var tx = c + Math.sin(t) * (r - 18), ty = c - Math.cos(t) * (r - 18);
             var bx = c - Math.sin(t) * (r - 26), by = c + Math.cos(t) * (r - 26);
-            ctx.strokeStyle = Theme.accent; ctx.lineWidth = 2;
+            ctx.strokeStyle = Theme.swaAccInk; ctx.lineWidth = 2;
             ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(tx, ty); ctx.stroke();
-            ctx.fillStyle = Theme.accent;
+            ctx.fillStyle = Theme.swaAccInk;
             ctx.beginPath();
             ctx.moveTo(tx, ty);
             ctx.lineTo(tx - Math.sin(t - 0.5) * 9, ty + Math.cos(t - 0.5) * 9);
@@ -2304,17 +2322,17 @@ AppWindow {
             width: parent.width; height: 6; radius: 3
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(Theme.teal, 0.85) }
-                GradientStop { position: 0.45; color: Theme.soften(Theme.warn, 0.85) }
-                GradientStop { position: 1.0; color: Theme.soften(Theme.danger, 0.95) }
+                GradientStop { position: 0.0; color: Theme.soften(Theme.swaWaterFill, 0.85) }
+                GradientStop { position: 0.45; color: Theme.soften(Theme.swaWarnMi, 0.85) }
+                GradientStop { position: 1.0; color: Theme.soften(Theme.swaDangerMi, 0.95) }
             }
         }
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
-            x: Theme.px(Math.max(0, Math.min(1, uvs.uv / 11)) * (parent.width - width))
+            x: Math.max(0, Math.min(1, uvs.uv / 11)) * (parent.width - width)
             width: 8; height: 18; radius: 4
-            color: Theme.text
-            border.width: 1; border.color: Theme.soften(Theme.void_, 0.8)
+            color: Theme.swaTextValue
+            border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.8)
         }
     }
 
@@ -2323,15 +2341,16 @@ AppWindow {
         id: md
         onWidthChanged: requestPaint()
         Connections { target: Theme; function onLookMagmaChanged() { md.requestPaint(); } }
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             ctx.reset();
             var m = win.moon(), c = width / 2, r = c - 2;
             ctx.beginPath(); ctx.arc(c, c, r, 0, Math.PI * 2);
-            ctx.fillStyle = Theme.soften(Theme.text, 0.10); ctx.fill();
-            ctx.strokeStyle = Theme.soften(Theme.text, 0.35); ctx.lineWidth = 1; ctx.stroke();
+            ctx.fillStyle = Theme.soften(Theme.swaWashInk, 0.10); ctx.fill();
+            ctx.strokeStyle = Theme.soften(Theme.swaTextValue, 0.35); ctx.lineWidth = 1; ctx.stroke();
             var k = Math.cos(2 * Math.PI * m.p);
-            ctx.fillStyle = Theme.text;
+            ctx.fillStyle = Theme.swaTextValue;
             for (var y = -r + 0.5; y < r; y += 1) {
                 var hw = Math.sqrt(Math.max(0, r * r - y * y)), t = k * hw, x0, x1;
                 if (m.p < 0.5) { x0 = t; x1 = hw; } else { x0 = -hw; x1 = -t; }

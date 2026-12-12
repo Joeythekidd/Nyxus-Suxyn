@@ -7,7 +7,7 @@ pragma ComponentBehavior: Bound
 // The page is three ice stones + a battery instrument, not a Current/Charge
 // spreadsheet. Magma stays off this page (nothing here destroys).
 //
-// no-terminal pass. Three things that used to need a shell:
+// TRK-4300 · no-terminal pass. Three things that used to need a shell:
 //
 //   · LID AND POWER BUTTON. /etc/systemd/logind.conf.d/10-nyxus-lid.conf has
 //     promised "Settings → Power → Lid close action" since it was written, and
@@ -30,6 +30,11 @@ pragma ComponentBehavior: Bound
 // rows of their own ("Showing the saved settings…") are the section's chip, or a SetBanner when
 // something failed.
 //
+// LAST SLEEP (S04-09 / resume-selfcheck, 2026-12-05): `nyxus-resume-check` (a user service) checks every wake
+// (lock up first, Wi-Fi, Bluetooth, sound, screens, shell, battery drain, deep-sleep share) and writes
+// ~/.local/state/nyxus/resume-last.json. The "Sleep and shut down" card shows that file: the last sleep, its
+// problems in words, and how many of the recent ones were fine. Read-only; nothing here starts the checker.
+//
 // There is deliberately NO automatic-sleep-after-idle control: nothing in the
 // shell or hypridle acts on such a timer (hypridle's suspend listener is
 // commented out by owner ruling, 2026-09-06 "stays awake"), and a control with
@@ -37,16 +42,16 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import "PowerRule.js" as PowerRule
+import QtQuick.Layouts
 
 SetPage {
     id: page
     property var entry: null
 
     title: qsTr("Power")
-    blurb: qsTr("Power profile, battery and what uses it, heat, lid and power button, sleep, screen off.")
+    blurb: qsTr("Power profile, battery, lid and power button, sleep.")
 
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -70,7 +75,6 @@ SetPage {
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
-        page.refreshUsage();
         getter.running = true;
         logindProbe.running = true;
         hibProbe.running = true;
@@ -78,7 +82,6 @@ SetPage {
     }
 
     Component.onCompleted: {
-        page.refreshUsage();
         getter.running = true;
         logindProbe.running = true;
         hibProbe.running = true;
@@ -358,6 +361,60 @@ SetPage {
         }
     }
 
+    // ── last sleep (nyxus-resume-check) ──────────────────────────────────
+    property var lastSleep: null
+    property bool lastSleepUnreadable: false
+    readonly property string resumeFile: (Quickshell.env("XDG_STATE_HOME")
+                                          || (Quickshell.env("HOME") + "/.local/state")) + "/nyxus/resume-last.json"
+    FileView {
+        id: resumeView
+        path: page.resumeFile
+        blockLoading: false
+        watchChanges: true
+        printErrors: false
+        onFileChanged: resumeView.reload()
+        onLoaded: page.readLastSleep(resumeView.text())
+        onLoadFailed: { page.lastSleep = null; page.lastSleepUnreadable = false; }
+    }
+    function readLastSleep(text) {
+        try {
+            var j = JSON.parse(String(text || "").trim() || "null");
+            page.lastSleep = (j && j.v === 1 && Array.isArray(j.problems)) ? j : null;
+            page.lastSleepUnreadable = page.lastSleep === null;
+        } catch (e) {
+            page.lastSleep = null;
+            page.lastSleepUnreadable = true;
+        }
+    }
+    function sleepSpan(s) {
+        if (s === null || s === undefined) return "";
+        var m = Math.round(s / 60);
+        if (s < 60) return qsTr("%n s", "", Math.round(s));
+        if (m < 60) return qsTr("%n min", "", m);
+        return qsTr("%1 h %2 min").arg(Math.floor(m / 60)).arg(m % 60);
+    }
+    readonly property string lastSleepSub: {
+        var r = page.lastSleep;
+        if (!r) return page.lastSleepUnreadable
+                       ? qsTr("The last sleep record could not be read · the next wake writes a new one")
+                       : qsTr("Nothing recorded yet · after each wake the sleep check writes down what came back");
+        var parts = [];
+        var when = r.woke_epoch ? new Date(r.woke_epoch * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) : "";
+        if (r.kind === "lost") parts.push(qsTr("Restarted instead of waking"));
+        else if (r.kind === "aborted") parts.push(qsTr("Did not go to sleep"));
+        else parts.push(when !== "" && r.asleep_s !== null ? qsTr("Woke %1 after %2").arg(when).arg(page.sleepSpan(r.asleep_s))
+                                                           : qsTr("Woke %1").arg(when));
+        var b = r.battery;
+        if (b && b.drop_pct !== undefined && b.drop_pct !== null)
+            parts.push(b.per_hour !== undefined ? qsTr("battery −%1 % (%2 % an hour)").arg(b.drop_pct.toFixed(1)).arg(b.per_hour.toFixed(1))
+                                                : qsTr("battery −%1 %").arg(b.drop_pct.toFixed(1)));
+        if (r.deep_sleep && r.deep_sleep.share !== null && r.deep_sleep.share !== undefined)
+            parts.push(qsTr("deep sleep %1 %").arg(Math.round(r.deep_sleep.share * 100)));
+        if (r.notes && r.notes.length > 0) parts.push(String(r.notes[0]));
+        else if (r.ok) parts.push(qsTr("everything came back"));
+        return parts.join(" · ");
+    }
+
     // ── sleep / hibernate ────────────────────────────────────────────────
     readonly property bool sleepAllowed: page.canSuspend === "yes"
                                          || page.canSuspend === "challenge"
@@ -488,7 +545,7 @@ SetPage {
     readonly property string batteryState: !Sys.hasBattery ? qsTr("No battery")
         : (Sys.batteryChargingNow ? qsTr("Charging") : Sys.batteryFull ? qsTr("Full")
            : Sys.batteryCharging ? qsTr("Plugged in") : qsTr("On battery"))
-    readonly property int batteryLevel: !Sys.hasBattery ? -1 : (!Sys.batteryCharging && Sys.batteryPercent <= BatteryWatch.lowPercent ? 2
+    readonly property int batteryLevel: !Sys.hasBattery ? -1 : (!Sys.batteryCharging && Sys.batteryPercent <= 15 ? 2
         : (!Sys.batteryCharging && Sys.batteryPercent <= 30 ? 1 : 0))
     function _profSub(v) {
         for (let i = 0; i < page.profiles.length; ++i)
@@ -497,147 +554,29 @@ SetPage {
         return "";
     }
 
-    // ── Q-031: screen off, heat notice, battery use per app, what keeps it awake ──────────────────────────────
-    // The `power` object is shared with Keep awake; a write here keeps every key it does not change.
-    function writePowerKeys(next) {
-        var p = SettingsStore.value("power", null);
-        var out = {};
-        var k;
-        if (p && typeof p === "object")
-            for (k in p)
-                out[k] = p[k];
-        for (k in next)
-            out[k] = next[k];
-        SettingsStore.setValue("power", out);
-    }
-    function _powerKey(k, dflt) {
-        var p = SettingsStore.value("power", null);
-        var v = (p && typeof p === "object" && p[k] !== undefined) ? Number(p[k]) : dflt;
-        return v === v ? v : dflt;
-    }
-    readonly property int displayAc: Math.max(0, Math.round(page._powerKey("display_secs", 600)))
-    readonly property int displayBattery: Math.max(0, Math.round(page._powerKey("display_secs_battery", 600)))
-    readonly property bool displayOn: page.displayAc > 0 || page.displayBattery > 0
-    property int lastDisplayAc: 600
-    property int lastDisplayBattery: 600
-    onDisplayAcChanged: if (page.displayAc > 0) page.lastDisplayAc = page.displayAc;
-    onDisplayBatteryChanged: if (page.displayBattery > 0) page.lastDisplayBattery = page.displayBattery;
-    readonly property bool heatOn: page._powerKey("heat_toast", 1) !== 0
-    // Q-031 r1 (D5): with the idle lock on, the screen goes dark only after the computer has locked, so a time
-    // before the lock means "right after the lock". The choices and the rows say so.
-    readonly property int lockSecs: Math.max(0, Math.round(page._powerKey("lock_secs", 600)))
-    function _offWords(secs) {
-        return PowerRule.waitsForLock(secs, page.lockSecs)
-            ? qsTr("Right after it locks, at %1").arg(page._mins(page.lockSecs)) : "";
-    }
-
-    function _mins(sec) {
-        var m = Math.round(Number(sec) / 60);
-        if (m < 60) return qsTr("%1 min").arg(m);
-        var h = Math.floor(m / 60), r = m % 60;
-        return r === 0 ? qsTr("%1 h").arg(h) : qsTr("%1 h %2 min").arg(h).arg(r);
-    }
-    // The time choices, plus whatever is stored if it is not one of them (a slider value on Keep awake).
-    function displayOptions(current) {
-        var vals = [120, 300, 600, 900, 1800, 3600];
-        if (current > 0 && vals.indexOf(current) < 0) {
-            vals.push(current);
-            vals.sort(function (a, b) { return a - b; });
-        }
-        var out = [];
-        for (var i = 0; i < vals.length; ++i)
-            out.push({ value: vals[i], label: PowerRule.waitsForLock(vals[i], page.lockSecs)
-                                              ? qsTr("%1 · after the lock").arg(page._mins(vals[i])) : page._mins(vals[i]) });
-        return out;
-    }
-
-    property int usageHours: 24
-    property var usage: null              // power-usage-io.py report
-    property string usageError: ""
-    property var awake: null              // power-usage-io.py awake
-    property string awakeError: ""
-    readonly property string usageScript: Quickshell.shellPath("power-usage-io.py")
-    function refreshUsage() {
-        usageProc.running = false;
-        usageProc.running = true;
-        awakeProc.running = false;
-        awakeProc.running = true;
-    }
-    onUsageHoursChanged: page.refreshUsage()
-
-    Process {
-        id: usageProc
-        running: false
-        command: ["python3", "-I", page.usageScript, "report", "--hours", String(page.usageHours)]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var r = JSON.parse(String(this.text));
-                    page.usage = r.ok ? r : null;
-                    page.usageError = r.ok ? "" : String(r.reason || "");
-                } catch (e) {
-                    page.usage = null;
-                    page.usageError = qsTr("The usage record could not be read");
-                }
-            }
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property real left_: Sys.hasBattery && Sys.battery ? (Sys.batteryChargingNow ? Number(Sys.battery.timeToFull || 0) : Number(Sys.battery.timeToEmpty || 0)) : 0
+            function span(x) { var m = Math.round(x / 60), h = Math.floor(m / 60); return h > 0 ? qsTr("%1 h %2 min").arg(h).arg(m % 60) : qsTr("%1 min").arg(m); }
+            art: Sys.hasBattery ? "battery" : "tower"; artState: ({ v: Sys.hasBattery ? Sys.batteryPercent / 100 : 0, on: Sys.hasBattery && Sys.batteryCharging })
+            title: !Sys.hasBattery ? qsTr("On mains power") : left_ > 0 ? (Sys.batteryChargingNow ? qsTr("Full in %1").arg(span(left_)) : qsTr("%1 left").arg(span(left_))) : qsTr("%1% charged").arg(Sys.batteryPercent)
+            status: Sys.hasBattery ? page.batteryState : qsTr("No battery"); statusTone: page.batteryLevel === 2 ? "hot" : Sys.hasBattery ? "ok" : "dim"
+            sub: page.profile !== "" ? qsTr("%1 · %2").arg(page._profLabel(page.profile)).arg(page._profSub(page.profile)) : page.profileFailed ? qsTr("The power profiles service did not answer") : qsTr("Reading the power profile")
+            reads: (Sys.hasBattery ? [ { label: qsTr("Charge"), value: String(Sys.batteryPercent), unit: "%", frac: Sys.batteryPercent / 100, hot: page.batteryLevel === 2, hotText: qsTr("LOW"), note: Sys.batteryCharging ? qsTr("plugged in") : qsTr("on battery") },
+                { label: qsTr("Draw"), value: page.instDraw >= 0 ? page.instDraw.toFixed(1) : "", unit: "W", note: page.instDraw >= 0 ? qsTr("right now") : qsTr("not reported") },
+                { label: qsTr("Health"), value: page.batHealth >= 0 ? String(Math.min(100, page.batHealth)) : "", unit: "%", frac: page.batHealth >= 0 ? Math.min(1, page.batHealth / 100) : -1, note: page.batHealth >= 0 ? (page.batCycles > 0 ? qsTr("after %1 cycles").arg(page.batCycles) : qsTr("of what it held new")) : qsTr("not reported") } ] : []).concat([
+                { label: qsTr("Processor"), value: Sys.cpuTempC > 0 ? String(Sys.cpuTempC) : "", unit: "°C", spark: Sys.histTemp, note: Sys.cpuTempC > 0 ? qsTr("this last minute") : qsTr("not reported") } ]).concat(Sys.hasBattery ? [] : [
+                { label: qsTr("Load"), value: String(Sys.cpuPercent), unit: "%", spark: Sys.histCpu, sparkMax: 100, note: qsTr("this last minute") },
+                { label: qsTr("Sleep"), value: page.canSuspend === "" ? "" : page.sleepAllowed ? qsTr("Ready") : qsTr("Off"), note: page.lastSleep ? page.lastSleepSub : qsTr("no sleep recorded yet") } ])
+            SetButton { text: qsTr("Keep awake"); icon: "eye"; onClicked: Bus.openSettings("idle") }
+            SetButton { text: qsTr("This computer's hardware"); icon: "chip"; onClicked: Bus.openSettings("hardware") }
         }
     }
-    Process {
-        id: awakeProc
-        running: false
-        command: ["python3", "-I", page.usageScript, "awake"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    var r = JSON.parse(String(this.text));
-                    page.awake = r.ok ? r : null;
-                    page.awakeError = r.ok ? "" : String(r.reason || "");
-                } catch (e) {
-                    page.awake = null;
-                    page.awakeError = qsTr("Could not check what is keeping the computer awake");
-                }
-            }
-        }
-    }
-    // While the page is on screen the awake list follows changes (Keep awake switched, a video started).
-    Timer {
-        interval: 30000
-        repeat: true
-        running: page.visible
-        onTriggered: if (!awakeProc.running) awakeProc.running = true
-    }
-
-    readonly property var usageApps: page.usage && page.usage.apps ? page.usage.apps : []
-    readonly property real usageTop: {
-        var t = 0;
-        for (var i = 0; i < page.usageApps.length; ++i)
-            t = Math.max(t, page.usageApps[i].wh > 0 ? page.usageApps[i].wh : page.usageApps[i].share);
-        return t;
-    }
-    readonly property bool usageByEnergy: page.usage !== null && page.usage.battery_wh > 0
-    // Q-031 r1 (minor 7): only a block on idle / sleep / shutdown keeps it awake. Nyxus's own power-button
-    // hold (handle-power-key) is listed apart, in plain words, and never counted as "holding".
-    readonly property var blockers: PowerRule.awakeHolders(
-        page.awake && page.awake.inhibitors && page.awake.inhibitors.rows ? page.awake.inhibitors.rows : [])
-    readonly property var keyHandlers: PowerRule.keyHandlers(
-        page.awake && page.awake.inhibitors && page.awake.inhibitors.rows ? page.awake.inhibitors.rows : [])
-    readonly property var delayers: {
-        var out = [];
-        var rows = page.awake && page.awake.inhibitors && page.awake.inhibitors.rows ? page.awake.inhibitors.rows : [];
-        for (var i = 0; i < rows.length; ++i)
-            if (rows[i].mode !== "block" && out.indexOf(rows[i].who) < 0)
-                out.push(rows[i].who);
-        return out;
-    }
-    readonly property var gpu: page.awake && page.awake.dgpu ? page.awake.dgpu : null
-    function holderText(hs) {
-        var names = [];
-        for (var i = 0; i < hs.length; ++i)
-            names.push(hs[i].name);
-        return names.join(", ");
-    }
-
     SetCard {
+        visible: !Theme.mxBleed || Sys.hasBattery
         heading: qsTr("Battery")
         summary: Sys.hasBattery ? page.batteryState : ""
         summaryTone: page.batteryLevel === 2 ? "hot" : page.batteryLevel === 1 ? "warn" : "ok"
@@ -645,7 +584,7 @@ SetPage {
         note: qsTr("The same battery reading as the bar.")
 
         SetRow {
-            visible: Sys.hasBattery === true
+            visible: Sys.hasBattery === true && !Theme.mxBleed
             icon: "battery"
             title: qsTr("Battery")
             sub: (Sys.batteryCharging ? qsTr("Plugged in") : qsTr("On battery"))
@@ -701,152 +640,11 @@ SetPage {
             onActivated: if (HardwareCaps.hasChargeLimit) Bus.openSettings("hardware")
         }
 
-        // Q-008: the three battery levels, read-only. One truth: BatteryLogic.js (the toasts) and
-        // /etc/UPower/UPower.conf (what acts at the last level) carry the same numbers.
-        SetRow {
-            visible: Sys.hasBattery === true
-            icon: "battery"
-            title: qsTr("Battery warnings")
-            sub: qsTr("At %1% it will %2 by itself")
-                     .arg(BatteryWatch.actionPercent).arg(BatteryWatch.actionPhrase)
-            valueText: BatteryWatch.lowPercent + " · " + BatteryWatch.criticalPercent + " · " + BatteryWatch.actionPercent + "%"
-        }
-
         SetRow {
             visible: Sys.hasBattery === true && page.batRead && !page.batPresent
             icon: "heart"
             title: qsTr("Battery health")
             sub: qsTr("The battery did not report itself · nothing to measure")
-        }
-    }
-
-    // ── Battery usage (pow-app-usage): measured by PowerUsage every 5 minutes ──
-    SetCard {
-        heading: Sys.hasBattery ? qsTr("Battery usage") : qsTr("Energy use by app")
-        tone: page.tone
-        summary: page.usage ? (page.usage.covered_mins > 0
-                               ? qsTr("%1 measured").arg(page._mins(page.usage.covered_mins * 60)) : "") : ""
-        summaryTone: "dim"
-        note: qsTr("Measured every five minutes from how much processor time each app used, weighed by what the battery was actually delivering at the time. Nothing leaves this computer.")
-
-        SetRow {
-            icon: "history"
-            title: qsTr("Show")
-            sub: !page.usage ? (page.usageError !== "" ? page.usageError : qsTr("Reading…"))
-                 : page.usage.battery_mins > 0
-                   ? qsTr("%1 on battery used %2 Wh (about %3 W)").arg(page._mins(page.usage.battery_mins * 60))
-                         .arg(Number(page.usage.battery_wh).toFixed(1)).arg(Number(page.usage.avg_watts).toFixed(1))
-                   : (Sys.hasBattery ? qsTr("No time on battery in this period · shares of activity shown")
-                                     : qsTr("Shares of activity (this computer has no battery)"))
-            SetChoice {
-                tone: page.tone
-                value: page.usageHours
-                options: [{ value: 24, label: qsTr("Last 24 hours") }, { value: 168, label: qsTr("Last 7 days") }]
-                onChosen: function (v) { page.usageHours = Number(v); }
-            }
-        }
-
-        Repeater {
-            model: page.usageApps.slice(0, 12)
-            delegate: SetRow {
-                id: ur
-                required property var modelData
-                icon: ur.modelData.kind === "system" ? "gear" : "app"
-                title: ur.modelData.name
-                sub: (ur.modelData.kind === "system" ? qsTr("System service") + " · " : "")
-                     + qsTr("%1% of activity · active %2").arg(Number(ur.modelData.share).toFixed(1))
-                           .arg(page._mins(Math.max(60, ur.modelData.active_mins * 60)))
-                valueText: page.usageByEnergy ? (Number(ur.modelData.wh).toFixed(1) + " Wh")
-                                              : (Number(ur.modelData.share).toFixed(0) + "%")
-                meter: page.usageTop > 0
-                       ? Math.max(0.02, Math.min(1, (page.usageByEnergy ? ur.modelData.wh : ur.modelData.share) / page.usageTop))
-                       : 0
-            }
-        }
-
-        SetRow {
-            visible: page.usage !== null && page.usageApps.length === 0
-            icon: "clock"
-            title: qsTr("Still measuring")
-            sub: qsTr("The first figures appear about five minutes after you sign in")
-        }
-    }
-
-    // ── What keeps it awake: logind inhibitors, Keep awake, the graphics card ──
-    SetCard {
-        heading: qsTr("Keeping it awake")
-        tone: page.tone
-        readonly property bool listFailed: page.awake !== null && page.awake.inhibitors && page.awake.inhibitors.ok === false
-        summary: page.blockers.length > 0 ? qsTr("%n holding", "", page.blockers.length)
-                 : listFailed ? qsTr("Could not check") : (page.awake ? qsTr("Nothing holding") : "")
-        summaryTone: page.blockers.length > 0 || listFailed ? "warn" : "ok"
-        note: qsTr("Apps and services can ask the computer not to sleep, not to turn the screen off, or to ask first before the power button acts. Checked again every 30 seconds while this page is open.")
-
-        SetRow {
-            visible: !page.awake
-            icon: "eye"
-            title: qsTr("Checking…")
-            sub: page.awakeError
-        }
-
-        Repeater {
-            model: page.blockers
-            delegate: SetRow {
-                id: br
-                required property var modelData
-                icon: "ban"
-                title: br.modelData.who
-                sub: qsTr("Holding back %1").arg(br.modelData.words.join(", "))
-                     + (br.modelData.why !== "" ? " · " + br.modelData.why : "")
-            }
-        }
-
-        SetRow {
-            visible: page.awake !== null && page.awake.inhibitors && page.awake.inhibitors.ok === false
-            icon: "x-circle"
-            title: qsTr("Could not ask the system")
-            sub: page.awake && page.awake.inhibitors ? String(page.awake.inhibitors.reason || "") : ""
-        }
-
-        SetRow {
-            visible: page.keyHandlers.length > 0
-            icon: "power"
-            title: qsTr("Answer the power button and lid")
-            sub: qsTr("%1 · this does not keep the computer awake").arg(page.keyHandlers.join(", "))
-            valueText: String(page.keyHandlers.length)
-        }
-
-        SetRow {
-            visible: page.delayers.length > 0
-            icon: "clock"
-            title: qsTr("Pause briefly before sleep")
-            sub: page.delayers.join(", ")
-            valueText: String(page.delayers.length)
-        }
-
-        // The discrete graphics card, from sysfs only (reading it with nvidia-smi would wake it).
-        SetRow {
-            visible: page.gpu !== null && page.gpu.present === true
-            icon: "gauge"
-            title: qsTr("Graphics card (NVIDIA)")
-            sub: !page.gpu ? "" : page.gpu.runtime_status === "suspended"
-                 ? qsTr("Asleep · using no power")
-                 : (page.gpu.rtd3 === "Not supported"
-                    ? qsTr("Awake · the driver reports it cannot switch this card off (Runtime D3: not supported)")
-                    : qsTr("Awake")) + (page.gpu.holders && page.gpu.holders.length
-                                         ? " · " + qsTr("open in %1").arg(page.holderText(page.gpu.holders)) : "")
-            chip: page.gpu && page.gpu.runtime_status === "suspended" ? qsTr("Asleep") : qsTr("Awake")
-            chipTone: page.gpu && page.gpu.runtime_status === "suspended" ? "ok" : "warn"
-        }
-
-        SetRow {
-            visible: page.gpu !== null && page.gpu.restart_needed === true
-            icon: "restart"
-            title: qsTr("Graphics driver updated")
-            sub: page.gpu ? qsTr("Version %1 is installed but %2 is still running · restart to finish")
-                                .arg(page.gpu.userspace_version).arg(page.gpu.module_version) : ""
-            chip: qsTr("Restart needed")
-            chipTone: "warn"
         }
     }
 
@@ -885,30 +683,6 @@ SetPage {
                     setter.want = v;
                     setter.running = true;
                 }
-            }
-        }
-    }
-
-    // ── Heat (pow-thermal): ThermalWatch's notice ──
-    SetCard {
-        heading: qsTr("Heat")
-        tone: page.tone
-        summary: ThermalWatch.hot ? qsTr("Running hot") : ""
-        summaryTone: ThermalWatch.hot ? "hot" : "dim"
-
-        SetRow {
-            icon: "fire"
-            title: qsTr("Tell me when it runs hot")
-            sub: page.heatOn
-                 ? (ThermalWatch.tempPath === "" ? qsTr("No processor temperature sensor was found")
-                    : isFinite(ThermalWatch.tempC)
-                      ? qsTr("Processor %1 °C now · it slows itself down at about %2 °C").arg(Math.round(ThermalWatch.tempC)).arg(ThermalWatch.limitC)
-                      : qsTr("Watching the processor temperature · it slows itself down at about %1 °C").arg(ThermalWatch.limitC))
-                 : qsTr("Off · no notice when the processor slows down to cool off")
-            SetSwitch {
-                tone: page.tone
-                checked: page.heatOn
-                onToggled: function (v) { page.writePowerKeys({ heat_toast: v ? 1 : 0 }); }
             }
         }
     }
@@ -1004,6 +778,40 @@ SetPage {
         tone: page.tone
         bare: true
         note: qsTr("There is no automatic sleep timer. This computer stays awake until you close the lid or choose Sleep.")
+
+        SetRow {
+            icon: "history"
+            title: qsTr("Last sleep")
+            sub: page.lastSleepSub
+            chip: !page.lastSleep ? "" : (!page.lastSleep.ok ? qsTr("Problems")
+                  : (page.lastSleep.lock && page.lastSleep.lock.locked === null ? qsTr("Checked partly") : qsTr("OK")))
+            chipTone: !page.lastSleep ? "dim"
+                      : page.lastSleep.ok ? (page.lastSleep.lock && page.lastSleep.lock.locked === null ? "warn" : "ok")
+                      : (page.lastSleep.kind === "lost" || page.lastSleep.kind === "failed" ? "hot" : "warn")
+        }
+
+        Repeater {
+            model: page.lastSleep && !page.lastSleep.ok ? page.lastSleep.problems.slice(0, 5) : []
+            delegate: SetRow {
+                id: pr
+                required property var modelData
+                icon: "x-circle"
+                title: String(pr.modelData)
+            }
+        }
+
+        SetRow {
+            visible: !!page.lastSleep && !!page.lastSleep.recent && page.lastSleep.recent.count > 1
+            icon: "check-circle"
+            title: qsTr("Recent sleeps")
+            sub: page.lastSleep && page.lastSleep.recent
+                 ? qsTr("%1 of the last %2 came back without a problem").arg(page.lastSleep.recent.ok).arg(page.lastSleep.recent.count)
+                 : ""
+            chip: page.lastSleep && page.lastSleep.recent
+                  ? page.lastSleep.recent.ok + "/" + page.lastSleep.recent.count : ""
+            chipTone: page.lastSleep && page.lastSleep.recent && page.lastSleep.recent.ok === page.lastSleep.recent.count
+                      ? "ok" : "warn"
+        }
 
         SetRow {
             icon: "sleep"
@@ -1125,55 +933,7 @@ SetPage {
     SetCard {
         heading: qsTr("While away")
         tone: page.tone
-        note: qsTr("Only the screen goes dark; the computer does not go to sleep. Videos, calls and Keep awake keep it on. Screensaver and lock timers live on Keep awake.")
-              + (page.lockSecs > 0 ? " " + qsTr("It never goes dark before the lock: the computer locks first, then the screen turns off.") : "")
-
-        SetRow {
-            icon: "screen"
-            title: qsTr("Turn the screen off")
-            sub: page.displayOn ? qsTr("When nobody has touched the computer for a while")
-                                : qsTr("Off · the screen stays on")
-            SetSwitch {
-                tone: page.tone
-                checked: page.displayOn
-                onToggled: function (v) {
-                    page.writePowerKeys(v ? { display_secs: page.lastDisplayAc, display_secs_battery: page.lastDisplayBattery }
-                                          : { display_secs: 0, display_secs_battery: 0 });
-                }
-            }
-        }
-
-        SetRow {
-            icon: "clock"
-            title: Sys.hasBattery ? qsTr("Plugged in, after") : qsTr("After")
-            sub: page._offWords(page.displayAc)
-            available: page.displayOn
-            unavailableReason: qsTr("Switch on “Turn the screen off” first")
-            SetChoice {
-                tone: page.tone
-                value: page.displayAc > 0 ? page.displayAc : page.lastDisplayAc
-                options: page.displayOptions(page.displayAc > 0 ? page.displayAc : page.lastDisplayAc)
-                onChosen: function (v) {
-                    page.writePowerKeys(Sys.hasBattery ? { display_secs: Number(v) }
-                                                       : { display_secs: Number(v), display_secs_battery: Number(v) });
-                }
-            }
-        }
-
-        SetRow {
-            visible: Sys.hasBattery === true
-            icon: "plug"
-            title: qsTr("On battery, after")
-            sub: page._offWords(page.displayBattery)
-            available: page.displayOn
-            unavailableReason: qsTr("Switch on “Turn the screen off” first")
-            SetChoice {
-                tone: page.tone
-                value: page.displayBattery > 0 ? page.displayBattery : page.lastDisplayBattery
-                options: page.displayOptions(page.displayBattery > 0 ? page.displayBattery : page.lastDisplayBattery)
-                onChosen: function (v) { page.writePowerKeys({ display_secs_battery: Number(v) }); }
-            }
-        }
+        note: qsTr("Screensaver and lock timers live on Keep awake.")
 
         SetRow {
             icon: "eye"

@@ -13,10 +13,10 @@ Item {
     property var segments: []
     implicitHeight: 14
     Layout.fillWidth: true
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaIcePrime, 0.10); SwaPool {}
         anchors.fill: parent
         radius: 4
-        color: Theme.soften(Theme.tokenAccentPrimary, 0.10)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaIcePrime, 0.10)
     }
     Row {
         id: sbarRow
@@ -24,9 +24,15 @@ Item {
         Repeater {
             model: sbar.segments
             Rectangle {
+                id: part
                 required property var modelData
+                required property int index
+                // ROSE: whole pixels, and the ends follow the rounded outline
+                topLeftRadius: Theme.rose && part.index === 0 ? 4 : 0; bottomLeftRadius: topLeftRadius
+                topRightRadius: Theme.rose && part.index === sbar.segments.length - 1 && part.x + part.width >= sbarRow.width - 2 ? 4 : 0; bottomRightRadius: topRightRadius
                 height: sbarRow.height
-                width: sbarRow.width * Math.max(0, Math.min(1, Number(modelData.frac) || 0))
+                readonly property real want: sbarRow.width * Math.max(0, Math.min(1, Number(modelData.frac) || 0))
+                width: Theme.rose ? Math.round(want) : want
                 color: modelData.color
                 Behavior on width {
                     NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint }
@@ -34,11 +40,11 @@ Item {
             }
         }
     }
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaShelfNone; SwaPool {}
         anchors.fill: parent
         radius: 4
-        color: Theme.shelfNone
+        color: Theme.mxBleed ? "transparent" : Theme.swaShelfNone
         border.width: 1
-        border.color: Theme.soften(win.iceHairline, 0.45)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(win.iceHairline, 0.45)
     }
 }

@@ -45,7 +45,7 @@ ColumnLayout {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
-                        SmCellText { Layout.fillWidth: true; text: su.modelData.name; font.weight: Font.Medium; color: su.modelData.enabled ? Theme.text : FaceKit.instMuted }
+                        SmCellText { Layout.fillWidth: true; text: su.modelData.name; font.weight: Font.Medium; color: su.modelData.enabled ? Theme.swaText : FaceKit.instMuted }
                         SmCellText { Layout.fillWidth: true; text: (su.modelData.comment ? su.modelData.comment + "  ·  " : "") + su.modelData.exec; dim: true; font.pixelSize: Theme.tMicro }
                     }
                     SmCellText { Layout.preferredWidth: 150; text: !win.startsHere(su.modelData) ? qsTr("%1 only").arg(String(su.modelData.onlyShowIn || "").replace(/;$/, "").replace(/;/g, ", ") || qsTr("other desktops")) : su.modelData.scope === "user" ? qsTr("yours") : qsTr("system"); dim: true }

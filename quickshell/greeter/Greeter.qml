@@ -83,7 +83,7 @@ Window {
     // drift from the session it opens into again:
     //
     //   seam        Theme.lookSeam              — as Media, SetSlab, Widgets
-    //   focus ring  Theme.tokenAccentInteractive — as Hardware, Store chrome
+    //   focus ring  Theme.keepTokenAccentInteractive — as Hardware, Store chrome
     //   rest ring   Theme.tokenAccentHairline    — as Calculator's wells
     //
     // The seam is deliberately the one that goes PALE under MAGMA rather
@@ -94,7 +94,7 @@ Window {
     // The look arrives instead through the two rings and through panelMid,
     // which is a warm near-black under MAGMA and a cold one under ICE.
     readonly property color lookSeamColor: Theme.lookSeam
-    readonly property color lookPrimary:   Theme.tokenAccentInteractive
+    readonly property color lookPrimary:   Theme.keepTokenAccentInteractive
     readonly property color lookHairline:  Theme.tokenAccentHairline
 
     // THE NO. Always ember, in both looks, and deliberately not a look token.
@@ -432,7 +432,7 @@ Window {
                     gradient: Gradient {
                         GradientStop { position: 0.00; color: Theme.plumGlow }
                         GradientStop { position: 0.33; color: Theme.violetGlow }
-                        GradientStop { position: 0.66; color: Theme.lookPale }
+                        GradientStop { position: 0.66; color: Theme.keepLookPale }
                         GradientStop { position: 1.00; color: root.copper }
                     }
                 }

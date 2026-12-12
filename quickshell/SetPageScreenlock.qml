@@ -8,6 +8,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -54,7 +55,6 @@ SetPage {
         return best;
     }
     readonly property string earthSide:   SettingsStore.stringValue("lock_earth_side", "left")
-    readonly property bool   earthMarker: SettingsStore.boolValue("lock_earth_marker", true)
     readonly property bool   earthBolts:  SettingsStore.boolValue("lock_earth_bolts", true)
 
     readonly property real earthCentreX: page.earthSide === "centre" ? 0.50
@@ -120,7 +120,26 @@ SetPage {
     // "Armed" chip (jargon, and a status this page does not measure). The first section is now the
     // action itself, Lock now, with what the lock shows in its caption. Sign-in & encryption and
     // Keep awake are links, not part of locking now: they moved to "Also on this machine" (audit M).
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "lock"
+            title: page.sceneLabel
+            status: qsTr("Super + L"); statusTone: "ok"
+            sub: qsTr("What anyone at the keyboard sees until your password or your finger opens it")
+            note: page.lockNote
+            reads: [
+                { label: qsTr("Notifications"), value: !page.showNotif ? qsTr("Hidden") : page.hideBody ? qsTr("Names only") : qsTr("In full"), words: true, hot: page.showNotif && !page.hideBody, hotText: qsTr("OPEN"), note: !page.showNotif ? qsTr("nothing shows") : page.hideBody ? qsTr("who, not what") : qsTr("anyone can read them") },
+                { label: qsTr("Music"), value: page.mediaCtl ? qsTr("Keys work") : qsTr("Keys off"), words: true, note: page.mediaCtl ? qsTr("play and pause while locked") : qsTr("only what plays is shown") },
+                { label: qsTr("Moon"), value: page.moonOn ? qsTr("Out") : qsTr("Hidden"), note: qsTr("in the scene") } ]
+            SetButton { text: qsTr("Lock now"); icon: "lock"; busy: lockNow.running; onClicked: { page.lockNote = ""; lockNow.running = true; } }
+            SetButton { text: qsTr("When it locks"); icon: "clock"; onClicked: Bus.openSettings("idle") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Lock")
         tone: page.tone
         note: qsTr("The same as the lock option in the menu and in Security. Super+L works too.")
@@ -266,7 +285,6 @@ SetPage {
                     anchors.fill: parent
                     sizeFrac: page.earthSize
                     centreX: page.earthCentreX
-                    markerStrength: page.earthMarker ? 0.55 : 0.0
                     lightning: page.earthBolts
                     live: false
                 }
@@ -274,8 +292,8 @@ SetPage {
                     anchors.fill: parent
                     color: "transparent"
                     radius: Theme.r2
-                    border.width: Theme.hair
-                    border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    border.width: Theme.mxBleed ? 0 : Theme.hair
+                    border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                 }
             }
         }
@@ -339,20 +357,6 @@ SetPage {
                 ]
                 tone: page.tone
                 onChosen: function (v) { SettingsStore.setValue("lock_earth_side", v); }
-            }
-        }
-
-        SetRow {
-            icon: "marker"
-            title: qsTr("Mark your location")
-            sub: qsTr("A small ring shows where you are")
-            available: page.earthOn
-            unavailableReason: qsTr("Turn on the Earth to show this")
-
-            SetSwitch {
-                key: "lock_earth_marker"
-                defaultValue: true
-                tone: page.tone
             }
         }
 
@@ -446,7 +450,7 @@ SetPage {
     SetResetRow {
         what: qsTr("Lock screen")
         keys: ["lock_scene", "lock_moon_on", "lock_moon_scale", "lock_earth_on",
-               "lock_earth_size", "lock_earth_side", "lock_earth_marker", "lock_earth_bolts",
+               "lock_earth_size", "lock_earth_side", "lock_earth_bolts",
                "lock_notifications", "lock_notifications_hide_body", "lock_media_control"]
     }
 }

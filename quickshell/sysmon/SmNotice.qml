@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 
 // ── notice strip (export saved, action results) ───────────
-Rectangle {
+Rectangle { property color swaInk: Theme.swaSheetInk; SwaPool { sheet: true }
     id: notice
     required property var win
     visible: win.actMsg.length > 0
@@ -18,9 +18,9 @@ Rectangle {
     width: Math.min(parent.width - 40, noticeRow.implicitWidth + 28)
     height: 38
     radius: Theme.r2
-    color: Theme.elevated
+    color: Theme.mxBleed ? "transparent" : Theme.swaSheetInk
     border.width: 1
-    border.color: Theme.soften(win.accentFocus, 0.5)
+    border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(win.accentFocus, 0.5)) : Theme.soften(win.accentFocus, 0.5)
     RowLayout {
         id: noticeRow
         anchors.fill: parent
@@ -29,7 +29,7 @@ Rectangle {
         Text {
             Layout.fillWidth: true
             text: win.actMsg
-            color: Theme.text
+            color: Theme.swaText
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption
             elide: Text.ElideRight
             renderType: Theme.textCrisp

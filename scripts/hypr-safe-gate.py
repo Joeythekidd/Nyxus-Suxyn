@@ -38,6 +38,7 @@ LEFT_OUT = [
     r"^source\s*=.*/nyxus-user-rules\.conf\s*$",
     r"^source\s*=.*/nyxus-services\.conf\s*$",
     r"^source\s*=.*/nyxus-station\.conf\s*$",
+    r"^source\s*=.*/nyxus-machine\.conf\s*$",
     r"^source\s*=\s*~/\.config/hypr/[^/]+\.conf\s*$",          # a personal file next to hyprland.conf
 ]
 # monitors are hardware, not an add-on; nyxus-house-tv.conf carries the TV's hardware-cursor fix

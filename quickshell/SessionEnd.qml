@@ -609,8 +609,8 @@ Scope {
                             id: ring
                             anchors.fill: parent
                             property real frac: se.countdownSecs > 0 && se.inhib.length === 0 ? se.countLeft / se.countdownSecs : 1
-                            property color trackC: Theme.soften(Theme.lookSeam, 0.55)
-                            property color fillC: se.inhib.length > 0 ? Theme.warn : Theme.copper
+                            property color trackC: Theme.swSoft(Theme.seamInk, 0.55)
+                            property color fillC: se.inhib.length > 0 ? Theme.swWarn : Theme.swWeave
                             onFracChanged: requestPaint()
                             onFillCChanged: requestPaint()
                             onPaint: {
@@ -625,11 +625,11 @@ Scope {
                                 ctx.beginPath(); ctx.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * frac); ctx.stroke();
                             }
                         }
-                        SetGlyph {
+                        SetGlyph { mx: Theme.mx
                             anchors.centerIn: parent
                             name: se.rid === "logout" ? "logout" : (se.rid === "shutdown" ? "power" : "restart")
                             size: Theme.iconRow
-                            color: se.inhib.length > 0 ? Theme.warn : Theme.textBase
+                            color: se.inhib.length > 0 ? Theme.swWarn : Theme.swBase
                         }
                     }
                     ColumnLayout {
@@ -642,7 +642,7 @@ Scope {
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
                             font.letterSpacing: Theme.trackMicro * 2
-                            color: Theme.copper
+                            color: Theme.swWeave
                         }
                         Text {
                             renderType: Theme.textCrisp
@@ -652,7 +652,7 @@ Scope {
                             font.pixelSize: Theme.tTitle
                             font.weight: Font.Light
                             font.letterSpacing: Theme.trackTitle
-                            color: Theme.text
+                            color: Theme.swText
                             wrapMode: Text.WordWrap
                         }
                         Text {
@@ -662,7 +662,7 @@ Scope {
                             text: se.countText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
-                            color: se.inhib.length > 0 ? Theme.warn : Theme.textMuted
+                            color: se.inhib.length > 0 ? Theme.swWarn : Theme.swBody
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -678,7 +678,7 @@ Scope {
                         text: se.appsText
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         wrapMode: Text.WordWrap
                     }
                     Flow {
@@ -695,9 +695,9 @@ Scope {
                                 SmoothRect {
                                     anchors.fill: parent
                                     radius: height / 2
-                                    color: Theme.soften(Theme.stateLayer[0], 0.06)
+                                    color: Theme.swSoft(Theme.swLit0, 0.06)
                                     border.width: 1
-                                    border.color: chip.modelData.hold ? Theme.soften(Theme.warn, 0.55) : Theme.soften(Theme.lookSeam, 0.45)
+                                    border.color: chip.modelData.hold ? Theme.swSoft(Theme.swWarn, 0.55) : Theme.swSoft(Theme.seamInk, 0.45)
                                 }
                                 Row {
                                     id: chipRow
@@ -710,27 +710,28 @@ Scope {
                                             id: chipIcon
                                             anchors.fill: parent
                                             source: chip.modelData.icon !== "" ? Quickshell.iconPath(chip.modelData.icon, true) : ""
-                                            sourceSize: Theme.iconTex(16)
+                                            sourceSize: Qt.size(32, 32)
                                             visible: status === Image.Ready
                                             asynchronous: true
                                         }
-                                        SetGlyph {
+                                        SetGlyph { mx: Theme.mx
                                             anchors.centerIn: parent
                                             visible: chipIcon.status !== Image.Ready
                                             name: chip.modelData.hold ? "warn" : "app"
                                             size: 14
-                                            color: chip.modelData.hold ? Theme.warn : Theme.textMuted
+                                            color: chip.modelData.hold ? Theme.swWarn : Theme.swBody
                                         }
                                     }
                                     Text {
                                         renderType: Theme.textCrisp
                                         anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
                                         text: chip.modelData.hold ? chip.modelData.name + " · " + chip.modelData.reason
                                               : chip.modelData.windows.length > 1 ? qsTr("%1 · %2 windows").arg(chip.modelData.name).arg(chip.modelData.windows.length)
                                               : chip.modelData.name
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
-                                        color: chip.modelData.hold ? Theme.warn : Theme.text
+                                        color: chip.modelData.hold ? Theme.swWarn : Theme.swText
                                     }
                                 }
                             }
@@ -743,7 +744,7 @@ Scope {
                             text: qsTr("and %1 more").arg(se.rows.length - 7)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: Theme.textDim
+                            color: Theme.swLabel
                         }
                     }
                 }
@@ -759,15 +760,15 @@ Scope {
                         SmoothRect {
                             anchors.fill: parent
                             radius: Theme.r2
-                            color: Theme.soften(Theme.warn, 0.08)
+                            color: Theme.swSoft(Theme.swWarn, 0.08)
                             border.width: 1
-                            border.color: Theme.soften(Theme.warn, 0.55)
+                            border.color: Theme.swSoft(Theme.swWarn, 0.55)
                         }
                         RowLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.s4
                             spacing: Theme.s4
-                            SetGlyph { Layout.alignment: Qt.AlignTop; name: "warn"; size: Theme.iconMenu; color: Theme.warn }
+                            SetGlyph { mx: Theme.mx; Layout.alignment: Qt.AlignTop; name: "warn"; size: Theme.iconMenu; color: Theme.swWarn }
                             ColumnLayout {
                                 id: ibCol
                                 Layout.fillWidth: true
@@ -775,11 +776,12 @@ Scope {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: qsTr("%1 is running").arg(ib.modelData.who)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.Medium
-                                    color: Theme.text
+                                    color: Theme.swText
                                     elide: Text.ElideRight
                                 }
                                 Text {
@@ -791,7 +793,7 @@ Scope {
                                              : qsTr("Restarting now may interrupt it."))
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
-                                    color: Theme.textMuted
+                                    color: Theme.swBody
                                     wrapMode: Text.WordWrap
                                 }
                             }
@@ -811,7 +813,7 @@ Scope {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         elide: Text.ElideRight
                     }
                     SetButton {
@@ -896,11 +898,11 @@ Scope {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s5
-                    SetGlyph {
+                    SetGlyph { mx: Theme.mx
                         Layout.alignment: Qt.AlignTop
                         name: se.phase === "waitinhib" ? "clock" : se.rid === "logout" ? "logout" : (se.rid !== "shutdown" ? "restart" : "power")
                         size: Theme.iconRow
-                        color: se.phase === "blocked" || se.phase === "stuck" || se.phase === "waitinhib" ? Theme.warn : Theme.textBase
+                        color: se.phase === "blocked" || se.phase === "stuck" || se.phase === "waitinhib" ? Theme.swWarn : Theme.swBase
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -912,16 +914,17 @@ Scope {
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
                             font.letterSpacing: Theme.trackMicro * 2
-                            color: Theme.copper
+                            color: Theme.swWeave
                         }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: se.titleText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
-                            color: Theme.text
+                            color: Theme.swText
                             wrapMode: Text.WordWrap
                         }
                         Text {
@@ -930,7 +933,7 @@ Scope {
                             text: se.subText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
-                            color: Theme.textMuted
+                            color: Theme.swBody
                             wrapMode: Text.WordWrap
                         }
                         Text {
@@ -940,7 +943,7 @@ Scope {
                             text: se.inhib.map(function (b) { return b.who + (b.why !== "" ? " — " + b.why : ""); }).join("\n")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
-                            color: Theme.warn
+                            color: Theme.swWarn
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -952,12 +955,12 @@ Scope {
                     Layout.preferredHeight: 2
                     visible: se.phase === "closing" || se.phase === "quitting"
                     radius: 1
-                    color: Theme.soften(Theme.lookSeam, 0.35)
+                    color: Theme.swSoft(Theme.seamInk, 0.35)
                     Rectangle {
                         width: parent.width * (se.phase === "quitting" ? 1 : se.waitFrac)
                         height: parent.height
                         radius: 1
-                        color: Theme.copper
+                        color: Theme.swWeave
                         Behavior on width { NumberAnimation { duration: 380 } }
                     }
                 }
@@ -983,9 +986,9 @@ Scope {
                             SmoothRect {
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: rowHov.hovered || row.activeFocus ? Theme.soften(Theme.stateLayer[0], 0.10) : "transparent"
+                                color: rowHov.hovered || row.activeFocus ? Theme.swSoft(Theme.swLit0, 0.10) : "transparent"
                                 border.width: row.activeFocus ? Theme.focusW : 1
-                                border.color: row.activeFocus ? Theme.copper : Theme.soften(Theme.lookSeam, rowHov.hovered ? 0.6 : 0.25)
+                                border.color: row.activeFocus ? Theme.swWeave : Theme.swSoft(Theme.uiSeam, rowHov.hovered ? 0.6 : 0.25)
                             }
                             RowLayout {
                                 anchors.fill: parent
@@ -999,16 +1002,16 @@ Scope {
                                         id: appIcon
                                         anchors.fill: parent
                                         source: row.modelData.icon !== "" ? Quickshell.iconPath(row.modelData.icon, true) : ""
-                                        sourceSize: Theme.iconTex(24)
+                                        sourceSize: Qt.size(48, 48)
                                         visible: status === Image.Ready
                                         asynchronous: true
                                     }
-                                    SetGlyph {
+                                    SetGlyph { mx: Theme.mx
                                         anchors.centerIn: parent
                                         visible: appIcon.status !== Image.Ready
                                         name: row.modelData.hold ? "warn" : "app"
                                         size: Theme.iconMenu
-                                        color: row.modelData.hold ? Theme.warn : Theme.textMuted
+                                        color: row.modelData.hold ? Theme.swWarn : Theme.swBody
                                     }
                                 }
                                 ColumnLayout {
@@ -1017,16 +1020,18 @@ Scope {
                                     Text {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: row.modelData.name
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tBody
                                         font.weight: Font.Medium
-                                        color: Theme.text
+                                        color: Theme.swText
                                         elide: Text.ElideRight
                                     }
                                     Text {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: row.modelData.hold
                                               ? (se.phase === "blocked" ? qsTr("Waiting for %1 — %2").arg(row.modelData.name).arg(row.modelData.reason) : row.modelData.reason)
                                               : se.phase === "blocked"
@@ -1035,7 +1040,7 @@ Scope {
                                               : (row.modelData.windows[row.modelData.windows.length - 1].title || qsTr("Closing…"))
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
-                                        color: se.phase === "blocked" ? Theme.warn : Theme.textDim
+                                        color: se.phase === "blocked" ? Theme.swWarn : Theme.swLabel
                                         elide: Text.ElideRight
                                     }
                                 }
@@ -1045,9 +1050,9 @@ Scope {
                                     text: qsTr("%1 windows").arg(row.modelData.windows.length)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
-                                    color: Theme.textDim
+                                    color: Theme.swLabel
                                 }
-                                SetGlyph { name: "right"; size: Theme.iconMenu; color: Theme.textDim; visible: rowHov.hovered || row.activeFocus }
+                                SetGlyph { mx: Theme.mx; name: "right"; size: Theme.iconMenu; color: Theme.swLabel; visible: rowHov.hovered || row.activeFocus }
                             }
                             HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: se.focusApp(row.modelData) }
@@ -1059,7 +1064,7 @@ Scope {
                         text: qsTr("and %1 more").arg(se.rows.length - 6)
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textDim
+                        color: Theme.swLabel
                     }
                 }
 
@@ -1075,7 +1080,7 @@ Scope {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         elide: Text.ElideRight
                     }
                     SetButton {

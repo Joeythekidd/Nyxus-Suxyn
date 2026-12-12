@@ -56,7 +56,7 @@ CACHE = HOME / ".cache" / "nyxus"
 CACHE.mkdir(parents=True, exist_ok=True)
 LOG_FILE = CACHE / "updater.log"
 TRANSCRIPT = CACHE / "updater-last.txt"
-# the "last checked" record. Cache, not config: it is derived
+# TRK-3872 — the "last checked" record. Cache, not config: it is derived
 # state, and losing it costs one re-check rather than a setting.
 STATE_FILE = CACHE / "updater-state.json"
 
@@ -149,7 +149,7 @@ class Update:
     name: str
     cur: str
     new: str
-    repo: str   # "official" | "Nyxus" | "AUR" | "flatpak"
+    repo: str   # "official" | "AUR" | "flatpak"
     # Filled in lazily by `package_detail()` when a row is expanded, so a
     # 300-package list costs three subprocesses instead of three hundred.
     detail: dict = field(default_factory=dict)
@@ -179,34 +179,8 @@ def fetch_official() -> list[Update]:
         # format: name cur -> new
         parts = line.split()
         if len(parts) >= 4 and parts[2] == "->":
-            # nyxus-* come from the signed [nyxus] channel (desktop, apps,
-            # tools); they get their own chip and a changelog.
-            repo = "Nyxus" if parts[0].startswith("nyxus-") else "official"
-            out_list.append(Update(parts[0], parts[1], parts[3], repo))
+            out_list.append(Update(parts[0], parts[1], parts[3], "official"))
     return out_list
-
-
-_NYXUS_CHANGES: dict = {}
-
-
-def nyxus_changes(name: str) -> list[str]:
-    """Changelog lines for a pending nyxus-* update, newer than installed.
-
-    From `nyxus-update --changelog --json`, which fetches the release's
-    nyxus.changelog.json from the configured [nyxus] server and verifies
-    its signature against the Nyxus key before returning anything.
-    """
-    if not _NYXUS_CHANGES.get("_loaded"):
-        _NYXUS_CHANGES["_loaded"] = True
-        if have("nyxus-update"):
-            rc, out, _ = _run_capture(["nyxus-update", "--changelog", "--json"], timeout=40)
-            if rc == 0 and out.strip():
-                try:
-                    for e in json.loads(out).get("packages", []):
-                        _NYXUS_CHANGES[e.get("name", "")] = e.get("changes") or []
-                except ValueError:
-                    pass
-    return list(_NYXUS_CHANGES.get(name) or [])
 
 
 def fetch_aur() -> list[Update]:
@@ -250,7 +224,7 @@ def fetch_all() -> list[Update]:
     return out
 
 
-# ── WHAT AM I ABOUT TO DOWNLOAD? ─────────────────────────────────
+# ── TRK-3873 · WHAT AM I ABOUT TO DOWNLOAD? ─────────────────────────────────
 # `pacman -Si` reads the LOCAL sync database. It is read-only, it touches no
 # network and it needs no privilege, which is why it is safe to call from a
 # GUI that must never run a transaction by accident. One invocation takes
@@ -463,7 +437,7 @@ def _run_in_app(parent: Optional[Gtk.Window], title: str, sh_cmd: str,
 
 # ---------- GUI ----------
 #
-# ⚠ 2026-09-07, THIS APP WORE THE WRONG FAMILY'S COLOUR.
+# ⚠ 2026-09-07, TRK-3871 — THIS APP WORE THE WRONG FAMILY'S COLOUR.
 # The import here read `ACCENT_PRIMARY`, which resolves to `#ae206c` — PLUM,
 # the global mark and MEDIA's family. It painted `.updater-header` (the
 # "System Updates" masthead) and `.updater-ver` (the version delta on EVERY
@@ -710,14 +684,14 @@ CSS = f"""
     padding: 0;
 }}
 .updater-action {{
-    /* THE STONE (accent.json _stone_2026_08_28): dark derived
+    /* THE STONE (accent.json _stone_2026_08_28, TRK-3366): dark derived
      * ground, glacier[0] ring, peak-ice text — the same primary-button
      * language nyxus_chrome's suggested-action rule carries. Was a flat
      * ACCENT violet fill. TRK-3371. */
     background-color: rgba(3, 7, 10, 0.46);
     background-image: none;
-    color: #eefcff;
-    border: 1px solid #b7e6f2;
+    color: #fbf4ff;
+    border: 1px solid #d9d5ff;
     box-shadow:
         inset 0 0 0 1px rgba(127, 232, 255, 0.55),
         inset 0 1px 0 rgba(238, 252, 255, 0.30);
@@ -745,7 +719,7 @@ CSS = f"""
 }}
 """
 
-REPOS = ("official", "Nyxus", "AUR", "flatpak")
+REPOS = ("official", "AUR", "flatpak")
 
 
 class UpdaterWindow(Adw.ApplicationWindow):
@@ -836,7 +810,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
 
         self.chips: dict[str, Gtk.ToggleButton] = {}
         first: Optional[Gtk.ToggleButton] = None
-        for key, label in (("all", "ALL"), ("official", "OFFICIAL"), ("Nyxus", "NYXUS"),
+        for key, label in (("all", "ALL"), ("official", "OFFICIAL"),
                            ("AUR", "AUR"), ("flatpak", "FLATPAK")):
             b = Gtk.ToggleButton(label=label)
             b.add_css_class("updater-chip")
@@ -867,7 +841,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
         self.list_box.add_css_class("updater-list")
         scroll.set_child(self.list_box)
 
-        # ⚠ THE BLANK-WINDOW BUG, fixed here. this used to call
+        # ⚠ THE BLANK-WINDOW BUG, fixed here. TRK-3870: this used to call
         # `self.set_content(toolbar)` and THEN `self.toast.set_child(toolbar)`.
         # The second call fails — libadwaita asserts
         # `gtk_widget_get_parent (child) == NULL` and refuses — so the overlay
@@ -1080,10 +1054,6 @@ class UpdaterWindow(Adw.ApplicationWindow):
 
             def work() -> None:
                 d = package_detail(u.name, u.repo)
-                if u.repo == "Nyxus":
-                    ch = nyxus_changes(u.name)
-                    if ch:
-                        d["changes"] = "\n".join("• " + c for c in ch[:25])
                 GLib.idle_add(fill, d)
 
             def fill(d: dict) -> bool:
@@ -1101,7 +1071,6 @@ class UpdaterWindow(Adw.ApplicationWindow):
                     ("DOWNLOAD", d.get("download")),
                     ("INSTALLED", d.get("installed")),
                     ("UPSTREAM", d.get("url")),
-                    ("CHANGES", d.get("changes")),
                 ]
                 shown = 0
                 for k, v in pairs:
@@ -1162,7 +1131,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
         nyxus_update = root_owned("nyxus-update")
         snapper = root_owned("snapper")
         if nyxus_update:
-            if any(u.repo in ("official", "Nyxus") for u in self.updates):
+            if any(u.repo == "official" for u in self.updates):
                 cmds.append(f"{nyxus_update} --yes")
         else:
             # Pre-update restore point when snapper is available — the one-click
@@ -1173,7 +1142,7 @@ class UpdaterWindow(Adw.ApplicationWindow):
             elif snapper:
                 cmds.append(
                     f"/usr/bin/pkexec {snapper} create -d pre-update-{stamp} || true")
-            if any(u.repo in ("official", "Nyxus") for u in self.updates):
+            if any(u.repo == "official" for u in self.updates):
                 cmds.append("/usr/bin/pkexec /usr/bin/pacman -Syu --noconfirm")
         # S-3: AUR packages are NOT part of "update all". An AUR update runs a new
         # community build script; the Store updates them one at a time after the

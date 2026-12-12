@@ -13,9 +13,9 @@
 #
 # So the session PUBLISHES the look instead of the greeter going looking for
 # it. One line, one value, in a file the greeter can read and any logged-in
-# user can write:
+# user can ask for, via a root helper (m-21):
 #
-#   /var/lib/nyxus/look   root:users 0664   (etc/tmpfiles.d/nyxus-look.conf)
+#   /var/lib/nyxus/look   root:root 0644, written only by libexec/nyxus-look-helper (m-21)
 #
 # Nothing secret goes in it -- it is the same fact anyone can get by looking
 # at the screen -- and the greeter validates the contents rather than trusting
@@ -46,9 +46,24 @@ STATE_DIR="${STATE%/*}"
 # falls back to its stored look, which is the documented behaviour.
 [ -d "$STATE_DIR" ] || exit 0
 
-# Truncate in place rather than write-and-rename. The file is root-owned and
-# group-writable; replacing it would hand ownership to whoever switched last
-# and lock every other account out of the switch.
+# m-21 (12-11): the file is root:root 0644 and ONLY the root helper writes it. Ask the helper over
+# its socket (nyxus-look.socket -> nyxus-look@.service -> libexec/nyxus-look-helper); it accepts
+# nothing but `ice` or `magma`. No password, no polkit. NYXUS_LOOK_SOCK is for tests.
+SOCK="${NYXUS_LOOK_SOCK:-/run/nyxus-look.sock}"
+if [ -S "$SOCK" ] && command -v python3 >/dev/null 2>&1; then
+  _r="$(python3 -I -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(5)
+s.connect(sys.argv[1]); s.sendall((sys.argv[2] + "\n").encode()); s.shutdown(socket.SHUT_WR)
+sys.stdout.write(s.recv(256).decode("utf-8", "replace"))
+' "$SOCK" "$LOOK" 2>&1)" || _r="error"
+  case "$_r" in ok*) exit 0 ;; esac
+  printf 'nyxus-publish-look: helper said %s\n' "${_r:-nothing}" >&2
+fi
+
+# Older installs (before the helper is installed) still have the group-writable file. Truncate in
+# place rather than write-and-rename so ownership never changes. On a hardened install the file is
+# root:root 0644, -w is false for a user, and this branch is skipped.
 if [ -w "$STATE" ] && printf '%s\n' "$LOOK" >"$STATE" 2>/dev/null; then
   exit 0
 fi

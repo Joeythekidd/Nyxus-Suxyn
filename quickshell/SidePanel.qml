@@ -57,9 +57,7 @@ PanelWindow {
     visible: !Prefs.arcadeMode
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "nyxus-side"
-    // Exclusive while OPEN on purpose (key, bar, Start, ipc): the flyout takes keyboard focus at once, so Tab
-    // works without a click (Q-015b). A peek (revealed, not open) takes none.
-    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // read by the shell's `flyoutGeom` debug door (shell.qml), which names the old pane's figures
     readonly property int panelCap: root.cardH
@@ -114,7 +112,7 @@ PanelWindow {
     readonly property var tileDefault: ["wifi", "bluetooth", "dnd", "nightlight",
                                         "mute", "mic", "airplane", "keepawake", "vpn", "hotspot", "nearby", "access", "project"]
     // r2 polish · ONE row height and ONE small-button height for the whole panel, both on the
-    // 4 px grid the panel's own geometry uses. Rows were 34 (and one 46, one 30).
+    // 4 px grid the panel's own geometry uses (TRK-1801). Rows were 34 (and one 46, one 30).
     readonly property var tileOrder: {
         var saved = (SettingsStore.doc && SettingsStore.doc.flyout_tiles) || [];
         var out = [];
@@ -471,7 +469,7 @@ PanelWindow {
     }
 
 
-    // ── BRIGHTNESS · ONE WRITER, TWO SLIDERS ──────────────
+    // ── BRIGHTNESS · ONE WRITER, TWO SLIDERS (TRK-2403) ──────────────
     // The mockup's overview pane carries Volume and Brightness, and the
     // Sound section keeps them too. TRK-980's rule is that there is exactly
     // ONE writer to the backlight for the whole build — so the writer, the
@@ -496,7 +494,7 @@ PanelWindow {
         function kick() {
             if (pending < 0)
                 return;
-            // `nyxus-brightness` picks the backlight-class device
+            // TRK-980: `nyxus-brightness` picks the backlight-class device
             // with the largest max_brightness (never brightnessctl's own
             // first-found pick, which on the 08-20 Alienware boot drove the
             // panel dark at 100%), clamps to a floor, and logs
@@ -596,8 +594,6 @@ PanelWindow {
         Bus.flyoutOpen = true;
         card.showSection(key, key !== "quick");
     }
-    // an explicit focus grab once the layer has taken keyboard focus (Tab needs an active-focus item)
-    onOpenChanged: if (open) Qt.callLater(function () { keyRoot.forceActiveFocus(); })
     function collapse() {
         root.open = false;
         root.revealed = false;
@@ -605,7 +601,7 @@ PanelWindow {
         Bus.flyoutSection = "";
         Bus.flyoutOpen = false;
     }
-    // Glass Settings via Bus.openSettings (emit-only). Never exec PATH `nyxus-settings`.
+    // Glass Settings via Bus.openSettings (emit-only, TRK-3090). Never exec PATH `nyxus-settings`.
     function openQmlSettings(key) {
         root.collapse();
         Bus.openSettings(key || "");
@@ -677,8 +673,8 @@ PanelWindow {
     }
     readonly property var diskMounts: disks.mounts
     function ejectDisk(dev) {
-        Quickshell.execDetached(["sh", "-c", "udisksctl unmount -b " + JSON.stringify(dev)
-                                 + " && udisksctl power-off -b " + JSON.stringify(dev)]);
+        // m-20: the device is a positional argument ($1), never spliced into the script text
+        Quickshell.execDetached(["sh", "-c", "udisksctl unmount -b \"$1\" && udisksctl power-off -b \"$1\"", "sh", String(dev)]);
         diskSettle.restart();
     }
     Timer { id: diskSettle; interval: 1500; onTriggered: disks.reload() }
@@ -714,7 +710,6 @@ PanelWindow {
 
     // ── the card ──
     Item {
-        id: keyRoot
         anchors.fill: parent
         focus: root.open
         Keys.onEscapePressed: root.collapse()
@@ -836,9 +831,9 @@ PanelWindow {
     // — there is no flag to fall out of sync with reality, and a crashed shell
     // releases the lock rather than leaving the machine awake forever.
     Process { id: idle
-        command: ["setpriv", "--pdeathsig", "TERM", "systemd-inhibit", "--what=idle:sleep",
+        command: ["systemd-inhibit", "--what=idle:sleep",
                   "--who=Nyxus Suxyn", "--why=Keep awake",
-                  "setpriv", "--pdeathsig", "TERM", "sleep", "infinity"] }
+                  "sleep", "infinity"] }
 
     // ── clipboard ────────────────────────────────────────────────────
     // Re-read when the section OPENS, not on a timer. A clipboard history is

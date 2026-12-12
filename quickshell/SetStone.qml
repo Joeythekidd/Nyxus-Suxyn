@@ -28,7 +28,7 @@ Item {
     Accessible.checkable: true
     Accessible.checked: st.selected
 
-    SetEtch {
+    SetEtch { mx: Theme.mx
         anchors.fill: parent
         anchors.margins: -(Theme.hair * 4)
         cut: 8 + Theme.hair * 4
@@ -38,7 +38,12 @@ Item {
         fill: "transparent"
         hi: "transparent"; lip: "transparent"
     }
-    SetEtch {
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): a stone is a tile pool, the chosen one the deepest (+ the white point
+    // below); hover deepens + spreads; its icon plate is a small deep chip and the icon stays white.
+    MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: st.selected ? "deep" : (Theme.glassRich ? "soft" : "tile"); plain: false; radius: 12; wear: false
+        feather: st.selected ? [14, 6, 1] : Theme.mbRow; hover: hov.hovered && !st.selected; focused: st.activeFocus }
+    SetEtch { mx: Theme.mx
+        visible: !Theme.mxBleed
         anchors.fill: parent
         cut: 8
         fill: st.selected ? FaceKit.instWashHot : (hov.hovered ? FaceKit.instWash : Qt.rgba(0, 0, 0, 0.20))
@@ -63,7 +68,9 @@ Item {
             Layout.preferredWidth: 32
             Layout.preferredHeight: 32
             Layout.alignment: Qt.AlignVCenter
-            SetEtch {
+            MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "chip"; radius: width / 2; wear: false }
+            SetEtch { mx: Theme.mx
+                visible: !Theme.mxBleed
                 anchors.fill: parent
                 cut: Theme.instChamferSm
                 edge: st.selected ? FaceKit.instLit : FaceKit.instLineSoft
@@ -74,16 +81,17 @@ Item {
                 visible: st.icon !== ""
                 anchors.centerIn: parent
                 name: st.icon; size: 16
-                color: st.selected ? FaceKit.void_ : FaceKit.instMuted
+                color: Theme.mxBleed ? Theme.mbW : st.selected ? FaceKit.void_ : FaceKit.instMuted
             }
             Text {
                 renderType: Theme.textCrisp
                 visible: st.icon === "" && st.glyph !== ""
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: st.glyph
                 font.family: Theme.fIcon
                 font.pixelSize: Theme.tBody
-                color: st.selected ? FaceKit.void_ : FaceKit.instMuted
+                color: Theme.mxBleed ? Theme.mbW : st.selected ? FaceKit.void_ : FaceKit.instMuted
             }
         }
         ColumnLayout {
@@ -92,6 +100,7 @@ Item {
             spacing: Theme.s2
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: st.title
                 font.family: Theme.fUi
                 font.pixelSize: Theme.instTBody
@@ -103,6 +112,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: (st.selected && st.selectedTag !== "" ? st.selectedTag + " · " : "") + st.sub
                 font.family: FaceKit.fNum
                 font.pixelSize: Theme.instTCap

@@ -92,7 +92,7 @@ cycle.** At the shipped 10-minute cadence that is **2.7 s of CPU per hour,
 
 ⚠ THE RULER, because a number without one does not get quoted here. That
 was measured on a machine carrying 10,250 processes at load average 7.71
-(see the jett-daemon finding in the brief), so it is a CEILING, not a
+(see the daemon finding in the brief), so it is a CEILING, not a
 best case. The doctor alone, measured earlier the same evening on the same
 box, is 0.376 s wall / 0.269 s CPU — the ~0.18 s difference is this file's
 own work: loading, deciding, and writing the state file.
@@ -113,9 +113,9 @@ the honest answer is to sample cheaply and rarely rather than to pretend.
 
 ⚠ WHAT IT WILL NEVER SAY (TRK-3802)
 ──────────────────────────────────────────────────────────────────────────
-`/var/log/heimdall`, `/var/log/jett`, `/var/log/bifrost` and `/var/jett`
-are the OWNER'S OWN security tooling data — roughly 118 GB of it — and not
-build residue. The disk enrichment below has a hard exclusion list, and
+any path the user lists in `~/.config/nyxus/sentry-never-suggest.txt`
+is the user's own security-tooling data (it can be very large), not build
+residue. The disk enrichment below has a hard exclusion list, and
 this program must never name those paths as something to clear. An
 assistant that recommends deleting the person's own work has done more
 damage than any disk-full ever would.
@@ -183,9 +183,33 @@ NOTIFY_WAIT = float(os.environ.get("NYXUS_SENTRY_NOTIFY_WAIT") or 600)
 LEVEL_RANK = {"ok": 0, "warn": 1, "fail": 2}
 
 # ⚠ NEVER NAMED AS SOMETHING TO CLEAR. See the module header.
-NEVER_SUGGEST = (
-    "/var/log/heimdall", "/var/log/jett", "/var/log/bifrost", "/var/jett",
-)
+# Built-in SAFE default, used even when no config file exists, so the sentry can never suggest clearing
+# system paths or a security daemon's data (any /var/**/*jett*, the owner's endpoint data). A machine can
+# add more absolute paths, one per line, in ~/.config/nyxus/sentry-never-suggest.txt.
+_BUILTIN_NEVER = ("/etc", "/boot", "/usr", "/opt", "/bin", "/sbin", "/lib", "/lib64", "/proc", "/sys", "/dev")
+_NEVER_GLOBS = ("/var/*jett*", "/var/*/*jett*", "/var/*/*/*jett*", "/var/log/*jett*")
+
+
+def _load_never_suggest():
+    cfg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    extra = ()
+    try:
+        with open(os.path.join(cfg, "nyxus", "sentry-never-suggest.txt"), encoding="utf-8") as fh:
+            extra = tuple(ln.strip() for ln in fh if ln.strip().startswith("/"))
+    except OSError:
+        pass
+    return _BUILTIN_NEVER + extra
+
+
+NEVER_SUGGEST = _load_never_suggest()
+
+
+def _never(path: str) -> bool:
+    """True when `path` is protected from ever being suggested for clearing."""
+    import fnmatch
+    p = os.path.abspath(path)
+    return (any(p == x or p.startswith(x.rstrip("/") + "/") for x in NEVER_SUGGEST)
+            or any(fnmatch.fnmatch(p, g) or fnmatch.fnmatch(p, g + "/*") for g in _NEVER_GLOBS))
 
 
 # ════════════════════════════════════════════════════════════════════════
@@ -300,9 +324,8 @@ def disk_offenders(min_bytes: int = 2 * 2**30) -> List[str]:
     places that actually fill on this build, each one already named as a
     remedy by the doctor's own `fix` strings.
 
-    ⚠ AND NOTHING IN NEVER_SUGGEST IS EVER CONSIDERED. `/var/jett` alone is
-    about 118 GB of the owner's own security data. It would top this list
-    every single time and it must never appear on it.
+    ⚠ AND NOTHING IN NEVER_SUGGEST IS EVER CONSIDERED. An owner's own security data
+    can be huge; it would top this list every single time and must never appear on it.
     """
     found: List[Tuple[int, str]] = []
     j = _journal_bytes()
@@ -316,7 +339,7 @@ def disk_offenders(min_bytes: int = 2 * 2**30) -> List[str]:
         ("/var/lib/systemd/coredump", "saved crash dumps (%s)"),
     ]
     for path, tmpl in candidates:
-        if any(os.path.abspath(path).startswith(x) for x in NEVER_SUGGEST):
+        if _never(path):
             continue                     # cannot happen today; the guard stays
         if not os.path.isdir(path):
             continue
@@ -649,7 +672,7 @@ def _selftest() -> int:
 
     # the standing DO-NOT
     check("no owner security path can reach the disk advice",
-          all(not any(o.startswith(x) for x in NEVER_SUGGEST)
+          all(not _never(o)
               for o in ("/var/cache/pacman/pkg", str(HOME / ".cache"))))
 
     print("SELFTEST", "OK" if ok else "FAIL")

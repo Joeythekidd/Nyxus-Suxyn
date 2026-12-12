@@ -172,19 +172,19 @@ Item {
                     spacing: Theme.s2
                     Text {
                         text: tbl.colTitle[hc.modelData] || ""
-                        color: hc.active ? Theme.text : Theme.textDim
-                        font.family: Theme.fNum
+                        color: hc.active ? Theme.swaTextValue : Theme.swaTextLabel
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.tLabel
                         font.weight: hc.active ? Font.DemiBold : Font.Normal
                         font.letterSpacing: 0.6
                         renderType: Theme.textCrisp
                     }
-                    SetGlyph {
+                    SetGlyph { mx: Theme.mx
                         visible: hc.active
                         anchors.verticalCenter: parent.verticalCenter
                         name: tbl.sortDesc ? "chevd" : "chevu"
                         size: 10
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                     }
                 }
                 HoverHandler { id: hh; cursorShape: tbl.sortable && hc.sk.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -193,14 +193,14 @@ Item {
                     visible: hh.hovered && tbl.sortable && hc.sk.length > 0
                     anchors.bottom: parent.bottom
                     width: parent.width; height: 1
-                    color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+                    color: Theme.swaSeam(Theme.aFocus)
                 }
             }
         }
         Rectangle {
             anchors.bottom: parent.bottom
             width: parent.width; height: 1
-            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            color: Theme.swaSeam(Theme.aRule)
         }
     }
 
@@ -264,22 +264,23 @@ Item {
             Accessible.selected: row.chosen
             Accessible.focusable: true
 
-            Rectangle {
+            RoseFace {
+                plain: true; asRow: true; on: row.chosen
                 anchors.fill: parent
                 anchors.leftMargin: 2; anchors.rightMargin: 2
                 radius: Theme.r1
-                color: row.chosen ? Theme.soften(Theme.tokenAccentPrimary, 0.16)
-                     : (row.index % 2 ? Theme.soften(Theme.text, 0.025) : "transparent")
+                color: row.chosen ? Theme.soften(Theme.swaIcePrime, 0.16)
+                     : (row.index % 2 ? Theme.soften(Theme.swaWashInk, 0.025) : "transparent")
                 border.width: row.chosen ? 1 : 0
-                border.color: Theme.soften(Theme.tokenAccentPrimary, 0.35)
+                border.color: Theme.soften(Theme.swaIcePrime, 0.35)
             }
-            HoverWash { anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; radius: Theme.r1; hovered: rowHov.hovered && !row.chosen; pressed: rowMouse.pressed }
-            FocusRing { anchors.fill: parent; radius: Theme.r1; active: lv.activeFocus && tbl.cursor === row.index }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.leftMargin: 2; anchors.rightMargin: 2; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: rowHov.hovered && !row.chosen; pressed: rowMouse.pressed }
+            FocusRing { anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; active: lv.activeFocus && tbl.cursor === row.index }
             Rectangle {
                 visible: lv.dropAt === row.index || (lv.dropAt === tbl.rows.length && row.index === tbl.rows.length - 1)
                 width: parent.width - 8; x: 4; height: 2; radius: 1
                 y: lv.dropAt === row.index ? -1 : parent.height - 1
-                color: Theme.copperGlow
+                color: Theme.swaWeaveGlow
                 z: 5
             }
 
@@ -289,9 +290,9 @@ Item {
                 x: tbl.cx("grip"); width: tbl.cw("grip"); height: parent.height
                 Column {
                     anchors.centerIn: parent
-                    spacing: 3
+                    spacing: Theme.s1
                     opacity: rowHov.hovered || gripMouse.pressed ? 0.9 : 0.35
-                    Repeater { model: 3; Rectangle { width: 10; height: Theme.px(1.6); radius: 0.8; color: Theme.textMuted } }
+                    Repeater { model: 3; Rectangle { width: 10; height: 1.6; radius: 0.8; color: Theme.swaTextSoft } }
                 }
                 MouseArea {
                     id: gripMouse
@@ -324,9 +325,10 @@ Item {
                     anchors.centerIn: parent
                     visible: !row.playing
                     opacity: rowHov.hovered ? 0 : 1
+                    textFormat: Text.PlainText
                     text: tbl.mode === "album" ? (row.t.track > 0 ? String(row.t.track) : "–") : String(row.index + 1)
-                    color: Theme.textDim
-                    font.family: Theme.fNum
+                    color: Theme.swaTextLabel
+                    font.family: Theme.swaNum
                     font.pixelSize: Theme.tLabel
                     font.features: ({ "tnum": 1 })
                     renderType: Theme.textCrisp
@@ -343,10 +345,10 @@ Item {
                             required property int index
                             y: 14 - height
                             width: 3; radius: 1
-                            color: Theme.copperGlow
+                            color: Theme.swaWeaveGlow
                             height: 4
                             SequentialAnimation on height {
-                                running: row.playing && tbl.app.isPlaying && tbl.visible
+                                running: !Prefs.reducedMotion && row.playing && tbl.app.isPlaying && tbl.visible
                                 loops: Animation.Infinite
                                 NumberAnimation { to: 12 - bar.index * 2; duration: 260 + bar.index * 90; easing.type: Easing.InOutSine }
                                 NumberAnimation { to: 3 + bar.index; duration: 300 + bar.index * 70; easing.type: Easing.InOutSine }
@@ -359,7 +361,7 @@ Item {
                     visible: rowHov.hovered
                     name: row.playing && tbl.app.isPlaying ? "pause" : "play"
                     size: 14
-                    color: playHit.hovered ? Theme.tealGlow : Theme.text
+                    color: playHit.hovered ? Theme.swaTealInk : Theme.swaTextValue
                 }
                 HoverHandler { id: playHit; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
@@ -378,15 +380,16 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize: Qt.size(64, 64)
-                Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aRule); radius: 3 }
+                Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aRule); radius: 3 }
             }
 
             Text {
                 visible: tbl.has("title")
                 x: tbl.cx("title"); width: tbl.cw("title")
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.t.title + (row.t.edited ? "  ·" : "")
-                color: row.playing ? Theme.tealGlow : Theme.text
+                color: row.playing ? Theme.swaTealInk : Theme.swaTextValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.weight: row.playing ? Font.DemiBold : Font.Medium
@@ -397,8 +400,9 @@ Item {
                 visible: tbl.has("artist")
                 x: tbl.cx("artist"); width: tbl.cw("artist")
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.t.artist || qsTr("Unknown artist")
-                color: artHov.hovered ? Theme.text : Theme.textMuted
+                color: artHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.underline: artHov.hovered && !!row.t.artist
@@ -411,8 +415,9 @@ Item {
                 visible: tbl.has("album")
                 x: tbl.cx("album"); width: tbl.cw("album")
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.t.album || qsTr("Unknown album")
-                color: albHov.hovered ? Theme.text : Theme.textMuted
+                color: albHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.underline: albHov.hovered && !!row.t.album
@@ -426,7 +431,7 @@ Item {
                 x: tbl.cx("genre"); width: tbl.cw("genre")
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.t.genre || ""
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
@@ -444,8 +449,8 @@ Item {
                         : numCell.modelData === "plays" ? (row.t.plays > 0 ? String(row.t.plays) : "")
                         : numCell.modelData === "format" ? String(row.t.format || "").toUpperCase()
                         : (row.t.duration > 0 ? ML.fmtTime(row.t.duration) : (row.t.stream ? "LIVE" : "–:––"))
-                    color: Theme.textDim
-                    font.family: Theme.fNum
+                    color: Theme.swaTextLabel
+                    font.family: Theme.swaNum
                     font.pixelSize: Theme.tLabel
                     font.features: ({ "tnum": 1 })
                     renderType: Theme.textCrisp
@@ -459,11 +464,12 @@ Item {
                     visible: tbl.has(dCell.modelData)
                     x: tbl.cx(dCell.modelData); width: tbl.cw(dCell.modelData)
                     anchors.verticalCenter: parent ? parent.verticalCenter : undefined
+                    textFormat: Text.PlainText
                     text: dCell.modelData === "added" ? ML.dateStr(row.t.added)
                         : dCell.modelData === "last" ? ML.ago(row.t.last, tbl.app.nowTs)
                         : ML.ago(row.t._when || 0, tbl.app.nowTs)
-                    color: Theme.textDim
-                    font.family: Theme.fNum
+                    color: Theme.swaTextLabel
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight
                     renderType: Theme.textCrisp
@@ -486,7 +492,7 @@ Item {
                             anchors.centerIn: parent
                             name: star.lit ? "star-fill" : "star"
                             size: 13
-                            color: star.lit ? Theme.copperGlow : Theme.soften(Theme.textDim, rowHov.hovered ? 0.9 : 0.35)
+                            color: star.lit ? Theme.swaWeaveGlow : Theme.soften(Theme.swaTextLabel, rowHov.hovered ? 0.9 : 0.35)
                         }
                         TapHandler { onTapped: tbl.app.rate([row.t.path], row.rating === star.index + 1 ? 0 : star.index + 1) }
                     }
@@ -500,7 +506,7 @@ Item {
                     visible: row.loved || rowHov.hovered
                     name: row.loved ? "heart-fill" : "heart"
                     size: 15
-                    color: row.loved ? Theme.copper : (loveHov.hovered ? Theme.text : Theme.textDim)
+                    color: row.loved ? Theme.swaWeave : (loveHov.hovered ? Theme.swaTextValue : Theme.swaTextLabel)
                 }
                 HoverHandler { id: loveHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: tbl.app.love([row.t.path], !row.loved) }
@@ -562,12 +568,12 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.s8, 420)
         spacing: Theme.s4
-        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 40; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
+        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 40; color: Theme.soften(Theme.swaIcePrime, 0.7) }
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: tbl.emptyTitle
-            color: Theme.text
+            color: Theme.swaTextValue
             font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
             wrapMode: Text.WordWrap
             renderType: Theme.textCrisp
@@ -577,7 +583,7 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: tbl.emptyBody
-            color: Theme.textMuted
+            color: Theme.swaTextSoft
             font.family: Theme.fUi; font.pixelSize: Theme.tBody
             wrapMode: Text.WordWrap
             renderType: Theme.textCrisp

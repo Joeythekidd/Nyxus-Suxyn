@@ -26,9 +26,9 @@ Item {
 
     readonly property color levelColor: inst.level === 2 ? FaceKit.instHot
                                        : inst.level === 1 ? FaceKit.instWarn
-                                       : inst.level < 0 ? FaceKit.instDim : Theme.ok
+                                       : inst.level < 0 ? FaceKit.instDim : Theme.okMi
 
-    SetSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; lifted: true }
+    SeptSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; lifted: true }
 
     // accent wash in the top-left, like the mockup's .inst (sheen over 64 px)
     Rectangle {
@@ -105,6 +105,7 @@ Item {
             spacing: Theme.s4
             Text {
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: inst.label.toUpperCase()
                 font.family: FaceKit.fNum
                 font.pixelSize: Theme.instTLabel
@@ -144,6 +145,7 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 visible: inst.subtitle !== ""
+                textFormat: Text.PlainText
                 text: inst.subtitle
                 font.family: FaceKit.fNum
                 color: FaceKit.instMuted

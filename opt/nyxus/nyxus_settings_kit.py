@@ -117,7 +117,7 @@ from nyxus_palette import (  # type: ignore  # noqa: E402
     load_band,
 )
 
-# ── the widget face ──────────────────────────────────────────
+# ── the widget face (TRK-3371) ──────────────────────────────────────────
 # The two-layer stack every desktop widget wears: swellGround ramp OVER the
 # panelMid paint, glacier[4] seam. Imported so the kit card cannot drift
 # from the canonical recipe; the fallback is a transcription of
@@ -206,8 +206,8 @@ _ACC = accent_depth(KIT_ACCENT_ID)
 #: the details below read as "the same look as the widgets".
 DETAIL_LIT = _ACC["lit"]            # the glacier rung — labels, rings, fills
 DETAIL_STATE = _ACC["card"]         # solid, for a control that IS selected
-DETAIL_PEAK = GLACIER[6]            # #eefcff — the catch-light, never a fill
-DETAIL_LABEL = GLACIER[5]           # #b7e6f2 — a label, per the vitals widget
+DETAIL_PEAK = GLACIER[6]            # #fbf4ff — the catch-light, never a fill
+DETAIL_LABEL = GLACIER[5]           # #d9d5ff — a label, per the vitals widget
 DETAIL_EDGE = rgba_str(_ACC["lit"], 0.55)
 DETAIL_SEAM = rgba_str(_ACC["lit"], 0.22)
 DETAIL_QUIET = rgba_str(GREY_TERTIARY, 0.78)
@@ -380,7 +380,7 @@ button.nyx-kit-card.selected {{
     padding: 0px 7px;
 }}
 
-/* ══ THE SETTINGS DETAIL PASS ════════════════════════════
+/* ══ THE SETTINGS DETAIL PASS (TRK-3927) ════════════════════════════
    Everything below is a SMALL ELEMENT on the widgets' own flat dark
    ground. No rule here paints a rail, a pane, a page body or a window:
    that material is the theme and it is not this pass's to touch.
@@ -783,7 +783,7 @@ class NamedCard(Gtk.Button):
     def set_selected(self, on: bool) -> None:
         # The card's own ring IS the selection language. A preview that
         # can draw its own ring (SwirlChip) is deliberately NOT told to —
-        # two rings on one card is the double-divider defect
+        # two rings on one card is the double-divider defect (WIP-520)
         # in miniature.
         if on:
             self.add_css_class("selected")

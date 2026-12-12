@@ -425,13 +425,13 @@ CHROME_CSS = """
  *  section and that is also where the galaxy sweep starts. Every ground     *
  *  below moved off the inherited violet-black on 2026-08-05 (WIP-56/57);    *
  *  the LUMA of each was preserved exactly, so only the hue changed.         *
- *  THE BODY OF EVERY SURFACE IS TWO RAMPS, NOT A NUMBER:         *
- *      ground   rgba(2,4,5,.84) -> rgba(1,3,4,.89) -> rgba(1,2,4,.93)      *
+ *  THE BODY OF EVERY SURFACE IS TWO RAMPS, NOT A NUMBER (WIP-470):         *
+ *      ground   rgba(4,3,10,.84) -> rgba(3,2,8,.89) -> rgba(3,2,8,.93)      *
  *               shell/Theme.qml swellGroundTop/Mid/Foot — what the Start   *
  *               menu and the desktop widgets actually draw                 *
- *      surface  rgba(3,8,10,.15) -> rgba(3,7,9,.20) -> rgba(3,8,10,.34)    *
+ *      surface  rgba(7,5,17,.15) -> rgba(6,4,14,.20) -> rgba(7,5,17,.34)    *
  *               surfaceTop/Mid/Deep, aliased from the bar's shelf ladder   *
- *  The flat rgba(3, 7, 10, 0.66) that stood here called itself             *
+ *  The flat rgba(6, 4, 14, 0.66) that stood here called itself             *
  *  `glassFillStrong` and "the same value the Start menu carries". It had   *
  *  stopped being that, and the sentence outlived the fact by two days.     *
  *      #edf1ff  primary text (off-white)                                 *
@@ -441,11 +441,11 @@ CHROME_CSS = """
  *                                                                         *
  *  CHROME IS THE START MENU'S GLASS (2026-08-12, OWNER OVERTURN).         *
  *  Was "CHROME IS SOLID AND IT IS ROSE (2026-08-08)": plum rungs at FULL  *
- *  alpha, #2e051b body, #1b0310 backdrop, plus the rose TEXTURE on the    *
+ *  alpha, #2a0f3f body, #1c0628 backdrop, plus the rose TEXTURE on the    *
  *  headerbar and sidebar. He reversed it on a booted ISO — "still shows   *
  *  that redish rose colors and the image of the rose texture and thats    *
  *  not what it is supposed to be". Bodies are the two ramps above; rose   *
- *  keeps #891955 rules, #ae206c the mark, #d765a2 the light off it.       *
+ *  keeps #b02478 rules, #ff4f9e the mark, #d24bea the light off it.       *
  *  Glass carries, solid signals — nine parts glass to one part solid.     *
  * ═══════════════════════════════════════════════════════════════════════ */
 
@@ -454,7 +454,7 @@ CHROME_CSS = """
  * widget libadwaita paints from a named colour rather than from a selector
  * — sidebars, split-view panes, cards, popovers, dialogs, the header-bar
  * backdrop — fell through to stock Adwaita grey. Files is the clearest
- * case: its content area was our glass and its sidebar was #0e0153, in the
+ * case: its content area was our glass and its sidebar was #140a58, in the
  * same window, and no amount of `box { background: transparent }` reached
  * it because the sidebar is painted from @sidebar_bg_color.
  *
@@ -464,12 +464,12 @@ CHROME_CSS = """
  * their own window to (popover, dialog, tooltip) — those have no root
  * beneath them to composite against.
  */
-@define-color window_bg_color              #040b0e;
+@define-color window_bg_color              #0a0715;
 @define-color window_fg_color              #edf1ff;
-@define-color view_bg_color                rgba(3, 8, 10, 0.16);
+@define-color view_bg_color                rgba(7, 5, 17, 0.16);
 @define-color view_fg_color                #edf1ff;
 
-/* ── CHROME IS SOLID AND IT IS ROSE (unified 2026-08-12) ────────── *
+/* ── CHROME IS SOLID AND IT IS ROSE (unified 2026-08-12, WIP-420) ────────── *
  * Every name in this block used to be WHITE AT 1.2-10% ALPHA. White at low
  * alpha over a dark ground is a GREY, which §4.5 bans outright, and gtk-3.0/
  * gtk-4.0 moved off it on 2026-08-08 under this same heading.
@@ -488,8 +488,8 @@ CHROME_CSS = """
  * The accent trio below is deliberately NOT unified here — gtk-4.0's accent
  * lives inside the `nyxus-accent-begin/end` markers that nyxus-apply-accent
  * regenerates, so it is that generator's to set, not this file's. */
-/* ⚠ WIP-470, 2026-08-12 — OWNER OVERTURN. These were #2e051b / #1b0310 /
- * #250416, the plumHaze chrome bodies, on his 2026-08-08 ruling "the outer
+/* ⚠ WIP-470, 2026-08-12 — OWNER OVERTURN. These were #2a0f3f / #1c0628 /
+ * #270834, the plumHaze chrome bodies, on his 2026-08-08 ruling "the outer
  * bars scrollbars ETC are solid and colored ... with the colors from the
  * rose". He reversed it looking at app windows on a booted ISO: "the theme
  * isnt done still shows that redish rose colors and the image of the rose
@@ -499,15 +499,15 @@ CHROME_CSS = """
  * A headerbar and a sidebar are chrome sitting ON the window's one slab, not
  * slabs of their own, so their bodies are transparent and the root rule below
  * carries the material for all of them. Rose is not gone — it stays the rim
- * (#891955) and the mark (#ae206c), which is what Theme.qml sec. THE RATION
+ * (#b02478) and the mark (#ff4f9e), which is what Theme.qml sec. THE RATION
  * always said it was. It is no longer the BODY of anything.
  * Keep byte-identical with gtk-4.0/gtk.css; gates 13us and 13vd both check. */
 @define-color headerbar_bg_color           transparent;
 @define-color headerbar_fg_color           #edf1ff;
-/* damped to the widgets' weight, and kept in step with the
+/* WIP-520: damped to the widgets' weight, and kept in step with the
  * --headerbar-border-color twin in the :root block below. Two spellings of one
- * name must never disagree (gate 13us). */
-@define-color headerbar_border_color       rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+ * name must never disagree (gate 13us, WIP-420). */
+@define-color headerbar_border_color       rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
 @define-color headerbar_backdrop_color     transparent;
 @define-color headerbar_shade_color        rgba(0, 0, 0, 0.42);
 @define-color headerbar_darker_shade_color rgba(0, 0, 0, 0.55);
@@ -515,38 +515,38 @@ CHROME_CSS = """
 @define-color sidebar_bg_color             transparent;
 @define-color sidebar_fg_color             #edf1ff;
 @define-color sidebar_backdrop_color       transparent;
-/* damped, in step with --sidebar-border-color below (gate 13us). */
-@define-color sidebar_border_color         rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+/* WIP-520: damped, in step with --sidebar-border-color below (gate 13us). */
+@define-color sidebar_border_color         rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
 @define-color sidebar_shade_color          rgba(0, 0, 0, 0.38);
 @define-color secondary_sidebar_bg_color   transparent;
 @define-color secondary_sidebar_fg_color   #edf1ff;
 @define-color secondary_sidebar_backdrop_color transparent;
-/* same long vertical line, same damped weight. */
-@define-color secondary_sidebar_border_color   rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+/* WIP-520: same long vertical line, same damped weight. */
+@define-color secondary_sidebar_border_color   rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
 @define-color secondary_sidebar_shade_color    rgba(0, 0, 0, 0.34);
 
 /* A card is an inline surface, not chrome -- it stays glass, but tinted with
  * the plum rather than with white. */
-@define-color card_bg_color                rgba(3, 7, 9, 0.34); /* finish 2026-09-08 */
+@define-color card_bg_color                rgba(6, 4, 14, 0.34); /* finish 2026-09-08 */
 @define-color card_fg_color                #edf1ff;
 @define-color card_shade_color             rgba(0, 0, 0, 0.38);
 
 /* Dialogs and popovers are the DEEP end of the one material: their whole
  * payload is text you must read, over content you do not control. They were
- * opaque #040b0e here on the argument that a popover is its own compositor
+ * opaque #0a0715 here on the argument that a popover is its own compositor
  * surface with no root beneath it. That argument is answered by the
  * compositor, not by opacity — decoration:blur:popups frosts them, and gate
  * 13pu check 12 holds the glass and the blur together as one decision. */
-/* was a flat rgba(3, 7, 10, 0.66). A named colour cannot hold a
+/* WIP-470: was a flat rgba(6, 4, 14, 0.66). A named colour cannot hold a
  * gradient, so this is the Start menu's material sampled at its mid stop —
- * ground rgba(1,3,4,0.89) over surface rgba(3,7,9,0.20) = rgba(1,3,4,0.91).
+ * ground rgba(3,2,8,0.89) over surface rgba(6,4,14,0.20) = rgba(3,2,8,0.91).
  * The real three-stop ramp is painted by the popover/menu/tooltip rules. */
-@define-color dialog_bg_color              rgba(1, 3, 4, 0.91);
+@define-color dialog_bg_color              rgba(3, 2, 8, 0.91);
 @define-color dialog_fg_color              #edf1ff;
-@define-color popover_bg_color             rgba(1, 3, 4, 0.91);
+@define-color popover_bg_color             rgba(3, 2, 8, 0.91);
 @define-color popover_fg_color             #edf1ff;
 @define-color popover_shade_color          rgba(0, 0, 0, 0.45);
-@define-color thumbnail_bg_color           #071318;
+@define-color thumbnail_bg_color           #100b26;
 @define-color thumbnail_fg_color           #edf1ff;
 
 @define-color shade_color                  rgba(0, 0, 0, 0.40);
@@ -577,7 +577,7 @@ CHROME_CSS = """
  * not be neutral, because this palette has no neutral to be. It takes the
  * quietest rung of the edge ladder instead: EDGE_IDLE, nyxus_palette.py.
  *
- * #0aa2d6 is rose[0], the bright teal end of the owner's own swirl ramp, and
+ * #3d6bff is rose[0], the bright teal end of the owner's own swirl ramp, and
  * it is canonical in theme/accent.json (_paint_layers.rose[0]) so 13q11
  * accepts it; min(r,g,b)=10, so 13us check 2 does not see a grey.
  *
@@ -586,7 +586,7 @@ CHROME_CSS = """
  * fails. The rule-level sites further down use rgba(255,255,255,0.07) instead,
  * because 13us check 2 is scoped to @define-color only and does not reach rule
  * bodies -- that asymmetry is the gate's, not a second opinion. */
-@define-color borders                      rgba(79, 127, 166, 0.25); /* finish 2026-09-08 */
+@define-color borders                      rgba(124, 112, 224, 0.25); /* finish 2026-09-08 */
 
 /* ⚠ WIP-520, 2026-08-12 — THIS FILE HAD NO `:root` BLOCK AT ALL.
  *
@@ -601,8 +601,8 @@ CHROME_CSS = """
  * Only the two BORDER properties are added here, deliberately, because they
  * are the ones this pass measured. libadwaita paints the split-view divider
  * and the headerbar under-edge from these, and because nothing in the build
- * defined them they fell back to `borders` (#891955) at full strength:
- * rgb(125,23,78), red over green +102, running 762 px down a Settings window,
+ * defined them they fell back to `borders` (#b02478) at full strength:
+ * rgb(150,24,96), red over green +102, running 762 px down a Settings window,
  * against a desktop-widget rim at +1..+5. Same token, damped to the weight
  * GlassEdge's ground ramp gives it in QML.
  *
@@ -610,40 +610,40 @@ CHROME_CSS = """
  * separate job -- it needs its own measurement pass, so it is filed rather
  * than half-done here. */
 :root {
-  --sidebar-border-color:   rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
-  --headerbar-border-color: rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
-  --borders:                rgba(79, 127, 166, 0.25); /* finish 2026-09-08 */
-  --card-bg-color:          rgba(3, 7, 9, 0.34); /* finish 2026-09-08 */
+  --sidebar-border-color:   rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
+  --headerbar-border-color: rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
+  --borders:                rgba(124, 112, 224, 0.25); /* finish 2026-09-08 */
+  --card-bg-color:          rgba(6, 4, 14, 0.34); /* finish 2026-09-08 */
 }
 
-/* libadwaita accent trio is glacier ice, never rose/plum as a
+/* TRK-3000 — libadwaita accent trio is glacier ice, never rose/plum as a
  * fill. Stops are `_paint_layers.glacier` + `_palette_fixed.void`.
  *
  *   accent_bg_color  FILL behind a switch / .primary / suggested-action
- *                    = glacier[5] #b7e6f2
+ *                    = glacier[5] #d9d5ff
  *   accent_color     STANDALONE text, icons and links on the dark ground
- *                    = glacier[0] #7fe8ff (14.50:1 on the void)
- *   accent_fg_color  ink ON that ice fill = void #020506 (15.21:1).
+ *                    = glacier[0] #cba0ff (14.50:1 on the void)
+ *   accent_fg_color  ink ON that ice fill = void #05030f (15.21:1).
  *                    White on glacier[5] was 4.02:1.
  *
- * #891955 remains a seam token, never a fill. Keep this trio lockstep with
+ * #b02478 remains a seam token, never a fill. Keep this trio lockstep with
  * gtk-3.0/gtk-4.0 `nyxus-accent-begin/end` or the import split returns. */
-@define-color accent_color                 #7fe8ff;
-@define-color accent_bg_color              #040b0e;
+@define-color accent_color                 #cba0ff;
+@define-color accent_bg_color              #0a0715;
 @define-color accent_fg_color              #edf1ff;
 
 @define-color destructive_color            #ff5c7a;
 @define-color destructive_bg_color         #ff2d55;
-@define-color destructive_fg_color         #020506;
+@define-color destructive_fg_color         #05030f;
 @define-color success_color                #2cf597;
 @define-color success_bg_color             #2cf597;
-@define-color success_fg_color             #020506;
+@define-color success_fg_color             #05030f;
 @define-color warning_color                #d8a464; /* finish 2026-09-08 */
 @define-color warning_bg_color             #9b621b;
-@define-color warning_fg_color             #020506;
+@define-color warning_fg_color             #05030f;
 @define-color error_color                  #ff5c7a;
 @define-color error_bg_color               #ff2d55;
-@define-color error_fg_color               #020506;
+@define-color error_fg_color               #05030f;
 
 /* -- Root window: DEEP GALAXY GLASS. ---------------------------------------
  * This was `transparent`, on the theory that Hyprland's blur would fill it
@@ -692,7 +692,7 @@ CHROME_CSS = """
  */
 /* THE BODY IS THE START MENU'S, AND IT IS TWO RAMPS RATHER THAN ONE NUMBER.
  *
- * This was a flat `rgba(3, 7, 10, 0.66)` under a comment asserting it was
+ * This was a flat `rgba(6, 4, 14, 0.66)` under a comment asserting it was
  * "the same value the Start menu's body carries, not a colour chosen to look
  * like it". By 2026-08-12 that sentence was simply false: the Start menu
  * draws swellGround over surface (Launcher.qml:709-711, GlassEdge.qml), which
@@ -713,19 +713,19 @@ CHROME_CSS = """
 window, window.background, window.solid-csd,
 window > .background, window > .solid-csd {
     /* ── 0 · THE OPAQUE FLOOR · Theme.elevated (see WIDGET MATERIAL below) ─────────────────────────── *
-     * TRK-3372. This was `surfaceTop` — rgba(3, 8, 10, 0.15) — a FALLBACK,
+     * TRK-3372. This was `surfaceTop` — rgba(7, 5, 17, 0.15) — a FALLBACK,
      * on the reasoning that a build mishandling the layer list should
      * degrade to glass rather than to WIP-19's hole. That reasoning is
      * kept and improved: an opaque floor degrades to a floor, which is
      * neither a hole nor a wall of the wrong colour.
      *
      * It is also the layer this sheet never had. `shell/SetSlab.qml`
-     * measured what its absence costs: 10.6% of whatever is
+     * (TRK-3310) measured what its absence costs: 10.6% of whatever is
      * BEHIND the window reaches the eye through the stack, which is why
      * the owner's terminal read straight through a Settings window. With
      * the floor it is 0.0%, and the composited colour does not move —
      * SetSlab's own arithmetic block carries the sum. */
-    background-color: #030709;
+    background-color: #06040e;
     background-image:
         /* ── 3 · THE GLASS EDGE · shell/GlassEdge.qml at `body: 0` ─────── *
          * Crown, Lip, Sheen, Glaze, Bleed. FIVE background layers here and
@@ -742,41 +742,41 @@ window > .background, window > .solid-csd {
             rgba(209, 224, 255, 0.38),
             rgba(209, 224, 255, 0.38)),
         linear-gradient(to bottom,
-            rgba(  3,  10,  12, 0.52),
-            rgba(  3,  10,  12, 0.00)),
+            rgba(  8,  5,  20, 0.52),
+            rgba(  8,  5,  20, 0.00)),
         linear-gradient(to bottom,
             rgba(237, 241, 255, 0.055),
             rgba(237, 241, 255, 0.000)),
         linear-gradient(to bottom,
-            rgba(153, 219, 235, 0.000)   0%,
-            rgba( 76, 140, 153, 0.000)  30%,
-            rgba(  3,  12,  14, 0.000) 100%),
+            rgba(190, 184, 255, 0.000)   0%,
+            rgba( 106, 92, 190, 0.000)  30%,
+            rgba(  9,  6,  22, 0.000) 100%),
         /* The bleed — `shaders/bleed.frag:82-87`, pool for pool. This sheet
          * did not carry it while gtk-4.0/gtk.css did, so a window drawn by
          * an app that imports this module was a clean linear ramp and the
          * same window under the skel sheet mottled. One material. */
         radial-gradient(ellipse 62% 48% at 17% 11%,
-            rgba(174,32,108, 0.000)   0%,
-            rgba(174,32,108, 0.000)  70%),
+            rgba(255,79,158, 0.000)   0%,
+            rgba(255,79,158, 0.000)  70%),
         radial-gradient(ellipse 44% 58% at 83% 74%,
-            rgba(10,162,214, 0.000)   0%,
-            rgba(10,162,214, 0.000)  72%),
+            rgba(61,107,255, 0.000)   0%,
+            rgba(61,107,255, 0.000)  72%),
         radial-gradient(ellipse 72% 38% at 52% 97%,
-            rgba(137,25,85, 0.000)   0%,
-            rgba(137,25,85, 0.000)  68%),
+            rgba(176,36,120, 0.000)   0%,
+            rgba(176,36,120, 0.000)  68%),
         /* ── 2 · THE GROUND RAMP · Theme.swellGround Top/Mid/Foot ──────── *
          * Identical to what `SetSlab.qml` and `Widgets.qml` draw as a child
          * OVER the paint. Mid at 50%, which is what those two draw;
          * GlassEdge's own 55% belongs to its `body: 1` gradient, and there
          * is no body in this stack.
          *
-         * NOT swellTop/Mid/Foot (0.68/0.76/0.82): superseded, read
+         * NOT swellTop/Mid/Foot (0.68/0.76/0.82, WIP-259): superseded, read
          * by nothing in shell/, and Theme.qml records that at those values
          * "a browser's text still read straight through". */
         linear-gradient(to bottom,
-            rgba(  2,   4,   5, 0.84)   0%,
-            rgba(  1,   3,   4, 0.89)  50%,
-            rgba(  1,   2,   4, 0.93) 100%),
+            rgba(  4,   3,   10, 0.84)   0%,
+            rgba(  3,   2,   8, 0.89)  50%,
+            rgba(  3,   2,   8, 0.93) 100%),
         /* ── 1 · THE PAINT · Theme.panelMid, alpha 0.34 ────────────────── *
          * TRK-3372. This was the bar's shelf ladder, 0.15 → 0.20 → 0.34,
          * which is a DIFFERENT paint from the one every widget carries —
@@ -784,8 +784,8 @@ window > .background, window > .solid-csd {
          * both flat `panelMid`. The bar keeps the shelf ladder; it is the
          * one surface that is not this stack, and it is fenced. */
         linear-gradient(to bottom,
-            rgba(  3,   7,   9, 0.34),
-            rgba(  3,   7,   9, 0.34));
+            rgba(  6,   4,   14, 0.34),
+            rgba(  6,   4,   14, 0.34));
     background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
                      100% 100%, 100% 100%, 100% 100%,
                      100% 100%, 100% 100%;
@@ -869,7 +869,7 @@ vte-terminal, vte-terminal * {
 /* -- Headerbar / titlebar: CHROME ON THE WINDOW'S ONE SLAB --------------- *
  * ⚠ WIP-470, 2026-08-12 — THE ROSE TEXTURE IS WITHDRAWN FROM THIS SURFACE.
  *
- * This rule painted `url("__NYX_TILE_ROSE__")` over rgba(5, 13, 17, 0.62):
+ * This rule painted `url("__NYX_TILE_ROSE__")` over rgba(10, 7, 22, 0.62):
  * real pixels cut from suxyn-concrete-rose.png by scripts/render-rose-chrome.py
  * and darkened to 42% value, on the owner's 2026-08-09 ruling that solids
  * carry "those exact colors, black included... the texture... not just a plain
@@ -899,7 +899,7 @@ headerbar, .titlebar {
     color: #edf1ff;
     /* The under-edge separating the header from the content was white at 10%:
      * a grey rule drawn under a rose header. gtk-4.0/gtk.css draws this same
-     * line as `inset 0 -1px 0 #891955`, so it is the plum body rung here too
+     * line as `inset 0 -1px 0 #b02478`, so it is the plum body rung here too
      * and the header is separated from the pane by a line of the family it is
      * painted in. The top inset stays white — that one is the specular Crown,
      * which is LIGHT lying on the surface, not a rule colour.
@@ -908,12 +908,12 @@ headerbar, .titlebar {
      * own screen minutes after the theme pass merged: "it still has the pink
      * or whatever — that part was supposed to be the same as the widgets".
      *
-     * It is the same TOKEN as the widgets already: #891955 = Theme.glassBorder
+     * It is the same TOKEN as the widgets already: #b02478 = Theme.glassBorder
      * = plumBody. Measured on wayland-1, single pixel, against the live clock
      * and vitals chips beside it:
      *
      *     widget rim      rgb( 22, 21, 31)   red leads green by  +1 to +5
-     *     this line       rgb(124, 23, 78)   red leads green by      +101
+     *     this line       rgb(150, 24, 96)   red leads green by      +101
      *
      * Twenty times the weight from the identical hex. The mechanism is that
      * Widgets.qml paints `border.color: Theme.glassBorder` and then GlassEdge
@@ -928,17 +928,17 @@ headerbar, .titlebar {
      * just above it for a surface this size. Retune with the numbers, never by
      * eye: photograph a Settings window and a widget in ONE frame and sample
      * both rims at single-pixel resolution. */
-    border-bottom: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+    border-bottom: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
     box-shadow: inset 0  1px 0 rgba(209, 224, 255, 0.20); /* finish 2026-09-08 */
     padding: 6px 14px;
 }
-/* first-party only. install_chrome adds .nyxus-app.
+/* TRK-3145 — first-party only. install_chrome adds .nyxus-app.
  * Chromium / Ghostty never load this class. Glacier Crown + Lip
  * (glacier[6] sheen, glacier[0] lip, hairline seam) — same tokens
  * as Start GlassEdge, not a second hue. */
 window.nyxus-app headerbar, window.nyxus-app .titlebar {
     box-shadow: inset 0 1px 0 rgba(209, 224, 255, 0.38), /* finish 2026-09-08 */
-                inset 0 -1px 0 rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+                inset 0 -1px 0 rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
 }
 headerbar label, headerbar label.title,
 .titlebar label, .titlebar label.title {
@@ -950,7 +950,7 @@ headerbar button, .titlebar button {
     background-color: transparent;
     background-image: none; /* finish 2026-09-08 */
     color: #edf1ff;
-    border: 1px solid rgba(79, 127, 166, 0.45);
+    border: 1px solid rgba(124, 112, 224, 0.45);
     box-shadow: none; /* finish 2026-09-08 */
     text-shadow: none; /* finish 2026-09-08 */
 }
@@ -958,10 +958,10 @@ headerbar button:hover, .titlebar button:hover {
     background-color: transparent; /* finish 2026-09-08 */
     background-image: linear-gradient(to bottom,
         rgba(237, 241, 255, 0.06), rgba(237, 241, 255, 0.06)); /* finish 2026-09-08 */
-    border-color: #7fe8ff; /* finish 2026-09-08 */
+    border-color: #cba0ff; /* finish 2026-09-08 */
     color: #edf1ff; /* finish 2026-09-08 */
 }
-/* `headerbar button` is more specific than `button.primary`.
+/* TRK-3000 — `headerbar button` is more specific than `button.primary`.
  * Without this, a dialog OK stays a glass hole. Same ice as the body rule. */
 headerbar button.primary,
 headerbar button.suggested-action,
@@ -969,10 +969,10 @@ headerbar button.default,
 .titlebar button.primary,
 .titlebar button.suggested-action,
 .titlebar button.default {
-    background-color: rgba(3, 7, 9, 0.34);  /* widget chip fill (audit 2026-09-08) */
+    background-color: rgba(6, 4, 14, 0.34);  /* widget chip fill (audit 2026-09-08) */
     background-image: none;
-    color: #b7e6f2; /* finish 2026-09-08 */
-    border-color: #b7e6f2; /* finish 2026-09-08 */
+    color: #d9d5ff; /* finish 2026-09-08 */
+    border-color: #d9d5ff; /* finish 2026-09-08 */
     text-shadow: none;
     box-shadow: none; /* finish 2026-09-08 */
 }
@@ -982,11 +982,11 @@ headerbar button.default:hover,
 .titlebar button.primary:hover,
 .titlebar button.suggested-action:hover,
 .titlebar button.default:hover {
-    background-color: rgba(3, 7, 9, 0.34);  /* widget chip hover */
+    background-color: rgba(6, 4, 14, 0.34);  /* widget chip hover */
     background-image: linear-gradient(to bottom,
         rgba(237, 241, 255, 0.06), rgba(237, 241, 255, 0.06)); /* finish 2026-09-08 */
-    border-color: #7fe8ff; /* finish 2026-09-08 */
-    color: #eefcff;
+    border-color: #cba0ff; /* finish 2026-09-08 */
+    color: #fbf4ff;
     box-shadow: none; /* finish 2026-09-08 */
 }
 /* Window controls — min/max/close. The owner photographed these on
@@ -1033,14 +1033,14 @@ windowcontrols button.close:hover {
  * One treatment for ALL containers. Eliminates per-app neon card classes —
  * they all collapse here. Everything is the same.
  *
- * ⚠ 2026-08-28, THIS IS THE WIDGET'S FACE NOW, AND IT IS TWO
+ * ⚠ 2026-08-28, TRK-3270 — THIS IS THE WIDGET'S FACE NOW, AND IT IS TWO
  * LAYERS RATHER THAN ONE FILL.
  *
  * Owner, 2026-08-27: "I need all the Nyxus apps to carry the same look as
  * the widgets -- that exact look, those colours, how they blend, however
  * they're made. I think it's from the different layers or something."
  *
- * He named the mechanism. What stood here was `rgba(5, 13, 17, 0.55)`: ONE
+ * He named the mechanism. What stood here was `rgba(10, 7, 22, 0.55)`: ONE
  * flat fill, so it could not blend, and a card in an app was a different
  * object from a card on the desktop no matter how close its colour got.
  * `shell/Widgets.qml` WidgetChip builds its face from Start's recipe
@@ -1056,8 +1056,8 @@ windowcontrols button.close:hover {
  * there is no body layer — adding one is WIP-259's photographed "dark box
  * on the wallpaper", which every reversal of this material has survived.
  *
- * The seam is glacier[4] `#4f7fa6` at seam alpha. It was
- * `rgba(10, 162, 214, 0.10)` — teal, the swirl's hue, on an ice object.
+ * The seam is glacier[4] `#7c70e0` at seam alpha. It was
+ * `rgba(61, 107, 255, 0.10)` — teal, the swirl's hue, on an ice object.
  *
  * Same construction in nyxus_glass.py `widget_face()` (which OUTRANKS this
  * file at PRIORITY_USER + 1) and in gtk-3.0/gtk-4.0 gtk.css. Retune all
@@ -1075,11 +1075,11 @@ windowcontrols button.close:hover {
 .card-orange, .card-red, .card-yellow, .card-mono, .card-white,
 /* phantom theme.css consumers */
 frame, .card, .boxed-list {
-    /* ── 0 · THE OPAQUE FLOOR · Theme.elevated ──────────────── *
+    /* ── 0 · THE OPAQUE FLOOR · Theme.elevated (TRK-3372) ──────────────── *
      * `transparent` was layer 0 missing. The block above describes the
      * recipe as a two-layer stack, and that description predates
-     * `SetSlab.qml`, which added the floor and made it five. */
-    background-color: #071318;
+     * `SetSlab.qml` (TRK-3310), which added the floor and made it five. */
+    background-color: #100b26;
     background-image:
         /* ── 3 · THE GLASS EDGE · GlassEdge.qml at `body: 0` ───────────── *
          * Crown, Lip, Sheen, Glaze, Bleed. The comment above says "`body: 0`
@@ -1092,30 +1092,30 @@ frame, .card, .boxed-list {
             rgba(209, 224, 255, 0.38),
             rgba(209, 224, 255, 0.38)),
         linear-gradient(to bottom,
-            rgba(  3,  10,  12, 0.52),
-            rgba(  3,  10,  12, 0.00)),
+            rgba(  8,  5,  20, 0.52),
+            rgba(  8,  5,  20, 0.00)),
         linear-gradient(to bottom,
             rgba(237, 241, 255, 0.055),
             rgba(237, 241, 255, 0.000)),
         linear-gradient(to bottom,
-            rgba(153, 219, 235, 0.000)   0%,
-            rgba( 76, 140, 153, 0.000)  30%,
-            rgba(  3,  12,  14, 0.000) 100%),
+            rgba(190, 184, 255, 0.000)   0%,
+            rgba( 106, 92, 190, 0.000)  30%,
+            rgba(  9,  6,  22, 0.000) 100%),
         radial-gradient(ellipse 62% 48% at 17% 11%,
-            rgba(174,32,108, 0.000)   0%,
-            rgba(174,32,108, 0.000)  70%),
+            rgba(255,79,158, 0.000)   0%,
+            rgba(255,79,158, 0.000)  70%),
         radial-gradient(ellipse 44% 58% at 83% 74%,
-            rgba(10,162,214, 0.000)   0%,
-            rgba(10,162,214, 0.000)  72%),
+            rgba(61,107,255, 0.000)   0%,
+            rgba(61,107,255, 0.000)  72%),
         radial-gradient(ellipse 72% 38% at 52% 97%,
-            rgba(137,25,85, 0.000)   0%,
-            rgba(137,25,85, 0.000)  68%),
+            rgba(176,36,120, 0.000)   0%,
+            rgba(176,36,120, 0.000)  68%),
         /* ── 2 · THE GROUND RAMP, then 1 · THE PAINT ───────────────────── */
         linear-gradient(to bottom,
-            rgba(2, 4, 5, 0.84)   0%,
-            rgba(1, 3, 4, 0.89)  50%,
-            rgba(1, 2, 4, 0.93) 100%),
-        linear-gradient(to bottom, rgba(3, 7, 9, 0.34), rgba(3, 7, 9, 0.34));
+            rgba(4, 3, 10, 0.84)   0%,
+            rgba(3, 2, 8, 0.89)  50%,
+            rgba(3, 2, 8, 0.93) 100%),
+        linear-gradient(to bottom, rgba(6, 4, 14, 0.34), rgba(6, 4, 14, 0.34));
     background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
                      100% 100%, 100% 100%, 100% 100%,
                      100% 100%, 100% 100%;
@@ -1124,7 +1124,7 @@ frame, .card, .boxed-list {
                          0 0, 0 0;
     background-repeat: no-repeat;
     color: #edf1ff;
-    border: 1px solid rgba(79, 127, 166, 0.45);
+    border: 1px solid rgba(124, 112, 224, 0.45);
     border-radius: 14px;
     padding: 12px 14px;
     /* The soft outer glow the reference capture shows around every card,
@@ -1135,7 +1135,7 @@ frame, .card, .boxed-list {
 /* `.nyx-godsapp-frame` WAS in the group above and is split out here, because
  * `.nyx-chrome-edge, .nyx-godsapp-frame` further down declares `border` for it
  * as well. Identical selector, so document order alone decided and the later
- * one won: the frame has always worn `1px solid rgba(10, 162, 214, 0.18)`, and
+ * one won: the frame has always worn `1px solid rgba(61, 107, 255, 0.18)`, and
  * the 0.10 line above was dead FOR IT while staying live for the thirty-odd
  * other classes in that group -- which is why the selector moved instead of the
  * declaration. Same surface as its siblings, minus the frame line, which the
@@ -1143,35 +1143,35 @@ frame, .card, .boxed-list {
 .nyx-godsapp-frame {
     /* Same five layers as the card group above, minus the frame line, which
      * the signature-frame rule owns (13q43). TRK-3372. */
-    background-color: #071318;
+    background-color: #100b26;
     background-image:
         linear-gradient(to bottom,
             rgba(209, 224, 255, 0.38),
             rgba(209, 224, 255, 0.38)),
         linear-gradient(to bottom,
-            rgba(  3,  10,  12, 0.52),
-            rgba(  3,  10,  12, 0.00)),
+            rgba(  8,  5,  20, 0.52),
+            rgba(  8,  5,  20, 0.00)),
         linear-gradient(to bottom,
             rgba(237, 241, 255, 0.055),
             rgba(237, 241, 255, 0.000)),
         linear-gradient(to bottom,
-            rgba(153, 219, 235, 0.000)   0%,
-            rgba( 76, 140, 153, 0.000)  30%,
-            rgba(  3,  12,  14, 0.000) 100%),
+            rgba(190, 184, 255, 0.000)   0%,
+            rgba( 106, 92, 190, 0.000)  30%,
+            rgba(  9,  6,  22, 0.000) 100%),
         radial-gradient(ellipse 62% 48% at 17% 11%,
-            rgba(174,32,108, 0.000)   0%,
-            rgba(174,32,108, 0.000)  70%),
+            rgba(255,79,158, 0.000)   0%,
+            rgba(255,79,158, 0.000)  70%),
         radial-gradient(ellipse 44% 58% at 83% 74%,
-            rgba(10,162,214, 0.000)   0%,
-            rgba(10,162,214, 0.000)  72%),
+            rgba(61,107,255, 0.000)   0%,
+            rgba(61,107,255, 0.000)  72%),
         radial-gradient(ellipse 72% 38% at 52% 97%,
-            rgba(137,25,85, 0.000)   0%,
-            rgba(137,25,85, 0.000)  68%),
+            rgba(176,36,120, 0.000)   0%,
+            rgba(176,36,120, 0.000)  68%),
         linear-gradient(to bottom,
-            rgba(2, 4, 5, 0.84)   0%,
-            rgba(1, 3, 4, 0.89)  50%,
-            rgba(1, 2, 4, 0.93) 100%),
-        linear-gradient(to bottom, rgba(3, 7, 9, 0.34), rgba(3, 7, 9, 0.34));
+            rgba(4, 3, 10, 0.84)   0%,
+            rgba(3, 2, 8, 0.89)  50%,
+            rgba(3, 2, 8, 0.93) 100%),
+        linear-gradient(to bottom, rgba(6, 4, 14, 0.34), rgba(6, 4, 14, 0.34));
     background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
                      100% 100%, 100% 100%, 100% 100%,
                      100% 100%, 100% 100%;
@@ -1194,7 +1194,7 @@ frame, .card, .boxed-list {
      * widens; the two body layers do not move, so a hovered card is the
      * same object under more light and can never be mistaken for a
      * selected one (the TRK-2947 collision). */
-    border-color: rgba(127, 232, 255, 0.55); /* finish 2026-09-08 */
+    border-color: rgba(203, 160, 255, 0.55); /* finish 2026-09-08 */
     box-shadow: none;  /* widgets carry no drop shadow (audit 2026-09-08) */
 }
 
@@ -1223,20 +1223,20 @@ frame, .card, .boxed-list {
 .card-pink-header-rule, .card-cyan-header-rule, .card-purple-header-rule, .card-gold-header-rule,
 .card-green-header-rule, .card-orange-header-rule, .card-red-header-rule, .card-yellow-header-rule,
 .card-mono-header-rule, .card-white-header-rule {
-    background: rgba(79, 127, 166, 0.25); /* finish 2026-09-08 */
+    background: rgba(124, 112, 224, 0.25); /* finish 2026-09-08 */
     min-height: 1px;
 }
 
 /* -- Text views (notepad body, log surfaces) ------------------------------ */
 textview {
-    background-color: rgba(3, 7, 9, 0.34); /* finish 2026-09-08 */
+    background-color: rgba(6, 4, 14, 0.34); /* finish 2026-09-08 */
     color: #edf1ff;
-    border: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+    border: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
     border-radius: 10px;
     padding: 10px 12px;
-    caret-color: #b7e6f2; /* finish 2026-09-08 */
+    caret-color: #d9d5ff; /* finish 2026-09-08 */
 }
-textview:focus-within { border-color: #b7e6f2; box-shadow: none; } /* finish 2026-09-08 */
+textview:focus-within { border-color: #d9d5ff; box-shadow: none; } /* finish 2026-09-08 */
 textview text { background-color: transparent; color: #edf1ff; }
 
 /* -- Lists / rows --------------------------------------------------------- */
@@ -1274,16 +1274,16 @@ listbox > row:selected, list > row:selected, listview > row:selected,
 .navigation-sidebar > row:selected, row.activatable:selected,
 gridview > child:selected, flowboxchild:selected,
 columnview > listview > row:selected {
-    background-color: rgba(183, 230, 242, 0.13); /* finish 2026-09-08 */
+    background-color: rgba(217, 213, 255, 0.13); /* finish 2026-09-08 */
     background-image: none;
-    box-shadow: inset 3px 0 0 #b7e6f2; /* finish 2026-09-08 */
+    box-shadow: inset 3px 0 0 #d9d5ff; /* finish 2026-09-08 */
     color: #edf1ff;
 }
 gridview > child:selected, flowboxchild:selected {
-    box-shadow: inset 0 0 0 1px rgba(183, 230, 242, 0.55); /* finish 2026-09-08 */
+    box-shadow: inset 0 0 0 1px rgba(217, 213, 255, 0.55); /* finish 2026-09-08 */
     border-radius: 10px;
 }
-row:selected image, .navigation-sidebar > row:selected image { color: #b7e6f2; } /* finish 2026-09-08 */
+row:selected image, .navigation-sidebar > row:selected image { color: #d9d5ff; } /* finish 2026-09-08 */
 gridview > child:hover, flowboxchild:hover { background-color: rgba(237, 241, 255, 0.05); } /* finish 2026-09-08 */
 
 /* -- Split-view sidebars -------------------------------------------------- *
@@ -1295,10 +1295,10 @@ gridview > child:hover, flowboxchild:hover { background-color: rgba(237, 241, 25
  * `navigationsplitview` is the GType spelling, not the CSS one. So every rule
  * here that named only the un-hyphenated form was inert, and libadwaita went
  * on drawing the split-view divider from its own `borders` colour — which is
- * why Settings' sidebar divider still measured rgb(125,23,78), red over green
+ * why Settings' sidebar divider still measured rgb(150,24,96), red over green
  * +102 down 762 px, after the headerbar rule beside it had already come down
  * to +5. Found by measuring the pixels after the edit rather than trusting
- * that the edit had landed. Keep BOTH spellings: the un-hyphenated
+ * that the edit had landed (WIP-520). Keep BOTH spellings: the un-hyphenated
  * ones are harmless and some GTK builds have used them. */
 .sidebar, .navigation-sidebar,
 splitview > .sidebar-pane, splitview > .content-pane,
@@ -1323,14 +1323,14 @@ overlay-split-view > .sidebar-pane {
      * file. It is `glassBorder` / plumBody now, the same rung every other rim
      * in the build takes.
      *
-     * ⚠ at the WIDGETS' weight, for the reason spelled out on the
-     * headerbar rule above. This divider measured rgb(124, 23, 78) running
+     * ⚠ WIP-520 — at the WIDGETS' weight, for the reason spelled out on the
+     * headerbar rule above. This divider measured rgb(150, 24, 96) running
      * 762 px down the window (red leading green by +101) against a widget rim
      * at +1..+5; it is the "magenta edge glow down the window" in the owner's
      * photograph. Same hex, damped to what GlassEdge does to it in QML. */
     background-color: transparent;
     background-image: none;
-    border-right: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+    border-right: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
 }
 
 /* -- Scrollbars: off-white slider on transparent track -------------------- */
@@ -1351,15 +1351,15 @@ overlay-split-view > .sidebar-pane {
  * warning storm in nyxus-files was. 12 - 2 - 2 leaves the 8 px bar intended. */
 scrollbar { background-color: transparent; background: transparent; border: none; }
 scrollbar trough {
-    background-color: rgba(2, 5, 6, 0.62); /* finish 2026-09-08 · ScrollRail void_ @0.62 */
-    border: 1px solid rgba(79, 127, 166, 0.70); /* finish 2026-09-08 · glacier[4] seam */
+    background-color: rgba(5, 3, 15, 0.62); /* finish 2026-09-08 · ScrollRail void_ @0.62 */
+    border: 1px solid rgba(124, 112, 224, 0.70); /* finish 2026-09-08 · glacier[4] seam */
     border-radius: 3px;
     margin: 2px;
     min-width: 8px;
     min-height: 8px;
 }
 scrollbar slider {
-    background-color: #b7e6f2; /* finish 2026-09-08 · glacier[5] grip */
+    background-color: #d9d5ff; /* finish 2026-09-08 · glacier[5] grip */
     border-radius: 3px; /* finish 2026-09-08 · slab, not capsule */
     min-width: 12px;
     min-height: 12px;
@@ -1367,20 +1367,20 @@ scrollbar slider {
     background-clip: padding-box;
     transition: background-color 120ms ease;
 }
-scrollbar slider:hover        { background-color: #7fe8ff; } /* finish 2026-09-08 · glacier[0] */
+scrollbar slider:hover        { background-color: #cba0ff; } /* finish 2026-09-08 · glacier[0] */
 scrollbar slider:active,
 scrollbar slider:hover:active {
-    background-color: #eefcff; /* finish 2026-09-08 · glacier[6] */
+    background-color: #fbf4ff; /* finish 2026-09-08 · glacier[6] */
     box-shadow: none; /* finish 2026-09-08 */
 }
-scrollbar slider:disabled     { background-color: rgba(183, 230, 242, 0.22); } /* finish 2026-09-08 */
+scrollbar slider:disabled     { background-color: rgba(217, 213, 255, 0.22); } /* finish 2026-09-08 */
 
 /* -- Inputs --------------------------------------------------------------- */
 entry, spinbutton,
 .input-mono, .input-mono, .input-mono, .input-mono,
 .input-mono, .input-mono, .input-mono, .input-mono, .input-mono {
-    /* ice well: crown glacier[6], lip glacier[0], seam glacier[4]. */
-    background-color: rgba(4, 11, 14, 0.86); /* finish 2026-09-08 */
+    /* TRK-3003 — ice well: crown glacier[6], lip glacier[0], seam glacier[4]. */
+    background-color: rgba(10, 7, 21, 0.86); /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
     color: #edf1ff;
     border: 1px solid rgba(237, 241, 255, 0.14); /* finish 2026-09-08 */
@@ -1388,12 +1388,12 @@ entry, spinbutton,
     padding: 4px 10px; /* finish 2026-09-08 */
     min-height: 20px; /* finish 2026-09-08 */
     font-size: 14px;
-    caret-color: #7fe8ff; /* finish 2026-09-08 */
+    caret-color: #cba0ff; /* finish 2026-09-08 */
     box-shadow: none; /* finish 2026-09-08 */
 }
 entry:hover, spinbutton:hover, searchentry:hover { border-color: rgba(237, 241, 255, 0.24); } /* finish 2026-09-08 */
 entry > image, searchentry > image { color: #c9d0e8; } /* finish 2026-09-08 */
-entry:focus-within > image, searchentry:focus-within > image { color: #7fe8ff; } /* finish 2026-09-08 */
+entry:focus-within > image, searchentry:focus-within > image { color: #cba0ff; } /* finish 2026-09-08 */
 spinbutton > button { background: transparent; border: none; box-shadow: none; color: #c9d0e8; } /* finish 2026-09-08 */
 /* `entry:focus` and `spinbutton:focus` USED to head this selector list, and
  * BOTH declarations in it were dead for them: the GALAXY GLASS block at the
@@ -1407,7 +1407,7 @@ spinbutton > button { background: transparent; border: none; box-shadow: none; c
 .input-mono:focus, .input-mono:focus, .input-mono:focus,
 .input-mono:focus, .input-mono:focus, .input-mono:focus,
 .input-mono:focus, .input-mono:focus, .input-mono:focus {
-    border-color: #7fe8ff; /* finish 2026-09-08 */
+    border-color: #cba0ff; /* finish 2026-09-08 */
     box-shadow: none; /* finish 2026-09-08 */
 }
 entry placeholder, entry > placeholder { color: #a8aecc; }
@@ -1422,14 +1422,14 @@ button,
 .btn-icon-mono, .btn-icon-mono, .btn-icon-mono, .btn-icon-mono,
 .btn-icon-mono, .btn-icon-mono, .btn-icon-mono, .btn-icon-mono,
 .btn-icon-mono {
-    background-color: rgba(2, 5, 6, 0.34); /* finish 2026-09-08 */
+    background-color: rgba(5, 3, 15, 0.34); /* finish 2026-09-08 */
     background-image:
-        linear-gradient(to bottom, rgba(194, 236, 249, 0.22) 0px, rgba(194, 236, 249, 0.22) 4px,
-                        rgba(127, 232, 255, 0.12) 4px, rgba(127, 232, 255, 0.12) 7px,
-                        rgba(127, 232, 255, 0) 7px),
-        linear-gradient(to bottom, rgba(39, 75, 122, 0.08), rgba(39, 75, 122, 0.08)); /* finish 2026-09-08 */
+        linear-gradient(to bottom, rgba(226, 222, 255, 0.22) 0px, rgba(226, 222, 255, 0.22) 4px,
+                        rgba(203, 160, 255, 0.12) 4px, rgba(203, 160, 255, 0.12) 7px,
+                        rgba(203, 160, 255, 0) 7px),
+        linear-gradient(to bottom, rgba(58, 38, 138, 0.08), rgba(58, 38, 138, 0.08)); /* finish 2026-09-08 */
     color: #edf1ff;
-    border: 1px solid #4f7fa6; /* finish 2026-09-08 */
+    border: 1px solid #7c70e0; /* finish 2026-09-08 */
     border-radius: 8px; /* finish 2026-09-08 */
     padding: 4px 12px; /* finish 2026-09-08 */
     min-height: 20px; /* finish 2026-09-08 */
@@ -1450,13 +1450,13 @@ button:hover,
 .btn-icon-mono:hover, .btn-icon-mono:hover, .btn-icon-mono:hover,
 .btn-icon-mono:hover, .btn-icon-mono:hover, .btn-icon-mono:hover,
 .btn-icon-mono:hover, .btn-icon-mono:hover, .btn-icon-mono:hover {
-    background-color: rgba(2, 5, 6, 0.34);
+    background-color: rgba(5, 3, 15, 0.34);
     background-image:
-        linear-gradient(to bottom, rgba(194, 236, 249, 0.40) 0px, rgba(194, 236, 249, 0.40) 4px,
-                        rgba(127, 232, 255, 0.22) 4px, rgba(127, 232, 255, 0.22) 7px,
-                        rgba(127, 232, 255, 0) 7px),
-        linear-gradient(to bottom, rgba(59, 101, 144, 0.11), rgba(59, 101, 144, 0.11)); /* finish 2026-09-08 */
-    border-color: #b7e6f2; /* finish 2026-09-08 */
+        linear-gradient(to bottom, rgba(226, 222, 255, 0.40) 0px, rgba(226, 222, 255, 0.40) 4px,
+                        rgba(203, 160, 255, 0.22) 4px, rgba(203, 160, 255, 0.22) 7px,
+                        rgba(203, 160, 255, 0) 7px),
+        linear-gradient(to bottom, rgba(84, 62, 190, 0.11), rgba(84, 62, 190, 0.11)); /* finish 2026-09-08 */
+    border-color: #d9d5ff; /* finish 2026-09-08 */
     color: #edf1ff; /* finish 2026-09-08 */
     box-shadow: none; /* finish 2026-09-08 */
 }
@@ -1464,29 +1464,29 @@ button:hover,
  * 5ce13177 is QML SoftPress.frag. GTK has no shader. Analog: inset AO well
  * + glacier[6] meniscus + glacier[0] inner rim on :active. The press is an
  * ICE DENT and carries no hue of its own, which is why it survived the
- * 2026-08-22 revert to the 87da09fe bake palette untouched.
+ * 2026-08-22 revert to the 87da09fe bake palette untouched (TRK-1460).
  * Keep lockstep with gtk-3.0/gtk-4.0 gtk.css (13us). */
 button:active {
-    background-color: rgba(2, 5, 6, 0.34); /* finish 2026-09-08 */
-    background-image: linear-gradient(to bottom, rgba(59, 101, 144, 0.22), rgba(59, 101, 144, 0.22)); /* finish 2026-09-08 */
-    border-color: #b7e6f2; /* finish 2026-09-08 */
+    background-color: rgba(5, 3, 15, 0.34); /* finish 2026-09-08 */
+    background-image: linear-gradient(to bottom, rgba(84, 62, 190, 0.22), rgba(84, 62, 190, 0.22)); /* finish 2026-09-08 */
+    border-color: #d9d5ff; /* finish 2026-09-08 */
     color: #edf1ff;
     box-shadow: none; /* finish 2026-09-08 */
 }
 button:checked {
-    background-color: rgba(2, 5, 6, 0.34); /* finish 2026-09-08 */
-    background-image: linear-gradient(to bottom, rgba(59, 101, 144, 0.55), rgba(59, 101, 144, 0.55)); /* finish 2026-09-08 */
-    border-color: #b7e6f2; /* finish 2026-09-08 */
+    background-color: rgba(5, 3, 15, 0.34); /* finish 2026-09-08 */
+    background-image: linear-gradient(to bottom, rgba(84, 62, 190, 0.55), rgba(84, 62, 190, 0.55)); /* finish 2026-09-08 */
+    border-color: #d9d5ff; /* finish 2026-09-08 */
     color: #edf1ff; /* finish 2026-09-08 */
     font-weight: 600; /* finish 2026-09-08 */
     box-shadow: none;
 }
-button:checked image { color: #b7e6f2; } /* finish 2026-09-08 */
+button:checked image { color: #d9d5ff; } /* finish 2026-09-08 */
 button image { color: #c9d0e8; } /* finish 2026-09-08 */
 button:hover image { color: #edf1ff; } /* finish 2026-09-08 */
 button:disabled {
     color: rgba(237, 241, 255, 0.30);
-    border-color: rgba(79, 127, 166, 0.20); /* finish 2026-09-08 */
+    border-color: rgba(124, 112, 224, 0.20); /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
 }
 /* ── THE PRIMARY BUTTON IS DEFINED ONCE, in the GALAXY GLASS block below ───
@@ -1495,7 +1495,7 @@ button:disabled {
  * later in the same sheet, and an identical selector means specificity ties and
  * document order alone decides — so the primary button has always drawn the
  * 0.75 teal rim, #edf1ff ink, the 0.25 rose hover fill and the 2px rose ring
- * from down there. The `border-color: rgba(10, 162, 214, 0.55)`, `#ffffff`,
+ * from down there. The `border-color: rgba(61, 107, 255, 0.55)`, `#ffffff`,
  * `rgba(255, 255, 255, 0.18)` and 1px #edf1ff ring written here never reached a
  * screen; a WIP-629 pass retuned that ring in this rule and nothing changed,
  * which is the trap being removed. Nothing moves on screen.
@@ -1504,7 +1504,7 @@ button:disabled {
  * gtk-3.0/gtk-4.0 gtk.css with it. Gate 13q43: one selector, one
  * declaration. */
 button.destructive-action {
-    background-color: rgba(2, 5, 6, 0.34); /* finish 2026-09-08 */
+    background-color: rgba(5, 3, 15, 0.34); /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
     border-color: rgba(255, 120, 71, 0.60); /* finish 2026-09-08 · magma[5] */
     color: #ff7847; /* finish 2026-09-08 */
@@ -1512,7 +1512,7 @@ button.destructive-action {
 }
 button.destructive-action image { color: #ff7847; } /* finish 2026-09-08 */
 button.destructive-action:hover {
-    background-color: rgba(2, 5, 6, 0.34); /* finish 2026-09-08 */
+    background-color: rgba(5, 3, 15, 0.34); /* finish 2026-09-08 */
     background-image: linear-gradient(to bottom,
         rgba(255, 120, 71, 0.10), rgba(255, 120, 71, 0.10)); /* finish 2026-09-08 */
     border-color: rgba(255, 120, 71, 0.80); /* finish 2026-09-08 */
@@ -1528,9 +1528,9 @@ button.flat:hover {
     background-color: transparent; /* finish 2026-09-08 */
     background-image: linear-gradient(to bottom,
         rgba(237, 241, 255, 0.06), rgba(237, 241, 255, 0.06)); /* finish 2026-09-08 */
-    border-color: rgba(127, 232, 255, 0.45); /* finish 2026-09-08 */
+    border-color: rgba(203, 160, 255, 0.45); /* finish 2026-09-08 */
 }
-button.flat:active { background-image: none; background-color: rgba(3, 7, 9, 0.50); } /* finish 2026-09-08 */
+button.flat:active { background-image: none; background-color: rgba(6, 4, 14, 0.50); } /* finish 2026-09-08 */
 
 /* -- Sidebar / numbered tab list ----------------------------------------- */
 .nyx-tab-list row, .nyx-tab-list listrow,
@@ -1543,12 +1543,12 @@ list.nyx-tab-list row, list.nyx-tab-list listrow {
     background-color: rgba(237, 241, 255, 0.05); /* finish 2026-09-08 */
 }
 .nyx-tab-list row:selected, list.nyx-tab-list row:selected {
-    background-color: rgba(183, 230, 242, 0.13); /* finish 2026-09-08 */
-    box-shadow: inset 3px 0 0 #b7e6f2; /* finish 2026-09-08 */
+    background-color: rgba(217, 213, 255, 0.13); /* finish 2026-09-08 */
+    box-shadow: inset 3px 0 0 #d9d5ff; /* finish 2026-09-08 */
     color: #edf1ff; /* finish 2026-09-08 */
 }
 .nyx-tab-num {
-    border: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+    border: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
     border-radius: 999px;
     padding: 0 8px;
     color: #edf1ff;
@@ -1576,18 +1576,18 @@ list.nyx-tab-list row, list.nyx-tab-list listrow {
 
 /* -- Dropdowns / popovers / tooltips -------------------------------------- */
 dropdown, dropdown > button {
-    background-color: rgba(3, 7, 9, 0.34); /* finish 2026-09-08 */
+    background-color: rgba(6, 4, 14, 0.34); /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
     color: #edf1ff;
-    border: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+    border: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
     border-radius: 10px;
     padding: 4px 10px;
     box-shadow: none; /* finish 2026-09-08 */
 }
-dropdown > button:hover { border-color: #7fe8ff; } /* finish 2026-09-08 */
+dropdown > button:hover { border-color: #cba0ff; } /* finish 2026-09-08 */
 dropdown arrow, dropdown > button arrow { color: #c9d0e8; } /* finish 2026-09-08 */
-dropdown > popover listview > row:selected { background-color: rgba(183, 230, 242, 0.13); box-shadow: none; } /* finish 2026-09-08 */
-/* these were hand-tuned flats at 0.92 / 0.96 with a white-at-18%
+dropdown > popover listview > row:selected { background-color: rgba(217, 213, 255, 0.13); box-shadow: none; } /* finish 2026-09-08 */
+/* WIP-470: these were hand-tuned flats at 0.92 / 0.96 with a white-at-18%
  * rim — near-walls with a grey hairline, two more surfaces "painting their own
  * body" instead of reading the tokens. They are the DEEP end of the one
  * material now: the ground+surface pair, and the plum rim every other edge in
@@ -1598,10 +1598,10 @@ dropdown > popover listview > row:selected { background-color: rgba(183, 230, 24
  *
  * Mirrors the same rule in gtk-4.0/gtk.css, moved by task 1 (eb9c3ff); this
  * copy is the one that actually shows, because CHROME_CSS outranks the sheet.
- * Was `#891955`. NYXUS GLASS rev 3 §1.4: "Dividers, non-interactive borders.
+ * Was `#b02478`. NYXUS GLASS rev 3 §1.4: "Dividers, non-interactive borders.
  * Neutral, not accent." A popover frame is a frame, not a control.
  *
- * The measurement behind it: #891955 is 2.27:1 on the void, the dullest rung of
+ * The measurement behind it: #b02478 is 2.27:1 on the void, the dullest rung of
  * the palette, and it was drawing every structural line in the build — which is
  * why the interface read magenta-outlined while the swirls behind it read vivid
  * (ADDENDUM_SCREENS Part B defect 1).
@@ -1611,7 +1611,7 @@ dropdown > popover listview > row:selected { background-color: rgba(183, 230, 24
  * and the Lip, and those are what say where the surface stops.
  *
  * NOTE the deliberate asymmetry with @define-color borders far above, which is
- * EDGE_IDLE rgba(10,162,214,0.22): gate 13us check 2 bans white-at-low-alpha
+ * EDGE_IDLE rgba(61,107,255,0.22): gate 13us check 2 bans white-at-low-alpha
  * for NAMED colours only and does not reach rule bodies, so the named token
  * could not take this value. Both are the same value CLASS — a quiet edge. */
 /* ⚠ `popover > contents` came OFF this selector list on 2026-08-29
@@ -1632,8 +1632,8 @@ popover, popover > arrow {
      * the arrow is a pointer, not a pane, and giving it the pane's seam
      * draws a second bright edge a few pixels from the real one. The pane
      * itself is `popover > contents`, and it takes the seam below. */
-    background-color: #071318;
-    border: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+    background-color: #100b26;
+    border: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
 }
 tooltip, tooltip.background {
     /* ── THE CANONICAL FIVE · see the window rule for the full annotation ─ *
@@ -1642,46 +1642,46 @@ tooltip, tooltip.background {
      * and Lip". It did not: `tooltip` is not in the `.nyx-glass-edge`
      * selector group below, so nothing ever gave it one. It is the same
      * five layers as everything else now, at the same values. */
-    background-color: #071318;
+    background-color: #100b26;
     background-image:
         linear-gradient(to bottom,
             rgba(209, 224, 255, 0.38),
             rgba(209, 224, 255, 0.38)),
         linear-gradient(to bottom,
-            rgba(  3,  10,  12, 0.52),
-            rgba(  3,  10,  12, 0.00)),
+            rgba(  8,  5,  20, 0.52),
+            rgba(  8,  5,  20, 0.00)),
         linear-gradient(to bottom,
             rgba(237, 241, 255, 0.055),
             rgba(237, 241, 255, 0.000)),
         linear-gradient(to bottom,
-            rgba(153, 219, 235, 0.000)   0%,
-            rgba( 76, 140, 153, 0.000)  30%,
-            rgba(  3,  12,  14, 0.000) 100%),
+            rgba(190, 184, 255, 0.000)   0%,
+            rgba( 106, 92, 190, 0.000)  30%,
+            rgba(  9,  6,  22, 0.000) 100%),
         /* ── WIDGET MATERIAL (audit 2026-09-08) ─────────────────────────── *
          * The three plum/teal/maroon nebula ellipses and the 0.84→0.93 floor
          * that used to sit here are what made every GTK window look
          * different from the Quickshell bar, music popup and widgets. Those
-         * surfaces are Theme.popupFill rgba(3,7,9,0.62) over Theme.panelMid
-         * rgba(3,7,9,0.34) — flat, cool, no glow. Same two layers here. */
+         * surfaces are Theme.popupFill rgba(6,4,14,0.62) over Theme.panelMid
+         * rgba(6,4,14,0.34) — flat, cool, no glow. Same two layers here. */
         linear-gradient(to bottom,
-            rgba(  3,   7,   9, 0.62),
-            rgba(  3,   7,   9, 0.62)),
+            rgba(  6,   4,   14, 0.62),
+            rgba(  6,   4,   14, 0.62)),
         linear-gradient(to bottom,
-            rgba(  3,   7,   9, 0.34),
-            rgba(  3,   7,   9, 0.34));
+            rgba(  6,   4,   14, 0.34),
+            rgba(  6,   4,   14, 0.34));
     background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
                      100% 100%, 100% 100%;
     background-position: 0 0, 0 1px, 0 4px, 0 0,
                          0 0, 0 0;
     background-repeat: no-repeat;
     /* ── 4 · THE SEAM · glacier[4] at the idle rung ────────────────────── *
-     * TRK-3372. This was rgba(10, 162, 214, 0.07) — a neutral structural
+     * TRK-3372. This was rgba(61, 107, 255, 0.07) — a neutral structural
      * hairline, correct under the rule that a frame is not a control, but
      * it is not the seam the widgets carry. Layer 4 of the canonical stack
-     * is glacier[4] `#4f7fa6` at alpha, which is a SEAM and therefore
+     * is glacier[4] `#7c70e0` at alpha, which is a SEAM and therefore
      * exempt from the 3:1 mark floor ("alpha means seam, solid means
      * state"). Same rung `widget_face()` hands every GTK card. */
-    border: 1px solid rgba(79, 127, 166, 0.45);
+    border: 1px solid rgba(124, 112, 224, 0.45);
     border-radius: 14px; /* finish 2026-09-08 */
     color: #edf1ff;
     padding: 6px 10px; /* finish 2026-09-08 */
@@ -1689,7 +1689,7 @@ tooltip, tooltip.background {
 }
 
 /* -- Menus, popovers and dialogs are GLASS TOO ----------------------------
- * They were the surfaces this build kept forgetting: flat #020506 with a
+ * They were the surfaces this build kept forgetting: flat #05030f with a
  * white hairline, so opening a menu inside an app dropped you out of the
  * material for as long as it was on screen. Each one is a small pane of the
  * same slab and carries the same crown / lip / sheen / glaze as a window —
@@ -1716,41 +1716,41 @@ window.dialog, window.messagedialog, window.alert,
      * `transparent`: this group is later in the sheet at equal specificity,
      * so it wins. A menu can open over a white PDF; nothing behind it may
      * reach the eye. */
-    background-color: #071318;
+    background-color: #100b26;
     background-image:
         linear-gradient(to bottom,
             rgba(209, 224, 255, 0.38),
             rgba(209, 224, 255, 0.38)),
         linear-gradient(to bottom,
-            rgba(  3,  10,  12, 0.52),
-            rgba(  3,  10,  12, 0.00)),
+            rgba(  8,  5,  20, 0.52),
+            rgba(  8,  5,  20, 0.00)),
         linear-gradient(to bottom,
             rgba(237, 241, 255, 0.055),
             rgba(237, 241, 255, 0.000)),
         linear-gradient(to bottom,
-            rgba(153, 219, 235, 0.000)   0%,
-            rgba( 76, 140, 153, 0.000)  30%,
-            rgba(  3,  12,  14, 0.000) 100%),
+            rgba(190, 184, 255, 0.000)   0%,
+            rgba( 106, 92, 190, 0.000)  30%,
+            rgba(  9,  6,  22, 0.000) 100%),
         radial-gradient(ellipse 62% 48% at 17% 11%,
-            rgba(174,32,108, 0.000)   0%,
-            rgba(174,32,108, 0.000)  70%),
+            rgba(255,79,158, 0.000)   0%,
+            rgba(255,79,158, 0.000)  70%),
         radial-gradient(ellipse 44% 58% at 83% 74%,
-            rgba(10,162,214, 0.000)   0%,
-            rgba(10,162,214, 0.000)  72%),
+            rgba(61,107,255, 0.000)   0%,
+            rgba(61,107,255, 0.000)  72%),
         radial-gradient(ellipse 72% 38% at 52% 97%,
-            rgba(137,25,85, 0.000)   0%,
-            rgba(137,25,85, 0.000)  68%),
+            rgba(176,36,120, 0.000)   0%,
+            rgba(176,36,120, 0.000)  68%),
         /* the ground, then the paint. No exception for a menu being small or
          * short-lived: it is the only thing you are looking at and it can
          * open over a white PDF. `shell/ContextMenu.qml` draws the same five
          * layers, at `body: 0`. */
         linear-gradient(to bottom,
-            rgba(  2,   4,   5, 0.84)   0%,
-            rgba(  1,   3,   4, 0.89)  50%,
-            rgba(  1,   2,   4, 0.93) 100%),
+            rgba(  4,   3,   10, 0.84)   0%,
+            rgba(  3,   2,   8, 0.89)  50%,
+            rgba(  3,   2,   8, 0.93) 100%),
         linear-gradient(to bottom,
-            rgba(  3,   7,   9, 0.34),
-            rgba(  3,   7,   9, 0.34));
+            rgba(  6,   4,   14, 0.34),
+            rgba(  6,   4,   14, 0.34));
     background-size: 100% 1px, 100% 3px, 100% 30px, 100% 100%,
                      100% 100%, 100% 100%, 100% 100%,
                      100% 100%, 100% 100%;
@@ -1759,7 +1759,7 @@ window.dialog, window.messagedialog, window.alert,
                          0 0, 0 0;
     background-repeat: no-repeat;
     /* ── 4 · THE SEAM · glacier[4] at the idle rung ────────────────────── */
-    border: 1px solid rgba(79, 127, 166, 0.45);
+    border: 1px solid rgba(124, 112, 224, 0.45);
 }
 
 /* -- Hero / rainbow titles (mono override — no neon) --------------------- */
@@ -1773,18 +1773,18 @@ window.dialog, window.messagedialog, window.alert,
 /* -- Output / log / terminal area (deepest glass, mono font) ------------- */
 .nyx-output, .nyx-output text, .nyx-output textview,
 .nyx-output * textview {
-    background-color: rgba(3, 8, 10, 0.82);
+    background-color: rgba(7, 5, 17, 0.82);
     color: #c9d0e8;
     font-family: 'JetBrains Mono', 'Fira Code', monospace;
     font-size: 13px;
-    border: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+    border: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
     border-radius: 10px;
     padding: 10px 14px;
 }
 
 /* -- The signature outer frame (collapses to a single white hairline) ---- */
 .nyx-chrome-edge, .nyx-godsapp-frame {
-    border: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
+    border: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
     border-radius: 14px;
     box-shadow: none; /* finish 2026-09-08 */
 }
@@ -1804,14 +1804,14 @@ window.dialog, window.messagedialog, window.alert,
  * consumers directly here at PRIORITY_USER so phantom looks identical to  *
  * every other NYXUS app.                                                   */
 .nyx-card-active {
-    border: 1px solid #b7e6f2; /* finish 2026-09-08 */
+    border: 1px solid #d9d5ff; /* finish 2026-09-08 */
     /* Halo → 0-blur ring at the same damped weight (WIP-629, §12.2). */
     box-shadow: none; /* finish 2026-09-08 */
-    background-color: rgba(183, 230, 242, 0.13); /* finish 2026-09-08 */
+    background-color: rgba(217, 213, 255, 0.13); /* finish 2026-09-08 */
 }
 
 /* ══════════════════════════════════════════════════════════════════════════
- *  GALAXY GLASS CONTROLS (2026-08-08) — the owner's "frosted +
+ *  GALAXY GLASS CONTROLS (2026-08-08, WIP-139) — the owner's "frosted +
  *  blurred + neon mixed in everywhere": toggles, scrollbars, sliders,
  *  checks, focus rings and selection all wear the galaxy accent instead
  *  of flat white. Appended last so it wins at PRIORITY_USER across every
@@ -1828,38 +1828,38 @@ switch {
     /* SetSwitch.qml slot: r9, void 0.86/0.42, glacier/ice rim, slab knob. */
     min-width: 44px;
     min-height: 24px;
-    background-color: rgba(2, 5, 6, 0.86); /* finish 2026-09-08 */
+    background-color: rgba(5, 3, 15, 0.86); /* finish 2026-09-08 */
     background-image: linear-gradient(to bottom,
-        rgba(194, 236, 249, 0.32) 0px, rgba(194, 236, 249, 0.18) 3px,
-        rgba(194, 236, 249, 0) 4px); /* finish 2026-09-08 */
-    border: 1px solid rgba(79, 127, 166, 0.70); /* finish 2026-09-08 */
+        rgba(226, 222, 255, 0.32) 0px, rgba(226, 222, 255, 0.18) 3px,
+        rgba(226, 222, 255, 0) 4px); /* finish 2026-09-08 */
+    border: 1px solid rgba(124, 112, 224, 0.70); /* finish 2026-09-08 */
     border-radius: 9px; /* finish 2026-09-08 */
     box-shadow: none; /* finish 2026-09-08 */
 }
-switch:hover { border-color: rgba(79, 127, 166, 0.84); } /* finish 2026-09-08 */
+switch:hover { border-color: rgba(124, 112, 224, 0.84); } /* finish 2026-09-08 */
 switch:checked {
-    background-color: rgba(2, 5, 6, 0.42); /* finish 2026-09-08 */
+    background-color: rgba(5, 3, 15, 0.42); /* finish 2026-09-08 */
     background-image: linear-gradient(to bottom,
-        rgba(194, 236, 249, 0.28) 0px, rgba(194, 236, 249, 0.15) 3px,
-        rgba(127, 232, 255, 0.18) 3px, rgba(127, 232, 255, 0.18) 6px,
-        rgba(127, 232, 255, 0) 7px); /* finish 2026-09-08 */
-    border-color: rgba(183, 230, 242, 0.72); /* finish 2026-09-08 */
+        rgba(226, 222, 255, 0.28) 0px, rgba(226, 222, 255, 0.15) 3px,
+        rgba(203, 160, 255, 0.18) 3px, rgba(203, 160, 255, 0.18) 6px,
+        rgba(203, 160, 255, 0) 7px); /* finish 2026-09-08 */
+    border-color: rgba(217, 213, 255, 0.72); /* finish 2026-09-08 */
 }
-switch:checked:hover { border-color: rgba(183, 230, 242, 0.85); } /* finish 2026-09-08 */
-switch:active         { border-color: rgba(79, 127, 166, 0.95); box-shadow: none; } /* finish 2026-09-08 */
-switch:checked:active { border-color: rgba(183, 230, 242, 0.95); box-shadow: none; } /* finish 2026-09-08 */
+switch:checked:hover { border-color: rgba(217, 213, 255, 0.85); } /* finish 2026-09-08 */
+switch:active         { border-color: rgba(124, 112, 224, 0.95); box-shadow: none; } /* finish 2026-09-08 */
+switch:checked:active { border-color: rgba(217, 213, 255, 0.95); box-shadow: none; } /* finish 2026-09-08 */
 switch slider {
     min-width: 18px; min-height: 18px; margin: 2px;
     border-radius: 6px; /* finish 2026-09-08 */
     background-color: #c9d0e8;
     background-image:
-        linear-gradient(to bottom, rgba(238, 252, 255, 0) 2px, rgba(238, 252, 255, 0.58) 2px,
-                        rgba(238, 252, 255, 0.58) 5px, rgba(238, 252, 255, 0) 5px),
-        linear-gradient(to bottom, rgba(238, 252, 255, 0.22) 0%, rgba(238, 252, 255, 0) 40%,
-                        rgba(2, 5, 6, 0.30) 100%); /* finish 2026-09-08 */
+        linear-gradient(to bottom, rgba(251, 244, 255, 0) 2px, rgba(251, 244, 255, 0.58) 2px,
+                        rgba(251, 244, 255, 0.58) 5px, rgba(251, 244, 255, 0) 5px),
+        linear-gradient(to bottom, rgba(251, 244, 255, 0.22) 0%, rgba(251, 244, 255, 0) 40%,
+                        rgba(5, 3, 15, 0.30) 100%); /* finish 2026-09-08 */
     box-shadow: none; border: 1px solid transparent; /* finish 2026-09-08 */
 }
-switch:checked slider { background-color: #edf1ff; border-color: rgba(183, 230, 242, 0.85); } /* finish 2026-09-08 */
+switch:checked slider { background-color: #edf1ff; border-color: rgba(217, 213, 255, 0.85); } /* finish 2026-09-08 */
 switch image { color: transparent; } /* finish 2026-09-08 */
 
 /* Scrollbars are defined ONCE, above, on the plum rungs. The teal-glass block
@@ -1870,32 +1870,32 @@ switch image { color: transparent; } /* finish 2026-09-08 */
 
 /* sliders / scales — rose fill, glass trough, pale knob */
 scale trough {
-    background-color: rgba(3, 8, 10, 0.34); /* finish 2026-09-08 */
-    background-image: linear-gradient(to bottom, rgba(2, 5, 6, 0.55), rgba(2, 5, 6, 0)); /* finish 2026-09-08 */
-    border: 1px solid rgba(79, 127, 166, 0.70); /* finish 2026-09-08 */
+    background-color: rgba(7, 5, 17, 0.34); /* finish 2026-09-08 */
+    background-image: linear-gradient(to bottom, rgba(5, 3, 15, 0.55), rgba(5, 3, 15, 0)); /* finish 2026-09-08 */
+    border: 1px solid rgba(124, 112, 224, 0.70); /* finish 2026-09-08 */
     border-radius: 5px; min-height: 12px; /* finish 2026-09-08 · SetSlider */
 }
-scale:hover trough { border-color: rgba(127, 232, 255, 0.72); } /* finish 2026-09-08 */
+scale:hover trough { border-color: rgba(203, 160, 255, 0.72); } /* finish 2026-09-08 */
 scale highlight, scale progress {
-    background-color: #b7e6f2;
+    background-color: #d9d5ff;
     background-image:
-        linear-gradient(to bottom, rgba(238, 252, 255, 0.90) 0px, rgba(238, 252, 255, 0.90) 1px,
-                        rgba(238, 252, 255, 0) 4px),
-        linear-gradient(to right, rgba(183, 230, 242, 0.55), #b7e6f2); /* finish 2026-09-08 */
+        linear-gradient(to bottom, rgba(251, 244, 255, 0.90) 0px, rgba(251, 244, 255, 0.90) 1px,
+                        rgba(251, 244, 255, 0) 4px),
+        linear-gradient(to right, rgba(217, 213, 255, 0.55), #d9d5ff); /* finish 2026-09-08 */
     border: none; /* finish 2026-09-08 */
     margin: -1px; /* finish 2026-09-08 */
     border-radius: 5px;
     min-height: 12px;
 }
 scale slider {
-    background-color: rgba(127, 232, 255, 0.92); /* finish 2026-09-08 */
+    background-color: rgba(203, 160, 255, 0.92); /* finish 2026-09-08 */
     border: 2px solid transparent; /* finish 2026-09-08 */
     background-clip: padding-box;
     box-shadow: none; /* finish 2026-09-08 */
     border-radius: 2px; /* finish 2026-09-08 · SetSlider bar, not a disc */
     min-width: 5px; min-height: 10px; margin: -2px 0;
 }
-scale slider:hover { background-color: #7fe8ff; } /* finish 2026-09-08 */
+scale slider:hover { background-color: #cba0ff; } /* finish 2026-09-08 */
 
 /* checks & radios — teal when set.
  * The unchecked / hover / disabled states were never styled here, so an
@@ -1905,27 +1905,27 @@ scale slider:hover { background-color: #7fe8ff; } /* finish 2026-09-08 */
 check, radio {
     min-width: 18px;
     min-height: 18px;
-    background-color: rgba(3, 7, 9, 0.34); /* finish 2026-09-08 */
+    background-color: rgba(6, 4, 14, 0.34); /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
-    border: 1px solid rgba(79, 127, 166, 0.45); /* finish 2026-09-08 */
-    color: #b7e6f2; /* finish 2026-09-08 */
+    border: 1px solid rgba(124, 112, 224, 0.45); /* finish 2026-09-08 */
+    color: #d9d5ff; /* finish 2026-09-08 */
     box-shadow: none; /* finish 2026-09-08 */
     transition: background-color 140ms ease, border-color 140ms ease;
 }
 check { border-radius: 6px; } /* finish 2026-09-08 */
 radio { border-radius: 999px; }
-check:hover, radio:hover       { border-color: #7fe8ff; } /* finish 2026-09-08 */
+check:hover, radio:hover       { border-color: #cba0ff; } /* finish 2026-09-08 */
 check:disabled, radio:disabled { opacity: 0.45; }
 check:checked, radio:checked, check:indeterminate {
-    background-color: rgba(3, 7, 9, 0.50); /* finish 2026-09-08 */
+    background-color: rgba(6, 4, 14, 0.50); /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
-    border-color: #b7e6f2; /* finish 2026-09-08 */
-    /* The 6px halo is gone: the skel sheets carry no checked
+    border-color: #d9d5ff; /* finish 2026-09-08 */
+    /* The 6px halo is gone (WIP-629): the skel sheets carry no checked
      * glow — the solid ice fill and the lit border are the state. */
-    color: #b7e6f2; /* finish 2026-09-08 */
+    color: #d9d5ff; /* finish 2026-09-08 */
 }
 check:active, radio:active {
-    background-color: rgba(3, 7, 9, 0.50); /* finish 2026-09-08 */
+    background-color: rgba(6, 4, 14, 0.50); /* finish 2026-09-08 */
     box-shadow: none; /* finish 2026-09-08 */
 }
 
@@ -1936,27 +1936,27 @@ check:active, radio:active {
  * glacier[6] catch-light — `shell/MeterRow.qml`, value for value, so a
  * meter in an app and a meter on the desktop are one instrument. */
 progressbar trough {
-    background-color: rgba(3, 8, 10, 0.34);
+    background-color: rgba(7, 5, 17, 0.34);
     background-image: linear-gradient(to bottom,
-        rgba(2, 5, 6, 0.55) 0%, rgba(2, 5, 6, 0) 60%);
+        rgba(5, 3, 15, 0.55) 0%, rgba(5, 3, 15, 0) 60%);
     border-radius: 999px;
 }
 progressbar progress {
-    background-color: #b7e6f2;
+    background-color: #d9d5ff;
     min-height: 4px; /* finish 2026-09-08 */
     background-image: none; /* finish 2026-09-08 */
     background-image:
         linear-gradient(to bottom,
-            rgba(238, 252, 255, 0.90) 0%, rgba(238, 252, 255, 0) 46%),
+            rgba(251, 244, 255, 0.90) 0%, rgba(251, 244, 255, 0) 46%),
         linear-gradient(to right,
-            rgba(183, 230, 242, 0.55) 0%, #b7e6f2 100%);
+            rgba(217, 213, 255, 0.55) 0%, #d9d5ff 100%);
     border-radius: 999px;
 }
 
 /* focus + selection accents move from white to galaxy teal */
 entry:focus, spinbutton:focus, entry:focus-within, spinbutton:focus-within,
 searchentry:focus-within {
-    border-color: #7fe8ff; /* finish 2026-09-08 */
+    border-color: #cba0ff; /* finish 2026-09-08 */
     box-shadow: none; /* finish 2026-09-08 */
     outline: none; /* finish 2026-09-08 */
 }
@@ -1971,30 +1971,30 @@ entry selection,
 spinbutton selection,
 textview text selection,
 label selection, *:selected {
-    background-color: rgba(183, 230, 242, 0.13); /* finish 2026-09-08 */
+    background-color: rgba(217, 213, 255, 0.13); /* finish 2026-09-08 */
     color: #edf1ff;
 }
 /* The selected row is defined ONCE, above, and it is solid. The 0.20-alpha
  * block that stood here was the second of two definitions in this file. Do not
  * re-add one; change the rule above and gtk-3.0/gtk-4.0 gtk.css together. */
-/* Adwaita / first-party primary is glacier ice, never rose.
- * and it is the STONE, not a plate: dark derived ground
- * (elevated + glacier[0] 0.16 = #1a353d), glacier[0] ring, peak-ice text —
+/* TRK-3000 — Adwaita / first-party primary is glacier ice, never rose.
+ * TRK-3366 — and it is the STONE, not a plate: dark derived ground
+ * (elevated + glacier[0] 0.16 = #221a4a), glacier[0] ring, peak-ice text —
  * the shell's own SetIceFace lens language, owner 2026-08-28 "all nyxus
- * apps follow that same look". Checked = the ruled selected ground #0e1f2e.
+ * apps follow that same look". Checked = the ruled selected ground #150e33.
  * Defined once; do not re-add a suggested-action rule (13q43). */
 button.primary,
 button.suggested-action,
 .suggested-action,
 button.default {
-    background-color: #3b6590; /* finish 2026-09-08 · SetButton primary ground */
+    background-color: #543ebe; /* finish 2026-09-08 · SetButton primary ground */
     background-image:
-        linear-gradient(to bottom, rgba(194, 236, 249, 0.22) 0px, rgba(194, 236, 249, 0.22) 4px,
-                        rgba(127, 232, 255, 0.12) 4px, rgba(127, 232, 255, 0.12) 7px,
-                        rgba(127, 232, 255, 0) 7px); /* finish 2026-09-08 */
+        linear-gradient(to bottom, rgba(226, 222, 255, 0.22) 0px, rgba(226, 222, 255, 0.22) 4px,
+                        rgba(203, 160, 255, 0.12) 4px, rgba(203, 160, 255, 0.12) 7px,
+                        rgba(203, 160, 255, 0) 7px); /* finish 2026-09-08 */
     color: #edf1ff; /* finish 2026-09-08 */
     font-weight: 600; /* finish 2026-09-08 */
-    border-color: #4f7fa6; /* finish 2026-09-08 */
+    border-color: #7c70e0; /* finish 2026-09-08 */
     text-shadow: none;
     box-shadow: none; /* finish 2026-09-08 */
 }
@@ -2002,23 +2002,23 @@ button.primary:hover,
 button.suggested-action:hover,
 .suggested-action:hover,
 button.default:hover {
-    background-color: #3b6590; /* finish 2026-09-08 */
+    background-color: #543ebe; /* finish 2026-09-08 */
     background-image:
-        linear-gradient(to bottom, rgba(194, 236, 249, 0.40) 0px, rgba(194, 236, 249, 0.40) 4px,
-                        rgba(127, 232, 255, 0.22) 4px, rgba(127, 232, 255, 0.22) 7px,
-                        rgba(127, 232, 255, 0) 7px); /* finish 2026-09-08 */
-    border-color: #b7e6f2; /* finish 2026-09-08 */
-    color: #eefcff;
+        linear-gradient(to bottom, rgba(226, 222, 255, 0.40) 0px, rgba(226, 222, 255, 0.40) 4px,
+                        rgba(203, 160, 255, 0.22) 4px, rgba(203, 160, 255, 0.22) 7px,
+                        rgba(203, 160, 255, 0) 7px); /* finish 2026-09-08 */
+    border-color: #d9d5ff; /* finish 2026-09-08 */
+    color: #fbf4ff;
     box-shadow: none; /* finish 2026-09-08 */
 }
 button.primary:active,
 button.suggested-action:active,
 .suggested-action:active,
 button.default:active {
-    background-color: #3b6590; /* finish 2026-09-08 */
-    background-image: linear-gradient(to bottom, rgba(2, 5, 6, 0.22), rgba(2, 5, 6, 0.22)); /* finish 2026-09-08 */
-    border-color: #b7e6f2; /* finish 2026-09-08 */
-    color: #eefcff;
+    background-color: #543ebe; /* finish 2026-09-08 */
+    background-image: linear-gradient(to bottom, rgba(5, 3, 15, 0.22), rgba(5, 3, 15, 0.22)); /* finish 2026-09-08 */
+    border-color: #d9d5ff; /* finish 2026-09-08 */
+    color: #fbf4ff;
     box-shadow: none; /* finish 2026-09-08 */
 }
 
@@ -2038,10 +2038,10 @@ notebook > header > tabs > tab {
     transition: box-shadow 140ms ease, color 140ms ease;
 }
 notebook > header > tabs > tab:hover    { color: #edf1ff;
-                                          box-shadow: inset 0 -2px 0 rgba(183, 230, 242, 0.35); } /* finish 2026-09-08 */
+                                          box-shadow: inset 0 -2px 0 rgba(217, 213, 255, 0.35); } /* finish 2026-09-08 */
 notebook > header > tabs > tab:checked  { color: #edf1ff;
                                           background-color: transparent;
-                                          box-shadow: inset 0 -2px 0 #b7e6f2; } /* finish 2026-09-08 */
+                                          box-shadow: inset 0 -2px 0 #d9d5ff; } /* finish 2026-09-08 */
 viewswitcher button, viewswitcherbar button, tabbar tab { /* finish 2026-09-08 */
     background-color: transparent; background-image: none;
     border: none; border-radius: 0; box-shadow: inset 0 -2px 0 transparent;
@@ -2052,14 +2052,14 @@ viewswitcher button:hover, viewswitcherbar button:hover, tabbar tab:hover {
 }
 viewswitcher button:checked, viewswitcherbar button:checked, tabbar tab:selected {
     background-color: transparent; color: #edf1ff;
-    box-shadow: inset 0 -2px 0 #b7e6f2;
+    box-shadow: inset 0 -2px 0 #d9d5ff;
 }
-viewswitcher button:checked image { color: #b7e6f2; }
+viewswitcher button:checked image { color: #d9d5ff; }
 
 levelbar trough {
-    background-color: rgba(3, 8, 10, 0.34);
+    background-color: rgba(7, 5, 17, 0.34);
     background-image: linear-gradient(to bottom,
-        rgba(2, 5, 6, 0.55) 0%, rgba(2, 5, 6, 0) 60%);
+        rgba(5, 3, 15, 0.55) 0%, rgba(5, 3, 15, 0) 60%);
     border: none;
     border-radius: 999px;
     min-height: 6px;
@@ -2067,20 +2067,20 @@ levelbar trough {
 levelbar block {
     border: none;
     border-radius: 999px;
-    background-color: rgba(7, 19, 24, 0.92);
+    background-color: rgba(16, 11, 38, 0.92);
 }
-levelbar block.filled { background-color: #b7e6f2; }
+levelbar block.filled { background-color: #d9d5ff; }
 levelbar block.low    { background-color: #d8a464; } /* finish 2026-09-08 */
 levelbar block.high,
 levelbar block.full   { background-color: #2cf597; }
 
 /* A separator is the definition of a structural divider, so §1.4's structural
  * rung is not a compromise here, it is the spec: "Dividers, non-interactive
- * borders. Neutral, not accent." Was rgba(137,25,85,0.35). Mirrors gtk-4.0's
+ * borders. Neutral, not accent." Was rgba(176,36,120,0.35). Mirrors gtk-4.0's
  * `separator` (task 1) — and this copy is the one that shows, because
  * CHROME_CSS loads at PRIORITY_USER. */
 separator {
-    background-color: rgba(79, 127, 166, 0.25); /* finish 2026-09-08 */
+    background-color: rgba(124, 112, 224, 0.25); /* finish 2026-09-08 */
     min-width: 1px;
     min-height: 1px;
 }
@@ -2091,18 +2091,18 @@ expander:hover  { color: #edf1ff; }
 calendar { background-color: transparent; color: #edf1ff; }
 /* Same structural rule as the column header below, seventeen lines apart — they
  * move together or this file has two kinds of divider (§1.4, law 1). Mirrors
- * gtk-4.0's `calendar > header` (task 1). Was rgba(137,25,85,0.35). */
-calendar > header { color: #edf1ff; border-bottom: 1px solid rgba(79, 127, 166, 0.25); } /* finish 2026-09-08 */
+ * gtk-4.0's `calendar > header` (task 1). Was rgba(176,36,120,0.35). */
+calendar > header { color: #edf1ff; border-bottom: 1px solid rgba(124, 112, 224, 0.25); } /* finish 2026-09-08 */
 calendar > grid > label.today {
     background-color: transparent; /* finish 2026-09-08 */
     color: #edf1ff;
     border-radius: 8px;
-    /* gold_glow #d8a464 — a point of light, never a gold fill. */
+    /* gold_glow #d8a464 — a point of light, never a gold fill (TRK-3000). */
     box-shadow: inset 0 0 0 1px #d8a464;
 }
 calendar > grid > label:selected {
-    background-color: rgba(183, 230, 242, 0.13); /* finish 2026-09-08 */
-    box-shadow: inset 0 0 0 1px rgba(183, 230, 242, 0.55); /* finish 2026-09-08 */
+    background-color: rgba(217, 213, 255, 0.13); /* finish 2026-09-08 */
+    box-shadow: inset 0 0 0 1px rgba(217, 213, 255, 0.55); /* finish 2026-09-08 */
     color: #edf1ff;
     border-radius: 8px;
 }
@@ -2113,17 +2113,17 @@ columnview > header > button {
     color: #a8aecc;
     border: none;
     /* A column-header rule is the longest structural line in a list view.
-     * WIP-520 damped it to rgba(137,25,85,0.35) because a long line must never
+     * WIP-520 damped it to rgba(176,36,120,0.35) because a long line must never
      * take the plum at full strength; that reasoning is PRESERVED and generalised
      * by §1.4 — a structural line does not take the accent at any strength. It is
      * the neutral structural rung now. Mirrors gtk-4.0's
      * `columnview > header > button, treeview header button` (task 1). */
-    border-bottom: 1px solid rgba(79, 127, 166, 0.25); /* finish 2026-09-08 */
+    border-bottom: 1px solid rgba(124, 112, 224, 0.25); /* finish 2026-09-08 */
     padding: 6px 10px;
 }
 columnview > header > button:hover { color: #edf1ff; }
 
-/* ── THE CARD SECTION HEADER ─────────────────────────────────── *
+/* ── THE CARD SECTION HEADER (TRK-3272) ─────────────────────────────────── *
  * The reference capture of the owner's own desktop shows the same header on
  * every widget: a small uppercase letterspaced title with a coloured pip at
  * the leading edge, and a dimmed readout trailing right. `Widgets.qml`
@@ -2154,7 +2154,7 @@ columnview > header > button:hover { color: #edf1ff; }
     color: #c9d0e8;
 }
 .nyx-section-pip {
-    background-color: #7fe8ff;
+    background-color: #cba0ff;
     border-radius: 999px;
     min-width: 7px;
     min-height: 7px;
@@ -2168,31 +2168,31 @@ columnview > header > button:hover { color: #edf1ff; }
  * floor by that ruling. `Theme.soften(glacier[4], 0.34)` exactly — this is
  * Widgets.qml ChipRule, not a value chosen to resemble it. */
 .nyx-rule {
-    background-color: rgba(79, 127, 166, 0.34);
+    background-color: rgba(124, 112, 224, 0.34);
     min-height: 1px;
 }
 
 /* ══ FINISH PASS 2026-09-08 · the little stuff ═══════════════════════════ *
  * Same block as ~/.config/gtk-4.0/gtk.css carries, so an app that loads
  * this chrome and one that only reads the user sheet wear one finish.
- * Material: chip rgba(3,7,9,0.34), panel 0.62 over it, glacier rim
- * rgba(79,127,166,0.45), ice #b7e6f2 as text / hairline / dot / thin fill
+ * Material: chip rgba(6,4,14,0.34), panel 0.62 over it, glacier rim
+ * rgba(124,112,224,0.45), ice #d9d5ff as text / hairline / dot / thin fill
  * only. No shadows, no glows, no filled accent areas. */
 /* finish 2026-09-08 */
 *:focus-visible, button:focus-visible, entry:focus-visible, switch:focus-visible,
 check:focus-visible, radio:focus-visible, row:focus-visible, dropdown:focus-visible,
 scale:focus-visible slider {
-    outline: 1px solid #b7e6f2;
+    outline: 1px solid #d9d5ff;
     outline-offset: -1px;
     box-shadow: none;
 }
-link, label.link, *:link, label > link, .link { color: #b7e6f2; text-decoration: none; }
-link:hover, label.link:hover, *:link:hover { color: #7fe8ff; text-decoration: underline; }
-*:visited { color: #b7e6f2; }
+link, label.link, *:link, label > link, .link { color: #d9d5ff; text-decoration: none; }
+link:hover, label.link:hover, *:link:hover { color: #cba0ff; text-decoration: underline; }
+*:visited { color: #d9d5ff; }
 image { color: #c9d0e8; }
-row:selected image, button:checked image { color: #b7e6f2; }
+row:selected image, button:checked image { color: #d9d5ff; }
 label.dim-label, .dim-label, .caption, .subtitle { color: #a8aecc; }
-.accent, label.accent { color: #b7e6f2; }
+.accent, label.accent { color: #d9d5ff; }
 .error, label.error { color: #ff5c7a; }
 .warning, label.warning { color: #d8a464; }
 .success, label.success { color: #2cf597; }
@@ -2201,8 +2201,8 @@ label.dim-label, .dim-label, .caption, .subtitle { color: #a8aecc; }
 }
 .sidebar-pane list > row:selected, .sidebar list > row:selected,
 .navigation-sidebar > row:selected:hover {
-    background-color: rgba(183, 230, 242, 0.13);
-    box-shadow: inset 3px 0 0 #b7e6f2;
+    background-color: rgba(217, 213, 255, 0.13);
+    box-shadow: inset 3px 0 0 #d9d5ff;
     color: #edf1ff;
 }
 window.dialog, window.messagedialog, window.alert,
@@ -2212,71 +2212,71 @@ dialog-host > dialog > sheet, window.dialog > box, window.messagedialog > box {
     box-shadow: none;
 }
 dialog > sheet, dialog.alert > sheet, dialog.floating > sheet, dialog-host > dialog > sheet {
-    background-color: #071318;
-    background-image: linear-gradient(to bottom, rgba(3, 7, 9, 0.62), rgba(3, 7, 9, 0.62)),
-                      linear-gradient(to bottom, rgba(3, 7, 9, 0.34), rgba(3, 7, 9, 0.34));
-    border: 1px solid rgba(79, 127, 166, 0.45);
+    background-color: #100b26;
+    background-image: linear-gradient(to bottom, rgba(6, 4, 14, 0.62), rgba(6, 4, 14, 0.62)),
+                      linear-gradient(to bottom, rgba(6, 4, 14, 0.34), rgba(6, 4, 14, 0.34));
+    border: 1px solid rgba(124, 112, 224, 0.45);
     color: #edf1ff;
 }
 dialog.alert .response-area > button, messagedialog .response-area > button { border-radius: 10px; margin: 4px; }
-dialog-host > .dimming, window.dialog > .dimming { background-color: rgba(3, 7, 9, 0.45); }
+dialog-host > .dimming, window.dialog > .dimming { background-color: rgba(6, 4, 14, 0.45); }
 toast, .toast {
-    background-color: #071318;
-    background-image: linear-gradient(to bottom, rgba(3, 7, 9, 0.62), rgba(3, 7, 9, 0.62)),
-                      linear-gradient(to bottom, rgba(3, 7, 9, 0.34), rgba(3, 7, 9, 0.34));
-    border: 1px solid rgba(79, 127, 166, 0.45);
+    background-color: #100b26;
+    background-image: linear-gradient(to bottom, rgba(6, 4, 14, 0.62), rgba(6, 4, 14, 0.62)),
+                      linear-gradient(to bottom, rgba(6, 4, 14, 0.34), rgba(6, 4, 14, 0.34));
+    border: 1px solid rgba(124, 112, 224, 0.45);
     border-radius: 14px;
-    box-shadow: inset 3px 0 0 #b7e6f2;
+    box-shadow: inset 3px 0 0 #d9d5ff;
     color: #edf1ff;
     padding-left: 8px;
 }
 toast button, toast button.circular { background-color: transparent; background-image: none; border-color: transparent; }
-toast button:hover { border-color: rgba(127, 232, 255, 0.45); }
+toast button:hover { border-color: rgba(203, 160, 255, 0.45); }
 banner > revealer > widget, infobar > revealer > box, infobar, .infobar {
-    background-color: rgba(3, 7, 9, 0.62);
+    background-color: rgba(6, 4, 14, 0.62);
     background-image: none;
-    border: 1px solid rgba(79, 127, 166, 0.45);
+    border: 1px solid rgba(124, 112, 224, 0.45);
     border-radius: 14px;
-    box-shadow: inset 3px 0 0 #b7e6f2;
+    box-shadow: inset 3px 0 0 #d9d5ff;
     color: #edf1ff;
     padding-left: 8px;
 }
 infobar.warning > revealer > box, infobar.warning, banner.warning > revealer > widget,
-.infobar.warning { box-shadow: inset 3px 0 0 #ae206c; }
+.infobar.warning { box-shadow: inset 3px 0 0 #E0B072; }
 infobar.error > revealer > box, infobar.error, banner.error > revealer > widget,
-.infobar.error { box-shadow: inset 3px 0 0 #ff2d55; }
+.infobar.error { box-shadow: inset 3px 0 0 #E0A05A; }
 infobar button, banner button {
-    background-color: rgba(3, 7, 9, 0.34); background-image: none;
-    border: 1px solid rgba(79, 127, 166, 0.45); color: #edf1ff;
+    background-color: rgba(6, 4, 14, 0.34); background-image: none;
+    border: 1px solid rgba(124, 112, 224, 0.45); color: #edf1ff;
 }
 .boxed-list > row, list.boxed-list > row, preferencesgroup list > row {
-    border-bottom: 1px solid rgba(79, 127, 166, 0.20);
+    border-bottom: 1px solid rgba(124, 112, 224, 0.20);
     background-color: transparent;
 }
 .boxed-list > row:last-child, preferencesgroup list > row:last-child { border-bottom: none; }
 .boxed-list > row:hover, preferencesgroup list > row:hover { background-color: rgba(237, 241, 255, 0.05); }
-row.expander > list, row.expander list.nested { background-color: rgba(3, 7, 9, 0.20); }
+row.expander > list, row.expander list.nested { background-color: rgba(6, 4, 14, 0.20); }
 spinbutton > text { background: transparent; border: none; box-shadow: none; }
-spinner { color: #b7e6f2; }
-paned > separator { background-color: rgba(79, 127, 166, 0.25); background-image: none; min-width: 1px; min-height: 1px; }
-paned > separator:hover { background-color: rgba(127, 232, 255, 0.45); }
-searchbar > revealer > box { background-color: transparent; border-bottom: 1px solid rgba(79, 127, 166, 0.25); box-shadow: none; }
+spinner { color: #d9d5ff; }
+paned > separator { background-color: rgba(124, 112, 224, 0.25); background-image: none; min-width: 1px; min-height: 1px; }
+paned > separator:hover { background-color: rgba(203, 160, 255, 0.45); }
+searchbar > revealer > box { background-color: transparent; border-bottom: 1px solid rgba(124, 112, 224, 0.25); box-shadow: none; }
 actionbar > revealer > box, .toolbar, toolbar {
     background-color: transparent; background-image: none;
-    border-top: 1px solid rgba(79, 127, 166, 0.25); box-shadow: none;
+    border-top: 1px solid rgba(124, 112, 224, 0.25); box-shadow: none;
 }
 menubar { background-color: transparent; }
 menubar > item { color: #c9d0e8; border-radius: 8px; }
 menubar > item:hover { background-color: rgba(237, 241, 255, 0.06); color: #edf1ff; box-shadow: none; }
-colorswatch { border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(79, 127, 166, 0.45); }
-colorswatch:selected { box-shadow: inset 0 0 0 1px #b7e6f2; }
-.osd, .osd.background { background-color: rgba(3, 7, 9, 0.62); border: 1px solid rgba(79, 127, 166, 0.45); border-radius: 14px; box-shadow: none; color: #edf1ff; }
+colorswatch { border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(124, 112, 224, 0.45); }
+colorswatch:selected { box-shadow: inset 0 0 0 1px #d9d5ff; }
+.osd, .osd.background { background-color: rgba(6, 4, 14, 0.62); border: 1px solid rgba(124, 112, 224, 0.45); border-radius: 14px; box-shadow: none; color: #edf1ff; }
 popover > contents modelbutton:hover, popover > contents button.flat:hover,
-menu menuitem:hover { background-color: rgba(59, 101, 144, 0.11); background-image: none; box-shadow: inset 0 0 0 1px #b7e6f2; color: #edf1ff; } /* finish 2026-09-08 */
-popover > contents modelbutton:active, menu menuitem:active { color: #b7e6f2; }
-popover > contents separator, menu separator { background-color: rgba(79, 127, 166, 0.25); margin: 4px 0; }
+menu menuitem:hover { background-color: rgba(84, 62, 190, 0.11); background-image: none; box-shadow: inset 0 0 0 1px #d9d5ff; color: #edf1ff; } /* finish 2026-09-08 */
+popover > contents modelbutton:active, menu menuitem:active { color: #d9d5ff; }
+popover > contents separator, menu separator { background-color: rgba(124, 112, 224, 0.25); margin: 4px 0; }
 placessidebar row:selected, .places-list row:selected {
-    background-color: rgba(183, 230, 242, 0.13); box-shadow: inset 3px 0 0 #b7e6f2; color: #edf1ff;
+    background-color: rgba(217, 213, 255, 0.13); box-shadow: inset 3px 0 0 #d9d5ff; color: #edf1ff;
 }
 placessidebar row:hover, .places-list row:hover { background-color: rgba(237, 241, 255, 0.05); }
 /* ══ END FINISH PASS 2026-09-08 ══ */
@@ -2286,7 +2286,7 @@ _CHROME_PROVIDER_INSTALLED = False
 
 
 # ── Hover scramble effect ────────────────────────────────────────────────────
-# Owner 2026-08-25 / prior-build leftover. Off means off.
+# Owner 2026-08-25 / TRK-3069: prior-build leftover. Off means off.
 # The letter-shuffle was inherited from the prior NYXUS build. Do not
 # re-arm it. The class and helpers stay so leftover callers cannot
 # resurrect the walk; attach_scramble / _walk_attach_scramble / trigger
@@ -2317,7 +2317,7 @@ class _Scrambler:
         self.step     = 0
 
     def trigger(self):
-        # Owner 2026-08-25 / prior-build leftover. Off means off.
+        # Owner 2026-08-25 / TRK-3069: prior-build leftover. Off means off.
         return
         # Don't re-trigger mid-animation
         if self.tick_id:
@@ -2801,7 +2801,7 @@ def install_chrome(window: Gtk.Window, *, page_key: str = "_home",
         except Exception as e:
             log.warning("install_chrome title: %s", e)
 
-    # Owner 2026-08-25 / prior-build leftover. Off means off.
+    # Owner 2026-08-25 / TRK-3069: prior-build leftover. Off means off.
     # Do not call _walk_attach_scramble or schedule +600/+2000 re-walks.
     return None
 

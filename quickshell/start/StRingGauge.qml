@@ -31,7 +31,7 @@ ColumnLayout {
             antialiasing: true
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: Theme.soften(Theme.text, 0.08)
+                strokeColor: Theme.swSoft(Theme.washInk, 0.08)
                 strokeWidth: 4
                 fillColor: "transparent"
                 PathAngleArc { centerX: 27; centerY: 27; radiusX: 23; radiusY: 23; startAngle: 0; sweepAngle: 360 }
@@ -58,8 +58,9 @@ ColumnLayout {
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: gauge.readout
-            color: Theme.text
+            color: Theme.swTx
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -68,8 +69,9 @@ ColumnLayout {
         Text {
         renderType: Theme.textCrisp
         Layout.alignment: Qt.AlignHCenter
+        textFormat: Text.PlainText
         text: gauge.label
-        color: Theme.textDim
+        color: Theme.swDim
         font.family: Theme.fUi
         font.pixelSize: Theme.tMicro
         font.letterSpacing: Theme.trackMicro

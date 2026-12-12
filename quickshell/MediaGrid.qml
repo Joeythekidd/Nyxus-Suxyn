@@ -90,14 +90,13 @@ Item {
 
             Item {
                 id: face
-                // hover grows sharp: the cover's real size in whole pixels, about its centre
-                property real hv: tileHov.hovered ? 1.025 : 1.0
-                Behavior on hv { NumberAnimation { duration: Theme.durHover; easing.type: Easing.OutCubic } }
-                width: Theme.grow(grid.tile, hv); height: Theme.grow(grid.tile, hv)
+                width: grid.tile; height: grid.tile
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Theme.s2 - Math.floor((height - grid.tile) / 2)
+                y: Theme.s2
+                scale: tileHov.hovered ? 1.025 : 1.0
+                Behavior on scale { NumberAnimation { duration: Theme.durHover; easing.type: Easing.OutCubic } }
 
-                MediaArt {
+                MediaArt { bleed: Theme.mxBleed
                     anchors.fill: parent
                     visible: !cell.collage
                     art: cell.arts.length ? cell.arts[0] : ""
@@ -109,7 +108,6 @@ Item {
                     anchors.fill: parent
                     visible: cell.collage
                     layer.enabled: cell.collage
-                    layer.textureSize: Theme.texSize(width, height)
                     clip: true
                     Grid {
                         columns: 2
@@ -117,7 +115,7 @@ Item {
                             model: cell.collage ? cell.arts.slice(0, 4) : []
                             Image {
                                 required property var modelData
-                                width: Theme.px(face.width / 2); height: Theme.px(face.height / 2)
+                                width: face.width / 2; height: face.height / 2
                                 source: ML.artUrl(modelData)
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
@@ -125,52 +123,53 @@ Item {
                             }
                         }
                     }
-                    Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aRule) }
+                    Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aRule) }
                 }
                 // kind badge for smart / mix
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.72); SwaPool {}
                     visible: cell.k === "smart" || cell.k === "mix"
                     x: Theme.s3; y: Theme.s3
                     width: badgeRow.implicitWidth + 2 * Theme.s3; height: 22; radius: 11
-                    color: Theme.soften(Theme.void_, 0.72)
-                    border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.72)
+                    border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aRule)
                     Row {
                         id: badgeRow
                         anchors.centerIn: parent
                         spacing: Theme.s2
-                        SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: cell.k === "smart" ? "filter" : "layers"; size: 12; color: Theme.tealGlow }
-                        Text { text: cell.k === "smart" ? qsTr("Smart") : qsTr("Mix"); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        SetGlyph { mx: Theme.mx; anchors.verticalCenter: parent.verticalCenter; name: cell.k === "smart" ? "filter" : "layers"; size: 12; color: Theme.swaTealInk }
+                        Text { text: cell.k === "smart" ? qsTr("Smart") : qsTr("Mix"); color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
                     }
                 }
                 // ▶ on hover
-                Rectangle {
+                RoseFace { bare: Theme.mxBleed; SwaPlate { solid: true }
+                    plain: true; roseRadius: height / 2; small: true; on: true; pressed: rfTap1.pressed; hot: playHov.hovered
                     id: playBtn
                     visible: tileHov.hovered || dropArea.containsDrag
                     width: 40; height: 40; radius: 20
                     anchors.right: parent.right; anchors.bottom: parent.bottom
-                    anchors.margins: Theme.px(cell.round ? grid.tile * 0.12 : Theme.s4)
-                    color: playHov.hovered ? Theme.tealGlow : Theme.soften(Theme.tokenAccentPrimary, 0.92)
-                    border.width: 1; border.color: Theme.soften(Theme.text, 0.35)
-                    MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "play"; size: 16; color: Theme.void_ }
+                    anchors.margins: cell.round ? grid.tile * 0.12 : Theme.s4
+                    color: playHov.hovered ? Theme.swaTealInk : Theme.soften(Theme.swaIcePrime, 0.92)
+                    border.width: 1; border.color: Theme.soften(Theme.swaTextValue, 0.35)
+                    MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 1; name: "play"; size: 16; color: Theme.mxBleed ? Theme.swaOnyx : Theme.rose ? Theme.swaRoseWhite : Theme.swaVoid }
                     HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: grid.app.playCollection(cell.k, cell.it, false) }
+                    TapHandler { id: rfTap1; onTapped: grid.app.playCollection(cell.k, cell.it, false) }
                 }
                 Rectangle {
                     anchors.fill: parent
                     radius: cell.round ? width / 2 : Theme.r2
                     color: "transparent"
                     border.width: dropArea.containsDrag ? 2 : (grid.cursor === cell.index && gv.activeFocus ? 2 : 0)
-                    border.color: dropArea.containsDrag ? Theme.copperGlow : Theme.tokenAccentInteractive
+                    border.color: Theme.mxBleed ? Theme.swaRing(dropArea.containsDrag ? Theme.swaWeaveGlow : Theme.swaIceInk) : dropArea.containsDrag ? Theme.swaWeaveGlow : Theme.swaIceInk
                 }
             }
             Text {
                 id: ttl
                 anchors.top: face.bottom; anchors.topMargin: Theme.s3
-                x: Theme.px((parent.width - grid.tile) / 2)
+                x: (parent.width - grid.tile) / 2
                 width: grid.tile
                 horizontalAlignment: cell.round ? Text.AlignHCenter : Text.AlignLeft
                 text: grid.titleOf(cell.it)
-                color: Theme.text
+                color: Theme.swaTextValue
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
@@ -180,7 +179,7 @@ Item {
                 x: ttl.x; width: grid.tile
                 horizontalAlignment: ttl.horizontalAlignment
                 text: grid.subOf(cell.it)
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
@@ -238,18 +237,18 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.s8, 420)
         spacing: Theme.s3
-        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
+        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.swaIcePrime, 0.7) }
         Text {
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: grid.emptyTitle
-            color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+            color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
             wrapMode: Text.WordWrap; renderType: Theme.textCrisp
         }
         Text {
             visible: text.length > 0
             width: parent.width; horizontalAlignment: Text.AlignHCenter
             text: grid.emptyBody
-            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
             wrapMode: Text.WordWrap; renderType: Theme.textCrisp
         }
     }

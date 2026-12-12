@@ -38,10 +38,16 @@ Item {
     // track title: it keeps every track of one album on one colour.
     property string seed: ""
     property int radius: Theme.r2
-    property color hairline: Theme.soften(Theme.lookSeam, 0.45)
+    property color hairline: Theme.soften(Theme.seamInk, 0.45)
     // Off for the small shelf tiles, on for the hero. A blur pass per
     // tile across a Flow of eight is not worth what it buys at 168 px.
     property bool glow: false
+    // 12-11 theme master: opt-in. A sleeve with no cover is a Body black tile (was a grey up to sRGB 46), its
+    // edge the warm rim. Default false = every other caller unchanged.
+    property bool mx: false
+    // 12-11 black from the glass: opt-in. A sleeve with no cover is solid black (its pool and feather are the caller's),
+    // its initial a quiet white hairline letter; no band, no rim. Default false = every other caller unchanged.
+    property bool bleed: false
 
     readonly property bool ready: img.status === Image.Ready
 
@@ -67,8 +73,11 @@ Item {
     // is free to be anything, but a generated sleeve that is brighter or
     // more saturated than the real covers beside it pulls the eye to the
     // one album we know least about.
-    readonly property color _c1: Qt.hsla((_h % 360) / 360, 0.42, 0.34, 1)
-    readonly property color _c2: Qt.hsla(((_h % 360) + 38) % 360 / 360, 0.46, 0.17, 1)
+    // 12-09 (the owner, head): near-neutral dark sleeves. Was sat .42/.46 -> saturated teal/green/magenta
+    // squares = 'the whole app is teal'. Now a whisper of sat (.07) so albums still differ slightly, but
+    // they read as dark glass with no colour, like the rest of the system.
+    readonly property color _c1: Qt.hsla((_h % 360) / 360, 0.07, 0.17, 1)
+    readonly property color _c2: Qt.hsla(((_h % 360) + 38) % 360 / 360, 0.08, 0.10, 1)
 
     readonly property string _initial: {
         var s = (seed || "").replace(/^\s+/, "");
@@ -95,7 +104,6 @@ Item {
         anchors.fill: parent
         visible: false
         layer.enabled: true
-        layer.textureSize: Theme.texSize(width, height)
         Rectangle {
             anchors.fill: parent
             radius: root.radius
@@ -144,8 +152,8 @@ Item {
         radius: root.radius
         visible: !root.ready
         gradient: Gradient {
-            GradientStop { position: 0.0; color: root._c1 }
-            GradientStop { position: 1.0; color: root._c2 }
+            GradientStop { position: 0.0; color: root.bleed ? (Theme.mbGlass ? "transparent" : Theme.mbK0) : root.mx ? Theme.mxBodyTop : root._c1 }
+            GradientStop { position: 1.0; color: root.bleed ? (Theme.mbGlass ? "transparent" : Theme.mbK0) : root.mx ? Theme.mxBodyBot : root._c2 }
         }
 
         // A sleeve, not a swatch: a faint band across the lower third
@@ -157,7 +165,8 @@ Item {
             anchors.bottom: parent.bottom
             anchors.bottomMargin: Math.round(parent.height * 0.17)
             height: Math.max(1, Math.round(parent.height * 0.014))
-            color: Qt.rgba(1, 1, 1, 0.10)
+            visible: !root.bleed
+            color: root.mx ? Theme.mxA(Theme.mxWarm, Theme.mxLip) : Qt.rgba(1, 1, 1, 0.10)
         }
 
         Text {
@@ -165,10 +174,10 @@ Item {
             anchors.centerIn: parent
             anchors.verticalCenterOffset: -Math.round(parent.height * 0.05)
             text: root._initial
-            color: Qt.rgba(1, 1, 1, 0.20)
-            font.family: Theme.uiFont(Math.round(parent.height * 0.46))
+            color: root.bleed ? Theme.mbT3 : root.mx ? Theme.mxA(Theme.mxT1, 0.14) : Qt.rgba(1, 1, 1, 0.20)
+            font.family: root.bleed ? Theme.fUi : Theme.fUiTitle
             font.pixelSize: Math.round(parent.height * 0.46)
-            font.weight: Font.DemiBold
+            font.weight: root.bleed ? Font.Thin : Font.DemiBold
         }
     }
 
@@ -184,7 +193,8 @@ Item {
         anchors.fill: parent
         radius: root.radius
         color: "transparent"
+        visible: !root.bleed
         border.width: 1
-        border.color: root.hairline
+        border.color: root.mx ? Theme.mxA(Theme.mxWarm, Theme.mxRimBot) : root.hairline
     }
 }

@@ -139,7 +139,7 @@ ColumnLayout {
         Text {
             renderType: Theme.textCrisp
             text: qsTr("%1 selected · %2").arg(ip.selRows.length).arg(ip.s ? ip.s.fmtBytes(ip.selBytes) : "")
-            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+            color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
         }
         Item { Layout.fillWidth: true }
         SetButton { small: true; ghost: true; text: qsTr("Clear"); onClicked: ip.sel = {} }
@@ -152,7 +152,7 @@ ColumnLayout {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: qsTr("These came in as dependencies, and nothing installed needs them now.")
-            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+            color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
         }
         SetButton { small: true; icon: "trash"; text: qsTr("Uninstall all unneeded…"); onClicked: ip.s.askOrphans() }
     }
@@ -193,10 +193,6 @@ ColumnLayout {
         }
 
         delegate: Item {
-            Accessible.role: Accessible.ListItem
-            Accessible.name: String(row.modelData.name)
-            Accessible.focusable: true
-            Accessible.onPressAction: ip.s.openDetail(row.modelData)
             id: row
             required property var modelData
             required property int index
@@ -206,18 +202,19 @@ ColumnLayout {
             width: lv.width - Theme.s5
             height: 52
 
-            SmoothRect {
+            RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: rh.hovered || row.picked; litHover: row.picked ? 0.5 : 0.18; rimRest: 0.28
                 anchors.fill: parent; radius: Theme.r2
-                color: row.picked ? Theme.soften(Theme.accent, 0.18) : Theme.soften(Theme.void_, rh.hovered ? 0.44 : 0.24)
+                color: row.picked ? Theme.soften(Theme.swaAccFill, 0.18) : Theme.soften(Theme.swaVoid, rh.hovered ? 0.44 : 0.24)
                 border.width: Theme.hair
-                border.color: row.picked || row.cur ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.text, Theme.aWash)
+                border.color: row.picked || row.cur ? Theme.soften(Theme.swaSeamInk, 0.8) : Theme.soften(Theme.swaWashInk, Theme.aWash)
             }
-            Rectangle { visible: row.picked; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accent }
+            Rectangle { visible: !Theme.rose && (row.picked); anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.swaAccInk }
             Rectangle {
                 anchors.fill: parent; radius: Theme.r2; color: "transparent"; visible: row.cur
-                border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                border.width: 2; border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaRingInk, Theme.aFocus)) : Theme.soften(Theme.swaRingInk, Theme.aFocus)
             }
-            HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.picked }
+            HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.picked }
 
             RowLayout {
                 anchors.fill: parent
@@ -235,8 +232,9 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Text {
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: row.modelData.name
-                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                            color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             elide: Text.ElideRight
                             Layout.maximumWidth: 260
                             Layout.minimumWidth: 0
@@ -245,20 +243,21 @@ ColumnLayout {
                             renderType: Theme.textCrisp
                             visible: row.modelData.name !== row.modelData.id
                             text: row.modelData.id
-                            color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                             Layout.minimumWidth: 0
                             Layout.preferredWidth: 1
                         }
-                        StoreChip { visible: ip.s.updateIndex[row.modelData.id] !== undefined; text: qsTr("Update"); tone: Theme.copper }
-                        StoreChip { visible: row.modelData.orphan === true; text: qsTr("Unneeded"); tone: Theme.warn }
+                        StoreChip { visible: ip.s.updateIndex[row.modelData.id] !== undefined; text: qsTr("Update"); tone: Theme.swaWeave }
+                        StoreChip { visible: row.modelData.orphan === true; text: qsTr("Unneeded"); tone: Theme.swaWarnMi }
                     }
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.modelData.summary || ""
-                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
                     }
                 }
@@ -266,7 +265,7 @@ ColumnLayout {
                     renderType: Theme.textCrisp
                     Layout.preferredWidth: 120
                     text: row.modelData.version
-                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                    color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
                 }
                 Item {
@@ -279,14 +278,14 @@ ColumnLayout {
                     Layout.preferredWidth: 64
                     horizontalAlignment: Text.AlignRight
                     text: ip.s.fmtBytes(row.modelData.size)
-                    color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 })
+                    color: Theme.swaText; font.family: Theme.swaNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 })
                 }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.preferredWidth: 78
                     horizontalAlignment: Text.AlignRight
                     text: ip.s.fmtDate(row.modelData.date)
-                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                    color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                 }
                 RowLayout {
                     Layout.fillWidth: false
@@ -301,6 +300,7 @@ ColumnLayout {
             }
             HoverHandler { id: rh }
             TapHandler {
+                id: rfTap1
                 acceptedButtons: Qt.LeftButton
                 onTapped: function (ev) { lv.forceActiveFocus(); ip.pick(row.index, ev.modifiers); }
                 onDoubleTapped: { if (row.modelData.desktop) ip.s.launch(row.modelData); else ip.s.openDetail(row.modelData); }
@@ -311,12 +311,19 @@ ColumnLayout {
             }
         }
 
+        SetEmpty {
+            visible: Theme.mxBleed && ip.rows.length === 0
+            anchors.fill: parent
+            icon: ip.s && !ip.s.instLoaded ? "clock" : ip.filt.length ? "search" : "box"
+            title: ip.s && !ip.s.instLoaded ? qsTr("Reading what is installed…") : ip.filt.length ? qsTr("Nothing installed matches “%1”").arg(ip.filt) : qsTr("Nothing to show here")
+            text: ip.s && !ip.s.instLoaded ? "" : ip.filt.length ? qsTr("Try fewer letters, or another list above.") : qsTr("Nothing on this computer is in this list. Pick another one above, or find something on Home.")
+        }
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
-            visible: ip.rows.length === 0
+            visible: !Theme.mxBleed && ip.rows.length === 0
             text: ip.s && !ip.s.instLoaded ? qsTr("Reading what is installed…") : ip.filt.length ? qsTr("Nothing installed matches “%1”.").arg(ip.filt) : qsTr("Nothing to show here.")
-            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }
     }
 }

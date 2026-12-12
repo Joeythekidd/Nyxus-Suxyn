@@ -721,8 +721,8 @@ not be listed instead of showing an empty list you might mistake for
 Restore points are not backups. A backup lives on a different disk. The same
 Backup & rollback page has the off-disk side: choose a drive or folder for
 backups, and the machine copies your files there every night when it is
-available; see *Backups*. Updates also run by themselves each morning; see
-*Automatic updates*.
+available; see *Backups*. Updates are never installed behind your back; see
+*Automatic updates* for the background check.
 """,
     ),
 
@@ -1383,7 +1383,8 @@ every NYXUS app behaves*.
 
 * **Chromium** — the web browser links open in by default. Streaming
   sites need Widevine fetched on this machine; see *Installing apps*.
-* **Thunderbird** — email.
+* **Thunderbird** — the big desktop mail program. The built-in **Mail** covers
+  everyday mail and can be made the default in Settings ▸ Apps & defaults.
 * **Steam** — games, including a great many Windows games through Proton. It is
   installed from the Store; it is not on every machine.
 * **mpv** — video playback.
@@ -1451,8 +1452,9 @@ the page that explains each one.
 ## Looking after the machine
 
 * **Backups** run every night to an external drive when it is plugged in,
-  and the machine **updates itself** early each morning without ever
-  restarting on you. See *Backups* and *Automatic updates*.
+  and the machine checks for updates in the background and tells you when
+  some are waiting; it never installs or restarts on its own. See *Backups*
+  and *Automatic updates*.
 * **Home Base** is the small control room for the other machines at home.
   See *Home Base*.
 """,
@@ -1847,12 +1849,12 @@ APPS, so the other tabs stay tidy. Typing a name finds them anywhere.
     Topic(
         "homebase", "Home Base", "Apps",
         "The control room for the other machines at home.",
-        "home base,homebase,wall,ideapad,wake,approve,approval,approvals,"
+        "home base,homebase,wall,wake,approve,approval,approvals,"
         "notifications,alerts,backups,terminal,fleet,other machines",
         """
 # Home Base
 
-**Home Base** (also called the **IdeaPad Wall**) is the app for keeping an eye
+**Home Base** is the app for keeping an eye
 on the other computers at home. Open it from the Start menu.
 
 It opens in a **terminal window**, a text screen with a list. That is
@@ -2040,33 +2042,34 @@ files on another disk. You want both. See *Updates and restore points*.
 
     Topic(
         "auto-updates", "Automatic updates", "Your machine",
-        "The machine updates itself early in the morning, and never restarts.",
-        "automatic,auto update,autoupdate,updates,overnight,nightly,pacman,"
+        "The machine checks for updates in the background and tells you; it installs nothing by itself.",
+        "automatic,auto update,autoupdate,updates,notification,check,pacman,"
         "snapshot,reboot,restart,unattended",
         """
 # Automatic updates
 
-Every morning at about **4:30**, if the machine is on, it quietly updates.
+Nothing is installed without you. What runs by itself is a **check**.
 
-## What it does, in order
+## What the background check does
 
-1. Takes a **restore point**, so a bad update can be rolled back.
-2. Installs all waiting updates.
-3. On machines with an NVIDIA graphics card, checks that the graphics driver
-   still builds for the new kernel.
-4. Sends a short note to your phone saying how it went.
+A small background job looks for waiting updates about twenty minutes after
+you sign in and then every six hours. When something is waiting it sends one
+desktop notification; the button opens the Store on its Updates page. It uses
+a private copy of the package database, so it never leaves the system half
+updated, and it installs nothing.
 
 ## What it never does
 
-It **never restarts** the computer. If a new kernel arrived, the Updates page
-tells you a restart is recommended, and you choose when. Until then,
-everything keeps working.
+It never installs updates, never restarts the computer and never sends
+anything to a phone. Installing is always your decision: Settings ▸
+**Updates** ▸ **Install updates**, which takes a restore point first. See
+*Updates and restore points*. If a new kernel arrived, restart when it suits
+you; until then everything keeps working.
 
-## Turning it off, or checking on it
+## Turning it off
 
-Settings ▸ **Updates** shows what happened last time. If an update goes wrong,
-Settings ▸ **Backup & rollback** has the restore point it made first. See
-*Updates and restore points*.
+Create an empty file named `update-check.disabled` in `~/.config/nyxus/` and
+the check stops. Delete the file to turn it back on.
 """,
     ),
 
@@ -2122,46 +2125,67 @@ kept in the same store and rings from the desktop. See *Calendar*.
 
     Topic(
         "calendar-app", "Calendar", "Apps",
-        "Events with times, editing, repeating, reminders and importing .ics files.",
+        "Month, week, day, agenda and year views; repeating events; alerts; several calendars; subscriptions and CalDAV accounts.",
         "calendar,event,events,appointment,schedule,repeat,recurring,daily,"
-        "weekly,monthly,yearly,remind,reminder,all day,ics,import,ical,google,"
-        "outlook,edit,delete",
+        "weekly,monthly,yearly,remind,reminder,alert,all day,ics,import,export,ical,google,"
+        "outlook,edit,delete,subscribe,webcal,caldav,nextcloud,account,sync,time zone,search",
         """
 # Calendar
 
-Open **Calendar** from the Start menu. It shows a month, and the day you pick
-is listed beside it. **Today** jumps back to now.
+Open **Calendar** from the Start menu. Pick a view at the top: **Day**,
+**Week**, **Month**, **Year** or **Agenda** (keys **1**–**5**, or D, W, M, Y, A).
+**Today** (key **T**) jumps back to now; the arrow keys move the chosen day.
 
 ## Adding an event
 
-Press **＋ New event**. An event has a title, a date, and either a **start
-time** (with an optional end time) or **All day**. You can give it a category,
-which shows as a coloured mark in the month and the day list.
+Press **＋ New** (or **Ctrl+N**), double-click a day, or drag across hours in
+the week or day view. Or type a line such as *Lunch with Sam tomorrow 12:30
+@Cafe #work* in the box beside the month (**Q**). An event can be all-day,
+run over several days, sit in another time zone, have invitees and up to five
+alerts.
 
-## Editing
+## Changing and moving
 
-Each event in the day list has **Edit** and **Delete** buttons. **Edit** opens
-the same box with everything filled in, and **Save** keeps the changes.
+Double-click an event (or choose it with **Tab** and press **Enter**) to open
+it. Drag it to another day or time; drag its bottom edge to make it longer.
+Right-click for Duplicate, Move to another calendar, Export and Delete.
+**Delete** asks first, and **Ctrl+Z** undoes the last change.
 
 ## Repeating
 
-**Repeat** can be Never, Daily, Weekly, Monthly or Yearly. A change to a
-repeating event applies to the whole series, not just one day. Monthly events
-on the 31st fall on the last day of shorter months.
+Repeat daily, weekly (on chosen weekdays), monthly (by date or *2nd Tuesday*)
+or yearly, every N, until a date or a number of times. Changing one day of a
+repeating event asks whether you mean **this event**, **this and following**
+or **all events**; a day changed on its own stays linked to its series.
 
-## Reminders
+## Alerts
 
-**Remind me** can be at the time of the event, 10 minutes, 1 hour or 1 day
-before. The reminder rings from the desktop itself, so it works with the
-Calendar closed; see *Clock, alarms and reminders*.
+Alerts ring from the desktop itself, so they work with Calendar closed and
+after a restart; see *Clock, alarms and reminders*. A calendar can be muted.
 
-## Importing a calendar file
+## Several calendars
 
-Calendar can read **.ics** files, which is what Google Calendar, Outlook and
-phones export. Type or paste the file's path in the **Import .ics file path**
-box and press **Import**. It tells you how many events were added and how many
-were skipped. Repeats of daily, weekly, monthly and yearly kinds come across;
-fancier repeat rules may be simplified.
+Make calendars in the left column, each with its own colour. Tick one to hide
+or show it, or right-click it for *Show only this one*, rename, export or
+delete. Categories filter what you see.
+
+## Importing and exporting
+
+**Ctrl+I** imports an **.ics** file (or drop one on the window); **Ctrl+E**
+exports a calendar, the shown ones or one event. Repeats, skipped days, days
+changed on their own, alerts, invitees and time zones come across both ways.
+
+## Subscribing and accounts
+
+*Subscribe…* follows a calendar address (**webcal://** or **https://**, such
+as a school or sports calendar). It refreshes on its own and is read-only;
+if a refresh fails the last copy stays and the calendar says why.
+
+A **CalDAV** account (Nextcloud, Fastmail, iCloud with an app password …) is
+added in **Settings › Online accounts** (or *Add a calendar account* in the
+⋯ menu). Its calendars sync both ways: events you add or change here are
+saved on the server. Only secure (https) servers are used, and the password is
+kept in the system keyring, never in a file.
 """,
     ),
 
@@ -2238,25 +2262,159 @@ Settings ▸ **Apps** ▸ **Notes** has the type size, the sidebar and autosave.
 
     Topic(
         "reader-app", "Reader", "Apps",
-        "Open and read PDF files.",
-        "reader,pdf,document,read,print,find,page,contents,bookmarks",
+        "Read PDF, EPUB, Markdown and text books, with a library, highlights and notes.",
+        "reader,pdf,epub,ebook,book,document,read,print,find,page,contents,bookmarks,highlight,notes,library",
         """
 # Reader
 
-Open **Reader** from the Start menu, then use **Open a PDF**. Reader reads
-**PDF** files.
+Open **Reader** from the Start menu. It reads **PDF**, **EPUB**, **Markdown**
+and plain **text** files. **Open** (Ctrl+O) uses the Nyxus Open dialog.
+
+## The library
+
+Every book you open goes on the **library shelf**, with its cover, how far you
+have read and when. **Continue reading** takes you back to the exact place.
+Sort by recent, title, author or progress, or add a whole folder of books.
 
 ## Getting around
 
-A strip of pages runs down the side, with **Pages**, **Contents** and
-**Marks** tabs. Type a page number and press **Go** to jump to it. **Fit
-width** and **Fit page** change the zoom.
+The side panel (F9) has the **Contents**, your **Bookmarks** and your
+**Notes**. The arrow keys, Page Up / Page Down and Space turn pages; Home and
+End go to the start and end. The bottom bar shows the chapter, how far through
+the book you are and the reading time left.
+
+## Highlights and notes
+
+Select text to highlight it in a colour (Ctrl+H) or add a note to it (N).
+Ctrl+B bookmarks the place you are reading. Notes can be copied or exported.
+
+## Type and page
+
+**Aa** sets the page colour (Paper, Sepia, Night), the typeface, size, line
+spacing, width and margins, and scroll or page layout.
 
 ## Find and print
 
-**Find** searches the whole document and tells you how many matches there are
-and which page each is on. **Print** sends the document to a printer (see
-*Printers and scanners*).
+**Find** (Ctrl+F) searches the whole book and shows each match. **Print**
+(Ctrl+P) sends it to a printer (see *Printers and scanners*).
+""",
+    ),
+
+    Topic(
+        "text-editor-app", "Text Editor", "Apps",
+        "Edit text and code with tabs, colours, find and replace.",
+        "text,editor,code,notepad,txt,tabs,find,replace,syntax,save,encoding",
+        """
+# Text Editor
+
+Open **Text Editor** from the Start menu, or open any text or code file from
+Files. **New** (Ctrl+N) starts a new tab; **Open** (Ctrl+O) and **Save as**
+use the Nyxus dialogs.
+
+## Never lose an edit
+
+Unsaved text is kept safe as you type, even if the window or the computer
+closes; it comes back the next time. Turn on **Save files automatically** in
+the More menu to save as you go. If another program changes a file you have
+open, the editor says so and lets you load theirs or keep yours.
+
+## Code
+
+Python, JavaScript, QML, JSON, shell, C, Rust, Go, CSS, HTML, Markdown, INI,
+YAML, Lua, SQL and diff files are coloured. Line numbers, the current line and
+matching brackets are shown. Ctrl+/ comments lines, Ctrl+D duplicates,
+Alt+Up / Alt+Down move them, Tab / Shift+Tab indent.
+
+## Find and replace
+
+Ctrl+F finds (match case, whole word, regular expressions); Ctrl+H replaces;
+Ctrl+G goes to a line. The status bar shows the line and column, the
+language, the indentation, the encoding and the line endings; click any of
+them to change it. Ctrl+? lists every shortcut.
+""",
+    ),
+
+    Topic(
+        "mail-app", "Mail", "Apps",
+        "Read and send email from all your accounts in one place.",
+        "mail,email,inbox,imap,smtp,gmail,outlook,icloud,yahoo,aol,fastmail,proton,app password,compose,reply,attachments,snooze,schedule,send later,undo send,undo delete,trash,archive,rules,filters,vip,signature,unsubscribe,mailto,eml,default mail app",
+        """
+# Mail
+
+Open **Mail** and type your address. Mail knows the big providers (iCloud,
+Gmail, Outlook and Hotmail, Yahoo, AOL, Fastmail, Proton through its Bridge)
+and fills in their servers by itself. For any other address it asks only
+that address's own domain where its mail lives, and says so while it looks.
+Adding an account takes well under a minute.
+
+## Passwords
+
+* **iCloud** — make an *app-specific password* at account.apple.com
+  (Sign-In and Security ▸ App-Specific Passwords) and use your full iCloud
+  address as the user name. The sign-in sheet links straight to that page.
+* **Gmail** — turn on 2-Step Verification, then make an *app password*.
+  Archive in Gmail means *All Mail*, and your labels are listed under
+  **Labels**.
+* **Outlook / Hotmail** — Microsoft only allows its own sign-in page. Mail
+  shows a short code and the page to type it on.
+
+Passwords stay in the system keyring (or a private file only you can read);
+they never appear in settings or logs. Connections are always checked
+(TLS), and Mail warns before using a server without encryption.
+
+## Many accounts
+
+Every account gets its own colour. **All inboxes** shows them together, and
+**VIP**, **Flagged**, **Snoozed**, **Follow-ups**, **Drafts** and
+**Scheduled** gather mail across them all. Right-click an account to rename
+it, change its colour, signature or extra *From* addresses, move it up or
+down, or remove it.
+
+## Reading
+
+Choose the reading pane on the right, below or off, the list density and
+how many preview lines show (More ▸ Preferences). Conversations are grouped,
+or switch that off. Pictures from the internet are blocked until you choose
+**Show pictures**. A link whose text names one site but goes to another is
+flagged before it opens, and every link's real address shows at the bottom
+of the window first. Risky attachments ask before they open. Mailing lists
+get a one-click **Unsubscribe**.
+
+## Writing
+
+**New** (Ctrl+N), **Reply** (Ctrl+R), **Reply all** (Ctrl+Shift+R) and
+**Forward** (Ctrl+Shift+F). Write in rich text (bold, lists, links,
+pictures) or plain text; spelling is underlined as you type. Addresses
+complete from people you have written to. Drop files in to attach them, and
+drag attachments out to save them. Mail warns if the message says
+"attached" but nothing is, or if the files are too big for your provider.
+After **Send** you have a few seconds to **Undo**; **Send later** picks a
+time, and **Follow up** reminds you if nobody answers. Templates hold the
+replies you send often.
+
+## Staying on top of it
+
+* **Delete** (Del) moves a message to the Trash, **Archive** (E) files it
+  away and **Move** (V) puts it in any folder. Each one shows an **Undo**
+  button for ten seconds (or press Ctrl+Z), and the message goes back where
+  it was.
+* **Snooze** (B) hides a message until later; **Remind me** brings it back.
+* **Flag** in seven colours, **star** (S), **mute** a noisy conversation (M).
+* **VIP** senders get their own list and can be the only ones that notify.
+* **Block** a sender, or make a **rule** from any message (More ▸ Rules)
+  to file, flag, mark read or forward mail as it arrives.
+* **Search** understands from:, to:, subject:, has:attachment, is:unread,
+  before: and after:; save any search to the side list.
+
+New mail arrives instantly (push), notifications have **Reply** and
+**Archive** buttons, and the taskbar shows how many are unread. Mail keeps
+working with its window closed, and reconnects by itself after a drop.
+
+## Default mail app
+
+Settings ▸ Apps & defaults ▸ Email makes Mail open *mailto:* links and saved
+*.eml* messages; switching back to Thunderbird is the same place. Press **?**
+in Mail for every keyboard shortcut.
 """,
     ),
 

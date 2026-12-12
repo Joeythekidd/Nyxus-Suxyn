@@ -81,7 +81,7 @@ bool LoudnessScanner::parse(const QString &log, LoudnessInfo &out)
     return true;
 }
 
-bool LoudnessScanner::measure(const QString &path, LoudnessInfo &out)
+bool LoudnessScanner::measure(const QString &path, LoudnessInfo &out, const QAtomicInt *stop)
 {
     const QString ffmpeg = tool("ffmpeg");
     if (ffmpeg.isEmpty()) return false;
@@ -105,6 +105,9 @@ bool LoudnessScanner::measure(const QString &path, LoudnessInfo &out)
     // A three-hour mix decodes in about a minute; anything past ten is stuck.
     QDeadlineTimer dl(10 * 60 * 1000);
     while (p.state() != QProcess::NotRunning && !dl.hasExpired()) {
+        // The app is closing: a long mix can take a minute to decode, far
+        // past the 15 s the scanner's destructor waits for this thread.
+        if (stop && stop->loadRelaxed()) { p.kill(); p.waitForFinished(2000); return false; }
         p.waitForReadyRead(500);
         log += p.readAll();
         if (log.size() > 4 * 1024 * 1024) log = log.right(1024 * 1024);
@@ -137,8 +140,16 @@ LoudnessScanner::~LoudnessScanner()
 {
     if (m_worker) {
         m_worker->shutdown();
-        m_worker->wait(15000);
-        delete m_worker;
+        // Deleting a QThread that is still running aborts the process (the
+        // 12-09 Media core dump, from the library scan). An ffmpeg measure
+        // that outlives the wait is left to end with the process instead.
+        if (m_worker->wait(15000)) {
+            delete m_worker;
+        } else {
+            qWarning("LoudnessScanner: worker still busy after 15 s; leaving it to finish with the process");
+            m_worker->setParent(nullptr);
+        }
+        m_worker = nullptr;
     }
 }
 
@@ -234,6 +245,7 @@ void LoudnessWorker::setBackground(bool on)
 
 void LoudnessWorker::shutdown()
 {
+    m_stop.storeRelaxed(1);
     QMutexLocker l(&m_mx);
     m_quit = true;
     m_wake.wakeAll();
@@ -302,8 +314,9 @@ void LoudnessWorker::run()
             }
             m_owner->m_busy.storeRelaxed(1);
             LoudnessInfo li;
-            const bool ok = LoudnessScanner::measure(path, li);
+            const bool ok = LoudnessScanner::measure(path, li, &m_stop);
             m_owner->m_busy.storeRelaxed(0);
+            if (m_stop.loadRelaxed()) break;   // cut short, not failed: never record it as ok=0
             QSqlQuery ins(db);
             ins.prepare("INSERT OR REPLACE INTO loudness(path, mtime, size, lufs, peak, duration, lead_end, "
                         "tail_start, has_tags, scanned_at, ok) VALUES(?,?,?,?,?,?,?,?,?,?,?)");

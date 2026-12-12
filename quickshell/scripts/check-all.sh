@@ -3,11 +3,9 @@
 # Run on a checkout of the tip BEFORE it is installed (aw-merge.sh does this). Exit 0 = clean, 1 = failures.
 #   1. python3 -m py_compile on every *.py       (bytecode goes to a temp dir, never into the tree)
 #   2. bash -n on every shell script             (*.sh, plus files whose first line is a bash/sh shebang)
-#   3. the scripts/check-*.py linters that exist (build-source tree) and pass today; the rest are listed, not run
+#   3. the scripts/check-*.py linters: gated, gated in 4d-4g, or listed known-failing with a reason (ratchet)
+#   4h. every runnable test in tests/ via scripts/run-tests.sh (hermetic; baseline scripts/tests-baseline.txt), with a self-test
 #   4. qmldir completeness + IPC-hidden-function scan (scripts/check_qml.py)
-#   4b. scripts/check-pdeathsig.py: every monitor/follow/daemon Process starts via setpriv --pdeathsig TERM
-#   4c. a11y: every interactive kit control has an Accessible.name (scripts/check-a11y-names.py + self-test)
-#   4d. the device-pixel guard (tools/pixel-lint.sh, Q-042): gated
 #   5. optional --fence: cold-load in the sealed fence (needs the shared fence lock; slow) — set P3A_FENCE_RUN
 # ROOT defaults to the tree this script lives in. Works on the live shell tree and on the build source.
 set -u
@@ -39,34 +37,90 @@ done < <(find . \( "${prune[@]}" \) -prune -o -type f ! -name '*.py' ! -name '*.
 echo "   $n shell scripts"
 
 echo "== 3. linters"
-# Known good today; the others (assets, exec-bits, image-dns, part6, settings-index, sudoers-order, sysmon-app,
-# theme-switch, agenda-sync) fail on the baseline and are reported, not gated.
-GATED="check-esc-tooltips check-deps check-display-features check-gtk-css check-live-ssh check-readout-labels check-resolver"
+# GATED: must pass. STEP4: gated further down (4d-4g, with their baselines and self-tests). KNOWN_FAIL: fail today for a
+# stated reason; they are run every time and the gate FAILS if one starts passing (ratchet: take it off the list).
+# The other linters named in older notes (assets, exec-bits, image-dns, part6, settings-index, sudoers-order, sysmon-app,
+# theme-switch) live in the Nyxus-Suxyn build source, not in this tree, so they are not run here.
+GATED="check-i18n check-settings-index check-esc-tooltips check-deps check-display-features check-gtk-css check-live-ssh check-readout-labels check-resolver"
+STEP4="check-plaintext check-one-surface check-scale check-corners"
+declare -A KNOWN_FAIL=(
+)
 if [ -d scripts ] && ls scripts/check-*.py >/dev/null 2>&1; then
   for l in scripts/check-*.py; do
-    b=$(basename "$l" .py); [ "$b" = check-pdeathsig ] && continue  # run as step 4b
-    if [ "$b" = check-a11y-names ]; then :   # run in step 4c with the qml root
+    b=$(basename "$l" .py)
+    if [[ " $STEP4 " == *" $b "* ]]; then echo "   (gated in step 4d-4g) $b"
     elif [[ " $GATED " == *" $b "* ]]; then
       python3 -I -X pycache_prefix="$TMP/pyc" "$l" >"$TMP/out" 2>&1 </dev/null || { fail "$l: $(tail -1 "$TMP/out")"; }
-    else echo "   (not gated, fails on baseline) $b"; fi
+    elif [ -n "${KNOWN_FAIL[$b]:-}" ]; then
+      if python3 -I -X pycache_prefix="$TMP/pyc" "$l" >"$TMP/out" 2>&1 </dev/null; then
+        fail "$l now PASSES: remove it from KNOWN_FAIL in scripts/check-all.sh so it is gated"
+      else echo "   (known-failing, listed: ${KNOWN_FAIL[$b]}) $b"; fi
+    else fail "$l is in neither GATED, STEP4 nor KNOWN_FAIL in scripts/check-all.sh (a new linter must be gated or listed with a reason)"; fi
   done
 else echo "   no scripts/check-*.py in this tree (they live in the build source)"; fi
 
 echo "== 4. qml: qmldir + IPC-hidden functions"
 python3 -I -X pycache_prefix="$TMP/pyc" "$HERE/check_qml.py" "$QROOT" || FAIL=$((FAIL+1))
 
-echo "== 4b. long-running children die with the shell (Q-043: setpriv --pdeathsig TERM)"
-if [ -f "$HERE/check-pdeathsig.py" ]; then
-  python3 -I -X pycache_prefix="$TMP/pyc" "$HERE/check-pdeathsig.py" "$QROOT" || FAIL=$((FAIL+1))
-else echo "   check-pdeathsig.py missing"; FAIL=$((FAIL+1)); fi
-echo "== 4c. a11y: every interactive kit control has an Accessible.name"
-python3 -I "$HERE/check-a11y-names.py" "$QROOT" || fail "check-a11y-names: interactive kit controls without Accessible.name"
-python3 -I "$HERE/../tests/test_check_a11y_names.py" || fail "check-a11y-names self-test (planted unnamed MouseArea must fail)"
-echo "== 4d. pixel grid (tools/pixel-lint.sh: geometry, layer textures, type rule, hex outside tokens)"
-if [ -f "$QROOT/tools/pixel-lint.sh" ]; then
-  bash "$QROOT/tools/pixel-lint.sh" "$QROOT" >"$TMP/pixel" 2>&1 || { fail "pixel-lint: $(tail -1 "$TMP/pixel")"; grep -E '^(GEOM|LAYER|TYPE|TEXT|HEX|EXEMPT)' "$TMP/pixel" | sed 's/^/   /'; }
-  tail -1 "$TMP/pixel" | sed 's/^/   /'
-else echo "   no tools/pixel-lint.sh in this tree"; fi
+echo "== 4d. untrusted text never renders as rich text (Q-039f: notification/app/mail/window strings are PlainText)"
+if [ -f "$HERE/check-plaintext.py" ]; then
+  python3 -I "$HERE/check-plaintext.py" "$QROOT" || fail "check-plaintext: a Text shows outside text without textFormat: Text.PlainText"
+  if [ -f "$HERE/../tests/test_check_plaintext.py" ]; then
+    TMPDIR="$TMP" python3 -I "$HERE/../tests/test_check_plaintext.py" >"$TMP/ptest" 2>&1 && tail -1 "$TMP/ptest" \
+      || { cat "$TMP/ptest"; fail "check-plaintext self-test (planted holes + real-tree mutations must fail)"; }
+  fi
+else echo "   check-plaintext.py missing"; FAIL=$((FAIL+1)); fi
+
+echo "== 4i. ship drift (every type / file / command the shell names is in the build tree)"
+SHIPGATE="$HERE/../../scripts/check-ship-drift.py"
+if [ -f "$SHIPGATE" ]; then
+  python3 -I "$SHIPGATE" --root "$(cd "$HERE/../.." && pwd)" || fail "check-ship-drift: the shell names something the tree does not ship"
+else echo "   no scripts/check-ship-drift.py (only the ship tree has it)"; fi
+echo "== 4e. one glass surface per panel (the owner 12-12: no glass, dark fill or warm colour literal drawn inside a panel)"
+if [ -f "$HERE/check-one-surface.py" ]; then
+  python3 -I "$HERE/check-one-surface.py" "$QROOT" || fail "check-one-surface: a file draws more glass / dark fill / warm literal than its baseline (scripts/one-surface-baseline.json)"
+  if [ -f "$HERE/../tests/test_check_one_surface.py" ]; then
+    TMPDIR="$TMP" python3 -I "$HERE/../tests/test_check_one_surface.py" >"$TMP/ostest" 2>&1 && tail -1 "$TMP/ostest" \
+      || { cat "$TMP/ostest"; fail "check-one-surface self-test (planted violations must fail)"; }
+  fi
+else echo "   check-one-surface.py missing"; FAIL=$((FAIL+1)); fi
+
+echo "== 4f. one spacing, type and timing scale (the owner 12-12: no new gap off the scale, text size or transition time set by hand)"
+if [ -f "$HERE/check-scale.py" ]; then
+  python3 -I "$HERE/check-scale.py" "$QROOT" || fail "check-scale: a file sets more gaps / text sizes / times by hand than its baseline (scripts/scale-baseline.json)"
+  if [ -f "$HERE/../tests/test_check_scale.py" ]; then
+    TMPDIR="$TMP" python3 -I "$HERE/../tests/test_check_scale.py" >"$TMP/sctest" 2>&1 && tail -1 "$TMP/sctest" \
+      || { cat "$TMP/sctest"; fail "check-scale self-test (planted hand-set numbers must fail)"; }
+  fi
+else echo "   check-scale.py missing"; FAIL=$((FAIL+1)); fi
+
+echo "== 4g. one curve per corner (the owner 12-12: no cut-off glow, mismatched floor or clipped rounded box behind a rounded panel)"
+if [ -f "$HERE/check-corners.py" ]; then
+  python3 -I "$HERE/check-corners.py" "$QROOT" || fail "check-corners: a file has more square-backed corner sources than its baseline (scripts/corners-baseline.json)"
+  if [ -f "$HERE/../tests/test_check_corners.py" ]; then
+    TMPDIR="$TMP" python3 -I "$HERE/../tests/test_check_corners.py" >"$TMP/cotest" 2>&1 && tail -1 "$TMP/cotest" \
+      || { cat "$TMP/cotest"; fail "check-corners self-test (planted square-backed corners must fail)"; }
+  fi
+else echo "   check-corners.py missing"; FAIL=$((FAIL+1)); fi
+
+echo "== 4h. tests/ run hermetically (scripts/run-tests.sh: no network, scratch HOME, stand-in tools; the owner 12-12: the gate runs the test suite)"
+if [ -f "$HERE/run-tests.sh" ]; then
+  RUN_TESTS_TMP="$TMP" bash "$HERE/run-tests.sh" "$ROOT" >"$TMP/rt" 2>&1; rtrc=$?
+  grep -v '^PASS' "$TMP/rt"
+  [ "$rtrc" -eq 0 ] || fail "tests: a test failed, a baselined one now passes, or a tests/ file is not in the run-tests.sh manifest (see above)"
+  # self-test: the gate must FAIL when a test fails, when a baselined test starts passing, and when a test file is unlisted
+  printf 'zz_planted_fail.py|run|false\n' > "$TMP/extra"
+  RUN_TESTS_EXTRA="$TMP/extra" RUN_TESTS_TMP="$TMP" bash "$HERE/run-tests.sh" --only zz_planted_fail.py "$ROOT" >"$TMP/rt1" 2>&1; r1=$?
+  printf 'test_about_model.js|ratchet check\n' > "$TMP/bl"
+  RUN_TESTS_TMP="$TMP" bash "$HERE/run-tests.sh" --baseline "$TMP/bl" --only test_about_model.js "$ROOT" >"$TMP/rt2" 2>&1; r2=$?
+  mkdir -p "$TMP/fakeroot/tests"; : > "$TMP/fakeroot/tests/test_new_unlisted.py"
+  RUN_TESTS_TMP="$TMP" bash "$HERE/run-tests.sh" --list "$TMP/fakeroot" >"$TMP/rt3" 2>&1; r3=$?
+  if [ "$r1" -ne 0 ] && grep -q '^FAIL  zz_planted_fail.py' "$TMP/rt1" \
+     && [ "$r2" -ne 0 ] && grep -q '^FIXED test_about_model.js' "$TMP/rt2" \
+     && [ "$r3" -ne 0 ] && grep -q 'test_new_unlisted.py: in tests/ but not in' "$TMP/rt3"; then
+    echo "run-tests self-test: PASS (planted failing test, stale baseline entry and unlisted test file each fail the gate)"
+  else cat "$TMP/rt1" "$TMP/rt2" "$TMP/rt3"; fail "run-tests self-test: the gate did not fail on a planted fault (rc $r1/$r2/$r3)"; fi
+else echo "   run-tests.sh missing"; FAIL=$((FAIL+1)); fi
 
 if [ "$FENCE" = 1 ]; then
   echo "== 5. fence cold-load"

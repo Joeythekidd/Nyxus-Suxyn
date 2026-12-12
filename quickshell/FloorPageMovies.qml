@@ -193,7 +193,7 @@ Item {
                 anchors.right: art.right
                 anchors.bottom: art.bottom
                 height: Theme.s3
-                color: Theme.elevated
+                color: Theme.sheetInk
                 Rectangle {
                     width: Math.round(parent.width * Math.max(0, Math.min(1, card.watched)))
                     height: parent.height
@@ -226,9 +226,10 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 width: parent.width
+                textFormat: Text.PlainText
                 text: String(card.show.title || "")
                 color: card.hot ? Theme.icePlumGlow : Theme.textMuted
-                font.family: Theme.fUiTitle
+                font.family: Theme.fUi
                 font.pixelSize: Theme.tTitle
                 font.weight: card.hot ? Theme.wStrong : Theme.wBody
                 wrapMode: Text.WordWrap
@@ -239,6 +240,7 @@ Item {
                 renderType: Theme.textCrisp
                 width: parent.width
                 visible: String(card.show.sub || "").length > 0
+                textFormat: Text.PlainText
                 text: String(card.show.sub || "")
                 color: Theme.textDim
                 font.family: Theme.fUi
@@ -270,11 +272,12 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: page.featured
                           ? (page.featured.title + "  ·  " + page.featured.sub)
                           : qsTr("Midnight Society  ·  official playlists")
                     color: Theme.textMuted
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tTitle
                     elide: Text.ElideRight
                 }
@@ -287,7 +290,7 @@ Item {
                 CutRect {
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.elevated
+                    color: Theme.sheetInk
                     borderWidth: Theme.lookOutlineW
                     borderColor: Theme.soften(Theme.icePlumGlow, backHov.hovered ? 0.90 : 0.45)
                 }
@@ -296,7 +299,7 @@ Item {
                     anchors.centerIn: parent
                     text: qsTr("Esc  ·  home")
                     color: Theme.icePlumGlow
-                    font.family: Theme.fUiTitle
+                    font.family: Theme.fUi
                     font.pixelSize: Theme.tTitle
                     font.weight: Theme.wStrong
                 }
@@ -326,6 +329,7 @@ Item {
                     spacing: Theme.s4
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: String(shelf.modelData.name || "")
                         color: Theme.icePlumGlow
                         font.family: Theme.fUiTitle

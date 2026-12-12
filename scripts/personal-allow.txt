@@ -1,0 +1,49 @@
+# check-personal.py allowlist: path-glob<TAB>regex<TAB>reason
+iso-builder/*	gowski|cosmic|alienware|100\.64	guards that REFUSE to bake the baker's account/host/tailnet (hygiene builder's tree)
+iso-builder/*	.*	iso-builder is owned by the hygiene builder; its remaining mentions are guards/comments
+bin/nyxus-deleak-home	.*	guard: rewrites baker home paths
+bin/nyxus-radial-greeter	.*	greeter file: protected, not edited by this lane (comment only)
+scripts/install-greeter.sh	.*	greeter-adjacent comment, protected lane
+scripts/ship-drift-allow.txt	homepod	records why the optional helper is not shipped
+quickshell/EmojiList.js	.*	emoji keywords
+quickshell/SetPageSound.qml	homepod|party	HomePod is an Apple product name; the card is hidden unless the optional helper exists
+quickshell/SetPageSecurity.qml	.*	optional integration with a third-party EDR daemon; card hidden unless installed
+quickshell/SetPageServices.qml	.*	never offer actions on the optional EDR units
+quickshell/SetPageLogs.qml	.*	never list the optional EDR units
+quickshell/Launcher.qml	helm	icon tint for an optional extras tile
+tools/harvest.exclude	.*	exclude list
+MAINTAINING.md	.*	maintainer doc, not an end-user doc
+docs/internal/ARCADE-CENTER.md	.*	planning doc, not end-user
+docs/internal/FLOOR-LIBRARY.md	.*	planning doc
+docs/LICENSES-AUDIT.md	.*	audit snapshot
+docs/internal/PACKAGED-DESKTOP-PROPOSAL.md	.*	proposal doc
+docs/RELEASE-CHECKLIST.md	.*	maintainer release log
+iso-builder/*.md	.*	iso-builder docs (hygiene builder)
+*	Joeythekidd	the project's own public repository URL (the maintainer's account name), not a personal path
+bin/nyxus-hwcaps	ideapad	kernel platform-driver name (ideapad_laptop), hardware support
+libexec/nyxus-hwcaps-root	ideapad	kernel platform-driver name, hardware support
+quickshell/Hardware.qml	msi[-_]	kernel driver names (msi-ec, msi_wmi_platform)
+quickshell/hardware-io.py	msi-ec	kernel driver name
+quickshell/SettingsCatalog.qml	msi	vendor search keyword (msi, dell, asus)
+quickshell/mail-io.py	\.msi	file extension
+quickshell/notes-io.py	\.msi	file extension
+opt/nyxus/nyxus_sentry.py	jett	built-in safe default protecting a security daemon's data from ever being suggested for clearing
+tests/*	.*	hardware-model fixtures and owner-step package tests
+scripts/test-*	.*	hardware-model fixtures
+quickshell/tests/*	.*	test fixtures
+tools/harvest.list	machines/alienware	harvest targets inside machines/
+scripts/check-assets.py	from-msi	asset folder name
+packaging/quickshell/README.md	MSI	build note
+opt/hyprland-0.56.2/README	MSI	build note
+bin/nyxus-compositor-gpu	Alienware	docstring: where the behaviour was measured
+quickshell/media-mpris.py	Alienware|MSI	docstring: where the behaviour was observed
+quickshell/arcade-io.py	MSI	docstring
+CONTRIBUTING.md	Alienware	honest statement of the development machine
+docs/ISO.md	Alienware|from-msi	tested-hardware table (honest)
+docs/TEST-MATRIX.md	.*	test matrix names the machines
+docs/ASSET-*.md	.*	asset folder names
+docs/internal/FLOOR-LOOK.md	MSI	design doc
+docs/internal/history/*	.*	history log
+scripts/run-tests.known-failures.txt	machines/alienware/	the test id is a repo path under the owner overlay; the runner matches by path
+quickshell/SetLive.qml	homepod	HomePod is an Apple product name; the row is shown only when the optional helper exists
+quickshell/SettingsIndex.qml	homepod	search index entries for the optional HomePod card in Sound (Apple product name; the card is hidden unless the optional helper exists)

@@ -28,17 +28,20 @@ Item {
     id: track
 
     property int count: 0
-    property color glyphColor: Theme.text   // kept for the GlyphTrack contract
+    property color glyphColor: Theme.keepTextValue   // kept for the GlyphTrack contract
     property real glyphSize: 20
     property bool alarmed: false
+    // 12-11 BLACK FROM THE GLASS (sw-lock-1211, Theme.mxBleed via Lock.qml): white is the only light, so the stars
+    // and their links are white; a refusal is the shudder alone, never a colour. false = exactly as before.
+    property bool mono: false
 
-    implicitHeight: Theme.px(glyphSize * 1.4)
+    implicitHeight: glyphSize * 1.4
 
     readonly property color magma: Theme.paintLayers["magma"][5]
     readonly property color ice: Theme.paintLayers["glacier"][0]
     // Star temperatures: blue-white, white, white, warm white. Near-white
     // throughout (headliner property 4), the tint is a whisper.
-    readonly property var _tints: [ContentPalette.bluePale3, ContentPalette.white2, ContentPalette.bluePale1, ContentPalette.amberPale1]
+    readonly property var _tints: ["#d6e8ff", "#ffffff", "#f4f8ff", "#fff1dc"]
 
     readonly property real unit: glyphSize / 22
     readonly property real pitch: count > 0
@@ -112,11 +115,11 @@ Item {
                                                       + (y2 - y1) * (y2 - y1))
                 property real grow: 0
                 x: x1
-                y: Theme.px(y1 - height / 2)
+                y: y1 - height / 2
                 height: 1
                 width: len * grow
                 antialiasing: true
-                color: track.alarmed ? track.magma : track.ice
+                color: track.mono ? Theme.mbW : track.alarmed ? track.magma : track.ice
                 opacity: track.alarmed ? 0.55 : 0.28
                 transformOrigin: Item.Left
                 rotation: Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI
@@ -124,7 +127,7 @@ Item {
                     from: 0; to: 1; duration: 220
                     easing.type: Easing.OutCubic
                 }
-                Behavior on color { ColorAnimation { duration: 160 } }
+                Behavior on color { ColorAnimation { duration: Theme.durOpen } }
             }
         }
 
@@ -134,15 +137,15 @@ Item {
             delegate: Rectangle {
                 id: star
                 required property int index
-                readonly property var rec: track._stars[index] || ({ r: 2, b: 1, tint: ContentPalette.white2, rate: 2400 })
+                readonly property var rec: track._stars[index] || ({ r: 2, b: 1, tint: "#ffffff", rate: 2400 })
                 width: rec.r * 2
                 height: width
                 radius: width / 2
                 antialiasing: true
-                x: Theme.px(track.px(index) - width / 2)
-                y: Theme.px(track.py(index) - height / 2)
-                color: track.alarmed ? track.magma : rec.tint
-                Behavior on color { ColorAnimation { duration: 160 } }
+                x: track.px(index) - width / 2
+                y: track.py(index) - height / 2
+                color: track.mono ? Theme.mbW : track.alarmed ? track.magma : rec.tint
+                Behavior on color { ColorAnimation { duration: Theme.durOpen } }
                 Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
 
                 // brightness × twinkle. The twinkle only dips (never above the

@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ System ▸ Session Layouts.
+// Nyxus Suxyn — Settings ▸ System ▸ Session Layouts (TRK-4242).
 //
 // This is the honest half of "save my session". Hyprland IPC gives us
 // clients, workspaces, classes and geometry, so the helper can reopen apps and
@@ -10,6 +10,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -35,9 +36,9 @@ SetPage {
 
     Component.onCompleted: page.refresh()
 
-    // the absolute /usr/local/bin path failed outright on a machine
+    // TRK-4300: the absolute /usr/local/bin path failed outright on a machine
     // whose nyxus tools live in ~/.local/bin ("Process failed to start").
-    // Same PATH-with-preference idiom as SetPageDisplay: the
+    // Same PATH-with-preference idiom as SetPageDisplay (TRK-3435): the
     // shipped dir wins, the session PATH is the fallback.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -182,6 +183,19 @@ SetPage {
         }
     }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "windows"
+            title: page.savedCount === 0 ? qsTr("No layout saved yet") : page.savedCount === 1 ? qsTr("1 layout saved") : qsTr("%1 layouts saved").arg(page.savedCount)
+            status: page.activeName !== "" ? (page.activeAction === "restore" ? qsTr("Restoring") : qsTr("Saving")) : page.savedCount > 0 ? qsTr("Ready") : qsTr("Empty"); statusTone: page.activeName !== "" || page.savedCount === 0 ? "dim" : "ok"
+            sub: qsTr("Remembers which apps were open, where, and on which workspace")
+            problem: page.failed ? page.result : ""; note: page.failed ? "" : page.result
+            reads: ["work", "gaming"].map(function (n) { return { label: n === "work" ? qsTr("Work") : qsTr("Gaming"), value: page.isSaved(n) ? qsTr("Saved") : qsTr("Empty"), note: page.isSaved(n) ? qsTr("bring it back below") : qsTr("save it from below") }; })
+        }
+    }
     SetCard {
         heading: qsTr("What returns")
         tone: page.tone

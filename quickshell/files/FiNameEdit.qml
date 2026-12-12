@@ -5,7 +5,7 @@ import QtQuick
 // Enter or Tab keeps it, Esc puts the old name back, a click on another row or the empty well keeps it.
 // A refused name (taken, "/", no permission) stays open with the reason under the box. The text being typed
 // lives on the pane (pn.editText), so a folder refresh that rebuilds the row never loses it.
-SmoothRect {
+SmoothRect { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.92); SwaPool {}
     id: ne
     required property var win
     required property var pn
@@ -16,9 +16,9 @@ SmoothRect {
     z: 10
     height: 28
     radius: Theme.r1
-    color: Theme.soften(Theme.void_, 0.92)
+    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.92)
     border.width: Theme.hair
-    border.color: pn.editErr.length ? Theme.soften(Theme.danger, 0.9) : Theme.soften(Theme.accent, Theme.aFocus)
+    border.color: Theme.mxBleed ? Theme.swaRing(pn.editErr.length ? Theme.soften(Theme.swaDangerMi, 0.9) : Theme.soften(Theme.swaAccFill, Theme.aFocus)) : pn.editErr.length ? Theme.soften(Theme.swaDangerMi, 0.9) : Theme.soften(Theme.swaAccFill, Theme.aFocus)
     Accessible.role: Accessible.EditableText
     Accessible.name: qsTr("New name")
     onOnChanged: if (ne.on) Qt.callLater(ne.begin)
@@ -42,9 +42,9 @@ SmoothRect {
         anchors.rightMargin: Theme.s2
         verticalAlignment: TextInput.AlignVCenter
         horizontalAlignment: ne.centred ? TextInput.AlignHCenter : TextInput.AlignLeft
-        color: Theme.text
-        selectionColor: Theme.soften(Theme.accent, 0.45)
-        selectedTextColor: Theme.text
+        color: Theme.swaTextValue
+        selectionColor: Theme.soften(Theme.swaAccFill, 0.45)
+        selectedTextColor: Theme.swaTextValue
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -60,7 +60,7 @@ SmoothRect {
         }
     }
     // why the name was refused, right under the box
-    SmoothRect {
+    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.96); SwaPool {}
         visible: ne.on && pn.editErr.length > 0
         anchors.top: parent.bottom
         anchors.topMargin: 2
@@ -68,15 +68,14 @@ SmoothRect {
         width: Math.max(parent.width, neErr.implicitWidth + 2 * Theme.s3)
         height: neErr.implicitHeight + Theme.s2 * 2
         radius: Theme.r1
-        color: Theme.soften(Theme.void_, 0.96)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.96)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.danger, 0.7)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaDangerMi, 0.7)
         Text {
-            textFormat: Text.PlainText
             id: neErr
             anchors.centerIn: parent
             text: pn.editErr
-            color: Theme.danger
+            color: Theme.swaDangerMi
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp

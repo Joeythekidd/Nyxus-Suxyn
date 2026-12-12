@@ -25,12 +25,12 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: cb.tip !== "" ? cb.tip : cb.icon
 
-    SetEtch {
+    SetEtch { mx: Theme.mx
         anchors.fill: parent
         cut: Theme.instChamferSm
-        edge: cb.danger && hh.hovered ? Theme.soften(Theme.danger, 0.56)
+        edge: cb.danger && hh.hovered ? Theme.soften(Theme.dangerMi, 0.56)
               : cb.active || hh.hovered ? FaceKit.instLine : FaceKit.instLineSoft
-        fill: cb.danger && hh.hovered ? Theme.soften(Theme.danger, 0.18)
+        fill: cb.danger && hh.hovered ? Theme.soften(Theme.dangerMi, 0.18)
               : tp.pressed || cb.active ? FaceKit.instWashHot
               : hh.hovered ? FaceKit.instWash : "transparent"
     }
@@ -46,7 +46,7 @@ Item {
         width: 4; height: 4
         color: FaceKit.instLit
     }
-    KitTip { hovered: hh.hovered; text: cb.tip; kbd: cb.keys; alignEnd: cb.alignEnd }
+    KitTip { mx: Theme.mx; hovered: hh.hovered; text: cb.tip; kbd: cb.keys; alignEnd: cb.alignEnd }
     Keys.onReturnPressed: cb.tapped()
     Keys.onSpacePressed: cb.tapped()
     HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }

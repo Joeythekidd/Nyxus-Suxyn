@@ -13,9 +13,10 @@ Item {
     Layout.fillWidth: true
     implicitHeight: Math.max(24, nrText.implicitHeight + 8)
     HoverHandler { id: nrHov; cursorShape: (nr.nt.go || "").length ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    TapHandler { onTapped: win.goNotice(nr.nt) }
+    TapHandler { id: rfTap1; onTapped: win.goNotice(nr.nt) }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([{ label: qsTr("Copy"), icon: "clip", action: function () { win.copyText(nr.nt.text); } }], null, qsTr("Health"), 0, 0) }
-    Rectangle {
+    RoseFace {
+        plain: true; asRow: true; pressed: rfTap1.pressed; hot: nrHov.hovered && (nr.nt.go || "").length > 0
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2
@@ -29,7 +30,7 @@ Item {
         anchors.topMargin: 5
         size: 14
         name: nr.nt.icon || "info"
-        color: nr.nt.level === 2 ? Theme.danger : (nr.nt.level === 1 ? win.heat : (nr.nt.level === 0 ? Theme.ok : FaceKit.instDim))
+        color: nr.nt.level === 2 ? Theme.swaDangerMi : (nr.nt.level === 1 ? win.heat : (nr.nt.level === 0 ? Theme.swaOkMi : FaceKit.instDim))
     }
     Text {
         renderType: Theme.textCrisp
@@ -39,8 +40,9 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.topMargin: 4
+        textFormat: Text.PlainText
         text: nr.nt.text || ""
-        color: nr.nt.level >= 1 ? Theme.text : FaceKit.instMuted
+        color: nr.nt.level >= 1 ? Theme.swaText : FaceKit.instMuted
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         wrapMode: Text.Wrap

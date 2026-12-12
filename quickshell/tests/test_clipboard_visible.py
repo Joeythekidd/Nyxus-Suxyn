@@ -12,12 +12,14 @@ def body(name):
     j = src.find("\n    function ", i + 10)
     j = len(src) if j < 0 else j
     return src[i:j]
-ok("readonly property string visCur: win.curEntry ? win.cur : \"\"" in src, "visCur gated on curEntry")
+# 12-12: visCur became actRef; curEntry itself only returns an entry the current search/filter still lists
+ok("readonly property string actRef: win.curEntry ? win.cur : \"\"" in src, "actRef (the ref every action acts on) gated on curEntry")
+ok(re.search(r"readonly property var curEntry:\s*\{[^}]*win\.shown\[i\]\.ref === win\.cur", src) is not None, "curEntry only picks from the visible (shown) list")
 for fn in ("copyCurrent", "pasteCurrent", "targets", "deleteKey", "saveCurrent"):
     b = body(fn)
     ok(not re.search(r"win\.cur\b(?!Entry|Idx)", b), fn + " never reads the raw win.cur")
 for m in re.finditer(r"AppGhost \{[^\n]*enabled: ([^;]*);", src):
-    ok("win.cur." not in m.group(1) or "visCur" in m.group(1), "header button enabled uses visible state: " + m.group(1))
+    ok(re.search(r"win\.cur\b(?!Entry|Idx)", m.group(1)) is None, "header button enabled uses visible state: " + m.group(1))
 ok("win.copyRef(win.cur," not in src, "no direct copyRef(win.cur")
 # range select (Shift+Up/Down/PageUp/PageDown/Home/End extend the selection over win.shown only)
 hk = body("handleKey")

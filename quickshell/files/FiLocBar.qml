@@ -15,15 +15,16 @@ Item {
     property alias pathInput: pathInput
     Layout.fillWidth: true
     Layout.preferredHeight: 36
-    SmoothRect {
+    RoseFace {
+        asField: true; edgeInk: pn.pathEdit ? Theme.swaRingInk : pn.isActive && win.split ? Theme.soften(Theme.swaWeave, 0.75) : "transparent"
         anchors.left: parent.left
         anchors.right: filterField.left
         anchors.rightMargin: Theme.s3
         height: parent.height
         radius: Theme.r2
-        color: pn.pathEdit ? Theme.soften(Theme.void_, 0.55) : Theme.soften(Theme.void_, 0.30)
+        color: pn.pathEdit ? Theme.soften(Theme.swaVoid, 0.55) : Theme.soften(Theme.swaVoid, 0.30)
         border.width: Theme.hair
-        border.color: Theme.soften(pn.isActive && win.split ? Theme.accent : Theme.lookSeam,
+        border.color: Theme.soften(pn.isActive && win.split ? Theme.swaAccInk : Theme.swaSeamInk,
                                    pn.pathEdit || (pn.isActive && win.split) ? 0.85 : Theme.aRule)
     }
     // empty crumb space: click to type a path
@@ -61,14 +62,14 @@ Item {
                     readonly property bool last: crumbItem.index === pn.crumbs.length - 1
                     height: crumbRow.height
                     width: crumbChev.width + crumbBody.width
-                    SetGlyph {
+                    SetGlyph { mx: Theme.mx
                         id: crumbChev
                         visible: crumbItem.index > 0
                         width: visible ? 14 : 0
                         anchors.verticalCenter: parent.verticalCenter
                         name: "chev"
                         size: 12
-                        color: Theme.textDim
+                        color: Theme.swaTextLabel
                     }
                     Item {
                         id: crumbBody
@@ -76,30 +77,31 @@ Item {
                         height: 28
                         anchors.verticalCenter: parent.verticalCenter
                         width: crumbLabel.implicitWidth + (crumbIcon.visible ? 22 : 0) + 2 * Theme.s3
-                        SmoothRect {
+                        SmoothRect { property color swaInk: crumbDrop.containsDrag ? Theme.swaFill(Theme.swaAccFill, 0.30) : (crumbItem.last ? Theme.swaFill(Theme.swaAccFill, 0.12) : "transparent"); SwaPool {}
                             anchors.fill: parent
                             radius: Theme.r1
-                            color: crumbDrop.containsDrag ? Theme.soften(Theme.accent, 0.30)
-                                   : (crumbItem.last ? Theme.soften(Theme.accent, 0.12) : "transparent")
+                            color: Theme.mxBleed ? "transparent" : crumbDrop.containsDrag ? Theme.soften(Theme.swaAccFill, 0.30)
+                                   : (crumbItem.last ? Theme.soften(Theme.swaAccFill, 0.12) : "transparent")
                             border.width: crumbDrop.containsDrag ? Theme.hair : 0
-                            border.color: Theme.soften(Theme.accent, 0.9)
+                            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.9)
                         }
-                        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: crumbHov.hovered && !crumbItem.last }
-                        SetGlyph {
+                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: crumbHov.hovered && !crumbItem.last }
+                        SetGlyph { mx: Theme.mx
                             id: crumbIcon
                             visible: !!crumbItem.modelData.icon
                             x: Theme.s3
                             anchors.verticalCenter: parent.verticalCenter
                             name: crumbItem.modelData.icon || "folder"
                             size: 14
-                            color: crumbItem.last ? Theme.text : Theme.textMuted
+                            color: crumbItem.last ? Theme.swaTextValue : Theme.swaTextSoft
                         }
                         Text {
                             id: crumbLabel
                             x: Theme.s3 + (crumbIcon.visible ? 22 : 0)
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: crumbItem.modelData.label
-                            color: crumbItem.last ? Theme.text : Theme.textMuted
+                            color: crumbItem.last ? Theme.swaTextValue : Theme.swaTextSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             font.weight: crumbItem.last ? Font.DemiBold : Font.Normal
@@ -134,7 +136,7 @@ Item {
                 leftPadding: Theme.s3
                 verticalAlignment: Text.AlignVCenter
                 text: qsTr("· search")
-                color: Theme.accent
+                color: Theme.swaAccInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 renderType: Theme.textCrisp
@@ -150,9 +152,9 @@ Item {
         anchors.rightMargin: Theme.s3 + Theme.s5
         height: parent.height
         verticalAlignment: TextInput.AlignVCenter
-        color: Theme.text
-        selectionColor: Theme.soften(Theme.accent, 0.45)
-        selectedTextColor: Theme.text
+        color: Theme.swaTextValue
+        selectionColor: Theme.soften(Theme.swaAccFill, 0.45)
+        selectedTextColor: Theme.swaTextValue
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -172,7 +174,7 @@ Item {
         placeholder: pn.searchMode ? qsTr("Search %1…").arg(pn.sScope === "home" ? qsTr("Home") : win.baseName(pn.searchRoot) || "/")
                                    : qsTr("Filter")
         onEdited: function (t) {
-            pn.filter = t;
+            pn.setFilter(t);
             if (pn.searchMode) searchDebounce.restart();
         }
         inputItem.Keys.onEscapePressed: {
@@ -187,7 +189,7 @@ Item {
         inputItem.onActiveFocusChanged: if (inputItem.activeFocus) win.focusPane(pn)
     }
     // completions under the path field
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaSheetInk; SwaPool { sheet: true }
         visible: pn.pathEdit && pn.completions.length > 0
         z: 50
         anchors.top: parent.bottom
@@ -196,9 +198,9 @@ Item {
         width: Math.min(360, parent.width - 2 * Theme.s4)
         height: compCol.height + 2 * Theme.s2
         radius: Theme.r2
-        color: Theme.elevated
+        color: Theme.mxBleed ? "transparent" : Theme.swaSheetInk
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.lookSeam, 0.8)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.8)
         Column {
             id: compCol
             x: Theme.s2; y: Theme.s2
@@ -210,12 +212,12 @@ Item {
                     required property var modelData
                     width: compCol.width
                     height: 28
-                    HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: compHov.hovered }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: compHov.hovered }
                     Text {
                         x: Theme.s3
                         anchors.verticalCenter: parent.verticalCenter
                         text: compRow.modelData
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp

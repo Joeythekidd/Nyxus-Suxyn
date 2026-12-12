@@ -38,6 +38,7 @@ Item {
             anchors.fill: parent
             canvasSize: Qt.size(148, 148)
             renderTarget: Canvas.Image
+            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
             onPaint: {
                 var ctx = getContext("2d");
                 ctx.reset();
@@ -45,10 +46,10 @@ Item {
                 ctx.scale(1 / d, 1 / d);
                 ctx.lineWidth = w;
                 ctx.lineCap = "round";
-                ctx.strokeStyle = Theme.soften(Theme.textDim, Theme.aRim);
+                ctx.strokeStyle = Theme.soften(Theme.washDim, Theme.aRim);
                 ctx.beginPath(); ctx.arc(S / 2, S / 2, S / 2 - w, 0, Math.PI * 2, false); ctx.stroke();
                 if (cd.frac > 0.001) {
-                    ctx.strokeStyle = Theme.copperGlow;     // copper weave: the live countdown ring
+                    ctx.strokeStyle = Theme.weaveGlow;     // copper weave: the live countdown ring
                     ctx.beginPath();
                     ctx.arc(S / 2, S / 2, S / 2 - w, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * cd.frac, false);
                     ctx.stroke();
@@ -64,7 +65,7 @@ Item {
         Text {
             anchors.centerIn: parent
             text: String(cd.seconds)
-            color: Theme.text
+            color: Theme.swText
             font.family: Theme.fUiTitle
             font.pixelSize: 76
             font.weight: Font.DemiBold
@@ -77,8 +78,9 @@ Item {
         width: parent.width
         y: dial.y + dial.height + Theme.s5
         horizontalAlignment: Text.AlignHCenter
+        textFormat: Text.PlainText
         text: cd.label
-        color: Theme.text
+        color: Theme.swText
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         font.weight: Font.Medium
@@ -90,7 +92,7 @@ Item {
         y: dial.y + dial.height + Theme.s5 + Theme.tBody + Theme.s4
         horizontalAlignment: Text.AlignHCenter
         text: qsTr("Click to cancel")
-        color: Theme.textMuted
+        color: Theme.swBody
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption + 1
         renderType: Theme.textCrisp

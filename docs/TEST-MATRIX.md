@@ -1,8 +1,8 @@
 # Test matrix
 
 What has been tried on which machine, by area. Filled only from recorded evidence:
-ledger rows (`LEDGER.md`, state of 2026-12-04), the release checklist
-(`docs/RELEASE-CHECKLIST.md`), `docs/ISO.md`, `MAINTAINING.md` and the fence runs.
+the project's internal task ledger and release checklist (state of 2026-12-04, not
+published), `docs/ISO.md` and the sealed test-session runs.
 **Empty means "not tested".** A blank is not a pass.
 
 ## How to read it
@@ -22,7 +22,7 @@ ledger rows (`LEDGER.md`, state of 2026-12-04), the release checklist
 | Machine | What it is | Role in testing |
 |---|---|---|
 | Alienware | Ryzen 7 laptop, Radeon 780M plus NVIDIA RTX 5050 Mobile, UEFI | Primary. Everything is built and checked here. The sealed fence (headless test run) also runs here. |
-| MSI | A second laptop, Intel, 20 cores | Runs Nyxus too (MAGMA look screenshots in `docs/from-msi/`). Has its own files in `machines/msi/`. Since 2026-12-04 it also hosts a second fence for behaviour-only checks (logs, layout, input), not for colour or performance. |
+| MSI | A second laptop, Intel, 20 cores | Runs Nyxus too (MAGMA look screenshots in `docs/archive/from-msi/`). Has its own files in `machines/msi/`. Since 2026-12-04 it also hosts a second fence for behaviour-only checks (logs, layout, input), not for colour or performance. |
 | IdeaPad | An older Lenovo laptop | No Nyxus Suxyn test is recorded. |
 | VM | QEMU guest | ISO boot and install tests (September 2026, ISO #5 and #6). |
 

@@ -37,13 +37,13 @@ Flickable {
                     anchors.right: parent.right
                     width: Theme.hair
                     height: parent.height
-                    color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                    color: Theme.swaSeam(Theme.aRule)
                 }
                 Text {
                     visible: colItem.modelData.entries === null
                     anchors.centerIn: parent
                     text: qsTr("Reading…")
-                    color: Theme.textDim
+                    color: Theme.swaTextLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
@@ -66,20 +66,20 @@ Flickable {
                         readonly property bool onPath: colRowItem.modelData.path === colItem.modelData.next
                         width: colList.width
                         height: 30
-                        SmoothRect {
+                        SmoothRect { property color swaInk: colRowDrop.containsDrag ? Theme.swaFill(Theme.swaAccFill, 0.30) : (colRowItem.onPath ? Theme.swaFill(Theme.swaAccFill, 0.16) : "transparent"); SwaPool {}
                             anchors.fill: parent
                             radius: Theme.r1
-                            color: colRowDrop.containsDrag ? Theme.soften(Theme.accent, 0.30)
-                                   : (colRowItem.onPath ? Theme.soften(Theme.accent, 0.16) : "transparent")
+                            color: Theme.mxBleed ? "transparent" : colRowDrop.containsDrag ? Theme.soften(Theme.swaAccFill, 0.30)
+                                   : (colRowItem.onPath ? Theme.soften(Theme.swaAccFill, 0.16) : "transparent")
                         }
-                        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: colRowHov.hovered && !colRowItem.onPath }
-                        SetGlyph {
+                        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: colRowHov.hovered && !colRowItem.onPath }
+                        SetGlyph { mx: Theme.mx
                             id: colGlyph
                             x: Theme.s3
                             anchors.verticalCenter: parent.verticalCenter
                             name: win.glyphName(colRowItem.modelData)
                             size: 14
-                            color: colRowItem.modelData.dir ? Theme.accent : Theme.textMuted
+                            color: colRowItem.modelData.dir ? Theme.swaAccInk : Theme.swaTextSoft
                         }
                         Text {
                             anchors.left: colGlyph.right
@@ -87,15 +87,16 @@ Flickable {
                             anchors.right: colChevron.left
                             anchors.rightMargin: Theme.s2
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: colRowItem.modelData.name
-                            color: colRowItem.onPath ? Theme.text : Theme.textMuted
+                            color: colRowItem.onPath ? Theme.swaTextValue : Theme.swaTextSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: colRowItem.onPath ? Font.DemiBold : Font.Normal
                             elide: Text.ElideRight
                             renderType: Theme.textCrisp
                         }
-                        SetGlyph {
+                        SetGlyph { mx: Theme.mx
                             id: colChevron
                             visible: colRowItem.modelData.dir
                             anchors.right: parent.right
@@ -103,7 +104,7 @@ Flickable {
                             anchors.verticalCenter: parent.verticalCenter
                             name: "chev"
                             size: 12
-                            color: Theme.textDim
+                            color: Theme.swaTextLabel
                         }
                         HoverHandler { id: colRowHov; cursorShape: Qt.PointingHandCursor }
                         MouseArea {

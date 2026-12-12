@@ -7,6 +7,8 @@ import QtQuick
 // side: "above"), centred on it and nudged back inside the window. Nothing is built until it is shown.
 Item {
     id: kt
+    // THEME ROLLOUT 2a: opt-in master look (surfaces pass Theme.mx; bar / lock / greeter leave it false = today)
+    property bool mx: false
     property bool hovered: false
     property string text: ""
     property string kbd: ""
@@ -27,8 +29,9 @@ Item {
 
     Loader {
         active: kt.hovered && kt._done && kt.text.length > 0
-        sourceComponent: SetTooltip {
+        sourceComponent: SetTooltip { mx: kt.mx
             side: kt.side
+            alignEnd: kt.alignEnd
             text: kt.text
             kbd: kt.kbd
             x: kt.alignEnd ? kt.width - width : Math.round(kt.width / 2 - 16)

@@ -17,6 +17,14 @@ SetPage {
     blurb: qsTr("How System Monitor checks this computer.")
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "pulse"
+        heroTitle: Sys.cpuPercent >= 90 ? qsTr("Very busy") : Sys.cpuPercent >= 50 ? qsTr("Busy") : qsTr("Taking it easy")
+        heroSub: qsTr("Live from this computer; below is how System Monitor draws it")
+        heroReads: [
+            { label: qsTr("Processor"), value: String(Sys.cpuPercent), unit: "%", spark: Sys.histCpu, sparkMax: 100, hot: ringHot, hotText: qsTr("FULL"), note: qsTr("this last minute") },
+            { label: qsTr("Memory"), value: String(Sys.memPercent), unit: "%", spark: Sys.histMem, sparkMax: 100, note: qsTr("this last minute") },
+            { label: qsTr("Looks every"), value: String(SettingsStore.value("app_mon_refresh_secs", 2)), unit: "s", note: qsTr("keeps %1").arg(page.spanLabel) } ]
         label: qsTr("Sampling")
         icon: "gauge"
         // how often it samples is a setting, shown in a neutral chip (batch 5: a green OK chip)

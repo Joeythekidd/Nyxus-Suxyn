@@ -6,7 +6,7 @@ pragma ComponentBehavior: Bound
 // (`01-apps-notifications-page`): the global switches, the live notification
 // entries, and a card of per-app switches.
 //
-// ══ IT IS A DRAWER, NOT A LAYER SURFACE ═════════════════════════
+// ══ IT IS A DRAWER, NOT A LAYER SURFACE (TRK-3224) ═════════════════════════
 // It shipped once as a `PanelWindow` on `WlrLayer.Overlay`, mapped for as
 // long as Settings was open. Owner, 2026-08-28: it sat on top of everything
 // he put beside Settings and there was no way to put it away. An Overlay
@@ -15,7 +15,7 @@ pragma ComponentBehavior: Bound
 // inside the Settings window: it shares that window's stacking, and it slides
 // in and out on a control, closed by default.
 //
-// Owner ruling **one section at a time, the rail is the switcher**
+// Owner ruling TRK-1811 — **one section at a time, the rail is the switcher**
 // — is enforced by the host: `Settings.qml` holds one `drawer` string, so
 // opening this closes the utility hub and the other way round.
 //
@@ -78,7 +78,7 @@ Item {
         return list ? list : [];
     }
 
-    // the one opaque Settings material. A drawer that slides over
+    // TRK-3223 — the one opaque Settings material. A drawer that slides over
     // the page must hide it; the old `panelMid` + swell stack showed 10.6% of
     // whatever was beneath, which over a terminal is the defect the owner
     // photographed.
@@ -106,8 +106,8 @@ Item {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("Notifications")
-                    color: Theme.text
-                    // fUi — a 13px strip label is body type, not a
+                    color: Theme.swText
+                    // TRK-3431: fUi — a 13px strip label is body type, not a
                     // display face.
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
@@ -119,24 +119,16 @@ Item {
                     renderType: Theme.textCrisp
                     text: fly.entries.length
                     visible: fly.entries.length > 0
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                 }
 
                 // Dismiss everything waiting.
                 NyxIcon {
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Clear all notifications")
-                    Accessible.focusable: true
-                    Accessible.onPressAction: Sys.clearNotifications()
-                    Keys.onReturnPressed: function (e) { Sys.clearNotifications(); e.accepted = true; }
-                    Keys.onSpacePressed: function (e) { Sys.clearNotifications(); e.accepted = true; }
-                    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                     name: "trash"; size: 16
                     visible: fly.entries.length > 0
-                    color: clearHov.hovered ? Theme.text : Theme.textDim
+                    color: clearHov.hovered ? Theme.swText : Theme.swLabel
                     HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: Sys.clearNotifications() }
                 }
@@ -145,16 +137,8 @@ Item {
                 // host owns both — but a person who opened this with a button
                 // expects to see the way back on the panel.
                 NyxIcon {
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Close")
-                    Accessible.focusable: true
-                    Accessible.onPressAction: fly.closeRequested()
-                    Keys.onReturnPressed: function (e) { fly.closeRequested(); e.accepted = true; }
-                    Keys.onSpacePressed: function (e) { fly.closeRequested(); e.accepted = true; }
-                    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                     name: "x"; size: 16
-                    color: shutHov.hovered ? Theme.text : Theme.textDim
+                    color: shutHov.hovered ? Theme.swText : Theme.swLabel
                     HoverHandler { id: shutHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: fly.closeRequested() }
                 }
@@ -185,7 +169,7 @@ Item {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 1
-                        color: Theme.soften(Theme.lookSeam, 0.55)
+                        color: Theme.soften(Theme.seamInk, 0.55)
                     }
 
                     SwitchLine {
@@ -194,7 +178,7 @@ Item {
                         label: qsTr("Play sound")
                         reading: Prefs.uiSoundNotify ? qsTr("On") : qsTr("Off")
                         checked: Prefs.uiSoundNotify
-                        // `notify_sound` had zero readers — one key.
+                        // TRK-3423: `notify_sound` had zero readers — one key.
                         onPicked: function (v) {
                             SettingsStore.setValue("ui_sound_notify", v);
                         }
@@ -217,7 +201,7 @@ Item {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: qsTr("WAITING")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.DemiBold
@@ -240,11 +224,12 @@ Item {
                             width: notifList.width
                             height: entryCol.implicitHeight + Theme.s3
 
-                            Rectangle {
+                            RoseFace {
+                                plain: true; asRow: true; hot: entryHov.hovered
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 color: entryHov.hovered
-                                       ? Theme.soften(Theme.paintLayers.glacier[0], 0.10)
+                                       ? Theme.soften(Theme.litLook[0], 0.10)
                                        : "transparent"
                             }
 
@@ -265,8 +250,9 @@ Item {
                                     Text {
                                         renderType: Theme.textCrisp
                                         Layout.fillWidth: true
+                                        textFormat: Text.PlainText
                                         text: String(entryRow.modelData.summary || "")
-                                        color: Theme.text
+                                        color: Theme.swText
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tMicro
                                         font.weight: Font.DemiBold
@@ -274,17 +260,9 @@ Item {
                                     }
 
                                     NyxIcon {
-                                        activeFocusOnTab: true
-                                        Accessible.role: Accessible.Button
-                                        Accessible.name: qsTr("Dismiss notification")
-                                        Accessible.focusable: true
-                                        Accessible.onPressAction: entryRow.modelData.dismiss()
-                                        Keys.onReturnPressed: function (e) { entryRow.modelData.dismiss(); e.accepted = true; }
-                                        Keys.onSpacePressed: function (e) { entryRow.modelData.dismiss(); e.accepted = true; }
-                                        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                                         name: "x"; size: 12
                                         visible: entryHov.hovered
-                                        color: Theme.textDim
+                                        color: Theme.swLabel
                                         TapHandler {
                                             onTapped: entryRow.modelData.dismiss()
                                         }
@@ -294,9 +272,10 @@ Item {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: String(entryRow.modelData.appName || "")
                                     visible: text !== ""
-                                    color: Theme.textDim
+                                    color: Theme.swLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro
                                     elide: Text.ElideRight
@@ -312,7 +291,7 @@ Item {
                         Layout.fillWidth: true
                         visible: fly.entries.length === 0
                         text: qsTr("Nothing waiting.")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                     }
@@ -337,7 +316,7 @@ Item {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: qsTr("PER APP")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.DemiBold
@@ -357,7 +336,8 @@ Item {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: String(appBlock.modelData)
-                                color: Theme.text
+                                textFormat: Text.PlainText
+                                color: Theme.swText
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Font.DemiBold
@@ -392,7 +372,7 @@ Item {
                         visible: Sys.notifyApps.length === 0
                         wrapMode: Text.WordWrap
                         text: qsTr("No app has sent a notification yet. One appears here as soon as it does.")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                     }
@@ -401,8 +381,9 @@ Item {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         visible: Sys.notifyApps.length > 4
+                        textFormat: Text.PlainText
                         text: (Sys.notifyApps.length - 4) + qsTr(" more in Settings ▸ Notifications")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         elide: Text.ElideRight
@@ -417,7 +398,7 @@ Item {
     component Slab: Item {
         default property alias content: inner.data
 
-        // the one opaque material, same as every other card.
+        // TRK-3223 — the one opaque material, same as every other card.
         StartSlab {
             anchors.fill: parent
             cornerRadius: Theme.r2
@@ -443,8 +424,9 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: line.label
-            color: Theme.text
+            color: Theme.swText
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight
@@ -452,9 +434,10 @@ Item {
 
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: line.reading
             visible: line.reading !== ""
-            color: Theme.textDim
+            color: Theme.swLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
         }

@@ -44,6 +44,16 @@ also holds squashfs cache, so 4 GB is the floor and 2 GB will thrash.
 `nouveau`, `nvidia` — specifically so it does not assume the machine it was
 built on. `nyxus-hwdetect` picks per machine at first boot.
 
+**NVIDIA limit.** The only NVIDIA driver on the image is `nvidia-open-dkms`,
+which supports **Turing (GTX 16xx / RTX 20xx) and newer**. Pre-Turing cards
+(Pascal / GTX 10xx, Maxwell / GTX 9xx and older) are **not supported** with the
+NVIDIA driver: `nyxus-hwdetect` puts them on `nouveau` (see the PCI-ID check
+in `bin/nyxus-hwdetect`), which gives a working but slow desktop.
+
+**Languages.** Right-to-left languages (Arabic, Hebrew, Persian, Urdu) are
+**not supported yet**: the layout does not mirror and RTL text is not shaped.
+The interface ships English with partial Spanish and French.
+
 **Firmware.** The ISO boots both ways: `uefi.systemd-boot` for UEFI machines
 and `bios.syslinux` for older BIOS/CSM ones (`iso-builder/profile/profiledef.sh`
 declares both bootmodes, and the `syslinux/` configs and package ship with the
@@ -54,14 +64,15 @@ exercised on real hardware.
 
 ## Tested hardware
 
-Honestly: **two machines, both the author's.**
+Honestly: **two laptops, both the author's, plus one virtual machine.**
 
 | Machine | Result |
 |---|---|
 | Alienware 15 DA15265 — Ryzen 7 260, Radeon 780M + RTX 5050 Mobile, UEFI | primary development machine |
-| A second MSI laptop | MAGMA theme confirmed (`docs/from-msi/`) |
+| A second laptop | Confirmed (`docs/archive/from-msi/`) |
+| QEMU/KVM virtual machine (UEFI/OVMF, virtio-gpu) | Tested (see `iso-builder/RELEASE-NOTES.md`, "Known limitations") |
 
-Nothing else has been tried. Not a virtual machine, not an Intel laptop, not a
+Nothing else has been tried. Not an Intel laptop, not a
 desktop with a discrete AMD card, not a machine with a single display. If you
 run it somewhere new, that is new information and worth reporting — see
 `CONTRIBUTING.md`, where portability problems are explicitly defects rather than
@@ -213,5 +224,4 @@ a corrupt image writes perfectly happily.
 |---|---|
 | [`DEPENDENCIES.md`](../DEPENDENCIES.md) | what the shell needs at runtime, and how that is enforced |
 | [`docs/ASSET-MANIFEST.md`](ASSET-MANIFEST.md) | where every bundled image and sound came from |
-| [`docs/RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md) | what is still outstanding before a release |
 | `bin/nyxus-install-recover` | releases mounts after a failed install |

@@ -12,6 +12,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
+#include <QSqlDriver>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QSqlRecord>
@@ -22,6 +23,8 @@
 #include <taglib/tag.h>
 #include <taglib/tpropertymap.h>
 #include <taglib/tfilestream.h>
+
+#include <sqlite3.h>
 
 static const QStringList kAudioExt = {
     "mp3","flac","ogg","oga","opus","m4a","mp4","aac","wav","wma",
@@ -470,25 +473,71 @@ ScanWorker::ScanWorker(QStringList folders, QString keepsRoot, QString dbPath, Q
     : m_folders(std::move(folders)), m_keeps(std::move(keepsRoot)),
       m_db(std::move(dbPath)), m_artDir(std::move(artDir)) {}
 
+// SQLite's busy wait for the scan connection, made cancellable. The core of
+// 12-09 sat in exactly this wait (sqlite3_step -> nanosleep) while the window
+// was gone. Same 5 s ceiling QSQLITE uses by default, but in 20 ms steps that
+// each look at the cancel flag first.
+static constexpr int kScanBusyStepMs = 20;
+static constexpr int kScanBusySteps  = 5000 / kScanBusyStepMs;
+static int scanBusyWait(void *flag, int attempt)
+{
+    if (static_cast<QAtomicInt *>(flag)->loadRelaxed()) return 0;   // stop asked: give up now
+    if (attempt >= kScanBusySteps) return 0;
+    QThread::msleep(kScanBusyStepMs);
+    return 1;
+}
+
+// The QSQLITE plugin and this program share the system libsqlite3 (the plugin
+// is linked against it; see CMakeLists), so the driver's handle is a real
+// sqlite3* for the functions linked here.
+static void installCancellableBusyWait(QSqlDatabase &db, QAtomicInt *flag)
+{
+    const QVariant h = db.driver() ? db.driver()->handle() : QVariant();
+    if (!h.isValid() || qstrcmp(h.typeName(), "sqlite3*") != 0) return;
+    if (sqlite3 *raw = *static_cast<sqlite3 *const *>(h.constData()))
+        sqlite3_busy_handler(raw, scanBusyWait, flag);
+}
+
 void ScanWorker::run()
 {
     QStringList files;
+    // Roots whose walk hit a directory it could not read (or a root that is
+    // missing). QDirIterator skips those silently; we must know, because the
+    // "files that are gone" step below would otherwise delete every track in them.
+    QSet<QString> walkErrors;
+    auto dirReadable = [](const QString &d) {
+        const QFileInfo di(d);
+        return di.isDir() && di.isReadable() && di.isExecutable();
+    };
     for (const QString &root : m_folders) {
-        QDirIterator it(root, QDir::Files | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
-        while (it.hasNext()) {
-            const QString p = it.next();
-            if (kAudioExt.contains(QFileInfo(p).suffix().toLower()))
-                files << p;
+        QStringList stack{root};
+        while (!stack.isEmpty() && !isCancelled()) {
+            const QString d = stack.takeLast();
+            if (!dirReadable(d)) { walkErrors.insert(root); continue; }
+            const QDir dir(d);
+            const QFileInfoList ents = dir.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot);
+            // A readable directory that lists nothing but really holds entries (raw listing
+            // failed midway) shows up as an error through the raw check below.
+            for (const QFileInfo &fi : ents) {
+                if (fi.isDir()) { if (!fi.isSymLink()) stack << fi.absoluteFilePath(); continue; }
+                if (kAudioExt.contains(fi.suffix().toLower())) files << fi.absoluteFilePath();
+            }
         }
     }
+    // A half-walked tree must never reach the "files that are gone" step
+    // below: it would drop every track the walk had not reached yet.
+    if (isCancelled()) { emit finished(0); return; }
     const int total = files.size();
     emit progress(0, total);
 
     const QString conn = QStringLiteral("nyxusmedia-scan");
+    QString failReason;
+    int kept = 0;
     {
         QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", conn);
         db.setDatabaseName(m_db);
-        if (!db.open()) { emit finished(0); return; }
+        if (!db.open()) { emit failed(db.lastError().text()); return; }
+        installCancellableBusyWait(db, &m_cancel);
         Library::ensureSchema(db);
 
         // What we already know, so an unchanged file costs one map lookup
@@ -528,27 +577,41 @@ void ScanWorker::run()
                          art=excluded.art, duration=excluded.duration,
                          mtime=excluded.mtime, size=excluded.size,
                          kept=excluded.kept, year=excluded.year)");
-        auto flush = [&] {
-            if (yearBuf.isEmpty() && rowBuf.isEmpty()) return;
-            db.transaction();
-            for (const auto &yb : std::as_const(yearBuf)) {
-                yearUp.addBindValue(yb.second); yearUp.addBindValue(yb.first);
-                yearUp.exec();
+        // Returns false when the batch could not be written (write lock held past the busy
+        // timeout, disk error). The batch is then dropped and the scan gives up: waiting 5 s
+        // per remaining batch would only stall the library, and a failed scan must not
+        // go on to remove rows.
+        bool flushFailed = false;
+        QString flushError;
+        auto flush = [&]() -> bool {
+            if (yearBuf.isEmpty() && rowBuf.isEmpty()) return true;
+            bool ok = db.transaction();
+            if (!ok) flushError = db.lastError().text();
+            if (ok) {
+                for (const auto &yb : std::as_const(yearBuf)) {
+                    yearUp.addBindValue(yb.second); yearUp.addBindValue(yb.first);
+                    if (!yearUp.exec()) { ok = false; flushError = yearUp.lastError().text(); break; }
+                }
             }
-            for (const TrackRow &r : std::as_const(rowBuf)) {
-                ins.addBindValue(r.path); ins.addBindValue(r.title);
-                ins.addBindValue(r.artist); ins.addBindValue(r.album);
-                ins.addBindValue(r.genre); ins.addBindValue(r.art);
-                ins.addBindValue(r.duration); ins.addBindValue(r.mtime);
-                ins.addBindValue(r.size); ins.addBindValue(r.kept ? 1 : 0); ins.addBindValue(r.year);
-                ins.exec();
+            if (ok) {
+                for (const TrackRow &r : std::as_const(rowBuf)) {
+                    ins.addBindValue(r.path); ins.addBindValue(r.title);
+                    ins.addBindValue(r.artist); ins.addBindValue(r.album);
+                    ins.addBindValue(r.genre); ins.addBindValue(r.art);
+                    ins.addBindValue(r.duration); ins.addBindValue(r.mtime);
+                    ins.addBindValue(r.size); ins.addBindValue(r.kept ? 1 : 0); ins.addBindValue(r.year);
+                    if (!ins.exec()) { ok = false; flushError = ins.lastError().text(); break; }
+                }
             }
-            db.commit();
+            if (ok && !db.commit()) { ok = false; flushError = db.lastError().text(); }
+            if (!ok) { db.rollback(); flushFailed = true; }
             yearBuf.clear(); rowBuf.clear();
+            return ok;
         };
         auto bufFull = [&] { return yearBuf.size() + rowBuf.size() >= kBatch; };
-        int done = 0, kept = 0;
+        int done = 0;
         for (const QString &p : std::as_const(files)) {
+            if (isCancelled() || flushFailed) break;
             ++done;
             QFileInfo fi(p);
             const auto hit = known.constFind(p);
@@ -568,7 +631,7 @@ void ScanWorker::run()
                     int y = 0;
                     if (!yf.isNull() && yf.tag()) y = int(yf.tag()->year());
                     yearBuf.append({p, y});
-                    if (bufFull()) flush();
+                    if (bufFull() && !flush()) break;
                 }
                 if ((done % 250) == 0) emit progress(done, total);
                 continue;
@@ -577,37 +640,76 @@ void ScanWorker::run()
             if (!readTrack(p, m_artDir, r)) continue;
             r.kept = !m_keeps.isEmpty() && p.startsWith(m_keeps);
             rowBuf.append(r);
-            if (bufFull()) flush();
+            if (bufFull() && !flush()) break;
             ++kept;
             if ((done % 100) == 0) { emit progress(done, total); }
         }
         // Files that are gone leave the library; otherwise a deleted track
         // stays in every list and every mix until the db is thrown away.
-        flush();
-        if (!files.isEmpty()) {
+        flush();   // keeps the tags already read, also when stopping
+        if (flushFailed) {
+            // Nothing was removed and the covers were not touched: report the failure so
+            // the engine can try again later instead of showing a false "done".
+            failReason = flushError.isEmpty() ? QStringLiteral("library write failed") : flushError;
+        }
+        if (failReason.isEmpty() && !files.isEmpty() && !isCancelled()) {
             QSet<QString> live(files.begin(), files.end());
-            QStringList dead;
+            // Which scanned root a path belongs to ("" = outside every root).
+            auto rootOf = [&](const QString &p) {
+                for (const QString &r : m_folders) {
+                    const QString pre = r.endsWith('/') ? r : r + '/';
+                    if (p.startsWith(pre)) return r;
+                }
+                return QString();
+            };
+            QHash<QString, int> rowsPer;
+            QHash<QString, QStringList> deadPer;
             QSqlQuery q(db);
             q.exec("SELECT path FROM tracks");
-            while (q.next()) { const QString p = q.value(0).toString(); if (!live.contains(p)) dead << p; }
+            while (q.next()) {
+                const QString p = q.value(0).toString();
+                const QString r = rootOf(p);
+                rowsPer[r] += 1;
+                if (live.contains(p)) continue;
+                if (!r.isEmpty() && walkErrors.contains(r)) continue;   // the walk of that root was incomplete
+                // Only drop a row when the file is truly gone: its parent directory must be
+                // readable (an unreadable folder looks empty) and the file must not exist.
+                if (QFileInfo::exists(p)) continue;
+                if (!dirReadable(QFileInfo(p).absolutePath())) continue;
+                deadPer[r] << p;
+            }
+            int total = 0; for (auto it = rowsPer.cbegin(); it != rowsPer.cend(); ++it) total += it.value();
+            QStringList dead;
+            for (auto it = deadPer.cbegin(); it != deadPer.cend(); ++it) {
+                const int rows = it.key().isEmpty() ? total : rowsPer.value(it.key());
+                // A scan that wants to remove more than a fifth of a root's rows at once is
+                // far more likely to be a half-visible disk than a real clean-out.
+                if (it.value().size() > 5 && it.value().size() * 5 > rows) {
+                    qWarning("ScanWorker: refusing to remove %lld of %d rows under '%s' in one scan (>20%%)",
+                             static_cast<long long>(it.value().size()), rows, qPrintable(it.key()));
+                    continue;
+                }
+                dead << it.value();
+            }
             if (!dead.isEmpty()) {
                 db.transaction();
-                for (const QString &p : std::as_const(dead)) {
-                    QSqlQuery d(db); d.prepare("DELETE FROM tracks WHERE path=?"); d.addBindValue(p); d.exec();
-                }
+                QSqlQuery d(db); d.prepare("DELETE FROM tracks WHERE path=?");
+                for (const QString &p : std::as_const(dead)) { d.addBindValue(p); d.exec(); }
                 db.commit();
             }
         }
         // Cover sizes for anything new, then the per-album best cover. Cheap
         // when nothing changed (no new covers = no reads; the rebuild is one
         // ~30 ms statement), and it runs here on the scan thread.
-        Library::refreshArtDims(db);
-        Library::rebuildAlbumArt(db);
+        if (failReason.isEmpty() && !isCancelled()) {
+            Library::refreshArtDims(db, &m_cancel);
+            if (!isCancelled()) Library::rebuildAlbumArt(db);
+        }
         db.close();
-        emit progress(total, total);
-        emit finished(kept);
+        if (failReason.isEmpty() && !isCancelled()) emit progress(total, total);
     }
     QSqlDatabase::removeDatabase(conn);
+    if (!failReason.isEmpty()) emit failed(failReason); else emit finished(kept);
 }
 
 // ── LibraryReader ───────────────────────────────────────────────────

@@ -126,7 +126,7 @@ SetPage {
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 page.probed = true;
                 if (!v) { page.loadError = qsTr("No readable answer."); return; }
-                page.loadError = v.ok ? "" : String(v.error || "");
+                page.loadError = v.ok ? "" : /^Expecting value/.test(String(v.error || "")) ? qsTr("The window manager did not answer") : String(v.error || "");
                 page.binds = v.binds || [];
                 page.userBinds = v.user || [];
                 page.conflicts = v.conflicts || [];
@@ -345,6 +345,14 @@ SetPage {
     }
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        heroTitle: !page.probed ? qsTr("Reading your shortcuts") : page.loadError !== "" && page.binds.length === 0 ? qsTr("Shortcuts cannot be read") : qsTr("%1 shortcuts").arg(page.binds.length)
+        heroSub: page.conflicts.length > 0 ? (page.conflicts.length === 1 ? qsTr("One key is asked to do two things; it is listed below") : qsTr("%1 keys are asked to do two things; they are listed below").arg(page.conflicts.length)) : qsTr("Every key this desktop listens to, and your own")
+        problem: page.loadError
+        heroReads: !page.probed || (page.loadError !== "" && page.binds.length === 0) ? [] : [
+            { label: qsTr("In use"), value: String(page.binds.length), note: qsTr("keys with a job") },
+            { label: qsTr("Yours"), value: String(page.userBinds.length), note: page.userBinds.length === 0 ? qsTr("add one below") : qsTr("made by you") },
+            { label: qsTr("Clashes"), value: String(page.conflicts.length), hot: page.conflicts.length > 0, note: page.conflicts.length === 0 ? qsTr("every key has one job") : qsTr("two jobs, one key") } ]
         label: qsTr("Bindings")
         icon: "kb"
         // a count is not a health: the chip is neutral, amber only for clashes (it was a green "0 bound")
@@ -476,9 +484,9 @@ SetPage {
                 anchors.fill: parent
                 anchors.margins: Theme.s4
                 radius: Theme.r1
-                color: Theme.soften(Qt.color(Theme.paintLayers.glacier[3]), Theme.aWash)
-                border.width: Theme.hair
-                border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aRule)  // 6c: 0.45 IS the rule rung - zero visual change
+                color: Theme.mxBleed ? Theme.mbK1 : Theme.soften(Qt.color(Theme.litLook[3]), Theme.aWash)
+                border.width: Theme.mxBleed ? 0 : Theme.hair
+                border.color: Theme.soften(Theme.iceInk, Theme.aRule)  // 6c: 0.45 IS the rule rung - zero visual change
             }
 
             GridLayout {
@@ -494,7 +502,7 @@ SetPage {
                     renderType: Theme.textCrisp
                     Layout.columnSpan: 2
                     text: page.edId === "" ? qsTr("New shortcut") : qsTr("Change shortcut")
-                    color: Theme.text
+                    color: Theme.swText
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     font.weight: Font.DemiBold
@@ -503,7 +511,7 @@ SetPage {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Keys")
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -527,7 +535,7 @@ SetPage {
                     Text {
                         renderType: Theme.textCrisp
                         text: "+"
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                     }
@@ -574,7 +582,7 @@ SetPage {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Does")
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -598,7 +606,7 @@ SetPage {
                     visible: page.edAction === "exec" || page.edAction === "workspace"
                              || page.edAction === "movetoworkspace"
                     text: page.edAction === "exec" ? qsTr("Command") : qsTr("Workspace")
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -614,7 +622,7 @@ SetPage {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Name")
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -631,7 +639,7 @@ SetPage {
                     Layout.fillWidth: true
                     visible: page.edConflict !== "" || page.edProblem !== ""
                     text: page.edConflict !== "" ? qsTr("Conflict: ") + page.edConflict : page.edProblem
-                    color: page.edConflict !== "" ? Theme.warn : Theme.textDim
+                    color: Theme.mxBleed ? (page.edConflict !== "" ? Theme.mbW : Theme.mbT3) : page.edConflict !== "" ? Theme.warnMi : Theme.textLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     wrapMode: Text.WordWrap
@@ -642,7 +650,7 @@ SetPage {
                     visible: page.edConflict === "" && page.edProblem === ""
                     text: qsTr("%1  →  %2").arg(page.chordText(page.edMods, page.edKey))
                                             .arg(page.actionText(page.edAction, page.edArg.trim()))
-                    color: Theme.tokenAccentInteractive
+                    color: Theme.mxBleed ? Theme.mbW : Theme.iceInk
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                 }
@@ -681,9 +689,8 @@ SetPage {
             sub: page.query === "" ? qsTr("By key, by what it does, or by group")
                                    : qsTr("%1 of %2 shown").arg(page.shown.length).arg(page.binds.length)
             SetField {
-                // width allowance for hinted text (Theme.textRoom): the hint only just fitted
-                Layout.preferredWidth: Theme.textRoom(300)
-                implicitWidth: Theme.textRoom(300)
+                Layout.preferredWidth: 300
+                implicitWidth: 300
                 placeholder: qsTr("Search for Super, screenshot, workspace…")
                 onEdited: function (t) { page.query = t; }
             }

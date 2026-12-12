@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — THE ROOMS HUD: the little map, the arrival
+// Nyxus Suxyn — THE ROOMS HUD (TRK-1702): the little map, the arrival
 // nameplate, and the `house` IPC fast path.
 //
 // Three surfaces and no more:
@@ -53,7 +53,7 @@ Scope {
 
     readonly property bool mapUp: enabled && mapMode !== "off"
                                  && (pinned || mapMode === "pinned" || showing)
-    // shell.log counted 96 loops on `PanelWindow.visible` here.
+    // TRK-4214: shell.log counted 96 loops on `PanelWindow.visible` here.
     // The old visible binding read `mapWin.v`, a property owned by the same
     // layer-shell window whose map/unmap it controlled. Keep the fade state on
     // the Scope instead: visibility can still wait for the fade-to-zero, but
@@ -102,9 +102,12 @@ Scope {
         // mapWin.screen from this window's own `visible` binding and looped.
         // An HDMI-only machine falls back to its first screen rather than
         // losing the map.
-        // Q-010: the main screen (Prefs.primaryScreen: the chosen one, else the built-in
-        // panel, else the first that is not the ten-foot screen). Still explicit, still one writer.
-        screen: Prefs.primaryScreen
+        screen: {
+            const ss = Quickshell.screens;
+            for (let i = 0; i < ss.length; i++)
+                if (String(ss[i].name || "").indexOf("HDMI") !== 0) return ss[i];
+            return ss.length > 0 ? ss[0] : null;
+        }
         visible: hud.enabled && (hud.mapV > 0.001)
                  && !Prefs.arcadeMode
         anchors {
@@ -141,12 +144,12 @@ Scope {
             implicitWidth: Math.round(roomGrid.implicitWidth + 2 * Theme.s6)
             implicitHeight: Math.round(roomGrid.implicitHeight + head.height + 3 * Theme.s5)
             radius: Theme.r3
-            // the ground and seam come from SetSlab below (the
+            // TRK-3370 — the ground and seam come from SetSlab below (the
             // widgets' stack: floor + panelMid + swellGround + glacier[4]
             // seam), replacing the glassFillStrong wash and the teal border.
             color: "transparent"
 
-            SetSlab {
+            SeptSlab {
                 anchors.fill: parent
                 cornerRadius: Theme.r3
             }
@@ -177,7 +180,7 @@ Scope {
                 }
             }
 
-            GlassEdge {
+            SeptGlassEdge {
                 anchors.fill: parent
                 radiusTL: card.radius
                 radiusTR: card.radius
@@ -199,8 +202,8 @@ Scope {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     text: qsTr("ROOMS")
-                    color: Theme.textDim
-                    font.family: Theme.fUi
+                    color: Theme.swLabel
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: 3
                     font.weight: Font.DemiBold
@@ -212,7 +215,7 @@ Scope {
                     text: Rooms.degraded ? qsTr("default grid")
                         : Rooms.outside ? qsTr("outside")
                         : Rooms.roomLabel
-                    color: Theme.textMuted
+                    color: Theme.swBody
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     renderType: Text.NativeRendering
@@ -265,14 +268,14 @@ Scope {
             id: plate
             anchors.centerIn: parent
             text: hud.plateText.toUpperCase()
-            color: Theme.text
-            font.family: Theme.fUi
+            color: Theme.swText
+            font.family: Theme.fUiTitle
             font.pixelSize: Theme.tHead
             font.letterSpacing: 8
             font.weight: Font.DemiBold
             renderType: Text.NativeRendering
             opacity: plateWin.plateV
-            scale: hud.plateText !== "" ? 1 : 0.96   // pixel-lint: motion — the plate's arrive/leave move only: it is 0.96 while the plate has no text and is transparent, exactly 1 when it shows
+            scale: hud.plateText !== "" ? 1 : 0.96
             Behavior on scale { NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
         }
     }

@@ -30,6 +30,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -250,7 +251,27 @@ SetPage {
         return n;
     }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "disk"; artState: ({ v: 0.5 })
+            title: !page.probed ? qsTr("Reading the drives") : page.failed ? qsTr("Drives cannot be read") : page.disks.length === 1 ? qsTr("1 drive") : qsTr("%1 drives").arg(page.disks.length)
+            status: !page.probed ? qsTr("Reading") : page.failed ? qsTr("No answer") : page.dryRun ? qsTr("Test mode") : page.removableCount > 0 ? qsTr("%1 can come out").arg(page.removableCount) : qsTr("All built in")
+            statusTone: !page.probed ? "dim" : page.failed ? "hot" : "ok"
+            sub: page.failed ? qsTr("The disk list did not answer. Nothing was changed.") : page.dryRun ? qsTr("Open, eject and format are only described, never run") : qsTr("The list follows plugging in and pulling out by itself")
+            problem: page.noteBad ? page.note : ""; note: page.noteBad ? "" : page.note
+            reads: !page.probed || page.failed ? [] : [
+                { label: qsTr("Drives"), value: String(page.disks.length), note: page.disks.map(function (d) { return d.sizeText; }).join(" + ") },
+                { label: qsTr("Open"), value: String(page.mountedCount), note: page.mountedCount === 1 ? qsTr("partition in use") : qsTr("partitions in use") },
+                { label: qsTr("Removable"), value: String(page.removableCount), note: page.removableCount === 0 ? qsTr("nothing plugged in") : qsTr("eject before pulling it out") } ]
+            SetButton { text: qsTr("Read again"); icon: "refresh"; busy: listProc.running; busyText: qsTr("Reading…"); onClicked: page.reload() }
+            SetButton { text: qsTr("Storage"); icon: "disk"; onClicked: Bus.openSettings("storage") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Drives")
         summary: !page.probed ? qsTr("Reading") : page.failed ? "" : page.dryRun ? qsTr("Test mode")
                : (page.disks.length === 1 ? qsTr("1 disk") : qsTr("%1 disks").arg(page.disks.length))
@@ -324,6 +345,7 @@ SetPage {
                   : (!diskCard.d.removable ? qsTr("A built-in disk · partitions can be opened and closed, but only removable drives can be formatted")
                                   : "")
 
+            Loader { Layout.fillWidth: true; active: Theme.mxBleed && diskCard.d.parts.length > 0; visible: active; sourceComponent: SetPartBar { parts: diskCard.d.parts; size: Number(diskCard.d.size || 0) } }
             SetRow {
                 icon: diskCard.d.system ? "disk" : diskCard.d.removable ? "usb" : "disk"
                 title: diskCard.d.name + (diskCard.d.tran !== "" ? " · " + diskCard.d.tran.toUpperCase() : "")

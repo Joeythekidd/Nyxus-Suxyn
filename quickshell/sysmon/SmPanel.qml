@@ -11,19 +11,20 @@ Item {
     id: pnl
     property string title: ""
     property string note: ""
-    property color noteColor: Theme.textDim
+    property color noteColor: Theme.swaTextDim
     property int pad: Theme.s5
     default property alias body: inner.data
     property alias trailing: trail.data
     Layout.fillWidth: true
     clip: true
     implicitHeight: pnl.pad * 2 + head.height + Theme.s3 + inner.implicitHeight
-    SmoothRect {
+    RoseFace {
+        asWell: true; roseRadius: Theme.rPlate
         anchors.fill: parent
         radius: Theme.r2
-        color: Theme.soften(Theme.text, Theme.aFaint)
+        color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
         border.width: 1
-        border.color: Theme.soften(Theme.text, Theme.aWash)
+        border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
     }
     RowLayout {
         id: head
@@ -34,9 +35,10 @@ Item {
         AppCap { Layout.fillWidth: true; label: pnl.title }
         Text {
             visible: pnl.note.length > 0
+            textFormat: Text.PlainText
             text: pnl.note
             color: pnl.noteColor
-            font.family: Theme.fNum
+            font.family: Theme.swaNum
             font.pixelSize: Theme.tCaption
             font.features: ({ "tnum": 1 })
             renderType: Theme.textCrisp

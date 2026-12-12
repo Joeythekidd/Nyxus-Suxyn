@@ -43,7 +43,7 @@ FocusScope {
         anchors.fill: parent
         radius: Theme.r1
         opacity: sh._p
-        color: Theme.soften(Theme.void_, 0.55)
+        color: Theme.soften(Theme.swaVoid, 0.55)
     }
     MouseArea {
         anchors.fill: parent
@@ -76,7 +76,7 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("Save picture")
-                color: Theme.text
+                color: Theme.swaTextValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tHead
                 font.weight: Font.DemiBold
@@ -85,7 +85,7 @@ FocusScope {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("It is saved as a new picture beside the original. The original is not changed.")
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap
@@ -116,7 +116,7 @@ FocusScope {
                 Text {
                     Layout.preferredWidth: 84
                     text: qsTr("Quality")
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     renderType: Theme.textCrisp

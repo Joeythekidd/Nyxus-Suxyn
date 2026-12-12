@@ -6,7 +6,7 @@ pragma ComponentBehavior: Bound
 //                             the panel reports it can do
 //   `hyprctl keyword monitor` set resolution, refresh, position, scale
 //   `nyxus-brightness`        backlight, on machines that have one. The
-//                             helper is the ONE writer: it picks
+//                             helper is the ONE writer (TRK-980): it picks
 //                             the backlight-class device with the largest
 //                             max_brightness, clamps to a floor, logs the
 //                             device to stderr and exits non-zero with a
@@ -37,7 +37,7 @@ pragma ComponentBehavior: Bound
 // it is the difference between a resolution picker and a trap.
 //
 // ── the shader dials ────────────────────────────────────────────────────
-// living wallpaper and Voyage are OUR settings, not Hyprland's.
+// TRK-3121 — living wallpaper and Voyage are OUR settings, not Hyprland's.
 // `shell.qml` reads `livewall_*` / `voyage_*` from the store. They used to
 // write JSON only; the comment here claiming Prefs/Starlight3D already
 // read them was false. They live on this page because they look like
@@ -50,7 +50,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -79,8 +79,6 @@ SetPage {
     property var monitors: []
     property bool probed: false
     property string lastError: ""
-    // the screens that take room on the desk: one showing a copy of another has no place of its own
-    readonly property var layoutList: page.monitors.filter(function (m) { return page.mirrorOf(m) === ""; })
     property var arrangeDraft: ({})
     property var arrangeFrame: ({ minX: 0, minY: 0, w: 1, h: 1 })
     property string arrangePicked: ""
@@ -96,7 +94,7 @@ SetPage {
     property var previousSpecs: []
     property int countdown: 0
 
-    // skyMode/voyageOn/voyageLive/starlightOverlayLive moved to
+    // TRK-3426: skyMode/voyageOn/voyageLive/starlightOverlayLive moved to
     // SetPageBackground with the cards that read them — nothing left on
     // this page gates on the sky.
 
@@ -121,30 +119,12 @@ SetPage {
         probeIccProfiles.running = true;
     }
 
-    function probe() { if (!mon.running) mon.running = true; else page.probeAgain = true; }
-    property bool probeAgain: false
-
-    // Q-010: a screen plugged in or pulled while this page is open. The list, the pickers and the
-    // arrangement canvas are re-read at once (they were only read when the page opened).
-    Connections {
-        target: Quickshell
-        function onScreensChanged() { page.probe(); }
-    }
-    // ... and again once the new-screen scale rule has run (decision 37), which changes a screen's
-    // scale without adding or removing one
-    Connections {
-        target: WinCtl
-        function onScreensSettled() { page.probe(); }
-    }
+    function probe() { if (!mon.running) mon.running = true; }
 
     Process {
         id: mon
         running: false
-        // `monitors all`, not `monitors`: the plain list leaves out a screen that is showing a copy of
-        // another, so the moment a mirror was applied that screen vanished from this page ("1 display",
-        // "Needs two") and nothing here could un-mirror it (Q-010, seen in the fence). `all` also lists
-        // screens that are switched off; those are dropped below, as before.
-        command: ["hyprctl", "-j", "monitors", "all"]
+        command: ["hyprctl", "monitors", "-j"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var d;
@@ -155,7 +135,7 @@ SetPage {
                     page.probed = true;
                     return;
                 }
-                page.monitors = (Array.isArray(d) ? d : []).filter(function (m) { return m && !m.disabled; });
+                page.monitors = Array.isArray(d) ? d : [];
                 page.resetArrangement();
                 page.resetMirrorDraft();
                 page.probed = true;
@@ -168,10 +148,7 @@ SetPage {
                     console.warn("Display: " + m);
             }
         }
-        onExited: function (code) {
-            page.problem(code, qsTr("Could not read the list of screens."));
-            if (page.probeAgain) { page.probeAgain = false; page.probe(); }   // a change arrived mid-read
-        }
+        onExited: function (code) { page.problem(code, qsTr("Could not read the list of screens.")); }
     }
 
     Process {
@@ -225,122 +202,22 @@ SetPage {
                          page.transformOf(m));
     }
 
-    // The NAME of the screen `m` shows a copy of, or "". Hyprland reports the source as its numeric
-    // id ("mirrorOf": "0") while the monitor keyword takes a name, so an id is looked up in the list
-    // (Q-010: read as a name, "0" matched no screen, so a mirrored screen looked un-mirrored here and
-    // the next layout change was refused for "mirrors unknown output '0'").
     function mirrorOf(m) {
         var s = String((m && m.mirrorOf !== undefined && m.mirrorOf !== null) ? m.mirrorOf : "").trim();
         if (s === "" || s.toLowerCase() === "none" || s.toLowerCase() === "false")
             return "";
-        for (var i = 0; i < page.monitors.length; ++i) {
-            var o = page.monitors[i];
-            if (o !== m && String(o.name || "") !== String(m.name || "")
-                && (s === String(o.name || "") || s === String(o.id)))
-                return String(o.name || "");
-        }
-        return "";
+        return s;
     }
 
-    // The room a screen takes on the desk: its pixels over its scale, and turned on its side when it
-    // is rotated a quarter turn (transform 1, 3, 5, 7), which is how the compositor lays it out.
-    function turned(m) { return (page.transformOf(m) % 2) === 1; }
     function logicalW(m) {
         var s = Number(m.scale);
-        return Math.max(1, Number(page.turned(m) ? m.height : m.width) / (isFinite(s) && s > 0 ? s : 1));
+        return Math.max(1, Number(m.width) / (isFinite(s) && s > 0 ? s : 1));
     }
 
     function logicalH(m) {
         var s = Number(m.scale);
-        return Math.max(1, Number(page.turned(m) ? m.width : m.height) / (isFinite(s) && s > 0 ? s : 1));
+        return Math.max(1, Number(m.height) / (isFinite(s) && s > 0 ? s : 1));
     }
-
-    // ── a dropped screen clicks onto its neighbour (Q-010) ──────────────
-    // Screens on a desk touch: a gap is a wall the pointer cannot cross and an overlap is two
-    // screens showing the same strip. So when a tile is let go it goes to the nearest place where
-    // it sits flush against another screen without covering any, lining up top, bottom or centre
-    // when it is close to that; then the whole layout is moved so its top-left corner is 0,0.
-    // Exact positions, not the 20 px drag grid: a 1536-wide screen has no edge on that grid.
-    function snapDraft(name) {
-        var me = page.monitorByName(name);
-        var list = page.layoutList;
-        if (!me || list.length < 2)
-            return;
-        var p = page.draftPos(me);
-        var w = Math.round(page.logicalW(me)), h = Math.round(page.logicalH(me));
-        var others = [];
-        for (var i = 0; i < list.length; ++i) {
-            var o = list[i];
-            if (String(o.name || "") === String(name))
-                continue;
-            var q = page.draftPos(o);
-            others.push({ x: q.x, y: q.y, w: Math.round(page.logicalW(o)), h: Math.round(page.logicalH(o)) });
-        }
-        function covers(x, y) {
-            for (var k = 0; k < others.length; ++k) {
-                var r = others[k];
-                if (x < r.x + r.w && x + w > r.x && y < r.y + r.h && y + h > r.y)
-                    return true;
-            }
-            return false;
-        }
-        function along(v, lo, len, mine) {
-            // keep a real shared edge (a quarter of the shorter side), then the three magnets
-            var share = Math.max(40, Math.round(Math.min(len, mine) / 4));
-            v = Math.max(lo - mine + share, Math.min(lo + len - share, v));
-            var mags = [lo, lo + len - mine, lo + Math.round((len - mine) / 2)];
-            for (var k = 0; k < mags.length; ++k)
-                if (Math.abs(v - mags[k]) <= 60)
-                    return mags[k];
-            return Math.round(v);
-        }
-        var best = null;
-        for (var j = 0; j < others.length; ++j) {
-            var r = others[j];
-            var ys = along(p.y, r.y, r.h, h), xs = along(p.x, r.x, r.w, w);
-            var cands = [{ x: r.x - w, y: ys }, { x: r.x + r.w, y: ys },
-                         { x: xs, y: r.y - h }, { x: xs, y: r.y + r.h }];
-            for (var c = 0; c < cands.length; ++c) {
-                if (covers(cands[c].x, cands[c].y))
-                    continue;
-                var d = Math.pow(cands[c].x - p.x, 2) + Math.pow(cands[c].y - p.y, 2);
-                if (best === null || d < best.d)
-                    best = { x: cands[c].x, y: cands[c].y, d: d };
-            }
-        }
-        var next = {};
-        for (var key in page.arrangeDraft)
-            next[key] = page.arrangeDraft[key];
-        if (best !== null)
-            next[String(name)] = { x: best.x, y: best.y };
-        var minX = null, minY = null;
-        for (var n = 0; n < list.length; ++n) {
-            var pos = next[String(list[n].name || "")];
-            if (pos === undefined)
-                continue;
-            minX = minX === null ? pos.x : Math.min(minX, pos.x);
-            minY = minY === null ? pos.y : Math.min(minY, pos.y);
-        }
-        for (var z in next)
-            next[z] = { x: next[z].x - (minX || 0), y: next[z].y - (minY || 0) };
-        page.arrangeDraft = next;
-        page.arrangeFrame = page.draftBounds();
-    }
-
-    // ── the main screen (Q-010) ─────────────────────────────────────────
-    // `display_primary` ("" = automatic). Prefs.primaryScreen is the rule the shell follows; this
-    // page only names it. The taskbar is on every screen either way.
-    function primaryOptions() {
-        var out = [{ value: "", label: qsTr("Automatic"),
-                     sub: qsTr("The built-in screen, or the first one connected") }];
-        for (var i = 0; i < page.monitors.length; ++i) {
-            var m = page.monitors[i];
-            out.push({ value: String(m.name || ""), label: String(m.name || "DISPLAY"),
-                       sub: String(m.description || "") });
-        }
-        return out;
-    }
-    function isMain(m) { return !!m && String(m.name || "") === Prefs.primaryName; }
 
     function draftPos(m) {
         var name = String(m.name || "");
@@ -363,9 +240,8 @@ SetPage {
 
     function draftBounds() {
         var minX = 0, minY = 0, maxX = 1, maxY = 1;
-        var list = page.layoutList;
-        for (var i = 0; i < list.length; ++i) {
-            var m = list[i];
+        for (var i = 0; i < page.monitors.length; ++i) {
+            var m = page.monitors[i];
             var p = page.draftPos(m);
             if (i === 0) {
                 minX = p.x; minY = p.y;
@@ -419,8 +295,8 @@ SetPage {
     }
 
     function arrangementDirty() {
-        for (var i = 0; i < page.layoutList.length; ++i) {
-            var m = page.layoutList[i];
+        for (var i = 0; i < page.monitors.length; ++i) {
+            var m = page.monitors[i];
             var p = page.draftPos(m);
             if (Math.round(Number(m.x) || 0) !== p.x
                 || Math.round(Number(m.y) || 0) !== p.y)
@@ -439,7 +315,6 @@ SetPage {
                 row[k] = m[k];
             row.x = p.x;
             row.y = p.y;
-            row.mirrorOf = page.mirrorOf(m) !== "" ? page.mirrorOf(m) : "none";   // by name (see mirrorOf)
             out.push(row);
         }
         return out;
@@ -551,23 +426,9 @@ SetPage {
             for (var k in m)
                 row[k] = m[k];
             var name = String(row.name || "");
-            var was = page.mirrorOf(m);                                  // by name (see mirrorOf)
-            row.mirrorOf = was !== "" ? was : "none";
-            if (name === picked) {
+            if (name === picked)
                 row.mirrorOf = source !== "" ? source : "none";
-                if (source === "" && was !== "") {
-                    // back to a desktop of its own: to the right of the others. While it mirrored it
-                    // sat at its source's position, and extending it there would lay one over the other.
-                    var right = 0, top = null;
-                    for (var j = 0; j < page.layoutList.length; ++j) {
-                        var o = page.layoutList[j];
-                        right = Math.max(right, Math.round(Number(o.x) + page.logicalW(o)));
-                        top = top === null ? Math.round(Number(o.y)) : Math.min(top, Math.round(Number(o.y)));
-                    }
-                    row.x = right;
-                    row.y = top === null ? 0 : top;
-                }
-            } else if (source !== "" && name === source && was === picked)
+            else if (source !== "" && name === source && page.mirrorOf(row) === picked)
                 row.mirrorOf = "none";
             out.push(row);
         }
@@ -634,7 +495,6 @@ SetPage {
         page.pendingMonitor = qsTr("display layout");
         page.countdown = 15;
         revert.restart();
-        page.scrollToTop();      // the Keep / Undo card is under the list of screens
         actor.command = ["env", page.execPath, "nyxus-monitor-plan",
                          "--apply", "--monitors", JSON.stringify(page.plannedMonitors())];
         actor.running = true;
@@ -647,7 +507,6 @@ SetPage {
         page.pendingMonitor = qsTr("display mirror");
         page.countdown = 15;
         revert.restart();
-        page.scrollToTop();      // the Keep / Undo card is under the list of screens
         actor.command = ["env", page.execPath, "nyxus-monitor-plan",
                          "--apply", "--monitors", JSON.stringify(page.mirrorPlannedMonitors())];
         actor.running = true;
@@ -661,7 +520,6 @@ SetPage {
         page.pendingMonitor = m.name;
         page.countdown = 15;
         revert.restart();
-        page.scrollToTop();      // the Keep / Undo card is under the list of screens
         // Phase 10: through HyprCompat — `hyprctl keyword monitor` is gone in 0.57 (hl.monitor{} there).
         actor.command = HyprCompat.batchCommand("keyword monitor " + s);
         actor.running = true;
@@ -851,7 +709,52 @@ SetPage {
     // scale / brightness read-outs) and the MONITORS grid of tiles. Every figure the
     // hero showed is in the row's caption, except brightness, which is the Brightness
     // row's own read-out further down.
+    // ══ settings-hub-1211 · THE HERO (black from the glass): the screen itself, and its brightness under your hand ══
+    property int heroBright: -1          // what the slider was last let go at (the helper's own reading until then)
+    readonly property int brightNow: page.heroBright >= 0 ? page.heroBright : Math.round(SettingsStore.numberValue("display_brightness", 80))
+    readonly property bool nightOn: page.hasSunset && SettingsStore.boolValue("display_nightlight", false)
+    function inches(m) { var w = Number(m.physicalWidth || 0), h = Number(m.physicalHeight || 0); return w > 0 && h > 0 ? Math.sqrt(w * w + h * h) / 25.4 : 0; }
+    function density(m) { var d = page.inches(m); return d > 0 ? Math.round(Math.sqrt(m.width * m.width + m.height * m.height) / d) : 0; }
+    function shape(m) { var r = m.width / m.height, n = [["16:10", 1.6], ["16:9", 16 / 9], ["21:9", 64 / 27], ["32:9", 32 / 9], ["3:2", 1.5], ["4:3", 4 / 3], ["5:4", 1.25]], b = n[0];
+        for (var i = 1; i < n.length; i++) if (Math.abs(n[i][1] - r) < Math.abs(b[1] - r)) b = n[i]; return Math.abs(b[1] - r) < 0.04 ? b[0] : ""; }
+    function topRate(m) { var a = m.availableModes || [], t = 0; for (var i = 0; i < a.length; i++) { var x = /^(\d+)x(\d+)@([\d.]+)/.exec(a[i]); if (x && Number(x[1]) === m.width && Number(x[2]) === m.height) t = Math.max(t, Number(x[3])); } return Math.round(t); }
+    function niceName(m) { return /^eDP/.test(String(m.name)) ? qsTr("Built-in display") : String(m.description || "").replace(/\s*\(.*\)$/, "") !== "" ? String(m.description).replace(/\s*\(.*\)$/, "") : String(m.name); }
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            id: dispHero
+            readonly property var m: page.instMon
+            artItem: Component { Item {
+                SetHeroArt { anchors.centerIn: parent; width: Math.min(parent.width, 112); height: width * 1.2; kind: "monitor"
+                    Column { x: 0; width: parent.width; y: parent.height * 0.36; spacing: 1
+                        MbT { anchors.horizontalCenter: parent.horizontalCenter; px: 17; tone: 0; font.family: Theme.fUiTitle; font.weight: Font.Light; text: dispHero.m ? String(dispHero.m.width) : "—" }
+                        MbT { anchors.horizontalCenter: parent.horizontalCenter; px: 10; tone: 2; text: dispHero.m ? "× " + dispHero.m.height : "" } } }
+            } }
+            title: m ? page.niceName(m) : page.probed ? qsTr("No display answered") : qsTr("Display")
+            status: !page.probed ? qsTr("Reading") : !m ? qsTr("Not readable") : page.monitors.length > 1 ? qsTr("%1 displays").arg(page.monitors.length) : qsTr("Primary")
+            statusTone: m ? "ok" : "dim"
+            sub: !page.probed ? qsTr("Asking the desktop about its screens…") : !m ? qsTr("The desktop gave no list of screens. It may not be running under Hyprland.")
+                 : [String(m.name), String((m.make || "") + " " + (m.model || "")).trim(), page.inches(m) > 0 ? qsTr("%1 inch").arg(page.inches(m).toFixed(1)) : "", page.shape(m)].filter(function (x) { return x !== ""; }).join(" · ")
+            reads: !m ? [] : [
+                { label: qsTr("Resolution"), value: m.width + "×" + m.height, words: true, note: page.density(m) > 0 ? qsTr("%1 dots an inch").arg(page.density(m)) : "" },
+                { label: qsTr("Refresh"), value: String(Math.round(m.refreshRate)), unit: "Hz", frac: page.topRate(m) > 0 ? Math.min(1, m.refreshRate / page.topRate(m)) : -1, note: page.topRate(m) > Math.round(m.refreshRate) ? qsTr("goes up to %1").arg(page.topRate(m)) : qsTr("the fastest it has") },
+                { label: qsTr("Size"), value: String(Math.round(Number(m.scale) * 100)), unit: "%", note: qsTr("looks like %1 × %2").arg(Math.round(m.width / m.scale)).arg(Math.round(m.height / m.scale)) },
+                { label: qsTr("Night light"), value: !page.hasSunset ? qsTr("Not here") : page.nightOn ? qsTr("On") : qsTr("Off"), note: !page.hasSunset ? qsTr("needs wlsunset") : page.nightOn ? qsTr("warmer colours") : qsTr("daylight colours") } ]
+            live: RowLayout {
+                visible: page.hasBacklight
+                Layout.fillWidth: true; spacing: Theme.s4
+                SetDisc { Layout.preferredWidth: 32; Layout.preferredHeight: 32; size: 32; glyph: "sun" }
+                SetSlider { Layout.fillWidth: true; Layout.preferredWidth: 200; key: "display_brightness"; tone: page.tone; from: 5; to: 100; snap: 5; defaultValue: 80; suffix: "%"; live: false
+                    onReleased: function (v) { if (bright.running) return; page.heroBright = Math.round(v); bright.command = ["env", page.execPath, "nyxus-brightness", "set", String(Math.round(v))]; bright.running = true; } }
+            }
+            SetButton { visible: page.hasSunset; text: page.nightOn ? qsTr("Night light off") : qsTr("Night light on"); icon: "moon"; onClicked: { SettingsStore.setValue("display_nightlight", !page.nightOn); page.applyNight(!page.nightOn); } }
+            SetButton { text: qsTr("Text size"); icon: "type"; onClicked: Bus.openSettings("fonts") }
+            SetButton { text: qsTr("Wallpaper"); icon: "img"; onClicked: Bus.openSettings("wallpaper") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed || page.monitors.length > 1
         heading: qsTr("Displays")
         // no chip when none answered: the one row below says so ("0 displays" said it twice)
         summary: !page.probed || page.monitors.length === 0 ? ""
@@ -875,11 +778,7 @@ SetPage {
                      + (Number(monRow.modelData.scale) !== 1
                         ? " · " + qsTr("scale %1×").arg(String(Number(monRow.modelData.scale).toFixed(2)).replace(/0+$/, "").replace(/\.$/, ""))
                         : "")
-                     + (page.mirrorOf(monRow.modelData) !== ""
-                        ? " · " + qsTr("shows a copy of %1").arg(page.mirrorOf(monRow.modelData)) : "")
-                chip: page.monitors.length < 2 ? (monRow.picked ? qsTr("Primary") : "")
-                      : page.isMain(monRow.modelData) ? (monRow.picked ? qsTr("Main · selected") : qsTr("Main"))
-                      : (monRow.picked ? qsTr("Selected") : "")
+                chip: monRow.picked ? (page.monitors.length > 1 ? qsTr("Selected") : qsTr("Primary")) : ""
                 chipTone: "ok"
                 implicitHeight: Theme.gramRowHero
                 navigates: page.monitors.length > 1
@@ -900,7 +799,7 @@ SetPage {
 
     // ══ CONFIRMATION ═══════════════════════════════════════════════════
     SetCard {
-        heading: qsTr("Keep these display settings?")
+        heading: qsTr("Keep this display setting?")
         tone: page.tone
         visible: page.pendingMonitor !== ""
         note: qsTr("If you cannot read this, wait. The previous setting comes back on its own.")
@@ -975,8 +874,7 @@ SetPage {
                 required property var modelData
                 icon: "refresh"      // the approved row wears the refresh arrow (the title's last word, "rate", picked a bolt)
                 title: qsTr("Refresh rate")
-                sub: page.monitors.length > 1 ? qsTr("How often %1 redraws").arg(String(modelData.name))
-                                              : qsTr("How often the screen redraws")
+                sub: qsTr("How often the screen redraws")
 
                 SetChoice {
                     tone: page.tone
@@ -1000,17 +898,7 @@ SetPage {
                 id: sc
                 required property var modelData
                 title: qsTr("Scale")
-                // the screen's name first: the six chips leave this caption about thirty characters.
-                // A screen that reports no physical size (some TVs, projectors, AV receivers) starts at 100%
-                // instead of Hyprland's automatic pick: the row says so in a few words, and the second
-                // sentence (hover text and Copy, SetRow shows the first sentence only) says why.
-                readonly property bool noSize: Number(modelData.physicalWidth) === 0 && Number(modelData.physicalHeight) === 0
-                sub: noSize
-                     ? (page.monitors.length > 1 ? qsTr("%1 · no size reported").arg(String(modelData.name))
-                                                 : qsTr("Screen reports no size"))
-                       + ". " + qsTr("This screen does not report its physical size, so it starts at 100% instead of an automatic size. Pick any size here; Keep makes it stay.")
-                     : (page.monitors.length > 1 ? qsTr("%1 · text and app size").arg(String(modelData.name))
-                                                 : qsTr("Make text and apps larger or smaller"))
+                sub: Theme.mxBleed ? qsTr("Size of text and apps") : qsTr("Make text and apps larger or smaller")
 
                 SetChoice {
                     tone: page.tone
@@ -1040,10 +928,11 @@ SetPage {
             sub: page.backlightDevice !== ""
                  ? qsTr("How bright the built-in screen is")
                  : qsTr("This machine reports no backlight")
-            // the row says so when there is no backlight, instead
+            // TRK-980: the row says so when there is no backlight, instead
             // of a slider that writes to nothing. The reason is the helper's
             // own stderr line (e.g. "no backlight on this machine (class
             // backlight lists: nothing)"), not a string typed here.
+            visible: available && !Theme.mxBleed          // (the hero holds the brightness)
             available: page.hasBacklight
             unavailableReason: page.backlightReason !== ""
                                ? page.backlightReason
@@ -1231,7 +1120,7 @@ SetPage {
             }
         }
 
-        // ── the ten-foot screen ──────────────────────────────
+        // ── the ten-foot screen (TRK-4151) ──────────────────────────────
         // THE FLOOR used to decide this for itself. Its rule was `onTv`,
         // which is nothing more than "this screen's name begins with HDMI",
         // and on the owner's desk that screen is the television, so the
@@ -1264,33 +1153,6 @@ SetPage {
         }
     }
 
-    // ══ HDMI PORT (Q-031d) ═════════════════════════════════════════════
-    // The HDMI port of this laptop is wired to the NVIDIA card. Since Q-031c the desktop starts on the integrated
-    // GPU only, so that card can sleep; a screen plugged into HDMI after sign-in then needs one fresh sign-in.
-    // This switch is the Q-031c user switch (HdmiWatch / scripts/nyxus-hdmi-ready): no password, next sign-in.
-    SetCard {
-        visible: HdmiWatch.hasHdmi || HdmiWatch.ready
-        heading: qsTr("HDMI port")
-        tone: page.tone
-        note: qsTr("Off (the default) saves battery and keeps the laptop cooler, but a screen plugged into the HDMI port after you sign in stays dark until you sign in again. On keeps the graphics card awake all session, so the HDMI screen works the moment you plug it in, at the cost of battery life and some heat. A change applies from your next sign-in.")
-
-        SetRow {
-            title: qsTr("Keep the HDMI port ready")
-            sub: HdmiWatch.error !== "" ? HdmiWatch.error
-                 : HdmiWatch.ready
-                   ? qsTr("On from next sign-in · HDMI works at once · card stays awake: more battery use, more heat")
-                   : qsTr("Off · saves battery and heat · an HDMI screen plugged in later needs a new sign-in")
-            available: HdmiWatch.readyKnown
-            unavailableReason: qsTr("Could not read this choice")
-            SetSwitch {
-                tone: page.tone
-                checked: HdmiWatch.ready
-                pending: HdmiWatch.busy
-                onToggled: function (v) { HdmiWatch.setReady(v); }
-            }
-        }
-    }
-
     // ══ ORIENTATION & ADAPTIVE SYNC ════════════════════════════════════
     // Both taken from the parallel implementation on
     // `worktree-master-settings`, which carried them where this page did not.
@@ -1312,7 +1174,7 @@ SetPage {
 
                 SetChoice {
                     tone: page.tone
-                    // a MENU, not four segments. SetChoice renders
+                    // TRK-3511 · a MENU, not four segments. SetChoice renders
                     // segmented while the option count is within
                     // `segmentLimit` (default 4) — and this has exactly four,
                     // so it qualified on COUNT while being far too wide on
@@ -1362,7 +1224,7 @@ SetPage {
                     { value: "1", label: qsTr("On") },
                     { value: "2", label: qsTr("Fullscreen only") }
                 ]
-                // no onChosen and no local Process any more. The
+                // TRK-3455: no onChosen and no local Process any more. The
                 // one-shot hyprctl here made this a write-only key — nothing
                 // re-applied it at login, so the page showed the stored
                 // choice over a compositor sitting on its default. The store
@@ -1378,8 +1240,8 @@ SetPage {
         heading: qsTr("Arrange displays")
         tone: page.tone
         // one screen has nothing to arrange (the canvas showed a lone tile)
-        visible: page.probed && page.layoutList.length > 1
-        note: qsTr("Drag each screen to where it stands on the desk. It clicks into place beside its neighbour. The layout is applied and then confirmed, exactly like a resolution change, so a bad one rolls back instead of becoming the next sign-in. A screen you plug in for the first time is added on the right.")
+        visible: page.probed && page.monitors.length > 1
+        note: qsTr("Drag each output to match the desk. The command is staged and then confirmed, exactly like a resolution change, so a bad layout rolls back instead of becoming the next boot.")
 
         Item {
             id: arrangeCanvas
@@ -1388,35 +1250,39 @@ SetPage {
             Layout.preferredHeight: 210
             clip: true
 
-            Rectangle {
+            RoseFace {
+                plain: true; asWell: true; roseRadius: Theme.rPlate
                 anchors.fill: parent
                 radius: Theme.r2
                 color: Theme.soften(Theme.void_, Theme.gSunk)
-                border.width: Theme.hair
-                border.color: Theme.lookSeam
+                border.width: Theme.mxBleed ? 0 : Theme.hair
+                border.color: Theme.seamInk
             }
 
             Rectangle {
+                visible: !Theme.mxBleed
                 anchors.centerIn: parent
                 width: Math.max(1, parent.width - 2 * Theme.s6)
                 height: Theme.hair
-                color: Theme.soften(Theme.lookSeam, Theme.aRule)  // GRAMMAR 6c
+                color: Theme.soften(Theme.seamInk, Theme.aRule)  // GRAMMAR 6c
             }
 
             Rectangle {
+                visible: !Theme.mxBleed
                 anchors.centerIn: parent
                 width: Theme.hair
                 height: Math.max(1, parent.height - 2 * Theme.s6)
-                color: Theme.soften(Theme.lookSeam, Theme.gWell)
+                color: Theme.soften(Theme.seamInk, Theme.gWell)
             }
 
             Repeater {
-                model: page.layoutList
+                model: page.monitors
 
-                delegate: Rectangle {
+                delegate: RoseFace {
                     id: tile
                     required property var modelData
                     readonly property bool picked: String(modelData.name || "") === page.arrangePicked
+                    plain: true; sink: false; on: picked; pressed: rfTap1.pressed; hot: tile.activeFocus
 
                     x: page.canvasX(modelData, arrangeCanvas)
                     y: page.canvasY(modelData, arrangeCanvas)
@@ -1424,11 +1290,12 @@ SetPage {
                     height: Math.max(42, page.logicalH(modelData) * page.arrangeScale(arrangeCanvas))
                     z: picked ? 2 : 1
                     radius: Theme.r1
-                    color: picked ? Theme.soften(Theme.tokenAccentGround, Theme.gSwatchOn)
+                    color: Theme.mxBleed ? (picked ? Theme.mbK0 : Theme.mbK1)
+                         : picked ? Theme.soften(Theme.tokenAccentGround, Theme.gSwatchOn)
                                   : Theme.soften(Theme.void_, Theme.gSwatch)
-                    border.width: (picked || tile.activeFocus) ? 2 * Theme.hair : Theme.hair
-                    border.color: (picked || tile.activeFocus) ? Theme.tokenAccentInteractive
-                                         : Theme.lookSeam
+                    border.width: Theme.mxBleed ? ((picked || tile.activeFocus) ? 1.5 : 0) : (picked || tile.activeFocus) ? 2 * Theme.hair : Theme.hair
+                    border.color: Theme.mxBleed ? Theme.mbW : (picked || tile.activeFocus) ? Theme.ringInk
+                                         : Theme.seamInk
                     antialiasing: true
 
                     // Keyboard: Tab reaches each screen, the arrow keys move it
@@ -1452,25 +1319,15 @@ SetPage {
                         page.arrangeFrame = page.draftBounds();
                         ev.accepted = true;
                     }
-                    // let go of the arrow key: the screen clicks onto its neighbour (see snapDraft)
-                    Keys.onReleased: function (ev) {
-                        if (ev.isAutoRepeat)
-                            return;
-                        if (ev.key === Qt.Key_Left || ev.key === Qt.Key_Right
-                            || ev.key === Qt.Key_Up || ev.key === Qt.Key_Down) {
-                            page.snapDraft(tile.modelData.name);
-                            ev.accepted = true;
-                        }
-                    }
 
                     Text {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         width: parent.width - 2 * Theme.s4
+                        textFormat: Text.PlainText
                         text: String(tile.modelData.name || "DISPLAY") + "\n"
                               + tile.modelData.width + "×" + tile.modelData.height
-                              + (page.isMain(tile.modelData) ? "\n" + qsTr("Main") : "")
-                        color: Theme.text
+                        color: Theme.swText
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         font.family: Theme.fUi
@@ -1481,6 +1338,7 @@ SetPage {
                     }
 
                     MouseArea {
+                        id: rfTap1
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -1504,7 +1362,7 @@ SetPage {
                                 startX + (tile.x + mouse.x - pressSceneX),
                                 startY + (tile.y + mouse.y - pressSceneY));
                         }
-                        onReleased: page.snapDraft(tile.modelData.name)   // flush against a neighbour, frame re-fitted
+                        onReleased: page.arrangeFrame = page.draftBounds()
                     }
                 }
             }
@@ -1522,20 +1380,6 @@ SetPage {
                 value: page.arrangePicked
                 options: page.monitorOptions()
                 onChosen: function (v) { page.arrangePicked = String(v); }
-            }
-        }
-
-        SetRow {
-            icon: "display"
-            title: qsTr("Main screen")
-            sub: qsTr("Home of desktop notes and the pull-down · now %1").arg(Prefs.primaryName !== "" ? Prefs.primaryName : "—")
-
-            SetChoice {
-                key: "display_primary"
-                defaultValue: ""
-                tone: page.tone
-                segmentLimit: 0
-                options: page.primaryOptions()
             }
         }
 
@@ -1565,6 +1409,7 @@ SetPage {
             sub: qsTr("Puts the screens back where they are now")
             SetButton {
                 text: qsTr("Reset")
+                second: true
                 tone: page.tone
                 onClicked: page.resetArrangement()
             }
@@ -1650,6 +1495,7 @@ SetPage {
             sub: qsTr("Keeps the mirroring as it is now")
             SetButton {
                 text: qsTr("Reset")
+                second: true
                 tone: page.tone
                 onClicked: page.resetMirrorDraft()
             }
@@ -1702,7 +1548,7 @@ SetPage {
         onExited: function (code) { page.problem(code, qsTr("Could not list colour profiles.")); }
     }
 
-    // ── backlight ─────────────────────────────────────────────
+    // ── backlight (TRK-980) ─────────────────────────────────────────────
     // `nyxus-brightness probe` answers once, when the page opens: stdout is
     // "<device> <max> <current%>" when a usable backlight exists, exit 2 and
     // a stderr sentence when it does not. The sentence becomes the row's
@@ -1722,7 +1568,7 @@ SetPage {
                 if (parts.length >= 2 && parts[0] !== "") {
                     page.backlightDevice = parts[0];
                     page.hasBacklight = true;
-                    // the probe's third field is the CURRENT
+                    // TRK-3460: the probe's third field is the CURRENT
                     // percent, and this page used to throw it away — the
                     // slider showed the stored key over whatever the
                     // hardware (or the flyout) had actually set, every time
@@ -1772,7 +1618,7 @@ SetPage {
     }
 
     // The night-light Process that stood here moved to HyprApply with the
-    // command it ran. Leaving an unused Process behind would be a
+    // command it ran (TRK-3966). Leaving an unused Process behind would be a
     // second, silent way to start a wlsunset.
 
     // ── Night Light, on the one backend that ships ──────────────────────
@@ -1782,7 +1628,7 @@ SetPage {
     //
     // Always-on used to be expressed as sunrise 00:00 / sunset 23:59 with
     // equal high and low kelvin. That is a 23-hour DAY, and wlsunset may
-    // reject high==low — either way the screen stays cold.
+    // reject high==low — either way the screen stays cold (WIP-685).
     // Until-sign-out is a one-minute DAY at 00:00 and NIGHT for the rest,
     // so the low temperature is what you see. High is low+100 so the pair
     // cannot be rejected. Evenings are sunrise 06:00 / sunset 20:00 with
@@ -1791,7 +1637,7 @@ SetPage {
     // `exec wlsunset … &` so the Process can exit without killing gamma
     // when you leave this page. pkill first so the flyout pill and this
     // switch cannot stack two wlsunsets.
-    // ── audit-0908 · this used to BE the backend ─────────────
+    // ── audit-0908 · TRK-3966 · this used to BE the backend ─────────────
     // The wlsunset command that was written out here (and again, verbatim, in
     // SidePanel.qml) now lives in `HyprApply`, beside `display_vrr`, for the
     // reason TRK-3455 moved that one: a setting applied only by the handler
@@ -1808,11 +1654,26 @@ SetPage {
         HyprApply.applyNight();
     }
 
-    // the "Living desktop" and "deep-space view" cards moved to
+    // TRK-3426: the "Living desktop" and "deep-space view" cards moved to
     // Background (SetPageBackground.qml). They are wallpaper-engine
     // settings — this page's own blurb disclaimed them ("Living wallpaper
     // ships off") and every one of their controls gates on the sky picked
     // over there. Display keeps a link so the old path still lands.
+    // settings-hub-1211: what the screen says about itself (Windows: Advanced display). Read-only, from the compositor.
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed && page.instMon !== null; visible: active
+        sourceComponent: SetCard {
+            readonly property var m: page.instMon || ({})
+            heading: qsTr("About this display")
+            SetRow { icon: "display"; title: qsTr("Panel"); sub: qsTr("Maker and model, as the screen reports them"); valueText: String((m.make || "") + " " + (m.model || "")).trim() !== "" ? String((m.make || "") + " " + (m.model || "")).trim() : qsTr("Not reported") }
+            SetRow { available: page.inches(m) > 0; icon: "win"; title: qsTr("Physical size"); sub: qsTr("%1 × %2 mm").arg(m.physicalWidth).arg(m.physicalHeight); valueText: qsTr("%1 inch").arg(page.inches(m).toFixed(1)) }
+            SetRow { icon: "drop"; title: qsTr("Colour"); sub: m.colorManagementPreset ? qsTr("Managed as %1").arg(String(m.colorManagementPreset).toUpperCase()) : qsTr("No colour profile in use"); valueText: /2101010/.test(String(m.currentFormat)) ? qsTr("10-bit") : /8888/.test(String(m.currentFormat)) ? qsTr("8-bit") : String(m.currentFormat || "") }
+            SetRow { icon: "refresh"; title: qsTr("Adaptive sync right now"); sub: qsTr("The screen waits for each frame instead of the other way round"); valueText: m.vrr ? qsTr("Active") : qsTr("Not active") }
+            SetRow { icon: "list"; title: qsTr("Modes it offers"); sub: (m.availableModes || []).slice(0, 4).map(function (x) { return String(x).replace(/x/, " × ").replace(/@([\d.]+)Hz/, function (a, b) { return " at " + Math.round(Number(b)) + " Hz"; }); }).join(" · "); valueText: String((m.availableModes || []).length) }
+        }
+    }
+
     SetCard {
         heading: qsTr("Wallpaper")
         tone: page.tone
@@ -1858,7 +1719,7 @@ SetPage {
         }
     }
 
-    // ── audit-0908 ───────────────────────────────────────────
+    // ── audit-0908 · TRK-3967 ───────────────────────────────────────────
     // This page wrote five keys and had no Reset row, so the only way back
     // from a bad brightness or a wrong warmth was the whole-file reset on
     // Settings ▸ Reset — which also takes the GTK control center's settings
@@ -1870,7 +1731,7 @@ SetPage {
     // in opposite ways, which is the point of the `cleared` hook:
     //   · display_vrr and the three Night Light keys are re-applied on their
     //     own, because HyprApply runs on every store commit and a clear IS a
-    //     commit. Nothing needed here.
+    //     commit (TRK-3455 / TRK-3966). Nothing needed here.
     //   · display_brightness has no such applier — the page pushes it to
     //     `nyxus-brightness` on slider release and nowhere else — so without
     //     this handler the row would clear the key and leave the panel at the

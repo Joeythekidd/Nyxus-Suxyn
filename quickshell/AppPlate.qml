@@ -9,7 +9,7 @@ import "NyxIcons.js" as Icons
 //      AppPlate { name: "thunderbird"; size: 48 }
 //    A dark rounded squircle (Theme.rPlate) with a coloured glow along its TOP edge,
 //    a fine highlight under it, a soft contact shadow, and a crisp centred glyph.
-//    Plates stay TEAL in both looks: every colour is derived from Theme.iceLayer
+//    Plates stay TEAL in both looks: every colour is derived from Theme.swaIceLayer
 //    (never lookLayer / tealGlow / voidBase, which follow the look and went brown).
 //      name   app / icon name. A NyxIcons glyph name ("mail"), an app alias
 //             ("thunderbird" -> mail, "chromium" -> globe ...) or a themed brand logo.
@@ -38,7 +38,7 @@ Item {
 
     // app name -> glyph name. Unknown names fall through to the themed logo.
     readonly property var alias_: ({
-        "thunderbird": "mail", "mail": "mail", "org.mozilla.thunderbird": "mail",
+        "thunderbird": "mail", "mail": "mail", "org.mozilla.thunderbird": "mail", "nyxus-mail": "mail", "@mail": "mail",
         "chromium": "globe", "web-browser": "globe", "firefox": "globe", "browser": "globe",
         "files": "folder", "@files": "folder", "nyxus-files": "folder",
         "settings": "gear", "@settings": "gear", "nyxus-settings": "gear",
@@ -58,14 +58,17 @@ Item {
     readonly property int gpx: Math.max(12, 2 * Math.round(pl.size * 0.55 / 2))
 
     // ---- the ice ramp, never the look
-    readonly property color body: Qt.darker(Theme.iceLayer[1], 2.4)
-    readonly property color lit:  Theme.iceLayer[0]
-    readonly property color ink:  Theme.iceLayer[5]
+    readonly property color body: Theme.rose ? Theme.swaInkTop : Qt.darker(Theme.swaIceLayer[1], 2.4)
+    readonly property color lit:  Theme.swaLitIce[0]
+    readonly property color ink:  Theme.swaLitIce[5]
     readonly property real rad: Math.min(Theme.rPlate, pl.size / 2.5)
 
+    // 12-11 BLACK FROM THE GLASS: one chip pool, a white glyph; no glow, no rule, no edge
+    readonly property bool bleed: Theme.mxBleed
+    MbPool { visible: pl.bleed && pl.iconMode; anchors.fill: parent; kind: "chip"; radius: pl.rad; wear: false; reading: false }
     // contact shadow
     SmoothRect {
-        visible: pl.iconMode
+        visible: pl.iconMode && !pl.bleed
         x: 0; y: Math.max(1, Math.round(pl.size / 20)); width: pl.size; height: pl.size
         radius: pl.rad
         color: Theme.soften(Qt.darker(pl.body, 4), Theme.aStrong)
@@ -74,7 +77,7 @@ Item {
     // body + faint edge
     SmoothRect {
         id: plate
-        visible: pl.iconMode
+        visible: pl.iconMode && !pl.bleed
         width: pl.size; height: pl.size
         radius: pl.rad
         color: pl.body
@@ -83,8 +86,8 @@ Item {
     }
     // glow wash falling from the top edge (inset by the radius: stays inside the curve)
     Rectangle {
-        visible: pl.iconMode
-        x: Theme.px(pl.rad * 1.3); y: 1; width: Theme.px(pl.size - 2.6 * pl.rad); height: Theme.px(pl.size * 0.36)
+        visible: pl.iconMode && !pl.bleed
+        x: pl.rad * 1.3; y: 1; width: pl.size - 2.6 * pl.rad; height: pl.size * 0.36
         gradient: Gradient {
             GradientStop { position: 0.0; color: Theme.soften(pl.lit, Theme.aWash) }
             GradientStop { position: 1.0; color: Theme.soften(pl.lit, 0) }
@@ -92,8 +95,8 @@ Item {
     }
     // the coloured top rule, fading at both ends
     Rectangle {
-        visible: pl.iconMode
-        x: Theme.px(pl.rad * 0.6); y: 0; width: Theme.px(pl.size - pl.rad * 1.2); height: 1
+        visible: pl.iconMode && !pl.bleed
+        x: pl.rad * 0.6; y: 0; width: pl.size - pl.rad * 1.2; height: 1
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: Theme.soften(pl.lit, 0) }
@@ -103,7 +106,7 @@ Item {
     }
     // the fine highlight just under it
     Rectangle {
-        visible: pl.iconMode
+        visible: pl.iconMode && !pl.bleed
         x: pl.rad; y: 1; width: pl.size - 2 * pl.rad; height: 1
         color: Theme.soften(pl.ink, Theme.aFaint)
     }
@@ -112,7 +115,7 @@ Item {
         visible: pl.iconMode && pl.glyphName !== ""
         name: pl.glyphName
         size: pl.gpx
-        color: pl.ink
+        color: pl.bleed ? Theme.mbW : pl.ink
         x: Math.round((pl.size - pl.gpx) / 2)
         y: Math.round((pl.size - pl.gpx) / 2) + 1
     }
@@ -122,17 +125,18 @@ Item {
         width: Math.round(pl.size * 0.6); height: width
         x: Math.round((pl.size - width) / 2); y: Math.round((pl.size - height) / 2)
         source: pl.iconMode && pl.glyphName === "" ? Quickshell.iconPath(pl.name, true) : ""
+        layer.enabled: Theme.whiteIcons && String(pl.name).indexOf("nyxus-") !== 0; layer.effect: IconWhiten {}     // only when the owner asks (Appearance)
         sourceSize: Qt.size(Math.round(width * Theme.dpr), Math.round(width * Theme.dpr))
         fillMode: Image.PreserveAspectFit
         smooth: true
     }
 
     // ---- slab
-    SetEtch {
+    SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
         visible: !pl.iconMode
         anchors.fill: parent
         cut: Theme.instChamfer
-        fill: FaceKit.a(Theme.void_, 0.34)
+        fill: FaceKit.a(Theme.swaVoid, 0.34)
     }
     ColumnLayout {
         id: col

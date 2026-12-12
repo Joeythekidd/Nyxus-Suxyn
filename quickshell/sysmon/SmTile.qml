@@ -25,16 +25,17 @@ Item {
     Layout.preferredWidth: 1
     implicitHeight: 118
     readonly property bool hot: tlHov.hovered
-    SmoothRect {
+    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+        roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: tl.hot; heat: tl.level > 0
         anchors.fill: parent
         radius: Theme.r2
-        color: Theme.soften(Theme.text, tl.hot ? Theme.aWash : Theme.aFaint)
+        color: Theme.soften(Theme.swaText, tl.hot ? Theme.aWash : Theme.aFaint)
         border.width: 1
         border.color: tl.level === 2 ? Theme.soften(win.cHot, 0.6) : tl.level === 1 ? Theme.soften(win.cWarmGlow, 0.5)
-                    : Theme.soften(tl.hot ? win.accentFocus : Theme.text, tl.hot ? 0.5 : Theme.aWash)
+                    : Theme.soften(tl.hot ? win.accentFocus : Theme.swaText, tl.hot ? 0.5 : Theme.aWash)
     }
     HoverHandler { id: tlHov; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: if (tl.tid.length) win.tab = tl.tid }
+    TapHandler { id: rfTap1; onTapped: if (tl.tid.length) win.tab = tl.tid }
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: Theme.s4
@@ -46,10 +47,10 @@ Item {
             Text {
                 Layout.alignment: Qt.AlignBaseline
                 text: tl.value
-                color: tl.level === 2 ? win.cHot : tl.level === 1 ? win.cWarmGlow : Theme.text
-                font.family: Theme.fNum
-                font.pixelSize: Theme.tHead + 5
-                font.weight: Font.DemiBold
+                color: tl.level === 2 ? win.cHot : tl.level === 1 ? win.cWarmGlow : Theme.swaText
+                font.family: Theme.swaNum
+                font.pixelSize: Theme.tHead + (Theme.mxBleed ? 9 : 5)
+                font.weight: Theme.swaHeroW(Font.DemiBold)
                 font.features: ({ "tnum": 1 })
                 renderType: Theme.textCrisp
             }
@@ -66,9 +67,10 @@ Item {
         }
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: tl.sub
             color: FaceKit.instMuted
-            font.family: Theme.fNum
+            font.family: Theme.swaNum
             font.pixelSize: Theme.tMicro
             font.features: ({ "tnum": 1 })
             elide: Text.ElideRight

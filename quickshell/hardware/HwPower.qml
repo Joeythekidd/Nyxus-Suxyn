@@ -28,7 +28,7 @@ ColumnLayout {
         renderType: Theme.textCrisp
         Layout.fillWidth: true
         text: qsTr("Power")
-        color: Theme.text
+        color: Theme.swaText
         font.family: Theme.fUiTitle
         font.pixelSize: Theme.tDisplay
         font.weight: Font.DemiBold
@@ -266,7 +266,7 @@ ColumnLayout {
             value: win.batt.present && win.hasValue(win.batt.pct) ? String(win.batt.pct) : "—"
             unit: win.batt.present && win.hasValue(win.batt.pct) ? "%" : ""
             telemetry: win.batt.present ? win.n(win.batt.status) : qsTr("desktop — no battery")
-            pipKind: (win.batt.present && win.hasValue(win.batt.pct) && win.batt.pct <= BatteryWatch.lowPercent) ? "magma" : (win.batt.present ? "ice" : "off")
+            pipKind: (win.batt.present && win.hasValue(win.batt.pct) && win.batt.pct <= 15) ? "magma" : (win.batt.present ? "ice" : "off")
             fill: win.batt.present ? win.frac(win.batt.pct, 100) : -1
         }
         AppCard {
@@ -302,7 +302,7 @@ ColumnLayout {
             HwStatLine { win: pwrFlick.win;
                 label: qsTr("Health")
                 value: win.hasValue(win.batt.health_pct) ? (win.batt.health_pct + "%") : qsTr("not reported")
-                tone: (win.hasValue(win.batt.health_pct) && win.batt.health_pct < 80) ? Theme.warn : Theme.text
+                tone: (win.hasValue(win.batt.health_pct) && win.batt.health_pct < 80) ? Theme.swaWarnMi : Theme.swaText
             }
             HwStatLine { win: pwrFlick.win; label: qsTr("Cycles"); value: (win.batt.cycle_count !== null && win.batt.cycle_count !== undefined) ? String(win.batt.cycle_count) : qsTr("not reported") }
             HwStatLine { win: pwrFlick.win; label: qsTr("Charge now"); value: win.hasValue(win.batt.now_wh) ? (Number(win.batt.now_wh).toFixed(1) + " Wh") : qsTr("not reported") }
@@ -325,7 +325,7 @@ ColumnLayout {
             HwStatLine { win: pwrFlick.win;
                 label: qsTr("AC adapter")
                 value: win.batt.ac === true ? qsTr("connected") : (win.batt.ac === false ? qsTr("on battery") : "—")
-                tone: win.batt.ac === true ? Theme.ok : Theme.text
+                tone: win.batt.ac === true ? Theme.swaOkMi : Theme.swaText
             }
             HwStatLine { win: pwrFlick.win;
                 label: qsTr("Draw")

@@ -173,7 +173,7 @@ PanelWindow {
         y: root.keyMode ? Math.round(Math.max(24, (root.mon ? root.mon.wy - card.oy : 0) + 56))
                         : Math.max(8, Math.min(root.height - card.height - 8, Math.round(root.ay - card.oy)))
         opacity: root.open ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+        Behavior on opacity { NumberAnimation { duration: Theme.openMs(root.open); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.open) } }
 
         HoverHandler {
             id: cardHov
@@ -184,36 +184,15 @@ PanelWindow {
         }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: {} }
 
-        CutRect { anchors.fill: parent; radius: Theme.r2; color: Theme.surface }
-        Rectangle { anchors.fill: parent; radius: Theme.r2; color: Theme.panelMid }
-        CutRect {
-            anchors.fill: parent
-            radius: Theme.r2
-            gradTop: Theme.swellGroundTop
-            gradMid: Theme.swellGroundMid
-            gradFoot: Theme.swellGroundFoot
-        }
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r2; radiusTR: Theme.r2
-            radiusBR: Theme.r2; radiusBL: Theme.r2
-            body: 0; wash: 0; glaze: 1.0; edging: 0.85; bleed: 1.0
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r2
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
-        }
+        // one-glass-builder-1212: stands on the one shared slab (was its own copy of the floor, paint, swell, edge and seam)
+        StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; seam: !Theme.mxBleed; mirrorStrength: 0; floorOn: true; floorAlpha: Theme.floorAlpha }   // no seam under the look, no mirror edge: as it was
 
         Text {
             id: title
             x: Theme.s6; y: Theme.s6
             renderType: Theme.textCrisp
             text: qsTr("SNAP LAYOUTS")
-            color: Theme.textMuted
+            color: Theme.swBody
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.letterSpacing: Theme.trackMicro
@@ -233,36 +212,39 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     width: card.tileW; height: card.tileH
-                    Rectangle {
+                    RoseFace {
+                        plain: true; bleedPool: true; roseRadius: Theme.rPlate; still: true; edgeInk: (root.keyMode && root.kLay === tile.index) ? (Theme.mxBleed ? Theme.mbW : Theme.ringInk) : "transparent"
                         anchors.fill: parent
                         radius: 8
                         color: Theme.soften(Theme.void_, 0.35)
                         border.width: 1
-                        border.color: (root.keyMode && root.kLay === tile.index) ? Theme.soften(Theme.lookPale, 0.6)
-                                                                                 : Theme.soften(Theme.lookSeam, 0.5)
+                        border.color: (root.keyMode && root.kLay === tile.index) ? Theme.soften(Theme.paleInk, 0.6)
+                                                                                 : Theme.swSoft(Theme.seamInk, 0.5)
                     }
                     Repeater {
                         model: tile.modelData
-                        delegate: Rectangle {
+                        delegate: RoseFace {
+                            plain: true; bleedPool: true; small: true; litHover: 0.8; spillA: 0; roseRadius: 5
+                            edgeInk: hot ? Theme.swSoft(Theme.swWeave, 0.95) : "transparent"
                             id: cell
                             required property var modelData
                             required property int index
-                            readonly property bool hot: cellHov.hovered
+                            pressed: rfTap1.pressed; hot: cellHov.hovered
                                 || (root.keyMode && root.kLay === tile.index && root.kCell === cell.index)
                             readonly property int pad: 4
-                            readonly property int g: 3
-                            x: Theme.px(cell.pad + Math.round((tile.width - 2 * cell.pad) * cell.modelData[0]) + (cell.modelData[0] > 0 ? cell.g / 2 : 0))
-                            y: Theme.px(cell.pad + Math.round((tile.height - 2 * cell.pad) * cell.modelData[1]) + (cell.modelData[1] > 0 ? cell.g / 2 : 0))
-                            width: Theme.px(Math.round((tile.width - 2 * cell.pad) * cell.modelData[2])
-                                   - (cell.modelData[0] > 0 ? cell.g / 2 : 0) - (cell.modelData[0] + cell.modelData[2] < 0.99 ? cell.g / 2 : 0))
-                            height: Theme.px(Math.round((tile.height - 2 * cell.pad) * cell.modelData[3])
-                                    - (cell.modelData[1] > 0 ? cell.g / 2 : 0) - (cell.modelData[1] + cell.modelData[3] < 0.99 ? cell.g / 2 : 0))
+                            readonly property int g: Theme.rose ? 4 : 3          // ROSE: whole pixels
+                            x: cell.pad + Math.round((tile.width - 2 * cell.pad) * cell.modelData[0]) + (cell.modelData[0] > 0 ? cell.g / 2 : 0)
+                            y: cell.pad + Math.round((tile.height - 2 * cell.pad) * cell.modelData[1]) + (cell.modelData[1] > 0 ? cell.g / 2 : 0)
+                            width: Math.round((tile.width - 2 * cell.pad) * cell.modelData[2])
+                                   - (cell.modelData[0] > 0 ? cell.g / 2 : 0) - (cell.modelData[0] + cell.modelData[2] < 0.99 ? cell.g / 2 : 0)
+                            height: Math.round((tile.height - 2 * cell.pad) * cell.modelData[3])
+                                    - (cell.modelData[1] > 0 ? cell.g / 2 : 0) - (cell.modelData[1] + cell.modelData[3] < 0.99 ? cell.g / 2 : 0)
                             radius: 5
                             antialiasing: true
-                            color: cell.hot ? Theme.soften(Theme.copper, 0.30) : Theme.soften(Theme.lookPale, 0.16)     // copper weave: the cell you are on
+                            color: cell.hot ? Theme.swSoft(Theme.swWeave, 0.30) : Theme.soften(Theme.paleInk, 0.16)     // copper weave: the cell you are on
                             border.width: 1
-                            border.color: cell.hot ? Theme.soften(Theme.copper, 0.95) : Theme.soften(Theme.lookPale, 0.42)
-                            Behavior on color { ColorAnimation { duration: 90 } }
+                            border.color: cell.hot ? Theme.swSoft(Theme.swWeave, 0.95) : Theme.soften(Theme.paleInk, 0.42)
+                            Behavior on color { ColorAnimation { duration: Theme.durInstant } }
                             HoverHandler {
                                 id: cellHov
                                 cursorShape: Qt.PointingHandCursor
@@ -274,7 +256,7 @@ PanelWindow {
                                     }
                                 }
                             }
-                            TapHandler { onTapped: root.pick(tile.index, cell.index) }
+                            TapHandler { id: rfTap1; onTapped: root.pick(tile.index, cell.index) }
                         }
                     }
                 }
@@ -289,7 +271,7 @@ PanelWindow {
             width: parent.width - 2 * Theme.s6
             renderType: Theme.textCrisp
             text: qsTr("Arrows to move · Enter to snap · 1-6 pick a layout · Esc to close")
-            color: Theme.textDim
+            color: Theme.swLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight

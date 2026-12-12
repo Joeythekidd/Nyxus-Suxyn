@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """nyxus_safe -- the data-safety rules for every Nyxus app that keeps a file.
 
-(fix-apps 2026-11-27, Joseph: "nothing is deleted, overwritten or killed without asking".)
+(fix-apps 2026-11-27, the owner: "nothing is deleted, overwritten or killed without asking".)
 
  * A file that cannot be read or parsed is NEVER treated as empty and then
    overwritten. It is kept aside as `<name>.corrupt-<date>`, and the newest good

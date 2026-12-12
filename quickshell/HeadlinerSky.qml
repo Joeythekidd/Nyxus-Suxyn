@@ -23,7 +23,7 @@
 // ⚠ THE VOID IS NOT PAINTED HERE. `Headliner.qml` sets `color: "black"` on its
 // window because it owns the ground there. This Item is TRANSPARENT where the
 // shader writes nothing, so a host that already has an opaque floor (the lock
-// surface's `Theme.void_`, the screensaver's own black) is not double-painted
+// surface's `Theme.keepVoid_`, the screensaver's own black) is not double-painted
 // and can decide its own ground. Hosts that need the true-black gap must say so
 // themselves; every one of them currently does.
 //
@@ -99,7 +99,7 @@ Item {
 
     // Is the twinkle stepping? Same conjunction as Headliner's `running`, with
     // the window half supplied by the host through `active`.
-    readonly property bool running: visible && active && twinkling
+    readonly property bool running: visible && active && twinkling && !Prefs.reducedMotion   // M-9: every sky instance rests under Reduce motion
                                     && width > 8 && height > 8
                                     && !_saving
 

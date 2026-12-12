@@ -1,0 +1,108 @@
+# Nyxus OS — Media, the music player (C++ / Qt 6 engine, libmpv playback,
+# TagLib + SQLite library). Built by tools/nyxus-release and, for the image,
+# tools/build-nyxus-channel.sh (see packaging/common.sh). Do not bump by hand.
+#
+# Why this package exists (ship audit M-16): nothing built the engine, so an
+# installed system had no player binary and Media fell back to the old
+# in-shell app. bin/nyxus-media runs, in order:
+#   ~/.local/opt/nyxus-media/current/bin/nyxus-media-app   a per-user build
+#                                                          (engine/packaging/install-user.sh)
+#   /opt/nyxus/media/current/bin/nyxus-media-app           THIS package
+#
+# Layout
+#   /opt/nyxus/media/current/bin/nyxus-media-app
+#   /opt/nyxus/media/current/share/nyxus-media/BUILD        build id (= pkgver-pkgrel)
+#   /opt/nyxus/media/current/share/nyxus-media/BUILD-DEPS   exact library versions it was built with
+#   /opt/nyxus/media/current/share/{applications,dbus-1}/   kept with the binary, inert here: the
+#       menu entry the system uses is applications/nyxus-media.desktop (Exec=nyxus-media), and
+#       D-Bus activation stays opt-in per user (engine/packaging/activate.sh --dbus-activation).
+#
+# Dependencies are pinned in engine/packaging/deps.lock: prepare() refuses a
+# build host with a locked library missing or older than the lock, and the
+# runtime bounds below are the same versions.
+source "${startdir}/common.sh"
+
+pkgname=nyxus-media
+pkgver=0
+pkgrel=1
+pkgdesc='Nyxus Media: music player with a C++/Qt 6 engine (libmpv, TagLib, SQLite library, EQ, MPRIS)'
+arch=(x86_64)
+url='https://github.com/Joeythekidd/Nyxus-Suxyn'
+license=(MIT)
+depends=('qt6-base>=6.12.1' 'qt6-declarative>=6.12.1' 'qt6-multimedia>=6.12.1'
+         'qt6-multimedia-ffmpeg>=6.12.1' 'taglib>=2.3.2' 'mpv>=1:0.42.0'
+         'sqlite>=3.55.0' 'ffmpeg>=2:9.1' 'dbus' 'xorg-xwayland')
+makedepends=('cmake>=4.5.1' 'ninja>=1.13.2' 'pkgconf' 'qt6-shadertools>=6.12.1')
+changelog=nyxus-media.changelog
+source=(nyxus-src.tar)
+sha256sums=(SKIP)
+options=(!debug)
+
+_prefix=/opt/nyxus/media/current
+_jobs="${NYXUS_MEDIA_JOBS:-4}"
+
+prepare() {
+  # deps.lock: "<package> <version>" lines; '#' comments and the archive line skipped.
+  local lock="${srcdir}/nyxus/engine/packaging/deps.lock" pkg want have bad=0
+  [[ -f "${lock}" ]] || { error "engine/packaging/deps.lock is missing"; return 1; }
+  while read -r pkg want _; do
+    [[ -z "${pkg}" || "${pkg}" == \#* || "${pkg}" == archive-snapshot ]] && continue
+    have="$(pacman -Q "${pkg}" 2>&1)" || { error "locked dependency ${pkg} ${want} is not installed"; bad=1; continue; }
+    have="${have#* }"
+    if (( $(vercmp "${have}" "${want}") < 0 )); then
+      error "${pkg} ${have} is older than the lock (${want})"; bad=1
+    elif [[ "${have}" != "${want}" ]]; then
+      warning "${pkg} ${have} is newer than the lock (${want}); recorded in BUILD-DEPS"
+    fi
+  done < "${lock}"
+  (( bad == 0 ))
+}
+
+build() {
+  # Reproducible: rcc stamps every compiled-in resource (the generated qmldir and
+  # qmltypes included) with a time, SOURCE_DATE_EPOCH first, which makepkg sets
+  # to the moment the build started. Use the released commit's time instead (git
+  # archive gives every file that mtime), so two builds of one commit give the
+  # same binary. Only this function's environment; the package's own dates are
+  # still makepkg's.
+  local commit_time
+  commit_time="$(stat -c %Y "${srcdir}/nyxus/engine/CMakeLists.txt")"
+  export SOURCE_DATE_EPOCH="${commit_time}" QT_RCC_SOURCE_DATE_OVERRIDE="${commit_time}"
+  cmake -S "${srcdir}/nyxus/engine" -B "${srcdir}/build" -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_INSTALL_PREFIX="${_prefix}" \
+    -DNYXUS_MEDIA_BUILD="${pkgver}-${pkgrel}" \
+    -DNYXUS_MEDIA_TESTS=ON
+  cmake --build "${srcdir}/build" --parallel "${_jobs}"
+}
+
+check() {
+  local b="${srcdir}/build"
+  "${b}/nyxus-media-eqtest"
+  "${b}/nyxus-media-smarttest"
+  # The 12-09 core dump: close mid-scan with the library write-locked. Uses
+  # its own throw-away HOME under $srcdir; offscreen, no audio, no D-Bus.
+  local t="${srcdir}/scanstop-test"
+  [[ ! -e "${t}" ]] || mv "${t}" "${t}.old-$(date +%s)"
+  "${b}/nyxus-media-scanstoptest" "${t}"
+  # Round-2 scan defects (failed writes reported + retried; unreadable folder keeps its rows).
+  local f="${srcdir}/scanfail-test"
+  [[ ! -e "${f}" ]] || mv "${f}" "${f}.old-$(date +%s)"
+  "${b}/nyxus-media-scanfailtest" "${f}"
+  local got
+  got="$("${b}/nyxus-media-app" --version)"
+  [[ "${got}" == "nyxus-media-app ${pkgver}-${pkgrel}" ]] || { error "build id mismatch: ${got}"; return 1; }
+}
+
+package() {
+  DESTDIR="${pkgdir}" cmake --install "${srcdir}/build"
+  local lock="${srcdir}/nyxus/engine/packaging/deps.lock" pkg _
+  {
+    echo "# nyxus-media ${pkgver}-${pkgrel}: library versions on the build host"
+    while read -r pkg _; do
+      [[ -z "${pkg}" || "${pkg}" == \#* || "${pkg}" == archive-snapshot ]] && continue
+      pacman -Q "${pkg}"
+    done < "${lock}"
+  } > "${pkgdir}${_prefix}/share/nyxus-media/BUILD-DEPS"
+  nyxus_license
+}

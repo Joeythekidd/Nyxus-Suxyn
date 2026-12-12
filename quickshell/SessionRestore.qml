@@ -7,13 +7,6 @@ pragma Singleton
 // that says the last shell ended badly (not 0 / SIGINT / SIGTERM, which are deliberate restarts)? If so
 // a toast offers to reopen what was open. One decision per exit record, so a reload never repeats it.
 // Nothing is saved until that check has answered, so the old list is never overwritten before it is read.
-//
-// Q-035 (rec-crash-restore): every app also says WHERE it is (Settings page, Files folder, the open note,
-// photo, document, Help topic, Media page) through `note(id, where)`; that goes into session.json with the
-// list, and a reopen goes back there (`reopenAt`, which each app answers the way its own `at` IPC does).
-// Settings ▸ Recovery ▸ "After a problem": reopen at once (standard, like macOS), ask first, or do nothing.
-// A shell that died again within a minute of starting is never reopened automatically: the person is
-// asked instead, so an app that brings the shell down cannot do it in a loop.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -39,24 +32,6 @@ Singleton {
         String(Qt.resolvedUrl("recovery-io.py")).replace(/^file:\/\//, ""))
 
     property bool checked: false
-    // Q-035: a crash report someone asked to see (nyxus-crash-view -> `qs ipc call recovery crash FILE`);
-    // Settings ▸ Recovery takes it and shows the readable report
-    property string pendingCrash: ""
-    // id -> where that window is (a page key, a folder, a file); written by the apps through note()
-    property var where: ({})
-    signal reopenAt(string app, string where)
-    // "auto" | "ask" | "off"  (Settings ▸ Recovery ▸ After a problem; new key, default auto)
-    readonly property string mode: SettingsStore.stringValue("crash_reopen", "auto")
-
-    function note(id, w) {
-        var s = String(w === undefined || w === null ? "" : w);
-        if (s.length > 2048 || s.indexOf("\n") >= 0) s = "";
-        if (sr.where[id] === s) return;
-        var m = {};
-        for (var k in sr.where) m[k] = sr.where[k];
-        m[id] = s;
-        sr.where = m;
-    }
     property string lastOpenSig: ""
     property string status: ""          // for the IPC probe: what the last check decided
 
@@ -74,51 +49,23 @@ Singleton {
         checkProc.running = true;
     }
 
-    // Reopen the apps from the previous session, each where it was (also what the toast button calls).
-    // Settings and Help go through their own Bus doors (Settings owns its window mapping); the others
-    // are opened, then sent back to their place once their window exists (callLater).
-    property var _pending: ({})
-    function reopen(list, whereMap) {
-        var w = whereMap || {};
-        var later = {};
+    // Reopen the apps from the previous session (also what the toast button calls).
+    function reopen(list) {
         for (var i = 0; i < list.length; ++i) {
-            var id = list[i];
-            var at = w[id] !== undefined ? String(w[id]) : "";
-            if (id === "settings") { Bus.openSettings(at); continue; }
-            if (id === "help") { if (at !== "") Bus.openHelpAt(at); else Bus.helpOpen = true; continue; }
-            var prop = sr.apps[id];
-            if (prop === undefined) continue;
-            Bus[prop] = true;
-            if (at !== "") later[id] = at;
+            var prop = sr.apps[list[i]];
+            if (prop !== undefined) Bus[prop] = true;
         }
-        sr._pending = later;
-        Qt.callLater(sr._sendPending);
-    }
-    function _sendPending() {
-        var p = sr._pending;
-        sr._pending = ({});
-        for (var id in p) sr.reopenAt(id, p[id]);
     }
 
-    function _names(list) {
+    function offer(list) {
         var nm = [];
         for (var i = 0; i < list.length; ++i)
             nm.push(sr.names[list[i]] !== undefined ? sr.names[list[i]] : list[i]);
-        return nm.join(", ");
-    }
-    function offer(list, whereMap, quick) {
-        var body = (quick ? qsTr("It stopped again soon after starting, so nothing was reopened on its own.") + " "
-                          : "") + qsTr("Reopen your windows?") + " · " + sr._names(list);
+        var body = qsTr("Reopen your windows?") + " · " + nm.join(", ");
         Bus.announceWith(qsTr("Nyxus restarted after a problem"), body, "Nyxus", "notification", [
-            { text: qsTr("Reopen"), invoke: function () { sr.reopen(list, whereMap); } },
+            { text: qsTr("Reopen"), invoke: function () { sr.reopen(list); } },
             { text: qsTr("Not now"), invoke: function () {} }
         ], true, true);
-    }
-    function reopenedNow(list) {
-        Bus.announceWith(qsTr("Nyxus restarted after a problem"),
-                         qsTr("Your windows are back where they were") + " · " + sr._names(list), "Nyxus", "notification", [
-            { text: qsTr("Recovery settings"), invoke: function () { Bus.openSettings("recovery"); } }
-        ], false, true);
     }
 
     Process {
@@ -130,17 +77,8 @@ Singleton {
                 var v = null;
                 try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
                 if (v && v.crash && v.apps && v.apps.length > 0) {
-                    var wm = (v.where && typeof v.where === "object") ? v.where : {};
-                    if (sr.mode === "off") {
-                        sr.status = "off:" + v.apps.join(",");
-                    } else if (sr.mode === "auto" && !v.quick) {
-                        sr.status = "reopened:" + v.apps.join(",");
-                        sr.reopen(v.apps, wm);
-                        sr.reopenedNow(v.apps);
-                    } else {
-                        sr.status = (v.quick ? "offered-quick:" : "offered:") + v.apps.join(",");
-                        sr.offer(v.apps, wm, !!v.quick);
-                    }
+                    sr.status = "offered:" + v.apps.join(",");
+                    sr.offer(v.apps);
                 } else {
                     sr.status = "clean";
                 }
@@ -154,13 +92,10 @@ Singleton {
     function saveNow() {
         if (!sr.checked) return;
         var o = sr.openNow();
-        var w = {};
-        for (var i = 0; i < o.length; ++i)
-            if (sr.where[o[i]] !== undefined && sr.where[o[i]] !== "") w[o[i]] = sr.where[o[i]];
-        var sig = o.join(",") + "|" + JSON.stringify(w);
+        var sig = o.join(",");
         if (sig === sr.lastOpenSig) return;
         sr.lastOpenSig = sig;
-        saveProc.command = ["python3", sr.io, "session-save", JSON.stringify({ open: o, where: w })];
+        saveProc.command = ["python3", sr.io, "session-save", JSON.stringify({ open: o })];
         saveProc.running = true;
     }
     Process { id: saveProc; running: false }

@@ -11,10 +11,6 @@ import Quickshell.Hyprland
 
 
 Item {
-    Accessible.role: Accessible.Button
-    Accessible.name: chip.label
-    Accessible.focusable: true
-    Accessible.onPressAction: chip.tapped()
     id: chip
     required property var root
     property string glyph: ""
@@ -49,22 +45,26 @@ Item {
                 root.releaseCaption("chip:" + chip.label);
         }
     }
+    Accessible.role: Accessible.Button
+    Accessible.name: chip.label
+    Accessible.focusable: true
+    Accessible.checkable: true
+    Accessible.checked: chip.on
+    Accessible.onPressAction: chip.tapped()
     TapHandler { onTapped: chip.tapped() }
     Behavior on lookX { NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint } }
     Behavior on lookY { NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutQuint } }
 
     Item {
         id: cab
-        // hover grows sharp: the gem's real size in whole pixels, about its centre
-        property real hv: chipHov.hovered ? 1.06 : 1.0
-        Behavior on hv {
-            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
-        }
-        width: Theme.grow(chip.gemPx, hv)
-        height: Theme.grow(chip.gemPx, hv)
+        width: chip.gemPx
+        height: chip.gemPx
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
-        anchors.topMargin: -Math.floor((height - chip.gemPx) / 2)
+        scale: chipHov.hovered ? 1.06 : 1.0
+        Behavior on scale {
+            NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
+        }
 
         HoverHandler {
             onPointChanged: {
@@ -92,11 +92,12 @@ Item {
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: chip.glyph
             font.family: Theme.fIcon
             font.pixelSize: Theme.tLabel
             color: chip.danger && chipHov.hovered ? root.magmaInteractive
-                 : (chip.hot ? Theme.text : Theme.textMuted)
+                 : (chip.hot ? Theme.swTx : Theme.swMuted)
         }
     }
     Text {
@@ -106,8 +107,9 @@ Item {
         anchors.topMargin: 4
         anchors.left: parent.left
         anchors.right: parent.right
+        textFormat: Text.PlainText
         text: chip.label
-        color: chip.hot ? Theme.text : Theme.textMuted
+        color: chip.hot ? Theme.swTx : Theme.swMuted
         font.family: Theme.fUi
         font.pixelSize: Theme.tMicro
         horizontalAlignment: Text.AlignHCenter

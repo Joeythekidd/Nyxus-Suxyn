@@ -53,12 +53,12 @@ AppNav {
             if (ps.length) { pn.droppedPaths(ps); drop.accept(Qt.CopyAction); }
         }
     }
-    SmoothRect {
+    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaAccFill, 0.16); SwaPool {}
         anchors.fill: parent
         visible: pn.dropOk && navDrop.containsDrag
         radius: Theme.r2
-        color: Theme.soften(Theme.accent, 0.16)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.16)
         border.width: 1
-        border.color: Theme.accent
+        border.color: Theme.mxBleed ? "transparent" : Theme.swaAccInk
     }
 }

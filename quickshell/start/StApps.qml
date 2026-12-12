@@ -38,7 +38,7 @@ ColumnLayout {
         renderType: Theme.textCrisp
         text: qsTr("PINNED")
         visible: !root.searching
-        color: Theme.textDim
+        color: Theme.swDim
         font.family: Theme.fUi
         font.pixelSize: Theme.tMicro
         font.weight: Font.Medium
@@ -72,10 +72,6 @@ ColumnLayout {
                 }
 
                 StGlassChip {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: hero.modelData.name
-                    Accessible.focusable: true
-                    Accessible.onPressAction: root.launch(hero.modelData.exec)
                     anchors.fill: parent
                     anchors.bottomMargin: 6
                     focusLevel: heroHover.hovered ? 1.0 : 0.22
@@ -111,8 +107,9 @@ ColumnLayout {
                             renderType: Theme.textCrisp
                             Layout.alignment: Qt.AlignHCenter
                             Layout.maximumWidth: hero.width - Theme.s5
+                            textFormat: Text.PlainText
                             text: hero.modelData.name
-                            color: heroHover.hovered ? Theme.text : Theme.textMuted
+                            color: heroHover.hovered ? Theme.swTx : Theme.swMuted
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Font.Medium
@@ -151,14 +148,11 @@ ColumnLayout {
 
         Repeater {
             model: root.categories
-            delegate: Rectangle {
-                Accessible.role: Accessible.Button
-                Accessible.name: String(chip.modelData.label)
-                Accessible.focusable: true
-                Accessible.onPressAction: { root.activeCat = chip.modelData.key; root.query = ""; stSearch.search.text = ""; }
+            delegate: RoseFace {
+                plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: chipHover.hovered
                 id: chip
                 required property var modelData
-                readonly property bool on: root.activeCat === chip.modelData.key
+                on: root.activeCat === chip.modelData.key
                                            && !root.searching
                 implicitWidth: chipText.implicitWidth + Theme.s7
                 implicitHeight: 26
@@ -167,11 +161,12 @@ ColumnLayout {
                 // (THE RATION — a control in its taken state is
                 // chrome, not glass). The washed sweep2 pill
                 // read as "nothing changed" on hardware.
-                color: chip.on ? Theme.soften(root.icePrimary, 0.28)
+                color: Theme.mxBleed ? (chip.on ? Theme.mbK1 : (chipHover.hovered ? Theme.mbK0 : "transparent"))
+                     : chip.on ? Theme.soften(root.icePrimary, 0.28)
                      : (chipHover.hovered ? Theme.elevated : "transparent")
-                border.width: 1
+                border.width: Theme.mxBleed ? 0 : 1
                 border.color: chip.on ? root.icePrimary
-                                      : Theme.soften(Theme.text, 0.09)
+                                      : Theme.swSoft(Theme.washInk, 0.09)
                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                 Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
 
@@ -179,8 +174,9 @@ ColumnLayout {
                     renderType: Theme.textCrisp
                     id: chipText
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: chip.modelData.label
-                    color: chip.on ? Theme.text : Theme.textMuted
+                    color: chip.on ? Theme.swTx : Theme.swMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
@@ -188,6 +184,7 @@ ColumnLayout {
                 }
                 HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
+                    id: rfTap1
                     onTapped: {
                         root.activeCat = chip.modelData.key;
                         root.query = "";
@@ -198,10 +195,6 @@ ColumnLayout {
         }
         Item { Layout.fillWidth: true }
         Text {
-            Accessible.role: Accessible.Link
-            Accessible.name: qsTr("All apps")
-            Accessible.focusable: true
-            Accessible.onPressAction: { root.activeCat = "all"; root.query = ""; stSearch.search.text = ""; }
             renderType: Theme.textCrisp
             text: qsTr("All apps  ›")
             color: root.iceInteractive
@@ -345,8 +338,9 @@ ColumnLayout {
                 anchors.top: plate.bottom
                 anchors.topMargin: Theme.s3
                 width: parent.width - Theme.s2
+                textFormat: Text.PlainText
                 text: tile.modelData.name
-                color: appHover.hovered ? Theme.text : Theme.textMuted
+                color: appHover.hovered ? Theme.swTx : Theme.swMuted
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 horizontalAlignment: Text.AlignHCenter
@@ -363,7 +357,7 @@ ColumnLayout {
                 anchors.topMargin: Theme.s3 + Theme.tCaption + 2
                 text: tile.modelData.kind === "settings" ? qsTr("PAGE")
                     : tile.modelData.kind === "file" ? "FILE" : ""
-                color: Theme.textDim
+                color: Theme.swDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: Theme.trackMicro
@@ -397,8 +391,9 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.bottomMargin: Theme.s6
         visible: root.searching && root.filteredApps.length === 0
+        textFormat: Text.PlainText
         text: "Nothing matches “" + root.query.trim() + "”.  Press Enter to stSearch.search everything installed."
-        color: Theme.textDim
+        color: Theme.swDim
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         wrapMode: Text.WordWrap

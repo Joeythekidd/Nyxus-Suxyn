@@ -1,4 +1,4 @@
-// Nyxus Suxyn — the emoji & symbol picker. GAP-B7 · GAP-923.
+// Nyxus Suxyn — the emoji & symbol picker. WIP-704 · GAP-B7 · GAP-923.
 //
 // Super+. (the key Windows uses for the same thing, and free in every one of
 // this build's hypr configs — see the bind in hyprland.conf). Type to search,
@@ -104,11 +104,11 @@ PanelWindow {
     function setTone(n) { SettingsStore.setValue("emoji_tone", n); root.cursor = 0; }
     readonly property bool searching: root.query.length > 0
 
-    // Ice chrome. Sweep0 `#0aa2d6` is banned as a fill.
+    // Ice chrome (TRK-968 / WIP-704). Sweep0 `#0aa2d6` is banned as a fill.
     // Same rungs as SetIceFace / MonthCalendar today-stone.
     readonly property color iceElevated: Theme.elevated                 // #071318
-    readonly property color iceHover: Theme.stateLayer[5]   // #b7e6f2
-    readonly property color iceFocus: Theme.stateLayer[0]   // #7fe8ff
+    readonly property color iceHover: Theme.swLit5   // #b7e6f2
+    readonly property color iceFocus: Theme.swLit0   // #7fe8ff
 
     // ── recents ──────────────────────────────────────────────────────────
     // Stored as an array of GLYPHS, resolved back to table entries on read.
@@ -275,79 +275,20 @@ PanelWindow {
         grid.positionViewAtIndex(root.cursor, GridView.Contain);
     }
 
-    Pane {
+    // one-glass-builder-1212: stands on the one shared slab (was its own pane, paint, swell, edge, mirror and seam; same values)
+    // one-surface-1212: the pop-up fades up and rises as it appears, the same motion as the menus and dialogs (OpenRise)
+    OpenRise { id: rise; open: root.visible }
+    StartSlab {
         id: pane
+        opacity: rise.t; transform: Translate { y: rise.lift }
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
-        elevation: 2
-        // no outer glow at rest; see Pane.qml. The bloomPad margin
-        // above stays: it only insets this pane inside its window.
-        bloomAtRest: false
-        // the widgets' stack: opaque elevated floor as the Pane's
-        // own fill, panelMid paint + swellGround ramp below, GlassEdge body 0
-        // (a body over the slab is the WIP-259 failure). Arithmetic in
-        // SetSlab.qml.
-        fill: Theme.elevated
-        radius: Theme.r3
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: Theme.panelMid
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-            }
-        }
-
-        // The Nyxus Glass stack, drawn with the shared components rather than
-        // re-derived from the recipe — gate 13pu catches a new surface that
-        // skips it, which is exactly how three surfaces once had it and three
-        // did not.
-        GlassEdge {
-            // floating popup pane, same class as ContextMenu.
-            // It had no `edging`, so it took the component default while
-            // the rest of the build had moved off it. Found by
-            // docs/proof/audit-0901/glass-consistency.py, not by eye.
-            edging: 0.85
-            anchors.fill: parent
-            radiusTL: Theme.r3; radiusTR: Theme.r3
-            radiusBL: Theme.r3; radiusBR: Theme.r3
-            body: 0
-            wash: 0
-        }
+        cornerRadius: Theme.r3; level: 2; seam: !Theme.mxBleed
+        floorOn: true; floorAlpha: 1; ground: Theme.elevated
+        mirrorDepth: 14; mirrorStrength: 0.62
         ReactiveEdge {
             radius: Theme.r3
-            // no resting outer halo. This pane floats over the
-            // desktop, so the always-on 8 px band outside its edge read as a
-            // second edge - the widgets never drew it. The beat bloom stays.
             haloAtRest: false
-        }
-        MirrorEdge {
-            radiusTL: Theme.r3; radiusTR: Theme.r3
-            radiusBL: Theme.r3; radiusBR: Theme.r3
-            depth: 14
-            strength: 0.62
-        }
-
-        // ── 4 · THE SEAM ─────────────────────────────────
-        // 1 px glacier[4]. The comment above is right that the stack is
-        // drawn with the shared components — and the seam is the one
-        // layer that has no component, so it was the one that went
-        // missing. `SetSlab.qml` draws it; so does every other floating
-        // surface in this shell now.
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
         }
 
         ColumnLayout {
@@ -364,7 +305,7 @@ PanelWindow {
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.swLabel
                 }
                 Item { Layout.fillWidth: true }
                 Text {
@@ -373,18 +314,28 @@ PanelWindow {
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.swLabel
                 }
             }
 
             // ── search ───────────────────────────────────────────────────
-            Pane {
+            Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 44
-                elevation: 1
-                radius: Theme.r2
-                fill: Theme.soften(Theme.void_, 0.62)
-                focusLevel: field.activeFocus ? 1.0 : 0.0
+                SeptPane {
+                    visible: !Theme.rose
+                    anchors.fill: parent
+                    elevation: 1
+                    radius: Theme.r2
+                    fill: Theme.soften(Theme.void_, 0.62)
+                    focusLevel: field.activeFocus ? 1.0 : 0.0
+                }
+                RoseFace {
+                    visible: Theme.rose
+                    anchors.fill: parent
+                    asField: true; roseRadius: Theme.rPlate; hot: field.activeFocus
+                    edgeInkW: 2; edgeInk: field.activeFocus ? (Theme.mxBleed ? Theme.mbW : Theme.ringInk) : "transparent"
+                }
 
                 RowLayout {
                     anchors.fill: parent
@@ -397,13 +348,13 @@ PanelWindow {
                         text: ""
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tBody
-                        color: Theme.textMuted
+                        color: Theme.swBody
                     }
                     TextInput {
                         renderType: Theme.textCrisp
                         id: field
                         Layout.fillWidth: true
-                        color: Theme.text
+                        color: Theme.swText
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         verticalAlignment: TextInput.AlignVCenter
@@ -448,7 +399,7 @@ PanelWindow {
                             renderType: Theme.textCrisp
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Search emoji and symbols…")
-                            color: Theme.textDim
+                            color: Theme.swLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             visible: !field.text
@@ -482,27 +433,28 @@ PanelWindow {
                         spacing: Theme.s2
                         Repeater {
                             model: ["all", "recent"].concat(EmojiData.groups)
-                            delegate: Rectangle {
+                            delegate: RoseFace {
+                                plain: true; bleedPool: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: chipHov.hovered
                                 id: chip
                                 required property string modelData
-                                readonly property bool on: root.tab === chip.modelData && !root.searching
+                                on: root.tab === chip.modelData && !root.searching
                                 width: chipText.implicitWidth + Theme.s4 * 2
                                 height: 24
                                 radius: height / 2
                                 color: chip.on ? Theme.soften(root.iceFocus, 0.22) : (chipHov.hovered ? Theme.soften(root.iceHover, 0.14) : "transparent")
                                 border.width: 1
-                                border.color: chip.on ? root.iceFocus : Theme.soften(Theme.lookSeam, 0.35)
+                                border.color: chip.on ? root.iceFocus : Theme.swSoft(Theme.seamInk, 0.35)
                                 Text {
                                     id: chipText
                                     anchors.centerIn: parent
                                     renderType: Theme.textCrisp
                                     text: chip.modelData === "all" ? qsTr("All") : chip.modelData === "recent" ? qsTr("Recent") : qsTr(chip.modelData)
-                                    color: chip.on ? Theme.text : Theme.textMuted
+                                    color: chip.on ? Theme.swText : Theme.swBody
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                 }
                                 HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
-                                TapHandler { onTapped: { root.tab = chip.modelData; root.cursor = 0; grid.positionViewAtBeginning(); } }
+                                TapHandler { id: rfTap1; onTapped: { root.tab = chip.modelData; root.cursor = 0; grid.positionViewAtBeginning(); } }
                             }
                         }
                     }
@@ -511,7 +463,7 @@ PanelWindow {
                 Row {
                     spacing: Theme.s2
                     Repeater {
-                        model: [ContentPalette.yellow1, ContentPalette.amberLight2, ContentPalette.amberLight3, ContentPalette.orange, ContentPalette.orangeDeep1, ContentPalette.orangeDustyDark]
+                        model: ["#f6c844", "#f7d9b5", "#e8b98a", "#c48b5f", "#8d5a38", "#4e3626"]
                         delegate: Rectangle {
                             id: sw
                             required property string modelData
@@ -519,8 +471,15 @@ PanelWindow {
                             width: 16; height: 16; radius: 8
                             color: sw.modelData
                             border.width: root.tone === sw.index ? 2 : 1
-                            border.color: root.tone === sw.index ? Theme.text : Theme.soften(Theme.lookSeam, 0.5)
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                            border.color: root.tone === sw.index ? Theme.swText : Theme.swSoft(Theme.seamInk, 0.5)
+                            readonly property string toneName: [qsTr("Default skin tone"), qsTr("Light skin tone"), qsTr("Medium-light skin tone"), qsTr("Medium skin tone"), qsTr("Medium-dark skin tone"), qsTr("Dark skin tone")][sw.index]
+                            scale: Theme.rose && toneHov.hovered ? 1.125 : 1
+                            Accessible.role: Accessible.RadioButton
+                            Accessible.name: sw.toneName
+                            Accessible.checked: root.tone === sw.index
+                            Accessible.onPressAction: root.setTone(sw.index)
+                            KitTip { mx: Theme.mx; hovered: Theme.rose && toneHov.hovered; text: sw.toneName; alignEnd: true }
+                            HoverHandler { id: toneHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: root.setTone(sw.index) }
                         }
                     }
@@ -540,7 +499,7 @@ PanelWindow {
                 font.pixelSize: Theme.tMicro
                 font.weight: Font.Medium
                 font.letterSpacing: Theme.trackMicro
-                color: Theme.textDim
+                color: Theme.swLabel
             }
 
             // ── the grid ─────────────────────────────────────────────────
@@ -559,6 +518,8 @@ PanelWindow {
                 boundsBehavior: Flickable.StopAtBounds
 
                 ScrollRail { flick: grid }
+                SetEmpty { visible: Theme.rose && root.searching && grid.count === 0; anchors.centerIn: parent; width: parent.width - 2 * Theme.s6
+                    icon: "search"; title: qsTr("Nothing matches “%1”").arg(root.query) }
 
                 delegate: Item {
                     id: cell
@@ -567,7 +528,8 @@ PanelWindow {
                     width: grid.cellWidth
                     height: grid.cellHeight
 
-                    Rectangle {
+                    RoseFace {
+                        plain: true; bleedPool: true; asRow: true; on: cell.index === root.cursor; pressed: rfTap2.pressed; hot: cellHov.hovered
                         anchors.fill: parent
                         anchors.margins: 2
                         radius: Theme.r1
@@ -575,7 +537,7 @@ PanelWindow {
                             ? root.iceElevated
                             : (cellHov.hovered ? Theme.soften(root.iceHover, 0.18) : "transparent")
                         border.width: (cell.index === root.cursor || cellHov.hovered) ? 1 : 0
-                        border.color: cell.index === root.cursor ? Theme.soften(Theme.copper, 0.85) : root.iceHover     // copper weave: keyboard cursor edge
+                        border.color: cell.index === root.cursor ? Theme.swSoft(Theme.swWeave, 0.85) : root.iceHover     // copper weave: keyboard cursor edge
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -598,6 +560,7 @@ PanelWindow {
                     }
                     HoverHandler { id: cellHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
+                        id: rfTap2
                         // Ctrl/Shift+click copies and keeps the picker open (Phase 10)
                         onTapped: function (ep) {
                             if (ep.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) { root.cursor = cell.index; root.pickKeep(cell.modelData.e); }
@@ -627,7 +590,7 @@ PanelWindow {
                     text: root.flash !== "" ? qsTr("Copied %1 · still open").arg(root.flash)
                         : root.shown.length > 0 ? root.shown[root.cursor].n
                                                 : qsTr("No emoji matches that")
-                    color: root.shown.length > 0 ? Theme.textMuted : Theme.textDim
+                    color: root.shown.length > 0 ? Theme.swBody : Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -635,7 +598,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Enter copies  ·  Shift+Enter keeps open  ·  Esc closes")
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro

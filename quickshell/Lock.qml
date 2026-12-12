@@ -183,6 +183,18 @@ Scope {
     // to hyprlock — see nyxus-lock-guard.
     readonly property bool engaged: lockPersist.engaged
 
+    // ── 12-11 BLACK FROM THE GLASS (sw-lock-1211) ────────────────────────
+    // A LOOK, nothing else: with the owner's settings key `theme_bleed` on
+    // (Theme.mxBleed) the cards' contents become black pools bleeding out of
+    // the card glass (MbPool) and white is the only light. The card glass
+    // (SetSlab), the sky, the Earth, the clock's face and size and every
+    // auth / input / focus / timer line are untouched. theme_bleed false =
+    // this screen exactly as before (every bleed item is invisible and every
+    // recoloured binding falls through to its old value).
+    readonly property bool bleed: Theme.mxBleed
+    // When this lock went up (a label only: a read of `engaged`, nothing reads it back).
+    readonly property var bleedSince: lock.engaged ? new Date() : null
+
     // ── 2026-11-19 · the flip card ───────────────────────────────────────
     // Owner: "make it so the login and media player are the same, and if the
     // music is playing it's on that, and if I need to log in it flips over to
@@ -280,12 +292,12 @@ Scope {
     // `rgba(0, 0, 0, a)`: a BLACK hairline, not an ice one.
     //
     // Not theory. The first cut of the login card wrote
-    // `Theme.soften(Theme.lookSeam, 0.60)` for its internal
+    // `Theme.soften(Theme.lockSeam, 0.60)` for its internal
     // divider and the live capture measured that row at RGB (2, 2, 4) against
     // a card ground of (5, 6, 9) — darker than the surface it divides, where
     // the intended colour composites to (49, 78, 103). Routing the rung
     // through a `color` property first is what makes `soften` see a colour.
-    readonly property color iceHairline:    Theme.lookSeam
+    readonly property color iceHairline:    Theme.lockSeam
     // TRK-3707 · the pale peak of the ramp, glacier[6]. The owner asked for
     // "some of that pal colors" on 2026-09-01, and this is the one place the
     // card spends it: a short hard tick on the head seam. Routed through a
@@ -338,7 +350,7 @@ Scope {
             // and the weather are ADDED to. A transparent lock surface would
             // show the desktop through the gaps in the sky — both a leak and
             // ugly.
-            color: Theme.void_
+            color: Theme.keepVoid_
 
             FocusScope {
                 id: page
@@ -372,7 +384,7 @@ Scope {
                 // so a taller or wider screen still fills.
                 Rectangle {
                     anchors.fill: parent
-                    color: Theme.void_
+                    color: Theme.keepVoid_
                     visible: lock.locked
                 }
                 Image {
@@ -488,7 +500,6 @@ Scope {
                     centreX:  lock.earthCentreX
                     // Above the horizon, where the photographs put it.
                     centreY:  lock.earthrise ? 0.30 : 0.50
-                    markerStrength: Prefs.lockEarthMarker ? 0.55 : 0.0
                     lightning: Prefs.lockEarthBolts
                     live: false
                 }
@@ -567,7 +578,7 @@ Scope {
                     // even at fill-alpha 0, which reads as a layout frame on
                     // the photograph. Low battery is the one state colour.
                     Rectangle {
-                        visible: netText.text !== ""
+                        visible: !lock.bleed && netText.text !== ""
                         width: netText.implicitWidth + Theme.s6 * 2
                         height: netText.implicitHeight + Theme.s5
                         radius: height / 2
@@ -578,7 +589,7 @@ Scope {
                             id: netText
                             anchors.centerIn: parent
                             text: chrome.net.toUpperCase()
-                            color: chrome.net === "offline" ? Theme.textDim : Theme.textMuted
+                            color: chrome.net === "offline" ? Theme.keepTextDim : Theme.textMuted
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             font.weight: Theme.wLabel
@@ -586,7 +597,7 @@ Scope {
                         }
                     }
                     Rectangle {
-                        visible: batText.text !== ""
+                        visible: !lock.bleed && batText.text !== ""
                         width: batText.implicitWidth + Theme.s6 * 2
                         height: batText.implicitHeight + Theme.s5
                         radius: height / 2
@@ -602,6 +613,80 @@ Scope {
                             font.family: Theme.fNum
                             font.pixelSize: Theme.tLabel
                             font.letterSpacing: Theme.trackMicro
+                        }
+                    }
+
+                    // BLACK FROM THE GLASS: the same two facts as soft black
+                    // pools with a white glyph, no hairline. Offline is said in
+                    // words with a hollow point; a low battery is the white LOW
+                    // tag (never a colour); the level is a white fade-up bar.
+                    MbPool {
+                        visible: lock.bleed && chrome.net !== ""
+                        kind: "soft"
+                        width: bNetRow.implicitWidth + 28
+                        height: 30
+                        radius: 15
+                        Row {
+                            id: bNetRow
+                            anchors.centerIn: parent
+                            spacing: 8
+                            NyxIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: "wifi"; size: 12
+                                color: chrome.net === "offline" ? Theme.mbT3 : Theme.mbW
+                            }
+                            MbT {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: chrome.net === "offline" ? qsTr("Offline") : qsTr("Online")
+                                px: 11; tone: chrome.net === "offline" ? 2 : 1
+                                track: 0.04
+                            }
+                            MbDot {
+                                anchors.verticalCenter: parent.verticalCenter
+                                hollow: chrome.net === "offline"
+                            }
+                        }
+                    }
+                    MbPool {
+                        id: bBat
+                        visible: lock.bleed && chrome.battery !== ""
+                        readonly property int pct: parseInt(chrome.battery, 10) || 0
+                        readonly property bool charging: chrome.battery.indexOf("CHARGING") >= 0
+                        kind: "soft"
+                        width: bBatRow.implicitWidth + 28
+                        height: 30
+                        radius: 15
+                        Row {
+                            id: bBatRow
+                            anchors.centerIn: parent
+                            spacing: 8
+                            NyxIcon {
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: bBat.charging ? "bolt" : "battery"; size: 12
+                                color: Theme.mbW
+                            }
+                            MbBar {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 26; height: 8
+                                value: bBat.pct / 100
+                                full: chrome.batteryLow
+                            }
+                            MbT {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: bBat.pct + "%"
+                                px: 11; tone: 0
+                            }
+                            MbT {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: bBat.charging
+                                text: qsTr("Charging")
+                                px: 11; tone: 2
+                            }
+                            MbHot {
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: chrome.batteryLow
+                                text: qsTr("LOW")
+                            }
                         }
                     }
                 }
@@ -843,6 +928,7 @@ Scope {
                             spacing: Theme.s4
 
                             Text {
+                                renderType: lock.bleed ? Theme.textCrisp : Text.QtRendering
                                 id: clockFace
                                 // TRK-3725 · honours the 12/24h setting. See
                                 // Screensaver.qml: both big faces were hardcoded
@@ -850,7 +936,7 @@ Scope {
                                 // on the two screens the owner actually stares at.
                                 text: Qt.formatDateTime(clockSource.date,
                                                         Prefs.timeFmt)
-                                color: Theme.text
+                                color: lock.bleed ? Theme.mbW : Theme.keepText
                                 // The build's one time face. Theme.qml's own
                                 // role map names this exact string as fTech's
                                 // home ("The BIG readouts only — a lock-screen
@@ -893,8 +979,9 @@ Scope {
                                 font.letterSpacing: 0
                             }
                             Text {
+                                renderType: lock.bleed ? Theme.textCrisp : Text.QtRendering
                                 text: Qt.formatDateTime(clockSource.date, "dddd d MMMM").toLowerCase()
-                                color: Theme.textMuted
+                                color: lock.bleed ? Theme.mbT2 : Theme.textMuted
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tTitle
                             }
@@ -904,37 +991,63 @@ Scope {
                             // The weather cluster reads the SAME object the sky
                             // is drawing from, so the picture and the words can
                             // never disagree.
+                            // BLACK FROM THE GLASS: the day card (LockDay.qml),
+                            // as wide as from the clock's left edge to the
+                            // login card's right edge. Behind a Loader: if it
+                            // cannot load, or its forecast is stale, the line
+                            // below stands in for it and the login is as ever.
+                            Loader {
+                                id: dayCard
+                                readonly property bool up: lock.bleed && page.height >= 1080
+                                                           && status === Loader.Ready && item.fresh
+                                active: lock.bleed
+                                source: lock.bleed ? Qt.resolvedUrl("LockDay.qml") : ""
+                                visible: up
+                                width: lock.showEarth ? worldCell.width : Math.min(530, worldCell.width)
+                                height: up ? item.implicitHeight : 0
+                                onLoaded: {
+                                    item.nowMin = Qt.binding(() => weather.nowMin);
+                                    item.sunriseMin = Qt.binding(() => weather.sunriseMin);
+                                    item.sunsetMin = Qt.binding(() => weather.sunsetMin);
+                                    item.moon = Qt.binding(() => theMoon.sky);
+                                }
+                            }
                             Row {
                                 spacing: Theme.s5
-                                visible: weather.hasData
+                                visible: weather.hasData && !dayCard.up
                                 Text {
+                                    renderType: lock.bleed ? Theme.textCrisp : Text.QtRendering
                                     text: weather.big
-                                    color: Theme.text
-                                    font.family: Theme.fNum
-                                    font.pixelSize: 30
+                                    color: lock.bleed ? Theme.mbW : Theme.keepText
+                                    font.family: lock.bleed ? Theme.fUi : Theme.fNum
+                                    font.weight: lock.bleed ? Font.Light : Font.Normal
+                                    font.pixelSize: lock.bleed ? 34 : 30
                                     anchors.verticalCenter: parent.verticalCenter
                                 }
                                 Column {
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: Theme.s1
                                     Text {
+                                        renderType: lock.bleed ? Theme.textCrisp : Text.QtRendering
                                         text: weather.line
-                                        color: Theme.textMuted
+                                        color: lock.bleed ? Theme.mbT1 : Theme.textMuted
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tBody
                                     }
                                     Text {
+                                        renderType: lock.bleed ? Theme.textCrisp : Text.QtRendering
                                         text: weather.sub
-                                        color: Theme.textDim
+                                        color: lock.bleed ? Theme.mbT2 : Theme.keepTextDim
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tCaption
                                     }
                                 }
                             }
                             Text {
-                                visible: !weather.hasData
+                                renderType: lock.bleed ? Theme.textCrisp : Text.QtRendering
+                                visible: !weather.hasData && !dayCard.up
                                 text: qsTr("weather arrives with the network")
-                                color: Theme.textDim
+                                color: lock.bleed ? Theme.mbT3 : Theme.keepTextDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                             }
@@ -1030,14 +1143,24 @@ Scope {
                                 width: 30; height: 30; radius: 15
                                 anchors { top: parent.top; right: parent.right
                                           topMargin: Theme.s5; rightMargin: Theme.s5 }
-                                color: Theme.soften(Theme.tealGlow,
+                                color: lock.bleed ? "transparent"
+                                     : Theme.soften(Theme.tealGlow,
                                                     backArea.containsMouse ? 0.24 : 0.10)
-                                border.width: 1
+                                border.width: lock.bleed ? 0 : 1
                                 border.color: Theme.soften(Theme.tealGlow, 0.40)
+                                // BLACK FROM THE GLASS: a deep chip that
+                                // deepens and spreads under the pointer.
+                                MbPool {
+                                    visible: lock.bleed
+                                    anchors.fill: parent
+                                    kind: "chip"
+                                    radius: 15
+                                    hover: backArea.containsMouse
+                                }
                                 MediaGlyph {
                                     anchors.centerIn: parent
                                     name: "note"; size: 14
-                                    color: Theme.text
+                                    color: lock.bleed ? Theme.mbW : Theme.keepText
                                 }
                                 MouseArea {
                                     id: backArea
@@ -1081,7 +1204,7 @@ Scope {
                             //
                             // Depth here comes from LAYERING, never from
                             // brightness: the identity row now sits in a
-                            // RECESS. `Theme.void_` #020506 is the build's
+                            // RECESS. `Theme.keepVoid_` #020506 is the build's
                             // deepest ground and it is DARKER than the slab
                             // it sits in, so the head is cut INTO the card
                             // rather than lit on top of it. The matte-black
@@ -1116,11 +1239,27 @@ Scope {
                                 clip: true
 
                                 Rectangle {
+                                    visible: !lock.bleed
                                     anchors.fill: parent
                                     anchors.bottomMargin: -card.cornerRadius
                                     radius: card.cornerRadius
-                                    color: Theme.soften(Theme.void_, 0.55)
+                                    color: Theme.soften(Theme.keepVoid_, 0.55)
                                 }
+                            }
+
+                            // BLACK FROM THE GLASS: the identity row sits in
+                            // its own tile pool (pools inside pools: the card
+                            // glass holds this pool, this pool holds the
+                            // disc's deep dish). Drawn under the column,
+                            // tracked off the row's live geometry.
+                            MbPool {
+                                visible: lock.bleed
+                                kind: "tile"
+                                radius: 16
+                                x: cardCol.x + idRow.x - 10
+                                y: cardCol.y + idRow.y - 10
+                                width: idRow.width + 20
+                                height: idRow.height + 20
                             }
 
                             Column {
@@ -1153,6 +1292,7 @@ Scope {
                                 // a lock screen for an avatar. The initial is
                                 // the same fallback those files already ship.
                                 Row {
+                                    id: idRow
                                     width: parent.width
                                     spacing: Theme.s5
 
@@ -1164,15 +1304,21 @@ Scope {
                                         anchors.verticalCenter: parent.verticalCenter
                                         // glacier[5] is identity. glacier[0]
                                         // is not a fill on this card.
-                                        color: Theme.soften(lock.icePrimary, 0.18)
-                                        border.width: 1
+                                        color: lock.bleed ? "transparent" : Theme.soften(lock.icePrimary, 0.18)
+                                        border.width: lock.bleed ? 0 : 1
                                         border.color: Theme.soften(lock.iceHairline, 0.70)
                                         antialiasing: true
 
+                                        MbPool {
+                                            visible: lock.bleed
+                                            anchors.fill: parent
+                                            kind: "dish"
+                                            radius: 26
+                                        }
                                         Text {
                                             anchors.centerIn: parent
                                             text: lock.initialsOf(lock.userName)
-                                            color: lock.icePrimary
+                                            color: lock.bleed ? Theme.mbW : lock.icePrimary
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tTitle
                                             font.weight: Font.DemiBold
@@ -1180,6 +1326,7 @@ Scope {
                                             font.hintingPreference: Theme.textHint
                                         }
                                         StatusPip {
+                                            visible: !lock.bleed
                                             anchors.right: parent.right
                                             anchors.bottom: parent.bottom
                                             anchors.margins: 3
@@ -1196,7 +1343,7 @@ Scope {
                                         Text {
                                             width: parent.width
                                             text: lock.userName
-                                            color: Theme.text
+                                            color: lock.bleed ? Theme.mbW : Theme.keepText
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tTitle
                                             font.weight: Font.DemiBold
@@ -1213,13 +1360,44 @@ Scope {
                                             width: parent.width
                                             visible: lock.hostName !== ""
                                             text: lock.hostName.toUpperCase()
-                                            color: Theme.textDim
+                                            color: lock.bleed ? Theme.mbT2 : Theme.keepTextDim
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tMicro
                                             font.letterSpacing: Theme.trackMicro
                                             renderType: Theme.textRender
                                             font.hintingPreference: Theme.textHint
                                             elide: Text.ElideRight
+                                        }
+                                        // BLACK FROM THE GLASS: the status
+                                        // point and, in words, what it says:
+                                        // solid white = ready (since when the
+                                        // lock went up), hollow = the last try
+                                        // was refused, a slow breath while PAM
+                                        // checks (still under Reduce motion).
+                                        Row {
+                                            visible: lock.bleed
+                                            width: parent.width
+                                            spacing: 7
+                                            MbDot {
+                                                id: bStatus
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                hollow: lock.authError
+                                                SequentialAnimation on opacity {
+                                                    running: lock.bleed && lock.busy && !Theme.stillMotion
+                                                    loops: Animation.Infinite
+                                                    alwaysRunToEnd: true
+                                                    NumberAnimation { to: 0.25; duration: 420; easing.type: Easing.InOutQuad }
+                                                    NumberAnimation { to: 1; duration: 420; easing.type: Easing.InOutQuad }
+                                                }
+                                            }
+                                            MbT {
+                                                width: Math.min(Math.ceil(implicitWidth), parent.width - 12)
+                                                text: lock.busy ? qsTr("Checking")
+                                                    : lock.bleedSince ? qsTr("Locked since %1").arg(Qt.formatDateTime(lock.bleedSince, Prefs.timeFmt))
+                                                    : qsTr("Locked")
+                                                px: 11; tone: 2
+                                                elide: Text.ElideRight
+                                            }
                                         }
                                     }
                                 }
@@ -1232,7 +1410,7 @@ Scope {
                                     id: headSeam
                                     width: parent.width
                                     height: 1
-                                    color: Theme.soften(lock.iceHairline, 0.60)
+                                    color: lock.bleed ? "transparent" : Theme.soften(lock.iceHairline, 0.60)
 
                                     // ── TRK-3707 · THE MARK ──────────────
                                     // The one bright thing on the card, and
@@ -1257,6 +1435,7 @@ Scope {
                                     // surface is allowed to be brighter than
                                     // its own text.
                                     Rectangle {
+                                        visible: !lock.bleed
                                         anchors.left: parent.left
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: 44
@@ -1280,7 +1459,7 @@ Scope {
                                         id: fieldPane
                                         anchors.fill: parent
                                         radius: Theme.r1
-                                        color: Theme.soften(Theme.void_, 0.46)
+                                        color: lock.bleed ? "transparent" : Theme.soften(Theme.keepVoid_, 0.46)
 
                                         readonly property bool disabled: lock.busy
                                         readonly property bool invalid:  lock.authError
@@ -1289,7 +1468,7 @@ Scope {
                                         readonly property bool focused:  pwd.activeFocus
                                                                          && !fieldPane.disabled
 
-                                        border.width: 1
+                                        border.width: lock.bleed ? 0 : 1
                                         border.color: fieldPane.disabled ? lock.seamStructural
                                                     : fieldPane.invalid  ? lock.magmaPrimary
                                                     : fieldPane.focused  ? lock.stateFocus
@@ -1297,6 +1476,23 @@ Scope {
                                                                          : Theme.soften(lock.iceHairline, 0.65)
                                         Behavior on border.color {
                                             ColorAnimation { duration: Theme.durQuick }
+                                        }
+
+                                        // BLACK FROM THE GLASS: the field is
+                                        // the deepest pool on the card. The
+                                        // pointer deepens and spreads it, the
+                                        // caret rings it in 1.5 px of white,
+                                        // checking lowers it. No colour for a
+                                        // refusal: the stars shudder and the
+                                        // line below says so.
+                                        MbPool {
+                                            visible: lock.bleed
+                                            anchors.fill: parent
+                                            kind: "deep"
+                                            radius: 12
+                                            hover: fieldPane.hovered
+                                            focused: fieldPane.focused
+                                            strength: fieldPane.disabled ? 0.7 : 1
                                         }
 
                                         MouseArea {
@@ -1325,9 +1521,11 @@ Scope {
                                             count: pwd.text.length
                                             alarmed: lock.authError
                                             glyphSize: Theme.tTitle
-                                            glyphColor: pwd.activeFocus
-                                                        ? Theme.text
-                                                        : Theme.textDim
+                                            mono: lock.bleed
+                                            glyphColor: lock.bleed ? (pwd.activeFocus ? Theme.mbW : Theme.mbT2)
+                                                      : pwd.activeFocus
+                                                        ? Theme.keepText
+                                                        : Theme.keepTextDim
                                         }
 
                                         TextInput {
@@ -1345,7 +1543,7 @@ Scope {
                                             // Transparent while the glyphs are
                                             // drawing; real colour when Show is
                                             // on, so that toggle still works.
-                                            color: reveal.checked ? Theme.text
+                                            color: reveal.checked ? Theme.keepText
                                                                   : "transparent"
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tTitle
@@ -1358,7 +1556,7 @@ Scope {
                                             cursorVisible: pwd.activeFocus && !lock.busy
                                             cursorDelegate: Rectangle {
                                                 width: 1
-                                                color: lock.iceInteractive
+                                                color: lock.bleed ? Theme.mbW : lock.iceInteractive
                                             }
 
                                             // Empty-state copy. QtQuick.TextInput
@@ -1383,7 +1581,7 @@ Scope {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 visible: pwd.text.length === 0
                                                 text: qsTr("Password")
-                                                color: Theme.textMuted
+                                                color: lock.bleed ? Theme.mbT3 : Theme.textMuted
                                                 font.family: Theme.fUi
                                                 font.pixelSize: Theme.tTitle
                                                 renderType: Theme.textRender
@@ -1417,7 +1615,7 @@ Scope {
 
                                         Text {
                                             id: capsMark
-                                            visible: lock.capsOn
+                                            visible: !lock.bleed && lock.capsOn
                                             anchors {
                                                 right: reveal.left
                                                 rightMargin: Theme.s4
@@ -1430,6 +1628,18 @@ Scope {
                                             font.letterSpacing: Theme.trackMicro
                                             renderType: Theme.textRender
                                             font.hintingPreference: Theme.textHint
+                                        }
+                                        // BLACK FROM THE GLASS: caps lock is
+                                        // the small solid white tag, never a
+                                        // colour.
+                                        MbHot {
+                                            visible: lock.bleed && lock.capsOn
+                                            anchors {
+                                                right: reveal.left
+                                                rightMargin: Theme.s4
+                                                verticalCenter: parent.verticalCenter
+                                            }
+                                            text: qsTr("CAPS LOCK")
                                         }
 
                                         // Reveal is a word, not a second pill
@@ -1462,12 +1672,23 @@ Scope {
                                                 reveal.checked = !reveal.checked;
                                             }
 
+                                            // BLACK FROM THE GLASS: a pool only
+                                            // under the pointer.
+                                            MbPool {
+                                                visible: lock.bleed
+                                                anchors.fill: parent
+                                                kind: "none"
+                                                radius: 9
+                                                hover: reveal.hovered || reveal.checked
+                                                feather: [3, 0, 0.9]   // kept short of the field's white ring and the caps tag
+                                            }
                                             Rectangle {
                                                 anchors.fill: parent
-                                                radius: Theme.r1
+                                                anchors.margins: lock.bleed ? -3 : 0
+                                                radius: lock.bleed ? Theme.r1 + 3 : Theme.r1
                                                 color: "transparent"
-                                                border.width: 1
-                                                border.color: reveal.focused ? lock.stateFocus
+                                                border.width: lock.bleed ? 1.5 : 1
+                                                border.color: reveal.focused ? (lock.bleed ? Theme.mbW : lock.stateFocus)
                                                                              : "transparent"
                                             }
 
@@ -1476,8 +1697,11 @@ Scope {
                                                 anchors.centerIn: parent
                                                 text: reveal.checked ? qsTr("hide")
                                                                      : qsTr("show")
-                                                color: reveal.disabled ? Theme.textDim
-                                                     : reveal.checked ? Theme.text
+                                                color: lock.bleed ? (reveal.disabled ? Theme.mbT3
+                                                                     : (reveal.checked || reveal.hovered || reveal.focused) ? Theme.mbW
+                                                                     : Theme.mbT2)
+                                                     : reveal.disabled ? Theme.keepTextDim
+                                                     : reveal.checked ? Theme.keepText
                                                      : (reveal.hovered || reveal.focused)
                                                        ? lock.stateFocus
                                                        : Theme.textMuted
@@ -1529,7 +1753,8 @@ Scope {
                                         anchors.margins: -1
                                         radius: Theme.r1 + 1
                                         color: "transparent"
-                                        visible: (fieldPane.focused || fieldPane.invalid)
+                                        visible: !lock.bleed
+                                                 && (fieldPane.focused || fieldPane.invalid)
                                                  && !fieldPane.disabled
                                         border.width: 1
                                         border.color: fieldPane.invalid
@@ -1554,15 +1779,46 @@ Scope {
                                     readonly property bool pressed: unlockArea.pressed
                                                                     && unlockBtn.armed
 
+                                    // BLACK FROM THE GLASS: with nothing
+                                    // typed (or while checking) the action
+                                    // is a quiet pool; armed it is the ONE
+                                    // solid-white object on the screen, with
+                                    // black words. Pointer: a softer white;
+                                    // press: deeper, settled 1 px in;
+                                    // keyboard focus: a 1.5 px white ring.
+                                    MbPool {
+                                        visible: lock.bleed && !unlockBtn.armed
+                                        anchors.fill: parent
+                                        kind: "tile"
+                                        radius: 11
+                                        hover: unlockArea.containsMouse
+                                        strength: lock.busy ? 0.8 : 1
+                                        feather: [5, 0, 0.9]   // kept short of the field's white ring just above it
+                                    }
+                                    Rectangle {
+                                        visible: lock.bleed && unlockBtn.activeFocus
+                                        anchors.fill: parent
+                                        anchors.margins: -4.5
+                                        radius: 11 + 4.5
+                                        antialiasing: true
+                                        color: "transparent"
+                                        border.width: 1.5
+                                        border.color: Theme.mbW
+                                    }
                                     Rectangle {
                                         anchors.fill: parent
-                                        radius: Theme.r1
-                                        color: !unlockBtn.armed
-                                                 ? Theme.soften(Theme.void_, 0.34)
+                                        radius: lock.bleed ? 11 : Theme.r1
+                                        transform: Translate { y: lock.bleed && unlockBtn.pressed ? 1 : 0 }
+                                        color: lock.bleed
+                                             ? (!unlockBtn.armed ? "transparent"
+                                                : unlockBtn.pressed ? Theme.mbT2
+                                                : unlockBtn.hovered ? Theme.mbT1 : Theme.mbW)
+                                             : !unlockBtn.armed
+                                                 ? Theme.soften(Theme.keepVoid_, 0.34)
                                              : unlockBtn.pressed
                                                  ? Theme.soften(Theme.tokenAccentDeep, 0.55)
-                                                 : Theme.tokenAccentGround
-                                        border.width: 1
+                                                 : Theme.keepTokenAccentGround
+                                        border.width: lock.bleed ? 0 : 1
                                         border.color: !unlockBtn.armed
                                                         ? Theme.soften(lock.iceHairline,
                                                                        0.65)
@@ -1583,8 +1839,12 @@ Scope {
                                         anchors.centerIn: parent
                                         text: lock.busy ? qsTr("CHECKING")
                                                         : qsTr("UNLOCK")
-                                        color: lock.busy ? Theme.textDim
-                                             : unlockBtn.armed ? Theme.text
+                                        transform: Translate { y: lock.bleed && unlockBtn.pressed ? 1 : 0 }
+                                        color: lock.bleed
+                                             ? (lock.busy ? Theme.mbT1
+                                                : unlockBtn.armed ? Theme.mbK0 : Theme.mbT2)
+                                             : lock.busy ? Theme.keepTextDim
+                                             : unlockBtn.armed ? Theme.keepText
                                                                : Theme.textMuted
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
@@ -1650,13 +1910,36 @@ Scope {
                             anchors.top: card.bottom
                             anchors.topMargin: Theme.s5
                             anchors.horizontalCenter: card.horizontalCenter
+                            // BLACK FROM THE GLASS: a refusal is the
+                            // white REFUSED tag and white words.
+                            Row {
+                                visible: lock.bleed && lock.authError
+                                         && lock.authMessage !== ""
+                                anchors.centerIn: parent
+                                spacing: 8
+                                MbHot {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: qsTr("REFUSED")
+                                }
+                                MbT {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.min(Math.ceil(implicitWidth),
+                                                    card.width - 90)
+                                    elide: Text.ElideRight
+                                    text: lock.authMessage
+                                    px: 11.5; tone: 0
+                                }
+                            }
                             Text {
+                                visible: !(lock.bleed && lock.authError
+                                           && lock.authMessage !== "")
                                 anchors.fill: parent
                                 horizontalAlignment: Text.AlignHCenter
                                 elide: Text.ElideRight
                                 text: lock.authMessage
-                                color: lock.authError ? lock.magmaPrimary
-                                                      : Theme.textDim
+                                color: lock.bleed ? Theme.mbT2
+                                     : lock.authError ? lock.magmaPrimary
+                                                      : Theme.keepTextDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 renderType: Theme.textRender
@@ -1761,13 +2044,15 @@ Scope {
                 // old lock this screen keeps, because it is the only part of it
                 // that was never chrome.
                 Text {
+                    renderType: lock.bleed ? Theme.textCrisp : Text.QtRendering
                     anchors {
                         bottom: parent.bottom
                         horizontalCenter: parent.horizontalCenter
                         bottomMargin: Theme.s6 * 3
                     }
-                    text: dailyLine.line
-                    color: Theme.textDim
+                    // the day card gives the temperature: the line keeps its words and drops its own number
+                    text: dayCard.up ? dailyLine.line.replace(/\s*·\s*-?\d+°.*$/, "") : dailyLine.line
+                    color: lock.bleed ? Theme.mbT2 : Theme.keepTextDim
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.letterSpacing: Theme.trackMicro

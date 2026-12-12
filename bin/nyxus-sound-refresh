@@ -12,6 +12,7 @@
 #   nyxus-sound-refresh            restart only if something is out of date (and nothing is playing)
 #   nyxus-sound-refresh --check    say whether a restart is needed; change nothing
 #   nyxus-sound-refresh --dry-run  say exactly what it would do; change nothing
+#   nyxus-sound-refresh --force    restart even if nothing is out of date (new module/config), still waiting for silence
 set -u
 MODE=${1:-run}
 log() { printf 'nyxus-sound-refresh: %s\n' "$*" >&2; }
@@ -33,7 +34,8 @@ hypr_env() {  # the live session's Hyprland, taken from the running shell (never
 }
 
 S=$(stale | tr '\n' ' ')
-if [ -z "$S" ]; then log "the sound system is up to date: nothing to do"; exit 0; fi
+if [ -z "$S" ] && [ "$MODE" != "--force" ]; then log "the sound system is up to date: nothing to do"; exit 0; fi
+[ -z "$S" ] && S="(forced: new modules or config)"
 log "out of date after an update: $S"
 [ "$MODE" = "--check" ] && exit 10
 

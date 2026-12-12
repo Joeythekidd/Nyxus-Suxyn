@@ -67,7 +67,7 @@ Item {
     // 22 px hole (on the 46 px flyout rail that hole is the whole top).
     // Transparent fill — a filled quarter-disk was the pie, not this.
     // Fall strips below stay inset so they do not square the corner.
-    readonly property color _rim: Theme.soften(Theme.text, 0.16 * edge._s)
+    readonly property color _rim: Theme.soften(Theme.keepText, 0.16 * edge._s)
     Rectangle {
         anchors.fill: parent
         color: "transparent"
@@ -86,7 +86,7 @@ Item {
     // not a pie. No Canvas. No ctx.fill. No ctx.arc.
 
     // ── the fall, all of it, in one band ────────────────────────────
-    // ⚠ this WAS four axis-aligned Rectangles (top, bottom, left,
+    // ⚠ TRK-3543 — this WAS four axis-aligned Rectangles (top, bottom, left,
     // right), each inset by the corner radius so a straight strip could not
     // overhang a bend. The comment above still records the consequence: "Fall
     // strips still stop at the radius — a gap, not a pie." That gap is real.
@@ -113,8 +113,8 @@ Item {
         property vector4d geom: Qt.vector4d(width, height, edge.depth, edge._s)
         property vector4d radii: Qt.vector4d(edge.radiusTL, edge.radiusTR,
                                              edge.radiusBR, edge.radiusBL)
-        property vector4d tint: Qt.vector4d(Theme.text.r, Theme.text.g,
-                                            Theme.text.b, Theme.reflectAlpha)
+        property vector4d tint: Qt.vector4d(Theme.keepText.r, Theme.keepText.g,
+                                            Theme.keepText.b, Theme.reflectAlpha)
         property vector4d fall: Qt.vector4d(Theme.reflectH, 0, 0, 0)
     }
 }

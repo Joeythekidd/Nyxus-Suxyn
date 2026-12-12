@@ -30,7 +30,7 @@ What goes off-disk is the person's own state, in SETS (`nyxus-backup sets`):
                ~/.local/share/nyxus*, ~/.nyxus (data files; the *.py links
                are skipped — they are the build's, not the person's)
     extra      folders OUTSIDE $HOME named in config `extra_sources` (e.g.
-               /var/lib/jett), copied read-only into <set>/<stamp>/<name>/
+               /var/lib/someapp), copied read-only into <set>/<stamp>/<name>/
     packages   a manifest, not files: `pacman -Qqe` (what was installed on
                purpose) + the hostname, written as packages.txt / host.json
                so a restore on a fresh machine knows what to put back

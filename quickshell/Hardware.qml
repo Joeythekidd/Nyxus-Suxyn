@@ -73,9 +73,9 @@ AppWindow {
     property var writeQ: []
     property bool landed: false
 
-    readonly property color iceHairline: Theme.tokenAccentHairline
-    readonly property color iceFocus: Theme.tokenAccentInteractive
-    readonly property color magma: Theme.copper   // heat / warn accent (copper on the ice look)
+    readonly property color iceHairline: Theme.swaLitLook[4]
+    readonly property color iceFocus: Theme.swaRingInk
+    readonly property color magma: Theme.swaWeave   // heat / warn accent (copper on the ice look)
 
     readonly property string tempUnit: SettingsStore.stringValue("app_hw_temp_unit", "Celsius")
     readonly property real warnTemp: SettingsStore.numberValue("app_hw_warn_temp", 85)
@@ -435,8 +435,8 @@ AppWindow {
         if (!s || s.available !== true)
             return FaceKit.instDim;
         if (s.healthy === false)
-            return Theme.danger;
-        return s.healthy === true ? Theme.ok : Theme.text;
+            return Theme.swaDangerMi;
+        return s.healthy === true ? Theme.swaOkMi : Theme.swaTextValue;
     }
     function smartValue(s, key, suffix) {
         if (!s)
@@ -619,26 +619,26 @@ AppWindow {
     }
     function swatchColor(name) {
         if (name === "Ice")
-            return Theme.tokenAccentInteractive;
+            return Theme.swaIceInk;
         if (name === "Glacier")
-            return Theme.tealGlow;
+            return Theme.swaTealInk;
         if (name === "Magma")
             return Theme.paintLayers.magma[5];   // the LED colour itself (content, see RGB_PALETTE)
         if (name === "Red")
-            return Theme.danger;
+            return Theme.swaDangerMi;
         if (name === "Gold")
-            return Theme.goldGlow;
+            return Theme.swaGoldGlow;
         if (name === "Green")
-            return Theme.ok;
+            return Theme.swaOkMi;
         if (name === "Azure")
-            return Theme.azureGlow;
+            return Theme.swaAzureGlow;
         if (name === "Violet")
-            return Theme.violetGlow;
+            return Theme.swaVioletLit;
         if (name === "Plum")
-            return Theme.plumGlow;
+            return Theme.swaPlumLit;
         if (name === "White")
-            return Theme.accentInk;
-        return Theme.tokenAccentPrimary;
+            return Theme.swaAccentInk;
+        return Theme.swaIcePrime;
     }
     readonly property var rgbNames: ["Ice", "Glacier", "Magma", "Red", "Gold", "Green", "Azure", "Violet", "Plum", "White"]
 
@@ -1091,8 +1091,8 @@ AppWindow {
     readonly property string printerName: (win.inv && win.inv.printer) ? String(win.inv.printer) : ""
     readonly property string homeDir: Quickshell.env("HOME") || ""
     readonly property string exportDir: win.homeDir + "/Downloads"
-    readonly property color heat: Theme.copper
-    readonly property color heatGlow: Theme.copperGlow
+    readonly property color heat: Theme.swaWeave
+    readonly property color heatGlow: Theme.swaWeaveGlow
     readonly property var kern: (win.inv && win.inv.kernel) ? win.inv.kernel : (win.drv.kernel || ({}))
 
     readonly property var cats: [
@@ -2157,7 +2157,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         text: qsTr("HARDWARE")
                         color: FaceKit.instDim
-                        font.family: FaceKit.fNum
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.instTLabel
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.16 * Theme.instTLabel
@@ -2249,7 +2249,8 @@ AppWindow {
                         Drag.onDragFinished: { lrDrag.x = 0; lrDrag.y = 0; }
                     }
                     DragHandler { id: lrDragH; target: lrDrag; dragThreshold: 8 }
-                    Rectangle {
+                    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                        plain: true; hot: lrHov.hovered
                         anchors.fill: parent
                         radius: 5
                         color: lrHov.hovered ? FaceKit.instWashHot : FaceKit.instWash
@@ -2266,7 +2267,7 @@ AppWindow {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             text: String(win.lastReport).replace(/^.*\//, "")
-                            color: Theme.text
+                            color: Theme.swaTextValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideMiddle
@@ -2277,6 +2278,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: win.note.length > 0
+                    textFormat: Text.PlainText
                     text: win.note
                     color: FaceKit.instMuted
                     font.family: Theme.fUi

@@ -58,7 +58,7 @@ ColumnLayout {
         }
         return t;
     }
-    function tone(k) { return k === "installed" || k === "reinstalled" ? Theme.ok : k === "removed" ? Theme.danger : k === "downgraded" ? Theme.warn : Theme.accent; }
+    function tone(k) { return k === "installed" || k === "reinstalled" ? Theme.swaOkMi : k === "removed" ? Theme.swaDangerMi : k === "downgraded" ? Theme.swaWarnMi : Theme.swaAccInk; }
     function glyph(k) { return k === "installed" || k === "reinstalled" ? "plus" : k === "removed" ? "minus" : k === "downgraded" ? "down" : "up"; }
     function word(k) { return k === "installed" ? qsTr("Installed") : k === "reinstalled" ? qsTr("Reinstalled") : k === "removed" ? qsTr("Uninstalled") : k === "downgraded" ? qsTr("Downgraded") : qsTr("Updated"); }
     function rowMenu(e) {
@@ -138,42 +138,40 @@ ColumnLayout {
                 label: row.modelData.cap ? row.modelData.label : ""
             }
             Item {
-                Accessible.role: Accessible.ListItem
-                Accessible.name: qsTr("History entry")
-                Accessible.focusable: true
-                Accessible.onPressAction: { lv.forceActiveFocus(); lv.currentIndex = row.index; }
                 visible: !row.modelData.cap
                 anchors.fill: parent
-                SmoothRect {
+                RoseFace {
+                    asRow: true; on: row.cur; pressed: rfTap1.pressed; hot: rh.hovered
                     anchors.fill: parent; radius: Theme.r1
-                    color: row.cur ? Theme.soften(Theme.accent, 0.14) : (rh.hovered ? Theme.soften(Theme.void_, 0.40) : "transparent")
+                    color: row.cur ? Theme.soften(Theme.swaAccFill, 0.14) : (rh.hovered ? Theme.soften(Theme.swaVoid, 0.40) : "transparent")
                 }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                     spacing: Theme.s5
                     Text { renderType: Theme.textCrisp; Layout.preferredWidth: 44; text: row.modelData.cap ? "" : hp.s.fmtTime(row.modelData.e.ts)
-                           color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
-                    Rectangle {
+                           color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption }
+                    Rectangle { property color swaInk: row.modelData.cap ? "transparent" : Theme.swaFill(hp.tone(row.modelData.e.kind), 0.16); SwaPool {}
                         width: 20; height: 20; radius: 10
-                        color: row.modelData.cap ? "transparent" : Theme.soften(hp.tone(row.modelData.e.kind), 0.16)
-                        SetGlyph { anchors.centerIn: parent; name: row.modelData.cap ? "box" : hp.glyph(row.modelData.e.kind); size: 11
-                                   color: row.modelData.cap ? Theme.textDim : hp.tone(row.modelData.e.kind) }
+                        color: Theme.mxBleed ? "transparent" : row.modelData.cap ? "transparent" : Theme.soften(hp.tone(row.modelData.e.kind), 0.16)
+                        SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: row.modelData.cap ? "box" : hp.glyph(row.modelData.e.kind); size: 11
+                                   color: row.modelData.cap ? Theme.swaTextDim : hp.tone(row.modelData.e.kind) }
                     }
                     Text { renderType: Theme.textCrisp; Layout.preferredWidth: 92; text: row.modelData.cap ? "" : hp.word(row.modelData.e.kind)
-                           color: row.modelData.cap ? Theme.textDim : hp.tone(row.modelData.e.kind); font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
-                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 260; text: row.modelData.cap ? "" : row.modelData.e.name
-                           color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                           color: row.modelData.cap ? Theme.swaTextDim : hp.tone(row.modelData.e.kind); font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                    Text { renderType: Theme.textCrisp; Layout.preferredWidth: 260; textFormat: Text.PlainText; text: row.modelData.cap ? "" : row.modelData.e.name
+                           color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.modelData.cap ? "" : (row.modelData.e.from ? row.modelData.e.from + "  →  " + row.modelData.e.to : row.modelData.e.to)
-                        color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
+                        color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
                     }
                     StoreChip { text: row.modelData.cap ? "" : (row.modelData.e.source === "flatpak" ? qsTr("Flathub") : qsTr("pacman"))
-                                tone: row.modelData.cap ? Theme.accent : (row.modelData.e.source === "flatpak" ? Qt.color(Theme.iceLayer[5]) : Theme.accent) }
+                                tone: row.modelData.cap ? Theme.swaAccInk : (row.modelData.e.source === "flatpak" ? Qt.color(Theme.swaLitIce[5]) : Theme.swaAccInk) }
                 }
                 HoverHandler { id: rh }
-                TapHandler { onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; } }
+                TapHandler { id: rfTap1; onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { lv.currentIndex = row.index; hp.rowMenu(row.modelData.e); } }
             }
         }
@@ -182,7 +180,7 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: hp.flat.length === 0
             text: hp.s && !hp.s.histLoaded ? qsTr("Reading the package log…") : qsTr("No changes in this period.")
-            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }
     }
 }

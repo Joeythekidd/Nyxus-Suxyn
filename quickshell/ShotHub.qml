@@ -373,28 +373,30 @@ AppWindow {
         Layout.preferredWidth: 1
         Layout.preferredHeight: 76
         opacity: hub.busy ? 0.5 : 1
-        SmoothRect {
+        RoseFace {
+            asWell: true; roseRadius: Theme.rPlate
             id: face
             anchors.fill: parent
             radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint)
+            color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.text, Theme.aWash)
-            HoverWash { anchors.fill: parent; radius: face.radius; hovered: mtHov.hovered; pressed: mtTap.pressed }
+            border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: face.radius; hovered: mtHov.hovered; pressed: mtTap.pressed }
         }
         Column {
             x: Math.round((parent.width - width) / 2)
             y: Math.round((parent.height - height) / 2)
             spacing: Theme.s3
-            SetGlyph {
+            SetGlyph { plain: Theme.mxBleed; mx: Theme.mx
                 anchors.horizontalCenter: parent.horizontalCenter
                 name: mt.glyph
                 size: 32
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
+                textFormat: Text.PlainText
                 text: mt.label
-                color: Theme.text
+                color: Theme.swaTextValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.weight: Font.Medium
@@ -414,31 +416,33 @@ AppWindow {
         Layout.preferredWidth: 1
         Layout.preferredHeight: Theme.instBtnH
         opacity: hub.busy ? 0.5 : 1
-        SmoothRect {
+        RoseFace { bare: Theme.mxBleed; SwaPlate {}
+            pressed: rfTap1.pressed; hot: mnHov.hovered
             id: mface
             anchors.fill: parent
             radius: Theme.r1
-            color: Theme.soften(Theme.textDim, mnHov.hovered ? Theme.aRim : 0.08)
+            color: Theme.soften(Theme.swaTextLabel, mnHov.hovered ? Theme.aRim : 0.08)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.lookSeam, mnHov.hovered ? Theme.aFocus : 0.6)
+            border.color: Theme.soften(Theme.swaSeamInk, mnHov.hovered ? Theme.aFocus : 0.6)
         }
         Row {
             x: Math.round((parent.width - width) / 2)
             y: Math.round((parent.height - height) / 2)
             spacing: Theme.s3
-            SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: mn.glyph; size: 16; color: mnHov.hovered ? Theme.text : Theme.textMuted }
+            SetGlyph { mx: Theme.mx; anchors.verticalCenter: parent.verticalCenter; name: mn.glyph; size: 16; color: mnHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: mn.label
-                color: Theme.text
-                font.family: Theme.fNum
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 font.weight: Font.Medium
                 renderType: Theme.textCrisp
             }
         }
         HoverHandler { id: mnHov; enabled: !hub.busy; cursorShape: Qt.PointingHandCursor }
-        TapHandler { enabled: !hub.busy; onTapped: hub.shoot(mn.mode) }
+        TapHandler { id: rfTap1; enabled: !hub.busy; onTapped: hub.shoot(mn.mode) }
     }
 
     component Cell: Item {
@@ -454,9 +458,9 @@ AppWindow {
             width: cell.width
             height: cell.thumbH
             radius: Theme.r1
-            color: Theme.void_
+            color: Theme.swaVoid
             border.width: cell.on ? 2 : Theme.hair
-            border.color: cell.on ? Theme.copper : Theme.soften(Theme.text, Theme.aWash)   // copper weave: the chosen capture's edge
+            border.color: Theme.mxBleed ? "transparent" : cell.on ? Theme.swaWeave : Theme.soften(Theme.swaWashInk, Theme.aWash)   // copper weave: the chosen capture's edge
             clip: true
             Image {
                 anchors.fill: parent
@@ -468,15 +472,15 @@ AppWindow {
                 asynchronous: true
                 smooth: true
             }
-            HoverWash { anchors.fill: parent; radius: tface.radius; hovered: cHov.hovered; pressed: cTap.pressed }
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: tface.radius; hovered: cHov.hovered; pressed: cTap.pressed }
         }
         Text {
             x: 0
             y: cell.thumbH + Theme.s3
             width: cell.width
-            text: Qt.formatTime(new Date(cell.s.mtime * 1000), "hh:mm") + (hub.dims(cell.s) !== "" ? "   " + hub.dims(cell.s) : "")
-            color: cell.on ? Theme.text : Theme.textMuted
-            font.family: Theme.fNum
+            text: Qt.formatTime(new Date(cell.s.mtime * 1000), Prefs.timeFmt) + (hub.dims(cell.s) !== "" ? "   " + hub.dims(cell.s) : "")
+            color: cell.on ? Theme.swaTextValue : Theme.swaTextSoft
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tCaption + 1
             elide: Text.ElideRight
             renderType: Theme.textCrisp
@@ -558,9 +562,9 @@ AppWindow {
                                     id: lth
                                     anchors.fill: parent
                                     radius: Theme.r1
-                                    color: Theme.void_
+                                    color: Theme.swaVoid
                                     border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                                    border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                                     clip: true
                                     Image {
                                         anchors.fill: parent
@@ -571,7 +575,7 @@ AppWindow {
                                         asynchronous: true
                                         visible: hub.latest !== null
                                     }
-                                    SetGlyph {
+                                    SetGlyph { mx: Theme.mx
                                         visible: hub.latest === null
                                         anchors.centerIn: parent
                                         name: "cam"
@@ -669,8 +673,8 @@ AppWindow {
                     Text {
                         text: qsTr("%1 shots").arg(hub.view.length) + "  ·  " + hub.human(hub.viewBytes)
                               + (hub.scope === "today" && hub.libCount > hub.view.length ? "  ·  " + qsTr("%1 in all").arg(hub.libCount) : "")
-                        color: Theme.textMuted
-                        font.family: Theme.fNum
+                        color: Theme.swaTextSoft
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tLabel
                         font.features: ({ "tnum": 1 })
                         renderType: Theme.textCrisp

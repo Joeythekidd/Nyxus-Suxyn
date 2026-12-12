@@ -17,7 +17,7 @@ Item {
     onVisibleChanged: if (visible) psFocus.forceActiveFocus()
     Rectangle {
         anchors.fill: parent
-        color: FaceKit.a(Theme.void_, 0.86)
+        color: FaceKit.a(Theme.swaVoid, 0.86)
         TapHandler { onTapped: win.propsOpen = false }
     }
     Item {
@@ -34,7 +34,7 @@ Item {
         width: Math.min(parent.width - Theme.s10 * 2, 900)
         height: Math.min(parent.height - Theme.s10 * 2, 560)
         TapHandler { }   // swallow taps so the scrim does not close it
-        SetEtch { anchors.fill: parent; cut: Theme.instChamfer * 2; edge: FaceKit.instLine; fill: FaceKit.a(Theme.void_, 0.94) }
+        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer * 2; edge: FaceKit.instLine; fill: FaceKit.a(Theme.swaVoid, 0.94) }
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: Theme.s7
@@ -49,8 +49,9 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: win.selDev ? win.selDev.name : ""
-                        color: Theme.text
+                        color: Theme.swaText
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle
                         font.weight: Font.DemiBold
@@ -59,6 +60,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: win.selDev ? [win.catOf(win.selDev.cat).label, win.selDev.vendor, win.selDev.bus + (win.selDev.addr ? " " + win.selDev.addr : "")].filter(function (x) { return x && x.length; }).join(" · ") : ""
                         color: FaceKit.instMuted
                         font.family: Theme.fUi

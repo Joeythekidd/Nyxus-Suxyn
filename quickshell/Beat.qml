@@ -19,10 +19,7 @@ pragma Singleton
 // that profile so a dead monitor cannot be pumped into a fake beat.
 import Quickshell
 import Quickshell.Io
-import Quickshell.Services.Mpris
-import Quickshell.Services.Pipewire
 import QtQuick
-import "AwayRule.js" as AwayRule
 
 Singleton {
     id: beat
@@ -31,7 +28,7 @@ Singleton {
     readonly property bool debugLog: Quickshell.env("NYXUS_BEAT_DEBUG") === "1"
 
     // ── what consumers read ──────────────────────────────────────────
-    // ── the FULL visual spectrum ─────────────────────────────
+    // ── TRK-3495 · the FULL visual spectrum ─────────────────────────────
     // `nyxus-beat-engine` has always emitted FIVE visual bands — its own
     // VIS_BANDS: bass 30-160, low 160-500, mid 500-2k, high 2k-8k, air 8-16k,
     // marked in that file as "for the LOOK; the detector does not use them".
@@ -47,7 +44,7 @@ Singleton {
     property real pulse: 0            // 1 on a detected beat, decays fast
     readonly property real energy: bass * 0.6 + mid * 0.3 + high * 0.1
 
-    // ── THE SPECTRUM, for a graph rather than a caricature ──
+    // ── TRK-3697 · THE SPECTRUM, for a graph rather than a caricature ──
     // Five named bands can say "how much bass"; they cannot draw a shape.
     // `nyxus-beat-engine` now folds the SAME `spec` its onset detector
     // already computed into 64 log-spaced display bars and sends them on
@@ -130,7 +127,7 @@ Singleton {
     // eye reads as rhythm — a level that never falls has no beat in it
     // however bright it gets. Everything that wants to dance binds to this.
     property real kick: 0
-    // 2026-09-15. Was 0.038 (~420 ms to zero) and the rim did not
+    // TRK-4176, 2026-09-15. Was 0.038 (~420 ms to zero) and the rim did not
     // read as a pulse at all. Owner: "it doesnt really move at all to be
     // honest a very little but thats it".
     //
@@ -306,12 +303,6 @@ Singleton {
         onExited: function (code) {
             if (beat._destroying)
                 return;
-            beat._tapAnswered = true;
-            if (beat._tapAgain) {           // Q-002: an event landed while this run was in flight
-                beat._tapAgain = false;
-                if (beat.enabled)
-                    tapStart.restart();
-            }
             if (beat._tapStopping) {
                 beat._tapStopping = false;
                 return;
@@ -402,96 +393,15 @@ Singleton {
         // running. If a previous run has not finished, this tick is simply
         // skipped: the next one is 500 ms away, and a late answer is better
         // than no answer plus a corpse.
-        // Q-002 / AUD-027: 2 s only while there IS a route candidate (something playing: a pause has to drop
-        // cava quickly) and until the first answer. With nothing playing, the tap — bash, four pactl, python3,
-        // two playerctl, ~64 ms of CPU a run — used to run every 2 s all day for an answer that cannot change
-        // without an event. Now the events below ask for it the moment one happens, and this only re-checks
-        // every 15 s, for the one case no event announces (a long-lived stream with no MPRIS player that
-        // un-corks; games and old browser tabs).
-        // Q-002c round 2: while away with nothing playing, the 15 s re-check RESTS when `pactl subscribe` (below)
-        // is alive, because that stream announces the un-cork this timer was there to catch. Without the
-        // stream (no pulse server answering) it re-checks once a minute while away.
-        interval: (beat.haveAudioCandidate || !beat._tapAnswered) ? 2000 : (AwayWatch.away ? 60000 : 15000)
+        interval: 2000
         repeat: true
         triggeredOnStart: true
-        running: beat.enabled && !(AwayWatch.away && beat._tapEventsLive && !beat.haveAudioCandidate && beat._tapAnswered)
+        running: beat.enabled
         onTriggered: {
             if (!tap.running)
                 tap.running = true;
         }
     }
-    // ── what can make the tap's answer change, as events (Q-002) ───────────────────────────────────────
-    //   · any MPRIS player starts or stops playing (the tap's `mpris_playing`)
-    //   · a playback stream appears or goes (the tap's sink-inputs; the same `Stream/Output/Audio` class
-    //     Sys.appStreams uses, so the capture streams cava/the engine open do not count)
-    //   · the default sink changes (the tap's fallback sink)
-    // Each asks for one tap run, 250 ms later so a burst (a player starting opens its stream too) is one run.
-    readonly property bool _mprisPlaying: {
-        const v = (Mpris.players && Mpris.players.values) ? Mpris.players.values : [];
-        for (let i = 0; i < v.length; i++)
-            if (v[i] && v[i].isPlaying === true)
-                return true;
-        return false;
-    }
-    readonly property string _streamKey: {
-        const all = Pipewire.nodes ? Pipewire.nodes.values : [];
-        let k = Pipewire.defaultAudioSink ? ("sink " + Pipewire.defaultAudioSink.id + ":") : "nosink:";
-        for (let i = 0; i < all.length; i++) {
-            const n = all[i];
-            const cls = (n && n.properties) ? String(n.properties["media.class"] || "") : "";
-            if (cls === "Stream/Output/Audio")
-                k += n.id + ",";
-        }
-        return k;
-    }
-    on_MprisPlayingChanged: tapSoon.restart()
-    on_StreamKeyChanged: tapSoon.restart()
-    //   · (Q-002c round 2) a playback stream corks/uncorks, comes or goes, or the server changes: `pactl
-    //     subscribe`, one quiet long-lived child (pdeathsig: it dies with the shell). Only asked while nothing
-    //     is a route candidate; with one, the 2 s poll above already looks. AwayRule.tapEvent is the filter.
-    property bool _tapEventsLive: false
-    // Separate want-flag so `running` stays ONE binding (assigning running imperatively would break it:
-    // Follow music off then could not stop pactl, nor on restart it). The retry only flips the flag.
-    property bool _tapEventsWant: true
-    Process {
-        id: tapEvents
-        running: beat.enabled && beat._tapEventsWant
-        command: ["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"]
-        onStarted: beat._tapEventsLive = true
-        onExited: {
-            beat._tapEventsLive = false;
-            if (beat.enabled) { beat._tapEventsWant = false; tapEventsRetry.restart(); }
-        }
-        stdout: SplitParser {
-            onRead: data => {
-                if (!beat.haveAudioCandidate && AwayRule.tapEvent(data))
-                    tapSoon.restart();
-            }
-        }
-    }
-    // pactl gone (pipewire-pulse restarted, or no pulse server at all): try again in a minute; meanwhile the
-    // timer above keeps its once-a-minute look.
-    Timer {
-        id: tapEventsRetry
-        interval: 60000
-        onTriggered: if (beat.enabled) beat._tapEventsWant = true
-    }
-    Timer {
-        id: tapSoon
-        interval: 250
-        onTriggered: {
-            if (!beat.enabled)
-                return;
-            if (tap.running)
-                beat._tapAgain = true;      // a run already in flight may have looked before the event
-            else
-                tap.running = true;
-        }
-    }
-    property bool _tapAgain: false
-    // The first run has ended, with an answer or without one (no sink at all is an answer too: exit 1 and
-    // nothing on stdout). Until then the poll stays at 2 s.
-    property bool _tapAnswered: false
     Timer {
         // Still used by feedRestartTap, which restarts the tap deliberately
         // after a sink or route change. The 20 ms gap gives the process a
@@ -618,7 +528,7 @@ Singleton {
     property int _engineBackoffMs: 2000
     readonly property int engineBackoffMaxMs: 60000
 
-    // measured, with the room silent and the player paused, the
+    // TRK-3661: measured, with the room silent and the player paused, the
     // engine was emitting 88 FRAMES A SECOND -- every one of them
     // `"hot":false,"rms":-240.0,"sp":[]`, about 20 KB/s of JSON handed to
     // JSON.parse on the QML thread to learn that silence was still silence.
@@ -650,21 +560,9 @@ Singleton {
     // (udp/46781 had no listener on the Alienware). It now runs only while something listens;
     // a TV visualizer that starts later is picked up within 10 s.
     property bool _tvListening: false
-    // Q-002c: while AwayWatch.away the tap re-check rests (or runs once a minute without `pactl subscribe`, see
-    // above) and the TV probe RESTS (round 2; nothing is sent to a TV while nothing plays, and anything
-    // that starts playing ends `away` at once). The first input, or sound ending `away`, asks for one run of
-    // each straight away.
-    Connections {
-        target: AwayWatch
-        function onAwayChanged() {
-            if (AwayWatch.away || !beat.enabled) return;
-            if (!tap.running) tap.running = true;
-            if (!tvProbe.running) tvProbe.running = true;
-        }
-    }
     Timer {
         interval: 10000; repeat: true; triggeredOnStart: true
-        running: beat.enabled && !AwayWatch.away
+        running: beat.enabled
         onTriggered: if (!tvProbe.running) tvProbe.running = true
     }
     Process {
@@ -680,7 +578,7 @@ Singleton {
     // This is only a tiny local UDP sender; it does not capture or analyze audio.
     Process {
         id: neonTelemetryProc
-        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-u", "-c",
+        command: ["python3", "-u", "-c",
                   "import socket,sys\n" +
                   "s=socket.socket(socket.AF_INET,socket.SOCK_DGRAM)\n" +
                   "for line in sys.stdin.buffer:\n" +
@@ -716,7 +614,7 @@ Singleton {
         // NOT a binding -- see 2. above. Started by Component.onCompleted,
         // by onEnabledChanged and by the retry timer, which together cover
         // every path back to life.
-        command: ["setpriv", "--pdeathsig", "TERM", "sh", "-c", beat._engineResolver,
+        command: ["sh", "-c", beat._engineResolver,
                   "nyxus-beat-engine", beat._tapPath, beat._shellDir]
         stdout: SplitParser {
             onRead: data => beat._engineFrame(data)
@@ -779,8 +677,6 @@ Singleton {
     // again must start the engine, and `running` is no longer a binding that
     // would do it for us.
     onEnabledChanged: {
-        beat._tapEventsWant = true;                  // pactl subscribe: fresh start on every on/off flip
-        if (!beat.enabled) tapEventsRetry.stop();
         if (beat.enabled) {
             beat._engineBackoffMs = 2000;
             if (!engineProc.running && beat.haveAudioCandidate)   // only run while something plays
@@ -910,7 +806,7 @@ Singleton {
         // Only while the engine is NOT delivering -- never both ears at once.
         running: beat.enabled && beat.haveAudioCandidate && beat._liveReady
                  && !beat.engineOk
-        command: ["setpriv", "--pdeathsig", "TERM", "cava", "-p", beat._liveConf]
+        command: ["cava", "-p", beat._liveConf]
         stdout: SplitParser {
             onRead: data => beat._frame(data)
         }

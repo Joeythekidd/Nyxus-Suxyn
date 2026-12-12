@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# nyxus-notify-activate — the D-Bus activator for org.freedesktop.Notifications (audit m-1).
+#
+# The Nyxus shell (Quickshell) IS the notification server. At boot, and for the few seconds the shell takes
+# when it restarts, an app can send a notification before the shell owns the name. The old activator was
+# `Exec=/bin/false` (a block against dunst coming back): every early notification made the bus start /bin/false,
+# which failed, so the notification was lost (53 failed activations in one boot).
+#
+# This one does what an activator is for: it STAYS ALIVE while the shell has not claimed the name yet. The bus
+# keeps the pending notification queued while the activator runs and hands it to the shell the moment it owns
+# the name; then this exits 0. If the shell has not come up within the limit (default 60 s) it exits 1 and the
+# bus reports the failure, same as before. It never starts dunst/mako/swaync and never claims the name itself.
+set -u
+NAME="org.freedesktop.Notifications"
+LIMIT="${NYXUS_NOTIFY_WAIT:-60}"
+DBUS_SEND="${NYXUS_DBUS_SEND:-dbus-send}"
+
+owned() {
+  "${DBUS_SEND}" --session --type=method_call --print-reply --dest=org.freedesktop.DBus \
+      /org/freedesktop/DBus org.freedesktop.DBus.NameHasOwner "string:${NAME}" 2>/dev/null | grep -q 'boolean true'
+}
+
+end=$(( $(date +%s) + LIMIT ))
+while :; do
+  if owned; then exit 0; fi
+  [ "$(date +%s)" -ge "${end}" ] && { echo "nyxus-notify-activate: the shell did not take ${NAME} within ${LIMIT}s" >&2; exit 1; }
+  sleep 0.25
+done

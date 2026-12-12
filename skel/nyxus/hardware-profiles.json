@@ -1,8 +1,8 @@
 [
   {
     "name": "Silent",
-    "governor": "performance",
-    "boost": true,
+    "governor": "powersave",
+    "boost": false,
     "fan_pwm_pct": -1,
     "description": "Quiet & cool \u2014 minimal fan noise",
     "fan_mode": "auto"

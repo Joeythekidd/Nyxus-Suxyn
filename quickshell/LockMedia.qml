@@ -70,6 +70,11 @@ Item {
     // surface animates on one signal.
     property bool active: false
 
+    // 12-11 BLACK FROM THE GLASS (sw-lock-1211): Theme.mxBleed. The art in a deep bed, the title large, the source and
+    // the album in words, the light building along the track to its white point, elapsed and what is left, and ONE
+    // solid-white play / pause. What may be controlled before the password is not touched. false = exactly as before.
+    readonly property bool bleed: Theme.mxBleed
+
     // Is there anything to show at all? The lock reads this to decide whether
     // to give the strip any height — a media card that says "nothing playing"
     // is clutter on a screen whose job is to be read at a glance.
@@ -155,15 +160,17 @@ Item {
         height: 24
         width: unlockText.implicitWidth + Theme.s5 * 2
         radius: 12
-        color: Theme.soften(Theme.tealGlow, pillArea.containsMouse ? 0.24 : 0.10)
-        border.width: 1
+        color: media.bleed ? "transparent" : Theme.soften(Theme.tealGlow, pillArea.containsMouse ? 0.24 : 0.10)
+        border.width: media.bleed ? 0 : 1
         border.color: Theme.soften(Theme.tealGlow, 0.45)
         Behavior on color { ColorAnimation { duration: 120 } }
+        MbPool { visible: media.bleed; anchors.fill: parent; kind: "chip"; radius: 12; hover: pillArea.containsMouse }
         Text {
+            renderType: media.bleed ? Theme.textCrisp : Text.QtRendering
             id: unlockText
             anchors.centerIn: parent
             text: qsTr("UNLOCK")
-            color: Theme.text
+            color: media.bleed ? Theme.mbW : Theme.keepText
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -201,19 +208,21 @@ Item {
                 width: 92
                 height: 92
 
+                MbPool { visible: media.bleed; anchors.fill: parent; kind: "deep"; radius: 12; wear: false }
                 Rectangle {
+                    visible: !media.bleed
                     anchors.fill: parent
                     radius: 12
-                    color: Theme.soften(Theme.void_, 0.6)
+                    color: Theme.soften(Theme.keepVoid_, 0.6)
                     border.width: 1
-                    border.color: Theme.soften(Theme.text, 0.14)
+                    border.color: Theme.soften(Theme.keepText, 0.14)
                 }
                 MediaGlyph {
                     anchors.centerIn: parent
                     visible: art.status !== Image.Ready
                     name: "note"
                     size: 28
-                    color: Theme.textDim
+                    color: media.bleed ? Theme.mbW : Theme.keepTextDim
                 }
                 Image {
                     id: art
@@ -241,8 +250,26 @@ Item {
                     // Clear of the UNLOCK pill in the corner.
                     width: parent.width - unlockPill.width - Theme.s3
                     clip: true
+                    // BLACK FROM THE GLASS: the source and the state in one quiet line, the point solid while it plays
+                    Row {
+                        visible: media.bleed
+                        height: 20
+                        spacing: 7
+                        MbDot { anchors.verticalCenter: parent.verticalCenter; hollow: !media.playing }
+                        MbT {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: media.playing ? qsTr("Playing") : qsTr("Paused")
+                            px: 10.5; tone: 1
+                        }
+                        MbT {
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: MediaSource.sourceLabel !== ""
+                            text: MediaSource.sourceLabel
+                            px: 10.5; tone: 3
+                        }
+                    }
                     Rectangle {
-                        visible: MediaSource.sourceLabel !== ""
+                        visible: !media.bleed && MediaSource.sourceLabel !== ""
                         height: 20
                         width: srcText.implicitWidth + Theme.s5 * 2
                         radius: 10
@@ -261,10 +288,11 @@ Item {
                         }
                     }
                     Rectangle {
+                        visible: !media.bleed
                         height: 20
                         width: stateRow.implicitWidth + Theme.s5 * 2
                         radius: 10
-                        color: Theme.soften(Theme.text, 0.06)
+                        color: Theme.soften(Theme.keepText, 0.06)
                         Row {
                             id: stateRow
                             anchors.centerIn: parent
@@ -272,11 +300,11 @@ Item {
                             Rectangle {
                                 width: 6; height: 6; radius: 3
                                 anchors.verticalCenter: parent.verticalCenter
-                                color: media.playing ? Theme.tealGlow : Theme.textDim
+                                color: media.playing ? Theme.tealGlow : Theme.keepTextDim
                             }
                             Text {
                                 text: media.playing ? qsTr("PLAYING") : qsTr("PAUSED")
-                                color: Theme.textDim
+                                color: Theme.keepTextDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.letterSpacing: Theme.trackMicro
@@ -285,21 +313,30 @@ Item {
                     }
                 }
                 Text {
+                    renderType: media.bleed ? Theme.textCrisp : Text.QtRendering
                     width: parent.width
                     text: media.title
-                    color: Theme.text
+                    color: media.bleed ? Theme.mbW : Theme.keepText
                     font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tBody + 5
                     font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
+                    renderType: media.bleed ? Theme.textCrisp : Text.QtRendering
                     width: parent.width
                     visible: text !== ""
                     text: media.artist
-                    color: Theme.textMuted
+                    color: media.bleed ? Theme.mbT1 : Theme.textMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
+                    elide: Text.ElideRight
+                }
+                MbT {
+                    visible: media.bleed && text !== "" && text !== media.title
+                    width: parent.width
+                    text: MediaSource.album
+                    px: 10.5; tone: 3
                     elide: Text.ElideRight
                 }
             }
@@ -318,21 +355,26 @@ Item {
                 ? Math.max(0, Math.min(1, media.pos / media.len)) : 0
 
             Text {
+                renderType: media.bleed ? Theme.textCrisp : Text.QtRendering
                 id: tL
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
                 text: media.fmt(media.pos)
-                color: Theme.textDim
-                font.family: Theme.fMono !== undefined ? Theme.fMono : Theme.fUi
+                color: media.bleed ? Theme.mbW : Theme.keepTextDim
+                font.family: media.bleed ? Theme.fUi : Theme.fMono !== undefined ? Theme.fMono : Theme.fUi
+                font.features: media.bleed ? ({ "tnum": 1 }) : ({})
                 font.pixelSize: Theme.tMicro
             }
             Text {
+                renderType: media.bleed ? Theme.textCrisp : Text.QtRendering
                 id: tR
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                text: media.fmt(media.len)
-                color: Theme.textDim
+                text: media.bleed ? "-" + media.fmt(media.len - Math.min(media.len, Math.floor(media.pos)))
+                                  : media.fmt(media.len)
+                color: media.bleed ? Theme.mbT2 : Theme.keepTextDim
                 font.family: tL.font.family
+                font.features: tL.font.features
                 font.pixelSize: Theme.tMicro
             }
             Item {
@@ -343,18 +385,34 @@ Item {
                     verticalCenter: parent.verticalCenter
                 }
                 height: 12
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width; height: 3; radius: 1.5
-                    color: Theme.soften(Theme.text, 0.12)
+                MbBar {
+                    visible: media.bleed
+                    anchors.fill: parent
+                    fillW: bEase.w
+                    knob: true
+                    trackH: 3
+                    // the same 900 ms glide as before; still under Reduce motion
+                    QtObject {
+                        id: bEase
+                        property real w: media.bleed ? track.width * prog.frac : 0
+                        Behavior on w { enabled: media.bleed && !Theme.stillMotion; NumberAnimation { duration: 900 } }
+                    }
                 }
                 Rectangle {
+                    visible: !media.bleed
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width; height: 3; radius: 1.5
+                    color: Theme.soften(Theme.keepText, 0.12)
+                }
+                Rectangle {
+                    visible: !media.bleed
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width * prog.frac; height: 3; radius: 1.5
                     color: Theme.tealGlow
                     Behavior on width { NumberAnimation { duration: 900 } }
                 }
                 Rectangle {
+                    visible: !media.bleed
                     width: 10; height: 10; radius: 5
                     anchors.verticalCenter: parent.verticalCenter
                     x: parent.width * prog.frac - width / 2
@@ -402,13 +460,30 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     opacity: can ? 1 : 0.35
 
+                    // BLACK FROM THE GLASS: play / pause is the one solid-white object; the others are pools
+                    MbPool {
+                        visible: media.bleed && !btn.isToggle
+                        anchors.fill: parent
+                        kind: "chip"; radius: width / 2
+                        hover: area.containsMouse
+                    }
                     Rectangle {
+                        visible: media.bleed && btn.isToggle
+                        anchors.fill: parent
+                        anchors.margins: area.pressed ? 1 : 0
+                        radius: width / 2
+                        antialiasing: true
+                        color: area.pressed ? Theme.mbT2 : area.containsMouse ? Theme.mbT1 : Theme.mbW
+                        Behavior on color { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs } }
+                    }
+                    Rectangle {
+                        visible: !media.bleed
                         anchors.fill: parent
                         radius: width / 2
                         color: btn.isToggle
                             ? Theme.soften(Theme.tealGlow,
                                            area.containsMouse ? 0.26 : 0.12)
-                            : Theme.soften(Theme.text,
+                            : Theme.soften(Theme.keepText,
                                            area.containsMouse ? 0.10 : 0)
                         border.width: btn.isToggle ? 1.5 : 0
                         border.color: Theme.soften(Theme.tealGlow, 0.55)
@@ -419,8 +494,9 @@ Item {
                         name: btn.isToggle ? (media.playing ? "pause" : "play")
                                            : btn.modelData
                         size: btn.isToggle ? 18 : 15
-                        color: area.containsMouse || btn.isToggle
-                            ? Theme.text : Theme.textMuted
+                        color: media.bleed ? (btn.isToggle ? Theme.mbK0 : Theme.mbW)
+                            : area.containsMouse || btn.isToggle
+                            ? Theme.keepText : Theme.textMuted
                     }
                     MouseArea {
                         id: area

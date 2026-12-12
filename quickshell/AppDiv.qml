@@ -3,7 +3,7 @@ import QtQuick.Layouts
 
 // ── APP KIT ─────────────────────────────────────────────────────────────────
 // AppDiv — the hairline that separates one GROUP of controls from the next
-// inside an AppBar. The shell's divider rung: Theme.lookSeam at Theme.aRule
+// inside an AppBar. The shell's divider rung: Theme.swaUiSeam at Theme.aRule
 // (LAYOUT_GRAMMAR §6c, "aRule 0.45 · dividers"), one logical pixel wide.
 //
 // It is what gives a toolbar its reading order — step | view | panels | file.
@@ -17,5 +17,5 @@ Rectangle {
     Layout.rightMargin: Theme.s2
     implicitWidth: 1
     implicitHeight: Theme.lhTitle
-    color: Theme.soften(Theme.lookSeam, Theme.aRule)
+    color: Theme.swaSeam(Theme.aRule)
 }

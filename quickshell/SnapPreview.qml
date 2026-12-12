@@ -54,22 +54,25 @@ PanelWindow {
         Behavior on height { enabled: root.glide; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
 
         // ice glass: a pale wash, a brighter rim, a faint inner seam
+        RimLight { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; body: false; hot: true; still: true; ignite: false; litHover: 0.34 }
         Rectangle {
+            visible: !Theme.rose
             anchors.fill: parent
             radius: Theme.r3
             antialiasing: true
-            color: Theme.soften(Theme.lookPale, 0.16)
+            color: Theme.soften(Theme.paleInk, 0.16)
             border.width: 1
-            border.color: Theme.soften(Theme.lookPale, 0.78)
+            border.color: Theme.soften(Theme.paleInk, 0.78)
         }
         Rectangle {
+            visible: !Theme.rose
             anchors.fill: parent
             anchors.margins: 5
             radius: Theme.r3 - 5
             antialiasing: true
             color: "transparent"
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.55)
+            border.color: Theme.soften(Theme.seamInk, 0.55)
         }
         // copper weave: four thin corner marks
         Repeater {
@@ -86,12 +89,12 @@ PanelWindow {
                 Rectangle {
                     width: corner.arm; height: 1
                     y: corner.atBottom ? corner.arm - 1 : 0
-                    color: Theme.soften(Theme.copper, 0.9)
+                    color: Theme.soften(Theme.weave, 0.9)
                 }
                 Rectangle {
                     width: 1; height: corner.arm
                     x: corner.atRight ? corner.arm - 1 : 0
-                    color: Theme.soften(Theme.copper, 0.9)
+                    color: Theme.soften(Theme.weave, 0.9)
                 }
             }
         }

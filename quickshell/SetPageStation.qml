@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ System ▸ Rooms.
+// Nyxus Suxyn — Settings ▸ System ▸ Rooms (TRK-1703).
 //
 // EVERY CONTROL ON THIS PAGE IS WIRED END TO END. This repo has twice shipped
 // a setting that recorded a preference nothing read, and that is exactly why
@@ -28,6 +28,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -179,6 +180,23 @@ SetPage {
         whatField.text = "";
     }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "rooms"; artState: ({ n: Math.max(Rooms.cols, Rooms.rows) })
+            title: page.roomCount === 1 ? qsTr("1 room") : qsTr("%1 rooms").arg(page.roomCount)
+            status: page.roomsOn ? qsTr("On") : qsTr("Off"); statusTone: page.roomsOn ? "ok" : "dim"
+            sub: !page.roomsOn ? qsTr("Super+1 to 9 and every other key work as they always did") : page.keyRows.length === 0 ? qsTr("The keys for walking between them are not installed; see Keys") : qsTr("Your workspaces as a grid you walk through, with Home in the middle")
+            reads: [
+                { label: qsTr("Grid"), value: Rooms.cols + "×" + Rooms.rows, note: page.roomList.slice(0, 3).join(", ") + (page.roomList.length > 3 ? "…" : "") },
+                { label: qsTr("Map"), value: page.mapMode === "auto" ? qsTr("Appears") : page.mapMode === "off" ? qsTr("Off") : qsTr("Always"), note: page.mapMode === "auto" ? qsTr("for %1 s when you move").arg((page.mapFade / 1000).toFixed(1)) : page.mapMode === "off" ? qsTr("never shown") : qsTr("stays in its corner") },
+                { label: qsTr("Carry"), value: page.carryChord !== "" ? page.carryChord : qsTr("None"), words: true, note: qsTr("takes a window with you") } ]
+            SetButton { text: page.roomsOn ? qsTr("Turn Rooms off") : qsTr("Turn Rooms on"); primary: !page.roomsOn; icon: "grid"; onClicked: SettingsStore.setValue("station_enabled", !page.roomsOn) }
+            SetButton { text: qsTr("Shortcuts"); icon: "kb"; onClicked: Bus.openSettings("shortcuts") }
+        }
+    }
     SetCard {
         heading: qsTr("Rooms")
         tone: page.tone
@@ -402,7 +420,7 @@ SetPage {
             }
         }
 
-        // ── "BACK TO MAIN" DISCARDS A CHOICE ─────────────
+        // ── TRK-2935 · "BACK TO MAIN" DISCARDS A CHOICE ─────────────
         // `house wallpaper <room> --clear` throws away the wallpaper the
         // user picked for this room and cannot put it back, so the button is
         // `danger`: it asks a second time, in place. Shown only while the room
@@ -480,7 +498,7 @@ SetPage {
         }
     }
 
-    // ── audit-0908 ───────────────────────────────────────────
+    // ── audit-0908 · TRK-3970 ───────────────────────────────────────────
     // The five keys this page writes. The ROOMS are not among them and must
     // not be: the shelf lives in nyxus-house's own JSON and is edited through
     // `page.house(...)`, so a settings reset that took them would silently

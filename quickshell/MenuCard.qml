@@ -47,6 +47,7 @@ Item {
     id: card
 
     // ── what to show ───────────────────────────────────────────────────────
+    readonly property bool bleed: Theme.mxBleed   // 12-11 BLACK FROM THE GLASS (sw-shell-1211): rows are pools, white is the only light
     property var entries: []
     property string title: ""
     property string titleIcon: ""          // an app icon name (theme), shown 28 px beside the title
@@ -398,7 +399,6 @@ Item {
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        Accessible.ignored: true
         onPressed: mouse => { mouse.accepted = true; }
     }
     HoverHandler {
@@ -424,12 +424,12 @@ Item {
             fillMode: Image.PreserveAspectFit
             smooth: true
         }
-        Text {
+        Text { textFormat: Text.PlainText;
             x: headIcon.visible ? headIcon.x + headIcon.width + Theme.s4 : Theme.s6
             width: head.width - x - Theme.s6
             y: Math.round((head.height - height) / 2)
             text: card.title
-            color: Theme.textMuted
+            color: card.bleed ? Theme.mbT2 : Theme.swBody
             font.family: Theme.fUi
             font.pixelSize: Theme.tLabel
             font.weight: Font.DemiBold
@@ -449,8 +449,13 @@ Item {
         y: card.padE + card.headH + card.gap
         width: card.width - 2 * card.padE - 2 * Theme.s4
         height: 1
-        color: Theme.soften(Theme.lookSeam, card.aMenuRule)
+        color: card.bleed ? "transparent" : Theme.soften(Theme.seamInk, card.aMenuRule)
+        gradient: card.bleed ? bleedRule : null
     }
+    Gradient { id: bleedRule; orientation: Gradient.Horizontal
+        GradientStop { position: 0; color: Theme.mbA(0) }
+        GradientStop { position: 0.5; color: Theme.mbA(0.07) }
+        GradientStop { position: 1; color: Theme.mbA(0) } }
 
     // ══ rows ════════════════════════════════════════════════════════════════
     Flickable {
@@ -481,7 +486,7 @@ Item {
                     readonly property bool danger: !row.sep && M.isDanger(row.e)   // any truthy flag
                     readonly property bool opens: !row.sep && M.hasKids(row.e)
                     readonly property bool hot: !row.sep && (card.currentIndex === row.index || card.subIndex === row.index)
-                    readonly property color ink: row.danger ? Theme.danger : Theme.text
+                    readonly property color ink: card.bleed ? Theme.mbW : row.danger ? Theme.dangerMi : Theme.swText
                     width: col.width
                     height: row.sep ? 1 : card.rowH
 
@@ -492,18 +497,24 @@ Item {
                     Rectangle {
                         visible: row.sep
                         x: Theme.s4; width: row.width - 2 * Theme.s4; height: 1
-                        color: Theme.soften(Theme.lookSeam, card.aMenuRule)
+                        color: card.bleed ? "transparent" : Theme.soften(Theme.seamInk, card.aMenuRule)
+                        gradient: card.bleed ? bleedRule : null
                     }
 
                     // the hover / keyboard tint
-                    SmoothRect {
+                    MbPool { visible: card.bleed && !row.sep; anchors.fill: parent; kind: "none"; radius: Theme.r2; hover: row.hot; strength: rfTap1.pressed ? 1 : 0.88; wear: false; feather: rfTap1.pressed ? Theme.swRowPress : Theme.mbRow }
+                    Loader { active: Theme.rose && !row.sep && row.danger && !card.bleed; anchors.fill: parent; sourceComponent: RimLight { mx: Theme.mx; radius: Theme.rIn; heat: true
+                        body: false; spill: 0; rimRest: 0; hot: row.hot; litHover: 0.34 } }
+                    RoseFace {
+                        bare: card.bleed
+                        asRow: true; pressed: rfTap1.pressed; hot: row.hot && !row.danger; edgeInk: row.hot && !row.danger ? Theme.soften(Theme.weave, 0.65) : "transparent"
                         visible: !row.sep
                         anchors.fill: parent
                         radius: Theme.r2
                         antialiasing: true
-                        color: row.hot ? Theme.soften(row.danger ? Theme.danger : Theme.accent, card.aRowTint) : "transparent"
-                        border.width: row.hot ? 1 : 0
-                        border.color: row.danger ? Theme.soften(Theme.lookSeam, Theme.aBorder) : Theme.soften(Theme.copper, 0.65)     // copper weave: hovered / keyboard row edge (danger stays red)
+                        color: row.hot && !card.bleed ? Theme.soften(row.danger ? Theme.dangerMi : Theme.accInk, card.aRowTint) : "transparent"
+                        border.width: row.hot && !card.bleed ? 1 : 0
+                        border.color: row.danger ? Theme.soften(Theme.seamInk, Theme.aBorder) : Theme.soften(Theme.weave, 0.65)     // copper weave: hovered / keyboard row edge (danger stays red)
                         Behavior on color {
                             ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove }
                         }
@@ -526,9 +537,9 @@ Item {
                             // the hand-drawn small glyph, its ink and accents taken from Theme (owner
                             // 2026-11-28: no literal icon colour); a danger row draws it all in its ink
                             source: !lead.drawn ? ""
-                                  : row.danger ? SetIcons.smArtUrl(lead.name, row.ink, row.ink, row.ink, row.ink, row.ink, undefined, undefined, undefined, Math.round(card.glyphPx * Theme.dpr))
-                                  : SetIcons.smArtUrl(lead.name, Theme.textBase, Theme.tealGlow, Theme.ok, Theme.danger, Theme.warn, undefined, undefined, undefined, Math.round(card.glyphPx * Theme.dpr))
-                            sourceSize: Theme.iconTex(card.glyphPx)
+                                  : row.danger ? SetIcons.smArtUrl(lead.name, row.ink, row.ink, row.ink, row.ink, row.ink)
+                                  : card.bleed ? SetIcons.smArtUrl(lead.name, Theme.mbW, Theme.mbW, Theme.mbW, Theme.mbW, Theme.mbW) : SetIcons.smArtUrl(lead.name, Theme.swBase, Theme.tealInk, Theme.okMi, Theme.dangerMi, Theme.warnMi)
+                            sourceSize: Qt.size(card.glyphPx, card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true
                         }
@@ -539,14 +550,14 @@ Item {
                         Image {
                             visible: !lead.drawn && lead.name.length > 0
                             anchors.fill: parent
-                            source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, row.danger ? String(row.ink) : String(lead.name === "check" ? Theme.copperGlow : Theme.textBase), undefined, Math.round(card.glyphPx * Theme.dpr)) : ""
-                            sourceSize: Theme.iconTex(card.glyphPx)
+                            source: (!lead.drawn && lead.name.length > 0) ? SetIcons.glyphSmUrl(lead.name, card.bleed ? String(Theme.mbW) : row.danger ? String(row.ink) : String(Theme.swBase)) : ""
+                            sourceSize: Qt.size(card.glyphPx, card.glyphPx)
                             fillMode: Image.PreserveAspectFit
                             smooth: true; mipmap: true
                         }
                     }
 
-                    Text {
+                    Text { textFormat: Text.PlainText;
                         visible: !row.sep
                         x: card.hasLead ? Theme.s6 + card.glyphPx + Theme.s4 : Theme.s6
                         width: Math.max(0, trailBox.x - x - Theme.s4)
@@ -580,8 +591,8 @@ Item {
                             visible: row.opens
                             width: card.glyphPx; height: card.glyphPx
                             y: Math.round((row.height - card.glyphPx) / 2)
-                            source: row.opens ? SetIcons.glyphSmUrl("chev", String(Theme.textMuted), undefined, Math.round(card.glyphPx * Theme.dpr)) : ""
-                            sourceSize: Theme.iconTex(card.glyphPx)
+                            source: row.opens ? SetIcons.glyphSmUrl("chev", String(card.bleed ? Theme.mbT2 : Theme.swBody)) : ""
+                            sourceSize: Qt.size(card.glyphPx, card.glyphPx)
                             smooth: true; mipmap: true
                         }
                         SmoothRect {
@@ -590,22 +601,22 @@ Item {
                             y: Math.round((row.height - height) / 2)
                             radius: Theme.r1
                             antialiasing: true
-                            color: (trailHov.hovered || (card.armedTrail && card.armedIndex === row.index))
-                                   ? Theme.soften(Theme.danger, Theme.aRim) : "transparent"
+                            color: card.bleed ? (trailHov.hovered ? Theme.mbK0 : "transparent") : (trailHov.hovered || (card.armedTrail && card.armedIndex === row.index))
+                                   ? Theme.soften(Theme.dangerMi, Theme.aRim) : "transparent"
                             NyxIcon {
                                 anchors.centerIn: parent
                                 name: "x"
                                 size: Theme.s5
-                                color: trailHov.hovered ? Theme.text : Theme.textMuted
+                                color: card.bleed ? (trailHov.hovered ? Theme.mbW : Theme.mbT2) : trailHov.hovered ? Theme.swText : Theme.swBody
                             }
                             HoverHandler { id: trailHov }
                         }
-                        Text {
+                        Text { textFormat: Text.PlainText;
                             id: hintText
                             visible: !row.opens && !trailBox.hasTrail && trailBox.hint.length > 0
                             y: Math.round((row.height - height) / 2)
                             text: trailBox.hint
-                            color: Theme.textMuted
+                            color: card.bleed ? Theme.mbT3 : Theme.swBody
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             lineHeightMode: Text.FixedHeight
@@ -615,6 +626,7 @@ Item {
                     }
 
                     MouseArea {
+                        id: rfTap1
                         enabled: !row.sep
                         anchors.fill: parent
                         hoverEnabled: true

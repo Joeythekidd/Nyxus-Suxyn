@@ -60,16 +60,3 @@ unit  /etc/systemd/system/nyxus-autoupdate.timer       machines/alienware/system
 raw   /usr/local/sbin/nyxus-autoupdate                 machines/alienware/sbin/nyxus-autoupdate                  new
 
 # ── machines/msi (nyx-cosmic, read over SSH) ───────────────────────────────
-unit  msi:/etc/systemd/system/nyxus-power-cap.service           machines/msi/systemd/system/nyxus-power-cap.service           new
-unit  msi:/etc/systemd/system/nyxus-power-cap-reassert.service  machines/msi/systemd/system/nyxus-power-cap-reassert.service  new
-unit  msi:/etc/systemd/system/nyxus-power-cap-reassert.timer    machines/msi/systemd/system/nyxus-power-cap-reassert.timer    new
-unit  msi:/etc/systemd/system/nyxus-cooler-boost.service        machines/msi/systemd/system/nyxus-cooler-boost.service        new
-raw   msi:/usr/local/bin/nyxus-cooler-boost                     machines/msi/usr-local-bin/nyxus-cooler-boost                 new
-raw   msi:/etc/udev/rules.d/50-tb4-usb-awake.rules              machines/msi/etc/udev/rules.d/50-tb4-usb-awake.rules          new
-raw   msi:/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf         machines/msi/etc/mkinitcpio.conf.d/20-nyxus-hardware.conf     new
-raw   msi:/etc/systemd/logind.conf.d/10-stay-awake.conf         machines/msi/etc/systemd/logind.conf.d/10-stay-awake.conf     new
-raw   msi:/etc/systemd/journald.conf.d/zz-persistent.conf       machines/msi/etc/systemd/journald.conf.d/zz-persistent.conf   new
-raw   msi:~/.config/hypr/nyxus-monitors.conf                    machines/msi/hypr/nyxus-monitors.conf                         new
-sh    msi:~/.local/bin/Hyprland                                 machines/msi/local-bin/Hyprland                               new
-sh    msi:~/.local/bin/hyprctl                                  machines/msi/local-bin/hyprctl                                new
-sh    msi:~/.local/bin/start-hyprland                           machines/msi/local-bin/start-hyprland                         new

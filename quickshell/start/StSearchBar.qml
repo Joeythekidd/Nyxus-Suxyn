@@ -30,10 +30,11 @@ StGlassChip {
             text: "\uf002"
             font.family: Theme.fIcon
             Layout.alignment: Qt.AlignVCenter
-            color: search.activeFocus ? root.iceInteractive : Theme.textMuted
+            color: search.activeFocus ? root.iceInteractive : Theme.swMuted
             font.pixelSize: Theme.tBody
         }
-        TextInput { renderType: Theme.textCrisp
+        TextInput {
+            renderType: Theme.textCrisp
             id: search
             Accessible.role: Accessible.EditableText
             Accessible.name: qsTr("Search apps, settings and files")
@@ -42,7 +43,7 @@ StGlassChip {
             Accessible.description: root.kbApp() ? qsTr("Selected: %1").arg(root.kbApp().name || "") : ""
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
-            color: Theme.text
+            color: Theme.swTx
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             verticalAlignment: TextInput.AlignVCenter
@@ -71,7 +72,7 @@ StGlassChip {
                 renderType: Theme.textCrisp
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Search applications, files and settings…")
-                color: Theme.textDim
+                color: Theme.swDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 visible: search.text.length === 0
@@ -83,7 +84,7 @@ StGlassChip {
         Text {
             renderType: Theme.textCrisp
             text: root.searchCountLabel
-            color: Theme.textDim
+            color: Theme.swDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.letterSpacing: Theme.trackMicro

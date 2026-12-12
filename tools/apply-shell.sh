@@ -63,7 +63,7 @@ if [[ -d "$ROOT/hypr/conf.d" ]]; then
   for f in "$ROOT/hypr/conf.d/"* "$ROOT/hypr/conf.d/".[!.]*; do
     [[ -e $f ]] || continue
     case "${f##*/}" in
-      nyxus-user-rules.conf|nyxus-user-binds.conf)
+      nyxus-user-rules.conf|nyxus-user-binds.conf|nyxus-machine.conf)
         [[ -e "$HOME/.config/hypr/conf.d/${f##*/}" ]] && continue ;;
     esac
     cp -a "$f" "$HOME/.config/hypr/conf.d/"

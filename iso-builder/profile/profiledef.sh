@@ -93,4 +93,7 @@ file_permissions=(
   # /etc/skel/.config/ghostty/ is configuration.
   ["/etc/skel/.config/ghostty/nyxus-ghostty-theme"]="0:0:755"
   ["/etc/nyxus-firstboot.d/"]="0:0:755"
+  # grub-mkconfig only runs executable /etc/grub.d scripts: without this the
+  # installed system has no "Nyxus Suxyn (recovery)" boot-menu entries.
+  ["/etc/grub.d/41_nyxus_recovery"]="0:0:755"
 )

@@ -17,7 +17,9 @@ pragma ComponentBehavior: Bound
 // ── the backend ─────────────────────────────────────────────────────────
 //   `checkupdates`        what is waiting — reads a private sync DB, so it
 //                         never touches the real one and never needs root
-//   `pkexec pacman -Syu`  the install, elevated through polkit
+//   `nyxus-update --yes`  the install: snapshot, then pacman -Syu through the
+//                         fixed-verb root helper nyxus-updater-helper (polkit
+//                         com.nyxus.updater.upgrade, one password per run; M-13)
 //   `fwupdmgr`            firmware
 //   `snapper`             a snapshot taken BEFORE the update
 //   Quickshell.reload()   the shell, live
@@ -57,13 +59,14 @@ SetPage {
     property int logCap: 400
 
     readonly property bool autoCheck: SettingsStore.boolValue("updates_autocheck", true)
-    // `updates_interval` deleted — nothing ever wrote it, nothing
+    // TRK-3419: `updates_interval` deleted — nothing ever wrote it, nothing
     // in this file used it, and the "How often" row is deliberately the
     // honest hard-coded "6 hours" the timer actually runs at.
     // Q-036: it is read from the timers now (updates-io.py cadence), so the caption can never disagree with them.
     readonly property bool snapBefore: SettingsStore.boolValue("updates_snapshot", true)
 
     function say(line) {
+        page.upRead(line);
         if (String(line).trim() === "")
             return;
         log.append({ line: String(line) });
@@ -77,7 +80,7 @@ SetPage {
         page.loadExtras();
         page.check();
         historyProc.running = true;
-        undoCheck.running = true;
+        page.lookAgain();
     }
 
     Component.onCompleted: {
@@ -85,11 +88,21 @@ SetPage {
         page.syncAutoCheckFile(page.autoCheck);
         page.check();
         historyProc.running = true;
-        undoCheck.running = true;
+        page.lookAgain();
     }
+
+    // The background-check timer is gated by the file ~/.config/nyxus/update-check.disabled. The file follows the
+    // SETTING whoever changed it: the switch, the page's first open, or Reset (which clears the key, so the
+    // default "on" comes back and the file must go with it, audit m-4).
+    property var _gateWritten: undefined
+    onAutoCheckChanged: if (page._gateWritten !== page.autoCheck) page.writeAutoCheckFile(page.autoCheck)
 
     function syncAutoCheckFile(on) {
         SettingsStore.setValue("updates_autocheck", on);
+        page.writeAutoCheckFile(on);
+    }
+    function writeAutoCheckFile(on) {
+        page._gateWritten = !!on;
         autoGate.command = ["sh", "-c",
             'd="$HOME/.config/nyxus"; mkdir -p "$d"; '
           + 'if [ "$1" = "on" ]; then rm -f "$d/update-check.disabled"; '
@@ -182,7 +195,7 @@ SetPage {
     Process {
         id: checker
         running: false
-        // ONE updater: `nyxus-update --check` prints checkupdates
+        // ONE updater (TRK-1282): `nyxus-update --check` prints checkupdates
         // lines ("name old -> new") and exits 10 when something is waiting, 2
         // when checkupdates is missing. The in-line fallback survives for a
         // checkout where the CLI is not on PATH.
@@ -224,13 +237,29 @@ SetPage {
                 page.checkNote = "";
                 page.pending = out;
                 page.checked = true;
-                page.checkedAt = Qt.formatDateTime(new Date(), "HH:mm");
+                page.checkedAt = Qt.formatDateTime(new Date(), Prefs.timeFmt);
                 UpdateWatch.publish(out.length);
             }
         }
     }
 
     property bool updating: false
+    // settings-hub-1211: what the installer is doing, read from its own lines ("(12/45) upgrading glibc..."); a figure
+    // is shown only while the installer counts, never guessed
+    property int upStage: -1
+    property real upPct: -1
+    property string upWhat: ""
+    property string upLine: ""
+    onUpdatingChanged: if (page.updating) { page.upStage = -1; page.upPct = -1; page.upWhat = ""; page.upLine = ""; }
+    function upRead(l) {
+        var t = String(l).replace(/\x1b\[[0-9;]*m/g, "").trim(); if (t === "") return;
+        page.upLine = t;
+        if (/snapshot/i.test(t) && page.upStage < 1) page.upStage = 0;
+        if (/^:: Retrieving|downloading\.\.\.|^:: Synchroni/i.test(t)) { page.upStage = 1; page.upPct = -1; page.upWhat = ""; }
+        if (/post-transaction|self-check|^:: Running/i.test(t)) { page.upStage = 3; page.upPct = -1; page.upWhat = ""; }
+        var m = /^\((\d+)\/(\d+)\)\s*(upgrading|installing|reinstalling|downgrading|removing)\s+([^\s.]+)/.exec(t);
+        if (m) { page.upStage = 2; page.upPct = 100 * Number(m[1]) / Math.max(1, Number(m[2])); page.upWhat = qsTr("%1 · %2 of %3").arg(m[4]).arg(m[1]).arg(m[2]); }
+    }
 
     Process {
         id: updater
@@ -267,7 +296,7 @@ SetPage {
         page.say(page.snapBefore
                  ? qsTr("Taking a snapshot first, then updating.")
                  : qsTr("Updating without a snapshot."));
-        // ONE updater: snapshot → pkexec pacman -Syu → self-check
+        // ONE updater (TRK-1282): snapshot → pacman -Syu (nyxus-updater-helper) → self-check
         // all live in nyxus-update; this page streams its output. The inline
         // sequence below is the fallback for a checkout without the CLI.
         updater.command = ["sh", "-c", `
@@ -289,8 +318,12 @@ SetPage {
               echo "Snapshot: snapper is not installed — updating without one"
             fi
             echo "Updating packages…"
-            if [ -x /usr/bin/pkexec ]; then
-              /usr/bin/pkexec /usr/bin/pacman -Syu --noconfirm 2>&1
+            # M-13: root only ever runs the fixed-verb helper, never a bare pacman
+            if [ -x /usr/bin/pkexec ] && [ -x /usr/local/libexec/nyxus-updater-helper ]; then
+              /usr/bin/pkexec /usr/local/libexec/nyxus-updater-helper upgrade --noconfirm 2>&1
+            elif [ -x /usr/bin/pkexec ]; then
+              echo "The system update helper is not installed, so the update cannot ask for the administrator password safely. Nothing was changed." >&2
+              exit 1
             else
               echo "pkexec is not available, so this cannot be elevated." >&2
               exit 1
@@ -315,7 +348,7 @@ SetPage {
                         out.push(lines[i].trim());
                 page.firmware = out;
                 page.fwChecked = true;
-                page.fwAt = Qt.formatDateTime(new Date(), "HH:mm");
+                page.fwAt = Qt.formatDateTime(new Date(), Prefs.timeFmt);
             }
         }
     }
@@ -396,6 +429,31 @@ SetPage {
     readonly property int _pendingTotal: page.archPending.length + page.nyxPending
     readonly property bool canInstall: page.pending.length > 0 || page.nyx.adopt.length > 0
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property bool bad: page.checked && page.checkNote !== ""
+            art: "update"; artState: ({ n: page._pendingTotal, on: !bad, v: page.updating && page.upPct >= 0 ? page.upPct / 100 : page.checked && !bad && page._pendingTotal === 0 ? 1 : 0.28 })
+            title: page.updating ? qsTr("Installing updates") : !page.checked ? qsTr("Checking for updates") : bad ? qsTr("Could not check") : page._pendingTotal === 0 ? qsTr("Everything is up to date") : page.plural(page._pendingTotal, qsTr("1 update is waiting"), qsTr("%1 updates are waiting"))
+            status: page.updating ? qsTr("Installing") : !page.checked ? qsTr("Checking") : bad ? qsTr("Not checked") : UpdateWatch.restartNeeded ? qsTr("Restart to finish") : page._pendingTotal === 0 ? qsTr("Up to date") : qsTr("Ready")
+            statusTone: page.updating || !page.checked ? "dim" : bad || UpdateWatch.restartNeeded ? "hot" : "ok"
+            sub: page.updating ? qsTr("Keep the computer on. Everything that happens is listed below.") : !page.checked ? qsTr("Looking at what is waiting. Nothing is changed.") : bad ? qsTr("Nothing has been checked or changed") : qsTr("Checked at %1 · %2").arg(page.checkedAt).arg(page.cadenceLine)
+            problem: !page.updating && bad ? page.checkNote : ""
+            busy: page.updating; pct: page.upPct; busyTitle: page.upStage >= 0 ? [qsTr("Taking a snapshot"), qsTr("Downloading"), qsTr("Installing"), qsTr("Finishing")][page.upStage] : qsTr("Starting"); busySub: page.upWhat
+            steps: [qsTr("Snapshot"), qsTr("Download"), qsTr("Install"), qsTr("Finish")]; stepAt: Math.max(0, page.upStage); foot: page.upLine
+            reads: [
+                { label: qsTr("System"), value: page.checked && !bad ? String(page.archPending.length) : "", note: !page.checked ? qsTr("Checking…") : bad ? qsTr("not checked") : page.archPending.length === 0 ? qsTr("packages, all current") : page.archPending.slice(0, 2).map(function (e) { return e.name; }).join(", ") },
+                { label: qsTr("Nyxus"), value: page.nyxChecked ? String(page.nyxPending) : "", note: !page.nyxChecked ? qsTr("Checking…") : page.nyxPending === 0 ? qsTr("the desktop is current") : qsTr("for the desktop itself") },
+                { label: qsTr("Firmware"), value: page.fwChecked ? String(page.firmware.length) : "", note: !page.fwChecked ? qsTr("Checking…") : page.firmware.length === 0 ? qsTr("nothing offered") : qsTr("offered by the maker") },
+                { label: qsTr("Way back"), value: page.snapBefore ? qsTr("Ready") : qsTr("Off"), hot: !page.snapBefore, note: page.snapBefore ? qsTr("a snapshot comes first") : qsTr("no snapshot is taken") } ]
+            SetButton { visible: page.canInstall && !page.updating; primary: true; danger: true; text: qsTr("Install all"); icon: "dl"; confirmText: page.snapBefore ? qsTr("Install now · snapshot first") : qsTr("Install now · no snapshot"); onClicked: page.runUpdate() }
+            SetButton { visible: !page.updating; text: qsTr("Check now"); icon: "refresh"; busy: checker.running || nyxChecker.running; busyText: qsTr("Checking…"); onClicked: { page.check(); fw.running = true; } }
+            SetButton { text: qsTr("Restore points"); icon: "history"; onClicked: Bus.openSettings("recovery") }
+        }
+    }
+
     // ══ RESTART TO FINISH UPDATING (Q-036) — only while something updated is still the old one in memory ══
     SetCard {
         visible: UpdateWatch.restartNeeded || UpdateWatch.tonightAt > 0
@@ -409,7 +467,7 @@ SetPage {
             implicitHeight: Theme.gramRowHero
             title: UpdateWatch.restartNeeded ? qsTr("Restart to finish updating") : qsTr("Restart planned")
             sub: UpdateWatch.tonightAt > 0
-                 ? qsTr("Planned for tonight at %1 · cancel it any time").arg(Qt.formatDateTime(new Date(UpdateWatch.tonightAt * 1000), "HH:mm"))
+                 ? qsTr("Planned for tonight at %1 · cancel it any time").arg(Qt.formatDateTime(new Date(UpdateWatch.tonightAt * 1000), Prefs.timeFmt))
                  : (UpdateWatch.restartWhat !== "" ? UpdateWatch.restartWhat.charAt(0).toUpperCase() + UpdateWatch.restartWhat.slice(1) : "")
             chip: UpdateWatch.tonightAt > 0 ? qsTr("Tonight") : UpdateWatch.restartShellOnly ? qsTr("Shell restart") : qsTr("Restart needed")
             chipTone: "warn"
@@ -465,6 +523,7 @@ SetPage {
 
     // ══ UPDATES ════════════════════════════════════════════════════════
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Updates")
         tone: page.tone
         note: page.checkNote !== "" ? page.checkNote
@@ -636,26 +695,27 @@ SetPage {
             }
         }
 
-        // Q-036 / upd-channel: which Nyxus releases this computer follows. Stable is the default and what every
-        // computer follows today. Testing is the same list shown early the day a testing source is published;
-        // none is, so the page says so instead of pretending the choice changes anything yet.
+        // Q-036 / upd-channel: which Nyxus releases this computer follows. Nothing reads this key yet and no
+        // update source is hosted (audit m-4), so the control is shown but switched off, with the reason,
+        // instead of a switch that does nothing. It comes alive with the update service.
         SetRow {
             icon: "dl"
             title: qsTr("Update channel")
             sub: SettingsStore.stringValue("update_channel", "stable") === "testing"
-                 ? qsTr("Testing: Nyxus releases early. No testing source is published yet, so you get the same updates as Stable today.")
-                 : qsTr("Stable: tested Nyxus releases only. This is the default.")
+                 ? qsTr("No testing source yet · your Testing pick applies once there is one")
+                 : qsTr("No update source is hosted yet · every computer gets Stable")
 
             SetChoice {
                 tone: page.tone
                 key: "update_channel"
                 defaultValue: "stable"
+                enabled: false
                 options: [{ value: "stable", label: qsTr("Stable") }, { value: "testing", label: qsTr("Testing") }]
             }
         }
     }
 
-    // ══ UPDATE HISTORY + UNDO THE LAST CHANGE ══════════════════
+    // ══ TRK-4300 · UPDATE HISTORY + UNDO THE LAST CHANGE ══════════════════
     //
     // History is /var/log/pacman.log (world-readable), grouped by pacman's
     // own "transaction started … completed" markers, newest first. It is a
@@ -702,7 +762,7 @@ SetPage {
         // "2026-11-19T05:22:24-0500" → a Date (JS wants the colon in the zone)
         var s = String(raw).replace(/([+-]\d\d)(\d\d)$/, "$1:$2");
         var d = new Date(s);
-        return isNaN(d.getTime()) ? String(raw) : Qt.formatDateTime(d, "ddd d MMM yyyy, HH:mm");
+        return isNaN(d.getTime()) ? String(raw) : Qt.formatDateTime(d, ("ddd d MMM yyyy, " + Prefs.timeFmt));
     }
 
     function txSummary(t) {
@@ -765,26 +825,124 @@ SetPage {
         }
     }
 
-    // ── undo ────────────────────────────────────────────────────────────
-    property bool undoProbed: false
-    property bool undoAvailable: false
-    property string undoReason: ""
-    property var undoPlan: null          // the plan the person was SHOWN
+    // ── undo the last update (upd-rollback, 2026-12-05) ─────────────────
+    //
+    // Built on the Store's update engine (Q-021c): what the last update was
+    // is read by store-io.py `lastupdate` (pacman.log, no password), and both
+    // ways back are store-io `transaction`s, so the command, the sealed test
+    // path, the plain-words refusals and the after-check are the Store's own:
+    //
+    //   1. Put the earlier versions back   store-io transaction downgrade pacman FILE...
+    //      → pkexec nyxus-pkg-helper downgrade-files: ONE pacman -U from the
+    //      package cache, every file with its .sig (pacman checks them); the
+    //      files are found by snapshots-io.py cache-check. snap-pac snapshots
+    //      around it, so this too can be undone.
+    //   2. Undo with the restore point      store-io transaction rollback pacman --expect=PRE..POST
+    //      → nyxus-update --rollback --expect → nyxus-update-helper →
+    //      nyxus-undo (safety snapshot first, kernel guard, initramfs). It
+    //      refuses (23) if another update has become the last one since.
+    //      "Check first" shows the file counts: pkexec nyxus-undo preview
+    //      --pair PRE..POST (the same pair).
+    readonly property string storeIo: decodeURIComponent(
+        String(Qt.resolvedUrl("store-io.py")).replace(/^file:\/\//, ""))
+    readonly property string snapIo: decodeURIComponent(
+        String(Qt.resolvedUrl("snapshots-io.py")).replace(/^file:\/\//, ""))
+    property var lu: ({})                // store-io lastupdate
+    property bool luRead: false
+    property var cache: ({})             // snapshots-io cache-check
+    property var helperVerbs: []
+    property bool luOpen: false
+    property var undoPlan: null          // nyxus-undo preview of the same pair (file counts)
     property string undoHeadline: ""
     property string undoDetail: ""
     property bool undoDone: false
+    property string undoRoute: ""        // "downgrade" | "rollback" (the one that ran last)
+    property string txLine: ""           // the last line the engine printed while it works
 
     // snapper's dates are UTC; say them in local time like everything else.
     function snapTime(raw) {
         var d = new Date(String(raw).replace(" ", "T") + "Z");
-        return isNaN(d.getTime()) ? String(raw) : Qt.formatDateTime(d, "ddd d MMM yyyy, HH:mm");
+        return isNaN(d.getTime()) ? String(raw) : Qt.formatDateTime(d, ("ddd d MMM yyyy, " + Prefs.timeFmt));
     }
+    function luRows() {
+        var l = page.lu, rows = [];
+        if (!l || !l.found) return rows;
+        var c = {};
+        var cp = page.cache && page.cache.packages ? page.cache.packages : [];
+        for (var i = 0; i < cp.length; ++i) c[cp[i].name + "=" + cp[i].version] = cp[i].state;
+        function add(list, verb) {
+            for (var j = 0; j < (list || []).length; ++j) {
+                var p = list[j], want = verb === "removed" ? p.to : p.from;
+                var st = verb === "installed" ? "added" : verb === "reinstalled" ? "same" : (c[p.name + "=" + want] || "checking");
+                rows.push({ name: p.name, verb: verb, from: p.from, to: p.to, want: want, state: st });
+            }
+        }
+        add(l.upgraded, "upgraded"); add(l.downgraded, "downgraded"); add(l.removed, "removed");
+        add(l.installed, "installed"); add(l.reinstalled, "reinstalled");
+        return rows;
+    }
+    readonly property var undoRows: page.luRows()
+    readonly property var needRows: page.undoRows.filter(function (r) { return r.verb === "upgraded" || r.verb === "downgraded" || r.verb === "removed"; })
+    readonly property var readyFiles: page.cache && page.cache.files ? page.cache.files : []
+    readonly property var missingNames: page.needRows.filter(function (r) { return r.state !== "ready"; }).map(function (r) { return r.name; })
+    readonly property var addedNames: page.undoRows.filter(function (r) { return r.verb === "installed"; }).map(function (r) { return r.name; })
+    readonly property bool canDowngrade: page.readyFiles.length > 0 && page.helperVerbs.indexOf("downgrade-files") >= 0
+    readonly property bool txBusy: undoTx.running
 
-    function planLine(p) {
-        return qsTr("%1 · snapshots #%2 → #%3 · %4 · %5 would change back")
-            .arg(page.snapTime(p.when)).arg(p.pre).arg(p.post)
-            .arg(page.plural(p.package_count, qsTr("1 package"), qsTr("%1 packages")))
-            .arg(page.plural(p.files, qsTr("1 file"), qsTr("%1 files")));
+    function rowSub(r) {
+        var v = r.verb === "removed" ? qsTr("removed %1").arg(r.to)
+              : r.verb === "installed" ? qsTr("added %1").arg(r.to)
+              : r.verb === "reinstalled" ? qsTr("reinstalled %1").arg(r.to)
+              : r.from + "  →  " + r.to;
+        var s = r.state === "ready" ? qsTr("earlier version saved") : r.state === "no-signature" ? qsTr("saved, but without its signature")
+              : r.state === "not-cached" ? qsTr("earlier version not saved") : r.state === "added" ? qsTr("stays (added by the update)")
+              : r.state === "checking" ? qsTr("checking…") : "";
+        return s !== "" ? v + " · " + s : v;
+    }
+    function lookAgain() {
+        page.undoPlan = null; page.undoHeadline = ""; page.undoDetail = ""; page.undoDone = false;
+        if (!luProc.running) luProc.running = true;
+        if (!modeProc.running) modeProc.running = true;
+    }
+    Process {
+        id: luProc
+        running: false
+        command: ["python3", page.storeIo, "lastupdate"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = null;
+                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
+                page.luRead = true;
+                page.lu = v || { ok: false, error: qsTr("The update record could not be read.") };
+                page.cache = ({});
+                var want = [];
+                if (v && v.found) {
+                    var add = function (list, verb) {
+                        for (var j = 0; j < (list || []).length; ++j) {
+                            var ver = verb === "removed" ? list[j].to : list[j].from;
+                            if (ver) want.push(list[j].name + "=" + ver);
+                        }
+                    };
+                    add(v.upgraded, "upgraded"); add(v.downgraded, "downgraded"); add(v.removed, "removed");
+                }
+                if (want.length > 0) { cacheProc.command = ["python3", page.snapIo, "cache-check"].concat(want); cacheProc.running = true; }
+            }
+        }
+    }
+    Process {
+        id: cacheProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.cache = JSON.parse(String(this.text)); } catch (e) { page.cache = { ok: false, error: qsTr("The package cache could not be read.") }; } }
+        }
+    }
+    Process {
+        id: modeProc
+        running: false
+        command: ["python3", page.storeIo, "mode"]
+        stdout: StdioCollector {
+            onStreamFinished: { try { page.helperVerbs = JSON.parse(String(this.text)).helperVerbs || []; } catch (e) { page.helperVerbs = []; } }
+        }
     }
 
     function undoExitText(code) {
@@ -794,39 +952,16 @@ SetPage {
             return qsTr("The password prompt was cancelled or refused, so nothing was changed.");
         return "";
     }
-
-    Process {
-        id: undoCheck
-        running: false
-        command: ["env", page.execPath, "nyxus-undo", "check", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = null;
-                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
-                page.undoProbed = true;
-                if (!v) {
-                    page.undoAvailable = false;
-                    page.undoReason = qsTr("The undo tool is not installed, so updates cannot be undone from here.");
-                    return;
-                }
-                page.undoAvailable = v.ok === true && !v.refusal;
-                page.undoReason = page.undoAvailable ? "" : String(v.headline || "");
-            }
-        }
-        onExited: function (code) {
-            if (code === 127 && !page.undoProbed) {
-                page.undoProbed = true;
-                page.undoAvailable = false;
-                page.undoReason = qsTr("The undo tool is not installed, so updates cannot be undone from here.");
-            }
-        }
+    function planLine(p) {
+        return qsTr("%1 · snapshots #%2 → #%3 · %4 · %5 would change back")
+            .arg(page.snapTime(p.when)).arg(p.pre).arg(p.post)
+            .arg(page.plural(p.package_count, qsTr("1 package"), qsTr("%1 packages")))
+            .arg(page.plural(p.files, qsTr("1 file"), qsTr("%1 files")));
     }
-
+    // "Check first": what the restore point route would change, file by file (asks for the password once)
     Process {
         id: undoPreview
         running: false
-        command: ["env", page.rootPath, "timeout", "-k", "5", "180",
-                  "/usr/bin/pkexec", "nyxus-undo", "preview", "--json"]
         property string outText: ""
         onRunningChanged: if (running) outText = ""
         stdout: StdioCollector { onStreamFinished: undoPreview.outText = String(this.text) }
@@ -836,141 +971,253 @@ SetPage {
             page.undoDone = false;
             if (v && v.ok && v.plan) {
                 page.undoPlan = v.plan;
-                page.undoHeadline = String(v.plan.label);
+                page.undoHeadline = qsTr("The restore point route would change this");
                 page.undoDetail = page.planLine(v.plan);
                 return;
             }
             page.undoPlan = null;
-            if (v && v.headline) {
-                page.undoHeadline = String(v.headline);
-                page.undoDetail = String(v.detail || "");
-            } else {
-                page.undoHeadline = qsTr("Could not check what would be undone");
-                page.undoDetail = page.undoExitText(code) !== "" ? page.undoExitText(code)
-                                  : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code);
-            }
+            page.undoHeadline = v && v.headline ? String(v.headline) : qsTr("Could not check what would be undone");
+            page.undoDetail = v && v.detail ? String(v.detail)
+                            : (page.undoExitText(code) !== "" ? page.undoExitText(code)
+                               : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code));
         }
     }
-
+    function checkFirst() {
+        if (undoPreview.running || !page.lu.pair) return;
+        undoPreview.command = ["env", page.rootPath, "timeout", "-k", "5", "180",
+                               "/usr/bin/pkexec", "nyxus-undo", "preview", "--pair", String(page.lu.pair), "--json"];
+        undoPreview.running = true;
+    }
+    // both ways back run through the Store's engine; its JSON lines end with one "done"
     Process {
-        id: undoApply
+        id: undoTx
         running: false
-        property string outText: ""
-        onRunningChanged: if (running) outText = ""
-        stdout: StdioCollector { onStreamFinished: undoApply.outText = String(this.text) }
+        property var done: null
+        onRunningChanged: if (running) { done = null; page.txLine = ""; }
+        stdout: SplitParser {
+            onRead: function (line) {
+                var v = null;
+                try { v = JSON.parse(line); } catch (e) { return; }
+                if (v.event === "line" && v.text) page.txLine = String(v.text);
+                else if (v.event === "done") undoTx.done = v;
+            }
+        }
         onExited: function (code) {
-            var v = null;
-            try { v = JSON.parse(undoApply.outText); } catch (e) { v = null; }
+            var d = undoTx.done;
             page.undoPlan = null;
-            if (v && v.headline) {
-                page.undoDone = v.ok === true;
-                page.undoHeadline = String(v.headline);
-                page.undoDetail = String(v.detail || "");
+            if (d && d.ok) {
+                page.undoDone = true;
+                page.undoHeadline = page.undoRoute === "downgrade" ? qsTr("The earlier versions are back")
+                                                                   : qsTr("The update was undone");
+                page.undoDetail = page.undoRoute === "downgrade"
+                    ? qsTr("A restore point pair was made around it, so this can be undone too. Programs that are open keep the newer version until they restart.")
+                      + (page.lu.kernel ? " " + qsTr("The kernel changed: restart the computer.") : "")
+                    : qsTr("System files are back to how they were before that update. A safety restore point holds the state from before the undo. Restart the computer to finish.");
             } else {
                 page.undoDone = false;
-                page.undoHeadline = qsTr("The undo did not report back");
-                page.undoDetail = page.undoExitText(code) !== "" ? page.undoExitText(code)
-                                  : qsTr("The undo tool stopped (%1) without a readable answer.").arg(code);
+                page.undoHeadline = page.undoRoute === "downgrade" ? qsTr("The earlier versions were not put back") : qsTr("The update was not undone");
+                page.undoDetail = d ? String(d.error || "") + (d.detail ? " (" + String(d.detail) + ")" : "")
+                                    : (page.undoExitText(code) !== "" ? page.undoExitText(code) : qsTr("The update engine stopped (%1) without an answer. Nothing is claimed.").arg(code));
+                page.undoFix = d && d.fix ? String(d.fix) : "";
             }
             historyProc.running = true;
+            page.lookAgainSoft();
         }
     }
-
-    // Backstops in case `timeout` itself is missing or stuck.
-    Timer {
-        interval: 200000
-        running: undoPreview.running
-        onTriggered: if (undoPreview.running) undoPreview.running = false
+    property string undoFix: ""
+    // the answer is shown where it is read: scroll just enough that the row (and its detail) is in view
+    function showUndoAnswer(it) {
+        var f = it ? it.parent : null;
+        while (f && f.contentY === undefined) f = f.parent;
+        if (!f || !f.contentItem || !it.visible) return;
+        var top = it.mapToItem(f.contentItem, 0, 0).y, bottom = top + it.height + (undoDetailText.visible ? undoDetailText.height + Theme.s4 : 0);
+        if (bottom > f.contentY + f.height - Theme.s6) f.contentY = Math.min(bottom - f.height + Theme.s8, f.contentHeight - f.height);
+        else if (top < f.contentY) f.contentY = Math.max(0, top - Theme.s8);
     }
-    Timer {
-        interval: 3960000
-        running: undoApply.running
-        onTriggered: if (undoApply.running) undoApply.running = false
+    // after the layout has placed the new row (a frame later is not always enough while the card regrows)
+    Timer { id: answerTimer; interval: 180; property var item: null; onTriggered: page.showUndoAnswer(item) }
+    onUndoHeadlineChanged: if (page.undoHeadline !== "") { answerTimer.item = undoAnswerRow; answerTimer.restart(); }
+    onTxBusyChanged: if (page.txBusy) { answerTimer.item = undoBusyRow; answerTimer.restart(); }
+    function lookAgainSoft() { if (!luProc.running) luProc.running = true; }
+    Timer { interval: 200000; running: undoPreview.running; onTriggered: if (undoPreview.running) undoPreview.running = false }
+    Timer { interval: 3960000; running: undoTx.running; onTriggered: if (undoTx.running) undoTx.running = false }
+
+    function runDowngrade() {
+        if (undoTx.running || !page.canDowngrade) return;
+        page.undoRoute = "downgrade"; page.undoFix = ""; page.undoHeadline = "";
+        undoTx.command = ["timeout", "-k", "5", "3900", "python3", page.storeIo, "transaction", "downgrade", "pacman"].concat(page.readyFiles);
+        undoTx.running = true;
+    }
+    function runRollback() {
+        if (undoTx.running || !page.lu.pair) return;
+        page.undoRoute = "rollback"; page.undoFix = ""; page.undoHeadline = "";
+        undoTx.command = ["timeout", "-k", "5", "3900", "python3", page.storeIo, "transaction", "rollback", "pacman",
+                          "--expect=" + String(page.lu.pair)];
+        undoTx.running = true;
+    }
+    function noRollbackReason() {
+        var u = String(page.lu.undo || "");
+        return u === "unfinished" ? qsTr("Not offered: that update did not finish · Recovery can restore a point from before it")
+             : u === "nopair" ? qsTr("Not offered: no restore point pair was recorded around that update · see Recovery")
+             : u === "notool" ? qsTr("Not offered: the undo tool (nyxus-update) is not on this computer")
+             : u === "oldtool" ? qsTr("Not offered: the installed undo tool cannot be pinned to this update, so it could undo a different one")
+             : "";
     }
 
-    function runUndo() {
-        if (undoApply.running || !page.undoPlan)
-            return;
-        var pair = String(page.undoPlan.pre) + ".." + String(page.undoPlan.post);
-        undoApply.command = ["env", page.rootPath, "timeout", "-k", "5", "3900",
-                             "/usr/bin/pkexec", "nyxus-undo", "apply", "--pair", pair,
-                             "--confirm", "--json"];
-        undoApply.running = true;
-    }
-
-    // Shown when undo can work here; on a system without the undo tool the section is not drawn at all
-    // (it used to stay as an empty gap with a hidden row in it).
     SetCard {
         heading: qsTr("Undo the last update")
         tone: page.tone
-        visible: !page.undoProbed || page.undoAvailable || page.undoHeadline !== ""
-        note: qsTr("Puts back exactly what the last package change altered, and nothing else. Work you did since is kept. A restore point is taken first, so the undo can itself be undone. It asks for your password.")
+        note: qsTr("Two ways back, both shown before anything changes. Putting the earlier versions back reinstalls exactly the packages that changed, from copies already on this computer. The restore point puts back every system file that update changed. Work you did since is kept either way, and each one can itself be undone.")
 
         SetRow {
-            icon: "undo"
-            title: qsTr("Undo the last package change")
-            sub: !page.undoProbed ? qsTr("Checking whether undo works on this system")
-                 : (page.undoAvailable ? qsTr("You see what would change before anything happens · asks for your password")
-                                       : page.undoReason)
-
-            Row {   // a hidden control takes no room in the row (batch 4)
+            icon: "history"
+            title: !page.luRead ? qsTr("Reading the update record…")
+                   : page.lu.ok === false ? qsTr("The update record could not be read")
+                   : !page.lu.found ? qsTr("No update recorded yet")
+                   : qsTr("Last update · %1").arg(Qt.formatDateTime(new Date(Number(page.lu.ts) * 1000), ("ddd d MMM yyyy, " + Prefs.timeFmt)))
+            sub: page.lu.ok === false ? String(page.lu.error || "")
+                 : !page.lu.found ? qsTr("When an update runs, it is listed here with a way to undo it")
+                 : [page.plural(page.lu.count, qsTr("1 package changed"), qsTr("%1 packages changed")),
+                    page.lu.pair ? qsTr("restore points #%1 → #%2").arg(page.lu.pre).arg(page.lu.post) : qsTr("no restore point pair"),
+                    page.lu.kernel ? qsTr("kernel included") : "",
+                    page.lu.status !== "completed" ? qsTr("did not finish") : ""].filter(function (x) { return x !== ""; }).join(" · ")
+            chip: page.lu.found && page.lu.status !== "completed" ? qsTr("Unfinished") : ""
+            chipTone: "warn"
+            Row {
                 SetButton {
-                    visible: page.undoAvailable && !undoApply.running
-                    text: qsTr("Check first")
+                    visible: !!page.lu.found
+                    text: page.luOpen ? qsTr("Hide packages") : qsTr("Show packages")
+                    icon: page.luOpen ? "chevd" : "list"
+                    ghost: true
                     tone: page.tone
-                    busy: undoPreview.running
-                    busyText: qsTr("Waiting for password…")
-                    onClicked: undoPreview.running = true
+                    onClicked: page.luOpen = !page.luOpen
                 }
             }
         }
-
-        SetRow {
-            visible: page.undoHeadline !== ""
-            icon: page.undoDone ? "check" : (page.undoPlan ? "list" : "warn")
-            title: page.undoHeadline
-            sub: page.undoDetail
-        }
-
         Repeater {
-            model: page.undoPlan ? page.undoPlan.packages.slice(0, 12) : []
+            model: page.luOpen ? page.undoRows.slice(0, 40) : []
             delegate: SetRow {
                 required property var modelData
                 icon: "box"
                 title: modelData.name
-                sub: modelData.verb + " · " + modelData.versions
+                sub: page.rowSub(modelData)
+                chip: modelData.state === "ready" ? qsTr("Saved") : (modelData.state === "not-cached" || modelData.state === "no-signature") ? qsTr("Not saved") : ""
+                chipTone: modelData.state === "ready" ? "ok" : "warn"
             }
         }
-
         SetRow {
-            visible: !!page.undoPlan && page.undoPlan.package_count > 12
+            visible: page.luOpen && page.undoRows.length > 40
             icon: "list"
-            title: page.plural(page.undoPlan ? page.undoPlan.package_count - 12 : 0,
-                               qsTr("1 more package"), qsTr("%1 more packages"))
+            title: page.plural(page.undoRows.length - 40, qsTr("1 more package"), qsTr("%1 more packages"))
         }
 
+        // way 1: the earlier versions from the package cache
         SetRow {
-            visible: !!page.undoPlan
-            icon: "undo"
-            title: qsTr("Undo this change")
-            sub: page.undoPlan && page.undoPlan.kernel && page.undoPlan.kernel.is_kernel
-                 ? qsTr("This includes a kernel update: the start-up image is rebuilt afterwards. Restart when it finishes.")
-                 : qsTr("Programs that are already open keep the new version until you restart them.")
-
-            Row {   // a hidden control takes no room in the row (batch 4)
+            visible: !!page.lu.found && page.needRows.length > 0
+            icon: "box"
+            title: qsTr("Put the earlier versions back")
+            // one line (SetRow shows a caption's first sentence; the hover shows all of it): the facts joined by " · "
+            sub: page.cache.ok === false ? String(page.cache.error || "")
+                 : page.cache.packages === undefined ? qsTr("Looking in the package cache…")
+                 : page.readyFiles.length === 0
+                   ? qsTr("Not possible here: none of the %1 earlier versions is saved on this computer · use the restore point below").arg(page.needRows.length)
+                   : page.helperVerbs.indexOf("downgrade-files") < 0
+                   ? qsTr("Needs the newer package helper, which is not installed yet · nothing is asked or changed")
+                   : [page.missingNames.length === 0 ? qsTr("All %1 earlier versions are saved here, each signed").arg(page.readyFiles.length)
+                                                     : qsTr("%1 of %2 earlier versions saved").arg(page.readyFiles.length).arg(page.needRows.length),
+                      page.missingNames.length > 0 ? qsTr("%1 stays new").arg(page.missingNames.slice(0, 2).join(", ") + (page.missingNames.length > 2 ? "…" : "")) : "",
+                      page.addedNames.length > 0 ? page.plural(page.addedNames.length, qsTr("1 added package stays"), qsTr("%1 added packages stay")) : "",
+                      qsTr("one step, checked by the package manager")].filter(function (x) { return x !== ""; }).join(" · ")
+            Row {
                 SetButton {
-                    visible: !page.updating
-                    text: qsTr("Undo")
-                    tone: page.tone
+                    visible: page.canDowngrade && !page.txBusy
+                    text: page.plural(page.readyFiles.length, qsTr("Put 1 version back"), qsTr("Put %1 versions back"))
+                    icon: "undo"
                     danger: true
-                    confirmText: qsTr("Undo now · snapshot #%1 to #%2")
-                                 .arg(page.undoPlan ? page.undoPlan.pre : 0)
-                                 .arg(page.undoPlan ? page.undoPlan.post : 0)
-                    busy: undoApply.running
-                    busyText: qsTr("Undoing…")
-                    onClicked: page.runUndo()
+                    confirmText: qsTr("Yes, put them back (password)")
+                    tone: page.tone
+                    onClicked: page.runDowngrade()
                 }
             }
+        }
+        // way 2: the restore point pair around the update
+        SetRow {
+            visible: !!page.lu.found
+            icon: "refresh"
+            title: qsTr("Undo with the restore point")
+            sub: page.lu.undo === "ok"
+                 ? [qsTr("Every system file goes back to #%1, added packages included").arg(page.lu.pre),
+                    qsTr("safety restore point first"),
+                    page.lu.kernel ? qsTr("start-up image rebuilt") : "",
+                    qsTr("restart after")].filter(function (x) { return x !== ""; }).join(" · ")
+                 : page.noRollbackReason()
+            Row {
+                spacing: 8
+                SetButton {
+                    visible: page.lu.undo === "ok" && !page.txBusy
+                    text: qsTr("Check first")
+                    ghost: true
+                    tone: page.tone
+                    busy: undoPreview.running
+                    busyText: qsTr("Waiting for password…")
+                    onClicked: page.checkFirst()
+                }
+                SetButton {
+                    visible: page.lu.undo === "ok" && !page.txBusy
+                    text: qsTr("Undo update")
+                    icon: "undo"
+                    danger: true
+                    confirmText: qsTr("Yes, undo #%1 → #%2 (restart after)").arg(page.lu.pre).arg(page.lu.post)
+                    tone: page.tone
+                    onClicked: page.runRollback()
+                }
+            }
+        }
+        SetRow {
+            id: undoBusyRow
+            visible: page.txBusy
+            icon: "clock"
+            title: page.undoRoute === "downgrade" ? qsTr("Putting the earlier versions back…") : qsTr("Undoing the update…")
+            sub: page.txLine !== "" ? page.txLine : qsTr("Waiting for your password")
+        }
+        SetRow {
+            id: undoAnswerRow
+            visible: page.undoHeadline !== "" && !page.txBusy
+            icon: page.undoDone ? "check" : (page.undoPlan ? "list" : "warn")
+            title: page.undoHeadline
+            sub: page.undoDetail
+            Row {
+                spacing: 8
+                SetButton {
+                    visible: page.undoDone && (page.undoRoute === "rollback" || !!page.lu.kernel)
+                    text: qsTr("Restart now…")
+                    onClicked: Bus.requestSessionEnd("restart")
+                }
+                SetButton {
+                    visible: !page.undoDone && page.undoFix === "lookagain"
+                    text: qsTr("Look again")
+                    onClicked: page.lookAgain()
+                }
+                SetButton {
+                    visible: !page.undoDone && page.undoFix === "recovery"
+                    text: qsTr("Open Recovery")
+                    onClicked: Bus.openSettings("recovery")
+                }
+            }
+        }
+        // the whole answer in plain words, not only its first sentence (the row's caption)
+        Text {
+            id: undoDetailText
+            visible: page.undoHeadline !== "" && !page.txBusy && page.undoDetail.search(/[.!?]\s+\S/) > 0
+            Layout.fillWidth: true
+            Layout.leftMargin: Theme.s6
+            Layout.rightMargin: Theme.s6
+            renderType: Theme.textCrisp
+            wrapMode: Text.WordWrap
+            text: page.undoDetail
+            color: Theme.mxBleed ? (page.undoDone ? Theme.mbT3 : Theme.mbW) : page.undoDone ? Theme.textSoft : Theme.warnMi
+            font.family: Theme.fUi
+            font.pixelSize: Theme.tLabel
         }
     }
 
@@ -979,7 +1226,7 @@ SetPage {
         heading: qsTr("What changed in the last update")
         tone: page.tone
         note: page.notes.found
-              ? qsTr("Read from the update record · %1 · %2").arg(Qt.formatDateTime(new Date(page.notes.when), "d MMM HH:mm")).arg(page.notes.summary)
+              ? qsTr("Read from the update record · %1 · %2").arg(Qt.formatDateTime(new Date(page.notes.when), ("d MMM " + Prefs.timeFmt))).arg(page.notes.summary)
               : qsTr("Nothing has been updated yet, or the update record could not be read.")
 
         SetRow {
@@ -1078,7 +1325,7 @@ SetPage {
     }
 
     // (The "After an update · Self-check result" row was removed in batch 4: it showed no result and
-    //  had no control. The owner ruling it carried (TRK-1602 → the self-check verdict is a
+    //  had no control. The owner ruling it carried (TRK-1602 → TRK-1608: the self-check verdict is a
     //  report for the Condition surface, not a setting) is why nothing replaces it here.)
 
     SetCard {
@@ -1087,18 +1334,19 @@ SetPage {
         visible: log.count > 0
         note: qsTr("This is the installer's own output as it happens. Nothing is hidden.")
 
-        Rectangle {
+        RoseFace {
+            plain: true; asWell: true; roseRadius: Theme.rPlate
             Layout.fillWidth: true
             Layout.preferredHeight: 180
             Layout.leftMargin: Theme.s4
             Layout.rightMargin: Theme.s4
-            // 16 was off the r-ladder. The flat `elevated` ground
+            // TRK-3430: 16 was off the r-ladder. The flat `elevated` ground
             // stays — a live pacman console is an instrument body (the
             // Hardware page's own vocabulary), not chrome that must blend.
             radius: Theme.r2
-            color: Theme.elevated
-            border.width: Theme.hair
-            border.color: Theme.lookSeam
+            color: Theme.sheetInk
+            border.width: Theme.mxBleed ? 0 : Theme.hair
+            border.color: Theme.seamInk
 
             ListView {
                 ScrollRail { flick: logView }
@@ -1114,10 +1362,12 @@ SetPage {
                     renderType: Theme.textCrisp
                     required property string line
                     width: logView.width
+                    textFormat: Text.PlainText
                     text: line
-                    color: /error|failed|cannot/i.test(line) ? Theme.danger
-                         : /warning/i.test(line) ? Theme.warn
-                         : Theme.textMuted
+                    color: Theme.mxBleed ? (/error|failed|cannot|warning/i.test(line) ? Theme.mbW : Theme.mbT3)
+                         : /error|failed|cannot/i.test(line) ? Theme.dangerMi
+                         : /warning/i.test(line) ? Theme.warnMi
+                         : Theme.swBody
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.NoWrap

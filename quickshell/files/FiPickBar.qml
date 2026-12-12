@@ -15,7 +15,7 @@ RowLayout {
     Text {
         Layout.fillWidth: true
         text: win.pickHint
-        color: win.pickClash ? Theme.copperGlow : Theme.textMuted
+        color: win.pickClash ? Theme.swaWeaveGlow : Theme.swaTextSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         wrapMode: Text.WordWrap

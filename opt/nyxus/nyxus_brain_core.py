@@ -2068,8 +2068,8 @@ def stream_chat(model: str, messages: List[Dict],
                     return None
     except urllib.error.URLError as e:
         return ("Ollama is not answering on %s (%s). It is what runs the "
-                "model on this machine — start it with `systemctl --user "
-                "start ollama`." % (OLLAMA, e.reason))
+                "model on this machine — it is off by default; turn it on with "
+                "`sudo systemctl enable --now ollama`." % (OLLAMA, e.reason))
     except Exception as e:
         return "the model call failed: %s" % e
     return None

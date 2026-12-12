@@ -110,7 +110,7 @@ FocusScope {
         else ev.accepted = ev.key !== Qt.Key_Tab;
     }
 
-    Rectangle { anchors.fill: parent; radius: Theme.r1; opacity: sh._p; color: Theme.soften(Theme.void_, 0.55) }
+    Rectangle { anchors.fill: parent; radius: Theme.r1; opacity: sh._p; color: Theme.soften(Theme.swaVoid, 0.55) }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: sh.close(); onWheel: function (w) { w.accepted = true; } }
 
     Item {
@@ -131,29 +131,30 @@ FocusScope {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s4
-                SetGlyph { name: "shot-ocr"; size: 18; color: Theme.copper }
+                SetGlyph { mx: Theme.mx; name: "shot-ocr"; size: 18; color: Theme.swaWeave }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("Text from the picture")
-                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                    color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
                     renderType: Theme.textCrisp
                     visible: !sh.busy && sh.error === ""
                     text: qsTr("%1 words  ·  %2% sure  ·  %3 ms").arg(sh.words).arg(sh.conf).arg(sh.ms)
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 }
             }
 
-            Rectangle {
+            RoseFace {
+                plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: ed.activeFocus ? Theme.swaRingInk : "transparent"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.5)
+                color: Theme.soften(Theme.swaVoid, 0.5)
                 border.width: 1
-                border.color: ed.activeFocus ? Theme.copper : Theme.soften(Theme.text, Theme.aWash)
+                border.color: ed.activeFocus ? Theme.swaWeave : Theme.soften(Theme.swaWashInk, Theme.aWash)
                 clip: true
 
                 Flickable {
@@ -170,13 +171,13 @@ FocusScope {
                         objectName: "ocrText"
                         width: fl.width - Theme.s4
                         wrapMode: TextEdit.Wrap
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         selectByMouse: true
                         persistentSelection: true
                         readOnly: sh.busy
-                        selectionColor: Theme.soften(Theme.copper, 0.35)
+                        selectionColor: Theme.soften(Theme.swaWeave, 0.35)
                         Accessible.role: Accessible.EditableText
                         Accessible.name: qsTr("Recognised text")
                         onCursorRectangleChanged: {
@@ -200,7 +201,7 @@ FocusScope {
                     wrapMode: Text.WordWrap
                     visible: sh.busy || sh.error !== ""
                     text: sh.busy ? qsTr("Reading the picture…") : sh.error
-                    color: sh.error !== "" ? Theme.danger : Theme.textMuted
+                    color: sh.error !== "" ? Theme.swaDangerMi : Theme.swaTextSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
             }
@@ -211,8 +212,9 @@ FocusScope {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: sh.note !== "" ? sh.note : qsTr("Fix misread words, then copy.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight
                 }
                 SetButton {

@@ -56,12 +56,20 @@ Item {
     implicitWidth: 320
     implicitHeight: sub.length > 0 ? Theme.instRowH - 8 : Theme.up4(Theme.instRowHMono + 8)
 
+    // ROSE (PORT.md 3.6): a quiet row: lavender wash and the rim on hover; the chosen row is lit
+    // 12-11 black from the glass: a row is a pool. Hover deepens it; the chosen row is the deepest pool + a white point; press settles 1 px; focus = 1.5 px white ring
+    MbPool { visible: Theme.mxBleed; anchors.fill: parent; anchors.topMargin: rowTap.pressed ? 1 : 0; kind: r.selected ? "deep" : "none"; radius: Theme.rIn; hover: (hh.hovered && r.tappable) || rowTap.pressed
+        reading: false; wear: false; feather: rowTap.pressed ? Theme.swRowPress : Theme.mbRow
+        MbMark { on: r.selected; pointX: 7 } }
+    HoverWash { visible: Theme.rose && !Theme.mxBleed; rose: Theme.rose; anchors.fill: parent; radius: Theme.rIn; hovered: hh.hovered && r.tappable && !r.selected; pressed: rowTap.pressed }
+    Loader { active: Theme.rose && r.selected; anchors.fill: parent; sourceComponent: RimLight { mx: Theme.mx; radius: Theme.rIn; on: r.selected; ignite: false; spill: 0; small: true; hot: hh.hovered; opacity: 0.8 } }
     Rectangle {
+        visible: !Theme.rose && !Theme.mxBleed
         anchors.fill: parent
         color: r.selected ? FaceKit.instWashHot : hh.hovered && r.tappable ? FaceKit.instWash : "transparent"
     }
     Rectangle {
-        visible: !r.last
+        visible: !r.last && !Theme.mxBleed
         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
         height: Theme.hair
         color: FaceKit.instLineSoft
@@ -75,7 +83,8 @@ Item {
             visible: r.icon.length > 0
             Layout.preferredWidth: 32; Layout.preferredHeight: 32
             Layout.alignment: Qt.AlignVCenter
-            SetEtch {
+            MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "chip"; radius: 8; reading: false; wear: false }
+            SetEtch { visible: !Theme.mxBleed; mx: Theme.mx
                 anchors.fill: parent
                 cut: Theme.instChamferSm
                 edge: r.selected ? FaceKit.instLine : FaceKit.instLineSoft
@@ -84,7 +93,7 @@ Item {
             NyxIcon {
                 anchors.centerIn: parent
                 name: r.icon; size: 16
-                color: r.selected ? FaceKit.instLit : FaceKit.instMuted
+                color: Theme.mxBleed ? (r.selected ? Theme.mbW : Theme.mbT1) : r.selected ? FaceKit.instLit : FaceKit.instMuted
             }
         }
         ColumnLayout {
@@ -93,8 +102,9 @@ Item {
             spacing: 0
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: r.title
-                color: FaceKit.text
+                color: Theme.mxBleed ? Theme.mbW : FaceKit.text
                 font.family: Theme.fUi
                 font.pixelSize: Theme.instTBody
                 font.weight: Font.Medium
@@ -106,8 +116,9 @@ Item {
             Text {
                 visible: r.sub.length > 0
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: r.sub
-                color: FaceKit.instDim
+                color: Theme.mxBleed ? Theme.mbT3 : Theme.rose && r.selected ? Theme.roseWhite : FaceKit.instDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.instTCap
                 font.hintingPreference: Theme.textHint
@@ -120,7 +131,7 @@ Item {
             visible: r.value.length > 0
             Layout.alignment: Qt.AlignVCenter
             text: r.value
-            color: FaceKit.instDim
+            color: Theme.mxBleed ? Theme.mbT3 : Theme.rose && r.selected ? Theme.roseWhite : FaceKit.instDim
             font.family: FaceKit.fNum
             font.pixelSize: Theme.instTCap
             font.weight: Font.Medium
@@ -136,12 +147,13 @@ Item {
         visible: r.activeFocus
         anchors.fill: parent
         anchors.margins: 1
+        radius: Theme.rose ? Theme.rIn : 0
         color: "transparent"
-        border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA)     // copper weave: keyboard ring
+        border.width: Theme.mxBleed ? 1.5 : Theme.focusW
+        border.color: Theme.mxBleed ? Theme.mbW : Theme.rose ? Theme.ringInk : Theme.soften(Theme.weave, Theme.focusA)     // copper weave: keyboard ring
     }
     HoverHandler { id: hh; cursorShape: r.tappable ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    TapHandler { enabled: r.tappable
+    TapHandler { id: rowTap; enabled: r.tappable
         onTapped: { r.tappedWith(point.modifiers); r.tapped(); }
         onDoubleTapped: r.doubleTapped() }
     TapHandler { enabled: r.tappable; acceptedButtons: Qt.RightButton; onTapped: r.contextRequested() }

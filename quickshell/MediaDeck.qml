@@ -27,28 +27,29 @@ Item {
         property string tip: ""
         signal tapped()
         implicitWidth: 34; implicitHeight: 34
-        Rectangle {
+        RoseFace {
+            plain: true; asRow: true; pressed: rfTap1.pressed; hot: bHov.hovered; roseRadius: 16
             anchors.centerIn: parent
             width: 32; height: 32; radius: 16
-            color: bHov.hovered ? Theme.soften(Theme.text, 0.08) : "transparent"
+            color: bHov.hovered ? Theme.soften(Theme.swaWashInk, 0.08) : "transparent"
         }
-        MediaGlyph { anchors.centerIn: parent; name: b.glyph; size: b.gsize; color: b.lit ? Theme.tealGlow : (bHov.hovered ? Theme.text : Theme.textMuted) }
-        Rectangle { visible: b.lit; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; width: 4; height: 4; radius: 2; color: Theme.tealGlow }
+        MediaGlyph { anchors.centerIn: parent; name: b.glyph; size: b.gsize; color: b.lit ? Theme.swaTealInk : (bHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft) }
+        Rectangle { visible: b.lit; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; width: 4; height: 4; radius: 2; color: Theme.swaTealInk }
         HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: b.tapped() }
-        SetTooltip { visible: bHov.hovered && b.tip.length > 0; side: "above"; text: b.tip; y: -height - 6; z: 100 }
+        TapHandler { id: rfTap1; onTapped: b.tapped() }
+        SetTooltip { mx: Theme.mx; visible: bHov.hovered && b.tip.length > 0; side: "above"; text: b.tip; y: -height - 6; z: 100 }
     }
 
-    StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; floorOn: true; ground: Theme.elevated }
+    SwaSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; floorOn: true; ground: Theme.swaElevated }
 
     // ── left: the song ──
     Row {
         id: left
         anchors.left: parent.left; anchors.leftMargin: Theme.s4
         anchors.verticalCenter: parent.verticalCenter
-        width: Theme.px(deck.compact ? parent.width * 0.5 : Math.min(parent.width * 0.29, 330))
+        width: deck.compact ? parent.width * 0.5 : Math.min(parent.width * 0.29, 330)
         spacing: Theme.s4
-        MediaArt {
+        MediaArt { bleed: Theme.mxBleed
             id: art
             width: deck.compact ? 44 : 58; height: width
             anchors.verticalCenter: parent.verticalCenter
@@ -67,19 +68,19 @@ Item {
             Row {
                 spacing: Theme.s3
                 width: parent.width
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(deck.a.otherSource ? Theme.swaPlumFill : Theme.swaTextLabel, 0.25); SwaPool {}
                     id: srcChip
                     visible: deck.a.otherSource || deck.a.hasSession
                     anchors.verticalCenter: parent.verticalCenter
                     height: 16; radius: 8
                     width: srcT.implicitWidth + 2 * Theme.s3
-                    color: Theme.soften(deck.a.otherSource ? Theme.plum : Theme.textDim, 0.25)
-                    Text { id: srcT; anchors.centerIn: parent; text: deck.a.otherSource ? MediaSource.sourceLabel : qsTr("Last session"); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp }
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(deck.a.otherSource ? Theme.swaPlumFill : Theme.swaTextLabel, 0.25)
+                    Text { id: srcT; anchors.centerIn: parent; text: deck.a.otherSource ? MediaSource.sourceLabel : qsTr("Last session"); color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp }
                 }
                 Text {
                     width: parent.width - (srcChip.visible ? srcChip.width + Theme.s3 : 0)
                     text: deck.a.shownTitle.length ? deck.a.shownTitle : qsTr("Nothing playing")
-                    color: deck.a.shownTitle.length ? Theme.text : Theme.textMuted
+                    color: deck.a.shownTitle.length ? Theme.swaTextValue : Theme.swaTextSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold
                     elide: Text.ElideRight; renderType: Theme.textCrisp
                 }
@@ -88,7 +89,7 @@ Item {
                 width: parent.width
                 text: deck.a.shownTitle.length ? (deck.a.shownSub + (deck.a.shownAlbum.length ? "  —  " + deck.a.shownAlbum : ""))
                                                : (deck.a.tracks.length ? qsTr("Press play to shuffle your library") : qsTr("Add music to begin"))
-                color: subHov.hovered && deck.a.curTrack && deck.a.curTrack.artist ? Theme.text : Theme.textMuted
+                color: subHov.hovered && deck.a.curTrack && deck.a.curTrack.artist ? Theme.swaTextValue : Theme.swaTextSoft
                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 elide: Text.ElideRight; renderType: Theme.textCrisp
                 HoverHandler { id: subHov; cursorShape: deck.a.curTrack && deck.a.curTrack.artist ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -101,7 +102,7 @@ Item {
             width: 28; height: 28
             anchors.verticalCenter: parent.verticalCenter
             readonly property bool on: deck.a.curTrack ? deck.a.lovedOf(deck.a.curTrack) : false
-            MediaGlyph { anchors.centerIn: parent; name: heart.on ? "heart-fill" : "heart"; size: 17; color: heart.on ? Theme.copper : (hHov.hovered ? Theme.text : Theme.textMuted) }
+            MediaGlyph { anchors.centerIn: parent; name: heart.on ? "heart-fill" : "heart"; size: 17; color: heart.on ? Theme.swaWeave : (hHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft) }
             HoverHandler { id: hHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: deck.a.love([deck.a.curPath], !heart.on) }
         }
@@ -114,7 +115,7 @@ Item {
         anchors.right: deck.compact ? parent.right : undefined
         anchors.rightMargin: deck.compact ? Theme.s4 : 0
         anchors.verticalCenter: parent.verticalCenter
-        width: Theme.px(deck.compact ? parent.width * 0.46 : Math.min(parent.width * 0.40, 520))
+        width: deck.compact ? parent.width * 0.46 : Math.min(parent.width * 0.40, 520)
         spacing: deck.compact ? 0 : 2
         Row {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -123,15 +124,16 @@ Item {
             Btn { glyph: "prev"; tip: qsTr("Back — the start of this song, then the one before (Ctrl+←)"); onTapped: deck.a.prev() }
             Item {
                 implicitWidth: 42; implicitHeight: 42
-                Rectangle {
+                RoseFace { bare: Theme.mxBleed; SwaPlate { solid: true }
+                    plain: true; roseRadius: height / 2; small: true; on: true; pressed: rfTap2.pressed; hot: playHov.hovered
                     anchors.fill: parent; radius: width / 2
-                    color: playHov.hovered ? Theme.tealGlow : Theme.soften(Theme.tokenAccentPrimary, deck.a.isPlaying ? 0.95 : 0.85)
-                    border.width: 1; border.color: Theme.soften(Theme.text, 0.25)
+                    color: playHov.hovered ? Theme.swaTealInk : Theme.soften(Theme.swaIcePrime, deck.a.isPlaying ? 0.95 : 0.85)
+                    border.width: 1; border.color: Theme.soften(Theme.swaTextValue, 0.25)
                     Behavior on color { ColorAnimation { duration: Theme.durHover } }
                 }
-                MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: deck.a.isPlaying ? 0 : 1; name: deck.a.isPlaying ? "pause" : "play"; size: 18; color: Theme.void_ }
+                MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: deck.a.isPlaying ? 0 : 1; name: deck.a.isPlaying ? "pause" : "play"; size: 18; color: Theme.mxBleed ? Theme.swaOnyx : Theme.rose ? Theme.swaRoseWhite : Theme.swaVoid }
                 HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: deck.a.toggle() }
+                TapHandler { id: rfTap2; onTapped: deck.a.toggle() }
             }
             Btn { glyph: "next"; tip: qsTr("Next (Ctrl+→)"); onTapped: deck.a.next() }
             Btn {
@@ -149,7 +151,7 @@ Item {
                 Layout.preferredWidth: 42
                 horizontalAlignment: Text.AlignRight
                 text: ML.fmtTime(seek.dragging ? seek.dragFrac * deck.a.lenSec : deck.a.posSec)
-                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); renderType: Theme.textCrisp
+                color: Theme.swaTextLabel; font.family: Theme.swaNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); renderType: Theme.textCrisp
             }
             Item {
                 id: seek
@@ -159,48 +161,48 @@ Item {
                 property real dragFrac: 0
                 readonly property real frac: seek.dragging ? seek.dragFrac : deck.a.progress
                 readonly property bool live: deck.a.lenSec > 0
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.10); SwaPool {}
                     id: track
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
                     height: seekHov.hovered || seek.dragging ? 6 : 4
                     radius: height / 2
-                    color: Theme.soften(Theme.text, 0.10)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.10)
                     Behavior on height { NumberAnimation { duration: Theme.durHover } }
-                    Rectangle {
+                    Rectangle { property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.12); SwaPool {}
                         visible: seekHov.hovered && seek.live && !seek.dragging
                         width: parent.width * seekHov.hx; height: parent.height; radius: parent.radius
-                        color: Theme.soften(Theme.text, 0.12)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.12)
                     }
                     Rectangle {
                         width: Math.max(parent.height, parent.width * seek.frac); height: parent.height; radius: parent.radius
                         visible: seek.live
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
-                            GradientStop { position: 0; color: Theme.soften(Theme.tokenAccentPrimary, 0.85) }
-                            GradientStop { position: 1; color: Theme.tealGlow }
+                            GradientStop { position: 0; color: Theme.soften(Theme.swaIcePrime, 0.85) }
+                            GradientStop { position: 1; color: Theme.swaTealInk }
                         }
                     }
                 }
                 Rectangle {
                     visible: seek.live && (seekHov.hovered || seek.dragging)
                     anchors.verticalCenter: parent.verticalCenter
-                    x: Theme.px(Math.max(0, Math.min(parent.width - width, parent.width * seek.frac - width / 2)))
+                    x: Math.max(0, Math.min(parent.width - width, parent.width * seek.frac - width / 2))
                     width: 14; height: 14; radius: 7
-                    color: Theme.text
-                    border.width: 2; border.color: Theme.copperGlow
+                    color: Theme.swaTextValue
+                    border.width: 2; border.color: Theme.mxBleed ? "transparent" : Theme.swaWeaveGlow
                 }
                 // the time under the pointer
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaElevated, 0.97); SwaPool {}
                     visible: seek.live && (seekHov.hovered || seek.dragging)
                     readonly property real f: seek.dragging ? seek.dragFrac : seekHov.hx
-                    x: Theme.px(Math.max(-20, Math.min(parent.width - width + 20, parent.width * f - width / 2)))
+                    x: Math.max(-20, Math.min(parent.width - width + 20, parent.width * f - width / 2))
                     y: -height - 6
                     width: bubT.implicitWidth + 2 * Theme.s3; height: 22; radius: 6
-                    color: Theme.soften(Theme.elevated, 0.97)
-                    border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaElevated, 0.97)
+                    border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aFocus)
                     z: 20
-                    Text { id: bubT; anchors.centerIn: parent; text: ML.fmtTime(parent.f * deck.a.lenSec); color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                    Text { id: bubT; anchors.centerIn: parent; text: ML.fmtTime(parent.f * deck.a.lenSec); color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 }
                 HoverHandler {
                     id: seekHov
@@ -223,7 +225,7 @@ Item {
             Text {
                 Layout.preferredWidth: 42
                 text: deck.a.curTrack && deck.a.curTrack.stream ? qsTr("LIVE") : ML.fmtTime(deck.a.lenSec)
-                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); renderType: Theme.textCrisp
+                color: Theme.swaTextLabel; font.family: Theme.swaNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); renderType: Theme.textCrisp
             }
         }
     }
@@ -241,9 +243,9 @@ Item {
             id: outBtn
             implicitWidth: 34; implicitHeight: 34
             readonly property bool custom: deck.a.device !== "auto" && deck.a.device.length > 0
-            SetGlyph { anchors.centerIn: parent; name: "headphones"; size: 16; color: outBtn.custom ? Theme.tealGlow : (oHov.hovered ? Theme.text : Theme.textMuted) }
+            SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "headphones"; size: 16; color: outBtn.custom ? Theme.swaTealInk : (oHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft) }
             HoverHandler { id: oHov; cursorShape: Qt.PointingHandCursor }
-            SetTooltip { visible: oHov.hovered; side: "above"; text: qsTr("Output device"); y: -height - 6; z: 100 }
+            SetTooltip { mx: Theme.mx; visible: oHov.hovered; side: "above"; text: qsTr("Output device"); y: -height - 6; z: 100 }
             TapHandler { onTapped: { var g = outBtn.mapToItem(null, 0, 0); deck.a.deviceMenu(g.x, g.y - 8); } }
         }
         Item {
@@ -253,7 +255,7 @@ Item {
                 anchors.centerIn: parent
                 name: deck.a.muted || deck.a.volume <= 0 ? "mute" : (deck.a.volume < 45 ? "vol-low" : "vol")
                 size: 17
-                color: deck.a.muted ? Theme.copperGlow : (mHov.hovered ? Theme.text : Theme.textMuted)
+                color: deck.a.muted ? Theme.swaWeaveGlow : (mHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft)
             }
             HoverHandler { id: mHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: deck.a.toggleMute() }
@@ -266,22 +268,22 @@ Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width; height: 4; radius: 2
-                color: Theme.shelfDeep
-                Rectangle { width: Theme.px(parent.width * Math.max(0, Math.min(1, deck.a.volume / 100))); height: parent.height; radius: 2; color: deck.a.muted ? Theme.textDim : Theme.tokenAccentPrimary }
+                color: Theme.swaShelfDeep
+                Rectangle { width: parent.width * Math.max(0, Math.min(1, deck.a.volume / 100)); height: parent.height; radius: 2; color: deck.a.muted ? Theme.swaTextLabel : Theme.swaIcePrime }
             }
             Rectangle {
                 visible: vHov.hovered || vol.dragging
                 anchors.verticalCenter: parent.verticalCenter
-                x: Theme.px(Math.max(0, Math.min(parent.width - width, parent.width * deck.a.volume / 100 - width / 2)))
+                x: Math.max(0, Math.min(parent.width - width, parent.width * deck.a.volume / 100 - width / 2))
                 width: 12; height: 12; radius: 6
-                color: Theme.text; border.width: 2; border.color: Theme.copperGlow
+                color: Theme.swaTextValue; border.width: 2; border.color: Theme.mxBleed ? "transparent" : Theme.swaWeaveGlow
             }
             Text {
                 visible: vHov.hovered || vol.dragging
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: -10
                 text: Math.round(deck.a.volume) + "%"
-                color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                color: Theme.swaTextSoft; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
             }
             HoverHandler { id: vHov; cursorShape: Qt.PointingHandCursor }
             MouseArea {

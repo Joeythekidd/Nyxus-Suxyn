@@ -16,7 +16,7 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 QT = "/usr/lib/qt6/bin"
 LANGS = ("es", "fr")
-SKIP = {"tests", "pv", "thumbs", "textures", "shaders", "i18n", "scripts", "st-icons", "floor-art", "faces"}
+SKIP = {"tests", "pv", "thumbs", "textures", "shaders", "i18n", "scripts", "st-icons", "st-icons-rose", "floor-art", "faces"}
 
 
 def sources():

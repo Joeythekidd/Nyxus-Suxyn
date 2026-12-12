@@ -59,6 +59,31 @@ Item {
 
     readonly property bool allowed: SettingsStore.boolValue("lock_notifications", true)
 
+    // 12-11 BLACK FROM THE GLASS (sw-lock-1211): Theme.mxBleed. The card glass (SetSlab) is the same; on it each
+    // notice is a deep round pool with the sender's glyph, the sender and the time it came, the subject, the words.
+    // Urgent is the white URGENT tag, never a colour. false = exactly as before.
+    readonly property bool bleed: Theme.mxBleed
+    // the arrival time, read from the notification history by sender + subject ("" when it is not there)
+    function cameAt(n) {
+        if (!n) return "";
+        var h = Sys.notifHistory, a = String(n.appName || ""), s = String(n.summary || "");
+        for (var i = 0; i < h.length; i++)
+            if (h[i].app === a && h[i].summary === s)
+                return Qt.formatDateTime(new Date(h[i].ts), Prefs.timeFmt);
+        return "";
+    }
+    // a line glyph for the kind of sender (the sender's own picture is not loaded on the lock)
+    function glyphFor(n) {
+        var a = n ? String(n.appName || "").toLowerCase() : "";
+        var t = [["calendar", "cal"], ["battery", "battery"], ["mail", "mail"], ["thunderbird", "mail"], ["weather", "cloud"],
+                 ["update", "dl"], ["download", "dl"], ["store", "bag"], ["clock", "clock"], ["alarm", "clock"], ["reminder", "check"],
+                 ["phone", "phone"], ["kde connect", "phone"], ["bluetooth", "bt"], ["network", "net"], ["wi-fi", "wifi"],
+                 ["screenshot", "cam"], ["photo", "img"], ["music", "music"], ["media", "music"], ["files", "folder"],
+                 ["usb", "usb"], ["disk", "disk"], ["print", "printer"], ["security", "shield"], ["terminal", "term"]];
+        for (var i = 0; i < t.length; i++) if (a.indexOf(t[i][0]) >= 0) return t[i][1];
+        return "bell";
+    }
+
     // Bodies are SHOWN by default as of 2026-08-12, on the owner's explicit
     // instruction — "on the locked screen as well, so if it was locked I'd
     // still see what's going on". He asked for it twice; the second time was
@@ -112,8 +137,15 @@ Item {
     Column {
         id: column
         width: parent.width
-        spacing: Theme.s2
+        spacing: notes.bleed ? Theme.s4 : Theme.s2
 
+        // BLACK FROM THE GLASS: what this column is, and how many are waiting
+        Item {
+            visible: notes.bleed
+            width: column.width; height: 16
+            MbT { x: 2; text: qsTr("Notifications"); px: 9.5; tone: 2; track: 0.14; caps: true }
+            MbT { anchors { right: parent.right; rightMargin: 2 } text: notes.total === 1 ? qsTr("1 waiting") : qsTr("%1 waiting").arg(notes.total); px: 10.5; tone: 3 }
+        }
         Repeater {
             // The ARRAY, not a count: the delegate takes `modelData`, so the
             // newest-first order built above is the order actually drawn.
@@ -126,7 +158,7 @@ Item {
             // He is right, and the gap is nameable. On 2026-08-28 he sent a
             // capture of his own desktop widgets — "this is how it all should
             // look" — and `SetSlab.qml` was written to be that stack: an
-            // OPAQUE `Theme.elevated` floor with the widgets' own paint,
+            // OPAQUE `Theme.keepElevated` floor with the widgets' own paint,
             // swell, glaze, mirror rim and glacier seam over it. `Toasts.qml`
             // (the desktop notification), `SetCard`, the Settings body and the
             // utility hub were all moved onto it. THIS FILE WAS NOT. It was
@@ -179,7 +211,8 @@ Item {
                 // s6, matching `Toasts.qml`'s card margins exactly, so the
                 // lock's notification and the desktop's are the same object
                 // seen twice rather than two cards that nearly agree.
-                height: body.implicitHeight + Theme.s6 * 2
+                height: notes.bleed ? Math.max(36, bText.implicitHeight) + 26
+                                    : body.implicitHeight + Theme.s6 * 2
 
                 // r1, not r2. THE sharpness lever: 8 px instead of 14 reads as
                 // a cut edge rather than a pill, and it is the single change
@@ -195,8 +228,69 @@ Item {
                     seam: true
                 }
 
+                // ── BLACK FROM THE GLASS ─────────────────────────────────
+                MbPool {
+                    visible: notes.bleed
+                    x: 14; y: Math.round((note.height - 36) / 2)
+                    width: 36; height: 36
+                    kind: "dish"
+                    radius: 18
+                    NyxIcon { anchors.centerIn: parent; name: notes.glyphFor(note.n); size: 16; color: Theme.mbW }
+                }
+                Column {
+                    id: bText
+                    visible: notes.bleed
+                    x: 64
+                    width: note.width - x - 18
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 2
+                    Item {
+                        width: parent.width
+                        height: 14
+                        MbT {
+                            id: bApp
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: Math.min(Math.ceil(implicitWidth), parent.width - bWhen.width - (bUrg.visible ? bUrg.width + 8 : 0) - 12)
+                            text: (note.n && note.n.appName) ? note.n.appName : qsTr("System")
+                            px: 9.5; tone: 2; track: 0.14; caps: true
+                            elide: Text.ElideRight
+                        }
+                        MbHot {
+                            id: bUrg
+                            visible: note.critical
+                            x: bApp.width + 8
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("URGENT")
+                        }
+                        MbT {
+                            id: bWhen
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            text: notes.bleed ? notes.cameAt(note.n) : ""
+                            px: 10.5; tone: 3
+                        }
+                    }
+                    MbT {
+                        width: parent.width
+                        visible: text !== ""
+                        text: (note.n && note.n.summary) ? note.n.summary : ""
+                        px: 13; tone: 0
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                    }
+                    MbT {
+                        width: parent.width
+                        visible: !!note.n && !!note.n.body
+                        text: notes.hideBodies ? qsTr("Unlock to read it") : ((note.n && note.n.body) ? note.n.body : "")
+                        px: 11.5; tone: notes.hideBodies ? 3 : 1
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
+
                 Row {
                     id: body
+                    visible: !notes.bleed
                     anchors {
                         left: parent.left
                         right: parent.right
@@ -266,8 +360,7 @@ Item {
                                 anchors.baseline: summaryText.baseline
                                 text: (note.n && note.n.appName)
                                     ? note.n.appName.toUpperCase() : "SYSTEM"
-                                textFormat: Text.PlainText
-                                color: Theme.textDim
+                                color: Theme.keepTextDim
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.letterSpacing: Theme.trackMicro
@@ -280,8 +373,7 @@ Item {
                                 anchors.rightMargin: Theme.s4
                                 text: (note.n && note.n.summary)
                                     ? note.n.summary : ""
-                                textFormat: Text.PlainText
-                                color: Theme.text
+                                color: Theme.keepText
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
                                 font.weight: Font.Medium
@@ -297,7 +389,6 @@ Item {
                             visible: !notes.hideBodies
                                      && !!note.n && !!note.n.body
                             text: (note.n && note.n.body) ? note.n.body : ""
-                            textFormat: Text.PlainText
                             color: Theme.textMuted
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
@@ -311,9 +402,15 @@ Item {
         }
 
         // "and 3 more" — so the count is honest even when the column is capped.
+        MbT {
+            visible: notes.bleed && notes.overflow > 0
+            leftPadding: 64
+            text: notes.overflow === 1 ? qsTr("and 1 more") : qsTr("and %1 more").arg(notes.overflow)
+            px: 11; tone: 2
+        }
         Text {
             width: column.width
-            visible: notes.overflow > 0
+            visible: !notes.bleed && notes.overflow > 0
             // Left-aligned and indented to the cards' own text inset, not
             // centred. A centred line under a left-aligned stack was the one
             // element breaking the column's edge, and a broken edge is exactly
@@ -322,7 +419,7 @@ Item {
             horizontalAlignment: Text.AlignLeft
             text: notes.overflow === 1 ? qsTr("and 1 more")
                                        : "and " + notes.overflow + " more"
-            color: Theme.textDim
+            color: Theme.keepTextDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             font.letterSpacing: Theme.trackMicro

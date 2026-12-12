@@ -27,13 +27,13 @@ Item {
 
     // Driven by the real field's length. Never by its text.
     property int count: 0
-    // Theme.lookPale, not a literal: the track follows Settings ▸ Appearance
+    // Theme.keepLookPale, not a literal: the track follows Settings ▸ Appearance
     // ▸ Theme like every other chrome surface.
-    property color glyphColor: Theme.lookPale
+    property color glyphColor: Theme.keepLookPale
     property real glyphSize: 20
     property bool alarmed: false
 
-    implicitHeight: Theme.px(glyphSize * 1.4)
+    implicitHeight: glyphSize * 1.4
     implicitWidth: row.width
 
     // Random Latin letters — never derived from the key that was typed.
@@ -66,7 +66,7 @@ Item {
     Row {
         id: row
         anchors.centerIn: parent
-        spacing: Theme.px(track.glyphSize * 0.42)
+        spacing: track.glyphSize * 0.42
 
         Repeater {
             model: track._glyphs
@@ -75,10 +75,10 @@ Item {
                 required property var modelData
                 required property int index
                 text: modelData
-                // Alarm = the lock's error state, so Theme.danger (errors
+                // Alarm = the lock's error state, so Theme.dangerMi (errors
                 // ONLY) — and it can never collide with glyphColor the way a
                 // fixed #ff7847 did once glyphColor followed the look.
-                color: track.alarmed ? Theme.danger : track.glyphColor
+                color: track.alarmed ? Theme.dangerMi : track.glyphColor
                 // ⚠ STATED, NEVER INHERITED. The field this sits over uses
                 // Theme.fUi, and a display face anywhere in the chain (Orbitron
                 // covers none of these) turns the whole track into boxes. The
@@ -95,11 +95,10 @@ Item {
                 Component.onCompleted: settle.start()
                 SequentialAnimation {
                     id: settle
-                    // pixel-lint: motion — the overshoot inside one arrival sequence; the next step ends at exactly 1.0 and the glyph rests there
                     NumberAnimation { target: parent; property: "scale"; from: 0.4; to: 1.14; duration: 90;  easing.type: Easing.OutQuad }
                     NumberAnimation { target: parent; property: "scale"; to: 1.0;             duration: 130; easing.type: Easing.OutCubic }
                 }
-                Behavior on color { ColorAnimation { duration: 160 } }
+                Behavior on color { ColorAnimation { duration: Theme.durOpen } }
             }
         }
     }

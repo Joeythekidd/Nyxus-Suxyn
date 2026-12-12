@@ -2,9 +2,9 @@ pragma ComponentBehavior: Bound
 // Nyxus Suxyn — Settings ▸ Time & Language ▸ Date & time.
 // Prefs.qml already reads clock_24h / clock_seconds / clock_timezone.
 // This page is the writer. Empty timezone means follow the system.
-// automatic zone is nyxus-autotz (opt-in, pkexec). NTP is
+// TRK-3203 — automatic zone is nyxus-autotz (opt-in, pkexec). NTP is
 // timedatectl. The GTK Date page already had both; glass did not.
-// the SYSTEM time zone is now pickable here (timedatectl
+// TRK-4300 — the SYSTEM time zone is now pickable here (timedatectl
 // list-timezones → set-timezone; timedated's own polkit asks, bounded by
 // `timeout -k 5 60` like HardwareCaps.qml). While automatic zone is on the
 // picker is locked, so the two never fight over the clock. "Set time
@@ -13,11 +13,12 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
     property var entry: null
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -38,7 +39,7 @@ SetPage {
     property bool ntpFailed: false
     property string ntpNote: ""
 
-    // system time zone.
+    // TRK-4300 · system time zone.
     property string sysTz: ""
     property var zones: []
     property string tzFilter: ""
@@ -153,7 +154,7 @@ SetPage {
     Process {
         id: autoTzWrite
         running: false
-        command: ["env", page.rootPath,   // pkexec resolves via caller PATH
+        command: ["env", page.rootPath,   // TRK-3435 — pkexec resolves via caller PATH
                   "/usr/bin/pkexec", "nyxus-autotz", page.autoTz ? "disable" : "enable"]
         onExited: function (code) {
             page.autoTzNote = code === 0
@@ -244,7 +245,27 @@ SetPage {
     // ══ OVERVIEW ═══════════════════════════════════════════════════════
     // Redesign 2026-11-28: the summary row is the clock itself: the time, the zone and whether the
     // clock keeps itself right. One chip, the sync state (a status, so its colour means something).
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            artItem: Component { SetClockFace { nowMs: page.nowMs; seconds: page.secs } }
+            title: page.timeText
+            status: page.ntpFailed ? qsTr("Not readable") : !page.ntpProbed ? qsTr("Reading") : page.ntpOn ? qsTr("Sets itself") : qsTr("Set by hand")
+            statusTone: page.ntpFailed || !page.ntpProbed ? "dim" : page.ntpOn ? "ok" : "hot"
+            sub: Qt.formatDate(new Date(page.nowMs), "dddd, d MMMM yyyy")
+            reads: [
+                { label: qsTr("Zone"), value: page.sysTz !== "" ? page.sysTz.split("/").pop().replace(/_/g, " ") : "", words: true, note: page.offsetText },
+                { label: qsTr("Week"), value: String(weekNo(new Date(page.nowMs))), note: qsTr("day %1 of the year").arg(Math.ceil((page.nowMs - new Date(new Date(page.nowMs).getFullYear(), 0, 1).getTime()) / 86400000)) },
+                { label: qsTr("Clock"), value: page.h24 ? qsTr("24-hour") : qsTr("12-hour"), words: true, note: page.secs ? qsTr("with seconds") : qsTr("without seconds") } ]
+            function weekNo(d) { var t = new Date(d.getFullYear(), d.getMonth(), d.getDate()); t.setDate(t.getDate() + 4 - (t.getDay() || 7)); return Math.ceil(((t - new Date(t.getFullYear(), 0, 1)) / 86400000 + 1) / 7); }
+            SetButton { text: page.h24 ? qsTr("Use 12-hour") : qsTr("Use 24-hour"); icon: "clock"; onClicked: SettingsStore.setValue("clock_24h", !page.h24) }
+            SetButton { text: qsTr("Language & region"); icon: "globe"; onClicked: Bus.openSettings("language") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Clock")
         tone: page.tone
 
@@ -505,7 +526,7 @@ SetPage {
         }
     }
 
-    // ── audit-0908 ───────────────────────────────────────────
+    // ── audit-0908 · TRK-3969 ───────────────────────────────────────────
     // The three keys this page owns, and only those. Deliberately NOT the
     // system clock: a settings-page reset must not reach through to
     // timedatectl and move the machine's time zone or switch NTP off. Those

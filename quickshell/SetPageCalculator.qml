@@ -10,6 +10,16 @@ SetPage {
     blurb: qsTr("Angle units, digits, number grouping, history and the window it opens on.")
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        readonly property int digits: Number(SettingsStore.value("app_calc_precision", 10))
+        art: "calc"; artState: ({ t: "3.1415" })
+        heroTitle: qsTr("Calculator")
+        heroSub: qsTr("π shows as %1").arg(Math.PI.toFixed(Math.max(0, Math.min(14, digits - 1))))
+        heroReads: [
+            { label: qsTr("Angles"), value: String(SettingsStore.value("app_calc_angle", "Degrees")), note: SettingsStore.value("app_calc_angle", "Degrees") === "Degrees" ? qsTr("a full turn is 360") : qsTr("a full turn is 2π") },
+            { label: qsTr("Digits"), value: String(digits), frac: Math.min(1, digits / 16), note: qsTr("shown in an answer") },
+            { label: qsTr("History"), value: SettingsStore.value("app_calc_keep_history", true) ? String(SettingsStore.value("app_calc_history_max", 100)) : qsTr("Off"), note: SettingsStore.value("app_calc_keep_history", true) ? qsTr("sums remembered") : qsTr("nothing is kept") } ]
+        heroActions: Component { Flow { spacing: 8; SetButton { text: qsTr("Open Calculator"); icon: "calc"; primary: true; onClicked: Bus.openCalculator() } } }
         label: qsTr("Calculator")
         icon: "calc"
         // a setting's value is a neutral chip (batch 5: "Degrees" sat in the green OK chip)

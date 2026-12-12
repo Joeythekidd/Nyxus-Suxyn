@@ -54,11 +54,11 @@ ColumnLayout {
                 HoverHandler { id: pcHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: win.loadEditor(pcard.index); onDoubleTapped: win.applyProfile(pcard.modelData) }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.loadEditor(pcard.index); win.profMenu(pcard.index); } }
-                SetEtch {
+                SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
                     anchors.fill: parent
                     cut: Theme.instChamfer
                     edge: pcard.sel ? win.iceFocus : (pcHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft)
-                    fill: pcard.sel ? FaceKit.instWashHot : (pcHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34))
+                    fill: pcard.sel ? FaceKit.instWashHot : (pcHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.swaVoid, 0.34))
                 }
                 ColumnLayout {
                     id: pcBody
@@ -72,11 +72,12 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: String(pcard.modelData.name || qsTr("Profile"))
-                            color: Theme.text
-                            font.family: FaceKit.fTech
+                            color: Theme.swaText
+                            font.family: Theme.swaTech; font.features: Theme.swaTnum
                             font.pixelSize: Theme.instTRead
-                            font.weight: Font.Bold
+                            font.weight: Theme.swaHeroW(Font.Bold)
                             fontSizeMode: Text.HorizontalFit
                             minimumPixelSize: Theme.instTTitle
                             wrapMode: Text.WordWrap
@@ -101,7 +102,7 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: win.profLine(pcard.modelData)
                         color: FaceKit.instDim
-                        font.family: Theme.fNum
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.tMicro
                         wrapMode: Text.WordWrap
                         maximumLineCount: 2
@@ -115,7 +116,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.minimumHeight: edCol.implicitHeight + Theme.s6 * 2
-        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
         ColumnLayout {
             id: edCol
             anchors.fill: parent
@@ -139,7 +140,7 @@ ColumnLayout {
                     renderType: Theme.textCrisp
                     text: win.profiles.length ? qsTr("%1 of %2").arg(win.profIdx + 1).arg(win.profiles.length) : ""
                     color: FaceKit.instDim
-                    font.family: Theme.fNum
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: Theme.tMicro
                 }
             }

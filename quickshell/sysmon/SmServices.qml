@@ -45,12 +45,12 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        SmoothRect {
+        SmoothRect { property color swaInk: Theme.swaFill(Theme.swaText, Theme.aFaint * 0.7); SwaPool {}
             anchors.fill: parent
             radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint * 0.7)
+            color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaText, Theme.aFaint * 0.7)
             border.width: 1
-            border.color: Theme.soften(Theme.text, Theme.aWash)
+            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, Theme.aWash)
         }
         ColumnLayout {
             anchors.fill: parent
@@ -73,7 +73,7 @@ ColumnLayout {
                     }
                 }
             }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.text, 0.08) }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.swaWashInk, 0.08) }
             ListView {
                 id: svcList
                 Layout.fillWidth: true

@@ -32,3 +32,10 @@ tools/wallgen/run.qml
 HANDOFF.txt
 HANDOFF.md
 HANDOFF-prev-*.txt
+
+# Ship-branch hygiene (loose-ends 1211, m-45): build scaffolding and agent
+# working docs stay on disk for the maintainers but are not part of the distro.
+# (LEDGER.md / HEAD_REPORT.md are head-only plan files: the head decides when
+# they leave the ship branch.)
+/.preview-home/
+/REDESIGN/

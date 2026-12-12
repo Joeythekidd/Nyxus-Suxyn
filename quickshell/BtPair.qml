@@ -66,7 +66,7 @@ PanelWindow {
 
     Process {
         id: proc
-        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-u", bp.agentPath()]
+        command: ["python3", "-u", bp.agentPath()]
         running: bp.agentUp
         stdinEnabled: true
         stdout: SplitParser { onRead: function (line) { bp.onLine(String(line)); } }
@@ -321,11 +321,11 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s5
-                SetGlyph {
+                SetGlyph { mx: Theme.mx
                     Layout.alignment: Qt.AlignTop
                     name: bp.res === "accepted" || bp.res === "paired" ? "check" : bp.glyph
                     size: Theme.iconRow
-                    color: bp.res === "accepted" || bp.res === "paired" ? Theme.ok : (bp.res === "timeout" || bp.res === "rejected" || bp.res === "cancelled") ? Theme.warn : Theme.textBase
+                    color: bp.res === "accepted" || bp.res === "paired" ? Theme.okMi : (bp.res === "timeout" || bp.res === "rejected" || bp.res === "cancelled") ? Theme.swWarn : Theme.swBase
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -337,16 +337,17 @@ PanelWindow {
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
                         font.letterSpacing: Theme.trackMicro * 2
-                        color: Theme.copper
+                        color: Theme.weave
                     }
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: bp.titleText
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle
                         font.weight: Font.Light
-                        color: Theme.text
+                        color: Theme.swText
                         wrapMode: Text.WordWrap
                     }
                     Text {
@@ -355,20 +356,21 @@ PanelWindow {
                         text: bp.bodyText
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
-                        color: Theme.textMuted
+                        color: Theme.swBody
                         wrapMode: Text.WordWrap
                     }
                 }
             }
 
             // the device line: who is asking, from where
-            Rectangle {
+            RoseFace {
+                plain: true; asWell: true
                 Layout.fillWidth: true
                 Layout.preferredHeight: 30
                 radius: Theme.r1
                 color: Theme.soften(Theme.void_, 0.45)
                 border.width: 1
-                border.color: Theme.soften(Theme.lookSeam, 0.35)
+                border.color: Theme.soften(Theme.seamInk, 0.35)
                 visible: bp.cur !== null
                 RowLayout {
                     anchors.fill: parent
@@ -381,7 +383,7 @@ PanelWindow {
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
-                        color: Theme.textDim
+                        color: Theme.swLabel
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -389,7 +391,7 @@ PanelWindow {
                         text: bp.dev
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.text
+                        color: Theme.swText
                         elide: Text.ElideRight
                     }
                     Text {
@@ -397,7 +399,7 @@ PanelWindow {
                         text: bp.cur ? bp.cur.address : ""
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textDim
+                        color: Theme.swLabel
                     }
                 }
             }
@@ -415,7 +417,8 @@ PanelWindow {
                     spacing: Theme.s3
                     Repeater {
                         model: digits.n
-                        delegate: Rectangle {
+                        delegate: RoseFace {
+                            plain: true; asField: true; on: done; edgeInk: caret ? Theme.ringInk : "transparent"; edgeInkW: 2
                             id: cell
                             required property int index
                             readonly property bool filled: index < digits.shown.length
@@ -424,10 +427,10 @@ PanelWindow {
                             width: 54
                             height: 64
                             radius: Theme.r1
-                            color: done ? Theme.soften(Theme.copper, 0.22) : Theme.soften(Theme.void_, Theme.aBorder)
+                            color: done ? Theme.soften(Theme.weave, 0.22) : Theme.soften(Theme.void_, Theme.aBorder)
                             border.width: caret ? 2 : 1
-                            border.color: caret ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                                        : done ? Theme.copper : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                            border.color: caret ? Theme.soften(Theme.ringInk, Theme.aFocus)
+                                        : done ? Theme.weave : Theme.soften(Theme.seamInk, Theme.aStrong)
                             Text {
                                 anchors.centerIn: parent
                                 renderType: Theme.textCrisp
@@ -435,7 +438,7 @@ PanelWindow {
                                 font.family: Theme.fNum
                                 font.pixelSize: 32
                                 font.weight: Font.Light
-                                color: cell.done ? Theme.copper : Theme.text
+                                color: cell.done ? Theme.weave : Theme.swText
                             }
                         }
                     }
@@ -451,7 +454,7 @@ PanelWindow {
                                                     : qsTr("%1 of 6 typed").arg(bp.cur.entered)) : ""
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
-                color: bp.cur && bp.cur.entered >= 6 ? Theme.ok : Theme.textMuted
+                color: bp.cur && bp.cur.entered >= 6 ? Theme.okMi : Theme.swBody
             }
 
             // legacy PIN: any 1-16 characters
@@ -460,15 +463,16 @@ PanelWindow {
                 Layout.fillWidth: true
                 Layout.preferredHeight: bp.kind === "pin" ? 40 : 0
                 visible: bp.live && bp.isEntry          // the passkey cells are fed by this same (invisible-height) field
-                SmoothRect {
+                RoseFace {
+                    asField: true; hot: entry.activeFocus; edgeInkW: 2; edgeInk: bp.entryError !== "" ? Theme.dangerMi : entry.activeFocus ? Theme.ringInk : "transparent"
                     visible: bp.kind === "pin"
                     anchors.fill: parent
                     radius: Theme.r1
                     color: Theme.soften(Theme.void_, Theme.aBorder)
                     border.width: entry.activeFocus ? 2 : 1
-                    border.color: bp.entryError !== "" ? Theme.danger
-                                : entry.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                                : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    border.color: bp.entryError !== "" ? Theme.dangerMi
+                                : entry.activeFocus ? Theme.soften(Theme.ringInk, Theme.aFocus)
+                                : Theme.soften(Theme.seamInk, Theme.aStrong)
                 }
                 Text {
                     renderType: Theme.textCrisp
@@ -479,7 +483,7 @@ PanelWindow {
                     text: qsTr("PIN (1–16 characters)")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
-                    color: Theme.textDim
+                    color: Theme.swLabel
                 }
                 TextInput {
                     id: entry
@@ -491,8 +495,8 @@ PanelWindow {
                     maximumLength: bp.kind === "passkey" ? 6 : 16
                     validator: RegularExpressionValidator { regularExpression: bp.kind === "passkey" ? /[0-9]*/ : /.*/ }
                     opacity: bp.kind === "pin" ? 1 : 0
-                    color: Theme.text
-                    selectionColor: Theme.soften(Theme.tokenAccentInteractive, 0.45)
+                    color: Theme.swText
+                    selectionColor: Theme.soften(Theme.iceInk, 0.45)
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tBody
                     font.letterSpacing: 2
@@ -511,14 +515,14 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s3
                 visible: bp.entryError !== "" && bp.live
-                SetGlyph { name: "x-circle"; size: Theme.iconMenu; color: Theme.danger }
+                SetGlyph { mx: Theme.mx; name: "x-circle"; size: Theme.iconMenu; color: Theme.dangerMi }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: bp.entryError
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
-                    color: Theme.danger
+                    color: Theme.dangerMi
                     wrapMode: Text.WordWrap
                 }
             }
@@ -532,12 +536,12 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 3
                     radius: 1.5
-                    color: Theme.soften(Theme.lookSeam, 0.25)
+                    color: Theme.soften(Theme.seamInk, 0.25)
                     Rectangle {
                         height: parent.height
                         radius: 1.5
                         width: parent.width * bp.frac
-                        color: bp.secsLeft <= 10 ? Theme.warn : Theme.copper
+                        color: bp.secsLeft <= 10 ? Theme.swWarn : Theme.weave
                     }
                 }
                 Text {
@@ -548,7 +552,7 @@ PanelWindow {
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro
-                    color: bp.secsLeft <= 10 ? Theme.warn : Theme.textDim
+                    color: bp.secsLeft <= 10 ? Theme.swWarn : Theme.swLabel
                 }
             }
 
@@ -582,7 +586,7 @@ PanelWindow {
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: Theme.trackMicro
-                color: Theme.textDim
+                color: Theme.swLabel
             }
         }
     }

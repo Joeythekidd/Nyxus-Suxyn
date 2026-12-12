@@ -97,7 +97,7 @@ Item {
     // put behind it. The scene now carries its own night.
     Rectangle {
         anchors.fill: parent
-        color: Theme.void_
+        color: Theme.keepVoid_
     }
 
     // ── 1 · the sky ──────────────────────────────────────────────────────
@@ -227,7 +227,7 @@ Item {
                 height: 1
                 transformOrigin: Item.TopLeft
                 rotation: Math.atan2(by - ay, bx - ax) * 180 / Math.PI
-                color: Theme.lookPale
+                color: Theme.keepLookPale
                 opacity: 0.055                // see the header: too bright is the bug
                 antialiasing: true
             }
@@ -259,7 +259,7 @@ Item {
                 // Tint: the eyes ice, the outline a cooler white, matching the
                 // mark's own two-tone rather than inventing a third colour.
                 // Set on the Image so one baked sprite serves every star.
-                property color tint: isEye ? Theme.text : Theme.lookPale
+                property color tint: isEye ? Theme.keepText : Theme.keepLookPale
 
                 opacity: isEye ? 0.98 : 0.78
 
@@ -297,7 +297,7 @@ Item {
         // place only if the margin is positive.
         anchors.topMargin: figure.box * 0.04
         text: qsTr("The Ocular")
-        color: Theme.lookPale
+        color: Theme.keepLookPale
         opacity: 0.30
         font.family: Theme.fontDisplay !== undefined ? Theme.fontDisplay : "sans-serif"
         font.pixelSize: Math.max(11, figure.box * 0.035)

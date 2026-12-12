@@ -5,7 +5,7 @@ pragma ComponentBehavior: Bound
 // The six chips live in Widgets.qml. Turning one off does NOT touch the bar
 // clock, the calendar inside the clock popup, the Calendar app, or lock
 // weather — those are separate. Owner 08-16 kept all six in the build
-// this page is how you hide the ones you do not use.
+// (WIP-699); this page is how you hide the ones you do not use.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -60,6 +60,22 @@ SetPage {
     // Redesign 2026-11-28: the summary row ("One column at the right of the screen", a monitor
     // glyph and an "On" chip) said again what the master switch right under it says. The master
     // switch row is now the page's first, summary row.
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "widgets"
+            title: !page.master ? qsTr("Widgets are off") : page.onCount + page.deskCount === 1 ? qsTr("1 widget on the desktop") : qsTr("%1 widgets on the desktop").arg(page.onCount + page.deskCount)
+            status: page.master ? qsTr("On") : qsTr("Off"); statusTone: page.master ? "ok" : "dim"
+            sub: page.deskNames !== "" ? page.deskNames : qsTr("The column on the right, and cards you place anywhere")
+            reads: [
+                { label: qsTr("In the column"), value: String(page.onCount), note: page.master ? qsTr("on the right edge") : qsTr("waiting until it is on") },
+                { label: qsTr("Placed"), value: String(page.deskCount), note: page.deskCount === 0 ? qsTr("add one below") : qsTr("anywhere you like") } ]
+            SetButton { text: page.master ? qsTr("Hide all widgets") : qsTr("Show widgets"); primary: !page.master; icon: "widget"; onClicked: SettingsStore.setValue("widgets_enabled", !page.master) }
+            SetButton { text: qsTr("Appearance"); icon: "brush"; onClicked: Bus.openSettings("appearance") }
+        }
+    }
     SetCard {
         heading: qsTr("Desktop widgets")
         tone: page.tone
@@ -137,6 +153,40 @@ SetPage {
         }
     }
 
+    // clock-dial-1211: the Clock widget's face. The same two choices are in the Clock card's right-click menu.
+    SetCard {
+        visible: Theme.analogClock
+        heading: qsTr("Clock face")
+        tone: page.tone
+        note: qsTr("The clock widget as a round watch with hands, or as digital numerals. The watch shows the date at 3, day and night with today's daylight at 9 and the moon's phase at 6. The seconds hand rests when Reduce motion is on.")
+        SetRow {
+            icon: "clock"
+            title: qsTr("Face")
+            sub: qsTr("Analog watch or digital numerals")
+            SetChoice {
+                key: "widget_clock_face"
+                defaultValue: "analog"
+                options: [{ value: "analog", label: qsTr("Analog") },
+                          { value: "digital", label: qsTr("Digital") }]
+                tone: page.tone
+            }
+        }
+        SetRow {
+            icon: "refresh"
+            title: qsTr("Seconds hand")
+            sub: qsTr("Beat (8 a second), sweep, tick or hidden")
+            SetChoice {
+                key: "widget_clock_seconds"
+                defaultValue: "beat"
+                options: [{ value: "beat", label: qsTr("Beat") },
+                          { value: "sweep", label: qsTr("Sweep") },
+                          { value: "tick", label: qsTr("Tick") },
+                          { value: "off", label: qsTr("Hidden") }]
+                tone: page.tone
+            }
+        }
+    }
+
     SetCard {
         heading: qsTr("Calendar, weather and note")
         tone: page.tone
@@ -179,7 +229,7 @@ SetPage {
         what: qsTr("Desktop widgets")
         keys: ["widgets_enabled", "widget_clock", "widget_vitals", "widget_sticky",
                "widget_calendar", "widget_weather", "widget_nowplaying",
-               "widget_size_clock", "widget_size_vitals", "widget_size_sticky", "widget_size_calendar", "widget_size_weather", "widget_size_nowplaying",
+               "widget_clock_face", "widget_clock_seconds", "widget_size_clock", "widget_size_vitals", "widget_size_sticky", "widget_size_calendar", "widget_size_weather", "widget_size_nowplaying",
                "calendar_days_of_note", "widget_weather_alerts", "widget_note_show_done", "widget_order"]
     }
 }

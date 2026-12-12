@@ -61,7 +61,7 @@ Item {
             visible: sh.showHero && sh.hero !== null && sh.books.length > 0
             Layout.fillWidth: true
             Layout.preferredHeight: 150
-            StartSlab {
+            SwaSlab {
                 anchors.fill: parent
                 cornerRadius: Theme.r2
                 lifted: heroHov.hovered
@@ -83,8 +83,9 @@ Item {
                     AppCap { label: qsTr("Continue reading") }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: sh.hero ? sh.hero.title : ""
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Pal.fonts.serif.family
                         font.pixelSize: 22
                         elide: Text.ElideRight
@@ -93,7 +94,7 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: sh.hero ? [sh.hero.author, sh.kindLabel(sh.hero.kind), sh.ago(sh.hero.seen)].filter(function (x) { return x; }).join("  ·  ") : ""
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -106,18 +107,18 @@ Item {
                         Item {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 4
-                            Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
+                            Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.swaWashDim, 0.18) }
                             Rectangle {
-                                width: Theme.px(parent.width * Math.max(0.01, sh.hero ? sh.hero.progress : 0))
+                                width: parent.width * Math.max(0.01, sh.hero ? sh.hero.progress : 0)
                                 height: parent.height
                                 radius: 2
-                                color: Theme.tokenAccentPrimary
+                                color: Theme.swaIcePrime
                             }
                         }
                         Text {
                             text: sh.hero ? sh.stateText(sh.hero) : ""
-                            color: Theme.text
-                            font.family: Theme.fNum
+                            color: Theme.swaTextValue
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
                         }
@@ -191,7 +192,7 @@ Item {
                         radius: 6
                         color: "transparent"
                         border.width: 2
-                        border.color: Theme.tokenAccentPrimary
+                        border.color: Theme.mxBleed ? Theme.swaRing(Theme.swaIcePrime) : Theme.swaIcePrime
                         visible: tile.sel
                     }
                     // progress along the foot of the cover
@@ -201,7 +202,7 @@ Item {
                         anchors.bottom: parent.bottom
                         width: parent.width * tile.modelData.progress
                         height: 3
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.swaIcePrime
                     }
                 }
                 Text {
@@ -209,8 +210,9 @@ Item {
                     x: cv.x
                     y: cv.y + cv.height + Theme.s3 - (tHov.hovered ? -3 : 0)
                     width: cv.width
+                    textFormat: Text.PlainText
                     text: tile.modelData.title
-                    color: tile.modelData.missing ? Theme.textMuted : Theme.text
+                    color: tile.modelData.missing ? Theme.swaTextSoft : Theme.swaTextValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Font.DemiBold
@@ -222,7 +224,7 @@ Item {
                     y: tTitle.y + tTitle.height + 2
                     width: cv.width
                     text: (tile.modelData.author ? tile.modelData.author + "  ·  " : "") + sh.stateText(tile.modelData)
-                    color: tile.modelData.finished ? Theme.ok : Theme.textMuted
+                    color: tile.modelData.finished ? Theme.swaOkMi : Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     elide: Text.ElideRight
@@ -282,11 +284,12 @@ Item {
                     required property int index
                     width: list.width - Theme.s5
                     height: 64
-                    Rectangle {
+                    RoseFace {
+                        plain: true; asRow: true; on: lr.index === sh.current; pressed: rfTap1.pressed; hot: lHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
-                        color: lr.index === sh.current ? Theme.soften(Theme.accent, 0.2)
-                             : lHov.hovered ? Theme.soften(Theme.textDim, Theme.aRim) : "transparent"
+                        color: lr.index === sh.current ? Theme.soften(Theme.swaAccFill, 0.2)
+                             : lHov.hovered ? Theme.soften(Theme.swaWashDim, Theme.aRim) : "transparent"
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -307,8 +310,9 @@ Item {
                             spacing: 2
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: lr.modelData.title
-                                color: Theme.text
+                                color: Theme.swaTextValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.DemiBold
@@ -317,8 +321,9 @@ Item {
                             }
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: lr.modelData.author || lr.modelData.path
-                                color: Theme.textMuted
+                                color: Theme.swaTextSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 elide: Text.ElideMiddle
@@ -328,8 +333,8 @@ Item {
                         Text {
                             Layout.preferredWidth: 56
                             text: sh.kindLabel(lr.modelData.kind)
-                            color: Theme.textMuted
-                            font.family: Theme.fNum
+                            color: Theme.swaTextSoft
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
                         }
@@ -340,31 +345,31 @@ Item {
                             spacing: 4
                             Text {
                                 text: sh.stateText(lr.modelData)
-                                color: lr.modelData.finished ? Theme.ok : Theme.text
-                                font.family: Theme.fNum
+                                color: lr.modelData.finished ? Theme.swaOkMi : Theme.swaTextValue
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                 font.pixelSize: Theme.tLabel
                                 renderType: Theme.textCrisp
                             }
                             Item {
                                 Layout.fillWidth: true
                                 Layout.preferredHeight: 3
-                                Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.textDim, 0.18) }
-                                Rectangle { width: parent.width * lr.modelData.progress; height: 3; radius: 1.5; color: Theme.tokenAccentPrimary }
+                                Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.swaWashDim, 0.18) }
+                                Rectangle { width: parent.width * lr.modelData.progress; height: 3; radius: 1.5; color: Theme.swaIcePrime }
                             }
                         }
                         Text {
                             Layout.preferredWidth: 104
                             text: sh.ago(lr.modelData.seen)
-                            color: Theme.textMuted
-                            font.family: Theme.fNum
+                            color: Theme.swaTextSoft
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
                         }
                         Text {
                             Layout.preferredWidth: 64
                             text: lr.modelData.sizeText || ""
-                            color: Theme.textMuted
-                            font.family: Theme.fNum
+                            color: Theme.swaTextSoft
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tLabel
                             horizontalAlignment: Text.AlignRight
                             renderType: Theme.textCrisp
@@ -372,6 +377,7 @@ Item {
                     }
                     HoverHandler { id: lHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
+                        id: rfTap1
                         onTapped: { sh.focusWanted(); sh.picked(lr.index); }
                         onDoubleTapped: sh.open(lr.modelData)
                     }
@@ -435,8 +441,8 @@ Item {
             radius: 3
             clip: true
             gradient: Gradient {
-                GradientStop { position: 0; color: cov.ground[0] }
-                GradientStop { position: 1; color: cov.ground[1] }
+                GradientStop { position: 0; color: Theme.mxBleed ? Theme.swaJet : cov.ground[0] }
+                GradientStop { position: 1; color: Theme.mxBleed ? Theme.swaOnyx : cov.ground[1] }
             }
             // a typeset cover for a book that has no picture
             Column {
@@ -444,12 +450,13 @@ Item {
                 anchors.fill: parent
                 anchors.margins: cov.tiny ? 4 : (cov.small ? 8 : 12)
                 spacing: cov.tiny ? 2 : 6
-                Rectangle { visible: !cov.tiny; width: 22; height: 2; color: Pal.coverRule }
+                Rectangle { visible: !cov.tiny; width: 22; height: 2; color: Theme.mxBleed ? Theme.swaW : Pal.coverRule }
                 Text {
                     renderType: Theme.textCrisp
                     width: parent.width
+                    textFormat: Text.PlainText
                     text: cov.book.title || ""
-                    color: Pal.coverInk
+                    color: Theme.mxBleed ? Theme.swaT1 : Pal.coverInk
                     font.family: Pal.fonts.serif.family
                     font.pixelSize: cov.tiny ? 7 : (cov.small ? 11 : Math.max(13, Math.min(18, face.width / 7.5)))
                     font.weight: Font.DemiBold
@@ -463,7 +470,7 @@ Item {
                     visible: !cov.tiny && (cov.book.author || "").length > 0
                     width: parent.width
                     text: cov.book.author || ""
-                    color: Pal.coverDim
+                    color: Theme.mxBleed ? Theme.swaT2 : Pal.coverDim
                     font.family: Pal.fonts.serif.family
                     font.pixelSize: cov.small ? 9 : 11
                     font.italic: true
@@ -477,8 +484,8 @@ Item {
                 anchors.bottom: parent.bottom
                 anchors.margins: cov.small ? 6 : 10
                 text: sh.kindLabel(cov.book.kind)
-                color: Pal.coverDim
-                font.family: Theme.fNum
+                color: Theme.mxBleed ? Theme.swaT2 : Pal.coverDim
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.typePx(9)
                 font.letterSpacing: 1
             }
@@ -505,7 +512,7 @@ Item {
             visible: !!cov.book.missing
             anchors.fill: parent
             radius: 3
-            color: Theme.soften(Theme.void_, 0.6)
+            color: Theme.soften(Theme.swaVoid, 0.6)
         }
     }
 }

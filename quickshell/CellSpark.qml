@@ -3,7 +3,7 @@
 //
 // ⚠ ONE DEFINITION. Same rule as CellMeter and `nyxus_cells.py`: the cell is
 // a material, and `nyxus_media.py`'s hand-rolled second glass recipe
-// is the recorded cost of letting a material exist in two
+// (TRK-3275/TRK-3371) is the recorded cost of letting a material exist in two
 // places. Instantiate this; do not re-cut the geometry into a Canvas.
 //
 // ── WHAT THIS REPLACED, AND WHY IT WAS THE FLATTEST THING ON THE SCREEN ─
@@ -59,12 +59,12 @@ Item {
     // the emergency) so banding by magnitude would paint a full battery
     // magma and a dying one glacier.
     property bool banded: true
-    property color plainColor: Theme.paintLayers.glacier[5]
+    property color plainColor: Theme.rose ? Theme.litLook[5] : Theme.paintLayers.glacier[5]
 
     implicitHeight: 16
 
-    readonly property color calmColor: Theme.paintLayers.glacier[5]
-    readonly property color busyColor: Theme.goldGlow
+    readonly property color calmColor: Theme.rose ? Theme.litLook[5] : Theme.paintLayers.glacier[5]
+    readonly property color busyColor: Theme.swGoldGlow
     readonly property color hotColor:  Theme.paintLayers.magma[5]
 
     // The reference's own density: 47 columns across 335 px, a 6 px pitch.
@@ -152,8 +152,8 @@ Item {
                     required property int index
                     width: col.width
                     height: spark.cellH
-                    y: Theme.px(col.height - (index + 1) * spark.pitch
-                       + (spark.pitch - spark.cellH) / 2)
+                    y: col.height - (index + 1) * spark.pitch
+                       + (spark.pitch - spark.cellH) / 2
                     radius: Math.min(width, height) / 2
                     color: col.tone
                 }

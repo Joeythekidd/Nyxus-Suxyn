@@ -36,7 +36,14 @@ s=$(real_sink)
 
 case "${1:-}" in
   up)   pactl set-sink-mute "$s" 0
-        pactl set-sink-volume "$s" +5%
+        # Cap at 100% (audit m-6). Over-amplify is explicit: NYXUS_VOLUME_MAX=150 (percent).
+        max=${NYXUS_VOLUME_MAX:-100}
+        cur=$(pactl get-sink-volume "$s" | grep -oE '[0-9]+%' | head -n1 | tr -d '%')
+        cur=${cur:-0}
+        new=$((cur + 5))
+        (( new > max )) && new=$max
+        (( new < cur )) && new=$cur   # already above the cap: never push louder, never jump down
+        pactl set-sink-volume "$s" "${new}%"
         ;;
   down) pactl set-sink-volume "$s" -5% ;;
   mute) pactl set-sink-mute "$s" toggle ;;

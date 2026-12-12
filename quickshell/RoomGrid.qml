@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — THE ROOMS: the grid, drawn once.
+// Nyxus Suxyn — THE ROOMS: the grid, drawn once (TRK-1701).
 //
 // ONE drawing of the grid, used by the HUD map (Station.qml) and by the
 // Settings page (SetPageStation.qml). A second drawing is how the map and the
@@ -75,9 +75,12 @@ Item {
             visible: name !== ""
 
             // "on" is a FILL. An empty room is a plain glass ground.
-            color: here ? Qt.rgba(tintc.r, tintc.g, tintc.b, 0.26) : Theme.glassFill
+            // Under the look the card is the one glass and a room is printed on it: no fill of its own for an empty
+            // room, a thin wash of white light for the one you are in (was a 26% cream fill on a dark glass fill).
+            color: Theme.mxBleed ? (here ? Theme.mbA(0.10) : "transparent")
+                 : here ? Qt.rgba(tintc.r, tintc.g, tintc.b, 0.26) : Theme.glassFill
             border.width: 1
-            border.color: here ? tintc : Theme.soften(Theme.text, wins > 0 ? 0.40 : 0.11)
+            border.color: here ? tintc : Theme.soften(Theme.swText, wins > 0 ? 0.40 : 0.11)
             Behavior on color { ColorAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic } }
             Behavior on border.color { ColorAnimation { duration: Theme.durBase } }
 
@@ -98,7 +101,7 @@ Item {
                 x: 6
                 y: 5
                 text: String(cell.ws)
-                color: cell.here ? Theme.textMuted : Theme.textDim
+                color: cell.here ? Theme.swBody : Theme.swLabel
                 font.family: Theme.fNum
                 font.pixelSize: Theme.tMicro
                 renderType: Text.NativeRendering
@@ -110,8 +113,9 @@ Item {
                 // the grid with an empty room showed the name sitting 2 px
                 // high when nothing was below it.
                 y: Math.round((cell.height - height) / 2) - (cell.wins > 0 ? 3 : 0)
+                textFormat: Text.PlainText
                 text: cell.name
-                color: cell.here ? Theme.text : Theme.textMuted
+                color: cell.here ? Theme.swText : Theme.swBody
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.letterSpacing: 0.5
@@ -127,7 +131,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: 5
-                spacing: 3
+                spacing: Theme.s1
                 visible: cell.wins > 0
                 Repeater {
                     model: Math.min(cell.wins, 5)
@@ -135,13 +139,13 @@ Item {
                         width: 4
                         height: 4
                         radius: 2
-                        color: cell.here ? cell.tintc : Theme.soften(Theme.text, 0.55)
+                        color: cell.here ? cell.tintc : Theme.soften(Theme.swText, 0.55)
                     }
                 }
                 Text {
                     visible: cell.wins > 5
                     text: "+"
-                    color: Theme.soften(Theme.text, 0.55)
+                    color: Theme.soften(Theme.swText, 0.55)
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tMicro
                     renderType: Text.NativeRendering
@@ -151,7 +155,7 @@ Item {
             // the whole cell is the hit target, and it is dead while the map
             // is not fully up — a stray click on a fading overlay must not
             // teleport anyone
-            KitTip { hovered: gridView.focusWs === cell.ws && gridView.interactive; text: cell.name; side: "above" }
+            KitTip { mx: Theme.mx; hovered: gridView.focusWs === cell.ws && gridView.interactive; text: cell.name; side: "above" }
             MouseArea {
                 anchors.fill: parent
                 enabled: gridView.interactive && cell.name !== ""
@@ -175,9 +179,9 @@ Item {
         width: gridView.cols * gridView.cellW + (gridView.cols - 1) * gridView.gap
         height: 24
         radius: 8
-        color: Qt.rgba(Theme.tealGlow.r, Theme.tealGlow.g, Theme.tealGlow.b, 0.16)
+        color: Qt.rgba(Theme.swTealGlow.r, Theme.swTealGlow.g, Theme.swTealGlow.b, 0.16)
         border.width: 2
-        border.color: Theme.soften(Theme.tealGlow, 0.8)
+        border.color: Theme.soften(Theme.swTealGlow, 0.8)
 
         Row {
             anchors.left: parent.left
@@ -194,18 +198,18 @@ Item {
                     x: 1; y: 0; width: 10; height: 7; radius: 2
                     color: "transparent"
                     border.width: 2
-                    border.color: Theme.tealGlow
+                    border.color: Theme.swTealGlow
                 }
                 Rectangle {
                     x: 0; y: 10; width: 12; height: 2
-                    color: Theme.soften(Theme.tealGlow, 0.7)
+                    color: Theme.soften(Theme.swTealGlow, 0.7)
                 }
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("CARRYING")
-                color: Theme.text
-                font.family: Theme.fUi
+                color: Theme.swText
+                font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tMicro
                 font.letterSpacing: 2
                 font.weight: Font.DemiBold
@@ -215,7 +219,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.max(0, carryStrip.width - 110)
                 text: Rooms.carriedTitle
-                color: Theme.textMuted
+                color: Theme.swBody
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 elide: Text.ElideRight

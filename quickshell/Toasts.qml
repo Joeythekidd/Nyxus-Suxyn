@@ -1,6 +1,6 @@
 // Nyxus Suxyn — the interrupt. Ephemeral toast; the flyout is the inbox.
 //
-// ══ the redesign the owner asked for, 2026-09-01 ════════════════
+// ══ TRK-3664 · the redesign the owner asked for, 2026-09-01 ════════════════
 // *"the notifications were supposed to be like a Hyprland's but better —
 // smoother, cleaner, better eye candy — but matching our system."*
 //
@@ -58,12 +58,12 @@
 //
 // ══ THE MATERIAL, and the rim that was being drawn twice ═══════════════════
 // Owner 2026-08-20: the card is an ICE OBJECT, not a glass Pane — an opaque
-// elevated body, a glacier seam, no translucent veil. That still
-// holds and `SetSlab` is what supplies it: opaque `Theme.elevated`
+// elevated body, a glacier seam, no translucent veil (WIP-783). That still
+// holds and `SetSlab` (TRK-3370) is what supplies it: opaque `Theme.elevated`
 // floor, Start's paint, the widgets' swell, its own GlassEdge and MirrorEdge,
 // and a `glacier[4]` seam.
 //
-// MEASURED DEFECT, fixed here. The card was carrying FOUR rims:
+// MEASURED DEFECT, fixed here (TRK-3665). The card was carrying FOUR rims:
 // SetSlab's GlassEdge (`edging` 0.46) and MirrorEdge (depth 12), then a
 // Canvas stroking a 1.2 px `glacier[4]` outline, then a SECOND GlassEdge
 // (0.35) and a SECOND MirrorEdge (depth 14, strength 1.0) declared in this
@@ -85,7 +85,7 @@
 // that floats, which is what a small transient object should be.
 //
 // ══ COLOUR (owner ruling, 2026-09-01) ══════════════════════════════════════
-// Glacier on matte black. No magenta, no rose — `Theme.danger` (#ff2d55) is
+// Glacier on matte black. No magenta, no rose — `Theme.dangerMi` (#ff2d55) is
 // therefore NOT used here even for critical. Ice `glacier[0]` is the routine
 // mark, `magma[5]` (#ff7847, hue 19° — ember, not magenta) stays the critical
 // mark exactly as the 08-20 ruling set it, and it is 3 px wide on a 380 px
@@ -384,7 +384,6 @@ PanelWindow {
         function onUrgent(summary, body, appName) {
             stack.markNewestCritical();
         }
-        function onRetracted(summary, appName) { stack.closeMatching(summary, appName); }
     }
 
     // a task card with a progress bar (Store): drawn from Bus.toastProgress, never a server notification
@@ -421,6 +420,10 @@ PanelWindow {
 
     ToastStack {
         id: stack
+        // login-handoff-1212: a toast that arrives while the login picture is still up ("Wi-Fi connected") was drawn OVER
+        // it (fence frames int12-curtain c13..c19). It waits unseen and comes up with the desktop instead.
+        opacity: Bus.loginHold ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Theme.durCeremony; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         anchors {
             left: root.atLeft ? parent.left : undefined
             right: !root.atLeft ? parent.right : undefined

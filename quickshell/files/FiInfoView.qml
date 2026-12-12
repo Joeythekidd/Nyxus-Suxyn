@@ -30,12 +30,13 @@ Item {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: iv.big ? Math.max(200, iv.height - 150) : Math.round(Math.min(220, Math.max(140, iv.width * 0.72)))
-                SmoothRect {
+                RoseFace {
+                    asWell: true; roseRadius: Theme.rPlate
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.soften(Theme.void_, 0.40)
+                    color: Theme.soften(Theme.swaVoid, 0.40)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                    border.color: Theme.soften(Theme.swaSeamInk, Theme.aRule)
                 }
                 Image {
                     id: ivImg
@@ -65,8 +66,8 @@ Item {
                     anchors.fill: parent
                     anchors.margins: Theme.s4
                     text: iv.d ? (iv.d.text || "") : ""
-                    color: Theme.textMuted
-                    font.family: Theme.fNum
+                    color: Theme.swaTextSoft
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: iv.big ? Theme.tCaption : Theme.tMicro
                     wrapMode: Text.WrapAnywhere
                     elide: Text.ElideRight
@@ -78,19 +79,19 @@ Item {
                     visible: !ivImg.visible && iv.pk !== "text"
                     anchors.centerIn: parent
                     spacing: Theme.s3
-                    SetGlyph {
+                    SetGlyph { mx: Theme.mx
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: iv.d && iv.d.loading ? "clock"
                               : (iv.multi ? "layers" : (iv.d && iv.d.virtual ? "list" : win.glyphName({ "dir": iv.d ? iv.d.dir : false, "kind": iv.d ? iv.d.kind : "" })))
                         size: 48
-                        color: Theme.accent
+                        color: Theme.swaAccInk
                     }
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         visible: !!(iv.d && iv.d.duration)
                         text: iv.d ? (iv.d.duration || "") : ""
-                        color: Theme.text
-                        font.family: Theme.fNum
+                        color: Theme.swaTextValue
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.tHead
                         renderType: Theme.textCrisp
                     }
@@ -98,9 +99,10 @@ Item {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: iv.d ? (iv.multi ? qsTr("%1 items").arg(iv.d.count) : (iv.d.name || "")) : ""
-                color: Theme.text
-                font.family: Theme.fUi
+                color: Theme.swaTextValue
+                font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tHead
                 font.weight: Font.DemiBold
                 wrapMode: Text.WrapAnywhere
@@ -116,7 +118,7 @@ Item {
                       : iv.d.virtual ? qsTr("%1 items").arg(iv.d.count || 0)
                       : (iv.d.dir ? qsTr("Folder") : win.kindText({ "kind": iv.d.kind, "type": String(iv.d.name || "").indexOf(".") > 0 ? String(iv.d.name).split(".").pop() : "" }))
                         + (iv.d.sizeText ? "  ·  " + String(iv.d.sizeText).replace(/ \(.*\)$/, "") : "")
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 wrapMode: Text.WordWrap
@@ -134,7 +136,7 @@ Item {
                         required property var modelData
                         width: ivCol.width
                         text: modelData
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideMiddle
@@ -146,7 +148,7 @@ Item {
                 visible: !!(iv.d && iv.d.locked)
                 Layout.fillWidth: true
                 text: qsTr("Locked with a password — open it in Archive to look inside.")
-                color: Theme.warn
+                color: Theme.swaWarnMi
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 wrapMode: Text.WordWrap
@@ -187,7 +189,7 @@ Item {
                     Text {
                         Layout.preferredWidth: 78
                         text: ivRow.modelData[0]
-                        color: Theme.textDim
+                        color: Theme.swaTextLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
@@ -195,8 +197,8 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: ivRow.modelData[1]
-                        color: Theme.text
-                        font.family: /^[-drwxst0-9 ]+$/.test(ivRow.modelData[1]) ? Theme.fNum : Theme.fUi
+                        color: Theme.swaTextValue
+                        font.family: /^[-drwxst0-9 ]+$/.test(ivRow.modelData[1]) ? Theme.swaNum : Theme.fUi; font.features: Theme.swaTnum
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideMiddle
                         renderType: Theme.textCrisp
@@ -212,17 +214,17 @@ Item {
                 Item {
                     width: ivCol.width
                     height: 4
-                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
+                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.swaWashDim, 0.18) }
                     Rectangle {
                         width: Math.max(2, Math.round(parent.width * Math.min(1, iv.d ? (iv.d.usedFrac || 0) : 0)))
                         height: parent.height
                         radius: 2
-                        color: (iv.d && iv.d.usedFrac > 0.9) ? Theme.danger : Theme.accent
+                        color: (iv.d && iv.d.usedFrac > 0.9) ? Theme.swaDangerMi : Theme.swaAccInk
                     }
                 }
                 Text {
                     text: iv.d ? qsTr("%1 of %2").arg(iv.d.freeText || "").arg(iv.d.diskText || "") : ""
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp

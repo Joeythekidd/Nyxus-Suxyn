@@ -38,18 +38,35 @@ struct TrackRow {
 
 // Walks the folders off the GUI thread. 15,000 files cannot be stat'd and
 // tag-read on the thread that is also drawing a 60 Hz visualiser.
+//
+// It must also STOP when asked. run() is one long call, so the thread's event
+// loop (and with it QThread::quit()) is not reached until the walk is over.
+// On 12-09 the app was closed while a scan sat in SQLite's busy wait (a second
+// copy of the player held the write lock); the engine waited its 3 s, then
+// QObject deleted the still-running QThread and Qt aborted the process
+// ("QThread: Destroyed while thread '' is still running", SIGABRT, core).
+// requestCancel() is checked between files, inside the directory walk and
+// inside SQLite's busy wait, so a close mid-scan returns in milliseconds.
 class ScanWorker : public QObject {
     Q_OBJECT
 public:
     ScanWorker(QStringList folders, QString keepsRoot, QString dbPath, QString artDir);
+    // Safe from any thread. Rows already committed stay; nothing is removed
+    // from the library by a scan that did not finish its walk.
+    void requestCancel() { m_cancel.storeRelaxed(1); }
+    bool isCancelled() const { return m_cancel.loadRelaxed() != 0; }
 public slots:
     void run();
 signals:
     void progress(int done, int total);
     void finished(int tracks);
+    // The scan could not write its results (database locked / write error). Nothing was
+    // removed from the library; the engine retries with backoff.
+    void failed(const QString &reason);
 private:
     QStringList m_folders;
     QString m_keeps, m_db, m_artDir;
+    QAtomicInt m_cancel{0};
 };
 
 class Library : public QObject {

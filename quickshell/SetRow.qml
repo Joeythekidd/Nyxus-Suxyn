@@ -110,6 +110,7 @@ Item {
     // not. Hover used to lift the card's rim, tint it and light the chevron; that is now keyboard focus
     // alone, so a hovered row has exactly one treatment.
     readonly property bool hot: row.navigates && row.available && row.activeFocus
+    readonly property bool rowHover: row.interactive && hov.hovered      // ROSE: hovering the row wakes its switch
     readonly property bool interactive: row.available && (row.navigates || controlSlot.visibleChildren.length > 0)
     // The approved captions are one plain line with no closing full stop. A caption that is a
     // single sentence drops its own; one that is several sentences keeps its punctuation.
@@ -146,22 +147,50 @@ Item {
     width: parent ? parent.width : implicitWidth
     height: implicitHeight
 
-    StartSlab {
-        anchors.fill: parent
-        cornerRadius: Theme.r2
-        level: 1
-        floorOn: true
-        lifted: row.hot
-        ground: Theme.elevated
+    // Midnight Ink: a row is no longer its own card. Inside a SetCard the SECTION is one matte well and rows are
+    // separated by hairlines; a row used on its own (outside a SetCard) gets a well of its own.
+    readonly property bool inCard: row.parent !== null && row.parent.anyCaption !== undefined
+    readonly property bool lastInGroup: {
+        var k = row.parent ? row.parent.children : [], seen = false;
+        for (var i = k.length - 1; i >= 0; i--) {
+            if (k[i] === row) return !seen;
+            if (k[i] && k[i].visible && k[i].height > 0) seen = true;
+        }
+        return true;
+    }
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): a lone row is a tile pool; rows in a section are told apart by a
+    // faint white fade (no hard hairline); the row under the pointer is a deep pool that spreads; chevron/caption/value
+    // are plum-white tones, never grey; the meter is a white-fading bar (MbBar); focus = a 1.5 px white ring.
+    readonly property bool bleed: Theme.mxBleed
+    MbPool { visible: row.bleed && !row.inCard; anchors.fill: parent; kind: "tile"; radius: Theme.r2; feather: Theme.mbRow; wear: false }
+    MbPool { visible: row.bleed; anchors.fill: parent; kind: "none"; radius: Theme.r2; feather: Theme.mbRow; wear: false
+        hover: row.interactive && (hov.hovered || (row.navigates && row.available && tap.pressed)); z: 0 }
+    MatteWell { mx: Theme.mx; visible: !row.bleed && !row.inCard; anchors.fill: parent; radius: Theme.r2; role: "body" }
+    Rectangle {
+        visible: row.bleed && row.inCard && !row.lastInGroup
+        x: Theme.s6; y: row.height - 1; width: row.width - 2 * Theme.s6; height: 1
+        gradient: Gradient { orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.mbA(0) } GradientStop { position: 0.2; color: Theme.mbA(0.05) }
+            GradientStop { position: 0.8; color: Theme.mbA(0.05) } GradientStop { position: 1; color: Theme.mbA(0) } }
+    }
+    Rectangle {
+        visible: !row.bleed && row.inCard && !row.lastInGroup
+        x: Theme.s6; y: row.height - 1; width: row.width - 2 * Theme.s6; height: 1
+        color: Theme.matteHairline
     }
     Rectangle {
         anchors.fill: parent; radius: Theme.r2; antialiasing: true
-        color: Theme.soften(Theme.accent, 0.12)
-        visible: row.hot
+        color: Theme.threeBlacks ? Theme.tbRaisedTop : Theme.soften(Theme.accFill, 0.12)
+        // 12-11 three blacks: the row under the pointer = Raised. The kit: its edge is LIT (hover = the rim answers,
+        // one step under ON - the cream ON rim is kept for things that are chosen)
+        border.width: Theme.threeBlacks ? 1 : 0; border.color: Theme.litRims ? Theme.tbEdgeRaised : Theme.tbOnRim
+        visible: row.hot && !row.bleed
+        LitRim { mx: Theme.mx; visible: Theme.threeBlacks && Theme.litRims; anchors.fill: parent; radius: Theme.r2; hot: true }
     }
     HoverWash {
+        visible: !row.bleed
         anchors.fill: parent
-        radius: Theme.r2
+        radius: Theme.r2; rose: Theme.rose
         hovered: row.interactive && hov.hovered
         pressed: row.navigates && row.available && tap.pressed
     }
@@ -180,27 +209,27 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - tail.width - Theme.s6 - Theme.s4
         spacing: Theme.s2
-        Text { width: parent.width; text: row._sep(row.title); elide: Text.ElideRight; color: Theme.text
-            font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium
+        Text { width: parent.width; textFormat: Text.PlainText; text: row._sep(row.title); elide: Text.ElideRight; color: row.bleed ? Theme.mbT1 : Theme.textValue
+            font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium; font.features: row.bleed ? ({ "tnum": 1 }) : ({})
             renderType: Theme.textCrisp }
         // ONE caption line, as approved: every row with a caption is the same height. A caption
         // too long for the line is cut with an ellipsis and shown in full when the pointer rests
         // on the row (and it is what Copy takes).
-        // Width allowance for hinted text (Theme.textRoom): the caption may reach half way into the gap that
-        // separates it from the row's controls. That gap is s4 (8 px), so 4 px always stay clear. (A first
-        // version allowed s6 and ran two captions into their control: the s6 is the tail's own right margin.)
-        Text { id: capText; visible: row.caption !== ""; width: Theme.textRoom(parent.width, Theme.s2); text: row.caption
-            color: Theme.textMuted
+        Text { id: capText; visible: row.caption !== ""; width: parent.width; textFormat: Text.PlainText; text: row.caption
+            color: row.bleed ? Theme.mbT3 : Theme.textSoft
             elide: Text.ElideRight; maximumLineCount: 1
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
-        Rectangle { visible: row.meter >= 0; width: parent.width; height: 4; radius: 2
-            color: Theme.soften(Theme.textDim, Theme.aRim)
-            Rectangle { id: rowMeterFill; width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
+        MbBar { visible: row.bleed && row.meter >= 0; width: parent.width; value: Math.max(0, Math.min(1, row.meter)); full: row.meterWarm && row.meter > 0.6 }
+        Rectangle { visible: !row.bleed && row.meter >= 0; width: parent.width; height: 4; radius: 2
+            color: Theme.rose ? "transparent" : Theme.soften(Theme.swLabel, Theme.aRim)
+            RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; fillW: Math.round(width * Math.max(0, Math.min(1, row.meter))) }
+            Rectangle { id: rowMeterFill; visible: !Theme.rose
+                width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
                 readonly property bool hot: row.meterWarm && row.meter > 0.6
                 gradient: Gradient { orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.soften(Theme.accent, 0.95) }
-                    GradientStop { position: rowMeterFill.hot ? 0.6 / Math.max(0.6, row.meter) : 1; color: Theme.soften(Theme.accent, 0.95) }
-                    GradientStop { position: 1; color: rowMeterFill.hot ? Theme.copperGlow : Theme.soften(Theme.accent, 0.95) } } } }
+                    GradientStop { position: 0; color: Theme.soften(Theme.accFill, 0.95) }
+                    GradientStop { position: rowMeterFill.hot ? 0.6 / Math.max(0.6, row.meter) : 1; color: Theme.soften(Theme.accFill, 0.95) }
+                    GradientStop { position: 1; color: rowMeterFill.hot ? Theme.weaveGlow : Theme.soften(Theme.accFill, 0.95) } } } }
     }
     Row {
         id: tail
@@ -208,7 +237,7 @@ Item {
         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
         // the value of a row that reserves no slot: exactly the element it was before valueReserve
         Text { visible: row.valueText !== "" && row.valueReserve === ""; anchors.verticalCenter: parent.verticalCenter
-            text: row.valueText; color: Theme.textMuted
+            text: row.valueText; color: row.bleed ? Theme.mbT2 : Theme.textSoft
             width: Math.min(implicitWidth, 260); elide: Text.ElideRight
             font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
         // the reserved slot (valueReserve set): a whole number of pixels wide, its value set to the right
@@ -225,9 +254,9 @@ Item {
                 id: reservedValue
                 readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
                 readonly property real origin: tail.x + valueSlot.x
-                x: Theme.px(reservedValue.origin + valueSlot.width - reservedValue.width)
+                x: Math.round((reservedValue.origin + valueSlot.width - reservedValue.width) * reservedValue.dpr) / reservedValue.dpr
                    - reservedValue.origin
-                text: row.valueText; color: Theme.textMuted
+                text: row.valueText; color: row.bleed ? Theme.mbT2 : Theme.textSoft
                 width: Math.min(implicitWidth, valueSlot.width); elide: Text.ElideRight
                 font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
             }
@@ -239,8 +268,8 @@ Item {
             implicitWidth: childrenRect.width; implicitHeight: childrenRect.height
             enabled: row.available }
         Text { renderType: Theme.textCrisp; visible: row.navigates && row.chevron; anchors.verticalCenter: parent.verticalCenter
-            text: "›"; color: row.hot ? Theme.text : Theme.textDim
-            font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle }
+            text: "›"; color: row.bleed ? (row.hot ? Theme.mbW : Theme.mbT2) : row.hot ? Theme.textValue : Theme.textLabel
+            font.family: Theme.fUi; font.pixelSize: Theme.tTitle }
     }
 
     // ALIGNMENT AND OVERFLOW, MEASURED ON WHAT IS DRAWN (owner 2026-11-28: the gate must check
@@ -319,7 +348,7 @@ Item {
         }
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
         Text { id: tipText; x: Theme.s4; y: Theme.s4; width: Math.min(implicitWidth, 460 - 2 * Theme.s4)
-            text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.text
+            text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.swText
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
     }
 
@@ -386,7 +415,7 @@ Item {
         visible: row.navigates && row.available && row.activeFocus
         radius: Theme.r2
         color: "transparent"
-        border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.width: row.bleed ? 1.5 : 2
+        border.color: row.bleed ? Theme.mbW : Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
     }
 }

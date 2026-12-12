@@ -224,7 +224,7 @@ Singleton {
         for (var s = 0; s < 4; s++) {
             var inst = hol.seasonInstant(y, s);
             add(new Date(inst.getFullYear(), inst.getMonth(), inst.getDate()), "season", names[s],
-                subs[s] + " · " + Qt.formatTime(inst, "h:mm AP"));
+                subs[s] + " · " + Qt.formatTime(inst, Prefs.timeFmt));
         }
 
         rows.sort(function (a, b) { return (a.m * 40 + a.d) - (b.m * 40 + b.d); });

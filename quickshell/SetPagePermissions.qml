@@ -150,11 +150,33 @@ SetPage {
                      "unmuted": qsTr("microphone given back"), "blocked": qsTr("picture blocked"),
                      "choices": qsTr("choices changed") }[e.what] || e.what;
         var when = new Date(e.t * 1000);
-        return Qt.formatTime(when, "hh:mm") + " · " + (e.app ? e.app + " · " : "") + what;
+        return Qt.formatTime(when, Prefs.timeFmt) + " · " + (e.app ? e.app + " · " : "") + what;
     }
 
     // ── the guard itself ───────────────────────────────────────────────
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property var all: { page.st; return page.kinds.map(function (k) { var r = page.rowsFor(k.k); return { k: k, n: r.length, now: r.filter(function (x) { return x.now && !x.denied; }).length, off: r.filter(function (x) { return x.denied; }).length }; }); }
+            readonly property int live: all.reduce(function (n, x) { return n + x.now; }, 0)
+            readonly property int off: all.reduce(function (n, x) { return n + x.off; }, 0)
+            readonly property bool good: page.read && page.error === "" && page.st.running === true
+            art: "eye"; artState: ({ on: live > 0 })
+            title: !page.read ? qsTr("Reading who may see and hear you") : page.error !== "" ? qsTr("Permissions cannot be read") : live > 0 ? (live === 1 ? qsTr("1 app is using a device") : qsTr("%1 apps are using a device").arg(live)) : qsTr("No app is watching or listening")
+            status: !page.read ? qsTr("Reading") : page.error !== "" ? qsTr("Not installed") : good ? qsTr("Enforced") : qsTr("Not enforced")
+            statusTone: !page.read || page.error !== "" ? "dim" : good ? "ok" : "hot"
+            sub: !page.read ? "" : page.error !== "" ? page.error : good ? qsTr("An app you switch off below hears silence or gets no picture, from the moment it starts") : qsTr("Your choices are saved, but nothing enforces them until the guard runs")
+            reads: page.error !== "" ? [] : all.map(function (x) { return { label: x.k.title, value: String(x.n), unit: x.n === 1 ? qsTr("app") : qsTr("apps"), pips: Math.min(8, x.n), pipsOn: Math.max(0, x.n - x.off), hot: x.now > 0, hotText: qsTr("LIVE"),
+                note: !page.read ? qsTr("Reading…") : x.now > 0 ? qsTr("%1 using it now").arg(x.now) : x.n === 0 ? qsTr("nobody has asked yet") : x.off > 0 ? qsTr("%1 switched off").arg(x.off) : qsTr("all allowed") }; })
+            note: page.note
+            SetButton { text: qsTr("Check again"); icon: "refresh"; busy: statusProc.running && page.asked; onClicked: { page.asked = true; page.load(); } }
+            SetButton { text: qsTr("Privacy"); icon: "shield"; onClicked: Bus.openSettings("privacy") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         tone: page.tone
         SetRow {
             icon: "shield"

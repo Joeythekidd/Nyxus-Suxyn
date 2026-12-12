@@ -17,12 +17,14 @@ Item {
         color: "transparent"
         border.width: Theme.focusRingW
         border.color: Theme.focusRingHalo
+        visible: !Theme.rose
     }
     SmoothRect {
         anchors.fill: parent
-        radius: fr.radius
+        anchors.margins: Theme.rose ? -2 : 0          // ROSE: one copper ring, just outside the rim
+        radius: fr.radius + (Theme.rose ? 2 : 0)
         color: "transparent"
-        border.width: Theme.focusRingW
-        border.color: Theme.focusRing
+        border.width: Theme.mxBleed ? 1.5 : Theme.rose ? 2 : Theme.focusRingW
+        border.color: Theme.mxBleed ? Theme.mbW : Theme.rose ? Theme.ringInk : Theme.focusRing
     }
 }

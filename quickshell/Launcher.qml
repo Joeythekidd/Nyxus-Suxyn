@@ -58,12 +58,8 @@ import "start"
 PanelWindow {
     id: root
     WlrLayershell.layer: WlrLayer.Overlay
-    // Q-015c: OnDemand only gets the keyboard once the compositor chooses to hand it over; after the
-    // flyout (Exclusive) lets go, nothing did, and typing in a freshly opened Start went nowhere.
-    // So Start takes an Exclusive claim for the first moments of every open, then settles to OnDemand.
-    property bool kbClaim: false
-    WlrLayershell.keyboardFocus: root.kbClaim ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
-    // Held OnDemand once settled. Binding Exclusive to launcherOpen remapped the
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    // Held OnDemand. Binding Exclusive to launcherOpen remapped the
     // layer — nested grim of nyxus-launcher was wallpaper only.
     // forceActiveFocus on open still runs.
     // See Bar.qml: the blur floor only matches ^(nyxus.*)$.
@@ -82,9 +78,9 @@ PanelWindow {
 
     // 2026-08-19 · owner palette map: ice rest/hover/Settings;
     // magma = power. Violet is notifications (Toasts / flyout), not here.
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary:     Theme.stateLayer[5]
-    readonly property color iceHairline:    Theme.lookSeam
+    readonly property color iceInteractive: Theme.swLit0
+    readonly property color icePrimary:     Theme.swLit5
+    readonly property color iceHairline:    Theme.seamInk
     readonly property color magmaInteractive: Theme.paintLayers.magma[0]
 
     // ── the apps ─────────────────────────────────────────────────────────
@@ -104,12 +100,12 @@ PanelWindow {
     // that must be changed TOGETHER — WIP-459. Gate 13q13 checks this array
     // against the same ROSTER set it checks usr/share/applications against,
     // but only for tiles whose exec begins with "nyxus-". Video is the
-    // packaged-mpv extra: exec is `nyxus-video` so the
+    // packaged-mpv extra (WIP-460 / TRK-3071): exec is `nyxus-video` so the
     // tile opens a window; 13q13 treats that wrapper as mpv, not a roster
     // Nyxus app (no AppSpec, no Settings sub-section). A bare `mpv` tile
     // prints usage and exits 0 — 13q13 now fails that.
     //
-    // 2026-08-12, THE OWNER APPROVED A ROSTER REDUCTION from 20
+    // 2026-08-12, WIP-490 — THE OWNER APPROVED A ROSTER REDUCTION from 20
     // visible entries to roughly 12. Four tiles were FOLDED, meaning the
     // launcher entry is gone and the capability is not: Backup and Updater
     // (Settings' Backup and Updates pages own them, and each page's Tools
@@ -122,14 +118,14 @@ PanelWindow {
     // widgets are read-only views of nyxus-lock-weather's two-string cache
     // and Settings has no weather page, so the app is the only forecast on
     // the build. Reasoning in full in nyxus-weather.desktop's header.
-    // the roster literal. Read `allApps` instead; it is this list
+    // TRK-4143 — the roster literal. Read `allApps` instead; it is this list
     // with unavailable entries removed. Splitting the two gives one place
     // where a tile can be withheld, so pins, search, categories and the
     // Daily/Classic rosters can never disagree about whether an app exists.
     readonly property var shippedRoster: [
         { name: qsTr("Files"),          icon: "nyxus-files"        ,      exec: "@files",                 cat: "apps"   },
         { name: qsTr("Web Browser"),    icon: "chromium",                 exec: "chromium",               cat: "apps"   },
-        { name: qsTr("Mail"),           icon: "thunderbird",              exec: "thunderbird",            cat: "apps"   },
+        { name: qsTr("Mail"),           icon: "nyxus-mail",               exec: "@mail",                  cat: "apps"   },
         // nyxus-notes, NOT nyxus-notepad. WIP-450 made nyxus-notes.desktop
         // the visible "Notes" and hid/renamed Notepad, but this array was
         // not moved with it — so the Start Menu tile called Notes went on
@@ -137,6 +133,9 @@ PanelWindow {
         // freedesktop layer opened the SPEC §2 workstation. Two rosters,
         // one name, two different apps: the exact WIP-459 hazard.
         { name: qsTr("Notes"),          icon: "nyxus-notes"            ,  exec: "@notes",                 cat: "apps"   },
+        // Q-039a (2026-12-04): the glass Text Editor. Q-039a2 (owner decision #35): the "Mail" tile above is
+        // Nyxus Mail now ("@mail"); Thunderbird stays installed and is still found by searching its name.
+        { name: qsTr("Text Editor"),    icon: "nyxus-editor"           ,  exec: "@editor",                cat: "apps", keys: "text code notepad txt editor gedit kate" },
         { name: qsTr("Calendar"),       icon: "nyxus-calendar" ,          exec: "@calendar",              cat: "apps"   },
         { name: qsTr("Weather"),        icon: "nyxus-weather"     ,       exec: "@weather",               cat: "apps"   },
         { name: qsTr("Store"),          icon: "nyxus-store"            ,  exec: "@store",                 cat: "apps"   },
@@ -162,7 +161,7 @@ PanelWindow {
         // 127.0.0.1 backend the launcher starts on demand (launch-lib.sh in
         // ~/.local/share/nyxus-apps). Absolute exec paths, like the TV tiles.
 
-        // ONE player: nyxus-media. Audacious is still
+        // ONE player: nyxus-media (WIP-306 / TRK-931). Audacious is still
         // packaged (PKG-5, replaceable) but is not a Start tile — two tiles
         // (Media vs Music) is why the owner thought there was no player.
         // 13q13 pins the visible nyxus name as "Media"; do not rename here
@@ -176,11 +175,11 @@ PanelWindow {
         { name: qsTr("Photos"),         icon: "nyxus-viewer"   ,          exec: "@viewer",                cat: "media"  },
         { name: qsTr("Reader"),         icon: "nyxus-reader"   ,          exec: "@reader",                cat: "media"  },
         { name: qsTr("Screenshot"),     icon: "nyxus-screenshot"     ,    exec: "@screenshot",            cat: "media"  },
-        // Wallpaper Studio folded 2026-08-12 — Settings' picker
+        // Wallpaper Studio folded 2026-08-12 (WIP-490) — Settings' picker
         // and the desktop right-click menu both exec the binary.
 
         { name: qsTr("Settings"),       icon: "nyxus-settings"    ,       exec: "@settings",              cat: "system" },
-        // Help. It shipped 2026-08-15 with 23 topics and a
+        // WIP-461/WIP-703 — Help. It shipped 2026-08-15 with 23 topics and a
         // `NoDisplay=false` .desktop, and 13q13's ROSTER already carried it,
         // and it appeared in NONE of this array's tiles — because that gate
         // only checks this list for nyxus apps OUTSIDE the roster and has no
@@ -194,7 +193,7 @@ PanelWindow {
         // way this one did.
         { name: qsTr("Help"),           icon: "nyxus-help",               exec: "@help",                  cat: "system" },
         { name: qsTr("Condition"),      icon: "utilities-system-monitor", exec: "@condition",             cat: "system", keys: "health status problems troubleshoot diagnose what is wrong checks" },
-        // Brain, the local assistant, commissioned by the owner
+        // TRK-3752 — Brain, the local assistant, commissioned by the owner
         // on 2026-09-06: "i was suppose to have an AI that knew my system
         // and i could ask it whatever with a chat box". Every piece of it
         // already existed on his machine (Ollama, three pulled models, and
@@ -210,12 +209,12 @@ PanelWindow {
         // gnome-disk-utility desktop entry stays NoDisplay'd; this tile is
         // the findable path and no longer launches the GNOME tool).
         { name: qsTr("Disks"),          icon: "drive-harddisk",           exec: "@settings:drives",       cat: "system" },
-        // Clock returns to the Start Menu. It is the only alarm,
+        // WIP-495: Clock returns to the Start Menu. It is the only alarm,
         // timer, stopwatch and world clock on the build; the bar clock and
         // the desktop widget only print the time and cannot wake you up.
         { name: qsTr("Clock"),          icon: "nyxus-clock",                    exec: "@clockapp",              cat: "tools"  },
         { name: qsTr("System Monitor"), icon: "nyxus-sysmon-gtk"        , exec: "@sysmon",                cat: "system" },
-        // Updater and Backup folded 2026-08-12 — Settings ▸
+        // Updater and Backup folded 2026-08-12 (WIP-490) — Settings ▸
         // Updates and Settings ▸ Backup own them, and each page's Tools
         // group opens the app by binary.
         // Account was cut 2026-08-10: it is a nyxus-prefixed app outside the
@@ -235,15 +234,15 @@ PanelWindow {
         { name: qsTr("Terminal"),       icon: "nyxus-terminal"    ,       exec: "ghostty",                 cat: "tools", keys: "ghostty tty pty com.mitchellh.ghostty" },
         { name: qsTr("Calculator"),     icon: "nyxus-calculator"      ,   exec: "@calculator",            cat: "tools"  },
         { name: qsTr("Archive"),        icon: "nyxus-archive"    ,        exec: "@archive",               cat: "tools"  }
-        // Clipboard folded 2026-08-12 — a history you summon.
+        // Clipboard folded 2026-08-12 (WIP-490) — a history you summon.
         // SidePanel.qml's CLIPBOARD section is the surface; Settings ▸
         // Clipboard is the configuration and can still open the picker.
 
     ]
 
-    // B-F14: the owner's personal tiles (Helm, House, Gen Studio, the TV and security-lab apps, Brain ...) are
+    // B-F14: the owner's personal tiles (remote control, rooms, studio, TV and lab apps ...) are
     // NOT part of the shipped roster. They come from an optional drop-in, ~/.config/nyxus/launcher-extras.json:
-    //   [ { "name": "Helm", "icon": "nyxus-helm", "exec": "nyxus-helm", "cat": "apps", "keys": "...",
+    //   [ { "name": "My App", "icon": "my-app", "exec": "my-app", "cat": "apps", "keys": "...",
     //       "needs": "brain", "req": "program" }, ... ]      (a leading "~/" or "$HOME/" in exec is expanded)
     // Read if present, re-read when it changes; each extra goes in after the last shipped tile of its category,
     // so the order is the shipped order plus the extras, and a machine without the file shows only the shipped set.
@@ -292,7 +291,7 @@ PanelWindow {
         return base;
     }
 
-    // the roster everything else reads. An entry may declare
+    // TRK-4143 — the roster everything else reads. An entry may declare
     // `needs: "<capability>"`; if that capability is absent on this machine
     // the tile is not in the list at all, so it cannot be clicked, searched,
     // pinned or counted. Entries with no `needs` are always present, which
@@ -468,7 +467,7 @@ PanelWindow {
     // list that P2 removed. Matched against `allApps` so a tile here can
     // never point at something the grid does not also ship.
     //
-    // 2026-08-22 (I18N): the match is on `exec`, NOT on `name`.
+    // TRK-1578, 2026-08-22 (I18N): the match is on `exec`, NOT on `name`.
     // `name` is now a qsTr() string, so under any translation the old
     // name-match found NOTHING — the pin deck would have come up empty and
     // every pinned app would have appeared twice in the roster, in every
@@ -476,31 +475,31 @@ PanelWindow {
     // the shell already launches by and no translator can move it.
     function tileCore(exec) {
         var s = String(exec || "");
-        if (s.indexOf("notes") >= 0) return Theme.plumGlow;
-        if (s.indexOf("calculator") >= 0) return Theme.plum;
-        if (s.indexOf("@media") >= 0 || s.indexOf("nyxus-media") >= 0) return Theme.tealGlow;
-        if (s.indexOf("nyxus-mix") >= 0 || s.indexOf("mixxx") >= 0) return Theme.tealGlow;
+        if (s.indexOf("notes") >= 0) return Theme.plumLit;
+        if (s.indexOf("calculator") >= 0) return Theme.plumFill;
+        if (s.indexOf("@media") >= 0 || s.indexOf("nyxus-media") >= 0) return Theme.tealInk;
+        if (s.indexOf("nyxus-mix") >= 0 || s.indexOf("mixxx") >= 0) return Theme.tealInk;
         if (s.indexOf("hydrogen") >= 0 || s.indexOf("nyxus-bass") >= 0 || s.indexOf("ardour") >= 0)
-            return Theme.plumGlow;
+            return Theme.plumLit;
         if (s.indexOf("weather") >= 0) return Theme.azureGlow;
-        if (s.indexOf("store") >= 0) return Theme.tokenAccentPrimary;
-        if (s.indexOf("brain") >= 0) return Theme.plum;
-        if (s.indexOf("files") >= 0) return Theme.goldGlow;
-        if (s.indexOf("calendar") >= 0) return Theme.tokenAccentPrimary;
+        if (s.indexOf("store") >= 0) return Theme.swPrime;
+        if (s.indexOf("brain") >= 0) return Theme.plumFill;
+        if (s.indexOf("files") >= 0) return Theme.swGoldGlow;
+        if (s.indexOf("calendar") >= 0) return Theme.swPrime;
         if (s.indexOf("settings") >= 0) return Theme.azureGlow;
         if (s.indexOf("chromium") >= 0) return Theme.azure;
-        if (s.indexOf("thunderbird") >= 0) return Theme.plumGlow;
-        if (s.indexOf("ghostty") >= 0) return Theme.tokenAccentHairline;
-        if (s.indexOf("helm") >= 0) return Theme.plum;
-        if (s.indexOf("nyxus-cards") >= 0) return Theme.goldGlow;
-        if (s.indexOf("gen-studio") >= 0) return Theme.plumGlow;
+        if (s.indexOf("thunderbird") >= 0 || s.indexOf("nyxus-mail") >= 0 || s === "@mail") return Theme.plumLit;
+        if (s.indexOf("ghostty") >= 0) return Theme.litLook[4];
+        if (s.indexOf("helm") >= 0) return Theme.plumFill;
+        if (s.indexOf("nyxus-cards") >= 0) return Theme.swGoldGlow;
+        if (s.indexOf("gen-studio") >= 0) return Theme.plumLit;
         if (s.indexOf("hardware") >= 0 || s.indexOf("control") >= 0)
-            return Theme.goldGlow;
-        if (s.indexOf("sysmon") >= 0) return Theme.tokenAccentPrimary;
-        if (s.indexOf("clock") >= 0) return Theme.tokenAccentPeak;
+            return Theme.swGoldGlow;
+        if (s.indexOf("sysmon") >= 0) return Theme.swPrime;
+        if (s.indexOf("clock") >= 0) return Theme.icePeak;
         if (s.indexOf("viewer") >= 0) return Theme.azureGlow;
-        if (s.indexOf("video") >= 0 || s.indexOf("mpv") >= 0) return Theme.tealGlow;
-        return Theme.plumGlow;
+        if (s.indexOf("video") >= 0 || s.indexOf("mpv") >= 0) return Theme.tealInk;
+        return Theme.plumLit;
     }
     function tilePip(exec) {
         var s = String(exec || "");
@@ -517,7 +516,7 @@ PanelWindow {
     // This is only the DEFAULT: `start_pins` in settings.json, once the owner pins
     // or unpins anything, wins.
     readonly property var pinDefault: [
-        "@files", "chromium", "thunderbird", "@settings", "ghostty", "@store",
+        "@files", "chromium", "@mail", "@settings", "ghostty", "@store",
         "@notes", "@calendar", "@weather", "nyxus-media", "@calculator", "@clockapp"
     ]
     readonly property var pinnedExecs: {
@@ -626,7 +625,7 @@ PanelWindow {
     ]
     property string activeCat: "all"
 
-    // ── the style switch ───────────────────────────────────────
+    // ── the style switch (WIP-199) ───────────────────────────────────────
     // Settings ▸ Appearance ▸ Start Menu writes `launcher_style`; this is
     // the branch WIP-188's honest toast promised would come. "daily" is the
     // shipped default. "classic" keeps the Atrium below exactly as it was.
@@ -1505,6 +1504,18 @@ PanelWindow {
             Bus.appLaunched();
             return;
         }
+        if (cmd === "@editor" || String(cmd || "").indexOf("nyxus-editor") !== -1) {
+            Bus.launcherOpen = false;
+            Bus.openEditor();
+            Bus.appLaunched();
+            return;
+        }
+        if (cmd === "@mail" || String(cmd || "").indexOf("nyxus-mail") !== -1) {
+            Bus.launcherOpen = false;
+            Bus.openMail();
+            Bus.appLaunched();
+            return;
+        }
         if (cmd === "@reader" || String(cmd || "").indexOf("nyxus-reader") !== -1
                 || String(cmd || "").indexOf("nyxus_reader") !== -1) {
             Bus.launcherOpen = false;
@@ -2086,15 +2097,10 @@ PanelWindow {
                 // caret and a 1 px rest ring, i.e. a field that does not
                 // look focused. One tick later, after the grab, put the
                 // caret in the field that is actually showing.
-                root.kbClaim = true;
-                kbClaimOff.restart();
                 searchFocusSoon.restart();
-            } else {
-                root.kbClaim = false;
             }
         }
     }
-    Timer { id: kbClaimOff; interval: 350; onTriggered: root.kbClaim = false }
     Timer {
         id: searchFocusSoon
         interval: 80
@@ -2188,7 +2194,7 @@ PanelWindow {
     // the glow is not sliced at the edge (Flyout.qml).
     readonly property int barGap: Theme.s5
     anchors { bottom: true; left: true }
-    // the card's left edge lines up with the Sigil, which Bar.qml
+    // TRK-1800: the card's left edge lines up with the Sigil, which Bar.qml
     // puts at `Theme.s7`. It used to sit hard against x=0 while the wordmark
     // it grows out of started 20 px in, so the two never agreed.
     margins {
@@ -2196,7 +2202,7 @@ PanelWindow {
         left: Theme.s7
     }
 
-    // ── the swell may never be taller than the screen it opens on ──
+    // ── the swell may never be taller than the screen it opens on (WIP-325) ──
     // These were flat 760 / 1040. 760 is fine on the owner's 1920×1080 panel
     // and is 44px too tall on a 1280×800 one: the surface is anchored to the
     // bottom above the bar, so the excess comes off the TOP, and `hyprctl
@@ -2218,23 +2224,23 @@ PanelWindow {
     readonly property int screenGap: 16
     readonly property int availH: (screen ? screen.height : 800) - Theme.chromeH - root.barGap - screenGap
     readonly property int availW: (screen ? screen.width  : 1280) - screenGap
-    // Daily is 560, the mockup's height. It was 600, and when the
+    // TRK-1808: Daily is 560, the mockup's height. It was 600, and when the
     // pinned deck went from two rows of 112 to one row of 80 that freed ~150 px
     // which simply became empty card under the last app row -- I closed a gap in
     // the grid and opened a bigger one below it. Classic keeps 760; its Atrium
     // layout fills the height it asks for.
-    // Daily grows a right-hand system panel (the owner's 08-28
+    // TRK-3364 — Daily grows a right-hand system panel (the owner's 08-28
     // mockup: quick-settings tiles + a live machine snapshot beside the
     // deck), so its width takes the panel's 264 + one s6 gutter on top of
     // the old 760. Height is unchanged; the availW/availH clamp still rules.
-    // the width test used to read `root.daily && !Theme.lookMagma`,
+    // TRK-4145 — the width test used to read `root.daily && !Theme.lookMagma`,
     // which quietly made MAGMA a 760 build with no system panel. See the note
     // at the GlassChip. A palette does not get a different Start menu.
     // r2 2026-11-27: 560 -> 664 for the daily layout. Measured at 560: the middle column
     // needs 548 px and has 522, so the recent-files row was pushed off the bottom edge and
     // never seen on the Favourites view, and the side column lost most of QUICK. 664 holds
     // two full rows of apps, the recent row and all four quick tiles. Still far inside the
-    // screen (the MSI's 1080 leaves 968).
+    // screen (a 1080 screen leaves 968).
     readonly property int swellHeight: Math.min(root.daily ? Theme.hStart : 760, availH)
     // 2026-11-28 — this read `Theme.wStart`, which commit be8bddb deleted from
     // Theme.qml when it pushed a stale staging copy over the tree. An undefined
@@ -2275,7 +2281,7 @@ PanelWindow {
     mask: Region {
         x: card.x
         y: card.y
-        // the window never unmaps now, so the CLOSED state must be
+        // WIP-252: the window never unmaps now, so the CLOSED state must be
         // expressed here — an empty region makes the mapped window fully
         // click-through, or the invisible surface would eat every click in
         // the card's corner (the 4c3661e lesson).
@@ -2283,7 +2289,7 @@ PanelWindow {
         height: root.contentShown ? card.height : 0
     }
 
-    // THIS WINDOW NEVER UNMAPS. Every crash report in the cache
+    // THIS WINDOW NEVER UNMAPS (WIP-252). Every crash report in the cache
     // — WIP-230's six, the 20:2x pair, the 21:0x pair, tonight's, and the
     // four my own IPC stress rig produced — dies the same way: an update
     // posted by something inside this window is delivered while the
@@ -2388,7 +2394,7 @@ PanelWindow {
             fly.stop();
             opacity = 0;
             lift = 0;
-            // SetPageAccess promised the nameplate would hold
+            // TRK-4210 · SetPageAccess promised the nameplate would hold
             // still under Reduce motion, but this animation used literal
             // durations and never read the setting. Show the label in place;
             // the tactile hover state on the gem remains the state cue.
@@ -2408,13 +2414,13 @@ PanelWindow {
             }
         }
 
-        x: Theme.px(Math.max(Theme.s7, Math.min(root.width - width - Theme.s7, anchorX - width / 2)))
+        x: Math.round(Math.max(Theme.s7, Math.min(root.width - width - Theme.s7, anchorX - width / 2)))
         y: gemCap.baseY - gemCap.lift - height
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         font.weight: Font.DemiBold
         font.letterSpacing: Theme.trackMicro * 0.5
-        color: Theme.text
+        color: Theme.swText
         opacity: 0
         visible: root.contentShown && (fly.running || opacity > 0.01)
         elide: Text.ElideRight

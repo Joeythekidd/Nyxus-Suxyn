@@ -126,19 +126,19 @@ Item {
     // bans a neutral dark outright. Seams are teal AT THE SAME ALPHA. Both
     // spellings of the old vocabulary fail the 0.18 saturation floor (white
     // 0.00, `#edf1ff` 0.07) against teal's 0.95.
-    readonly property color seamStructural: Theme.soften(Theme.paintLayers.glacier[0], 0.07)
-    readonly property color seamIdle:       Theme.soften(Theme.paintLayers.glacier[0], 0.22)
+    readonly property color seamStructural: Theme.soften(Theme.rose ? Theme.swaLitLook[0] : Theme.paintLayers.glacier[0], 0.07)
+    readonly property color seamIdle:       Theme.soften(Theme.rose ? Theme.swaLitLook[0] : Theme.paintLayers.glacier[0], 0.22)
 
     // ══ LADDER B · STATE · solid, hue-coded, 3:1 floor ════════════════════
     // Owner 2026-08-19: kit chrome is glacier/ice, rose dropped. Magenta
     // rose[5] + teal rose[0] mixed muddy olive on black glass. Equivalent
     // rungs: glacier[5] hover/on, glacier[0] focus, glacier[3] pressed ground.
     // Swirls / Bar / shaders untouched.
-    readonly property color stateHover: Theme.stateLayer[5]   // #b7e6f2
-    readonly property color stateFocus: Theme.stateLayer[0]   // #7fe8ff
-    // was glacier[3] #274b7a, measured 2.13:1 on the plate — under
+    readonly property color stateHover: Theme.swaStateLayer[5]   // #b7e6f2
+    readonly property color stateFocus: Theme.swaStateLayer[0]   // #7fe8ff
+    // TRK-1784: was glacier[3] #274b7a, measured 2.13:1 on the plate — under
     // the 3:1 component floor. tokenAccentGround is 3.09:1.
-    readonly property color activeGround: Theme.tokenAccentGround // #3b6590, 3.09:1
+    readonly property color activeGround: Theme.swaTokenAccentGround // #3b6590, 3.09:1
 
     // ── the edge, by state ───────────────────────────────────────────────
     // Precedence is ruled, not stylistic: DISABLED first, because a control that
@@ -180,7 +180,7 @@ Item {
         color: se.fillTint
         antialiasing: true
         border.width: se.borderWidth
-        border.color: se.edgeColor
+        border.color: Theme.mxBleed ? "transparent" : se.edgeColor
         topLeftRadius: se.radiusTL
         topRightRadius: se.radiusTR
         bottomRightRadius: se.radiusBR
@@ -209,7 +209,7 @@ Item {
         antialiasing: true
         visible: se.controlEnabled && se.focusRing
         border.width: 1
-        border.color: Theme.soften(se.stateFocus, 0.55)
+        border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(se.stateFocus, 0.55)) : Theme.soften(se.stateFocus, 0.55)
         topLeftRadius: se.radiusTL + 1
         topRightRadius: se.radiusTR + 1
         bottomRightRadius: se.radiusBR + 1

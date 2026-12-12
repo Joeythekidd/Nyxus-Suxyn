@@ -61,6 +61,7 @@
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import Quickshell.Io
 import QtQuick
 
 PanelWindow {
@@ -68,7 +69,7 @@ PanelWindow {
 
     anchors { left: true; right: true; top: true; bottom: true }
     exclusionMode: ExclusionMode.Ignore
-    // THE SKY LIVES ON `Background`, NOT `Bottom`.
+    // TRK-3605 · THE SKY LIVES ON `Background`, NOT `Bottom`.
     //
     // The owner, 2026-09-01: "my background image goes over the widgets some
     // how". It does, and it is a stacking order rather than anything about the
@@ -119,11 +120,41 @@ PanelWindow {
 
     // Stars on every head including HDMI (Floor hub is glass over this sky).
 
-    // Not a surface. It never takes a pointer event. (`LiveWall.qml` gives up
-    // its empty mask to be stirred by the cursor; there is nothing here to
-    // stir, so it keeps it — the WIP-7 lesson, where a stale mask ate every
-    // click meant for the Start menu.)
-    mask: Region {}
+    // 12-11 (the owner: "right click on my screen doesn't appear anymore"): with the sky on `headliner`
+    // and no living wallpaper, LiveWall is not created, so NOTHING took a click on bare desktop
+    // (the icon layer takes input only over its icons). This surface is the lowest one on the
+    // Background layer, under every window, bar, menu and icon, so taking input here can only ever
+    // receive the clicks nothing else wanted (the WIP-7 trap was a stale mask on a HIGHER surface).
+    // It does exactly what LiveWall does on bare wallpaper: right-click -> the desktop menu at the
+    // pointer, left-click -> the icon layer drops its selection. No visual change.
+    mask: null
+    Process {
+        id: deskMenu
+        property real px: 0
+        property real py: 0
+        command: ["qs", "ipc", "call", "menu", "desktop",
+                  String(Math.round(px)), String(Math.round(py))]
+    }
+    Process {
+        id: deskClear
+        command: ["sh", "-c",
+                  "s=\"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nyxus-desktop.sock\"; "
+                  + "[ -S \"$s\" ] && printf 'CLEAR\\n' | socat -T1 - UNIX-CONNECT:\"$s\" >/dev/null 2>&1; true"]
+    }
+    TapHandler {
+        acceptedButtons: Qt.RightButton
+        gesturePolicy: TapHandler.ReleaseWithinBounds
+        onTapped: (point) => {
+            deskMenu.px = point.position.x;
+            deskMenu.py = point.position.y;
+            deskMenu.running = false;
+            deskMenu.running = true;
+        }
+    }
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        onTapped: { deskClear.running = false; deskClear.running = true; }
+    }
 
     // ── the two-stage window gate (WIP-245/249), Starlight.qml's exactly ─────
     property bool windowExposed: false
@@ -208,13 +239,19 @@ PanelWindow {
     HeadlinerSky {
         id: skyItem
         anchors.fill: parent
+        z: 2
+        // 12-11: over the glass ground the black between the stars is keyed clear (shaders/starkey.frag)
+        layer.enabled: root.skyGlass
+        layer.effect: ShaderEffect {
+            fragmentShader: Qt.resolvedUrl("shaders/starkey.frag.qsb")
+        }
         // The window half of the gate, which an Item cannot compute for itself.
         active: root.windowExposed && !root.coveredByViewport
         batterySaver: root.batterySaver
         qualityTier: root.qualityTier
         // The commissioned look, unchanged: 0.45 twinkle depth, full density,
         // full master. These are the three numbers `uLook` has always carried.
-        // ── owner 2026-08-30: "intensify the stars even more" ──
+        // ── TRK-3491 · owner 2026-08-30: "intensify the stars even more" ──
         // ⚠ THESE ARE THE LIVE VALUES, and the defaults in HeadlinerSky.qml
         // are not. That file declares 0.45 / 1.0 / 1.0 too, so raising them
         // there looks like it should work and changes nothing — this
@@ -230,5 +267,105 @@ PanelWindow {
         // A modest lift only. The field is meant to be mostly dark — pushing
         // master hard turns a scatter of fibres into a grey haze.
         master: 1.18
+    }
+
+    // 12-11 (the owner: "using my same stars ... layered glass so we get that plum ... galaxy"):
+    // an optional backdrop ABOVE the live stars. The picture is RGBA: its black is fully clear, so
+    // the stars keep twinkling through the dark sky and glow faintly through nebula and glass.
+    // One static texture, no per-frame cost of its own. Setting `sky_backdrop` = a file path;
+    // empty = the plain star field exactly as before (the one-step undo).
+    readonly property string backdrop: SettingsStore.stringValue("sky_backdrop", "")
+
+    // 12-11 (the owner: "the glass cards ... that exact layers of glass, do that, then put my stars on top"):
+    // the GROUND is real glass: a full-screen base of the exact widget stack (WidgetGlass: Pane material,
+    // swell ground, GlassEdge, MirrorEdge, seam) with layered glass cards stacked on it at three depths,
+    // and the live stars drawn ABOVE it all (keyed clear between the points). Cached once as a texture.
+    // `sky_glass` false = the plain star field exactly as before (the undo).
+    readonly property string skyGlassImage: SettingsStore.stringValue("sky_glass_image", "")
+    readonly property bool skyGlass: SettingsStore.boolValue("sky_glass", false)
+    Item {
+        id: skyGlassGround
+        anchors.fill: parent
+        z: 1
+        visible: root.skyGlass
+        layer.enabled: root.skyGlass
+        layer.smooth: true
+        // exact widget plum by brightness: no teal at full-screen size (shaders/plumkey.frag)
+        layer.effect: ShaderEffect {
+            fragmentShader: Qt.resolvedUrl("shaders/plumkey.frag.qsb")
+            // the owner 11:55 PM "it needs to show itself more": live, 1 = as measured; higher = more plum across the glass
+            property real lift: SettingsStore.numberValue("sky_glass_lift", 1.0)
+        }
+        // the owner 12-11 11:45 PM: "one image that's just the layered glass of mine, then put the stars on top
+        // of that, so it's one complete image". ONE full-screen picture of layered plum glass (near-black glass,
+        // the plum built up by the layers, exact widget plum, no grey), generator beside it (gen.py).
+        // the owner 11:50 PM: "just do my layered glass, just the layers that create my glass look, then put my stars
+        // on top". THE live widget card glass (WidgetColumn.qml `component Glass`), layer for layer, as ONE
+        // full-screen piece (edges just past the screen): floor > Sept Pane > swell ground > GlassEdge > MirrorEdge.
+        Item {
+            visible: root.skyGlassImage === ""
+            x: -16; y: -16; width: parent.width + 32; height: parent.height + 32
+            // one-glass-builder-1212: the widget card's own stack, now from the one shared slab (same values)
+            StartSlab {
+                anchors.fill: parent
+                cornerRadius: Theme.r2; level: 1; seam: false
+                floorOn: true; floorAlpha: 0.98; ground: Theme.elevated
+                bloomAtRest: true
+                edgeBleed: SettingsStore.numberValue("sky_glass_plum", 1.0)
+            }
+        }
+        Image {
+            visible: root.skyGlassImage !== ""
+            anchors.fill: parent
+            source: root.skyGlassImage !== "" ? ("file://" + root.skyGlassImage) : ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: false
+            smooth: true
+            sourceSize.width: root.width
+            sourceSize.height: root.height
+        }
+    }
+
+    // 12-11 (the owner: "a real galaxy ... the same plum, exact colour", built in layers): four
+    // stacked layers over the live stars, back to front: 1 haze, 2 clouds, 3 detail (arms, dust,
+    // sparkle), 4 core light. Every layer is ramped from the widget plum measured off the live
+    // cards (#080408 / #140b13 / #1a111a, hue 300) up to white light; black is clear, so the
+    // stars keep twinkling through. Generator: ~/.local/share/nyxus/walls/sky-plum-gen.py.
+    // Cached once as one texture (layer.enabled), so no per-frame cost of its own.
+    // `sky_layers` = the folder; empty = the plain star field exactly as before (the undo).
+    readonly property string skyLayers: SettingsStore.stringValue("sky_layers", "")
+    Item {
+        id: skyLayerStack
+        anchors.fill: parent
+        z: 1
+        visible: root.skyLayers !== ""
+        layer.enabled: visible
+        layer.smooth: true
+        Repeater {
+            model: root.skyLayers !== "" ? ["1-haze", "2-clouds", "3-detail", "4-core"] : []
+            Image {
+                required property string modelData
+                anchors.fill: parent
+                source: "file://" + root.skyLayers + "/" + modelData + ".png"
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: false
+                smooth: true
+                sourceSize.width: root.width
+                sourceSize.height: root.height
+            }
+        }
+    }
+    Image {
+        anchors.fill: parent
+        visible: root.backdrop !== "" && status === Image.Ready
+        source: root.backdrop !== "" ? ("file://" + root.backdrop) : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: false
+        smooth: true
+        sourceSize.width: root.width
+        sourceSize.height: root.height
     }
 }

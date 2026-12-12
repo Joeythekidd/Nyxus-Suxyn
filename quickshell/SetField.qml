@@ -77,14 +77,35 @@ Item {
         Qt.callLater(function () { if (field._away && !input.activeFocus) { field._away = false; input.cursorPosition = 0; } })
 
     // focus ring: a 2-hair gap and a 2-hair ring OUTSIDE the cut (mockup .field:focus)
-    SmoothRect {
+    // ROSE (PORT.md 3.3): what holds data is a carved well; the caret wakes its rim (a blush ring when the keyboard is in it)
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): a deep black pool (hover deepens + spreads, focus = a 1.5 px white
+    // ring 3 px off); invalid = a 1 px white ring inside + a white point; white text, plum-white hint.
+    readonly property bool bleed: Theme.mxBleed
+    MbPool { visible: field.bleed; anchors.fill: parent; kind: "deep"; radius: 10; wear: false; feather: [10, 4, 1]
+        hover: hh.hovered || input.activeFocus; focused: input.activeFocus
+        Rectangle { visible: field.invalid; anchors.fill: parent; anchors.margins: 1; radius: 9; color: "transparent"; antialiasing: true
+            border.width: 1; border.color: Theme.mbW }
+        MbDot { visible: field.invalid; x: parent.width - 14; y: (parent.height - 5) / 2 }
+    }
+    RoseFace {
+        visible: !field.bleed
+        carved: true; small: true; sink: false; spillA: 0
+        rimFloor: 0.34; litHover: 0
+        hot: hh.hovered || input.activeFocus
+        Rectangle { visible: false; x: 4; y: parent.height - 1; width: parent.width - 8; height: 1
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Theme.soften(Theme.weave, input.activeFocus ? 1 : 0.62) }
+                GradientStop { position: 0.5; color: Theme.soften(Theme.accentIce, input.activeFocus ? 1 : 0.40) }
+                GradientStop { position: 1.0; color: Theme.soften(Theme.roseMagenta, input.activeFocus ? 1 : 0.62) } } }
+        SmoothRect { visible: Theme.rose && (field.invalid || input.activeFocus); anchors.fill: parent; radius: Theme.rIn; color: "transparent"
+            border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.dangerMi : Theme.ringInk }
         anchors.fill: parent
         radius: Theme.r1
         color: Theme.soften(Theme.void_, Theme.aBorder)
         border.width: input.activeFocus || field.invalid ? 2 : 1
-        border.color: field.invalid ? Theme.danger
+        border.color: field.invalid ? Theme.dangerMi
                     : input.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                    : Theme.soften(Theme.lookSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
+                    : Theme.soften(Theme.uiSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
     }
     // the built-in right-click menu, unless the caller brought one
     property bool _ownMenu: false
@@ -119,9 +140,9 @@ Item {
         anchors.leftMargin: Theme.s5
         anchors.rightMargin: Theme.s5
         verticalAlignment: TextInput.AlignVCenter
-        color: Theme.text
-        selectionColor: Theme.soften(Theme.tokenAccentInteractive, 0.45)
-        selectedTextColor: Theme.text
+        color: field.bleed ? Theme.mbW : Theme.textValue
+        selectionColor: field.bleed ? Theme.mbA(0.25) : Theme.rose ? Theme.soften(Theme.roseViolet, 0.60) : Theme.soften(Theme.tokenAccentInteractive, 0.45)
+        selectedTextColor: field.bleed ? Theme.mbW : Theme.textValue
         font.family: field.numeric ? Theme.fNum : Theme.fUi
         font.pixelSize: field.numeric ? Theme.tLabel : Theme.tBody
         selectByMouse: true
@@ -172,9 +193,12 @@ Item {
             renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
-            visible: input.text === "" && !input.activeFocus
+            // 2e: the hint stays while the box is empty, focused or not (Windows / macOS / the Settings search all keep
+            // it until you type); it only steps back a little under the caret
+            visible: input.text === "" && input.preeditText === ""
+            opacity: input.activeFocus ? 0.72 : 1
             text: field.placeholder
-            color: Theme.textDim
+            color: field.bleed ? Theme.mbT3 : Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             elide: Text.ElideRight

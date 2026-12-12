@@ -6,7 +6,7 @@
 //
 // The five layers are the house recipe (BarSeam § THE FIVE LAYERS, SetSlab,
 // WidgetGlass), at the size of one control and in the same order:
-//     1  the floor        Theme.elevated
+//     1  the floor        Theme.keepElevated
 //     2  the pane         Pane, fill Theme.panelMid
 //     3  the swell        the swellGround ramp
 //     4  the edge         GlassEdge, body 0
@@ -31,7 +31,7 @@ Item {
     CutRect {                                   // 1 · the floor
         anchors.fill: parent
         radius: isle.radius
-        color: Theme.soften(Theme.elevated, isle.floor)
+        color: Theme.soften(Theme.keepElevated, isle.floor)
     }
     Pane {                                      // 2 · the pane
         anchors.fill: parent
@@ -56,13 +56,13 @@ Item {
         radiusBR: isle.radius; radiusBL: isle.radius
         body: 0
         wash: 0
-        edging: Theme.edgeG(0.70 + 0.15 * isle.lit)
+        edging: 0.70 + 0.15 * isle.lit
     }
     CutRect {                                   // 5 · the seam
         anchors.fill: parent
         radius: isle.radius
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.seamC((Theme.lookMagma ? 0.62 : 0.45) + 0.40 * isle.lit)
+        borderColor: Theme.soften(Theme.lookSeam, (Theme.lookMagma ? 0.62 : 0.45) + 0.40 * isle.lit)
     }
 }

@@ -29,7 +29,7 @@ SetPage {
     Process {
         id: proc
         running: false
-        // these were `echo efi\t1` — the shell strips the backslash
+        // TRK-3451: these were `echo efi\t1` — the shell strips the backslash
         // (an unquoted `\t` is just `t`), so no line ever carried a real TAB
         // and the parser below matched nothing: every machine read "Not UEFI",
         // SB "—", TPM "NO" forever, with exit 0 so lastNote never fired.
@@ -62,7 +62,25 @@ SetPage {
     // ══ the page (suxyn batch 4, Direction A) ══════════════════════════
     // Secure Boot is said ONCE (it was the summary chip and a Firmware row again); the shield
     // follows it: security-high when on, security-low when off, security-medium when unread.
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "shield"; artState: ({ m: 1, n: page.sb === "1" ? 1 : 0 })
+            title: page.sb === "1" ? qsTr("Secure Boot is on") : page.sb === "0" ? qsTr("Secure Boot is off") : page.efi !== "1" ? qsTr("No Secure Boot here") : qsTr("Not reported")
+            status: page.sb === "1" ? qsTr("Verified start") : page.sb === "0" ? qsTr("Open start") : qsTr("Unknown"); statusTone: page.sb === "1" ? "ok" : "dim"
+            sub: page.sb === "1" ? qsTr("Only a signed system can start this computer") : page.sb === "0" ? qsTr("Any system on a drive can start this computer. It is changed in the firmware menu, not here.") : qsTr("The firmware gave no answer")
+            note: page.lastNote
+            reads: [
+                { label: qsTr("Firmware"), value: page.efi === "1" ? "UEFI" : qsTr("Legacy"), note: page.efi === "1" ? qsTr("the modern kind") : qsTr("cannot verify a start") },
+                { label: qsTr("TPM"), value: page.tpm === "1" ? qsTr("Here") : qsTr("None"), note: page.tpm === "1" ? qsTr("a safe place for keys") : qsTr("no chip for keys") } ]
+            SetButton { text: qsTr("Security"); icon: "shield"; onClicked: Bus.openSettings("security") }
+            SetButton { text: qsTr("About"); icon: "info"; onClicked: Bus.openSettings("about") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Secure Boot")
         tone: page.tone
         note: qsTr("Adding keys and turning Secure Boot on or off are done in the firmware setup screen, not here.")

@@ -28,12 +28,12 @@ SetPage {
     readonly property bool paintOn: SettingsStore.boolValue("swirl_enabled", true)
     readonly property string motion: SettingsStore.stringValue("swirl_motion", "ambient")
     readonly property bool musicOn: SettingsStore.boolValue("swirl_music", true)
-    // default MUST match Prefs.qml's adapter (true), the standing
+    // TRK-3711 · default MUST match Prefs.qml's adapter (true), the standing
     // rule on this page: the page and the shell are two readers of one file,
     // and a disagreeing default reads OFF here while the bar turns over.
     readonly property bool spectrumOn: SettingsStore.boolValue("bar_spectrum", true)
     readonly property bool mediaPop: SettingsStore.boolValue("media_bar_pop", true)
-    // SYNCED LYRICS. Default MUST match Prefs.qml's adapter
+    // TRK-3812 · SYNCED LYRICS. Default MUST match Prefs.qml's adapter
     // (false), the standing rule at the top of this file — and here it is
     // more than a display bug: a page that read ON while the shell read OFF
     // would be telling the owner he had consented to something he had not.
@@ -59,7 +59,7 @@ SetPage {
     // the caption Prefs.nearPlate, the switch the store, and could disagree)
     readonly property bool planetOn: SettingsStore.boolValue("magma_planet", true)
     readonly property bool helpOn: SettingsStore.boolValue("settings_help", false)
-    // PAINT STRENGTH. `swirl_intensity` is read by nine surfaces
+    // TRK-3492 · PAINT STRENGTH. `swirl_intensity` is read by nine surfaces
     // (Bar, BarSeam, Spill, Frame, SidePanel x2, Launcher, PowerMenu,
     // SwirlChip) and the GTK Settings twin has shipped a slider for it since
     // nyxus_settings.py:4412 — but this page, the one the shell actually
@@ -69,13 +69,13 @@ SetPage {
     readonly property real paintStrength: SettingsStore.numberValue("swirl_intensity", 1.0)
     // Swirl speed of the living-fog bar. Default MUST match Prefs.qml's adapter (1.0).
     readonly property real fogSpeed: SettingsStore.numberValue("bar_fog_speed", 1.0)
-    // Q-002b · pause when away. Default MUST match Prefs.qml's adapter (true).
-    readonly property bool awayPause: SettingsStore.boolValue("bar_fog_away_pause", true)
     // TRK-3361/3312 · the control paint. Defaults here MUST match Prefs.qml's
     // adapter defaults, or the page reads OFF on a fresh HOME while the shell
     // paints — the page and the shell are two readers of one file.
     readonly property bool controlPaint: SettingsStore.boolValue("swirl_controls", false)
     readonly property real controlSpeed: SettingsStore.numberValue("swirl_control_speed", 0.55)
+    // ROSE (decision #97). Default MUST match Prefs.qml's adapter (true).
+    readonly property bool roseOn: SettingsStore.boolValue("material_rose", true)
     readonly property string sky: SettingsStore.stringValue("sky_mode", "headliner")
     readonly property string startStyle: SettingsStore.stringValue("launcher_style", "daily")
 
@@ -96,7 +96,7 @@ SetPage {
         return u.indexOf("file://") === 0 ? u.slice(7) : u;
     }
 
-    // Ghostty is not QML and cannot bind to Prefs.lookSet. The
+    // TRK-4219: Ghostty is not QML and cannot bind to Prefs.lookSet. The
     // static config includes a generated override, so every Settings writer
     // that changes look_set also asks the terminal generator to refresh it.
     function writeGhosttyLook(look) {
@@ -138,7 +138,7 @@ SetPage {
         onExited: function (code) { page.track(code, qsTr("Could not switch the sound theme.")); }
     }
 
-    // the lyrics helper probe. One shot, when the page opens, and
+    // TRK-3812 · the lyrics helper probe. One shot, when the page opens, and
     // never again — `--probe` makes NO network request by design (see
     // `lyricsHelper` above). An exit code that is not 0, or a body that does
     // not parse, both mean "not installed", because an answer we cannot read
@@ -163,7 +163,10 @@ SetPage {
         }
     }
 
-    Component.onCompleted: lyricsProbe.running = true
+    // The terminal's look file is generated when this page opens, so a terminal that has never seen a look
+    // switch still gets the current look's colours (audit m-11). The generator skips the write when the file
+    // already says the same thing.
+    Component.onCompleted: { lyricsProbe.running = true; page.writeGhosttyLook(page.lookSet === "magma" ? "magma" : "ice"); }
 
     // ⚠ The four OTHER manifest items need no code here and that is the
     // design: the Sigil, the lock scene's fallback, the greeter subject and
@@ -183,17 +186,53 @@ SetPage {
     // ══ LOOK ═══════════════════════════════════════════════════════════
     // Theme, mark and panel corners — the three whole-shell pickers. Each
     // was a pair of stones; each is now one segmented choice.
-    SetInstLook {}
+    // ══ settings-hub-1211 · THE HERO (black from the glass): the desktop as it looks now ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "look"
+            title: qsTr("Black from the glass")
+            status: qsTr("In use")
+            sub: qsTr("Black pools bleed out of the plum glass, and white is the only light. The bar, the lock screen and sign-in keep their own look.")
+            reads: [
+                { label: qsTr("Blacks"), value: Theme.mbGlass ? qsTr("Onyx + Jet") : qsTr("Flat"), note: Theme.mbGlass ? qsTr("built as real black glass") : qsTr("solid pools, no depth") },
+                { label: qsTr("Worn spots"), value: Prefs.reducedTransparency ? qsTr("None") : [qsTr("None"), qsTr("A little"), qsTr("Some"), qsTr("A lot")][Math.max(0, Math.min(3, Prefs.themeWear))], pips: 3, pipsOn: Prefs.reducedTransparency ? 0 : Math.max(0, Math.min(3, Prefs.themeWear)), note: Prefs.reducedTransparency ? qsTr("off: Reduce transparency") : qsTr("where the glass shows") },
+                { label: qsTr("Sky"), value: page.sky === "headliner" ? qsTr("Starlight") : page.sky === "layers" ? qsTr("Layers") : qsTr("Picture"), note: qsTr("behind your windows"), go: function () { Bus.openSettings("wallpaper"); } },
+                { label: qsTr("Bar"), value: page.paintOn ? qsTr("Swirls") : qsTr("Still"), note: page.paintOn ? (page.motion === "hover" ? qsTr("move when you point") : qsTr("always moving")) : qsTr("no living paint") } ]
+            SetButton { text: qsTr("Wallpaper"); icon: "img"; onClicked: Bus.openSettings("wallpaper") }
+            SetButton { text: qsTr("Fonts & text size"); icon: "type"; onClicked: Bus.openSettings("fonts") }
+            SetButton { text: qsTr("Desktop widgets"); icon: "clock"; onClicked: Bus.openSettings("widgets") }
+        }
+    }
+    // the look's own two dials (until now they were settings-file keys only)
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetCard {
+            heading: qsTr("Black from the glass")
+            SetRow { icon: "layers"; title: qsTr("Black glass"); sub: Prefs.themeBlackGlass ? qsTr("On · every black has depth, like thick dark glass") : qsTr("Off · flat black, lighter on the graphics chip")
+                SetSwitch { tone: page.tone; checked: Prefs.themeBlackGlass; onToggled: function (v) { SettingsStore.setValue("theme_black_glass", v); } } }
+            SetRow { icon: "drop"; title: qsTr("Worn spots"); sub: Prefs.reducedTransparency ? qsTr("Held at none while Reduce transparency is on") : qsTr("How much plum glass shows through the black; never behind a reading")
+                SetChoice { tone: page.tone; value: String(Prefs.themeWear); options: [{ value: "0", label: qsTr("None") }, { value: "1", label: qsTr("Little") }, { value: "2", label: qsTr("Some") }, { value: "3", label: qsTr("A lot") }]
+                    onChosen: function (v) { SettingsStore.setValue("theme_wear", parseInt(v, 10)); } } }
+            SetRow { icon: "star"; title: qsTr("White app icons"); sub: Prefs.iconsWhite ? qsTr("On · other programs' icons are drawn in white") : qsTr("Off · other programs keep their own icon colours")
+                SetSwitch { tone: page.tone; checked: Prefs.iconsWhite; onToggled: function (v) { SettingsStore.setValue("icons_white", v); } } }
+        }
+    }
+
+    SetInstLook { visible: !Theme.mxBleed }
 
     SetCard {
         heading: qsTr("Look")
         tone: page.tone
         brief: qsTr("The look, the mark, and the corners of the shell's panels.")
-        note: qsTr("One look for the whole system: glacier living paint, plum, and Starlight, with copper for what is active or selected.")
+        note: (Theme.mxBleed ? qsTr("One look for the whole system: black from the plum glass, Starlight behind it, and white as the only light.")
+                             : qsTr("One look for the whole system: glacier living paint, plum glass and Starlight, with a warm light for what is active or selected."))
               + " " + qsTr("NYXUS is the default. The mark moves five things only: the mark on the bar, the lock fallback, the login screen, system sounds, and the password mask. Desktop paint and widgets are the Desktop theme below.")
               + " " + qsTr("Cut corners instead of round ones, the way the login card is. It applies to the desktop\u2019s own panels, the surfaces things sit on. App windows keep their rounded corners because the compositor cannot draw cut ones. Switches, sliders and rows stay round on purpose: a cut corner means a surface, a round one means a control. Rounded is the standard look and nothing changes until you pick Cut.")
 
-        // ONE LOOK (decision #19, AUD-028). Glacier + copper is the only look offered. The magma
+        // ONE LOOK (decision #19, AUD-028). Glacier is the only look offered. The magma
         // look stays in the code, parked: nothing here lets you pick it. The row is a plain readout
         // (no choice, nothing to write). Only a machine that is ALREADY wearing magma (an old
         // settings file) gets one button, to come home; it is the same write the ICE stone made.
@@ -201,7 +240,7 @@ SetPage {
             icon: "flake"
             title: qsTr("Theme")
             sub: page.lookSet === "magma" ? qsTr("An older look is on · one tap returns to Glacier")
-                                           : qsTr("Glacier and copper · the one look")
+                                           : qsTr("Glacier · the one look")
             SetButton {
                 visible: page.lookSet === "magma"
                 text: qsTr("Return to Glacier")
@@ -222,11 +261,58 @@ SetPage {
                 visible: page.lookSet !== "magma"
                 renderType: Theme.textCrisp
                 text: qsTr("GLACIER")
-                color: Theme.accent
+                color: Theme.mxBleed ? Theme.mbT2 : Theme.accInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.instTCap
                 font.weight: Font.DemiBold
                 font.letterSpacing: 1.4
+            }
+        }
+
+        SetRow {
+            icon: "drop"
+            title: qsTr("Rose material")
+            visible: !Theme.mxBleed       // one look (12-12): a switch back to an older look is not offered while the one look is on; the setting stays
+            sub: page.roseOn ? qsTr("Controls are lit from below, in the colours of the rose")
+                             : qsTr("Off \u00b7 the earlier glass look")
+            SetSwitch {
+                tone: page.tone
+                checked: page.roseOn
+                onToggled: function (v) { SettingsStore.setValue("material_rose", !page.roseOn); }
+            }
+        }
+
+        // 2e (12-11): the theme master gets its own switch. It was only the settings key theme_master (the one-step
+        // rollback), so turning the look on or off meant editing a file; a look you can wear needs a place in Settings.
+        // The bar, lock and login screen never change with it.
+        SetRow {
+            icon: "layers"
+            title: qsTr("Theme master")
+            visible: !Theme.mxBleed       // one look (12-12): as above
+            sub: Prefs.themeMaster ? qsTr("On \u00b7 three blacks, soft white type and one light")
+                                   : qsTr("Off \u00b7 the look before the master")
+            SetSwitch {
+                tone: page.tone
+                checked: Prefs.themeMaster
+                onToggled: function (v) { SettingsStore.setValue("theme_master", !Prefs.themeMaster); }
+            }
+        }
+
+        // theme-master-1211: the ONE light every reading is drawn in (ring arcs, bars, graph tips, lamps, the seconds).
+        // One token swap (Theme.mxL / mxL2 / mxLcore); nothing else changes.
+        SetRow {
+            icon: "sun"
+            title: qsTr("Light")
+            sub: Prefs.themeMaster ? qsTr("The colour every reading glows in") : qsTr("Used by the theme master \u00b7 turn it on above")
+            visible: available && !Theme.mxBleed      // black from the glass has one light, white: this choice would do nothing
+            available: Prefs.themeMaster
+            unavailableReason: qsTr("Turn on the theme master to choose its light")
+            SetChoice {
+                key: "light_tone"
+                defaultValue: "gold"
+                options: [{ value: "gold", label: qsTr("GOLD") },
+                          { value: "cream", label: qsTr("CREAM") }]
+                tone: page.tone
             }
         }
 
@@ -405,24 +491,6 @@ SetPage {
             }
         }
 
-        // Q-002b (owner, decision #28). The fog holds still on the frame it is showing after 5 minutes with no
-        // keyboard or mouse input and no music playing (AwayWatch: the same rule the window glow uses; a video
-        // that keeps the screen awake counts as being there), and carries on from that frame the moment you
-        // are back. While it is held it costs nothing. Writes key: "bar_fog_away_pause" (default true).
-        SetRow {
-            icon: "sleep"
-            title: qsTr("Pause the bar animation when you're away")
-            available: page.paintOn
-            sub: page.awayPause
-                 ? qsTr("Holds still after 5 minutes with no input or music, and carries on when you're back")
-                 : qsTr("Off · the swirls keep moving while you're away")
-            SetSwitch {
-                tone: page.tone
-                checked: page.awayPause
-                onToggled: function (v) { SettingsStore.setValue("bar_fog_away_pause", !page.awayPause); }
-            }
-        }
-
         SetRow {
             icon: "layers"
             title: qsTr("Filaments")
@@ -463,7 +531,7 @@ SetPage {
             }
         }
 
-        // ── the swirl colour, which does nothing under MAGMA ───
+        // ── TRK-4161 · the swirl colour, which does nothing under MAGMA ───
         // Owner: "anything clicked on actually works and goes to what it
         // should go to". Theme.paintRamp opens with `if (lookMagma) return
         // theme.lookLayer;` and never reads Prefs.swirlPreview, so under MAGMA
@@ -555,7 +623,7 @@ SetPage {
                 }
             }
 
-            // THE NEAR PLATE SWITCH. Only shown under MAGMA,
+            // TRK-4165 — THE NEAR PLATE SWITCH. Only shown under MAGMA,
             // because that is the only look that mounts a near plate over
             // Starlight; on ICE the key reads true and does nothing, and a
             // switch that does nothing is what this page is audited to not
@@ -660,7 +728,7 @@ SetPage {
             }
         }
 
-        // THE MUSIC VISUALISER. Owner 2026-09-01, having seen it:
+        // TRK-3711 · THE MUSIC VISUALISER. Owner 2026-09-01, having seen it:
         // "yes it will need its own setting."
         //
         // Directly under FOLLOW MUSIC and dependent on it: the row is
@@ -721,7 +789,7 @@ SetPage {
         tone: page.tone
         note: qsTr("When anything is playing (YouTube Music, Nyxus Media, a browser) a player card sits above the bar. The chevron docks it into the right of the bar, the same place a notice uses. Click that line to raise the card. The clock stays the clock. Opening Media is a separate app. Synced lyrics send only the artist, title and length of the playing track to lrclib.net, and each track is asked about once.")
 
-        // SYNCED LYRICS — the one control in this build that lets
+        // TRK-3812 · SYNCED LYRICS — the one control in this build that lets
         // anything leave the machine, so the sub IS the consent and it
         // names the site. That is why this sub is the one on the page that
         // is allowed to run past one line: the full consent text stays.
@@ -761,7 +829,7 @@ SetPage {
         }
     }
 
-    // the only control over how much of ITSELF this window says.
+    // TRK-4170 — the only control over how much of ITSELF this window says.
     //
     // Owner: "i dont remember all the texts under everything i thought i got
     // rid of that and made it look more professnla". He was right that it was
@@ -792,7 +860,7 @@ SetPage {
         }
     }
 
-    // the sky and the Start style used to have FULL
+    // TRK-3424/TRK-3425: the sky and the Start style used to have FULL
     // pickers here AND on their own pages — the same key sold twice, and
     // this page's reset row reset settings that belong to Background and
     // Taskbar. One owner each now (Background owns `sky_mode`, it has the
@@ -824,7 +892,7 @@ SetPage {
         }
     }
 
-    // every key this page writes, and ONLY this page's keys:
+    // TRK-1261 — every key this page writes, and ONLY this page's keys:
     // `sky_mode` and `launcher_style` left with their pickers (TRK-3424/25).
     // ⚠ `mark_theme` IS IN THIS LIST NOW, AND THE `onCleared` HANDLER IS WHY.
     // TRK-3746. It was excluded until 2026-09-06 for a real reason, recorded
@@ -849,10 +917,10 @@ SetPage {
     // belong to their pickers (TRK-3424/25), not to this page.
     SetResetRow {
         what: qsTr("Appearance")
-        keys: ["panel_chamfer", "mark_theme", "look_set",
+        keys: ["material_rose", "panel_chamfer", "mark_theme", "look_set",
                "swirl_enabled", "swirl_motion", "swirl_music", "swirl_mode",
                "swirl_intensity", "bar_spectrum", "bar_viz_strength", "bar_viz_size", "lyrics_online",
-               "swirl_controls", "swirl_control_speed", "bar_fog_away_pause",
+               "swirl_controls", "swirl_control_speed",
                "media_bar_pop", "settings_help"]
         onCleared: {
             soundTheme.command = ["env", page.execPath, "nyxus-sound",

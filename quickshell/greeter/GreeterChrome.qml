@@ -73,7 +73,7 @@ Item {
     //
     // ⚠ THE ICE ARM IS BYTE-IDENTICAL TO WHAT WAS HERE. Two of these turned
     // out to already BE Theme values under ICE — "#c9d0e8" is exactly
-    // Theme.textMuted's ICE arm and "#edf1ff" is exactly Theme.text's — which
+    // Theme.textMuted's ICE arm and "#edf1ff" is exactly Theme.keepText's — which
     // is good evidence this file was forked off the tokens rather than picked
     // independently. The other four have no exact token, so the ICE literal
     // is kept verbatim rather than snapped to the nearest one. Making ICE
@@ -83,17 +83,17 @@ Item {
     readonly property bool _magma: Theme.lookMagma
     // Clock. Core Text under MAGMA: the spec's crisp cream, because the clock
     // is the largest and most-read thing on the screen.
-    readonly property color text: _magma ? Theme.text : "#c9d0e8"
+    readonly property color text: _magma ? Theme.keepText : "#c9d0e8"
     // Date, network, battery, resting power glyphs. Secondary Text: the ash
     // grey the spec asks descriptions to fade to.
-    readonly property color dim: _magma ? Theme.textDim : "#7a869f"
+    readonly property color dim: _magma ? Theme.keepTextDim : "#7a869f"
     // Power buttons on hover. Base Crust ground, Cooling Rock frame — the
     // spec's "group sections using the dark rust to separate them
     // structurally", at the smallest scale in the build.
-    readonly property color hoverFill: _magma ? Theme.elevated : "#16222a"
+    readonly property color hoverFill: _magma ? Theme.keepElevated : "#16222a"
     readonly property color hoverEdge: _magma ? Theme.lookSeam : "#2b4450"
-    readonly property color restEdge:  _magma ? Theme.surface  : "#1a2830"
-    readonly property color hoverText: _magma ? Theme.text     : "#edf1ff"
+    readonly property color restEdge:  _magma ? Theme.keepSurface  : "#1a2830"
+    readonly property color hoverText: _magma ? Theme.keepText     : "#edf1ff"
     readonly property int pad: 34
 
     // ── clock ────────────────────────────────────────────────────────────────
@@ -254,7 +254,7 @@ Item {
                 width: 200
                 height: menuCol.implicitHeight + 12
                 radius: 10
-                color: Theme.soften(Theme.void_, 0.92)
+                color: Theme.soften(Theme.keepVoid_, 0.92)
                 border.width: 1
                 border.color: chrome.hoverEdge
                 focus: powerBtn.open

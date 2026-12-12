@@ -74,7 +74,7 @@ RowLayout {
     SetButton {
         visible: act.js === "" && !act.inst
         small: act.compact
-        primary: true
+        primary: !Theme.mxBleed || !act.compact       // one solid-white object per page: a list row's Install is a pool
         icon: "dl"
         text: qsTr("Install")
         enabled: act.store !== null

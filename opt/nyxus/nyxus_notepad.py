@@ -48,10 +48,10 @@ except Exception:
     HAIRLINE_WHITE='rgba(255, 255, 255, 0.10)'
     HAIRLINE_INK='rgba(0, 0, 0, 0.45)'
     RADIUS_CARD=14; RADIUS_PILL=12; RADIUS_INPUT=10
-    GLACIER_PEAK='#eefcff'      # glacier[6] · the focus rung
-    GLACIER_INTERACTIVE='#7fe8ff'  # glacier[0] · the accent line
-    GLACIER_DEEP='#274b7a'      # glacier[3] · a rule, a dim edge
-    ELEVATED='#071318'          # the raised ground a code block sits on
+    GLACIER_PEAK='#fbf4ff'      # glacier[6] · the focus rung
+    GLACIER_INTERACTIVE='#cba0ff'  # glacier[0] · the accent line
+    GLACIER_DEEP='#3a268a'      # glacier[3] · a rule, a dim edge
+    ELEVATED='#100b26'          # the raised ground a code block sits on
     FONT_UI='Inter'; FONT_MONO='JetBrains Mono'; FONT_DISPLAY='Inter Display'
     def format_css(t):
         _d = {
@@ -156,7 +156,7 @@ _ND = _accent_depth("notepad")
 
 CSS = format_css("""
 * {{ font-family: 'Inter Display', 'Inter', 'Sans'; }}
-/* ⚠ 2026-08-28, THE BODY IS TWO LAYERS, NOT ONE FILL.
+/* ⚠ 2026-08-28, TRK-3275 — THE BODY IS TWO LAYERS, NOT ONE FILL.
  * Owner, 2026-08-27: the apps must carry the widgets' look, "those colours,
  * how they blend ... I think it's from the different layers or something."
  * A widget is a translucent `Theme.panelMid` paint with the swellGround ramp
@@ -740,16 +740,6 @@ def save_state(state: dict) -> None:
 
 # ── Main application ──────────────────────────────────────────────────────
 
-def _state_log(name):
-    """Per-user log path under $XDG_STATE_HOME (0700), never a shared /tmp name (S-17)."""
-    d = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "nyxus")
-    try:
-        os.makedirs(d, mode=0o700, exist_ok=True)
-    except OSError:
-        pass
-    return os.path.join(d, name)
-
-
 class NyxusNotepad(Adw.Application):
     def __init__(self):
         # HANDLES_COMMAND_LINE so a path on argv is actually opened. Without it
@@ -776,7 +766,7 @@ class NyxusNotepad(Adw.Application):
         try:
             self._build_ui()
         except Exception:
-            log = _state_log("notepad.log")
+            log = "/tmp/nyxus-notepad.log"
             try:
                 with open(log, "a") as f:
                     f.write("activate crash:\n")
@@ -1679,7 +1669,7 @@ if __name__ == "__main__":
     try:
         NyxusNotepad().run(sys.argv)
     except Exception:
-        log = _state_log("notepad.log")
+        log = "/tmp/nyxus-notepad.log"
         try:
             with open(log, "w") as f: traceback.print_exc(file=f)
         except Exception: pass

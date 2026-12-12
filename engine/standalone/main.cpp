@@ -16,6 +16,10 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QElapsedTimer>
+#include <QLockFile>
+#include <QStandardPaths>
+#include <QThread>
+#include <memory>
 #include "devhooks.h"
 #include "coverprovider.h"
 #include <QtQml/qqmlextensionplugin.h>
@@ -60,9 +64,36 @@ int main(int argc, char *argv[])
     // Single instance. The running player owns the MPRIS name; a second
     // launch hands its files over and asks the first window to come forward
     // instead of starting a second engine on the same library and queue.
+    //
+    // The name alone left a gap: it is claimed only once the QML has loaded,
+    // a few seconds in, and on 12-09 a second launch inside that gap started a
+    // second engine. The two scanned the same library at once, one blocked on
+    // the other's write lock, and closing it aborted the app (core dump). So
+    // the first copy also takes a lock file the moment it starts; a launch that
+    // finds it taken waits for the name to appear and hands over to it.
     const QString busName = QStringLiteral("org.mpris.MediaPlayer2.nyxus_media");
     QDBusConnection bus = QDBusConnection::sessionBus();
-    if (bus.isConnected() && !qEnvironmentVariableIsSet("NYXUS_MEDIA_MULTI")
+    const bool multi = qEnvironmentVariableIsSet("NYXUS_MEDIA_MULTI");
+    std::unique_ptr<QLockFile> instanceLock;
+    bool otherStarting = false;
+    if (!multi) {
+        QString dir = QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation);
+        if (dir.isEmpty()) dir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+        QDir().mkpath(dir);
+        instanceLock = std::make_unique<QLockFile>(dir + QStringLiteral("/nyxus-media-app.lock"));
+        instanceLock->setStaleLockTime(0);    // only a dead owner's lock is stale
+        otherStarting = !instanceLock->tryLock(0);
+    }
+    if (otherStarting && bus.isConnected()) {
+        QElapsedTimer waited; waited.start();
+        while (!bus.interface()->isServiceRegistered(busName).value() && waited.elapsed() < 20000)
+            QThread::msleep(100);
+    }
+    if (otherStarting && !(bus.isConnected() && bus.interface()->isServiceRegistered(busName).value())) {
+        qInfo().noquote() << "Nyxus Media is already starting; not opening a second copy";
+        return 0;
+    }
+    if (bus.isConnected() && !multi
         && bus.interface()->isServiceRegistered(busName).value()) {
         const QString path = QStringLiteral("/org/mpris/MediaPlayer2");
         if (!openArgs.isEmpty()) {

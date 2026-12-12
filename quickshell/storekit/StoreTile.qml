@@ -31,15 +31,16 @@ Item {
     Keys.onRightPressed: { var n = tile.nextItemInFocusChain(true); if (n) n.forceActiveFocus(); }
     Keys.onLeftPressed: { var n = tile.nextItemInFocusChain(false); if (n) n.forceActiveFocus(); }
 
-    SmoothRect {
+    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+        roseRadius: Theme.rPlate; hot: hov.hovered; pressed: tap.pressed
         anchors.fill: parent
         radius: Theme.r2
-        color: Theme.soften(Theme.void_, tile.hot ? 0.50 : 0.34)
+        color: Theme.soften(Theme.swaVoid, tile.hot ? 0.50 : 0.34)
         border.width: Theme.hair
-        border.color: tile.hot ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+        border.color: tile.hot ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
         Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
     }
-    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: hov.hovered; pressed: tap.pressed }
+    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: hov.hovered; pressed: tap.pressed }
     Rectangle {
         anchors.fill: parent
         anchors.margins: -2
@@ -47,7 +48,7 @@ Item {
         color: "transparent"
         visible: tile.activeFocus
         border.width: 2
-        border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaRingInk, Theme.aFocus)) : Theme.soften(Theme.swaRingInk, Theme.aFocus)
     }
 
     ColumnLayout {
@@ -70,8 +71,9 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: tile.app.name || tile.app.id || ""
-                    color: Theme.text
+                    color: Theme.swaText
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
@@ -80,8 +82,9 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: tile.app.summary || ""
-                    color: Theme.textMuted
+                    color: Theme.swaTextMuted
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     wrapMode: Text.WordWrap
@@ -97,20 +100,21 @@ Item {
             spacing: Theme.s3
             StoreChip {
                 text: tile.store ? tile.store.srcLabel(tile.app) : ""
-                tone: tile.store ? tile.store.srcColor(tile.app) : Theme.accent
+                tone: tile.store ? tile.store.srcColor(tile.app) : Theme.swaAccInk
             }
             StoreChip {
                 visible: tile.upd !== null
                 text: qsTr("Update")
-                tone: Theme.copper
+                tone: Theme.swaWeave
             }
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: tile.upd === null
+                textFormat: Text.PlainText
                 text: tile.inst ? qsTr("Installed") : (tile.store ? tile.store.fmtBytes(tile.app.instSize) : "")
-                color: tile.inst ? Theme.ok : Theme.textDim
-                font.family: Theme.fNum
+                color: tile.inst ? Theme.swaOkMi : Theme.swaTextDim
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
             }

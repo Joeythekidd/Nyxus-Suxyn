@@ -1,5 +1,5 @@
 pragma Singleton
-// Nyxus Suxyn — THE ROOMS: the one source of truth.
+// Nyxus Suxyn — THE ROOMS: the one source of truth (TRK-1700).
 //
 // WHY A SINGLETON. Four things need to know which workspace a room sits on:
 // the arrow keys, the map's click, the carry move and the shelf launch. Two
@@ -85,6 +85,10 @@ Singleton {
     }
     function tint(name) {
         var key = (map.colors && map.colors[name]) ? map.colors[name] : "";
+        // Under the look a room is marked by white light, never by a colour: the per-room colour names in the map
+        // file are raw Theme tokens, and the fallback was tealGlow, which is the old cream (#E6C79C). the owner 12-12:
+        // "it still shows the old yellow-ish / cream colour. It doesn't belong."
+        if (Theme.mxBleed) return Theme.mbW;
         var v = key !== "" ? Theme[key] : undefined;
         return (v !== undefined && v !== null) ? v : Theme.tealGlow;
     }
@@ -96,7 +100,7 @@ Singleton {
         var w = (map.wallpapers || {})[name];
         return (typeof w === "string" && w !== "") ? w : "";
     }
-    // how many windows sit in a room. `lastIpcObject` does not stream,
+    // how many windows sit in a room. `lastIpcObject` does not stream (WIP-117),
     // so callers refresh before they show — `refresh()` is the one place that
     // asks, and nothing here polls.
     function countOf(ws) {
@@ -125,6 +129,9 @@ Singleton {
     property int queuedWs: 0
     property string queuedAxis: "horizontal"
     property string lastDir: ""
+    // the last workspace the compositor reported to THIS shell process; 0 = none yet (see onFocusedWorkspaceChanged)
+    property int knownWs: 0
+    Component.onCompleted: rooms.knownWs = rooms.focusedWs
     readonly property int liveWs: intentWs > 0 ? intentWs : focusedWs
     readonly property string room: roomOfWs(liveWs)
     readonly property string roomLabel: room !== "" ? labelOf(room) : ""
@@ -301,7 +308,12 @@ Singleton {
         target: Hyprland
         function onFocusedWorkspaceChanged() {
             rooms.syncIntent();
-            if (!stepProc.running && rooms.queuedWs === 0) rooms.arrived(rooms.room, rooms.lastDir);
+            // The first workspace this shell ever hears about is not a move: it is the compositor telling a freshly
+            // started (or reloaded) shell where the person already is. Announcing it put the map and the nameplate
+            // on screen after every reload (the owner 12-12). Only a change from a KNOWN workspace is an arrival.
+            var first = rooms.knownWs === 0;
+            rooms.knownWs = rooms.focusedWs;
+            if (!first && !stepProc.running && rooms.queuedWs === 0) rooms.arrived(rooms.room, rooms.lastDir);
             rooms.lastDir = "";
         }
         function onRawEvent(event) {

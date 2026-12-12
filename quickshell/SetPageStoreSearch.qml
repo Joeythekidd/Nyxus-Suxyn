@@ -203,6 +203,18 @@ SetPage {
     }
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "find"; artState: ({ n: page.ranQuery !== "" && page.res ? page.totalFound : 0 })
+        heroTitle: page.busyKey !== "" ? qsTr("Installing") : page.searching ? qsTr("Searching…") : page.ranQuery !== "" && page.res ? (page.totalFound === 0 ? qsTr("Nothing found") : page.totalFound === 1 ? qsTr("1 app found") : qsTr("%1 apps found").arg(page.totalFound)) : qsTr("Find an app")
+        heroSub: page.ranQuery !== "" ? qsTr("For “%1”").arg(page.ranQuery) : qsTr("Type a name, or what you want to do, in the search below")
+        heroReads: [
+            { label: qsTr("System"), value: qsTr("Always"), note: qsTr("searched first") },
+            { label: qsTr("Flatpak"), value: page.includeFlatpak ? qsTr("On") : qsTr("Off"), note: page.includeFlatpak ? qsTr("searched too") : qsTr("not searched") },
+            { label: qsTr("AUR"), value: page.includeAur ? qsTr("On") : qsTr("Off"), note: page.includeAur ? qsTr("searched too") : qsTr("not searched") } ]
+        heroActions: Component { Flow { spacing: 8
+            SetButton { text: qsTr("Open the Store"); icon: "bag"; onClicked: Bus.openStore() }
+            SetButton { text: qsTr("Where it looks"); icon: "gear"; onClicked: Bus.openSettings("app-store") }
+        } }
         label: qsTr("Search")
         status: page.busyKey !== "" ? qsTr("Installing") : (page.searching ? qsTr("Searching") : (page.ranQuery !== "" && page.res ? qsTr("%1 found").arg(page.totalFound) : qsTr("Ready")))
         level: page.txBad ? 1 : (page.searching || page.busyKey !== "" || page.ranQuery !== "" ? 0 : -1)

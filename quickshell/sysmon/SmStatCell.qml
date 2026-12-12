@@ -12,7 +12,7 @@ Item {
     property string label: ""
     property string value: ""
     property string sub: ""
-    property color valueColor: Theme.text
+    property color valueColor: Theme.swaText
     property string tip: ""
     Layout.fillWidth: true
     implicitHeight: scCol.implicitHeight
@@ -23,6 +23,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: sc.label
             color: FaceKit.instDim
             font.family: Theme.fUi
@@ -36,7 +37,7 @@ Item {
             Layout.fillWidth: true
             text: sc.value
             color: sc.valueColor
-            font.family: Theme.fNum
+            font.family: Theme.swaNum
             font.pixelSize: Theme.tBody
             font.weight: Font.DemiBold
             font.features: ({ "tnum": 1 })
@@ -46,6 +47,7 @@ Item {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             visible: sc.sub.length > 0
+            textFormat: Text.PlainText
             text: sc.sub
             color: FaceKit.instMuted
             font.family: Theme.fUi

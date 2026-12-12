@@ -73,7 +73,7 @@ Item {
         if (v.source.length && v.autoPlay && v.active) player.play();
     }
 
-    Rectangle { anchors.fill: parent; color: Theme.void_; radius: Theme.r2 }    // true black behind video
+    Rectangle { anchors.fill: parent; color: Theme.swaVoid; radius: Theme.r2 }    // true black behind video
     MediaPlayer {
         id: player
         videoOutput: out
@@ -105,14 +105,14 @@ Item {
     Timer { id: tapWait; interval: 260; onTriggered: v.toggle() }
 
     // the big play mark while paused
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.55); SwaPool {}
         visible: !v.playing && v.error.length === 0 && v.source.length > 0
         anchors.centerIn: parent
         width: 76; height: 76; radius: 38
-        color: Theme.soften(Theme.void_, 0.55)
-        border.width: Theme.strokeW(1.5)
-        border.color: Theme.soften(Theme.text, 0.7)
-        SetGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: 3; name: "play"; size: 30; color: Theme.text }
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.55)
+        border.width: 1
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaTextValue, 0.7)
+        SetGlyph { plain: Theme.mxBleed; mx: Theme.mx; anchors.centerIn: parent; anchors.horizontalCenterOffset: 3; name: "play"; size: 30; color: Theme.swaTextValue }
     }
     SetEmpty {
         visible: v.error.length > 0
@@ -142,8 +142,8 @@ Item {
             PhotosBtn { mark: "+10"; size: 34; tip: qsTr("Forward 10 seconds (L)"); onTapped: v.skip(10) }
             Text {
                 text: v.clock(v.pos)
-                color: Theme.text
-                font.family: Theme.fNum
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
                 Layout.leftMargin: Theme.s2
@@ -160,28 +160,28 @@ Item {
                     width: parent.width
                     height: scrMa.containsMouse || scrMa.pressed ? 6 : 4
                     radius: 3
-                    color: Theme.soften(Theme.text, 0.16)
-                    Rectangle { width: parent.width * scr.f; height: parent.height; radius: 3; color: Theme.accent }
+                    color: Theme.soften(Theme.swaWashInk, 0.16)
+                    Rectangle { width: parent.width * scr.f; height: parent.height; radius: 3; color: Theme.swaAccInk }
                 }
                 Rectangle {
                     visible: scrMa.containsMouse || scrMa.pressed
                     x: scr.width * scr.f - 7
                     anchors.verticalCenter: parent.verticalCenter
                     width: 14; height: 14; radius: 7
-                    color: Theme.text
+                    color: Theme.swaTextValue
                 }
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.92); SwaPool {}
                     visible: scrMa.containsMouse
-                    x: Theme.px(Math.max(0, Math.min(scr.width - width, scrMa.mouseX - width / 2)))
+                    x: Math.max(0, Math.min(scr.width - width, scrMa.mouseX - width / 2))
                     y: -height - 4
                     width: hoverT.implicitWidth + 12; height: hoverT.implicitHeight + 6; radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.92)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.92)
                     Text {
                         id: hoverT
                         anchors.centerIn: parent
                         text: v.clock(v.dur * Math.max(0, Math.min(1, scrMa.mouseX / Math.max(1, scr.width))))
-                        color: Theme.text
-                        font.family: Theme.fNum
+                        color: Theme.swaTextValue
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
                     }
@@ -199,8 +199,8 @@ Item {
             }
             Text {
                 text: v.clock(v.dur)
-                color: Theme.textMuted
-                font.family: Theme.fNum
+                color: Theme.swaTextSoft
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
                 Layout.rightMargin: Theme.s2
@@ -234,8 +234,8 @@ Item {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width; height: 4; radius: 2
-                    color: Theme.soften(Theme.text, 0.16)
-                    Rectangle { width: parent.width * (v.muted ? 0 : v.volume); height: parent.height; radius: 2; color: Theme.text }
+                    color: Theme.soften(Theme.swaWashInk, 0.16)
+                    Rectangle { width: parent.width * (v.muted ? 0 : v.volume); height: parent.height; radius: 2; color: Theme.swaTextValue }
                 }
                 MouseArea {
                     anchors.fill: parent

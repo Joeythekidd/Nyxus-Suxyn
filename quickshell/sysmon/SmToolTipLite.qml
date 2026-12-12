@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import QtQuick.Shapes
 
 // A small hover hint (no new window: drawn in the app's own layer).
-Rectangle {
+Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.94); SwaPool {}
     id: tt
     property string text: ""
     property bool shown: false
@@ -18,16 +18,17 @@ Rectangle {
     width: Math.min(300, ttText.implicitWidth + 16)
     height: ttText.implicitHeight + 10
     radius: Theme.r1
-    color: Theme.soften(Theme.void_, 0.94)
+    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.94)
     border.width: 1
-    border.color: Theme.soften(Theme.text, 0.16)
+    border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.16)
     Text {
         id: ttText
         x: 8; y: 5
         width: 284
+        textFormat: Text.PlainText
         text: tt.text
         wrapMode: Text.WordWrap
-        color: Theme.text
+        color: Theme.swaText
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         renderType: Theme.textCrisp

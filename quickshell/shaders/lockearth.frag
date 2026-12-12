@@ -28,7 +28,33 @@
 //                            what casts the shadows and leans the tall storms
 //                            out over the limb.
 //   · lightning              fired only where the infrared says there is deep
-//                            convection right now.
+//                            convection right now, or the radar a storm core.
+//   · what is FALLING        the US weather-radar composite, five minutes old.
+//
+// ── 2026-12-12 · "SO IT REALLY LOOKS THAT REAL" ──────────────────────────
+// The owner: "upgrade earth ... so it really looks that real", "theres a circle
+// ... to show you your location i dont like the look of that", and "i want it
+// updated live so when it rains now here its showing it on there or if a storms
+// rolling in". What changed, each measured in an off-screen render first:
+//   · THE LOCATION RING IS GONE. Not a setting any more; not drawn.
+//   · THE RULED LINE ACROSS EUROPE was the edge of the infrared composite: no
+//     satellite in it sees past there, and "no data" was drawn as a hard cut.
+//     Every disc now fades out over its own last stretch (`cov`).
+//   · THE SUN IS WHERE IT IS ON SCREEN. The glint and the air outside the disc
+//     compared against world axes, not the camera's: the glint sat in the wrong
+//     place and the night limb glowed blue. Both now use the view (`cam`, `sunV`).
+//   · NIGHT IS NOT DAY TURNED DOWN. Ground under starlight is grey-blue, cloud
+//     is a quiet silver deck, the air on the dark limb is a faint green line.
+//   · THE LIMB: sight lines get long there, so the ground dims and warms and the
+//     sky's blue comes in; outside the disc the air is a thin bright line and a
+//     faint veil, lit on the sun's side only.
+//   · THE WEATHER IS MINUTES OLD AND IS A PHOTOGRAPH. `geoTex` may now be the
+//     satellite's own full-disc picture (NOAA, every 10 min), laid on the globe
+//     by the satellite's real geometry (`discUV`). In daylight the cloud wears
+//     that photograph, and the photograph overrules infrared about what is cloud.
+//   · THE RADAR (`radTex`) says where it is raining or snowing; the deck there
+//     is drawn deeper and heavier. No radar colours are ever drawn.
+//   · Textures are mip-mapped (LockEarth.qml): the limb used to sparkle.
 //
 // ── THE THREE CORRECTIONS THAT COST THE MOST TO FIND ─────────────────────
 // Measured 2026-08-23 against physical truth, not taste. Each one produced a
@@ -63,15 +89,16 @@ layout(std140, binding = 0) uniform buf {
     vec4  uRes;      // xy = item size px      zw = globe centre px
     vec4  uGlobe;    // x  = radius px         y = time s   z = lightning  w = exposure
     vec4  uSun;      // xyz = unit vector to the sun (earth-fixed frame)
-    vec4  uGeo;      // xy = camera lat, lon (rad)   zw = marker lat, lon (rad)
+    vec4  uGeo;      // xy = camera lat, lon (rad)   zw = the same (was the location ring, removed 12-12)
     vec4  uBox;      // GeoColor bbox: lonMin, lonMax, latMin, latMax (rad)
-    vec4  uOpt;      // x = geo subsat lon (rad)  y = markerStrength  z = haveGeo  w = haveIr
+    vec4  uOpt;      // x = geo subsat lon (rad)  y = haveRad  z = haveGeo  w = haveIr
 };
 
 layout(binding = 1) uniform sampler2D dayTex;
 layout(binding = 2) uniform sampler2D nightTex;
 layout(binding = 3) uniform sampler2D geoTex;   // GOES GeoColor, regional
 layout(binding = 4) uniform sampler2D irTex;    // clean infrared, global
+layout(binding = 5) uniform sampler2D radTex;   // US weather radar, grey = (dBZ - 5) / 60, lon -126..-65, lat 50..23
 
 const float PI = 3.14159265359;
 
@@ -101,7 +128,20 @@ vec3 aces(vec3 x){
 // sun angle this shader already computes, and the GeoColor thresholds ride it,
 // because GeoColor is itself day/night imagery: the same cloud reads ~0.7 at
 // noon and ~0.3 at 3am.
-vec3 weatherAt(vec3 w, float lit){
+// Where a point of the globe falls in a geostationary FULL-DISC picture (the satellite's own view: GOES fixed grid,
+// +-0.151872 rad each way, north up, the sub-satellite longitude `lon0`). xy = picture coordinates, z = how squarely
+// the satellite sees the point (1 straight down, 0 on its horizon). The Earth is the ellipsoid, not a ball: at his
+// latitude the difference is two pixels of this picture.
+vec3 discUV(vec3 w, float lon0){
+    float lat = asin(clamp(w.y, -1.0, 1.0)), dl = atan(w.x, w.z) - lon0;
+    float a = 6356.752 * cos(lat), b = 6378.137 * sin(lat);
+    float r = 6378.137 * 6356.752 / sqrt(a * a + b * b);
+    vec3  sv = vec3(42164.16 - r * cos(lat) * cos(dl), -r * cos(lat) * sin(dl), r * sin(lat));
+    return vec3(0.5 + asin(-sv.y / length(sv)) / 0.303744, 0.5 - atan(sv.z, sv.x) / 0.303744, cos(lat) * cos(dl));
+}
+float gRain;     // what the radar says is FALLING at the point weatherAt was last asked about (0 none .. 1 a downpour)
+vec3 weatherAt(vec3 w, float lit, out vec4 seen){
+    seen = vec4(0.0); gRain = 0.0;
     vec2  uv  = uvOf(w);
     float lat = asin(clamp(w.y, -1.0, 1.0));
     float lon = atan(w.x, w.z);
@@ -109,17 +149,30 @@ vec3 weatherAt(vec3 w, float lit){
     float cloud = 0.0, height = 0.0, storm = 0.0;
 
     if (uOpt.w > 0.5){
-        vec3  ir = texture(irTex, uv).rgb;
+        vec3  ir = texture(irTex, uv, 1.0).rgb;
         float mx = max(max(ir.r, ir.g), ir.b);
-        if (mx > 0.02){                                   // 0 = outside every disc
+        // WHERE THE DATA ENDS, AND WHOSE PIXEL THIS IS (lock-earth-1212). The composite is three geostationary discs
+        // (GOES-East last, so on top; then GOES-West; then Himawari), each cut where the satellite sees the ground at
+        // dot(w, sub-point) = 0.145 (measured on the 12-10 frame: 0.126 / 0.144 / 0.145). Beyond the last disc there is
+        // NOTHING, and the old test (`mx > 0.02`) drew that as a ruled line across Europe. The weather now fades out
+        // over the last stretch of each disc instead, and a pixel near its own satellite's limb, which infrared reads
+        // colder than it is, has its threshold raised the way `latAdj` raises it toward the poles.
+        float vE = dot(w, dirFromLatLon(0.0, uOpt.x));
+        float vW = dot(w, dirFromLatLon(0.0, -2.3911));
+        float vH = dot(w, dirFromLatLon(0.0,  2.4557));
+        float vis = vE > 0.150 ? vE : (vW > 0.150 ? vW : vH);
+        float cov = smoothstep(0.150, 0.400, max(vE, max(vW, vH)));
+        if (mx > 0.02 && cov > 0.001){
             float l = (ir.r + ir.g + ir.b) / 3.0;
             float s = satOf(ir);
-            float latAdj = 0.26 * smoothstep(35.0, 72.0, abs(degrees(lat)));
+            float latAdj = 0.26 * smoothstep(35.0, 72.0, abs(degrees(lat)))
+                         + 0.16 * (1.0 - smoothstep(0.150, 0.550, vis));
             float warm   = clamp((ir.r - ir.g) / max(ir.r, 0.001), 0.0, 1.0);
             storm  = clamp(smoothstep(0.30, 0.62, s) * smoothstep(0.10, 0.45, warm), 0.0, 1.0);
             cloud  = clamp(smoothstep(0.30 + latAdj, 0.72 + latAdj, l)
                          + smoothstep(0.25, 0.60, s), 0.0, 1.0);
             height = clamp(max(smoothstep(0.28 + latAdj, 0.85 + latAdj, l), storm), 0.0, 1.0);
+            cloud *= cov; height *= cov; storm *= cov;
         }
     }
 
@@ -127,18 +180,51 @@ vec3 weatherAt(vec3 w, float lit){
     // raining on the owner while every other source called it dry.
     if (uOpt.z > 0.5){
         float vis = dot(w, dirFromLatLon(0.0, uOpt.x));
-        float e   = smoothstep(0.150, 0.62, vis)                  // the satellite's own horizon
-                  * smoothstep(0.0, 0.09, lon - uBox.x) * smoothstep(0.0, 0.09, uBox.y - lon)
-                  * smoothstep(0.0, 0.09, lat - uBox.z) * smoothstep(0.0, 0.09, uBox.w - lat);
-        if (e > 0.001){
-            vec3  g  = texture(geoTex, vec2((lon - uBox.x) / (uBox.y - uBox.x),
-                                            (uBox.w - lat) / (uBox.w - uBox.z))).rgb;
-            float mn = min(min(g.r, g.g), g.b);
-            float a  = smoothstep(mix(0.13, 0.50, lit), mix(0.36, 0.80, lit), mn);
-            a *= 1.0 - smoothstep(0.22, 0.48, satOf(g));    // a city is not a cloud
-            cloud  = max(cloud, a * e);
-            height = max(height, a * e * 0.35);
+        float e   = smoothstep(0.150, 0.62, vis);                 // the satellite's own horizon
+        vec2  guv;
+        if (uBox.x > 8.0){                                        // the full-disc picture, as the satellite took it
+            vec3 d = discUV(w, uOpt.x);
+            guv = d.xy;
+            e  *= smoothstep(0.0, 0.03, 0.965 - guv.y);           // the caption strip along its foot
+        } else {                                                  // the older lat/lon box (NASA GIBS)
+            guv = vec2((lon - uBox.x) / (uBox.y - uBox.x), (uBox.w - lat) / (uBox.w - uBox.z));
+            e  *= smoothstep(0.0, 0.09, lon - uBox.x) * smoothstep(0.0, 0.09, uBox.y - lon)
+                * smoothstep(0.0, 0.09, lat - uBox.z) * smoothstep(0.0, 0.09, uBox.w - lat);
         }
+        if (e > 0.001){
+            vec3  g  = texture(geoTex, guv).rgb;
+            float mn = min(min(g.r, g.g), g.b);
+            float a  = smoothstep(mix(0.13, 0.30, lit), mix(0.36, 0.78, lit), mn);
+            a *= 1.0 - smoothstep(0.22, 0.48, satOf(g));    // a city is not a cloud
+            // AT NIGHT GeoColor is drawn from infrared: cloud is neutral or BLUE (low cloud and fog are the blue),
+            // over a near-black map whose city lights are ORANGE. The daylight test above throws the blue deck away
+            // as "saturated", which is the low cloud that actually rains on him. So at night cloud is "bright in
+            // blue, and not redder than it is blue".
+            float an = smoothstep(0.15, 0.46, g.b) * smoothstep(-0.07, -0.01, g.b - g.r);
+            a = mix(an, a, smoothstep(0.05, 0.60, lit));
+            // In daylight, well inside its disc, the photograph is the better witness: infrared calls cold snowy
+            // ground "cloud" (the grey blotches that sat over Canada all winter), the camera does not.
+            float trust = e * smoothstep(0.30, 0.75, lit);
+            cloud  = mix(max(cloud, a * e), a, trust);
+            height = max(height * mix(1.0, smoothstep(0.0, 0.5, a), trust), a * e * 0.35);
+            storm *= mix(1.0, smoothstep(0.0, 0.5, a), trust);
+            seen   = vec4(g, a * e);
+        }
+    }
+    // THE RADAR. Satellites see the tops of cloud; only radar sees what is coming out of the bottom. Where it is
+    // raining or snowing the deck is there whether or not the pictures above caught it, it is deep, and a core
+    // strong enough to be a thunderstorm is one. Nothing is drawn in radar colours: the weather is told the truth
+    // and then drawn as weather. Below ~12 dBZ is mostly the radars' own ground clutter and is left out.
+    if (uOpt.y > 0.5){
+        vec2 ruv = vec2((degrees(lon) + 126.0) / 61.0, (50.0 - degrees(lat)) / 27.0);
+        vec2 in01 = smoothstep(vec2(0.0), vec2(0.02), ruv) * smoothstep(vec2(0.0), vec2(0.02), 1.0 - ruv);
+        float r = texture(radTex, ruv).r * in01.x * in01.y;
+        float rain  = smoothstep(0.12, 0.46, r);          // 12 .. 33 dBZ: drizzle to steady rain or snow
+        float heavy = smoothstep(0.50, 0.78, r);          // 35 .. 52 dBZ: a downpour, then a storm core
+        gRain  = max(rain * 0.75, heavy);
+        cloud  = max(cloud, rain * 0.92);
+        height = max(height, rain * 0.45 + heavy * 0.50);
+        storm  = max(storm, heavy);
     }
     return vec3(cloud, height, storm);
 }
@@ -158,6 +244,9 @@ void main(){
     float r2   = dot(p, p);
     float T    = uGlobe.y;
     vec3  air  = vec3(0.28, 0.55, 0.95);
+    float cl0 = cos(uGeo.x), sl0 = sin(uGeo.x), co0 = cos(uGeo.y), so0 = sin(uGeo.y);
+    vec3  sq   = vec3(uSun.x * co0 - uSun.z * so0, uSun.y, uSun.x * so0 + uSun.z * co0);
+    vec3  sunV = vec3(sq.x, sq.y * cl0 - sq.z * sl0, sq.y * sl0 + sq.z * cl0);        // +z toward the viewer
 
     vec3  col = vec3(0.0);
     float a   = 0.0;
@@ -178,6 +267,8 @@ void main(){
 
         float ndl  = dot(w, uSun.xyz);
         float lit  = smoothstep(-0.10, 0.17, ndl);
+        // how much sun the ground actually gets: full only where the sun is high, falling away toward the terminator
+        float sunl = lit * (0.30 + 0.70 * pow(clamp(ndl, 0.0, 1.0), 0.70));
         float dusk = smoothstep(-0.24, 0.05, ndl) * (1.0 - smoothstep(0.01, 0.33, ndl));
 
         // ── terrain, lit off the texture's own gradient ───────────────────
@@ -216,9 +307,11 @@ void main(){
         // The camera axis in this shader's world frame is what n = (0,0,1)
         // becomes after the two rotations below, and that works out to the
         // camera's own sub-point. Same expression as `home`.
-        vec3  wx0 = weatherAt(w, lit);
-        vec3  wC  = normalize(w + dirFromLatLon(uGeo.x, uGeo.y) * wx0.g * 0.0750);
-        vec3  wx  = weatherAt(wC, lit);
+        vec3  cam = dirFromLatLon(uGeo.x, uGeo.y);
+        vec4  sn0, sn; vec3  wx0 = weatherAt(w, lit, sn0);
+        vec3  wC  = normalize(w + cam * wx0.g * 0.0750);
+        vec3  wx  = weatherAt(wC, lit, sn);
+        float rain = gRain;
         float ch = wx.g;
         float storm = wx.b;
 
@@ -229,7 +322,7 @@ void main(){
         // shadow: length grows with height AND with how low the sun sits
         vec3  sTan = normalize(uSun.xyz - w * ndl);
         vec3  wxS  = weatherAt(normalize(wC - sTan * (0.0050 + 0.1150 * ch)
-                                              / clamp(abs(ndl) + 0.18, 0.18, 1.0)), lit);
+                                              / clamp(abs(ndl) + 0.18, 0.18, 1.0)), lit, sn0);
         float shadow = 1.0 - 0.780 * wxS.r * smoothstep(0.02, 0.30, wxS.g + 0.12)
                               * smoothstep(-0.02, 0.28, ndl) * (1.0 - cloud * 0.55);
 
@@ -244,18 +337,20 @@ void main(){
         // response to a real slope unchanged and averages the noise away.
         // Measured across the sweep: same contrast, puffSD 18.23 -> 18.03,
         // and the terminator gradient falls 5.39 -> 5.19.
-        float puff = clamp((weatherAt(normalize(wC + sTan * 0.0100), lit).g
-                          - weatherAt(normalize(wC - sTan * 0.0100), lit).g) * 4.80, -0.720, 0.950);
+        float puff = clamp((weatherAt(normalize(wC + sTan * 0.0100), lit, sn0).g
+                          - weatherAt(normalize(wC - sTan * 0.0100), lit, sn0).g) * 4.80, -0.720, 0.950);
 
         // ── surface ───────────────────────────────────────────────────────
-        vec3 surf = day * (0.055 + 1.06 * lit) * relief * shadow;
-        surf = mix(surf, surf * vec3(1.26, 0.86, 0.63), dusk * 0.62);
+        vec3 ground = mix(vec3(lum(day)) * vec3(0.60, 0.68, 0.88), day, smoothstep(0.0, 0.35, lit));
+        vec3 surf = ground * (0.020 + 1.22 * sunl) * relief * shadow;
+        surf = mix(surf, surf * vec3(1.20, 0.90, 0.72), dusk * 0.40);
 
         float water = smoothstep(0.04, 0.16, day.b - day.r)
                     * (1.0 - smoothstep(0.22, 0.40, lum(day)));
         surf += vec3(1.0, 0.95, 0.86)
-              * pow(max(dot(w, normalize(uSun.xyz + vec3(0.0, 0.0, 1.0))), 0.0), 90.0)
-              * water * 0.85 * smoothstep(0.0, 0.2, ndl) * (1.0 - cloud);
+              * (0.80 * pow(max(dot(w, normalize(uSun.xyz + cam)), 0.0), 420.0)
+               + 0.10 * pow(max(dot(w, normalize(uSun.xyz + cam)), 0.0), 60.0))
+              * water * smoothstep(0.0, 0.2, ndl) * (1.0 - cloud);
 
         // Black Marble carries a faint terrain base between the cities, and
         // multiplied up for the lights that base became a purple wash over
@@ -273,11 +368,21 @@ void main(){
         // contrast (+1.08 L) while raising mean lightness rather than
         // lowering it, and the black floor moves 0.98 -> 1.00, still BELOW
         // the 1.02 that ships. Nothing here is allowed to lift that floor.
-        vec3 cloudCol = vec3(0.055 + 1.0 * lit) * (1.0 + puff * 0.800) * (1.0 + 0.180 * ch);
-        cloudCol = mix(cloudCol, cloudCol * vec3(1.28, 0.84, 0.62), dusk * 0.85);
+        // by night the deck is what moonlight and starlight make of it: a quiet silver-blue, brighter where it is deep
+        vec3 cloudCol = vec3(0.074, 0.088, 0.124) * (0.45 + 0.90 * max(ch, lum(sn.rgb) * sn.a)) * (1.0 - lit)
+                      + vec3(1.12 * sunl);
+        cloudCol *= (1.0 + puff * 0.800 * (0.25 + 0.75 * lit)) * (1.0 + 0.180 * ch);
+        cloudCol = mix(cloudCol, cloudCol * vec3(1.22, 0.90, 0.72), dusk * 0.55);
         cloudCol += vec3(1.0, 0.80, 0.52) * lum(lights) * nightAmt * 0.9;
         cloudCol *= 1.0 + storm * 0.22 * lit;
-        surf = mix(surf, cloudCol, cloud * 0.93);
+        // In daylight the satellite PHOTOGRAPHED this cloud minutes ago, under this same sun. Where it did, the deck
+        // wears that photograph (its real tops, edges and shade) instead of the model's even white.
+        float photo = sn.a * smoothstep(0.25, 0.70, lit) * uBox.y;
+        cloudCol = mix(cloudCol, sn.rgb * (0.62 + 0.62 * sunl) * (1.0 + puff * 0.30), clamp(photo * 1.25, 0.0, 1.0));
+        // A deck that is raining is heavier than one that is not: seen from above it is denser, greyer and
+        // bluer in its folds, and by night it is the part of the cloud you can still make out.
+        cloudCol = mix(cloudCol, cloudCol * vec3(0.66, 0.72, 0.84) + vec3(0.040, 0.052, 0.082) * (1.0 - lit), rain * 0.85);
+        surf = mix(surf, cloudCol, clamp(cloud * mix(0.84, 0.93, lit) + rain * 0.10, 0.0, 1.0));
 
         // ── lightning ─────────────────────────────────────────────────────
         // What you see of a storm from orbit at night is not rain: it is the
@@ -296,28 +401,31 @@ void main(){
         }
 
         // ── limb, then the air over the top of it ─────────────────────────
-        surf *= 0.52 + 0.48 * smoothstep(0.0, 0.45, z);
-        surf += mix(air, vec3(1.0, 0.52, 0.24), dusk * 0.75)
-              * pow(1.0 - z, 3.2) * (0.30 + 1.05 * smoothstep(-0.18, 0.5, ndl));
-
-        vec3  home = dirFromLatLon(uGeo.z, uGeo.w);
-        float dm   = distance(w, home);
-        surf += vec3(0.72, 0.92, 1.0)
-              * (smoothstep(0.055, 0.043, dm) - smoothstep(0.036, 0.024, dm))
-              * uOpt.y * step(0.0, dot(w, home));
-
+        // The look toward the limb is a longer road through the air: it takes light out of the ground (blue first,
+        // which is why the edge of the world goes warm and dim) and puts the sky's own blue in.
+        float path = 1.0 / (z + 0.10);
+        surf *= exp(-vec3(0.016, 0.030, 0.058) * (path - 0.90));
+        float airLit = smoothstep(-0.22, 0.30, ndl);
+        surf += mix(air, vec3(1.0, 0.50, 0.22), dusk * 0.70) * (1.0 - exp(-0.085 * (path - 0.90))) * (0.05 + 1.05 * airLit);
         col = surf;
         a   = 1.0;
     }
 
     // the air outside the disc, weighted to the sunlit side. This is the ONLY
     // place the shader writes over the owner's starfield, and it is a glow.
-    float halo = exp(-max(r2 - 1.0, 0.0) * 30.0) * (1.0 - step(r2, 1.0));
-    if (halo > 0.0){
-        float face = smoothstep(-0.40, 0.55, dot(normalize(vec3(p, 0.001)), uSun.xyz));
-        float ha   = halo * (0.10 + 0.80 * face);
-        col += air * ha;
-        a    = max(a, ha);
+    // The air seen edge-on, outside the disc: a thin bright line hugging the limb (the real thing is about a
+    // hundredth of the radius deep) and a much fainter wider veil; lit only on the side the sun is on, and
+    // warm where that edge is the terminator.
+    float rr = sqrt(r2);
+    if (rr >= 1.0 && rr < 1.20){
+        float face = smoothstep(-0.30, 0.30, dot(normalize(vec3(p, 0.0)), sunV));
+        float ha   = (0.85 * exp(-(rr - 1.0) * 150.0) + 0.16 * exp(-(rr - 1.0) * 26.0)) * (0.03 + 0.97 * face);
+        float edge = 1.0 - smoothstep(0.0, 0.42, abs(dot(normalize(vec3(p, 0.0)), sunV)));
+        col += mix(air, vec3(1.0, 0.55, 0.28), edge * 0.55 * step(0.0, sunV.z + 0.35)) * ha;
+        // the night limb is not nothing: the upper air glows faintly by itself, which is what lets the dark side read as a world
+        float glow = 0.050 * exp(-(rr - 1.0) * 120.0) * (1.0 - face);
+        col += vec3(0.42, 0.78, 0.62) * glow;
+        a    = max(a, clamp(ha + glow, 0.0, 1.0));
     }
 
     col = aces(col * uGlobe.w);

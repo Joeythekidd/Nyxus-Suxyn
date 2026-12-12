@@ -113,31 +113,33 @@ Flickable {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: dt.a ? (dt.as_.name || dt.a.name || dt.a.id) : ""
-                    color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
+                    color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: dt.as_.summary || (dt.a ? dt.a.summary : "") || dt.info.desc || ""
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tHead
+                    color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tHead
                     wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                 }
                 RowLayout {
                     spacing: Theme.s3
                     Layout.topMargin: Theme.s2
-                    StoreChip { text: dt.view ? dt.s.srcLabel(dt.view) : ""; tone: dt.view ? dt.s.srcColor(dt.view) : Theme.accent }
-                    StoreChip { visible: dt.inst; text: qsTr("Installed %1").arg(dt.info.installedVersion || ""); tone: Theme.ok }
-                    StoreChip { visible: dt.upd !== null; text: dt.upd ? qsTr("Update to %1").arg(dt.upd.to) : ""; tone: Theme.copper; strong: true }
-                    StoreChip { visible: dt.upd !== null && dt.upd.restart === true; text: qsTr("Needs a restart"); tone: Theme.copper }
-                    StoreChip { visible: dt.info.outOfDate === true; text: qsTr("Flagged out of date"); tone: Theme.warn }
-                    StoreChip { visible: dt.a && !!dt.a.category; text: dt.a ? (dt.a.category || "") : ""; tone: Theme.textMuted }
+                    StoreChip { text: dt.view ? dt.s.srcLabel(dt.view) : ""; tone: dt.view ? dt.s.srcColor(dt.view) : Theme.swaAccInk }
+                    StoreChip { visible: dt.inst; text: qsTr("Installed %1").arg(dt.info.installedVersion || ""); tone: Theme.swaOkMi }
+                    StoreChip { visible: dt.upd !== null; text: dt.upd ? qsTr("Update to %1").arg(dt.upd.to) : ""; tone: Theme.swaWeave; strong: true }
+                    StoreChip { visible: dt.upd !== null && dt.upd.restart === true; text: qsTr("Needs a restart"); tone: Theme.swaWeave }
+                    StoreChip { visible: dt.info.outOfDate === true; text: qsTr("Flagged out of date"); tone: Theme.swaWarnMi }
+                    StoreChip { visible: dt.a && !!dt.a.category; text: dt.a ? (dt.a.category || "") : ""; tone: Theme.swaTextMuted }
                     Text {
                         renderType: Theme.textCrisp
                         visible: dt.s && dt.s.detailInfoLoading
                         text: qsTr("Reading package details…")
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                     }
                 }
             }
@@ -182,20 +184,17 @@ Flickable {
                 model: dt.s ? dt.s.detailShots : []
                 boundsBehavior: Flickable.StopAtBounds
                 delegate: Item {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Open screenshot")
-                    Accessible.focusable: true
-                    Accessible.onPressAction: dt.s.lightboxAt = sh.index
                     id: sh
                     required property var modelData
                     required property int index
                     height: shots.height
                     width: Math.round(height * 16 / 10)
-                    SmoothRect {
+                    RoseFace {
+                        asWell: true; roseRadius: Theme.rPlate
                         anchors.fill: parent; radius: Theme.r2
-                        color: Theme.soften(Theme.void_, 0.5)
+                        color: Theme.soften(Theme.swaVoid, 0.5)
                         border.width: Theme.hair
-                        border.color: shh.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: shh.hovered ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                     }
                     Component.onCompleted: if (dt.s && !sh.modelData.path) dt.s.fetchShot(sh.index)
                     Image {
@@ -219,7 +218,7 @@ Flickable {
                         wrapMode: Text.WordWrap
                         visible: shImg.status !== Image.Ready
                         text: sh.modelData.failed ? qsTr("Could not load (offline?)") : qsTr("Loading…")
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                     HoverHandler { id: shh; cursorShape: Qt.PointingHandCursor }
                     TapHandler { enabled: !!sh.modelData.path; onTapped: dt.s.lightboxAt = sh.index }
@@ -231,23 +230,19 @@ Flickable {
                 anchors.centerIn: parent
                 visible: dt.s && dt.s.detailShotsLoading && dt.s.detailShots.length === 0
                 text: qsTr("Fetching screenshots…")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
             Repeater {
                 model: [-1, 1]
                 delegate: Item {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: sa.modelData < 0 ? qsTr("Scroll screenshots left") : qsTr("Scroll screenshots right")
-                    Accessible.focusable: true
-                    Accessible.onPressAction: shots.contentX = Math.max(0, Math.min(shots.contentWidth - shots.width, shots.contentX + sa.modelData * shots.width * 0.8))
                     id: sa
                     required property int modelData
                     visible: shots.contentWidth > shots.width
                     width: 32; height: 32
-                    y: Theme.px((shots.height - height) / 2)
+                    y: (shots.height - height) / 2
                     x: sa.modelData < 0 ? Theme.s3 : shots.width - width - Theme.s3
-                    SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.9); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
-                    SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: sa.modelData < 0 ? 180 : 0 }
+                    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaElevated, 0.9); SwaPool {} anchors.fill: parent; radius: Theme.rFull; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaElevated, 0.9); border.width: Theme.hair; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.6) }
+                    SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.swaText; rotation: sa.modelData < 0 ? 180 : 0 }
                     TapHandler { onTapped: shots.contentX = Math.max(0, Math.min(shots.contentWidth - shots.width, shots.contentX + sa.modelData * shots.width * 0.8)) }
                 }
             }
@@ -271,7 +266,7 @@ Flickable {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: modelData
-                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                        color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                         wrapMode: Text.WordWrap
                         lineHeight: 1.2
                         leftPadding: modelData.indexOf("•") === 0 ? Theme.s4 : 0
@@ -307,17 +302,17 @@ Flickable {
                         visible: rr.hasStars
                         spacing: Theme.s4
                         Text { renderType: Theme.textCrisp; text: rr.hasStars ? rr.rt.avg.toFixed(1) : ""
-                               color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tDisplay; font.weight: Font.DemiBold }
+                               color: Theme.swaText; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tDisplay; font.weight: Theme.swaHeroW(Font.DemiBold) }
                         Row {
                             spacing: 2
                             Repeater {
                                 model: 5
-                                delegate: SetGlyph { required property int index; name: "star"; size: 16
-                                                     color: rr.hasStars && rr.rt.avg >= index + 0.5 ? Theme.copper : Theme.textDim }
+                                delegate: SetGlyph { mx: Theme.mx; required property int index; name: "star"; size: 16
+                                                     color: rr.hasStars && rr.rt.avg >= index + 0.5 ? Theme.swaWeave : Theme.swaTextDim }
                             }
                         }
                         Text { renderType: Theme.textCrisp; text: qsTr("%1 ratings in the catalog").arg(rr.rt.count || 0)
-                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                               color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
                     }
                     Repeater {
                         model: rr.rt.reviews || []
@@ -326,11 +321,12 @@ Flickable {
                             Layout.fillWidth: true
                             spacing: 0
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                   textFormat: Text.PlainText
                                    text: (modelData.summary || qsTr("Review")) + "  ·  " + (modelData.rating / 20).toFixed(1) + " / 5" + (modelData.who ? "  ·  " + modelData.who : "")
-                                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
+                                   color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
-                                   visible: modelData.text !== ""; text: modelData.text
-                                   color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                                   visible: modelData.text !== ""; textFormat: Text.PlainText; text: modelData.text
+                                   color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                         }
                     }
                     Text {
@@ -340,16 +336,16 @@ Flickable {
                         wrapMode: Text.WordWrap
                         text: dt.s && dt.s.detailInfoLoading ? qsTr("Reading the catalog…")
                               : qsTr("No star ratings or reviews in this computer's catalog for this app. Nothing is fetched from the internet when you open it.")
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                        color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                     Flow {
                         Layout.fillWidth: true
                         spacing: Theme.s3
                         visible: !(dt.s && dt.s.detailInfoLoading)
-                        StoreChip { visible: rr.rt.ageHas === true; text: rr.ageText(); tone: (rr.rt.ageLevel || 0) >= 2 ? Theme.warn : Theme.ok }
-                        StoreChip { visible: rr.rt.verified === true; text: rr.rt.verifiedBy ? qsTr("Verified · %1").arg(rr.rt.verifiedBy) : qsTr("Verified developer"); tone: Theme.accent }
-                        StoreChip { visible: (rr.rt.releaseCount || 0) > 0; text: rr.rt.releaseCount === 1 ? qsTr("1 release listed") : qsTr("%1 releases listed").arg(rr.rt.releaseCount); tone: Theme.textMuted }
-                        StoreChip { visible: !!dt.as_.license; text: dt.as_.license || ""; tone: Theme.textMuted }
+                        StoreChip { visible: rr.rt.ageHas === true; text: rr.ageText(); tone: (rr.rt.ageLevel || 0) >= 2 ? Theme.swaWarnMi : Theme.swaOkMi }
+                        StoreChip { visible: rr.rt.verified === true; text: rr.rt.verifiedBy ? qsTr("Verified · %1").arg(rr.rt.verifiedBy) : qsTr("Verified developer"); tone: Theme.swaAccInk }
+                        StoreChip { visible: (rr.rt.releaseCount || 0) > 0; text: rr.rt.releaseCount === 1 ? qsTr("1 release listed") : qsTr("%1 releases listed").arg(rr.rt.releaseCount); tone: Theme.swaTextMuted }
+                        StoreChip { visible: !!dt.as_.license; text: dt.as_.license || ""; tone: Theme.swaTextMuted }
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -357,7 +353,7 @@ Flickable {
                         visible: rr.reasons().length > 0
                         wrapMode: Text.WordWrap
                         text: qsTr("Age rating comes from: %1.").arg(rr.reasons().join(", "))
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                     }
                 }
 
@@ -366,7 +362,7 @@ Flickable {
                     renderType: Theme.textCrisp
                     visible: dt.s && dt.s.detailChangelogLoading
                     text: qsTr("Reading release notes…")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 }
                 Repeater {
                     model: dt.releases.slice(0, 4)
@@ -381,15 +377,15 @@ Flickable {
                             Text {
                                 renderType: Theme.textCrisp
                                 text: qsTr("Version %1").arg(rel.modelData.version)
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             }
                             Text {
                                 renderType: Theme.textCrisp
                                 text: dt.s.fmtDate(rel.modelData.ts)
-                                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                                color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                             }
-                            StoreChip { visible: rel.index === 0 && dt.upd !== null; text: qsTr("New"); tone: Theme.copper }
-                            StoreChip { visible: rel.modelData.type && rel.modelData.type !== "stable"; text: rel.modelData.type || ""; tone: Theme.warn }
+                            StoreChip { visible: rel.index === 0 && dt.upd !== null; text: qsTr("New"); tone: Theme.swaWeave }
+                            StoreChip { visible: rel.modelData.type && rel.modelData.type !== "stable"; text: rel.modelData.type || ""; tone: Theme.swaWarnMi }
                         }
                         Repeater {
                             model: rel.modelData.notes.slice(0, rel.index === 0 ? 10 : 3)
@@ -398,7 +394,7 @@ Flickable {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: modelData
-                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                 wrapMode: Text.WordWrap
                                 leftPadding: modelData.indexOf("•") === 0 ? Theme.s4 : 0
                             }
@@ -407,7 +403,7 @@ Flickable {
                             renderType: Theme.textCrisp
                             visible: rel.modelData.notes.length === 0
                             text: qsTr("No notes published for this release.")
-                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         }
                         Item { Layout.preferredHeight: Theme.s3 }
                     }
@@ -418,8 +414,9 @@ Flickable {
                         required property var modelData
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: qsTr("Nyxus channel (verified): %1").arg(modelData.summary || modelData.text || JSON.stringify(modelData))
-                        color: Theme.plum; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
+                        color: Theme.swaPlum; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
                     }
                 }
                 Repeater {
@@ -431,13 +428,14 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             text: String(modelData.date || "").substring(0, 10)
-                            color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: modelData.subject || ""
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                            color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
                         }
                     }
@@ -449,7 +447,7 @@ Flickable {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: modelData
-                        color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         wrapMode: Text.WordWrap
                     }
                 }
@@ -458,7 +456,7 @@ Flickable {
                     Layout.fillWidth: true
                     visible: dt.s && !dt.s.detailChangelogLoading && dt.releases.length === 0 && !((dt.cl.commits || []).length) && !((dt.cl.packageLog || []).length)
                     text: qsTr("This package publishes no release notes here. Its full history is on the pages below.")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
+                    color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -487,18 +485,18 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: aurCol.implicitHeight + 2 * Theme.s5
                     visible: dt.src === "aur"
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warn, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warn, 0.55) }
+                    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaWarnMi, 0.10); SwaPool {} anchors.fill: parent; radius: Theme.r2; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWarnMi, 0.10); border.width: Theme.hair; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWarnMi, 0.55) }
                     ColumnLayout {
                         id: aurCol
                         anchors.fill: parent; anchors.margins: Theme.s5
                         spacing: Theme.s2
                         RowLayout { spacing: Theme.s3
-                            SetGlyph { name: "warn"; size: 14; color: Theme.warn }
-                            Text { renderType: Theme.textCrisp; text: qsTr("Made by the community"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold } }
+                            SetGlyph { mx: Theme.mx; name: "warn"; size: 14; color: Theme.swaWarnMi }
+                            Text { renderType: Theme.textCrisp; text: qsTr("Made by the community"); color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold } }
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true
                             text: qsTr("AUR packages are built on this computer from a recipe (PKGBUILD) someone shared. Arch does not check them. Read the recipe before installing, and prefer the official or Flathub version when there is one.")
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                            color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                         }
                         SetButton { small: true; ghost: true; icon: "globe"; text: qsTr("Read the PKGBUILD")
                                     onClicked: dt.s.openUrl("https://aur.archlinux.org/cgit/aur.git/tree/PKGBUILD?h=" + (dt.s.detailPkgs[0] || "")) }
@@ -510,7 +508,7 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: planCol.implicitHeight + 2 * Theme.s5
                     visible: dt.src !== "aur" || dt.inst
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                    RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.swaVoid, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.swaWashInk, Theme.aWash) }
                     ColumnLayout {
                         id: planCol
                         anchors.fill: parent; anchors.margins: Theme.s5
@@ -523,7 +521,7 @@ Flickable {
                                   : dt.pv.action === "remove"
                                     ? qsTr("Takes off %1 package(s) and frees %2.").arg(dt.pv.count || 0).arg(dt.s.fmtBytes(dt.pv.installed) || "0 B")
                                     : qsTr("Adds %1 package(s): %2 to download, %3 on disk.").arg(dt.pv.count || 0).arg(dt.s.fmtBytes(dt.pv.download) || "0 B").arg(dt.s.fmtBytes(dt.pv.installed) || "0 B")
-                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
+                            color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap
                         }
                         Repeater {
                             model: (dt.pv.items || []).slice(0, 10)
@@ -531,17 +529,17 @@ Flickable {
                                 required property var modelData
                                 Layout.fillWidth: true
                                 spacing: Theme.s3
-                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: modelData.name + (modelData.note ? "  (" + modelData.note + ")" : "")
-                                       color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.name + (modelData.note ? "  (" + modelData.note + ")" : "")
+                                       color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                                 Text { renderType: Theme.textCrisp; text: dt.s.fmtBytes(modelData.installed)
-                                       color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                                       color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption }
                             }
                         }
                         Text {
                             renderType: Theme.textCrisp
                             visible: (dt.pv.items || []).length > 10
                             text: qsTr("…and %1 more").arg((dt.pv.items || []).length - 10)
-                            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         }
                     }
                 }
@@ -554,16 +552,12 @@ Flickable {
                         required property var modelData
                         Layout.fillWidth: true
                         spacing: Theme.s4
-                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 104; text: modelData.label
-                               color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                        Text { renderType: Theme.textCrisp; Layout.preferredWidth: 104; textFormat: Text.PlainText; text: modelData.label
+                               color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                         Text {
-                            Accessible.role: Accessible.Link
-                            Accessible.name: String(modelData.value)
-                            Accessible.focusable: true
-                            Accessible.onPressAction: dt.s.openUrl(modelData.link)
                             renderType: Theme.textCrisp; Layout.fillWidth: true
                             text: modelData.value
-                            color: modelData.link ? Theme.accent : Theme.text
+                            color: modelData.link ? Theme.swaAccInk : Theme.swaText
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             font.underline: modelData.link && lh.hovered
                             elide: Text.ElideRight
@@ -582,19 +576,15 @@ Flickable {
                     Repeater {
                         model: (dt.info.depends || []).slice(0, 24)
                         delegate: Item {
-                            Accessible.role: Accessible.Link
-                            Accessible.name: dep.modelData
-                            Accessible.focusable: true
-                            Accessible.onPressAction: dt.s.openDetail({ id: dep.pkg, name: dep.pkg, pkgs: [dep.pkg], source: "pacman", summary: "" })
                             id: dep
                             required property string modelData
                             readonly property string pkg: dep.modelData.split(/[<>=:]/)[0]
                             width: dl.implicitWidth + Theme.s5; height: 20
-                            SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.textDim, dh.hovered ? 0.22 : 0.10) }
+                            RoseFace { bare: Theme.mxBleed; SwaPlate {} roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: dh.hovered; anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.swaTextDim, dh.hovered ? 0.22 : 0.10) }
                             Text { id: dl; anchors.centerIn: parent; renderType: Theme.textCrisp; text: dep.modelData
-                                   color: dt.s.installedIndex[dep.pkg] ? Theme.text : Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                                   color: dt.s.installedIndex[dep.pkg] ? Theme.swaText : Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption }
                             HoverHandler { id: dh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: dt.s.openDetail({ id: dep.pkg, name: dep.pkg, pkgs: [dep.pkg], source: "pacman", summary: "" }) }
+                            TapHandler { id: rfTap1; onTapped: dt.s.openDetail({ id: dep.pkg, name: dep.pkg, pkgs: [dep.pkg], source: "pacman", summary: "" }) }
                         }
                     }
                 }
@@ -610,12 +600,12 @@ Flickable {
                         readonly property bool have: !!dt.s.installedIndex[od.pkg]
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        SetGlyph { name: od.have ? "check" : "plus"; size: 12; color: od.have ? Theme.ok : Theme.textDim }
+                        SetGlyph { mx: Theme.mx; name: od.have ? "check" : "plus"; size: 12; color: od.have ? Theme.swaOkMi : Theme.swaTextDim }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: od.pkg; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
-                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: od.modelData.why; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: od.pkg; color: Theme.swaText; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                            Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: od.modelData.why; color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                         }
                         AppGhost {
                             visible: !od.have && dt.src !== "flatpak"
@@ -632,7 +622,7 @@ Flickable {
                     renderType: Theme.textCrisp; Layout.fillWidth: true
                     visible: (dt.info.requiredBy || []).length > 0
                     text: (dt.info.requiredBy || []).slice(0, 16).join(", ") + ((dt.info.requiredBy || []).length > 16 ? " …" : "")
-                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                    color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                 }
             }
         }

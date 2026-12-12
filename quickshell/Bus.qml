@@ -79,7 +79,7 @@ Singleton {
         flyoutOpen = !flyoutOpen
     }
 
-    // ── a glyph opens ITS OWN subject ──────────────────────────
+    // ── WIP-101 · a glyph opens ITS OWN subject ──────────────────────────
     // The owner: "when I go to click on the little single WiFi or Bluetooth
     // widget I want it to go to just that ... right now if I click on it it
     // brings up the whole notification flyout."
@@ -141,7 +141,7 @@ Singleton {
     // Emitted whenever a section is requested on an ALREADY-open panel.
     signal flyoutRetarget(string section)
 
-    // ── the clock surface ──────────────────────────────────────
+    // ── the clock surface (WIP-103) ──────────────────────────────────────
     // Its own surface rather than a flyout section: the owner asked to click
     // the clock and "go to the clock", and it is the one readout on this
     // desktop that never hides, so it earns a subject of its own.
@@ -288,7 +288,7 @@ Singleton {
         taskViewOpen = !taskViewOpen
     }
 
-    // ── the emoji & symbol picker ──────────────────────────────
+    // ── the emoji & symbol picker (WIP-704) ──────────────────────────────
     // Super+. — the key Windows uses for the same thing, which is the whole
     // point of a build whose bar is "someone who has never used Linux can
     // boot it and use the machine all day".
@@ -298,6 +298,9 @@ Singleton {
     // open behind a surface that owns input is how you trap a keystroke with
     // nowhere to go.
     property bool emojiOpen: false
+    // login-handoff-1212: true while the login picture is still held over the assembling desktop (LoginCurtain sets it).
+    // Surfaces that sit ABOVE that picture and may appear during it (the toasts) stay unseen until it starts to lift.
+    property bool loginHold: false
     signal emojiPicked(string glyph)
     // TRK-1804. Condition is the console half of Settings.
     property bool conditionOpen: false
@@ -391,6 +394,16 @@ Singleton {
     function openReader() { readerOpen = true; }
     function toggleReader() { readerOpen = !readerOpen; }
 
+    property bool editorOpen: false
+    function openEditor() { editorOpen = true; }
+    function toggleEditor() { editorOpen = !editorOpen; }
+
+    property bool mailOpen: false
+    // Q-039a2: unread mail in every Inbox (Mail sets it; 0 when the count is turned off). The taskbar draws it.
+    property int mailUnread: 0
+    function openMail() { mailOpen = true; }
+    function toggleMail() { mailOpen = !mailOpen; }
+
     property bool calendarOpen: false
     function openCalendar() { calendarOpen = true; }
     function toggleCalendar() { calendarOpen = !calendarOpen; }
@@ -456,7 +469,7 @@ Singleton {
     // so Brain could never actually be opened through the bus.
     property bool brainOpen: false
 
-    // Brain is the one app in the roster whose engine does not
+    // TRK-4143 — Brain is the one app in the roster whose engine does not
     // ship, and until now the Start menu did not know that.
     //
     // The chain is Launcher tile -> Bus.openBrain() -> Brain.qml -> `python3
@@ -508,7 +521,7 @@ Singleton {
     signal settingsRequested(string key)
 
     // ── OWNER RULING 2026-08-19: the click opens QML Settings.qml ──────────
-    // 08-14 routed every click through `nyxus-settings`. On tty1
+    // 08-14 (WIP-599) routed every click through `nyxus-settings`. On tty1
     // that name resolves to host `~/.local/bin/nyxus-settings` (NYXUS Panel,
     // class `io.nyxus.settings`) because qs PATH starts with
     // `~/.local/bin` — not this window. Measured 17:08: the mapped

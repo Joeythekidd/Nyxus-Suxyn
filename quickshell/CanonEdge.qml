@@ -15,7 +15,7 @@ Item {
     property int radiusBR: radius
     property int radiusBL: radius
 
-    GlassEdge {
+    SeptGlassEdge {
         anchors.fill: parent
         radiusTL: ce.radiusTL; radiusTR: ce.radiusTR
         radiusBR: ce.radiusBR; radiusBL: ce.radiusBL
@@ -25,7 +25,7 @@ Item {
         body: 0
         wash: 0
     }
-    MirrorEdge {
+    SeptMirrorEdge {
         radiusTL: ce.radiusTL; radiusTR: ce.radiusTR
         radiusBR: ce.radiusBR; radiusBL: ce.radiusBL
         depth: Theme.edgeMirrorDepth

@@ -54,7 +54,7 @@ VIOLET            = "#521e72"
 PLUM              = "#ae206c"
 GOLD              = "#9b621b"
 
-# ── THE GLOW RUNGS ───────────────────────────────────────────────
+# ── THE GLOW RUNGS (WIP-309) ───────────────────────────────────────────────
 # nyxus_glass.py has imported TEAL_GLOW and GOLD_GLOW since it was written,
 # and this module has never exported them. So the `try` in nyxus_glass raised
 # ImportError on EVERY app launch and the `except` branch's hardcoded hexes
@@ -101,7 +101,7 @@ RIM_DIM           = "#6c76a8"
 # NYX:GEN:END palette-constants
 
 # ── THE TWO EDGE LADDERS (theme/accent.json _tokens.edges) ──────────────────
-# ⚠ THIS BLOCK REPLACED A SINGLE FOUR-ALPHA LADDER on 2026-08-17.
+# ⚠ THIS BLOCK REPLACED A SINGLE FOUR-ALPHA LADDER on 2026-08-17 (WIP-845).
 # accent.json `_tokens.edges._supersedes` retired that model in as many words:
 # the four steps "were never doing one job", and merging a boundary that
 # DIVIDES SURFACES with a boundary that REPORTS STATE is what produced a
@@ -211,7 +211,7 @@ GLOW_BRIGHT       = "rgba(255, 255, 255, 0.85)"
 HAIRLINE_WHITE    = "rgba(255, 255, 255, 0.10)"  # 1px white border on cards
 HAIRLINE_INK      = "rgba(0, 0, 0, 0.45)"        # 1px black border on hovers
 
-# ── THE WIDGET MATERIAL (2026-08-28) ──────────────────────────────
+# ── THE WIDGET MATERIAL (2026-08-28, TRK-3270) ──────────────────────────────
 # The owner, 2026-08-27: "I need all the Nyxus apps to carry the same look as
 # the widgets -- that exact look, those colours, how they blend, however
 # they're made. I think it's from the different layers or something."
@@ -242,21 +242,21 @@ HAIRLINE_INK      = "rgba(0, 0, 0, 0.45)"        # 1px black border on hovers
 SWELL_GROUND_TOP  = "rgba(2, 4, 5, 0.84)"     # Theme.swellGroundTop
 SWELL_GROUND_MID  = "rgba(1, 3, 4, 0.89)"     # Theme.swellGroundMid
 SWELL_GROUND_FOOT = "rgba(1, 2, 4, 0.93)"     # Theme.swellGroundFoot
-PANEL_MID         = "rgba(3, 7, 9, 0.34)"     # Theme.panelMid -- the paint
-SHELF_DEEP        = "rgba(3, 8, 10, 0.34)"    # Theme.shelfDeep -- meter groove
+PANEL_MID         = "rgba(6, 4, 14, 0.34)"     # Theme.panelMid -- the paint
+SHELF_DEEP        = "rgba(7, 5, 17, 0.34)"    # Theme.shelfDeep -- meter groove
 
 # ── THE GLACIER LADDER (theme/accent.json _paint_layers.glacier) ────────────
 # Seven stops, in accent.json's own order. The app layer had been spelling
 # four of these as loose literals in six files; they are named here once so a
 # rung cannot move in one app and not another. `_tokens.resolved` names the
 # roles, and those names are what the rest of the build should import.
-GLACIER = ("#7fe8ff", "#123a5e", "#0c1f66", "#274b7a",
-           "#4f7fa6", "#b7e6f2", "#eefcff")
-GLACIER_INTERACTIVE = GLACIER[0]   # #7fe8ff  accent-interactive · 14.50:1 on void
-GLACIER_DEEP        = GLACIER[3]   # #274b7a  accent-deep
-GLACIER_HAIRLINE    = GLACIER[4]   # #4f7fa6  accent-hairline · THE SEAM
-GLACIER_PRIMARY     = GLACIER[5]   # #b7e6f2  accent-primary · meter fill
-GLACIER_PEAK        = GLACIER[6]   # #eefcff  accent-peak · catch-light, focus ring
+GLACIER = ("#cba0ff", "#1f1258", "#140a58", "#3a268a",
+           "#7c70e0", "#d9d5ff", "#fbf4ff")
+GLACIER_INTERACTIVE = GLACIER[0]   # #cba0ff  accent-interactive · 14.50:1 on void
+GLACIER_DEEP        = GLACIER[3]   # #3a268a  accent-deep
+GLACIER_HAIRLINE    = GLACIER[4]   # #7c70e0  accent-hairline · THE SEAM
+GLACIER_PRIMARY     = GLACIER[5]   # #d9d5ff  accent-primary · meter fill
+GLACIER_PEAK        = GLACIER[6]   # #fbf4ff  accent-peak · catch-light, focus ring
 
 # The seam, the rule and the glow are ALPHA on glacier[4], which makes them
 # SEAMS under `_tokens.edges.seams.idle._role` and therefore exempt from the
@@ -267,7 +267,7 @@ CARD_RULE   = "rgba(79, 127, 166, 0.34)"   # glacier[4] · head/body hairline
 CARD_GLOW   = "rgba(79, 127, 166, 0.14)"   # glacier[4] · the soft outer glow
 CARD_SHADOW = "rgba(2, 5, 6, 0.55)"        # void · the shadow the glow sits in
 
-# ══ THE GLASS EDGE, TRANSCRIBED ══════════════════════════════════
+# ══ THE GLASS EDGE, TRANSCRIBED (TRK-3372) ══════════════════════════════════
 #
 # Layer 3 of the canonical five. In QML this is ONE child item --
 # `shell/GlassEdge.qml` with `body: 0` -- and it draws four cues plus the
@@ -864,7 +864,7 @@ _PALETTE_DICT = {
     "GLASS_DARK": GLASS_DARK, "GLASS_DEEPER": GLASS_DEEPER,
     "GLASS_DEEPEST": GLASS_DEEPEST,
     "HAIRLINE_WHITE": HAIRLINE_WHITE, "HAIRLINE_INK": HAIRLINE_INK,
-    # The two edge ladders, exported 2026-08-17 so a sheet that
+    # The two edge ladders, exported 2026-08-17 (WIP-845) so a sheet that
     # needs a state edge interpolates the published rung instead of typing an
     # alpha. Both spellings resolve; see the ladder block for why EDGE_*
     # survives as an alias.
@@ -911,7 +911,7 @@ __all__ = [
     "GLOW_SOFT", "GLOW_BRIGHT",
     "GLASS_DARK", "GLASS_DEEPER", "GLASS_DEEPEST",
     "HAIRLINE_WHITE", "HAIRLINE_INK",
-    # The widget material -- the two layers, the ladder it is
+    # The widget material (TRK-3270) -- the two layers, the ladder it is
     # seamed with, and the type tokens its section header is set in.
     "SWELL_GROUND_TOP", "SWELL_GROUND_MID", "SWELL_GROUND_FOOT",
     "PANEL_MID", "SHELF_DEEP",
@@ -1065,7 +1065,7 @@ APP_ACCENTS = {
     "hardware": "indigo",
     "security": "coral",    # warm enough to sit up for, without taking error red
     "capture":  "magma",    # the one app that earns magma
-    # 2026-09-06 — NYXUS Brain, the local assistant.
+    # TRK-3752, 2026-09-06 — NYXUS Brain, the local assistant.
     #
     # ⚠ CORAL IS THE ONLY WARM FAMILY WITH NO VISIBLE NEIGHBOUR, and that
     # is why it is here rather than a second teal. Brain lands in the Start

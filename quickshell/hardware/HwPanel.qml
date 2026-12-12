@@ -22,11 +22,11 @@ Item {
     clip: true
     readonly property bool hot: panelHov.hovered
     HoverHandler { id: panelHov }
-    SetEtch {
+    SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
         anchors.fill: parent
         cut: Theme.instChamfer
         edge: panel.hot ? FaceKit.instLine : FaceKit.instLineSoft
-        fill: FaceKit.a(Theme.void_, 0.34)
+        fill: FaceKit.a(Theme.swaVoid, 0.34)
     }
     ColumnLayout {
         anchors.fill: parent
@@ -36,7 +36,8 @@ Item {
             Layout.fillWidth: true
             visible: panel.kicker.length > 0
             spacing: Theme.s3
-            StatusPip {
+            StatusPip { mx: Theme.mx
+                color: Theme.swaPipInk(kind)
                 visible: panel.pipKind.length > 0
                 kind: panel.pipKind
                 pulse: panel.live
@@ -59,7 +60,7 @@ Item {
                 visible: panel.trailing.length > 0
                 text: panel.trailing
                 color: FaceKit.instMuted
-                font.family: Theme.fNum
+                font.family: Theme.swaNum
                 font.pixelSize: Theme.tMicro
                 font.features: ({ "tnum": 1 })
                 elide: Text.ElideRight

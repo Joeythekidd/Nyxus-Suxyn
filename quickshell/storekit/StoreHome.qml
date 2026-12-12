@@ -67,20 +67,17 @@ Flickable {
             spacing: Theme.s5
 
             Item {
-                Accessible.role: Accessible.Button
-                Accessible.name: home.hero ? String(home.hero.name) : ""
-                Accessible.focusable: true
-                Accessible.onPressAction: home.s.openDetail(home.hero)
                 id: heroBox
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 HoverHandler { id: heroHov }
-                SmoothRect {
+                RoseFace {
+                    asWell: true; poolA: heroImg.status === Image.Ready ? 0 : 0.22; roseRadius: Theme.rPlate; edgeInk: heroHov.hovered ? Theme.soften(Theme.swaRoseLavender, 0.55) : "transparent"
                     anchors.fill: parent
                     radius: Theme.r3
-                    color: Theme.soften(Theme.void_, 0.55)
+                    color: Theme.soften(Theme.swaVoid, 0.55)
                     border.width: Theme.hair
-                    border.color: heroHov.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                    border.color: heroHov.hovered ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                 }
                 Item {
                     id: shotClip
@@ -92,7 +89,7 @@ Flickable {
                         anchors.right: parent.right
                         anchors.top: parent.top
                         anchors.bottom: parent.bottom
-                        width: Theme.px(parent.width * 0.64)
+                        width: parent.width * 0.64
                         source: home.heroShot && home.heroShot.path ? "file://" + home.heroShot.path : ""
                         fillMode: Image.PreserveAspectCrop
                         horizontalAlignment: Image.AlignLeft
@@ -104,13 +101,14 @@ Flickable {
                     }
                     // fade the shot into the card so the text side stays calm
                     Rectangle {
+                        visible: !Theme.rose || heroImg.status === Image.Ready      // no shot: no fade, or its edge cuts the pool
                         anchors.fill: heroImg
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: Theme.soften(Theme.void_, 1.0) }
-                            GradientStop { position: 0.18; color: Theme.soften(Theme.void_, 0.82) }
-                            GradientStop { position: 0.55; color: Theme.soften(Theme.void_, 0.25) }
-                            GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.05) }
+                            GradientStop { position: 0.0; color: Theme.soften(Theme.swaVoid, 1.0) }
+                            GradientStop { position: 0.18; color: Theme.soften(Theme.swaVoid, 0.82) }
+                            GradientStop { position: 0.55; color: Theme.soften(Theme.swaVoid, 0.25) }
+                            GradientStop { position: 1.0; color: Theme.soften(Theme.swaVoid, 0.05) }
                         }
                     }
                     StoreIcon {
@@ -129,7 +127,7 @@ Flickable {
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     anchors.margins: Theme.s7
-                    width: Theme.px(Math.min(parent.width * 0.48, 340))
+                    width: Math.min(parent.width * 0.48, 340)
                     spacing: Theme.s3
                     AppCap { label: qsTr("Featured") }
                     RowLayout {
@@ -138,9 +136,10 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: home.hero ? home.hero.name : ""
-                            color: Theme.text
-                            font.family: Theme.fUiTitle
+                            color: Theme.swaText
+                            font.family: Theme.fUi
                             font.pixelSize: Theme.tDisplay
                             font.weight: Font.DemiBold
                             elide: Text.ElideRight
@@ -149,8 +148,9 @@ Flickable {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: home.hero ? home.hero.summary : ""
-                        color: Theme.textMuted
+                        color: Theme.swaTextMuted
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         wrapMode: Text.WordWrap
@@ -159,12 +159,12 @@ Flickable {
                     }
                     RowLayout {
                         spacing: Theme.s3
-                        StoreChip { text: home.hero ? home.s.srcLabel(home.hero) : ""; tone: home.hero ? home.s.srcColor(home.hero) : Theme.accent }
-                        StoreChip { visible: home.hero && home.hero.category; text: home.hero ? (home.hero.category || "") : ""; tone: Theme.textMuted }
+                        StoreChip { text: home.hero ? home.s.srcLabel(home.hero) : ""; tone: home.hero ? home.s.srcColor(home.hero) : Theme.swaAccInk }
+                        StoreChip { visible: home.hero && home.hero.category; text: home.hero ? (home.hero.category || "") : ""; tone: Theme.swaTextMuted }
                         Text {
                             renderType: Theme.textCrisp
                             text: home.hero && home.hero.instSize ? home.s.fmtBytes(home.hero.instSize) : ""
-                            color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         }
                     }
                     Item { Layout.fillHeight: true }
@@ -175,13 +175,13 @@ Flickable {
                     }
                 }
                 // dots, on their own pill so they read over any screenshot
-                SmoothRect {
+                SmoothRect { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.72); SwaPool {}
                     anchors.fill: dots
                     anchors.margins: -Theme.s3
                     radius: Theme.rFull
-                    color: Theme.soften(Theme.void_, 0.72)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.72)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.lookSeam, 0.5)
+                    border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.5)
                 }
                 Row {
                     id: dots
@@ -192,14 +192,10 @@ Flickable {
                     Repeater {
                         model: home.s ? home.s.featured.length : 0
                         delegate: Rectangle {
-                            Accessible.role: Accessible.Button
-                            Accessible.name: qsTr("Featured app %1").arg(dot.index + 1)
-                            Accessible.focusable: true
-                            Accessible.onPressAction: home.heroAt = dot.index
                             id: dot
                             required property int index
                             width: dot.index === home.heroAt ? 18 : 6; height: 6; radius: 3
-                            color: dot.index === home.heroAt ? Theme.accent : Theme.soften(Theme.text, 0.35)
+                            color: dot.index === home.heroAt ? Theme.swaAccInk : Theme.soften(Theme.swaText, 0.35)
                             Behavior on width { NumberAnimation { duration: Theme.durQuick } }
                             TapHandler { onTapped: home.heroAt = dot.index }
                         }
@@ -213,18 +209,14 @@ Flickable {
                 Repeater {
                     model: [-1, 1]
                     delegate: Item {
-                        Accessible.role: Accessible.Button
-                        Accessible.name: ha.modelData < 0 ? qsTr("Previous featured app") : qsTr("Next featured app")
-                        Accessible.focusable: true
-                        Accessible.onPressAction: { var n = home.s.featured.length; home.heroAt = (home.heroAt + ha.modelData + n) % n; }
                         id: ha
                         required property int modelData
                         visible: heroHov.hovered && home.s && home.s.featured.length > 1
                         width: 32; height: 32
-                        y: Theme.px((heroBox.height - height) / 2)
-                        x: Theme.px(ha.modelData < 0 ? heroBox.width * 0.5 - 16 : heroBox.width - width - Theme.s4)
-                        SmoothRect { anchors.fill: parent; radius: Theme.rFull; color: Theme.soften(Theme.elevated, 0.85); border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6) }
-                        SetGlyph { anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.text; rotation: ha.modelData < 0 ? 180 : 0 }
+                        y: (heroBox.height - height) / 2
+                        x: ha.modelData < 0 ? heroBox.width * 0.5 - 16 : heroBox.width - width - Theme.s4
+                        SmoothRect { property color swaInk: Theme.swaFill(Theme.swaElevated, 0.85); SwaPool {} anchors.fill: parent; radius: Theme.rFull; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaElevated, 0.85); border.width: Theme.hair; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.6) }
+                        SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "chev"; size: 14; color: Theme.swaText; rotation: ha.modelData < 0 ? 180 : 0 }
                         TapHandler { onTapped: { var n = home.s.featured.length; home.heroAt = (home.heroAt + ha.modelData + n) % n; } }
                     }
                 }
@@ -234,12 +226,13 @@ Flickable {
             Item {
                 Layout.preferredWidth: 300
                 Layout.fillHeight: true
-                SmoothRect {
+                RoseFace {
+                    asWell: true; roseRadius: Theme.rPlate
                     anchors.fill: parent
                     radius: Theme.r3
-                    color: Theme.soften(Theme.void_, 0.34)
+                    color: Theme.soften(Theme.swaVoid, 0.34)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                 }
                 ColumnLayout {
                     anchors.fill: parent
@@ -249,8 +242,8 @@ Flickable {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s4
-                        SetGlyph { name: home.s && home.s.shownUpdates.length ? "refresh" : "check"; size: 16
-                                   color: home.s && home.s.shownUpdates.length ? Theme.accent : Theme.ok }
+                        SetGlyph { mx: Theme.mx; name: home.s && home.s.shownUpdates.length ? "refresh" : "check"; size: 16
+                                   color: home.s && home.s.shownUpdates.length ? Theme.swaAccInk : Theme.swaOkMi }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
@@ -260,7 +253,7 @@ Flickable {
                                 text: !home.s ? "" : home.s.updChecking ? qsTr("Checking for updates…")
                                       : home.s.shownUpdates.length ? home.s.fmtCount(home.s.shownUpdates.length, qsTr("1 update ready"), qsTr("%1 updates ready"))
                                       : qsTr("Up to date")
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
                             Text {
@@ -269,7 +262,7 @@ Flickable {
                                 text: !home.s ? "" : (home.s.updDownload > 0 ? home.s.fmtBytes(home.s.updDownload) + " · " : "")
                                       + qsTr("checked %1").arg(home.s.fmtAgo(home.s.updChecked))
                                       + (home.s.updRestart ? " · " + qsTr("restart needed") : "")
-                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
                             }
                         }
@@ -281,11 +274,11 @@ Flickable {
                         SetButton { small: true; ghost: true; icon: "refresh"; text: qsTr("Check now"); enabled: home.s && !home.s.updChecking
                                     onClicked: home.s.loadUpdates(true) }
                     }
-                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.lookSeam, Theme.aRule) }
+                    Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.swaSeam(Theme.aRule) }
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s4
-                        SetGlyph { name: "clock"; size: 16; color: Theme.textMuted }
+                        SetGlyph { mx: Theme.mx; name: "clock"; size: 16; color: Theme.swaTextMuted }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
@@ -296,7 +289,7 @@ Flickable {
                                       ? (home.au.enabled === "enabled" ? qsTr("Automatic updates: daily at %1").arg(home.s.calTime(home.au)) : qsTr("Automatic updates are off"))
                                       : home.au && home.au.unknown ? qsTr("Could not read the update timer")
                                       : home.au && home.au.ok ? qsTr("No automatic updates") : qsTr("Reading the update timer…")
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                                color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
                             Text {
@@ -305,7 +298,7 @@ Flickable {
                                 visible: text.length > 0
                                 text: !(home.au && home.au.next) ? "" : home.au.next < Date.now() / 1000 ? qsTr("Next run: %1").arg(home.s.fmtIn(home.au.next))
                                       : qsTr("Next run %1 (%2)").arg(home.s.fmtIn(home.au.next)).arg(home.s.fmtTime(home.au.next))
-                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
                             }
                             Text {
@@ -315,7 +308,7 @@ Flickable {
                                 text: home.lastRun ? qsTr("Last run %1: %2").arg(home.s.fmtAgo(home.lastRun.ts))
                                                        .arg(home.lastRun.kind === "OK" ? (home.lastRun.selfcheck === "failed" ? qsTr("updated, self-check failed") : qsTr("updated"))
                                                             : home.lastRun.kind === "SKIP" ? qsTr("skipped") : home.lastRun.kind.toLowerCase()) : ""
-                                color: home.lastRun && home.lastRun.selfcheck === "failed" ? Theme.warn : Theme.textMuted
+                                color: home.lastRun && home.lastRun.selfcheck === "failed" ? Theme.swaWarnMi : Theme.swaTextMuted
                                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
                             }
@@ -323,14 +316,10 @@ Flickable {
                     }
                     Item { Layout.fillHeight: true }
                     Text {
-                        Accessible.role: Accessible.Link
-                        Accessible.name: qsTr("Open installed apps")
-                        Accessible.focusable: true
-                        Accessible.onPressAction: home.s.go("installed")
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: home.s && home.s.instLoaded ? qsTr("%1 apps · %2 packages installed").arg(home.s.installedApps).arg(home.s.installed.length) : ""
-                        color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: home.s.go("installed") }
@@ -348,23 +337,20 @@ Flickable {
             Repeater {
                 model: home.s ? home.s.collections : []
                 delegate: Item {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: String(cc.modelData.name)
-                    Accessible.focusable: true
-                    Accessible.onPressAction: home.s.browse("collection", cc.modelData.id, cc.modelData.name)
                     id: cc
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 116
                     activeFocusOnTab: true
                     Keys.onReturnPressed: home.s.browse("collection", cc.modelData.id, cc.modelData.name)
-                    SmoothRect {
+                    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                        roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: ccHov.hovered || cc.activeFocus; edgeInk: cc.activeFocus ? Theme.swaRingInk : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent; radius: Theme.r2
-                        color: Theme.soften(Theme.void_, ccHov.hovered ? 0.50 : 0.34)
+                        color: Theme.soften(Theme.swaVoid, ccHov.hovered ? 0.50 : 0.34)
                         border.width: Theme.hair
-                        border.color: ccHov.hovered || cc.activeFocus ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: ccHov.hovered || cc.activeFocus ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                     }
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: ccHov.hovered }
+                    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: ccHov.hovered }
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: Theme.s5
@@ -385,26 +371,29 @@ Flickable {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: cc.modelData.name
-                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                            color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: cc.modelData.blurb
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                         }
                         Text {
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: qsTr("%1 of %2 installed").arg(cc.modelData.installed).arg(cc.modelData.apps.length)
-                            color: cc.modelData.installed ? Theme.ok : Theme.textDim
-                            font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                            color: cc.modelData.installed ? Theme.swaOkMi : Theme.swaTextDim
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         }
                     }
                     HoverHandler { id: ccHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: home.s.browse("collection", cc.modelData.id, cc.modelData.name) }
+                    TapHandler { id: rfTap1; onTapped: home.s.browse("collection", cc.modelData.id, cc.modelData.name) }
                 }
             }
         }
@@ -424,10 +413,6 @@ Flickable {
             Repeater {
                 model: home.s ? home.s.recommended : []
                 delegate: Item {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: String(rc.modelData.name)
-                    Accessible.focusable: true
-                    Accessible.onPressAction: home.s.openDetail(rc.modelData)
                     id: rc
                     required property var modelData
                     Layout.fillWidth: true
@@ -435,13 +420,14 @@ Flickable {
                     activeFocusOnTab: true
                     Keys.onReturnPressed: home.s.openDetail(rc.modelData)
                     Keys.onMenuPressed: home.s.appMenu(rc.modelData, "home")
-                    SmoothRect {
+                    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                        roseRadius: Theme.rPlate; pressed: rfTap2.pressed; hot: rcHov.hovered || rc.activeFocus; edgeInk: rc.activeFocus ? Theme.swaRingInk : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent; radius: Theme.r2
-                        color: Theme.soften(Theme.void_, rcHov.hovered ? 0.48 : 0.30)
+                        color: Theme.soften(Theme.swaVoid, rcHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
-                        border.color: rcHov.hovered || rc.activeFocus ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: rcHov.hovered || rc.activeFocus ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                     }
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered }
+                    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rcHov.hovered }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
@@ -454,25 +440,24 @@ Flickable {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: rc.modelData.name
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                             }
                             Text {
-                                id: rcWhy
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: rc.modelData.why || rc.modelData.summary || ""
-                                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                                color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
-                                // cut with an ellipsis: the whole line shows when the pointer rests on the row
-                                KitTip { hovered: rcHov.hovered && rcWhy.truncated; text: rcWhy.text; side: "above" }
                             }
                         }
                         StoreAction { store: home.s; app: rc.modelData }
                     }
                     HoverHandler { id: rcHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: home.s.openDetail(rc.modelData) }
+                    TapHandler { id: rfTap2; onTapped: home.s.openDetail(rc.modelData) }
                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: home.s.appMenu(rc.modelData, "home") }
                 }
             }
@@ -488,43 +473,41 @@ Flickable {
             Repeater {
                 model: home.s ? home.s.categories : []
                 delegate: Item {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: String(ct.modelData.name)
-                    Accessible.focusable: true
-                    Accessible.onPressAction: home.s.browse("category", ct.modelData.id, ct.modelData.name)
                     id: ct
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 52
                     activeFocusOnTab: true
                     Keys.onReturnPressed: home.s.browse("category", ct.modelData.id, ct.modelData.name)
-                    SmoothRect {
+                    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                        roseRadius: Theme.rPlate; pressed: rfTap3.pressed; hot: ctHov.hovered || ct.activeFocus; edgeInk: ct.activeFocus ? Theme.swaRingInk : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent; radius: Theme.r2
-                        color: Theme.soften(Theme.void_, ctHov.hovered ? 0.48 : 0.30)
+                        color: Theme.soften(Theme.swaVoid, ctHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
-                        border.color: ctHov.hovered || ct.activeFocus ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: ctHov.hovered || ct.activeFocus ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                     }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s4
-                        SetGlyph { name: ct.modelData.icon || "apps"; size: 16; color: Theme.accent }
+                        SetGlyph { mx: Theme.mx; name: ct.modelData.icon || "apps"; size: 16; color: Theme.swaAccInk }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: ct.modelData.name
-                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                            color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                             elide: Text.ElideRight
                         }
                         Text {
                             renderType: Theme.textCrisp
                             text: String(ct.modelData.apps.length)
-                            color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         }
                     }
                     HoverHandler { id: ctHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: home.s.browse("category", ct.modelData.id, ct.modelData.name) }
+                    TapHandler { id: rfTap3; onTapped: home.s.browse("category", ct.modelData.id, ct.modelData.name) }
                 }
             }
         }
@@ -538,7 +521,7 @@ Flickable {
                 renderType: Theme.textCrisp
                 visible: home.s && home.s.newsStale
                 text: qsTr("offline: showing the last copy")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
             }
         }
         RowLayout {
@@ -548,10 +531,6 @@ Flickable {
             Repeater {
                 model: home.s ? home.s.news.slice(0, 3) : []
                 delegate: Item {
-                    Accessible.role: Accessible.Link
-                    Accessible.name: String(nw.modelData.title)
-                    Accessible.focusable: true
-                    Accessible.onPressAction: home.s.openUrl(nw.modelData.link)
                     id: nw
                     required property var modelData
                     readonly property bool manual: /manual intervention|action required/i.test(nw.modelData.title + " " + nw.modelData.text)
@@ -559,11 +538,12 @@ Flickable {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 112
                     Layout.preferredWidth: 1
-                    SmoothRect {
+                    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                        roseRadius: Theme.rPlate; pressed: rfTap4.pressed; hot: nwHov.hovered; edgeInk: nw.manual ? Theme.soften(Theme.swaWarnMi, 0.6) : "transparent"
                         anchors.fill: parent; radius: Theme.r2
-                        color: Theme.soften(Theme.void_, nwHov.hovered ? 0.48 : 0.30)
+                        color: Theme.soften(Theme.swaVoid, nwHov.hovered ? 0.48 : 0.30)
                         border.width: Theme.hair
-                        border.color: nw.manual ? Theme.soften(Theme.warn, 0.6) : nwHov.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                        border.color: nw.manual ? Theme.soften(Theme.swaWarnMi, 0.6) : nwHov.hovered ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                     }
                     ColumnLayout {
                         anchors.fill: parent
@@ -574,30 +554,32 @@ Flickable {
                             Text {
                                 renderType: Theme.textCrisp
                                 text: home.s.fmtDate(nw.modelData.ts)
-                                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                                color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                             }
-                            StoreChip { visible: nw.manual; text: qsTr("Action needed"); tone: Theme.warn }
-                            StoreChip { visible: nw.sinceUpdate && !nw.manual; text: qsTr("New"); tone: Theme.accent }
+                            StoreChip { visible: nw.manual; text: qsTr("Action needed"); tone: Theme.swaWarnMi }
+                            StoreChip { visible: nw.sinceUpdate && !nw.manual; text: qsTr("New"); tone: Theme.swaAccInk }
                         }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: nw.modelData.title
-                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                            color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                             wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                         }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             Layout.fillHeight: true
+                            textFormat: Text.PlainText
                             text: nw.modelData.text
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             wrapMode: Text.WordWrap; elide: Text.ElideRight
                             clip: true
                         }
                     }
                     HoverHandler { id: nwHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: home.s.openUrl(nw.modelData.link) }
+                    TapHandler { id: rfTap4; onTapped: home.s.openUrl(nw.modelData.link) }
                 }
             }
         }

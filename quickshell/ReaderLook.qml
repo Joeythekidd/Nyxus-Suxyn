@@ -69,7 +69,7 @@ Item {
                         width: 42; height: 42; radius: 21
                         color: sw.t.bg
                         border.width: sw.on ? 2 : 1
-                        border.color: sw.on ? Theme.tokenAccentPrimary : Theme.soften(Theme.lookSeam, swHov.hovered ? Theme.aFocus : 0.8)
+                        border.color: Theme.mxBleed ? Theme.swaRing(sw.on ? Theme.swaIcePrime : Theme.soften(Theme.swaSeamInk, swHov.hovered ? Theme.aFocus : 0.8)) : sw.on ? Theme.swaIcePrime : Theme.soften(Theme.swaSeamInk, swHov.hovered ? Theme.aFocus : 0.8)
                         Text {
                             renderType: Theme.textCrisp
                             anchors.centerIn: parent
@@ -82,8 +82,9 @@ Item {
                     Text {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
+                        textFormat: Text.PlainText
                         text: sw.t.label
-                        color: sw.on ? Theme.text : Theme.textMuted
+                        color: sw.on ? Theme.swaTextValue : Theme.swaTextSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         renderType: Theme.textCrisp
@@ -210,8 +211,8 @@ Item {
             SetButton { small: true; ghost: true; icon: "minus"; tip: qsTr("Zoom out"); onClicked: lk.rd.zoomStep(-1) }
             Text {
                 text: lk.rd ? Math.round(lk.rd.zoomPct) + "%" : ""
-                color: Theme.text
-                font.family: Theme.fNum
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
@@ -227,8 +228,8 @@ Item {
             Item { Layout.fillWidth: true }
             Text {
                 text: lk.rd && lk.rd.rot ? lk.rd.rot + "°" : qsTr("Upright")
-                color: Theme.textMuted
-                font.family: Theme.fNum
+                color: Theme.swaTextSoft
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
@@ -253,8 +254,9 @@ Item {
         spacing: Theme.s3
         Text {
             Layout.preferredWidth: 78
+            textFormat: Text.PlainText
             text: r2.label
-            color: Theme.textMuted
+            color: Theme.swaTextSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp

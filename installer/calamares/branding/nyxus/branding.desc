@@ -19,7 +19,7 @@ windowPlacement:       center
 
 # ── strings · VOICE_AND_COPY §1, the naming law ─────────────────────────────
 # "Casing is fixed and never varies. Write these exactly: NYXUS · Nyxus Suxyn ·
-# jeTT · Bifrost · Meli · Arsenal · PRISM · Kage Ryu … One canonical spelling in
+# the other product names … One canonical spelling in
 # a lookup table, referenced by every surface — including the About screen, THE
 # INSTALLER, GRUB, and every log line."
 # `Suxyn` alone and `NYXUS Suxyn` are neither of the two canonical forms. The

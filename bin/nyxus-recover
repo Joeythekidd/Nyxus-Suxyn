@@ -16,7 +16,7 @@
 #                      verb); until it exists, lists snapper snapshots and
 #                      prints the manual command instead of guessing
 #     reinstall        re-install the shell packages from the [nyxus] channel
-#                      (nyxus-shell nyxus-scripts nyxus-theme nyxus-system),
+#                      (nyxus-shell nyxus-tools nyxus-apps nyxus-settings-defaults),
 #                      after `nyxus-verify-installed` says what is broken
 #     doctor           the health report (nyxus-doctor)
 #     grub             rebuild the boot menu (grub-mkconfig), restoring the
@@ -169,8 +169,19 @@ do_reinstall() {
   else
     say "(no nyxus-verify-installed on this build — skipping the self-check)"
   fi
-  local pkgs=(nyxus-shell nyxus-scripts nyxus-theme nyxus-system)
+  # The package names the build actually produces (packaging/*/PKGBUILD).
+  # Only names the configured repos can resolve are passed to pacman, so one
+  # package the channel does not carry never aborts the whole reinstall.
+  local want=(nyxus-shell nyxus-tools nyxus-apps nyxus-settings-defaults) pkgs=() p
   if grep -qE '^\[nyxus\]' /etc/pacman.conf 2>/dev/null; then
+    for p in "${want[@]}"; do
+      if pacman -Si "${p}" >/dev/null 2>&1; then pkgs+=("${p}"); else say "(${p} is not offered by the configured repositories - skipped)"; fi
+    done
+    if (( ${#pkgs[@]} == 0 )); then
+      say "The [nyxus] channel is configured but offers none of: ${want[*]}"
+      say "Run  nyxus-update  (or  pacman -Syu) to refresh the package lists, then try again."
+      return 1
+    fi
     say "Re-installing the shell packages from the [nyxus] channel:"
     say "  ${pkgs[*]}"
     elev pacman -S "${pkgs[@]}"

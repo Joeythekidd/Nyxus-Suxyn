@@ -23,16 +23,16 @@ RowLayout {
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 0
-        Text { text: st.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp; Layout.fillWidth: true }
-        Text { visible: st.sub.length > 0; text: st.sub; color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight }
+        Text { textFormat: Text.PlainText; text: st.label; color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp; Layout.fillWidth: true }
+        Text { visible: st.sub.length > 0; textFormat: Text.PlainText; text: st.sub; color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight }
     }
     SmBtn { mark: "−"; onTapped: SettingsStore.setValue(st.key, Math.max(st.lo, st.val - st.step)) }
     Text {
         Layout.preferredWidth: 64
         horizontalAlignment: Text.AlignHCenter
         text: st.val + st.unit
-        color: Theme.text
-        font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.features: ({ "tnum": 1 })
+        color: Theme.swaText
+        font.family: Theme.swaNum; font.pixelSize: Theme.tBody; font.features: ({ "tnum": 1 })
         renderType: Theme.textCrisp
     }
     SmBtn { mark: "+"; onTapped: SettingsStore.setValue(st.key, Math.min(st.hi, st.val + st.step)) }

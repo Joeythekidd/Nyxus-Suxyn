@@ -54,9 +54,9 @@ Item {
                     barCount: 96
                     innerRadius: np.artSize / 2 + 4
                     spokeLength: 18
-                    tint: Theme.plum
+                    tint: Theme.swaPlumFill
                 }
-                MediaArt {
+                MediaArt { bleed: Theme.mxBleed
                     anchors.centerIn: parent
                     width: np.artSize; height: np.artSize
                     art: np.a.artNow
@@ -72,7 +72,7 @@ Item {
                     visible: np.viz === "bars" && np.hasSong
                     mode: "bars"
                     barCount: 48
-                    tint: Theme.tokenAccentPrimary
+                    tint: Theme.swaIcePrime
                 }
             }
             RowLayout {
@@ -84,13 +84,13 @@ Item {
                     Text {
                         Layout.fillWidth: true
                         text: np.hasSong ? np.a.shownTitle : qsTr("Nothing playing")
-                        color: Theme.text; font.family: Theme.uiFont(Math.round(Theme.tTitle * 1.2 * np.a.ui)); font.pixelSize: Math.round(Theme.tTitle * 1.2 * np.a.ui); font.weight: Font.DemiBold
+                        color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tTitle * 1.2 * np.a.ui); font.weight: Font.DemiBold
                         elide: Text.ElideRight; renderType: Theme.textCrisp
                     }
                     Text {
                         Layout.fillWidth: true
                         text: np.a.shownSub + (np.a.shownAlbum.length ? "  —  " + np.a.shownAlbum : "")
-                        color: subHov.hovered && np.t && np.t.artist ? Theme.text : Theme.textMuted
+                        color: subHov.hovered && np.t && np.t.artist ? Theme.swaTextValue : Theme.swaTextSoft
                         font.family: Theme.fUi; font.pixelSize: Theme.tHead
                         elide: Text.ElideRight; renderType: Theme.textCrisp
                         HoverHandler { id: subHov; cursorShape: np.t && np.t.artist ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -104,7 +104,7 @@ Item {
                         anchors.centerIn: parent
                         name: np.t && np.a.lovedOf(np.t) ? "heart-fill" : "heart"
                         size: 20
-                        color: np.t && np.a.lovedOf(np.t) ? Theme.copper : Theme.textMuted
+                        color: np.t && np.a.lovedOf(np.t) ? Theme.swaWeave : Theme.swaTextSoft
                     }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: np.a.love([np.t.path], !np.a.lovedOf(np.t)) }
@@ -123,7 +123,7 @@ Item {
                             required property int index
                             width: 18; height: 18
                             readonly property bool lit: np.t && np.a.ratingOf(np.t) > st.index
-                            MediaGlyph { anchors.centerIn: parent; name: st.lit ? "star-fill" : "star"; size: 15; color: st.lit ? Theme.copperGlow : Theme.soften(Theme.textDim, 0.6) }
+                            MediaGlyph { anchors.centerIn: parent; name: st.lit ? "star-fill" : "star"; size: 15; color: st.lit ? Theme.swaWeaveGlow : Theme.soften(Theme.swaTextLabel, 0.6) }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: np.a.rate([np.t.path], np.a.ratingOf(np.t) === st.index + 1 ? 0 : st.index + 1) }
                         }
@@ -133,7 +133,7 @@ Item {
                     Layout.fillWidth: true
                     text: np.t ? [String(np.t.format || "").toUpperCase(), np.t.rate ? (np.t.rate / 1000).toFixed(np.t.rate % 1000 ? 2 : 1) + " kHz" : "",
                                   np.t.bits ? np.t.bits + "-bit" : "", np.t.plays ? qsTr("%1 plays").arg(np.t.plays) : ""].filter(function (x) { return !!x; }).join("  ·  ") : ""
-                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
+                    color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; renderType: Theme.textCrisp
                 }
             }
@@ -141,7 +141,7 @@ Item {
                 Layout.fillWidth: true
                 visible: np.a.playingFrom.length > 0 && np.a.viaIpc
                 text: qsTr("Playing from %1").arg(np.a.playingFrom)
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
+                color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
             }
             Item { Layout.fillHeight: true }
         }
@@ -160,7 +160,7 @@ Item {
                     onSelected: function (v) { np.a.nowTab = v; if (v === "details") np.loadInfo(); }
                 }
                 Item { Layout.fillWidth: true }
-                Text { text: qsTr("Visualiser"); color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                Text { text: qsTr("Visualiser"); color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 AppSeg {
                     small: true
                     options: [{ value: "ring", label: qsTr("Ring") }, { value: "bars", label: qsTr("Bars") }, { value: "off", label: qsTr("Off") }]
@@ -172,7 +172,7 @@ Item {
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 1; floorOn: true; ground: Theme.elevated }
+                SwaSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 1; floorOn: true; ground: Theme.swaElevated }
 
                 // LYRICS
                 Item {
@@ -194,12 +194,12 @@ Item {
                         currentIndex: np.a.lyricIdx
                         header: Item { width: lyr.width; height: Theme.s6 }
                         footer: Item {
-                            width: lyr.width; height: Theme.px(Math.max(Theme.s8, lyr.height * 0.4))
+                            width: lyr.width; height: Math.max(Theme.s8, lyr.height * 0.4)
                             Text {
                                 anchors.bottom: parent.bottom
                                 text: np.a.lyr.found ? qsTr("Lyrics from %1").arg(np.a.lyr.source === "tag" ? qsTr("the song's own tags") : np.a.lyr.source)
                                                      : qsTr("Lyrics from LRCLIB (online lyrics are on in Settings)")
-                                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                                color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                             }
                         }
                         delegate: Text {
@@ -209,17 +209,17 @@ Item {
                             readonly property bool cur: np.a.lyricSynced && line.index === np.a.lyricIdx
                             readonly property bool past: np.a.lyricSynced && line.index < np.a.lyricIdx
                             width: lyr.width
+                            textFormat: Text.PlainText
                             text: String(line.modelData[1] || "") || " "
                             wrapMode: Text.WordWrap
-                            color: line.cur ? Theme.text : (lineHov.hovered && np.a.lyricSynced ? Theme.textMuted
-                                 : (np.a.lyricSynced ? (line.past ? Theme.soften(Theme.textDim, 0.6) : Theme.textDim) : Theme.textMuted))
-                            font.family: Theme.uiFont(Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui))
-                            // the lines that are not being sung sit a touch smaller: a real font size in whole
-                            // pixels, not a scaled picture of the line (that was soft for every resting line)
-                            property real hv: line.cur ? 1.0 : 0.97
-                            Behavior on hv { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                            font.pixelSize: Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui * hv)
+                            color: line.cur ? Theme.swaTextValue : (lineHov.hovered && np.a.lyricSynced ? Theme.swaTextSoft
+                                 : (np.a.lyricSynced ? (line.past ? Theme.soften(Theme.swaTextLabel, 0.6) : Theme.swaTextLabel) : Theme.swaTextSoft))
+                            font.family: Theme.fUiTitle
+                            font.pixelSize: Math.round((np.a.lyricSynced ? 22 : 17) * np.a.ui)
                             font.weight: line.cur ? Font.Bold : Font.DemiBold
+                            scale: line.cur ? 1.0 : 0.97
+                            transformOrigin: Item.Left
+                            Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
                             Behavior on color { ColorAnimation { duration: 240 } }
                             renderType: Theme.textCrisp
                             HoverHandler { id: lineHov; cursorShape: np.a.lyricSynced ? Qt.PointingHandCursor : Qt.ArrowCursor }
@@ -228,7 +228,7 @@ Item {
                                 visible: line.cur
                                 x: -Theme.s4; width: 3; radius: 1.5
                                 height: parent.height
-                                color: Theme.copperGlow
+                                color: Theme.swaWeaveGlow
                             }
                         }
                         MouseArea { id: lyrMouse; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
@@ -238,11 +238,11 @@ Item {
                         anchors.centerIn: parent
                         width: Math.min(parent.width, 440)
                         spacing: Theme.s4
-                        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "lyrics"; size: 40; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
+                        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "lyrics"; size: 40; color: Theme.soften(Theme.swaIcePrime, 0.7) }
                         Text {
                             width: parent.width; horizontalAlignment: Text.AlignHCenter
                             text: !np.hasSong ? qsTr("Play something to see its words") : qsTr("No lyrics for this song")
-                            color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
+                            color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold
                             wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                         }
                         Text {
@@ -250,7 +250,7 @@ Item {
                             text: qsTr("Media reads an .lrc or .txt file with the same name beside the song, and lyrics saved in the song's tags.")
                                   + (Prefs.lyricsOnline ? (np.a.lyricWhy.length ? "\n" + np.a.lyricWhy : "")
                                                         : "\n" + qsTr("Online synced lyrics (LRCLIB) are off — Settings ▸ Appearance ▸ Synced lyrics."))
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                            color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                         }
                     }
@@ -265,7 +265,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         Text { text: np.a.upNext.length ? qsTr("%1 songs · %2 left").arg(np.a.upNext.length).arg(ML.fmtLong(np.a.queueLeft)) : qsTr("Nothing after this one")
-                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                               color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                         Item { Layout.fillWidth: true }
                         AppGhost { icon: "list"; mark: qsTr("Open Up Next"); compact: true; onTapped: np.a.go("queue") }
                     }
@@ -323,12 +323,12 @@ Item {
                                 Layout.columnSpan: 2
                                 Layout.fillWidth: true
                                 implicitHeight: Math.max(fk.implicitHeight, fv.implicitHeight)
-                                Text { id: fk; width: 120; text: fact.modelData.k; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                Text { id: fk; width: 120; text: fact.modelData.k; color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                 Text {
                                     id: fv
                                     x: 132; width: parent.width - 132
                                     text: fact.modelData.v
-                                    color: Theme.text; font.family: fact.modelData.k === qsTr("File") ? Theme.fNum : Theme.fUi; font.pixelSize: Theme.tBody
+                                    color: Theme.swaTextValue; font.family: fact.modelData.k === qsTr("File") ? Theme.swaNum : Theme.fUi; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody
                                     wrapMode: Text.WrapAnywhere; renderType: Theme.textCrisp
                                 }
                             }

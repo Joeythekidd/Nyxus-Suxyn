@@ -38,7 +38,7 @@ Flickable {
                 renderType: Theme.textCrisp
                 visible: so.s && so.s.srcLoading
                 text: qsTr("Reading the package databases…")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
             Repeater {
                 model: so.d.repos || []
@@ -46,22 +46,22 @@ Flickable {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                    RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.swaVoid, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.swaWashInk, Theme.aWash) }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
-                        SetGlyph { name: modelData.name === "nyxus" ? "shieldok" : "box"; size: 16; color: modelData.name === "nyxus" ? Theme.plum : Theme.accent }
+                        SetGlyph { mx: Theme.mx; name: modelData.name === "nyxus" ? "shieldok" : "box"; size: 16; color: modelData.name === "nyxus" ? Theme.swaPlum : Theme.swaAccInk }
                         ColumnLayout {
                             Layout.fillWidth: true
                             Layout.preferredWidth: 1
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: modelData.name === "nyxus" ? qsTr("nyxus (signed Nyxus channel)") : modelData.name
-                                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.name === "nyxus" ? qsTr("nyxus (signed Nyxus channel)") : modelData.name
+                                   color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
                             Text { renderType: Theme.textCrisp; text: qsTr("%1 packages").arg(modelData.packages)
-                                   color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                                   color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption }
                         }
                         Text { renderType: Theme.textCrisp; text: modelData.synced ? qsTr("synced %1").arg(so.s.fmtAgo(modelData.synced)) : qsTr("never synced")
-                               color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                               color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                     }
                 }
             }
@@ -69,27 +69,29 @@ Flickable {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("The lists sync when the system updates (never a partial sync). Mirrors and repositories are set in /etc/pacman.conf.")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
             }
 
             AppCap { label: qsTr("AUR"); Layout.topMargin: Theme.s5 }
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 52
-                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.swaVoid, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.swaWashInk, Theme.aWash) }
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                     spacing: Theme.s5
-                    SetGlyph { name: "user"; size: 16; color: Theme.warn }
+                    SetGlyph { mx: Theme.mx; name: "user"; size: 16; color: Theme.swaWarnMi }
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 0
                         Text { renderType: Theme.textCrisp
+                               textFormat: Text.PlainText
                                text: so.d.aurHelper && so.d.aurHelper.name ? qsTr("Helper: %1").arg(so.d.aurHelper.version || so.d.aurHelper.name) : qsTr("No AUR helper installed")
-                               color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
+                               color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.fillWidth: true }
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true
+                               textFormat: Text.PlainText
                                text: so.d.aurHelper && so.d.aurHelper.name ? qsTr("Community recipes, built on this computer.") : qsTr("Install paru or yay to search and install from the AUR. Until then the AUR stays hidden.")
-                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                               color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                     }
                     SetButton { visible: !(so.d.aurHelper && so.d.aurHelper.name); small: true; ghost: true; icon: "globe"; text: qsTr("About paru")
                                 onClicked: so.s.openUrl("https://github.com/Morganamilo/paru") }
@@ -103,18 +105,18 @@ Flickable {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 44
-                    SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                    RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.swaVoid, 0.28); border.width: Theme.hair; border.color: Theme.soften(Theme.swaWashInk, Theme.aWash) }
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
-                        SetGlyph { name: "layers"; size: 16; color: Qt.color(Theme.iceLayer[5]) }
+                        SetGlyph { mx: Theme.mx; name: "layers"; size: 16; color: Qt.color(Theme.swaLitIce[5]) }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: modelData.name + "  ·  " + qsTr("%1 apps").arg(modelData.apps)
-                                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
-                            Text { renderType: Theme.textCrisp; text: modelData.url + (modelData.options ? "  (" + modelData.options + ")" : "")
-                                   color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.name + "  ·  " + qsTr("%1 apps").arg(modelData.apps)
+                                   color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.url + (modelData.options ? "  (" + modelData.options + ")" : "")
+                                   color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.fillWidth: true }
                         }
                     }
                 }
@@ -123,7 +125,7 @@ Flickable {
                 renderType: Theme.textCrisp
                 visible: so.s && !so.s.hasFlatpak
                 text: qsTr("Flatpak is not installed, so Flathub apps are hidden.")
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
 
             AppCap { label: qsTr("Store preferences"); Layout.topMargin: Theme.s5 }
@@ -144,8 +146,8 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
-                            Text { renderType: Theme.textCrisp; text: modelData.sub; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.fillWidth: true }
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.title; color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.sub; color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.fillWidth: true }
                         }
                         SetSwitch { key: modelData.key; defaultValue: modelData.def }
                     }
@@ -157,8 +159,8 @@ Flickable {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 0
-                    Text { renderType: Theme.textCrisp; text: qsTr("Open on"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
-                    Text { renderType: Theme.textCrisp; text: qsTr("The page the Store shows first"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                    Text { renderType: Theme.textCrisp; text: qsTr("Open on"); color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                    Text { renderType: Theme.textCrisp; text: qsTr("The page the Store shows first"); color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
                 }
                 AppSeg {
                     small: true
@@ -188,7 +190,7 @@ Flickable {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: upCol.implicitHeight + 2 * Theme.s5
-                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.swaVoid, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.swaWashInk, Theme.aWash) }
                 ColumnLayout {
                     id: upCol
                     anchors.fill: parent; anchors.margins: Theme.s5
@@ -199,9 +201,9 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: qsTr("Package cache"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
+                            Text { renderType: Theme.textCrisp; text: qsTr("Package cache"); color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: qsTr("Keeps the two newest versions of each package (paccache), deletes the rest.")
-                                   color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
+                                   color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
                         }
                         SetButton { small: true; icon: "trash"; text: qsTr("Clean up…"); enabled: (so.d.cacheBytes || 0) > 0; onClicked: so.s.askCleanCache() }
                     }
@@ -211,10 +213,10 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; text: qsTr("Unneeded packages"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
+                            Text { renderType: Theme.textCrisp; text: qsTr("Unneeded packages"); color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true
                                    text: (so.d.orphans || []).length ? (so.d.orphans || []).slice(0, 5).join(", ") + ((so.d.orphans || []).length > 5 ? " …" : "") : qsTr("None — everything installed is in use.")
-                                   color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
+                                   color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
                         }
                         SetButton { small: true; icon: "trash"; text: qsTr("Uninstall…"); enabled: (so.d.orphans || []).length > 0; onClicked: so.s.askOrphans() }
                     }
@@ -225,7 +227,7 @@ Flickable {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: auCol.implicitHeight + 2 * Theme.s5
-                SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+                RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.swaVoid, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.swaWashInk, Theme.aWash) }
                 ColumnLayout {
                     id: auCol
                     anchors.fill: parent; anchors.margins: Theme.s5
@@ -235,13 +237,13 @@ Flickable {
                         text: so.au && so.au.unknown ? qsTr("Could not read the timer (systemctl gave no answer).")
                               : !so.au || !so.au.present ? qsTr("Not set up on this computer (nyxus-autoupdate.timer is not installed).")
                               : (so.au.enabled === "enabled" ? qsTr("Daily at %1 (nyxus-autoupdate.timer)").arg(so.s.calTime(so.au)) : qsTr("Switched off"))
-                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; wrapMode: Text.WordWrap
+                        color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; wrapMode: Text.WordWrap
                     }
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true
                         visible: so.au && so.au.present
                         text: qsTr("Skips on battery, while a backup or VM runs, or when a guard would break the shell; takes a snapshot; never restarts by itself.")
-                        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                        color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                     }
                     Repeater {
                         model: so.au && so.au.runs ? so.au.runs.slice(0, 6) : []
@@ -250,12 +252,13 @@ Flickable {
                             Layout.fillWidth: true
                             spacing: Theme.s3
                             Rectangle { width: 6; height: 6; radius: 3
-                                        color: modelData.kind === "OK" ? (modelData.selfcheck === "failed" ? Theme.warn : Theme.ok) : (modelData.kind === "SKIP" || modelData.kind === "DRY-RUN") ? Theme.textDim : Theme.danger }
+                                        color: modelData.kind === "OK" ? (modelData.selfcheck === "failed" ? Theme.swaWarnMi : Theme.swaOkMi) : (modelData.kind === "SKIP" || modelData.kind === "DRY-RUN") ? Theme.swaTextDim : Theme.swaDangerMi }
                             Text { renderType: Theme.textCrisp; Layout.preferredWidth: 84; text: Qt.formatDateTime(new Date(modelData.ts * 1000), "d MMM HH:mm")
-                                   color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                                   color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true
+                                   textFormat: Text.PlainText
                                    text: (modelData.selfcheck === "failed" ? qsTr("self-check failed · ") : "") + modelData.text.replace(/\s*Self-check FAILED.*$/, "").replace(/ — see .*$/, "").replace(/; undo with.*$/, "")
-                                   color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                                   color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                         }
                     }
                     RowLayout {

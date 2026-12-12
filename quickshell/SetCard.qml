@@ -69,8 +69,10 @@ Item {
             implicitHeight: 20
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: card.heading.toUpperCase(); color: Theme.textMuted
-                font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel
+                text: card.heading.toUpperCase(); color: Theme.mxBleed ? Theme.mbT2 : Theme.textSoft
+                font.family: Theme.mxBleed ? Theme.fUi : Theme.fNum; font.pixelSize: Theme.mxBleed ? Theme.typePx(9) : Theme.tLabel
+                font.weight: Theme.mxBleed ? Font.Medium : Font.Normal
+                font.letterSpacing: Theme.mxBleed ? 0.3 * 9 * Theme.typeScale : Theme.trackLabel
                 renderType: Theme.textCrisp
             }
             Loader {
@@ -83,30 +85,14 @@ Item {
         Item {
             Layout.fillWidth: true
             implicitHeight: rowColumn.implicitHeight
-            // a card under every child that does not draw its own
-            Repeater {
-                model: card.bare ? 0 : rowColumn.children.length
-                delegate: StartSlab {
-                    required property int index
-                    readonly property var kid: rowColumn.children[index]
-                    // a strip of buttons, a lone chooser or slider under its row is not a card:
-                    // it sits on the page like the approved text actions do
-                    visible: kid !== undefined && kid !== null && kid.isSetRow !== true
-                             && kid.visible && kid.height > 48
-                    x: 0
-                    y: kid ? kid.y : 0
-                    width: rowColumn.width
-                    height: kid ? kid.height : 0
-                    cornerRadius: Theme.r2
-                    level: 1
-                    floorOn: true
-                    ground: Theme.elevated
-                }
-            }
+            // Midnight Ink: ONE matte well per section (grouped list); the rows inside are told apart by hairlines
+            // 12-11 BLACK FROM THE GLASS: the section is ONE tile pool (rows sit in it, told apart by a faint fade)
+            MbPool { visible: Theme.mxBleed && !card.bare && rowColumn.implicitHeight > 0; anchors.fill: rowColumn; kind: "tile"; radius: Theme.r2 }
+            MatteWell { mx: Theme.mx; visible: !Theme.mxBleed && !card.bare && rowColumn.implicitHeight > 0; anchors.fill: rowColumn; radius: Theme.r2; role: "body" }
             ColumnLayout {
                 id: rowColumn
                 width: parent.width
-                spacing: Theme.s2
+                spacing: 0
                 // EVEN RHYTHM: when any row of this section has a caption, every row of it takes the
                 // captioned height, so a row with only a title is not a shorter card among taller ones
                 // (the page verifier failed About for exactly that: 42 px rows among 54 px ones).
@@ -125,8 +111,9 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: Theme.s2
             Layout.rightMargin: Theme.s2
+            textFormat: Text.PlainText
             text: card.note
-            color: Theme.textDim
+            color: Theme.mxBleed ? Theme.mbT3 : Theme.textLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             wrapMode: Text.WordWrap

@@ -53,14 +53,17 @@ FocusScope {
 
     Rectangle {
         anchors.fill: parent
-        color: Theme.soften(Theme.void_, 0.72)
-        MouseArea { anchors.fill: parent; onClicked: ed.app.closeDialog() }
+        color: Theme.soften(Theme.swaVoid, 0.72)
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons
+                    onClicked: function (m) { if (m.button === Qt.LeftButton) ed.app.closeDialog(); }
+                    onWheel: function (w) { w.accepted = true; } }   // the month behind must not scroll while the editor is up
     }
 
     // ── small parts ──
     component Lbl: Text {
+        textFormat: Text.PlainText
         renderType: Theme.textCrisp
-        color: Theme.textMuted
+        color: Theme.swaTextSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tLabel
         Layout.alignment: Qt.AlignVCenter
@@ -120,7 +123,7 @@ FocusScope {
     component DotChip: Item {
         id: dc
         property string text: ""
-        property color dot: Theme.accent
+        property color dot: Theme.swaAccInk
         property bool on: false
         signal tapped()
         implicitWidth: dcBtn.implicitWidth; implicitHeight: 32
@@ -145,16 +148,17 @@ FocusScope {
         Flickable {
             id: fl
             anchors.fill: parent
-            anchors.margins: Theme.s6
+            anchors.margins: Theme.mxBleed ? Theme.s6 - 6 : Theme.s6      // 6 px inside the clip for the focus rings
             clip: true
             contentWidth: width
-            contentHeight: form.implicitHeight
+            contentHeight: form.implicitHeight + 2 * form.x
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
 
             ColumnLayout {
                 id: form
-                width: fl.width
+                x: Theme.mxBleed ? 6 : 0; y: x
+                width: fl.width - 2 * x
                 spacing: Theme.s4
 
                 // ── what it is ──
@@ -234,8 +238,9 @@ FocusScope {
                             Text {
                                 Layout.fillWidth: true
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ed.app.edSpanText()
-                                color: ed.app.edSpanBad() ? Theme.danger : Theme.textDim
+                                color: ed.app.edSpanBad() ? Theme.swaDangerMi : Theme.swaTextLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 elide: Text.ElideRight
@@ -251,8 +256,9 @@ FocusScope {
                                 objectName: "tzNote"
                                 Layout.fillWidth: true
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ed.app.edTzNote
-                                color: Theme.copper
+                                color: Theme.swaWeave
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 elide: Text.ElideRight
@@ -283,8 +289,9 @@ FocusScope {
                                 renderType: Theme.textCrisp
                                 Layout.preferredWidth: 22
                                 horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
                                 text: ed.app.edInterval
-                                color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             }
                             AppGhost { compact: true; mark: "+"; enabled: ed.app.edInterval < 99; onTapped: ed.app.edInterval = Math.min(99, ed.app.edInterval + 1) }
                             Lbl { text: ed.app.unitWord(ed.app.edRepeat, ed.app.edInterval) }
@@ -302,21 +309,23 @@ FocusScope {
                                     readonly property int day: (wd.index + (ed.app.weekStart === 0 ? 6 : 0)) % 7      // Mon=0
                                     readonly property bool on: ed.app.weekdayOn(wd.day)
                                     width: 30; height: 30
-                                    Rectangle {
+                                    RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                                        plain: true; roseRadius: height / 2; small: true; on: wd.on; pressed: rfTap1.pressed; hot: wdHov.hovered
                                         anchors.fill: parent; radius: 15
-                                        color: wd.on ? Theme.soften(Theme.accent, Theme.aFocus) : (wdHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : Theme.soften(Theme.text, Theme.aFaint))
+                                        color: wd.on ? Theme.soften(Theme.swaAccFill, Theme.aFocus) : (wdHov.hovered ? Theme.soften(Theme.swaWashInk, Theme.aWash) : Theme.soften(Theme.swaWashInk, Theme.aFaint))
                                         border.width: Theme.hair
-                                        border.color: wd.on ? Theme.accent : Theme.soften(Theme.text, Theme.aWash)
+                                        border.color: wd.on ? Theme.swaAccInk : Theme.soften(Theme.swaWashInk, Theme.aWash)
                                     }
                                     Text {
                                         anchors.centerIn: parent
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: ["M", "T", "W", "T", "F", "S", "S"][wd.day]
-                                        color: wd.on ? Theme.text : Theme.textMuted
+                                        color: wd.on ? Theme.swaTextValue : Theme.swaTextSoft
                                         font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                                     }
                                     HoverHandler { id: wdHov; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: ed.app.toggleWeekday(wd.day) }
+                                    TapHandler { id: rfTap1; onTapped: ed.app.toggleWeekday(wd.day) }
                                 }
                             }
                         }
@@ -352,8 +361,9 @@ FocusScope {
                             Text {
                                 visible: ed.app.edEnds === "count"
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ed.app.edCount === 1 ? qsTr("1 time") : qsTr("%1 times").arg(ed.app.edCount)
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             }
                             AppGhost { visible: ed.app.edEnds === "count"; compact: true; mark: "+"; enabled: ed.app.edCount < 999; onTapped: ed.app.edCount = Math.min(999, ed.app.edCount + 1) }
                         }
@@ -362,8 +372,9 @@ FocusScope {
                             Layout.leftMargin: 52 + Theme.s3
                             Layout.fillWidth: true
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: "↻  " + ed.app.edRuleText()
-                            color: Theme.tokenAccentPrimary
+                            color: Theme.swaIcePrime
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
@@ -403,20 +414,21 @@ FocusScope {
                             spacing: Theme.s2
                             Repeater {
                                 model: ed.app.inviteesParsed(ed.app.edInvitees)
-                                delegate: Rectangle {
+                                delegate: Rectangle { property color swaInk: Theme.swaFill(modelData.mail ? Theme.swaAccInk : Theme.swaTextValue, modelData.mail ? 0.18 : 0.08); SwaPool {}
                                     required property var modelData
                                     width: chipT.implicitWidth + 2 * Theme.s4
                                     height: 22
                                     radius: 11
-                                    color: Theme.soften(modelData.mail ? Theme.accent : Theme.text, modelData.mail ? 0.18 : 0.08)
+                                    color: Theme.mxBleed ? "transparent" : Theme.soften(modelData.mail ? Theme.swaAccInk : Theme.swaTextValue, modelData.mail ? 0.18 : 0.08)
                                     border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                                    border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, Theme.aWash)
                                     Text {
                                         id: chipT
                                         anchors.centerIn: parent
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: modelData.label
-                                        color: Theme.text
+                                        color: Theme.swaTextValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tCaption + 1
                                     }
@@ -438,8 +450,8 @@ FocusScope {
                     // ═══ RIGHT: where it lives, how it tells you ═══
                     ColumnLayout {
                         visible: ed.isEvent
-                        Layout.preferredWidth: Theme.px(Math.min(340, card.width * 0.42))
-                        Layout.maximumWidth: Theme.px(Math.min(340, card.width * 0.42))
+                        Layout.preferredWidth: Math.min(340, card.width * 0.42)
+                        Layout.maximumWidth: Math.min(340, card.width * 0.42)
                         Layout.alignment: Qt.AlignTop
                         spacing: Theme.s3
                         AppCap { visible: ed.app.calendars.length > 1; label: qsTr("Calendar") }
@@ -451,7 +463,7 @@ FocusScope {
                                 model: ed.app.calendars
                                 DotChip {
                                     required property var modelData
-                                    visible: !modelData.sub          // a subscribed calendar is read-only: nothing can be put on it
+                                    visible: ed.app.calWritable(modelData)   // a subscribed feed is read-only: nothing can be put on it
                                     text: modelData.name
                                     dot: ed.app.slotColour(modelData.colour)
                                     on: ed.app.edCal === modelData.id
@@ -468,7 +480,7 @@ FocusScope {
                                 DotChip {
                                     required property var modelData
                                     text: modelData
-                                    dot: Theme.calCategoryColor(modelData)
+                                    dot: Theme.swaCalCategoryColor(modelData)
                                     on: ed.app.edCat === modelData
                                     onTapped: ed.app.edCat = modelData
                                 }
@@ -488,8 +500,8 @@ FocusScope {
                                     width: implicitWidth; height: 32
                                     AppGhost { id: alBtn; icon: "bell"; mark: ed.app.alertLabel(al.modelData) + "      "; on: true
                                                onTapped: ed.app.removeAlert(al.index) }
-                                    SetGlyph { anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                                               name: "x"; size: 12; color: Theme.textMuted }
+                                    SetGlyph { mx: Theme.mx; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
+                                               name: "x"; size: 12; color: Theme.swaTextSoft }
                                 }
                             }
                             AppGhost {
@@ -506,8 +518,9 @@ FocusScope {
                     visible: ed.app.edError.length > 0
                     Layout.fillWidth: true
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: ed.app.edError
-                    color: Theme.danger
+                    color: Theme.swaDangerMi
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     wrapMode: Text.WordWrap
@@ -530,12 +543,12 @@ FocusScope {
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("Ctrl+Enter saves")
-                        color: Theme.textDim
+                        color: Theme.swaTextLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                     }
                     AppGhost { mark: qsTr("Cancel"); onTapped: ed.app.closeDialog() }
-                    AppGhost { mark: qsTr("Save"); on: true; onTapped: ed.app.saveDialog() }
+                    AppGhost { mark: qsTr("Save"); on: !Theme.mxBleed; primary: Theme.mxBleed; onTapped: ed.app.saveDialog() }
                 }
             }
         }
@@ -547,12 +560,12 @@ FocusScope {
             x: ed.pickAt.x; y: ed.pickAt.y
             z: 10
             width: 232; height: pickMonth.implicitHeight + 2 * Theme.s4
-            SmoothRect {
+            SmoothRect { property color swaInk: Theme.swaSheetInk; SwaPool { sheet: true }
                 anchors.fill: parent
                 radius: Theme.r2
-                color: Theme.elevated
+                color: Theme.mxBleed ? "transparent" : Theme.swaSheetInk
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.accent, Theme.aBorder)
+                border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, Theme.aBorder)
             }
             MouseArea { anchors.fill: parent }
             CalMiniMonth {

@@ -6,7 +6,7 @@ Rectangle {
     id: card
     width: 640
     height: 360
-    color: ContentPalette.violetNight14
+    color: "#0a0610"
 
     Image {
         anchors.fill: parent
@@ -18,8 +18,8 @@ Rectangle {
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
-            GradientStop { position: 0.0; color: ContentPalette.violetNightAAA }
-            GradientStop { position: 1.0; color: ContentPalette.violetNightAEE }
+            GradientStop { position: 0.0; color: "#aa12081c" }
+            GradientStop { position: 1.0; color: "#ee0a0610" }
         }
     }
 
@@ -32,14 +32,14 @@ Rectangle {
         Text {
             renderType: Theme.textCrisp
             text: "NYXUS MEDIA"
-            color: ContentPalette.cyanNeon1
+            color: "#00e5ff"
             font.pixelSize: Theme.typePx(18)
             font.letterSpacing: 4
         }
         Text {
             renderType: Theme.textCrisp
             text: MediaSource.displayTitle.length ? MediaSource.displayTitle : "Library"
-            color: ContentPalette.yellowNeon1
+            color: "#ffea00"
             font.pixelSize: 32
             font.bold: true
             width: parent.width
@@ -49,7 +49,7 @@ Rectangle {
         Text {
             renderType: Theme.textCrisp
             text: MediaSource.displaySubtitle
-            color: ContentPalette.amberDustyPale
+            color: "#e8e4dc"
             font.pixelSize: Theme.typePx(18)
             width: parent.width
             elide: Text.ElideRight

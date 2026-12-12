@@ -160,7 +160,7 @@ Item {
                 visible: det.isCollection
                 Layout.preferredWidth: det.heroArt
                 Layout.preferredHeight: det.heroArt
-                MediaArt {
+                MediaArt { bleed: Theme.mxBleed
                     anchors.fill: parent
                     visible: !det.collage
                     art: det.artArt
@@ -173,34 +173,34 @@ Item {
                     anchors.fill: parent
                     columns: 2
                     layer.enabled: visible
-                    layer.textureSize: Theme.texSize(width, height)
                     Repeater {
                         model: det.collage ? ML.arts(det.coll.art).slice(0, 4) : []
-                        Image { required property var modelData; width: Theme.px(det.heroArt / 2); height: Theme.px(det.heroArt / 2); source: ML.artUrl(modelData); fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(200, 200); asynchronous: true }
+                        Image { required property var modelData; width: det.heroArt / 2; height: det.heroArt / 2; source: ML.artUrl(modelData); fillMode: Image.PreserveAspectCrop; sourceSize: Qt.size(200, 200); asynchronous: true }
                     }
                 }
             }
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 3
+                spacing: Theme.s1
                 Text {
                     visible: det.kicker.length > 0
                     text: det.kicker
-                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold; font.letterSpacing: 1.4
+                    color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold; font.letterSpacing: 1.4
                     renderType: Theme.textCrisp
                 }
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: det.title
-                    color: Theme.text
-                    font.family: Theme.uiFont(Math.round((det.isCollection ? 30 : Theme.tDisplay) * det.a.ui)); font.pixelSize: Math.round((det.isCollection ? 30 : Theme.tDisplay) * det.a.ui); font.weight: Font.DemiBold
+                    color: Theme.swaTextValue
+                    font.family: Theme.fUiTitle; font.pixelSize: Math.round((det.isCollection ? 30 : Theme.tDisplay) * det.a.ui); font.weight: Font.DemiBold
                     elide: Text.ElideRight
                     renderType: Theme.textCrisp
                 }
                 Text {
                     Layout.fillWidth: true
                     text: det.meta
-                    color: metaHov.hovered && det.kind === "album" ? Theme.text : Theme.textMuted
+                    color: metaHov.hovered && det.kind === "album" ? Theme.swaTextValue : Theme.swaTextSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                     elide: Text.ElideRight
                     renderType: Theme.textCrisp
@@ -211,7 +211,7 @@ Item {
                     visible: det.blurb.length > 0
                     Layout.fillWidth: true
                     text: det.blurb
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     elide: Text.ElideRight
                     renderType: Theme.textCrisp
                 }
@@ -304,16 +304,17 @@ Item {
             spacing: Theme.s3
             Repeater {
                 model: det.kind === "genre" && det.coll ? (det.coll.artists || []).slice(0, 18) : []
-                delegate: Rectangle {
+                delegate: RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: acHov.hovered
                     id: ac
                     required property var modelData
                     height: 28; radius: 14
                     width: acT.implicitWidth + 2 * Theme.s5
-                    color: acHov.hovered ? Theme.soften(Theme.tokenAccentPrimary, 0.22) : Theme.soften(Theme.textDim, 0.08)
-                    border.width: 1; border.color: Theme.soften(Theme.lookSeam, 0.6)
-                    Text { id: acT; anchors.centerIn: parent; text: ac.modelData; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                    color: acHov.hovered ? Theme.soften(Theme.swaIcePrime, 0.22) : Theme.soften(Theme.swaWashDim, 0.08)
+                    border.width: 1; border.color: Theme.soften(Theme.swaSeamInk, 0.6)
+                    Text { id: acT; anchors.centerIn: parent; text: ac.modelData; color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     HoverHandler { id: acHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: det.a.openArtist(ac.modelData) }
+                    TapHandler { id: rfTap1; onTapped: det.a.openArtist(ac.modelData) }
                 }
             }
         }
@@ -386,8 +387,8 @@ Item {
                     required property var modelData
                     width: ListView.view.width
                     height: 64
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: mbHov.hovered }
-                    MediaArt {
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: mbHov.hovered }
+                    MediaArt { bleed: Theme.mxBleed
                         id: mbArt
                         x: Theme.s2; anchors.verticalCenter: parent.verticalCenter
                         width: 52; height: 52
@@ -399,8 +400,8 @@ Item {
                         anchors.left: mbArt.right; anchors.leftMargin: Theme.s4
                         anchors.right: parent.right; anchors.rightMargin: Theme.s2
                         anchors.verticalCenter: parent.verticalCenter
-                        Text { width: parent.width; text: mb.modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                        Text { width: parent.width; text: (mb.modelData.year ? mb.modelData.year + "  ·  " : "") + (mb.modelData.count === 1 ? qsTr("1 song") : qsTr("%1 songs").arg(mb.modelData.count)); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { width: parent.width; textFormat: Text.PlainText; text: mb.modelData.title; color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { width: parent.width; text: (mb.modelData.year ? mb.modelData.year + "  ·  " : "") + (mb.modelData.count === 1 ? qsTr("1 song") : qsTr("%1 songs").arg(mb.modelData.count)); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: mbHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: det.a.openCollection("album", mb.modelData); onDoubleTapped: det.a.playCollection("album", mb.modelData, false) }
@@ -409,7 +410,7 @@ Item {
             }
             Text {
                 text: qsTr("Go to artist")
-                color: goArtHov.hovered ? Theme.text : Theme.tealGlow; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                color: goArtHov.hovered ? Theme.swaTextValue : Theme.swaTealInk; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 HoverHandler { id: goArtHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: det.a.openArtist(det.coll.artist) }
             }

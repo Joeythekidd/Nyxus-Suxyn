@@ -13,7 +13,7 @@ RowLayout {
     id: statLine
     property string label: ""
     property string value: ""
-    property color tone: Theme.text
+    property color tone: Theme.swaText
     property bool strong: false
     Layout.fillWidth: true
     spacing: Theme.s4
@@ -21,6 +21,7 @@ RowLayout {
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(statLine.label, win.n(statLine.value)) }
     Text {
         renderType: Theme.textCrisp
+        textFormat: Text.PlainText
         text: statLine.label
         color: FaceKit.instDim
         font.family: Theme.fUi
@@ -33,7 +34,7 @@ RowLayout {
         renderType: Theme.textCrisp
         text: win.n(statLine.value)
         color: statLine.tone
-        font.family: Theme.fNum
+        font.family: Theme.swaNum
         font.pixelSize: Theme.tCaption
         font.weight: statLine.strong ? Theme.wStrong : Font.Normal
         font.features: ({ "tnum": 1 })

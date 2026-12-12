@@ -245,6 +245,9 @@ signals:
     void scanningChanged();
     void scanProgress();
     void scanFinished(int changed);
+    // A scan could not write to the library (it was locked, or the disk refused). Nothing
+    // was removed; the engine retries with backoff, `willRetry` says whether it will.
+    void scanFailed(const QString &reason, bool willRetry);
     void groupsLoadedChanged();
 private:
     GroupModel m_artistModel, m_albumModel, m_genreModel;
@@ -252,7 +255,18 @@ private:
     bool m_groupsPending = false;
     bool m_groupsAgain = false;
     Library &m_lib;
+    // The running library scan, if any (see stopScan()).
+    void stopScan();
+    static constexpr int kScanStopMs = 10000;
     QThread *m_thread = nullptr;
+    ScanWorker *m_worker = nullptr;
+    bool m_scanAgain = false;
+    int m_scanRetries = 0;               // consecutive failed scans (reset by a good one)
+    QTimer m_retryTimer;                 // backoff before the next retry
+    QStringList m_retryFolders;
+    static constexpr int kScanRetryMax = 4;
+    static constexpr int kScanRetryBaseMs = 2000;
+    QStringList m_scanAgainFolders;
     bool m_scanning = false;
     int m_tracks = 0, m_albums = 0, m_artists = 0, m_genres = 0, m_loved = 0, m_played = 0;
     int m_hooks = 0, m_beats = 0, m_mixes = 0;

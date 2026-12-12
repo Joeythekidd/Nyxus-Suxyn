@@ -12,6 +12,7 @@
 // no page file changed. The sparkline is the one thing with no place in a row, and is not drawn.
 import QtQuick
 import QtQuick.Layouts
+import "SetHeroArt.js" as Art
 
 SetCard {
     id: gi
@@ -71,7 +72,7 @@ SetCard {
     Component.onCompleted: {
         var a = gi.parent;
         while (a) {
-            if (a.setPageGlyph !== undefined) { gi.pageTitle = String(a.title || ""); gi.pageBlurb = String(a.blurb || ""); break; }
+            if (a.setPageGlyph !== undefined) { gi.pageTitle = String(a.title || ""); gi.pageBlurb = String(a.blurb || ""); gi.pageKey = a.entry && a.entry.key ? String(a.entry.key) : ""; break; }
             a = a.parent;
         }
         var sibs = gi.parent ? gi.parent.children : [];
@@ -84,9 +85,74 @@ SetCard {
             }
         }
     }
-    heading: gi.labelClashes ? qsTr("Overview") : gi.label
+    heading: Theme.mxBleed ? "" : gi.labelClashes ? qsTr("Overview") : gi.label
+    bare: Theme.mxBleed
+
+    // ══ settings-hub-1211: under black-from-the-glass the same facts open the page as its HERO (SetHero) ══
+    // the drawing (`art`, or the page's own from SetHeroArt.js PAGE), the name large, the status chip, the figures as
+    // reading tiles, the actions a page hands in. theme_bleed off = the one row below, exactly as it was.
+    property string art: ""
+    property var artState: ({})
+    property Component artItem: null
+    property string heroTitle: ""              // the page's own words for the top line ("" = worked out as the row does)
+    property string heroSub: ""
+    property var heroReads: null               // the page's own tiles; null = made from `readouts`, the pips, the ring and the spark
+    property var menu: []
+    property string note: ""
+    property string problem: ""
+    property bool busy: false
+    property real pct: -1
+    property string busyTitle: ""
+    property string busySub: ""
+    property var steps: []
+    property int stepAt: 0
+    property string foot: ""
+    property Component heroActions: null       // the hero's action line (a Flow of SetButtons)
+    property string pageKey: ""
+    readonly property var madeReads: {
+        var out = [], r = gi.readouts || [], i, v;
+        if (gi.ringFrac >= 0)
+            out.push({ label: gi.pageTitle !== "" && gi.label === "" ? gi.pageTitle : gi.label, value: gi.ringValue, unit: gi.ringUnit, frac: gi.ringFrac, dial: true, hot: gi.ringHot });
+        if (gi.pipFrac >= 0)
+            out.push({ label: qsTr("Used"), value: String(Math.round(100 * Math.max(0, Math.min(1, gi.pipFrac)))), unit: "%", frac: gi.pipFrac, hot: gi.pipHot, note: gi.pipLeft, corner: gi.pipRight });
+        for (i = 0; i < r.length && out.length < 4; i++) {
+            if (!r[i]) continue;
+            v = r[i].value === undefined || r[i].value === null ? "" : String(r[i].value);
+            var d = { label: String(r[i].label || ""), value: v, unit: r[i].unit === undefined ? "" : String(r[i].unit).trim(),
+                      note: r[i].note || "", corner: r[i].corner || "", hot: r[i].level === 2 };
+            if (r[i].frac !== undefined) d.frac = r[i].frac;
+            if (r[i].dial) d.dial = true;
+            if (r[i].pips) { d.pips = r[i].pips; d.pipsOn = r[i].pipsOn; }
+            if (typeof r[i].go === "function") d.go = r[i].go;
+            if (i === 0 && gi.spark && gi.spark.length > 1) d.spark = gi.spark;
+            out.push(d);
+        }
+        return out;
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed
+        visible: active
+        sourceComponent: SetHero {
+            art: gi.art !== "" ? gi.art : Art.forPage(gi.pageKey)
+            artState: gi.artState
+            artItem: gi.artItem
+            title: gi.heroTitle !== "" ? gi.heroTitle : gi.headline !== "" ? gi.headline
+                 : (gi.live !== "" && !gi.liveIsToken) ? gi.live : (gi.pageTitle !== "" ? gi.pageTitle : gi.label)
+            status: gi.status
+            statusTone: gi.level === 0 ? "ok" : gi.level < 0 ? "dim" : "hot"
+            sub: gi.heroSub !== "" ? gi.heroSub : gi.subtitle !== "" ? gi.subtitle : gi.pageBlurb
+            reads: gi.heroReads !== null ? gi.heroReads : gi.madeReads
+            menu: gi.menu
+            note: gi.note
+            problem: gi.problem
+            busy: gi.busy; pct: gi.pct; busyTitle: gi.busyTitle; busySub: gi.busySub; steps: gi.steps; stepAt: gi.stepAt; foot: gi.foot
+            actionsItem: gi.heroActions
+        }
+    }
 
     SetRow {
+        visible: available && !Theme.mxBleed
         disc: gi.disc
         icon: gi.icon
         title: gi.headline !== "" ? gi.headline

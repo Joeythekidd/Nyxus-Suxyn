@@ -30,6 +30,10 @@
 #   - Shell from this repo (quickshell/hypr) with generic monitors
 # ============================================================================
 set -euo pipefail
+# die/log first: the git stamp below logs a warning on a tree with no .git, and
+# used to hit `log: command not found` there (set -e) before these were defined.
+die() { printf 'build-iso: %s\n' "$*" >&2; exit 1; }
+log() { printf 'build-iso: %s\n' "$*"; }
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
@@ -97,13 +101,11 @@ else
     log "WARNING: no git repository at ${REPO_ROOT} — this ISO will not be traceable to a commit"
 fi
 
-die() { printf 'build-iso: %s\n' "$*" >&2; exit 1; }
 # `pacman -Q x | awk '{print $2}' || echo unknown` does NOT fall back: awk
 # exits 0 on empty input, so a missing package yields an empty field rather
 # than the word it was supposed to yield. A build record with a blank where
 # a version belongs is worse than one that admits it does not know.
 pkgver() { local v; v="$(pacman -Q "$1" 2>/dev/null | awk '{print $2}')"; printf '%s' "${v:-unknown}"; }
-log() { printf 'build-iso: %s\n' "$*"; }
 
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
     cat <<EOF
@@ -128,6 +130,24 @@ fi
 if [[ "${REPO_ROOT}" == *Nyxus-Core* ]] || [[ -d "${REPO_ROOT}/../Nyxus-Core/iso-builder" && "${SCRIPT_DIR}" == *Nyxus-Core* ]]; then
     die "this is the Suxyn baker — do not copy or run Nyxus-Core's builder"
 fi
+
+# ── THE SHIP DRIFT GATE (runs FIRST; ship audit B-1, 2026-12-11) ─────────
+# The image ships whatever quickshell/, bin/ and libexec/ hold right now.
+# The shell is built live-first and harvested by hand, and the build tree
+# once fell ~300 files behind the running desktop without anything noticing:
+# on the baker's machine every missing piece still resolves from
+# ~/.config/quickshell, ~/.local/bin or /usr/local/libexec. This gate reads
+# only the tree and refuses the bake if any QML type, qmldir entry, helper
+# file or nyxus-* program the shell names is not in it. It needs no root and
+# no archiso, so it runs before anything is staged:
+#   python3 -I scripts/check-ship-drift.py        (same check, by hand)
+_drift_gate="${REPO_ROOT}/scripts/check-ship-drift.py"
+[[ -f "${_drift_gate}" ]] || die "scripts/check-ship-drift.py is missing — refusing to bake without the drift gate"
+if ! _drift_out=$(python3 -I "${_drift_gate}" --root "${REPO_ROOT}" 2>&1); then
+    printf '%s\n' "${_drift_out}" >&2
+    die "ship drift gate: the shell names files/programs that are not in this tree (see above)"
+fi
+log "${_drift_out}"
 
 if ! command -v mkarchiso >/dev/null 2>&1; then
     cat >&2 <<EOF
@@ -519,6 +539,30 @@ for _live_only in volatile-storage.conf pacman-init.service etc-pacman.d-gnupg.m
         || die "shellprocess.conf does not handle ${_live_only} — a live-only RAM journal/keyring would reach installs"
 done
 
+# Firewall zones and the Nearby Share service (audit M-15). The image ships
+# firewalld (packages.x86_64) and the Settings network page and Nearby Share
+# name these by id, but they used to exist only on the baker's machine, so an
+# installed system had the stock zones alone. Single source:
+# packaging/nyxus-nearby/. firewalld reads /etc/firewalld/{zones,services} at
+# start; nothing here opens a port by itself: nyxus-home carries the Nearby
+# service and only applies to the one network profile the person puts in it.
+install -d -m755 "${STAGE}/airootfs/etc/firewalld/zones" "${STAGE}/airootfs/etc/firewalld/services"
+for _fwz in nyxus nyxus-home; do
+    install -m644 "${REPO_ROOT}/packaging/nyxus-nearby/${_fwz}.xml" \
+        "${STAGE}/airootfs/etc/firewalld/zones/${_fwz}.xml" \
+        || die "packaging/nyxus-nearby/${_fwz}.xml is missing — the ${_fwz} firewall zone would not ship"
+done
+install -m644 "${REPO_ROOT}/packaging/nyxus-nearby/nyxus-nearby.xml" \
+    "${STAGE}/airootfs/etc/firewalld/services/nyxus-nearby.xml" \
+    || die "packaging/nyxus-nearby/nyxus-nearby.xml is missing — Nearby Share would have no firewall service"
+grep -q 'name="nyxus-nearby"' "${STAGE}/airootfs/etc/firewalld/zones/nyxus-home.xml" \
+    || die "the staged nyxus-home zone does not carry the nyxus-nearby service"
+# The Nearby service must never be open in a zone that applies to every network.
+if grep -q 'nyxus-nearby' "${STAGE}/airootfs/etc/firewalld/zones/nyxus.xml"; then
+    die "the default nyxus zone must not carry nyxus-nearby (it would open file receive on every network)"
+fi
+log "staged firewalld zones nyxus + nyxus-home and service nyxus-nearby"
+
 # ══ THE POLKIT EXEC-PATH GUARD ═════════════════════════════ WIP-631 ══
 #
 # A polkit action authorises exactly one absolute path. If that path is
@@ -552,13 +596,16 @@ log "polkit exec-path guard: every annotated path is staged (no dormant exceptio
 # command after one password, and auth_admin_keep keeps that open for five
 # minutes. com.nyxus.loginscreen.* and com.nyxus.plymouth.* did exactly that
 # until 2026-12-04; they now name fixed-verb helpers in /usr/local/libexec.
-# This stops the pattern coming back.
-_pk_generic="$(grep -l '<annotate[^>]*exec\.path[^>]*>[[:space:]]*/usr/s\{0,1\}bin/\(env\|sh\|bash\|dash\|zsh\|python[0-9.]*\|perl\|mkinitcpio\)[[:space:]]*<' \
+# pacman (config file, hook folder, any local package) and firewall-cmd (every
+# firewall change, files read as root) are the same hole by another name:
+# com.nyxus.updater.* and com.nyxus.firewall.* named them, auth_admin_keep,
+# until ship audit M-13 (2026-12-11). This stops the pattern coming back.
+_pk_generic="$(grep -l '<annotate[^>]*exec\.path[^>]*>[[:space:]]*/usr/s\{0,1\}bin/\(env\|sh\|bash\|dash\|zsh\|python[0-9.]*\|perl\|mkinitcpio\|pacman\|pacman-key\|firewall-cmd\)[[:space:]]*<' \
     "${STAGE}/airootfs/usr/share/polkit-1/actions"/*.policy 2>/dev/null || true)"
 if [[ -n "${_pk_generic}" ]]; then
     die "polkit action(s) authorise a generic interpreter as exec.path (S-2): ${_pk_generic//$'\n'/ }"
 fi
-log "polkit S-2 guard: no action names env / a shell / an interpreter / mkinitcpio"
+log "polkit S-2 guard: no action names env / a shell / an interpreter / mkinitcpio / pacman / firewall-cmd"
 
 # ══ THE REFERENCED-BINARY GUARD ════════════════════════════ TRK-4129 ══
 #
@@ -1104,6 +1151,11 @@ if [[ -d "${REPO_ROOT}/systemd/system" ]]; then
     done
     log "staged repo systemd/system → /etc/systemd/system"
 fi
+# m-21: the login-look socket must be ENABLED on the image, or the root helper is dead weight and
+# nyxus-publish-look silently has nothing to talk to.
+_look_link="${STAGE}/airootfs/etc/systemd/system/sockets.target.wants/nyxus-look.socket"
+[[ -L "${_look_link}" && -f "${STAGE}/airootfs/etc/systemd/system/nyxus-look.socket" ]] \
+    || die "nyxus-look.socket is not enabled on the image (sockets.target.wants link missing)"
 if grep -RIlE '/home/(gowski|cosmic)/' \
         "${STAGE}/airootfs/etc/skel/.config/nyxus" "${STAGE}/airootfs/etc/systemd/user" 2>/dev/null; then
     die "a builder home path leaked into skel/nyxus or the user units"
@@ -1299,6 +1351,21 @@ if (( ! _cal_ok )); then
     log "ERROR build the local channel first:"
     log "ERROR     sudo tools/build-nyxus-channel.sh ${NYXUS_CHANNEL}"
     die "pacstrap would fail on calamares - stopping before mkarchiso"
+fi
+
+# The same early, named failure for the Media player, which the channel
+# compiles from this repo (packaging/nyxus-media; ship audit M-16).
+if grep -qx 'nyxus-media' "${STAGE}/packages.x86_64"; then
+    if compgen -G "${NYXUS_CHANNEL}/x86_64/nyxus-media-[0-9]*.pkg.tar."* >/dev/null 2>&1; then
+        log "media player: nyxus-media supplied by the local channel"
+    elif pacman -Sp nyxus-media --config "${STAGE}/pacman.conf" >/dev/null 2>&1; then
+        log "media player: nyxus-media resolves from an enabled repo"
+    else
+        log "ERROR nyxus-media is in packages.x86_64 but nothing provides it."
+        log "ERROR build the local channel first (it compiles engine/):"
+        log "ERROR     sudo tools/build-nyxus-channel.sh ${NYXUS_CHANNEL}"
+        die "pacstrap would fail on nyxus-media - stopping before mkarchiso"
+    fi
 fi
 
 # ══ THE EXEC BITS ══════════════════════════════════════════════════════

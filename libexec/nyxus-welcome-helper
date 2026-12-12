@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NYXUS · Welcome Wizard privileged helper  rev 2026.05.11-r9-eww
+# NYXUS · Welcome Wizard privileged helper  rev 2026-12-11 r10 (M-13 HF5)
 #
 # Installed at /usr/local/libexec/nyxus-welcome-helper, executed via
 # pkexec from the Welcome Wizard. Performs the small set of operations
@@ -17,7 +17,7 @@ nyxus-welcome-helper <action> [args...]
   set-timezone  <tz>                e.g. America/New_York
   enable-ntp                        timedatectl set-ntp true
   set-gecos     <user> <fullname>
-  set-password  <user> <pw on stdin or arg2>
+  set-password  <user>              the new password is read from STDIN only (never an argument)
 EOF
   exit 2
 }
@@ -26,6 +26,18 @@ EOF
 action="$1"; shift
 
 [[ "$EUID" -eq 0 ]] || { echo "nyxus-welcome-helper: must be root" >&2; exit 1; }
+
+# M-13 HF5: only an ORDINARY login account may be touched: never root or a system account.
+# uid >= 1000 (and not 65534 "nobody") and a real login shell listed in /etc/shells.
+ordinary_user() {
+  local u="$1" uid sh
+  [[ "$u" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || return 1
+  uid="$(id -u -- "$u" 2>/dev/null)" || return 1
+  [[ "$uid" =~ ^[0-9]+$ ]] && (( uid >= 1000 && uid < 65534 )) || return 1
+  sh="$(getent passwd -- "$u" | cut -d: -f7)"
+  [[ "$sh" == /* && "$sh" != */nologin && "$sh" != */false ]] || return 1
+  grep -qxF -- "$sh" /etc/shells 2>/dev/null
+}
 
 case "$action" in
   set-locale)
@@ -53,8 +65,7 @@ case "$action" in
     ;;
   set-gecos)
     user="${1:-}"; full="${2:-}"
-    [[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "bad user" >&2; exit 2; }
-    id "$user" >/dev/null 2>&1 || { echo "no such user" >&2; exit 2; }
+    ordinary_user "$user" || { echo "refusing: not an ordinary login account" >&2; exit 2; }
     # strip dangerous chars from gecos
     full="$(printf '%s' "$full" | tr -d ':\n\r')"
     chfn -f "$full" "$user" >/dev/null 2>&1 || \
@@ -62,12 +73,15 @@ case "$action" in
     echo "ok"
     ;;
   set-password)
-    user="${1:-}"; pw="${2:-}"
-    [[ "$user" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "bad user" >&2; exit 2; }
-    id "$user" >/dev/null 2>&1 || { echo "no such user" >&2; exit 2; }
-    if [[ -z "$pw" ]]; then read -r pw; fi
-    [[ ${#pw} -ge 8 ]] || { echo "weak pw" >&2; exit 2; }
-    printf '%s:%s' "$user" "$pw" | chpasswd
+    # M-13 HF5: the password is NEVER an argument (it would sit in the process list and the log):
+    # exactly one argument, the user; the password comes from stdin.
+    [[ $# -eq 1 ]] || { echo "set-password takes only the user; the password goes on stdin" >&2; exit 2; }
+    user="$1"
+    ordinary_user "$user" || { echo "refusing: not an ordinary login account (never root or a system user)" >&2; exit 2; }
+    IFS= read -r pw || true
+    [[ ${#pw} -ge 8 && ${#pw} -le 256 ]] || { echo "weak pw" >&2; exit 2; }
+    [[ "$pw" != *[[:cntrl:]]* ]] || { echo "bad pw" >&2; exit 2; }
+    printf '%s:%s\n' "$user" "$pw" | chpasswd
     echo "ok"
     ;;
   secure)

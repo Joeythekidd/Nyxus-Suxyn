@@ -7,19 +7,15 @@ pragma ComponentBehavior: Bound
 //
 // Where the work really happens (nothing here is root):
 //   · listing         recovery-io.py `points` reads /.snapshots/N/info.xml (world-readable)
+//   · browsing        RecoveryBrowser.qml + snapshots-io.py (bak-restore-ui): every restore point, opened read-only,
+//                     single files/folders back in place (keep both / replace, undoable) or to a chosen folder;
+//                     system files in place via `pkexec nyxus-recovery-helper restore-root`; "Restore yesterday"
 //   · restore         `pkexec nyxus-undo preview|apply --pair N..LATEST` — the ONE restore path this build has
 //                     (it saves a safety snapshot first, guards the kernel, and finishes at the next restart)
 //   · restore point   `pkexec nyxus-recovery-helper snapshot-create root|home <comment>`
 //   · recovery boot   `pkexec nyxus-recovery-helper boot-recovery-next` (grub-reboot, next restart only)
 //   · reset settings  recovery-io.py settings-archive (tar.gz kept for good), then SettingsStore.resetAll()
-//   · crash reports   recovery-io.py crashes / crash-text / crash-report (Q-035: one readable report with the
-//                     coredump's stack and the logs around it, read right here) — local only, nothing is sent
-//   · reset this PC   recovery-io.py reset-preview / reset-apply / reset-undo (Q-035): keeps every file; settings,
-//                     look, shortcuts, app preferences, startup apps and default apps go back to standard after a
-//                     preview, all in one bundle that "Undo" puts back
-//   · safe mode       recovery-io.py safe-next on|off (Q-035): the next sign-in starts without startup apps,
-//                     widgets or user binds (nyxus-session-start uses the flag up; no boot menu, no greeter)
-//   · after a problem the crash_reopen key (auto | ask | off) SessionRestore reads (Q-035)
+//   · crash reports   recovery-io.py crashes / crash-text — local files only, nothing is sent anywhere
 // Everything that changes the system asks twice (SetButton `danger`) and says in words what will change.
 import Quickshell
 import Quickshell.Io
@@ -30,7 +26,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Recovery")
-    blurb: qsTr("Go back to an earlier point, reset this PC, start in safe mode, and read crash reports.")
+    blurb: qsTr("Go back to an earlier point, reset Nyxus settings, and read crash reports.")
 
     readonly property string io: decodeURIComponent(
         String(Qt.resolvedUrl("recovery-io.py")).replace(/^file:\/\//, ""))
@@ -52,8 +48,6 @@ SetPage {
     property bool homeReadable: true
     property int latest: 0
     property bool listRead: false
-    property bool showAll: false
-    readonly property int shownMax: 6
 
     property int chosen: 0            // restore point picked for a restore
     property var plan: null           // nyxus-undo preview answer
@@ -73,26 +67,6 @@ SetPage {
     property string crashNote: ""
     property bool crashShowAll: false
 
-    // Q-035 · crash report viewer
-    property string viewApp: ""
-    property string viewText: ""
-    property string viewPath: ""
-    property string viewNote: ""
-    property bool viewBusy: false
-    // Q-035 · reset this PC
-    property var resetCats: []
-    property var resetKept: []
-    property var resetBundles: []
-    property var resetPick: ({})          // id -> true (included)
-    property bool resetOpen: false        // the preview is showing
-    property bool resetBusy: false
-    property string resetDone: ""         // the bundle just made
-    property string resetMsg: ""
-    // Q-035 · safe mode
-    property bool safeArmed: false
-    property var safeLast: ({})
-    property string safeNote: ""
-
     function pointByNum(n) {
         for (var i = 0; i < page.rootPoints.length; ++i)
             if (page.rootPoints[i].num === n)
@@ -101,15 +75,6 @@ SetPage {
     }
     readonly property var chosenPoint: page.pointByNum(page.chosen)
 
-    // the rows: root and home together, newest first, a few at a time
-    readonly property var allPoints: {
-        var a = [];
-        for (var i = 0; i < page.rootPoints.length; ++i) a.push(page.rootPoints[i]);
-        for (var j = 0; j < page.homePoints.length; ++j) a.push(page.homePoints[j]);
-        a.sort(function (x, y) { return y.ts - x.ts; });
-        return a;
-    }
-    readonly property var shownPoints: page.showAll ? page.allPoints : page.allPoints.slice(0, page.shownMax)
     readonly property var shownCrashes: page.crashShowAll ? page.crashes : page.crashes.slice(0, 5)
 
     function reload() {
@@ -117,39 +82,15 @@ SetPage {
         crashProc.running = true;
         archProc.running = true;
         bootProc.running = true;
-        safeProc.command = ["python3", page.io, "safe-next", "state"];
-        safeProc.running = true;
-        bundlesProc.running = true;
-        pcCrashR.reread();
-        page.takePendingCrash();
     }
-    onReshown: page.reload()
+    onReshown: { page.reload(); browser.reload(); }
     Component.onCompleted: page.reload()
-    // a crash notification's "View report" (nyxus-crash-view -> `qs ipc call recovery crash FILE`) lands here
-    function takePendingCrash() {
-        var f = SessionRestore.pendingCrash;
-        if (f === "") return;
-        SessionRestore.pendingCrash = "";
-        page.viewCrash(f);
-    }
-    Connections {
-        target: SessionRestore
-        function onPendingCrashChanged() { page.takePendingCrash(); }
-    }
 
     function whenText(p) {
         // "2026-12-02 10:12" -> "Wed 2 Dec, 10:12"
         var d = new Date(String(p.date).replace(" ", "T"));
-        return isNaN(d.getTime()) ? String(p.date) : Qt.formatDateTime(d, "ddd d MMM, HH:mm");
+        return isNaN(d.getTime()) ? String(p.date) : Qt.formatDateTime(d, ("ddd d MMM, " + Prefs.timeFmt));
     }
-    function whatText(p) {
-        var area = p.config === "home" ? qsTr("Home folder") : qsTr("System files");
-        var d = String(p.description || "");
-        if (p.kind === "update" || p.kind === "auto" || d === "")
-            return area;
-        return area + " · " + d;
-    }
-
     // ── processes ──────────────────────────────────────────────────────────────
     Process {
         id: pointsProc
@@ -265,6 +206,7 @@ SetPage {
                 ? qsTr("Restart the computer to finish the restore.")
                 : (v && v.detail ? String(v.detail) : page.exitText(code));
             page.reload();
+            browser.reload();
         }
     }
     Timer { interval: 200000; running: previewProc.running; onTriggered: previewProc.running = false }
@@ -295,6 +237,7 @@ SetPage {
             page.note = code === 0 ? qsTr("Restore point saved for the system files and your home folder.")
                                    : qsTr("Saved for the system files. The home folder one could not be made (%1).").arg(code);
             pointsProc.running = true;
+            browser.reload();
         }
     }
 
@@ -362,217 +305,6 @@ SetPage {
         }
     }
 
-    // ── Q-035 · crash report: build it, show it here ───────────────────────────────
-    function viewCrash(path) {
-        if (reportProc.running) return;
-        page.viewBusy = true; page.viewNote = ""; page.viewApp = ""; page.viewText = ""; page.viewPath = "";
-        reportProc.command = ["python3", page.io, "crash-report", path === "" ? "last" : path];
-        reportProc.running = true;
-    }
-    Process {
-        id: reportProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = null;
-                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
-                page.viewBusy = false;
-                if (v && v.ok) {
-                    page.viewApp = String(v.app || "");
-                    page.viewText = String(v.text || "");
-                    page.viewPath = String(v.path || "");
-                    page.viewNote = v.path ? qsTr("Saved on this computer as %1 · nothing is sent").arg(String(v.path).replace(/^.*\//, ""))
-                                           : qsTr("Shown only: it could not be saved (%1)").arg(v.saveError || "");
-                    crashProc.running = true;
-                    Qt.callLater(page.reveal, reportRow);
-                } else {
-                    page.viewApp = qsTr("No report");
-                    page.viewText = "";
-                    page.viewNote = v && v.error ? String(v.error) : qsTr("The report could not be made.");
-                }
-            }
-        }
-        onExited: function (code) { if (code !== 0) { page.viewBusy = false; page.viewNote = page.exitText(code); } }
-    }
-    Timer { interval: 90000; running: reportProc.running; onTriggered: reportProc.running = false }
-
-    // bring an item of this page into view (the report, wherever it was asked for: a row, a notification)
-    function reveal(it) {
-        var f = it ? it.parent : null;
-        while (f && f.contentY === undefined) f = f.parent;
-        if (!f || !f.contentItem) return;
-        var y = it.mapToItem(f.contentItem, 0, 0).y - Theme.s8;
-        f.contentY = Math.max(0, Math.min(y, f.contentHeight - f.height));
-    }
-
-    // ── Q-035 · safe mode at the next sign-in ───────────────────────────────────────
-    property bool safeThenSignOut: false
-    function setSafeNext(on, signOut) {
-        page.safeThenSignOut = !!signOut;
-        safeProc.command = ["python3", page.io, "safe-next", on ? "on" : "off"];
-        safeProc.running = true;
-    }
-    Process {
-        id: safeProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = null;
-                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
-                if (!v || !v.ok) { page.safeNote = qsTr("That did not work. %1").arg(v && v.error ? v.error : ""); page.safeThenSignOut = false; return; }
-                var was = page.safeArmed;
-                page.safeArmed = !!v.armed;
-                page.safeLast = v.last || {};
-                if (page.safeThenSignOut && v.armed) {
-                    page.safeThenSignOut = false;
-                    Bus.requestSessionEnd("logout");
-                } else if (was !== page.safeArmed) {
-                    page.safeNote = page.safeArmed ? qsTr("Set. The next sign-in starts in safe mode, once.")
-                                                   : qsTr("Cancelled. The next sign-in is normal.");
-                }
-            }
-        }
-    }
-    function lastSafeText() {
-        var l = page.safeLast;
-        if (!l || !l.at) return "";
-        var how = l.reason === "menu" ? qsTr("from the sign-in screen") : l.reason === "settings" ? qsTr("from Settings")
-                : l.reason === "key" ? qsTr("with the Shift key") : "";
-        var d = new Date(Number(l.at) * 1000);
-        return qsTr("Last used %1").arg(Qt.formatDateTime(d, "ddd d MMM, HH:mm")) + (how !== "" ? " · " + how : "");
-    }
-
-    // ── Q-035 · reset this PC (keep my files) ───────────────────────────────────────
-    function resetPreview() {
-        if (previewResetProc.running) return;
-        page.resetMsg = ""; page.resetDone = "";
-        previewResetProc.running = true;
-    }
-    Process {
-        id: previewResetProc
-        running: false
-        command: ["python3", page.io, "reset-preview"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = null;
-                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
-                if (!v || !v.ok) { page.resetMsg = qsTr("Could not check what would change."); return; }
-                page.resetCats = v.categories || [];
-                page.resetKept = v.kept || [];
-                var pick = {};
-                for (var i = 0; i < page.resetCats.length; ++i)
-                    pick[page.resetCats[i].id] = page.resetCats[i].count > 0;
-                page.resetPick = pick;
-                page.resetOpen = true;
-            }
-        }
-    }
-    function togglePick(id) {
-        var p = {};
-        for (var k in page.resetPick) p[k] = page.resetPick[k];
-        p[id] = !p[id];
-        page.resetPick = p;
-    }
-    readonly property var pickedIds: {
-        var a = [];
-        for (var i = 0; i < page.resetCats.length; ++i)
-            if (page.resetPick[page.resetCats[i].id] === true && page.resetCats[i].count > 0)
-                a.push(page.resetCats[i].id);
-        return a;
-    }
-    readonly property int pickedCount: {
-        var n = 0;
-        for (var i = 0; i < page.resetCats.length; ++i)
-            if (page.resetPick[page.resetCats[i].id] === true)
-                n += page.resetCats[i].id === "settings" ? (page.resetCats[i].count > 0 ? 1 : 0) : page.resetCats[i].count;
-        return n;
-    }
-    function catSub(c) {
-        if (c.id === "settings") {
-            if (c.count === 0) return qsTr("Already standard · nothing to reset");
-            var g = [];
-            for (var i = 0; i < (c.groups || []).length && i < 4; ++i) g.push(c.groups[i].name);
-            return page.plural(c.count, qsTr("1 changed setting"), qsTr("%1 changed settings")) + (g.length ? " · " + g.join(", ") : "");
-        }
-        if (c.count === 0) return qsTr("Already standard · nothing to reset");
-        var names = [];
-        for (var j = 0; j < c.files.length && j < 3; ++j) names.push(String(c.files[j]).replace(/^.*\//, ""));
-        return page.plural(c.count, qsTr("1 file"), qsTr("%1 files")) + " · " + names.join(", ") + (c.files.length > 3 ? "…" : "");
-    }
-    function resetApply() {
-        if (applyResetProc.running || page.pickedIds.length === 0) return;
-        page.resetBusy = true;
-        applyResetProc.command = ["python3", page.io, "reset-apply", page.pickedIds.join(",")];
-        applyResetProc.running = true;
-    }
-    Process {
-        id: applyResetProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = null;
-                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
-                page.resetBusy = false;
-                if (v && v.ok) {
-                    if (v.settings) SettingsStore.resetAll();       // in-process, with its own backup first
-                    page.resetDone = String(v.bundle);
-                    page.resetOpen = false;
-                    page.resetMsg = qsTr("Done · your files were not touched · sign out to finish");
-                    bundlesProc.running = true;
-                } else {
-                    page.resetMsg = v && v.error ? String(v.error) : qsTr("Nothing was reset.");
-                }
-            }
-        }
-        onExited: function (code) { if (code !== 0) { page.resetBusy = false; page.resetMsg = page.exitText(code); } }
-    }
-    function resetUndo(path) {
-        if (undoBundleProc.running) return;
-        undoBundleProc.command = ["python3", page.io, "reset-undo", path];
-        undoBundleProc.running = true;
-    }
-    Process {
-        id: undoBundleProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = null;
-                try { v = JSON.parse(String(this.text)); } catch (e) { v = null; }
-                page.resetDone = "";
-                page.resetMsg = v && v.ok ? qsTr("Put back · %1 · sign out to see all of it").arg(page.plural(v.files, qsTr("1 file"), qsTr("%1 files")))
-                                          : qsTr("It could not be put back. %1").arg(v && v.error ? v.error : "");
-                bundlesProc.running = true;
-            }
-        }
-    }
-    Process {
-        id: bundlesProc
-        running: false
-        command: ["python3", page.io, "reset-list"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { page.resetBundles = JSON.parse(String(this.text)).bundles || []; } catch (e) { page.resetBundles = []; }
-            }
-        }
-    }
-    readonly property var openBundles: page.resetBundles.filter(function (b) { return !b.undone && b.path !== page.resetDone; })
-    function bundleWhen(b) {
-        var d = new Date(String(b.when).replace(" ", "T"));
-        return isNaN(d.getTime()) ? String(b.when) : Qt.formatDateTime(d, "ddd d MMM, HH:mm");
-    }
-
-    function openNowText(list) {
-        var w = SessionRestore.where, out = [];
-        for (var i = 0; i < list.length; ++i) {
-            var id = list[i], nm = SessionRestore.names[id] !== undefined ? SessionRestore.names[id] : id;
-            var at = w[id] !== undefined ? String(w[id]) : "";
-            if (id === "settings" && at !== "") at = (at.charAt(0).toUpperCase() + at.slice(1)).replace(/[-_]/g, " ");
-            else if (at !== "") at = at.replace(/^.*\/(?=[^\/])/, "");
-            out.push(at !== "" ? nm + " (" + at + ")" : nm);
-        }
-        return out.join(", ");
-    }
-
     // crash reports
     function copyReport(path) {
         copyProc.command = ["python3", page.io, "crash-text", path];
@@ -600,8 +332,31 @@ SetPage {
         openDirProc.running = true;
     }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property var newest: page.rootPoints.length > 0 ? page.rootPoints.reduce(function (a, b) { return b.num > a.num ? b : a; }) : null
+            art: "undo"
+            title: !page.listRead ? qsTr("Reading your restore points") : !page.rootReadable ? qsTr("Restore points cannot be read") : page.rootPoints.length === 0 ? qsTr("No restore points yet") : qsTr("You can go back")
+            status: page.creating ? qsTr("Saving") : !page.listRead ? qsTr("Reading") : page.rootReadable && page.rootPoints.length > 0 ? qsTr("Ready") : !page.rootReadable ? qsTr("Not readable") : qsTr("Nothing to go back to")
+            statusTone: page.creating || !page.listRead ? "dim" : page.rootReadable && page.rootPoints.length > 0 ? "ok" : "hot"
+            sub: newest ? qsTr("The newest one is from %1").arg(page.whenText(newest)) : qsTr("The system makes one every hour and before every update")
+            reads: [
+                { label: qsTr("System"), value: page.listRead && page.rootReadable ? String(page.rootPoints.length) : "", note: page.listRead && !page.rootReadable ? qsTr("not readable") : qsTr("restore points") },
+                { label: qsTr("Home folder"), value: page.listRead && page.homeReadable ? String(page.homePoints.length) : "", note: page.listRead && !page.homeReadable ? qsTr("not readable") : qsTr("restore points") },
+                { label: qsTr("Copies"), value: String(page.archives.length), note: page.archives.length === 0 ? qsTr("of your settings, before a reset") : qsTr("of your settings, kept for good") },
+                { label: qsTr("Crashes"), value: String(page.crashes.length), note: page.crashes.length === 0 ? qsTr("nothing has crashed") : qsTr("only on this computer") } ]
+            note: page.note
+            SetButton { primary: page.listRead && page.rootPoints.length === 0; text: qsTr("Create a restore point"); icon: "plus"; busy: page.creating; busyText: qsTr("Saving…"); onClicked: page.createNow() }
+            SetButton { text: qsTr("Backup"); icon: "disk"; onClicked: Bus.openSettings("backup") }
+            SetButton { text: qsTr("Undo the last update"); icon: "refresh"; onClicked: Bus.openSettings("updates") }
+        }
+    }
     // the plain-words card for the chosen restore point
     SetCard {
+        id: planCard
         visible: page.chosen !== 0 && page.planHead !== ""
         heading: page.chosenPoint ? qsTr("Restore system files to %1").arg(page.whenText(page.chosenPoint)) : qsTr("Restore")
         tone: page.tone
@@ -658,13 +413,57 @@ SetPage {
         }
     }
 
+    // ═══ restore yesterday (bak-restore-ui) ═══════════════════════════════════════════
+    readonly property var yRoot: browser.yesterday ? browser.yesterday.root : null
+    readonly property var yHome: browser.yesterday ? browser.yesterday.home : null
+    function yText(y) {
+        if (!y) return "";
+        var d = new Date(Number(y.ts) * 1000);
+        return Qt.formatDateTime(d, y.yesterday ? ("ddd d MMM, " + Prefs.timeFmt) : ("ddd d MMM yyyy, " + Prefs.timeFmt));
+    }
+    SetCard {
+        heading: qsTr("Restore yesterday")
+        tone: page.tone
+        note: qsTr("Get back a file you changed or deleted since yesterday, or put the whole system back to how it was then. Nothing changes until you confirm, and file restores can be undone.")
+
+        SetRow {
+            icon: "clock"
+            title: !browser.listRead ? qsTr("Looking for yesterday’s restore point…")
+                   : (!page.yRoot && !page.yHome) ? qsTr("No restore point from before today yet")
+                   : ((page.yRoot && page.yRoot.yesterday) || (page.yHome && page.yHome.yesterday)) ? qsTr("Yesterday’s restore point")
+                   : qsTr("Nothing from yesterday · the closest earlier one")
+            sub: !browser.listRead ? ""
+                 : (!page.yRoot && !page.yHome) ? qsTr("The first one is made within the hour. You can also create one now, below.")
+                 : [page.yHome ? qsTr("Home folder: %1").arg(page.yText(page.yHome)) : (browser.homeLocked ? qsTr("Home folder: locked (allow browsing below)") : ""),
+                    page.yRoot ? qsTr("System files: %1").arg(page.yText(page.yRoot)) : ""].filter(function (x) { return x !== ""; }).join(" · ")
+            Row {
+                spacing: 8
+                SetButton {
+                    visible: !!page.yHome && !browser.homeLocked
+                    text: qsTr("Get files back…")
+                    icon: "folder"
+                    tip: qsTr("Opens your home folder as it was then; pick what to bring back")
+                    onClicked: { browser.openNum("home", page.yHome.num); Qt.callLater(page.reveal, browser); }
+                }
+                SetButton {
+                    visible: !!page.yRoot
+                    text: qsTr("Restore system…")
+                    ghost: !!page.yHome && !browser.homeLocked
+                    icon: "refresh"
+                    tip: qsTr("Shows what would change first; needs a restart")
+                    onClicked: { page.previewRestore(page.yRoot.num); Qt.callLater(page.reveal, planCard); }
+                }
+            }
+        }
+    }
+
     // ═══ restore points ═════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Restore points")
         tone: page.tone
         note: page.listRead && !page.rootReadable
               ? qsTr("The list of restore points could not be read on this computer.")
-              : qsTr("A restore point is a saved copy of how this computer was at one moment. The system makes one every hour and before every update.")
+              : qsTr("A restore point is a saved copy of how this computer was at one moment. The system makes one every hour and before every update. Open one to see its files as they were, and bring back what you need.")
 
         SetRow {
             icon: "disk"
@@ -681,247 +480,51 @@ SetPage {
             }
         }
 
-        SetRow {
-            visible: page.listRead && page.allPoints.length === 0
-            icon: "info"
-            title: qsTr("No restore points yet")
-            sub: qsTr("Create one above. They are also made automatically.")
-        }
-
-        Repeater {
-            model: page.shownPoints
-            delegate: SetRow {
-                id: pr
-                required property var modelData
-                icon: modelData.kind === "update" ? "refresh" : (modelData.kind === "manual" ? "plus" : "disk")
-                title: page.whenText(modelData) + " · " + modelData.label
-                sub: page.whatText(modelData)
-                chip: modelData.num === page.chosen ? qsTr("Selected") : ""
-                chipTone: "ok"
-                Row {
-                    SetButton {
-                        visible: pr.modelData.config === "root"
-                        text: qsTr("Restore…")
-                        busy: page.planBusy && page.chosen === pr.modelData.num
-                        busyText: qsTr("Checking…")
-                        onClicked: page.previewRestore(pr.modelData.num)
-                    }
-                }
-            }
-        }
-
-        SetRow {
-            visible: page.allPoints.length > page.shownMax
-            icon: "more"
-            title: page.showAll ? qsTr("Show fewer") : page.plural(page.allPoints.length - page.shownMax, qsTr("Show 1 more"), qsTr("Show %1 more"))
-            navigates: true
-            onActivated: page.showAll = !page.showAll
-        }
-
-        SetRow {
-            visible: page.listRead && page.rootReadable && !page.homeReadable
-            icon: "lock"
-            title: qsTr("Home folder restore points are private")
-            sub: qsTr("They are listed here only when this account may read them. Your own files can be copied back from them in Files.")
+        // bak-restore-ui: every restore point, browsable, with single-file and folder restore (RecoveryBrowser.qml)
+        RecoveryBrowser {
+            id: browser
+            tone: page.tone
+            onSystemRestore: function (num) { page.previewRestore(num); Qt.callLater(page.reveal, planCard); }
         }
     }
 
-    // ═══ reset this PC (Q-035) ════════════════════════════════════════════════════
+    // ═══ reset Nyxus settings ═══════════════════════════════════════════════════
     SetCard {
-        heading: qsTr("Reset this PC")
+        heading: qsTr("Reset Nyxus settings")
         tone: page.tone
-        note: qsTr("Keeps your files. Puts Nyxus back to how a fresh install has it: settings, look, shortcuts, app preferences, startup apps and default apps. You see what changes first, and it can be undone.")
+        note: qsTr("Puts every Nyxus setting back to how a fresh install has it. Your files and programs are not touched.")
 
         SetRow {
             icon: "refresh"
-            title: qsTr("Reset this PC · keep my files")
-            sub: page.resetMsg !== "" ? page.resetMsg
-                 : (page.resetOpen ? qsTr("Choose what to reset below, then press Reset")
-                                   : qsTr("Shows what would change before anything happens"))
+            title: qsTr("Reset Nyxus settings")
+            sub: page.resetNote !== "" ? page.resetNote
+                 : qsTr("Saves your current settings in an archive first, so you can undo it below")
             Row {
-                spacing: 8
                 SetButton {
-                    visible: !page.resetOpen && page.resetDone === ""
-                    text: qsTr("Preview reset…")
-                    busy: previewResetProc.running
-                    busyText: qsTr("Checking…")
-                    onClicked: page.resetPreview()
-                }
-                SetButton {
-                    visible: page.resetDone !== ""
-                    text: qsTr("Sign out now…")
-                    onClicked: Bus.requestSessionEnd("logout")
-                }
-                SetButton {
-                    visible: page.resetDone !== ""
-                    text: qsTr("Undo")
-                    ghost: true
-                    onClicked: page.resetUndo(page.resetDone)
-                }
-            }
-        }
-
-        // the preview: one row per part, each can be left out
-        Repeater {
-            model: page.resetOpen ? page.resetCats : []
-            delegate: SetRow {
-                id: rc
-                required property var modelData
-                readonly property bool on: page.resetPick[modelData.id] === true && modelData.count > 0
-                icon: ({ "settings": "gear", "look": "brush", "shortcuts": "kb", "apps": "apps", "startup": "play", "defaults": "list" })[modelData.id] || "list"
-                title: modelData.title
-                sub: page.catSub(modelData)
-                chip: modelData.count === 0 ? "" : (rc.on ? qsTr("Will reset") : qsTr("Left alone"))
-                chipTone: rc.on ? "warn" : "dim"
-                SetSwitch {
-                    visible: rc.modelData.count > 0
-                    checked: rc.on
-                    tone: page.tone
-                    onToggled: page.togglePick(rc.modelData.id)
-                }
-            }
-        }
-        SetRow {
-            visible: page.resetOpen
-            icon: "folder"
-            title: qsTr("What will not change")
-            sub: page.resetKept.join(" · ")
-        }
-        SetRow {
-            visible: page.resetOpen
-            icon: "warn"
-            title: page.pickedIds.length === 0 ? qsTr("Nothing is chosen") : qsTr("Reset the chosen parts")
-            sub: page.pickedIds.length === 0 ? qsTr("Switch on at least one part above")
-                 : qsTr("Everything reset is kept in one bundle, so Undo puts it back · sign out afterwards")
-            Row {
-                spacing: 8
-                SetButton {
-                    visible: page.pickedIds.length > 0
-                    text: qsTr("Reset")
+                    text: qsTr("Reset settings")
+                    second: true
                     danger: true
-                    confirmText: qsTr("Yes, reset (files are kept)")
-                    busy: page.resetBusy
-                    busyText: qsTr("Resetting…")
-                    onClicked: page.resetApply()
-                }
-                SetButton {
-                    text: qsTr("Cancel")
-                    ghost: true
-                    onClicked: { page.resetOpen = false; page.resetMsg = ""; }
+                    confirmText: qsTr("Yes, reset all Nyxus settings")
+                    busy: resetProc.running
+                    busyText: qsTr("Saving archive…")
+                    onClicked: page.resetNow()
                 }
             }
         }
 
-        // earlier resets that can still be put back
-        Repeater {
-            model: page.resetOpen ? [] : page.openBundles.slice(0, 3)
-            delegate: SetRow {
-                id: rb
-                required property var modelData
-                icon: modelData.interrupted ? "warn" : "clock"
-                // a reset cut off part-way (power loss, a crash) keeps a journal from before its first move,
-                // so it is listed here too and Undo puts back what it had already moved
-                title: modelData.interrupted ? qsTr("Reset stopped part-way on %1").arg(page.bundleWhen(modelData))
-                                             : qsTr("Reset on %1").arg(page.bundleWhen(modelData))
-                sub: modelData.interrupted
-                     ? page.plural(modelData.files, qsTr("1 file was moved aside"), qsTr("%1 files were moved aside")) + " · " + qsTr("Undo puts them back")
-                     : page.plural(modelData.files, qsTr("1 file kept"), qsTr("%1 files kept")) + " · " + qsTr("Undo puts it all back")
-                SetButton {
-                    text: qsTr("Undo")
-                    onClicked: page.resetUndo(rb.modelData.path)
-                }
-            }
-        }
-        // the settings archives the older "Reset Nyxus settings" button made, still put back from here
         SetRow {
             icon: "clock"
-            title: qsTr("Put back saved settings")
-            visible: !page.resetOpen && page.archives.length > 0
-            sub: page.resetNote !== "" ? page.resetNote
-                 : (page.archives.length > 0 ? qsTr("The settings saved on %1").arg(page.archives[0].when) : "")
-            SetButton {
-                text: qsTr("Put back")
-                onClicked: page.undoReset(page.archives[0].path)
+            title: qsTr("Undo the last reset")
+            visible: page.archives.length > 0
+            sub: page.archives.length > 0
+                 ? qsTr("Puts back the settings saved on %1").arg(page.archives[0].when)
+                 : ""
+            Row {
+                SetButton {
+                    text: qsTr("Undo reset")
+                    onClicked: page.undoReset(page.archives[0].path)
+                }
             }
-        }
-    }
-
-    // ═══ safe mode (Q-035) ═════════════════════════════════════════════════════════
-    SetCard {
-        heading: qsTr("Safe mode")
-        tone: page.tone
-        note: qsTr("Safe mode starts the desktop without startup apps, desktop widgets, Station, or your own shortcuts and window rules, so you can fix what stops Nyxus from working. Nothing is changed or removed.")
-
-        SetRow {
-            visible: SafeMode.on
-            icon: "shield"
-            title: qsTr("This sign-in is in safe mode")
-            sub: SafeMode.reasonText
-            chip: qsTr("Safe mode")
-            chipTone: "warn"
-            SetButton {
-                text: qsTr("Restart normally…")
-                onClicked: Bus.requestSessionEnd("logout")
-            }
-        }
-        SetRow {
-            icon: "power"
-            title: qsTr("Start in safe mode at the next sign-in")
-            sub: page.safeNote !== "" ? page.safeNote
-                 : qsTr("Once only · the sign-in after that is normal")
-            SetSwitch {
-                checked: page.safeArmed
-                tone: page.tone
-                onToggled: function (v) { page.setSafeNext(v, false); }
-            }
-        }
-        SetRow {
-            visible: !SafeMode.on
-            icon: "power"
-            title: qsTr("Sign out and start in safe mode")
-            sub: qsTr("Apps are asked to close first, so they can save")
-            SetButton {
-                text: qsTr("Sign out…")
-                onClicked: page.setSafeNext(true, true)
-            }
-        }
-        SetRow {
-            icon: "info"
-            title: qsTr("Other ways in")
-            sub: qsTr("Pick “Nyxus Suxyn (safe mode)” on the sign-in screen (pick “Nyxus Suxyn” there again afterwards), or hold Shift as the desktop starts")
-                 + (page.lastSafeText() !== "" ? " · " + page.lastSafeText() : "")
-        }
-    }
-
-    // ═══ after a problem (Q-035) ═════════════════════════════════════════════════
-    SetCard {
-        heading: qsTr("After a problem")
-        tone: page.tone
-        note: qsTr("If the desktop stops and starts again, your Nyxus windows can come back where they were: the same Settings page, folder, note, photo, document or help topic. If it stops again within a minute of starting, you are asked instead.")
-
-        SetRow {
-            icon: "refresh"
-            title: qsTr("Reopen windows")
-            sub: SessionRestore.mode === "off" ? qsTr("Nothing is reopened")
-                 : (SessionRestore.mode === "ask" ? qsTr("A notification asks first")
-                    : qsTr("They come back at once, where they were"))
-            SetChoice {
-                key: "crash_reopen"
-                defaultValue: "auto"
-                tone: page.tone
-                options: [
-                    { label: qsTr("At once"), value: "auto" },
-                    { label: qsTr("Ask first"), value: "ask" },
-                    { label: qsTr("Never"), value: "off" }
-                ]
-            }
-        }
-        SetRow {
-            readonly property var openList: SessionRestore.openNow()
-            icon: "win"
-            title: qsTr("Open now")
-            sub: openList.length === 0 ? qsTr("No Nyxus windows besides this one")
-                 : page.openNowText(openList)
         }
     }
 
@@ -964,84 +567,11 @@ SetPage {
         SetRow {
             icon: "folder"
             title: page.plural(page.crashes.length, qsTr("1 crash report"), qsTr("%1 crash reports"))
-            sub: page.crashNote !== "" ? page.crashNote
-                 : (pcCrashR.known && !pcCrashR.state) ? qsTr("Crash reports are off · new crashes are not saved")
-                 : qsTr("Kept on this computer only · nothing is sent")
+            sub: page.crashNote !== "" ? page.crashNote : qsTr("Kept on this computer only · nothing is sent")
             Row {
-                spacing: 8
-                SetButton {
-                    visible: page.crashes.length > 0
-                    text: qsTr("Report on the latest")
-                    busy: page.viewBusy
-                    busyText: qsTr("Collecting…")
-                    onClicked: page.viewCrash("last")
-                }
                 SetButton {
                     text: qsTr("Open folder")
-                    ghost: page.crashes.length > 0
                     onClicked: page.openFolder()
-                }
-            }
-        }
-
-        // Q-035c: the same switch as Settings > Privacy (Q-014c), so a quiet list is never a mystery
-        SetRow {
-            icon: "log"
-            title: qsTr("Keep crash reports")
-            sub: pcCrashR.sub
-            PrivacyChoice { id: pcCrashR; kind: "crash"; tone: page.tone }
-        }
-
-        // Q-035: the readable report, right here (what crashed, where, the logs before it, this system)
-        SetRow {
-            id: reportRow
-            visible: page.viewApp !== "" || page.viewBusy
-            icon: "log"
-            title: page.viewBusy ? qsTr("Collecting the report…") : qsTr("Report · %1").arg(page.viewApp)
-            sub: page.viewNote
-            Row {
-                spacing: 8
-                SetButton {
-                    visible: page.viewText !== ""
-                    text: qsTr("Copy")
-                    onClicked: Run.copy(page.viewText, function () { page.viewNote = qsTr("Copied. It stays on this computer; paste it where you choose."); },
-                                        function (why) { page.viewNote = qsTr("Could not copy: %1").arg(why); })
-                }
-                SetButton {
-                    text: qsTr("Close")
-                    ghost: true
-                    onClicked: { page.viewApp = ""; page.viewText = ""; page.viewNote = ""; }
-                }
-            }
-        }
-        Item {
-            id: reportBox
-            visible: page.viewText !== ""
-            Layout.fillWidth: true
-            implicitHeight: 360
-            Flickable {
-                id: reportFlick
-                anchors.fill: parent
-                anchors.margins: Theme.s6
-                clip: true
-                contentWidth: width
-                contentHeight: reportText.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                TextEdit {
-                    renderType: Theme.textCrisp
-                    id: reportText
-                    width: reportFlick.width
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.WrapAnywhere
-                    text: page.viewText
-                    color: Theme.text
-                    selectionColor: Theme.soften(Theme.copperGlow, 0.45)
-                    selectedTextColor: Theme.text
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tLabel
-                    Accessible.role: Accessible.EditableText
-                    Accessible.name: qsTr("Crash report")
                 }
             }
         }
@@ -1055,14 +585,8 @@ SetPage {
                 title: modelData.app
                 sub: modelData.when + (modelData.signal !== "" ? " · " + modelData.signal : "")
                 Row {
-                    spacing: 8
                     SetButton {
-                        text: qsTr("View")
-                        onClicked: page.viewCrash(cr.modelData.path)
-                    }
-                    SetButton {
-                        text: qsTr("Copy summary")
-                        ghost: true
+                        text: qsTr("Copy report")
                         onClicked: page.copyReport(cr.modelData.path)
                     }
                 }

@@ -21,7 +21,7 @@ Item {
     z: 80
     Rectangle {
         anchors.fill: parent
-        color: Theme.soften(Theme.void_, 0.62)
+        color: Theme.soften(Theme.swaVoid, 0.62)
         TapHandler { onTapped: shx.shown = false }
     }
     FocusScope {
@@ -31,12 +31,12 @@ Item {
         height: shCol.implicitHeight + 2 * Theme.s7
         focus: shx.shown
         Keys.onEscapePressed: function (ev) { shx.shown = false; ev.accepted = true; }
-        SmoothRect {
+        SmoothRect { property color swaInk: Theme.swaSheetInk; SwaPool { sheet: true }
             anchors.fill: parent
             radius: Theme.r3
-            color: Theme.elevated
+            color: Theme.mxBleed ? "transparent" : Theme.swaSheetInk
             border.width: 1
-            border.color: Theme.soften(win.accentFocus, 0.5)
+            border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(win.accentFocus, 0.5)) : Theme.soften(win.accentFocus, 0.5)
         }
         TapHandler { }
         ColumnLayout {
@@ -45,9 +45,10 @@ Item {
             width: parent.width - 2 * Theme.s7
             spacing: Theme.s4
             Text {
+                textFormat: Text.PlainText
                 text: shx.title
-                color: Theme.text
-                font.family: Theme.fUi
+                color: Theme.swaText
+                font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tHead + 3
                 font.weight: Theme.wTitle
                 renderType: Theme.textCrisp
@@ -55,6 +56,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 visible: shx.body.length > 0
+                textFormat: Text.PlainText
                 text: shx.body
                 wrapMode: Text.WordWrap
                 color: FaceKit.instMuted

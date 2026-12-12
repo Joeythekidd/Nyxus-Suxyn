@@ -336,7 +336,7 @@ Item {
                     return qsTr("%1 photos · %2 videos").arg(c.photos).arg(c.videos) + "\n"
                          + (gb >= 1 ? gb.toFixed(1) + " GB" : Math.round((c.size || 0) / 1048576) + " MB") + (span.length ? "  ·  " + span : "");
                 }
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 lineHeight: 1.25
@@ -368,9 +368,10 @@ Item {
                         spacing: 0
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: lv.lib.title
                             elide: Text.ElideRight
-                            color: Theme.text
+                            color: Theme.swaTextValue
                             font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tDisplay
                             font.weight: Font.Bold
@@ -379,8 +380,9 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
+                            textFormat: Text.PlainText
                             text: lv.subtitle
-                            color: Theme.textMuted
+                            color: Theme.swaTextSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             renderType: Theme.textCrisp
@@ -388,7 +390,7 @@ Item {
                     }
                     AppField {
                         id: search
-                        Layout.preferredWidth: Theme.px(Math.min(300, Math.max(180, lv.width * 0.24)))
+                        Layout.preferredWidth: Math.min(300, Math.max(180, lv.width * 0.24))
                         hint: qsTr("Search places, dates, people, names")
                         onEdited: searchTimer.restart()
                         onAccepted: { searchTimer.stop(); lv.lib.search(search.text); lv.focusGrid(); }
@@ -437,7 +439,7 @@ Item {
                         Layout.fillWidth: true
                         elide: Text.ElideRight
                         text: qsTr("Pictures moved to the Trash. They stay until you delete them here or empty the Trash in Files.")
-                        color: Theme.textDim
+                        color: Theme.swaTextLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
@@ -566,19 +568,19 @@ Item {
                             drop.accept(Qt.CopyAction);
                         }
                     }
-                    SmoothRect {
+                    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaAccFill, 0.08); SwaPool {}
                         id: dropHint
                         visible: false
                         anchors.fill: parent
                         radius: Theme.r3
-                        color: Theme.soften(Theme.accent, 0.08)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.08)
                         border.width: 2
-                        border.color: Theme.soften(Theme.accent, 0.7)
+                        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.7)
                         Text {
                             anchors.centerIn: parent
                             text: qsTr("Drop to import into the library")
-                            color: Theme.text
-                            font.family: Theme.fUi
+                            color: Theme.swaTextValue
+                            font.family: Theme.fUiTitle
                             font.pixelSize: Theme.tHead
                             font.weight: Font.DemiBold
                             renderType: Theme.textCrisp
@@ -604,7 +606,7 @@ Item {
                         Layout.leftMargin: Theme.s3
                         Layout.rightMargin: Theme.s3
                         text: lv.lib.selCount === 1 ? qsTr("1 selected") : qsTr("%1 selected").arg(lv.lib.selCount)
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         font.weight: Font.DemiBold
@@ -651,9 +653,9 @@ Item {
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 7; height: 7; radius: 3.5
-                        color: lv.lib.scanPaused ? Theme.textDim : Theme.accent
+                        color: lv.lib.scanPaused ? Theme.swaTextLabel : Theme.swaAccInk
                         SequentialAnimation on opacity {
-                            running: workPill.visible && !lv.lib.scanPaused
+                            running: !Prefs.reducedMotion && workPill.visible && !lv.lib.scanPaused
                             loops: Animation.Infinite
                             NumberAnimation { from: 1; to: 0.35; duration: 1400; easing.type: Easing.InOutSine }
                             NumberAnimation { from: 0.35; to: 1; duration: 1400; easing.type: Easing.InOutSine }
@@ -666,7 +668,7 @@ Item {
                               : (lv.lib.scanTotal === 0 ? qsTr("Looking for pictures…")
                                  : (lv.lib.scanPaused ? qsTr("Adding paused · %1 of %2") : qsTr("Adding %1 of %2…"))
                                     .arg(lv.num(lv.lib.scanDone)).arg(lv.num(lv.lib.scanTotal)))
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
@@ -675,10 +677,10 @@ Item {
                 // the progress, as a hairline along the pill's foot
                 Rectangle {
                     anchors.left: parent.left; anchors.bottom: parent.bottom
-                    anchors.leftMargin: Theme.px(workPill.height / 2); anchors.bottomMargin: 4
+                    anchors.leftMargin: workPill.height / 2; anchors.bottomMargin: 4
                     width: (parent.width - workPill.height) * workPill.frac
                     height: 2; radius: 1
-                    color: Theme.soften(Theme.accent, 0.7)
+                    color: Theme.soften(Theme.swaAccFill, 0.7)
                 }
             }
         }

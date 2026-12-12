@@ -19,7 +19,7 @@ Item {
         var dot = win.sheetAction === "rename" ? win.sheetSeed.lastIndexOf(".") : -1;
         promptInput.select(0, dot > 0 ? dot : win.sheetSeed.length);
     }
-    Rectangle { anchors.fill: parent; radius: Theme.r1; color: Theme.soften(Theme.void_, 0.58) }
+    Rectangle { anchors.fill: parent; radius: Theme.r1; color: Theme.soften(Theme.swaVoid, 0.58) }
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.AllButtons
@@ -31,7 +31,7 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 48, win.sheet === "props" || win.sheet === "batch" || win.sheet === "keys" ? 600 : 470)
         height: Math.min(parent.height - 48, sheetCol.implicitHeight + 2 * Theme.s7)
-        StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; floorOn: true; ground: Theme.elevated }
+        StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; floorOn: true; ground: Theme.swaElevated }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onWheel: function (w) { w.accepted = false; } }
         Flickable {
             anchors.fill: parent
@@ -48,18 +48,18 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s4
-                SetGlyph {
+                SetGlyph { mx: Theme.mx
                     name: ({ "props": "info", "apps": "apps", "clash": "copy", "xclash": "box", "compress": "box",
                              "batch": "pen", "keys": "kb", "confirm": "trash", "prompt": win.sheetAction === "mkdir" ? "folder"
                              : (win.sheetAction === "connect" ? "globe" : "pen") })[win.sheet] || "info"
                     size: 32
-                    color: win.sheet === "confirm" ? Theme.danger : Theme.accent
+                    color: win.sheet === "confirm" ? Theme.swaDangerMi : Theme.swaAccInk
                 }
                 Text {
                     Layout.fillWidth: true
                     text: win.sheetTitle
-                    color: Theme.text
-                    font.family: Theme.fUi
+                    color: Theme.swaTextValue
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
                     elide: Text.ElideMiddle
@@ -68,15 +68,17 @@ Item {
             }
 
             // name prompt (new / rename / relabel / connect) and the compress name
-            SmoothRect {
+            RoseFace {
+                asField: true; hot: promptInput.activeFocus
+                edgeInk: win.sheetErr.length ? Theme.swaDangerMi : promptInput.activeFocus ? Theme.swaRingInk : "transparent"
                 visible: win.sheet === "prompt" || win.sheet === "compress"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 38
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.6)
+                color: Theme.soften(Theme.swaVoid, 0.6)
                 border.width: Theme.hair
-                border.color: win.sheetErr.length ? Theme.soften(Theme.danger, 0.9)
-                              : Theme.soften(promptInput.activeFocus ? Theme.accent : Theme.lookSeam, promptInput.activeFocus ? 0.85 : 0.5)
+                border.color: win.sheetErr.length ? Theme.soften(Theme.swaDangerMi, 0.9)
+                              : Theme.soften(promptInput.activeFocus ? Theme.swaAccInk : Theme.swaSeamInk, promptInput.activeFocus ? 0.85 : 0.5)
                 TextInput {
                     id: promptInput
                     onTextEdited: win.sheetErr = ""
@@ -84,9 +86,9 @@ Item {
                     anchors.leftMargin: Theme.s5
                     anchors.rightMargin: Theme.s5
                     verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    selectionColor: Theme.soften(Theme.accent, 0.45)
-                    selectedTextColor: Theme.text
+                    color: Theme.swaTextValue
+                    selectionColor: Theme.soften(Theme.swaAccFill, 0.45)
+                    selectedTextColor: Theme.swaTextValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     renderType: Theme.textCrisp
@@ -103,11 +105,11 @@ Item {
                 visible: win.sheet === "prompt" && win.sheetErr.length > 0
                 Layout.fillWidth: true
                 spacing: Theme.s3
-                SetGlyph { name: "info"; size: 14; color: Theme.danger }
+                SetGlyph { mx: Theme.mx; name: "info"; size: 14; color: Theme.swaDangerMi }
                 Text {
                     Layout.fillWidth: true
                     text: win.sheetErr
-                    color: Theme.danger
+                    color: Theme.swaDangerMi
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -118,7 +120,7 @@ Item {
                 visible: win.sheet === "prompt" && win.sheetAction === "connect"
                 Layout.fillWidth: true
                 text: qsTr("smb://nas/photos, sftp://pi@raspberrypi/home/pi, ftp://host or davs://host/path. Leave the name and password empty to try the server without signing in; if it asks, the sign-in fields below are used.")
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 wrapMode: Text.WordWrap
@@ -129,7 +131,7 @@ Item {
                 visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnNote.length > 0
                 Layout.fillWidth: true
                 text: win.cnNote
-                color: Theme.warn
+                color: Theme.swaWarnMi
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap
@@ -141,7 +143,7 @@ Item {
                 visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnErr.length > 0
                 Layout.fillWidth: true
                 text: win.cnErr
-                color: Theme.danger
+                color: Theme.swaDangerMi
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WordWrap
@@ -152,7 +154,7 @@ Item {
                 visible: win.sheet === "prompt" && win.sheetAction === "connect" && win.cnQuestion.length > 0
                 Layout.fillWidth: true
                 spacing: Theme.s4
-                Text { Layout.fillWidth: true; text: win.cnQuestion; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
+                Text { Layout.fillWidth: true; text: win.cnQuestion; color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; wrapMode: Text.WordWrap; renderType: Theme.textCrisp }
                 Flow {
                     Layout.fillWidth: true
                     spacing: Theme.s4
@@ -178,7 +180,7 @@ Item {
                 visible: win.sheet === "compress"
                 Layout.fillWidth: true
                 text: qsTr("Made next to the first item. An existing archive is never replaced — a free name is picked.")
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 wrapMode: Text.WordWrap
@@ -190,6 +192,7 @@ Item {
                 visible: win.sheet === "confirm"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: {
                     if (win.sheetAction === "delperm") {
                         var dn = win.sheetData.count || 0;
@@ -200,7 +203,7 @@ Item {
                     return (n === 1 ? qsTr("The 1 item in the Trash") : (n > 1 ? qsTr("All %1 items in the Trash").arg(n) : qsTr("Everything in the Trash")))
                            + qsTr(" will be deleted for good. This cannot be undone.");
                 }
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 renderType: Theme.textCrisp
@@ -220,9 +223,10 @@ Item {
                 visible: win.sheet === "xclash"
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
+                textFormat: Text.PlainText
                 text: qsTr("%1 of the files in “%2” already exist here (%3). Keep both renames the new ones; Skip leaves the existing ones and adds the rest. Nothing is overwritten.")
                       .arg(win.sheetData.count || 0).arg(win.baseName(win.sheetData.archive || "")).arg((win.sheetData.names || []).slice(0, 4).join(", "))
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 renderType: Theme.textCrisp

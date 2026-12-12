@@ -138,18 +138,20 @@ def test_local_file_without_sig_refused_before_password():
     try:
         _raises(lambda: _with("LocalFileSigLevel = Required", {}, lambda: sio._plan("local", "pacman", [pkg])),
                 "no signature")
-        # Q-021c: through nyxus-pkg-helper install-file when the installed helper knows it, else pacman -U
-        cmd = _with("LocalFileSigLevel = Optional", {}, lambda: sio._plan("local", "pacman", [pkg]))
-        assert cmd[-1] == pkg and ("-U" in cmd or cmd[-2] == "install-file"), cmd
-        open(pkg + ".sig", "wb").close()
-        cmd = _with("LocalFileSigLevel = Required", {}, lambda: sio._plan("local", "pacman", [pkg]))
-        assert cmd[-1] == pkg and ("-U" in cmd or cmd[-2] == "install-file"), cmd
+        # M-13 (12-12 code): a package file goes ONLY through nyxus-pkg-helper install-file; there is no pacman -U
+        # fallback any more. The helper's verbs are stubbed, so the result never depends on what is installed here.
         old_verbs = sio._helper_verbs
         try:
-            for verbs, want in (({"install-file"}, "install-file"), (set(), "-U")):
-                sio._helper_verbs = lambda verbs=verbs: verbs
-                cmd = _with("LocalFileSigLevel = Required", {}, lambda: sio._plan("local", "pacman", [pkg]))
-                assert cmd[-1] == pkg and want in cmd, (verbs, cmd)
+            sio._helper_verbs = lambda: {"install-file"}
+            cmd = _with("LocalFileSigLevel = Optional", {}, lambda: sio._plan("local", "pacman", [pkg]))
+            assert cmd[-2:] == ["install-file", pkg] and "-U" not in cmd, cmd
+            open(pkg + ".sig", "wb").close()
+            cmd = _with("LocalFileSigLevel = Required", {}, lambda: sio._plan("local", "pacman", [pkg]))
+            assert cmd[-2:] == ["install-file", pkg] and "-U" not in cmd, cmd
+            # without the verb nothing runs: a plain-words refusal, never a root pacman
+            sio._helper_verbs = lambda: set()
+            _raises(lambda: _with("LocalFileSigLevel = Required", {}, lambda: sio._plan("local", "pacman", [pkg])),
+                    "needs the newer package helper")
         finally:
             sio._helper_verbs = old_verbs
     finally:

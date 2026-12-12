@@ -26,21 +26,27 @@ Item {
     implicitWidth: 200
     implicitHeight: Theme.gramRowCompact + 4 + (se.meter >= 0 ? 6 : 0)
     opacity: se.dimmed ? 0.55 : 1
-    SmoothRect {
+    RoseFace {
+        on: se.current || seDrop.containsDrag; visible: !Theme.rose || on; spillA: 0.7
         anchors.fill: parent
         radius: Theme.r2
-        color: seDrop.containsDrag ? Theme.soften(Theme.accent, 0.30) : (se.current ? Theme.soften(Theme.accent, 0.20) : "transparent")
+        color: seDrop.containsDrag ? Theme.soften(Theme.swaAccFill, 0.30) : (se.current ? Theme.soften(Theme.swaAccFill, 0.20) : "transparent")
         border.width: se.current || seDrop.containsDrag ? 1 : 0
-        border.color: Theme.soften(seDrop.containsDrag ? Theme.accent : Theme.lookSeam, 0.8)
+        border.color: Theme.soften(seDrop.containsDrag ? Theme.swaAccInk : Theme.swaSeamInk, 0.8)
+        // Midnight Ink (polish-1207 P4): the chosen place is the Settings-nav tile, not the lit ice box with a
+        // .42 ring that the ON plate gives it. A DRAG landing on it still lights up — that one is feedback, not
+        // a resting state, and it has to be unmistakable while the pointer is carrying a file.
+        asRow: Theme.rose && !seDrop.containsDrag
+        rowMarker: Theme.rose && se.current && !seDrop.containsDrag
     }
     Rectangle {
-        visible: se.current
+        visible: !Theme.rose && (se.current)
         x: 0
         anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2
-        color: Theme.accent
+        color: Theme.swaAccInk
     }
-    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: se.hot; pressed: seTap.pressed && !se.current }
+    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r2; hovered: se.hot; pressed: seTap.pressed && !se.current }
     RowLayout {
         id: seRow
         anchors.left: parent.left
@@ -50,15 +56,16 @@ Item {
         anchors.leftMargin: Theme.s5
         anchors.rightMargin: se.ejectable ? Theme.s2 : Theme.s5
         spacing: Theme.s4
-        SetGlyph {
+        SetGlyph { mx: Theme.mx
             name: se.icon
             size: 16
-            color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
+            color: se.current ? Theme.swaTextValue : (se.action ? Theme.swaAccInk : Theme.swaTextSoft)
         }
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: se.label
-            color: se.current ? Theme.text : (se.action ? Theme.accent : Theme.textMuted)
+            color: se.current ? Theme.swaTextValue : (se.action ? Theme.swaAccInk : Theme.swaTextSoft)
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
             font.weight: se.current ? Font.DemiBold : Font.Normal
@@ -68,8 +75,8 @@ Item {
         Text {
             visible: se.count.length > 0
             text: se.count
-            color: Theme.textDim
-            font.family: Theme.fNum
+            color: Theme.swaTextLabel
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tLabel
             renderType: Theme.textCrisp
         }
@@ -77,12 +84,12 @@ Item {
             visible: se.ejectable
             Layout.preferredWidth: 26
             Layout.preferredHeight: 26
-            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: ejHov.hovered }
-            SetGlyph {
+            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: ejHov.hovered }
+            SetGlyph { mx: Theme.mx
                 anchors.centerIn: parent
                 name: "eject"
                 size: 14
-                color: ejHov.hovered ? Theme.text : Theme.textMuted
+                color: ejHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft
             }
             HoverHandler { id: ejHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: win.unmountDev(se.info) }
@@ -98,12 +105,15 @@ Item {
         anchors.rightMargin: Theme.s5
         anchors.bottomMargin: Theme.s3
         height: 3
-        Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.soften(Theme.textDim, 0.18) }
+        // polish-1207 P3: the one track token (was soften(washDim, .18), a line you could not see the fill in)
+        Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.swaMatteTrackOff }
         Rectangle {
             width: Math.max(2, Math.round(parent.width * Math.min(1, se.meter)))
             height: parent.height
             radius: 1.5
-            color: se.meter > 0.9 ? Theme.danger : (se.meter > 0.75 ? Theme.warn : Theme.accent)
+            // polish-1207 C2: the shared threshold scale, so a drive here and a drive in Settings or Monitor
+            // all cross from cool to amber at the same numbers instead of each page inventing its own
+            color: Theme.swaInkThresh(se.meter)
         }
     }
     HoverHandler { id: seHov; cursorShape: Qt.PointingHandCursor }

@@ -40,7 +40,7 @@ EE_DIRS = (
 )
 EE_SOCK = Path(os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "EasyEffectsServer"
 
-# Band layout is Joseph's approved "Deep Bass" layout: 31/50/80/125 Hz carry
+# Band layout is the owner's approved "Deep Bass" layout: 31/50/80/125 Hz carry
 # the low end (soundbars cannot play 31, so it stays modest); the 62 Hz and
 # 1 kHz bands were folded into 50/80 and 500/2k. Easy Effects 8.3.2 is proven
 # fine with the plain Bell / left-only block, so that is what is written.
@@ -754,6 +754,18 @@ def _primary_artist(name: str) -> str:
     return head
 
 
+def _lookups_on() -> bool:
+    """m-17: the Privacy switch `music_metadata_lookups` (settings.json). Default ON when the key is absent
+    (the lookups were always user-triggered); only an explicit false stops every iTunes / MusicBrainz request.
+    Fails OPEN to the default on an unreadable file, but never overrides an explicit false."""
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    try:
+        doc = json.loads(Path(base, "nyxus", "settings.json").read_text(encoding="utf-8"))
+    except Exception:
+        return True
+    return not (isinstance(doc, dict) and doc.get("music_metadata_lookups") is False)
+
+
 def _mb_artist_genre(name: str, timeout: float = 12.0) -> str:
     """MusicBrainz artist lookup. Returns "" on any failure.
 
@@ -763,6 +775,8 @@ def _mb_artist_genre(name: str, timeout: float = 12.0) -> str:
     """
     import urllib.parse
     import urllib.request
+    if not _lookups_on():
+        return ""
 
     def ask(term: str) -> str:
         url = ("https://musicbrainz.org/ws/2/artist?query="
@@ -837,6 +851,8 @@ def _itunes_artist_genre(name: str, timeout: float = 10.0) -> str:
     """
     import urllib.parse
     import urllib.request
+    if not _lookups_on():
+        return ""
     url = ("https://itunes.apple.com/search?term=" + urllib.parse.quote(name)
            + "&entity=musicArtist&limit=1")
     req = urllib.request.Request(url, headers={"User-Agent": "NyxusSuxyn-Media/1.0"})
@@ -890,6 +906,11 @@ def cmd_genre_fetch() -> None:
     Takes an optional cap so the UI can do this in visible chunks instead
     of one silent half-hour.
     """
+    if not _lookups_on():
+        # m-17: switched off on the Privacy page: no request, and no "" misses written to the cache
+        json.dump({"ok": False, "off": True, "asked": 0, "resolved": 0, "remaining": 0,
+                   "error": "Online music lookups are off (Settings > Privacy)"}, sys.stdout)
+        return
     limit = int(sys.argv[2]) if len(sys.argv) > 2 else 0
     cfg = _load_cfg()
     lib = _scan_library(cfg)
@@ -2061,10 +2082,30 @@ def cmd_info() -> None:
     json.dump(out, sys.stdout)
 
 
+SETTINGS = Path.home() / ".config/nyxus/settings.json"
+
+
+def _auto_mixes_on(cfg: dict, argv: list | None = None) -> bool:
+    """Automatic mixes: ONE source of truth, the settings key `app_media_auto_mixes` (Settings > Apps > Media
+    and the Media app's own menu both write it). The shell hands over its live value as `--auto-mixes=on|off`
+    (settings.json is saved a moment after a switch, so the file can lag); a CLI call reads settings.json;
+    only a key that was never set falls back to the old media.json `auto_mixes` (audit m-3)."""
+    for a in (sys.argv[2:] if argv is None else argv):
+        if a.startswith("--auto-mixes="):
+            return a.split("=", 1)[1].strip().lower() not in ("off", "false", "0", "no")
+    try:
+        v = json.loads(SETTINGS.read_text()).get("app_media_auto_mixes")
+    except (OSError, json.JSONDecodeError, AttributeError):
+        v = None
+    if isinstance(v, bool):
+        return v
+    return bool(cfg.get("auto_mixes", True))
+
+
 def cmd_list() -> None:
     cfg = _load_cfg()
     lib = _scan_library(cfg)
-    auto = bool(cfg.get("auto_mixes", True))
+    auto = _auto_mixes_on(cfg)
     gcache = {}
     try:
         gcache = json.loads(GENRE_CACHE.read_text())
@@ -3125,7 +3166,7 @@ def cmd_devices() -> None:
 
 
 # ── Easy Effects system presets: SHOWN and SWITCHED, never written ───────────
-# Joseph's approved "nyxus-deep-bass" preset is his (memory deep-bass-sound):
+# the owner's approved "nyxus-deep-bass" preset is his (memory deep-bass-sound):
 # this app may load it or another preset by name, and it never writes, renames
 # or deletes any file but its own nyxus-media-eq.json.
 LOCKED_PRESETS = {"nyxus-deep-bass"}

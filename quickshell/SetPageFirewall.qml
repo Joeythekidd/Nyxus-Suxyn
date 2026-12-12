@@ -6,10 +6,13 @@ pragma ComponentBehavior: Bound
 // TRK-4300 (item 18) · ALLOWED SERVICES AND PORTS. nyxus-secure only turns
 // the whole firewall on or off; opening one port used to need a terminal.
 // The rules card reads firewalld directly (read-only `firewall-cmd` queries
-// need no password) and writes through `pkexec /usr/bin/firewall-cmd
-// --permanent …` followed by `--reload`. The absolute path matters: it is
-// what com.nyxus.firewall.policy is annotated with, and that action is
-// auth_admin_keep, so the add and the reload ask for the password once.
+// need no password) and writes through ONE `pkexec
+// /usr/local/libexec/nyxus-firewall-helper <verb> <zone> <item>`: the helper
+// validates the zone, the service or the port, runs `firewall-cmd --permanent
+// --zone=… --add-service=…` (or remove / port) and then `--reload` itself.
+// Ship audit M-13: com.nyxus.firewall.* names only that helper, one action per
+// verb, auth_admin, so one password is one change; it used to name
+// /usr/bin/firewall-cmd at auth_admin_keep (any firewall change for 5 minutes).
 // Every pkexec is bounded by `timeout -k 5 60` (HardwareCaps.qml ruling,
 // 2026-11-18): an unanswered prompt gives up after a minute with exit 124.
 // After every write the lists are read back from firewalld, never assumed.
@@ -33,7 +36,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -212,16 +215,19 @@ SetPage {
         listProc.running = true;
     }
 
-    // One change = `--permanent <flag>` then `--reload`. `flag` is a single
-    // argv element such as `--add-service=ssh`; nothing crosses a shell.
-    function change(flag, what) {
-        if (ruleWrite.running || ruleReload.running || page.zone === "")
+    // One change = ONE helper run: `verb` is add-service | remove-service | add-port |
+    // remove-port, `item` the service name or PORT/PROTO; the helper saves it
+    // (--permanent) and reloads. Each value is a single argv element; the sh only
+    // checks that the helper exists (exit 69 otherwise) and never sees them as code.
+    readonly property string fwHelper: "/usr/local/libexec/nyxus-firewall-helper"
+    function change(verb, item, what) {
+        if (ruleWrite.running || page.zone === "")
             return;
         page.pendingWhat = what;
         page.ruleNote = "";
-        ruleWrite.command = ["env", page.rootPath, "timeout", "-k", "5", "60",
-                             "/usr/bin/pkexec", "/usr/bin/firewall-cmd", "--permanent",
-                             "--zone=" + page.zone, flag];
+        ruleWrite.command = ["sh", "-c", 'h="$1"; shift; [ -x "$h" ] || exit 69; exec "$@"', "sh", page.fwHelper,
+                             "env", page.rootPath, "timeout", "-k", "5", "60",
+                             "/usr/bin/pkexec", page.fwHelper, verb, page.zone, String(item)];
         ruleWrite.running = true;
     }
 
@@ -230,6 +236,10 @@ SetPage {
             return qsTr("No answer to the password prompt within a minute, so nothing was changed.");
         if (code === 126 || code === 127)
             return qsTr("The password prompt was cancelled or refused, so nothing was changed.");
+        if (code === 69)
+            return qsTr("The firewall helper is not installed on this computer, so nothing was changed.");
+        if (code === 2 && err !== "")
+            return qsTr("Refused: %1. Nothing was changed.").arg(err.replace(/^nyxus-firewall-helper: /, ""));
         return err !== "" ? err : qsTr("firewall-cmd refused the change (exit %1).").arg(code);
     }
 
@@ -364,29 +374,15 @@ SetPage {
         id: ruleWrite
         running: false
         stderr: StdioCollector { id: ruleWriteErr }
+        // 0 saved and applied · 5 saved, but the reload did not run · anything else: not saved
         onExited: function (code) {
-            if (code === 0) {
-                ruleReload.command = ["env", page.rootPath, "timeout", "-k", "5", "60",
-                                      "/usr/bin/pkexec", "/usr/bin/firewall-cmd", "--reload"];
-                ruleReload.running = true;
-            } else {
-                page.ruleOk = false;
-                page.ruleNote = page.failText(code, String(ruleWriteErr.text || "").trim());
-                page.readLists();
-            }
-        }
-    }
-
-    Process {
-        id: ruleReload
-        running: false
-        stderr: StdioCollector { id: ruleReloadErr }
-        onExited: function (code) {
+            var err = String(ruleWriteErr.text || "").trim();
             page.ruleOk = code === 0;
             page.ruleNote = code === 0
                 ? qsTr("%1 · saved and applied. The lists below show the new rules.").arg(page.pendingWhat)
-                : qsTr("Saved, but applying it did not run: %1").arg(
-                      page.failText(code, String(ruleReloadErr.text || "").trim()));
+                : code === 5
+                  ? qsTr("Saved, but applying it did not run: %1").arg(err.split("\n").pop())
+                  : page.failText(code, err.split("\n").pop());
             page.readLists();
         }
     }
@@ -401,12 +397,36 @@ SetPage {
         : (!page.fwSetOn ? "off" : (page.backend !== "" ? "on" : "stopped"))
     property bool lastOk: true
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property var outside: page.listenRows.filter(function (r) { return r.verdict !== "local"; })
+            readonly property int odd: outside.filter(function (r) { return r.verdict === "unexpected" || r.verdict === "too-open"; }).length
+            art: "wall"; artState: ({ on: page.fwState === "on", wait: page.fwState === "checking" })
+            title: page.fwState === "checking" ? qsTr("Reading the firewall") : page.fwState === "on" ? qsTr("The firewall is on") : page.fwState === "stopped" ? qsTr("The firewall is not running") : qsTr("The firewall is off")
+            status: page.fwState === "checking" ? qsTr("Reading") : page.fwState === "on" ? qsTr("Blocking") : page.fwState === "stopped" ? qsTr("Stopped") : qsTr("Open")
+            statusTone: page.fwState === "checking" ? "dim" : page.fwState === "on" ? "ok" : "hot"
+            sub: page.fwState === "checking" ? qsTr("Asking which firewall service runs") : page.fwState === "on" ? qsTr("Connections nobody asked for are turned away") : page.fwState === "stopped" ? qsTr("It is set to on, but no firewall service is running, so nothing is being blocked") : qsTr("Connections from outside are allowed")
+            reads: [
+                { label: qsTr("Zone"), value: page.zone !== "" ? page.zone.charAt(0).toUpperCase() + page.zone.slice(1) : "", words: true, note: page.backend !== "" ? page.backend : page.probed ? qsTr("no service running") : qsTr("Reading…") },
+                { label: qsTr("Let in"), value: page.listsRead ? String(page.services.length + page.ports.length) : "", note: page.listsRead ? qsTr("%1 services, %2 ports").arg(page.services.length).arg(page.ports.length) : page.probed ? qsTr("rules not readable") : qsTr("Reading…") },
+                { label: qsTr("Listening"), value: page.listenRead && page.listenError === "" ? String(outside.length) : "", note: !page.listenRead ? qsTr("Reading…") : page.listenError !== "" ? qsTr("not readable") : odd > 0 ? (odd === 1 ? qsTr("1 to look at") : qsTr("%1 to look at").arg(odd)) : qsTr("and %1 on this computer only").arg(page.localCount), hot: odd > 0, hotText: qsTr("LOOK") } ]
+            problem: page.lastNote !== "" && !page.lastOk ? page.lastNote : ""
+            note: page.lastNote !== "" && page.lastOk ? page.lastNote : ""
+            SetButton { visible: page.fwState !== "checking"; primary: page.fwState !== "on"; icon: "shield"; text: page.fwState === "on" ? qsTr("Turn off") : page.fwState === "stopped" ? qsTr("Start") : qsTr("Turn on"); danger: page.fwState === "on"; confirmText: qsTr("Click again · connections from outside open"); busy: apply.running
+                onClicked: { var spec = "firewall=" + (page.fwState === "on" ? "off" : "on"); page.applySpec = spec; apply.command = ["env", page.rootPath, "/usr/bin/pkexec", "nyxus-secure", "apply", spec]; apply.running = true; } }
+            SetButton { text: qsTr("All protections"); icon: "lock"; onClicked: Bus.openSettings("security") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Incoming")
         tone: page.tone
         note: qsTr("The firewall blocks unwanted connections from outside by default. Changing it may ask for your password.")
 
-        // turning the firewall OFF carries the two-tap danger ladder; turning it on is one
+        // TRK-3427: turning the firewall OFF carries the two-tap danger ladder; turning it on is one
         // tap. ONE row: the state, and the one action it allows (the same row Security shows).
         SetRow {
             disc: page.fwState === "on" ? "security-high" : (page.fwState === "off" ? "security-low" : "security-medium")
@@ -535,11 +555,11 @@ SetPage {
                                      ? qsTr("Click again · remote SSH on this zone stops")
                                      : qsTr("Click again to block it")
                         tone: page.tone
-                        visible: !(ruleWrite.running || ruleReload.running)
+                        visible: !ruleWrite.running
                                  || page.pendingWhat === qsTr("Removed %1").arg(String(svcRow.modelData))
-                        busy: (ruleWrite.running || ruleReload.running)
+                        busy: ruleWrite.running
                               && page.pendingWhat === qsTr("Removed %1").arg(String(svcRow.modelData))
-                        onClicked: page.change("--remove-service=" + String(svcRow.modelData),
+                        onClicked: page.change("remove-service", String(svcRow.modelData),
                                                qsTr("Removed %1").arg(String(svcRow.modelData)))
                     }
                 }
@@ -561,11 +581,11 @@ SetPage {
                         danger: true
                         confirmText: qsTr("Click again to block it")
                         tone: page.tone
-                        visible: !(ruleWrite.running || ruleReload.running)
+                        visible: !ruleWrite.running
                                  || page.pendingWhat === qsTr("Removed %1").arg(String(portRow.modelData))
-                        busy: (ruleWrite.running || ruleReload.running)
+                        busy: ruleWrite.running
                               && page.pendingWhat === qsTr("Removed %1").arg(String(portRow.modelData))
-                        onClicked: page.change("--remove-port=" + String(portRow.modelData),
+                        onClicked: page.change("remove-port", String(portRow.modelData),
                                                qsTr("Removed %1").arg(String(portRow.modelData)))
                     }
                 }
@@ -622,12 +642,12 @@ SetPage {
                 SetButton {
                     text: qsTr("Allow")
                     tone: page.tone
-                    visible: !(ruleWrite.running || ruleReload.running) || page.pendingWhat === qsTr("Allowed %1").arg(page.svcPick)
-                    busy: (ruleWrite.running || ruleReload.running)
+                    visible: !ruleWrite.running || page.pendingWhat === qsTr("Allowed %1").arg(page.svcPick)
+                    busy: ruleWrite.running
                           && page.pendingWhat === qsTr("Allowed %1").arg(page.svcPick)
                     onClicked: {
                         var s = page.svcPick;
-                        page.change("--add-service=" + s, qsTr("Allowed %1").arg(s));
+                        page.change("add-service", s, qsTr("Allowed %1").arg(s));
                         page.svcPick = "";
                     }
                 }
@@ -685,10 +705,10 @@ SetPage {
                 SetButton {
                     text: qsTr("Allow")
                     tone: page.tone
-                    visible: !(ruleWrite.running || ruleReload.running)
+                    visible: !ruleWrite.running
                     onClicked: {
                         var spec = page.portNum.trim() + "/" + page.portProto;
-                        page.change("--add-port=" + spec, qsTr("Allowed %1").arg(spec));
+                        page.change("add-port", spec, qsTr("Allowed %1").arg(spec));
                         page.portNum = "";
                     }
                 }
@@ -696,12 +716,11 @@ SetPage {
         }
 
         SetRow {
-            visible: page.ruleNote !== "" || ruleWrite.running || ruleReload.running
-            icon: ruleWrite.running || ruleReload.running ? "clock" : (page.ruleOk ? "check" : "warn")
+            visible: page.ruleNote !== "" || ruleWrite.running
+            icon: ruleWrite.running ? "clock" : (page.ruleOk ? "check" : "warn")
             title: ruleWrite.running ? qsTr("Waiting for the password prompt…")
-                   : (ruleReload.running ? qsTr("Reloading the firewall…")
-                      : (page.ruleOk ? qsTr("Done") : qsTr("Not changed")))
-            sub: ruleWrite.running || ruleReload.running ? page.pendingWhat : page.ruleNote
+                   : (page.ruleOk ? qsTr("Done") : qsTr("Not changed"))
+            sub: ruleWrite.running ? page.pendingWhat : page.ruleNote
         }
     }
 
@@ -773,7 +792,7 @@ SetPage {
                         x: Theme.s6 + 32 + Theme.s5          // under the row's text (icon slot + gap)
                         width: lw.width - x - Theme.s6
                         text: modelData
-                        color: Theme.warn
+                        color: Theme.mxBleed ? Theme.mbW : Theme.warnMi
                         wrapMode: Text.Wrap
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
@@ -785,7 +804,7 @@ SetPage {
                     width: lw.width - x - Theme.s6
                     bottomPadding: Theme.s3
                     text: qsTr("Program: %1").arg(lw.modelData.process || "")
-                    color: Theme.textMuted
+                    color: Theme.swBody
                     wrapMode: Text.Wrap
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp

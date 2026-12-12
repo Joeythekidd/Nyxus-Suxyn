@@ -34,10 +34,10 @@ Item {
     }
 
     readonly property color iceElevated: Theme.elevated
-    readonly property color iceSeam:     Theme.lookSeam
-    readonly property color icePeak: Theme.stateLayer[6]
-    readonly property color iceHover: Theme.stateLayer[5]
-    readonly property color iceFocus: Theme.stateLayer[0]
+    readonly property color iceSeam:     Theme.seamInk
+    readonly property color icePeak: Theme.litState[6]
+    readonly property color iceHover: Theme.litState[5]
+    readonly property color iceFocus: Theme.litState[0]
     readonly property color magmaMark:   Theme.paintLayers.magma[5]
 
     readonly property bool lit: face.activeFocus
@@ -85,12 +85,12 @@ Item {
         ctx.closePath();
     }
 
-    // the ground is the widgets' own stack (SetSlab: floor +
+    // TRK-3370 — the ground is the widgets' own stack (SetSlab: floor +
     // panelMid paint + swellGround ramp), not a flat iceElevated fill. The
     // Canvas keeps only STATE. seam false: the Canvas draws its own ladder.
-    SetSlab {
+    SeptSlab {
         anchors.fill: parent
-        anchors.margins: Theme.px(1.5)
+        anchors.margins: 1.5
         cornerRadius: 16
         lifted: face.hovered
         seam: false
@@ -99,6 +99,7 @@ Item {
     Canvas {
         id: plate
         anchors.fill: parent
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             var w = plate.width, h = plate.height;
@@ -137,7 +138,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             radius: 6
             color: face.done ? face.iceFocus : "transparent"
-            border.width: Theme.strokeW(face.done ? 0 : 1.2)
+            border.width: face.done ? 0 : 1.2
             border.color: face.hovered ? face.iceHover : face.iceSeam
             Accessible.role: Accessible.CheckBox
             Accessible.name: face.done ? qsTr("Mark not done") : qsTr("Mark done")
@@ -152,7 +153,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             radius: height / 2
             color: Theme.soften(face.iceFocus, 0.16)
-            border.width: Theme.strokeW(1.6)
+            border.width: 1.6
             border.color: face.iceFocus
 
             Text {
@@ -161,7 +162,7 @@ Item {
                 anchors.centerIn: parent
                 text: face.when
                 color: face.icePeak
-                font.family: Theme.fUi
+                font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tCaption
                 font.weight: Font.DemiBold
                 font.features: ({ "tnum": 1 })
@@ -172,8 +173,9 @@ Item {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignVCenter
+            textFormat: Text.PlainText
             text: face.armed ? qsTr("Delete this reminder? Press again") : face.caption
-            color: face.armed ? Theme.danger : (face.done ? Theme.textDim : Theme.text)
+            color: face.armed ? Theme.dangerMi : (face.done ? Theme.swLabel : Theme.swText)
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             font.strikeout: face.done && !face.armed
@@ -190,7 +192,7 @@ Item {
             font.weight: Font.DemiBold
             Accessible.role: Accessible.Button
             Accessible.name: qsTr("Delete reminder")
-            KitTip { hovered: delHov.hovered; text: qsTr("Delete reminder"); alignEnd: true }
+            KitTip { mx: Theme.mx; hovered: delHov.hovered; text: qsTr("Delete reminder"); alignEnd: true }
             HoverHandler {
                 id: delHov
                 cursorShape: Qt.PointingHandCursor

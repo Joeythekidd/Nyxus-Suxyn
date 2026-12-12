@@ -1,7 +1,7 @@
 # D-Bus activation for the Nyxus Media player. OPTIONAL and off by default:
 # only active once linked into ~/.local/share/dbus-1/services (see
 # packaging/activate.sh --dbus-activation). Then a call to the player's MPRIS
-# name (e.g. the Helm remote's "Play on Alienware") starts it if it is closed.
+# name (e.g. a phone remote's "Play on this computer") starts it if it is closed.
 # XWayland, as in bin/nyxus-media: Wayland + this NVIDIA/Qt stack SIGSEGVs.
 [D-BUS Service]
 Name=org.mpris.MediaPlayer2.nyxus_media

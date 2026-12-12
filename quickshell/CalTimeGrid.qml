@@ -19,7 +19,7 @@ import "CalendarLayout.js" as CL
 //                question, the same rule the month grid already has)
 //
 // What it DOES with the pointer, so the window needs no maths of its own:
-//   tap an event            eventTapped(ev)        right-click: eventMenu(ev)
+//   tap an event            eventTapped(ev) (choose), double-tap: eventOpened(ev)   right-click: eventMenu(ev)
 //   tap an empty slot       dayTapped(iso)
 //   double-click a slot     createRequested(iso, start, start + 60)
 //   drag across empty slots createRequested(iso, start, end)   (15 min steps)
@@ -40,7 +40,7 @@ Item {
     property bool ap: false
     property int openHour: 7
     property real hourH: 48
-    property var colourOf: function (ev) { return Theme.accent }
+    property var colourOf: function (ev) { return Theme.swaAccInk }
     property var canMove: function (ev) { return false }
     property var canMoveDay: function (ev) { return false }      // all-day / multi-day bars: whole-day moves
     property var notesOf: function (iso) { return [] }           // holidays / days of note, per day
@@ -49,7 +49,9 @@ Item {
     property string tz2Abbr: ""                                  // a second zone beside the hours ("" = none)
     property int tz2Offset: 0                                    // minutes it is ahead of this machine
 
-    signal eventTapped(var ev)
+    signal eventTapped(var ev)               // one click: choose it
+    signal eventOpened(var ev)               // double click: open it
+    property string chosenKey: ""            // "id|occurrence" of the chosen event (drawn with a focus ring)
     signal eventMenu(var ev)
     signal dayTapped(string iso)
     signal dayDoubleTapped(string iso)
@@ -135,24 +137,25 @@ Item {
                     AppCap {
                         anchors.horizontalCenter: parent.horizontalCenter
                         label: Qt.formatDate(new Date(hd.modelData.y, hd.modelData.m, hd.modelData.d), tg.colCount === 1 ? "dddd" : "ddd")
-                        color: hd.today ? Theme.text : Theme.textMuted
+                        color: hd.today ? Theme.swaTextValue : Theme.swaTextSoft
                     }
                     Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: 28; height: 28
-                        Rectangle {
+                        Rectangle { property color swaInk: hd.today ? Theme.swaFill(Theme.swaAccFill, Theme.aFocus) : "transparent"; SwaPool {}
                             anchors.fill: parent
                             radius: 14
-                            color: hd.today ? Theme.soften(Theme.accent, Theme.aFocus) : "transparent"
+                            color: Theme.mxBleed ? "transparent" : hd.today ? Theme.soften(Theme.swaAccFill, Theme.aFocus) : "transparent"
                             border.width: hd.sel && !hd.today ? Theme.hair * 2 : 0
-                            border.color: Theme.soften(Theme.accent, Theme.aFocus)
+                            border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaAccFill, Theme.aFocus)) : Theme.soften(Theme.swaAccFill, Theme.aFocus)
                         }
                         Text {
                             anchors.centerIn: parent
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: hd.modelData.d
-                            color: hd.today || hd.sel ? Theme.text : Theme.textMuted
-                            font.family: Theme.fNum
+                            color: hd.today || hd.sel ? Theme.swaTextValue : Theme.swaTextSoft
+                            font.family: Theme.swaNum
                             font.pixelSize: Theme.tBody
                             font.weight: hd.today ? Font.DemiBold : Font.Normal
                             font.features: ({ "tnum": 1 })
@@ -163,8 +166,9 @@ Item {
                         width: tg.colW - 2 * Theme.s2
                         horizontalAlignment: Text.AlignHCenter
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: hd.notes.join(" · ")
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.swaIcePrime
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -186,21 +190,22 @@ Item {
             width: parent.width
             horizontalAlignment: Text.AlignRight
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: tg.weekLabel
-            color: Theme.tokenAccentPrimary
-            font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
+            color: Theme.swaIcePrime
+            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; font.weight: Font.DemiBold
         }
         Row {
             visible: tg.twoZones
             anchors.right: parent.right
             spacing: Theme.s3
-            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; text: tg.tz2Abbr; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
-            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; text: tg.zoneAbbr; color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 34; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.tz2Abbr; color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
+            Text { renderType: Theme.textCrisp; width: 40; horizontalAlignment: Text.AlignRight; textFormat: Text.PlainText; text: tg.zoneAbbr; color: Theme.swaTextSoft; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption - 1; elide: Text.ElideRight }
         }
     }
     Rectangle {
         x: 0; y: tg.headH - Theme.hair; width: tg.width; height: Theme.hair
-        color: Theme.soften(Theme.lookSeam, Theme.aRule)
+        color: Theme.swaSeam(Theme.aRule)
     }
 
     // ── the all-day band ─────────────────────────────────────────────────
@@ -214,8 +219,8 @@ Item {
             horizontalAlignment: Text.AlignRight
             renderType: Theme.textCrisp
             text: qsTr("all-day")
-            color: Theme.textDim
-            font.family: Theme.fNum
+            color: Theme.swaTextLabel
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tCaption
         }
         Repeater {
@@ -246,12 +251,12 @@ Item {
                             Item {
                                 anchors.fill: parent
                                 clip: pill.inL || pill.inR
-                                Rectangle {
+                                Rectangle { property color swaInk: Theme.swaFill(pill.c, pill.ev.done ? 0.10 : 0.32); SwaPool {}
                                     x: pill.inL ? -8 : 0
                                     width: parent.width + (pill.inL ? 8 : 0) + (pill.inR ? 8 : 0)
                                     height: parent.height
                                     radius: 6
-                                    color: Theme.soften(pill.c, pill.ev.done ? 0.10 : 0.32)
+                                    color: Theme.mxBleed ? "transparent" : Theme.soften(pill.c, pill.ev.done ? 0.10 : 0.32)
                                 }
                             }
                             Rectangle { visible: !pill.inL; x: 0; y: 3; width: 3; height: parent.height - 6; radius: 1.5; color: pill.c }
@@ -260,8 +265,9 @@ Item {
                                 anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
                                 verticalAlignment: Text.AlignVCenter
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: pill.inL && bc.index > 0 ? "" : (pill.ev.banded && !pill.inL ? pill.ev.start + "  " : "") + pill.ev.title
-                                color: pill.ev.done ? Theme.textDim : Theme.text
+                                color: pill.ev.done ? Theme.swaTextLabel : Theme.swaTextValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 font.weight: Font.DemiBold
@@ -269,7 +275,9 @@ Item {
                                 elide: Text.ElideRight
                             }
                             HoverHandler { cursorShape: tg.canMoveDay(pill.ev) ? Qt.OpenHandCursor : Qt.PointingHandCursor }
-                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(pill.ev) }
+                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(pill.ev); onDoubleTapped: tg.eventOpened(pill.ev) }
+                            Rectangle { anchors.fill: parent; radius: 5; color: "transparent"; visible: tg.chosenKey === pill.ev.id + "|" + (pill.ev.occ || pill.ev.iso)
+                                        border.width: 2; border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaRingInk, Theme.aFocus)) : Theme.soften(Theme.swaRingInk, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(pill.ev) }
                             // drag a bar sideways onto another day (whole days; the times and the length stay)
                             DragHandler {
@@ -295,8 +303,9 @@ Item {
                     Text {
                         visible: bc.modelData.allDay.length > (tg.allDayMax > 3 ? 2 : 3)
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: qsTr("+%1 more").arg(bc.modelData.allDay.length - (tg.allDayMax > 3 ? 2 : 3))
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         leftPadding: Theme.s2
@@ -306,7 +315,7 @@ Item {
         }
         Rectangle {
             y: tg.bandH - Theme.hair; width: tg.width; height: Theme.hair
-            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            color: Theme.swaSeam(Theme.aRule)
         }
     }
 
@@ -341,15 +350,15 @@ Item {
                     readonly property bool today: col.modelData.iso === tg.todayIso
                     x: tg.gutterW + col.index * tg.colW; width: tg.colW; height: tg.contentH
 
-                    Rectangle {
+                    Rectangle { property color swaInk: col.today ? Theme.swaFill(Theme.swaAccFill, 0.06) : tg.dropIdx === col.index ? Theme.swaFill(Theme.swaAccFill, 0.10) : "transparent"; SwaPool {}
                         anchors.fill: parent
-                        color: col.today ? Theme.soften(Theme.accent, 0.06)
-                             : tg.dropIdx === col.index ? Theme.soften(Theme.accent, 0.10) : "transparent"
+                        color: Theme.mxBleed ? "transparent" : col.today ? Theme.soften(Theme.swaAccFill, 0.06)
+                             : tg.dropIdx === col.index ? Theme.soften(Theme.swaAccFill, 0.10) : "transparent"
                     }
                     Rectangle {
                         visible: col.index > 0
                         x: 0; width: Theme.hair; height: parent.height
-                        color: Theme.soften(Theme.text, Theme.aFaint)
+                        color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
                     }
 
                     // tap / double-tap / drag-to-create on the empty slots
@@ -378,21 +387,22 @@ Item {
                         }
                     }
                     // the block being sketched
-                    SmoothRect {
+                    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaAccFill, 0.20); SwaPool {}
                         visible: createDh.active
                         x: 2; width: col.width - 4
                         y: Math.round(createDh.s * tg.hourH / 60)
                         height: Math.round((createDh.e - createDh.s) * tg.hourH / 60)
                         radius: Theme.r1
-                        color: Theme.soften(Theme.accent, 0.20)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.20)
                         border.width: Theme.hair * 2
-                        border.color: Theme.soften(Theme.accent, Theme.aFocus)
+                        border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaAccFill, Theme.aFocus)) : Theme.soften(Theme.swaAccFill, Theme.aFocus)
                         Text {
                             x: Theme.s3; y: Theme.s2
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: CL.spanLabel(createDh.s, createDh.e, tg.ap)
-                            color: Theme.text
-                            font.family: Theme.fNum
+                            color: Theme.swaTextValue
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tCaption
                         }
                     }
@@ -413,10 +423,11 @@ Item {
                         horizontalAlignment: Text.AlignRight
                         renderType: Theme.textCrisp
                         readonly property int t2: (((hr.index * 60 + tg.tz2Offset) % 1440) + 1440) % 1440
+                        textFormat: Text.PlainText
                         text: t2 % 60 === 0 ? CL.hourLabel(t2 / 60, tg.ap) : CL.timeLabel(t2, tg.ap)
-                        color: Theme.textDim
+                        color: Theme.swaTextLabel
                         opacity: 0.7
-                        font.family: Theme.fNum
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tCaption - 1
                         font.features: ({ "tnum": 1 })
                     }
@@ -426,21 +437,22 @@ Item {
                         y: -Math.round(height / 2)
                         horizontalAlignment: Text.AlignRight
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: CL.hourLabel(hr.index, tg.ap)
-                        color: Theme.textDim
-                        font.family: Theme.fNum
+                        color: Theme.swaTextLabel
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tCaption
                         font.features: ({ "tnum": 1 })
                     }
                     Rectangle {
                         x: tg.gutterW - Theme.s3; width: content.width - tg.gutterW + Theme.s3; height: Theme.hair
                         visible: hr.index > 0
-                        color: Theme.soften(Theme.text, 0.12)
+                        color: Theme.soften(Theme.swaWashInk, 0.12)
                     }
                     Rectangle {
                         x: tg.gutterW; width: content.width - tg.gutterW
                         y: Math.round(tg.hourH / 2); height: Theme.hair
-                        color: Theme.soften(Theme.text, Theme.aFaint)
+                        color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
                     }
                 }
             }
@@ -483,14 +495,14 @@ Item {
                             z: blk.busy ? 30 : 2
                             opacity: blk.moving ? 0.86 : 1
 
-                            SmoothRect {
+                            SmoothRect { property color swaInk: Theme.swaFill(blk.c, blk.done ? 0.10 : 0.24); SwaPool {}
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: Theme.soften(blk.c, blk.done ? 0.10 : 0.24)
+                                color: Theme.mxBleed ? "transparent" : Theme.soften(blk.c, blk.done ? 0.10 : 0.24)
                                 border.width: Theme.hair
-                                border.color: Theme.soften(blk.c, blk.busy ? Theme.aFocus : Theme.aBorder)
+                                border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(blk.c, blk.busy ? Theme.aFocus : Theme.aBorder)) : Theme.soften(blk.c, blk.busy ? Theme.aFocus : Theme.aBorder)
                             }
-                            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: bh.hovered && !blk.busy; pressed: false }
+                            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: bh.hovered && !blk.busy; pressed: false }
                             Rectangle {
                                 x: Theme.s3; y: Theme.s3; width: 3; height: Math.max(0, blk.height - 2 * Theme.s3)
                                 radius: 1.5
@@ -504,9 +516,10 @@ Item {
                                 Text {
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.ev.title + (blk.height < 34 && blk.width > 150
                                           ? "   " + CL.timeLabel(blk.shownS, tg.ap) : "")
-                                    color: blk.done ? Theme.textDim : Theme.text
+                                    color: blk.done ? Theme.swaTextLabel : Theme.swaTextValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     font.weight: Font.DemiBold
@@ -518,10 +531,11 @@ Item {
                                     visible: blk.height >= 34 || blk.busy
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.width < (tg.ap ? 142 : 118) ? CL.timeLabel(blk.shownS, tg.ap)
                                                                           : CL.spanLabel(blk.shownS, blk.shownE, tg.ap)
-                                    color: Theme.textMuted
-                                    font.family: Theme.fNum
+                                    color: Theme.swaTextSoft
+                                    font.family: Theme.swaNum
                                     font.pixelSize: Theme.tCaption
                                     font.features: ({ "tnum": 1 })
                                     elide: Text.ElideRight
@@ -531,8 +545,9 @@ Item {
                                     visible: blk.height >= 62 && String(blk.ev.location || "").length > 0
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: blk.ev.location || ""
-                                    color: Theme.textDim
+                                    color: Theme.swaTextLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     elide: Text.ElideRight
@@ -540,7 +555,9 @@ Item {
                                 }
                             }
                             HoverHandler { id: bh; cursorShape: blk.movable ? Qt.OpenHandCursor : Qt.PointingHandCursor }
-                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(blk.ev) }
+                            TapHandler { gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventTapped(blk.ev); onDoubleTapped: tg.eventOpened(blk.ev) }
+                            Rectangle { anchors.fill: parent; radius: 6; color: "transparent"; visible: tg.chosenKey === blk.ev.id + "|" + (blk.ev.occ || blk.ev.iso)
+                                        border.width: 2; border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaRingInk, Theme.aFocus)) : Theme.soften(Theme.swaRingInk, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: tg.eventMenu(blk.ev) }
 
                             // the move zone: the whole block but its bottom edge, which is the resize grip. Two handlers on
@@ -618,24 +635,25 @@ Item {
                 // NOW is the one live, moving thing on the grid: copper (warm/active), the system's accent for it
                 Rectangle {
                     x: 0; y: -1; width: parent.width; height: 2
-                    color: Theme.copper
+                    color: Theme.swaWeave
                 }
                 Rectangle {
                     x: -4; y: -4; width: 8; height: 8; radius: 4
-                    color: Theme.copperGlow
+                    color: Theme.swaWeaveGlow
                 }
                 // the time, in the gutter, on the line
                 Rectangle {
                     x: -tg.colW * Math.max(0, tg.todayIdx) - tg.gutterW + Theme.s2
                     y: -9
                     width: tg.gutterW - Theme.s4 - Theme.s2 + 2; height: 18; radius: 5
-                    color: Theme.copper
+                    color: Theme.swaWeave
                     Text {
                         anchors.centerIn: parent
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: CL.timeLabel(tg.nowMin, tg.ap).replace(/ (AM|PM)$/, "")
-                        color: Theme.void_
-                        font.family: Theme.fNum
+                        color: Theme.swaVoid
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tCaption
                         font.weight: Font.DemiBold
                         font.features: ({ "tnum": 1 })
@@ -650,7 +668,7 @@ Item {
             x: body.width - 5; width: 3; radius: 1.5
             y: Math.round(tg.maxScroll > 0 ? tg.scrollY / tg.contentH * body.height : 0)
             height: Math.max(24, Math.round(body.height * body.height / tg.contentH))
-            color: Theme.soften(Theme.text, 0.22)
+            color: Theme.soften(Theme.swaWashInk, 0.22)
         }
     }
 }

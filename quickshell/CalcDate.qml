@@ -44,7 +44,7 @@ Item {
         signal today()
         Layout.fillWidth: true
         spacing: Theme.s3
-        Text { Layout.preferredWidth: 48; text: row.caption; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+        Text { Layout.preferredWidth: 48; textFormat: Text.PlainText; text: row.caption; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
         SetField { Layout.fillWidth: true; Layout.preferredWidth: 40; numeric: true; maximumLength: 2; placeholder: qsTr("DD"); invalid: !row.ok
             text: String(row.dd); onEdited: function (t) { row.changed(cd.num(t, 1, 31, row.dd), row.mm, row.yy); } }
         SetField { Layout.fillWidth: true; Layout.preferredWidth: 40; numeric: true; maximumLength: 2; placeholder: qsTr("MM"); invalid: !row.ok
@@ -99,11 +99,11 @@ Item {
             visible: cd.sub === "add"
             Layout.fillWidth: true
             spacing: Theme.s3
-            Text { text: qsTr("Years"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { text: qsTr("Years"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             SetField { Layout.fillWidth: true; Layout.preferredWidth: 40; numeric: true; maximumLength: 3; text: String(cd.ay); onEdited: function (t) { cd.ay = cd.num(t, 0, 999, 0); } }
-            Text { text: qsTr("Months"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { text: qsTr("Months"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             SetField { Layout.fillWidth: true; Layout.preferredWidth: 40; numeric: true; maximumLength: 4; text: String(cd.am); onEdited: function (t) { cd.am = cd.num(t, 0, 9999, 0); } }
-            Text { text: qsTr("Days"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { text: qsTr("Days"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             SetField { Layout.fillWidth: true; Layout.preferredWidth: 48; numeric: true; maximumLength: 6; text: String(cd.ad); onEdited: function (t) { cd.ad = cd.num(t, 0, 999999, 0); } }
         }
         // the answer
@@ -114,7 +114,8 @@ Item {
             wrapMode: Text.Wrap
             renderType: Theme.textCrisp
             font.family: Theme.fUi; font.pixelSize: Theme.tHead + 4; font.weight: Font.DemiBold
-            color: (cd.sub === "diff" ? cd.df : cd.sum) ? Theme.text : Theme.danger
+            color: (cd.sub === "diff" ? cd.df : cd.sum) ? Theme.swaTextValue : Theme.swaDangerMi
+            textFormat: Text.PlainText
             text: cd.sub === "diff" ? (cd.df ? (cd.df.total === 0 ? qsTr("The same day") : CD.words(cd.df)) : qsTr("Check the dates"))
                                     : (cd.sum ? cd.longDate(cd.sum.date) : qsTr("Check the date"))
         }
@@ -123,9 +124,10 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
             renderType: Theme.textCrisp
-            color: Theme.textMuted
-            font.family: Theme.fNum; font.pixelSize: Theme.tLabel
+            color: Theme.swaTextSoft
+            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
             visible: cd.sub === "diff" ? cd.df !== null : cd.sum !== null
+            textFormat: Text.PlainText
             text: cd.sub === "diff" && cd.df
                   ? qsTr("%1 in total · %2 weeks %3 · %4 weekdays").arg(CD.plural(cd.df.total, "day", "days")).arg(cd.df.weeks).arg(CD.plural(cd.df.weekDays, "day", "days")).arg(cd.df.business)
                     + (cd.df.backwards ? qsTr("  ·  the first date is later") : "")

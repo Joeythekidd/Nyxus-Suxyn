@@ -2,14 +2,14 @@
 """nyxus-brain-pack — index a body of CODE as its own swappable pack.
 
     nyxus-brain-pack nyxus  ~/Nyxus-Suxyn/shell
-    nyxus-brain-pack jett   ~/Projects/jeTT/src
+    nyxus-brain-pack myapp  ~/Projects/myapp/src
     nyxus-brain-pack --list
-    nyxus-brain-pack --drop jett
+    nyxus-brain-pack --drop myapp
 
 ── WHY PACKS RATHER THAN ONE BIG INDEX ────────────────────────────────────
 This is the "load part of its brain when I need it" idea, done the cheap way.
 Each pack is a separate directory of vectors. Querying can use one, several, or
-all of them, so asking about Jett does not drag in every QML file in NYXUS
+all of them, so asking about one project does not drag in every QML file in NYXUS
 competing for the same twelve retrieval slots.
 
 That competition is the real reason to split. Retrieval returns a fixed number

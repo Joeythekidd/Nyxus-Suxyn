@@ -40,6 +40,7 @@ pragma ComponentBehavior: Bound
 // CutRectFine: the approved render's own anti-aliased shape (see CutRectFine.qml). The shared
 // CutRect has hard, stepped edges, which showed as a dotted outline round the app plates.
 import QtQuick
+import QtQuick.Effects
 
 Item {
     id: card
@@ -52,6 +53,9 @@ Item {
     Accessible.role: Accessible.AlertMessage
     Accessible.name: card.summary
     Accessible.description: card.body
+    property string appName: ""         // sw-shell-1211: the sender's name (bleed look: the line above the title)
+    property real at: 0                 // sw-shell-1211: when it arrived, ms (bleed look: shown as a 12-hour time)
+    readonly property bool bleed: Theme.mxBleed
     property string iconSrc: ""         // the sender's own icon or image; "" = no plate (approved card has none)
     property var actions: []            // [{ text }] at most three, filtered by the host; [] = no button row
     // a task card (Store install / update): -2 = an ordinary card, -1 = busy with no known share,
@@ -84,7 +88,12 @@ Item {
     readonly property bool dwellRunning: dwellRun.running
     readonly property bool dwellPaused: dwellRun.paused
     readonly property real swipeX: face.x
-    readonly property bool plateUp: plateImg.status === Image.Ready && card.iconSrc !== ""
+    // richglass-1212 (the owner 12-12: the screenshot's own picture "is getting covered in black"): a sender's PICTURE (a screenshot, a
+    // photo) is shown as a picture, whole and bare. A sender's icon keeps its 18 px glyph size.
+    readonly property bool pic: Theme.glassTone && card.bleed && /\.(png|jpe?g|webp)$/i.test(card.iconSrc) && !/\/(icons|pixmaps)\//.test(card.iconSrc)
+    readonly property int  picW: 104
+    readonly property int  picH: 65
+    readonly property bool plateUp: card.bleed ? true : plate.logoStatus === Image.Ready && card.iconSrc !== ""
 
     // ── geometry. Tokens where the grammar has one; the rest are the approved render's own
     // numbers (StToastProbe.qml) and have NO token — listed in REPORT.md.
@@ -93,17 +102,17 @@ Item {
     readonly property int padT: Theme.s6            // approved: text column y 16
     readonly property int padR: Theme.s6
     readonly property int padB: Theme.s6
-    readonly property int hMin: card.plateUp ? card.padT + card.plateSize + card.padB : 0   // content-driven: no reserved empty space
+    readonly property int hMin: card.bleed ? card.padT + (card.pic ? card.picH : 36) + card.padB : card.plateUp ? card.padT + card.plateSize + card.padB : 0   // content-driven: no reserved empty space
     readonly property int plateSize: Theme.s9       // 32: the sender plate
     readonly property int closeSize: Theme.s8       // 24: the close mark's hit area
     readonly property real swipeAt: Math.round(card.width * 0.35)   // past this a release dismisses
     readonly property int edgeSign: card.atLeft ? -1 : 1            // +1: the stack hugs the right edge
-    readonly property color iceMark: Theme.stateLayer[0]
-    readonly property color iceSoft: Theme.stateLayer[5]
+    readonly property color iceMark: Theme.litState[0]
+    readonly property color iceSoft: Theme.litState[5]
     // The critical mark is `magmaEmber` (#ff7847), the colour the approved render draws and the 08-20
     // ruling named. The old card read `paintLayers.magma[5]`, which the 09-15 planet ladder moved to
     // #d84e22, so the live mark had drifted darker than the ruling; this puts it back.
-    readonly property color markCritical: Theme.danger   // §9c3: colours follow the look; the 08-20 magmaEmber note is superseded
+    readonly property color markCritical: Theme.dangerMi   // §9c3: colours follow the look; the 08-20 magmaEmber note is superseded
 
     function ms(v) { return card.still ? 0 : v }
 
@@ -212,6 +221,7 @@ Item {
         }
 
         // ── THE MATERIAL: the canonical floating slab (approved: SetSlab floorOn, seam, inset 1) ──
+        DeepShadow { anchors.fill: parent; radius: card.rad; crit: card.lit }
         StartSlab {
             anchors.fill: parent
             cornerRadius: card.rad
@@ -223,7 +233,7 @@ Item {
 
         // Critical wears a second, inset rule: the form cue that survives peripheral vision.
         SmoothRect {
-            visible: card.lit
+            visible: card.lit && !card.bleed
             anchors.fill: parent
             anchors.margins: 4
             radius: card.rad - 3
@@ -240,13 +250,14 @@ Item {
         // critical: the approved full-height 3 px ember bar. routine: a 2 px tick the height of the
         // title line, in the look's mark colour. The silhouette differs before the colour is read.
         Rectangle {
+            visible: !card.bleed
             x: Theme.s3                  // inset inside the straight left edge, never on or past it
             y: card.lit ? Theme.s5 : textCol.y + Theme.s1
             width: card.lit ? 3 : 2
             height: card.lit ? card.height - 2 * Theme.s5 : Math.max(Theme.s5, title.implicitHeight - Theme.s2)
             radius: width / 2
             antialiasing: true
-            color: card.lit ? card.markCritical : Theme.copper     // copper weave: the routine tick is the warm 'new' mark
+            color: card.lit ? card.markCritical : (Theme.orchidAccent ? "#4A464E" : Theme.weave)     // 12-10: graphite stripe, no purple · copper weave: the routine tick is the warm 'new' mark
         }
 
         // ── the dwell hairline: along the foot, draining from the right ───────────────────
@@ -257,88 +268,132 @@ Item {
             height: 2
             radius: 1
             antialiasing: true
-            visible: card.showDwell && !card.lit
+            visible: card.showDwell && !card.lit && !card.bleed
             width: Math.max(0, (parent.width - Theme.s6 * 2) * card._dwell)
-            color: Theme.soften(Theme.copper, card._hold ? 0.85 : 0.45)     // copper weave: the dwell timer is warm
+            color: Theme.soften(Theme.orchidAccent ? "#4A464E" : Theme.weave, card._hold ? 0.85 : 0.45)     // 12-10 graphite · copper weave: the dwell timer is warm
             Behavior on color { ColorAnimation { duration: card.ms(Theme.durQuick) } }
         }
 
         // ── the sender plate: only when the sender sent an icon or image ─────────────────
-        Item {
-            id: plate
-            visible: card.plateUp
-            x: card.padL
-            y: card.padT
-            width: card.plateSize
-            height: card.plateSize
-            CutRectFine {
-                anchors.fill: parent
-                radius: Theme.rPlate
-                gradTop: Theme.plateTop
-                gradMid: Theme.plateMid
-                gradFoot: Theme.plateFoot
-                borderWidth: 1
-                borderColor: Theme.plateEdge
-            }
+        // [iconchip-1206] the flat IconChip (decision #95); the sender's picture keeps its 20 px logo
+        // BLACK FROM THE GLASS: the sender's glyph in a deep round pool (spec .toast .ic), a white urgent point, the arrival
+        // time, and the dwell as a white line that fades up to solid and runs out toward the right
+        MbPool {
+            id: disc
+            visible: card.bleed && !card.pic
+            kind: "deep"; plain: true; radius: width / 2
+            x: card.padL - 2; y: card.padT - 1
+            width: 34; height: 34
             Image {
-                id: plateImg
+                id: discImg
                 anchors.centerIn: parent
-                width: Theme.s7
-                height: Theme.s7
-                source: card.iconSrc
-                sourceSize: Qt.size(Math.round(Theme.s7 * Theme.dpr), Math.round(Theme.s7 * Theme.dpr))
+                width: 18; height: 18
+                sourceSize.width: 36; sourceSize.height: 36
                 fillMode: Image.PreserveAspectFit
-                asynchronous: true
+                source: card.bleed && !card.pic ? card.iconSrc : ""
+                visible: status === Image.Ready
                 smooth: true
             }
+            SetGlyph { visible: !discImg.visible; anchors.centerIn: parent; mx: Theme.mx; name: "bell"; size: 15; color: Theme.mbW }
+        }
+        Loader {
+            active: card.pic
+            x: card.padL - 2; y: card.padT - 1
+            sourceComponent: Item {
+                width: card.picW; height: card.picH
+                // 12-12 ~3:55 AM the owner: the screenshot toast showed "just pink". A layer.effect on an ASYNC, mipmapped Image
+                // captured a half-loaded texture (a magenta smear). Same pattern as MediaCrest's cover now: the image hidden,
+                // one MultiEffect drawing it masked, and only once it is Ready.
+                Image { id: picImg; anchors.fill: parent; source: card.iconSrc; asynchronous: true; smooth: true; visible: false
+                    sourceSize.width: card.picW * 2; sourceSize.height: card.picH * 2; fillMode: Image.PreserveAspectCrop }
+                Item { id: picMask; anchors.fill: parent; visible: false; layer.enabled: true; layer.smooth: true
+                    Rectangle { anchors.fill: parent; radius: 8; antialiasing: true; color: "black" } }
+                MultiEffect { anchors.fill: parent; source: picImg; visible: picImg.status === Image.Ready
+                    maskEnabled: true; maskSource: picMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
+            }
+        }
+        MbDot { visible: card.bleed && card.lit; x: disc.x + disc.width - 6; y: disc.y + 1 }
+        MbT {
+            visible: card.bleed
+            id: stamp
+            px: 10; tone: 3; track: 0.02
+            anchors.right: parent.right; anchors.rightMargin: card.padR + card.closeSize + Theme.s2
+            y: textCol.y + 2
+            opacity: card.hovered ? 0 : 1
+            Behavior on opacity { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs } }
+            text: card.at > 0 ? Qt.formatTime(new Date(card.at), "h:mm AP") : ""
+        }
+        Item {
+            visible: card.bleed && card.showDwell && !card.lit
+            x: Theme.s6; y: card.height - 5
+            width: Math.max(0, (card.width - Theme.s6 * 2) * card._dwell); height: 2
+            Rectangle { anchors.fill: parent; radius: 1; antialiasing: true
+                opacity: card._hold ? 1 : 0.8
+                gradient: Gradient { orientation: Gradient.Horizontal
+                    GradientStop { position: 0; color: Theme.mbA(Theme.mbBarFade[0]) }
+                    GradientStop { position: Theme.mbFadeAt; color: Theme.mbA(Theme.mbBarFade[1]) }
+                    GradientStop { position: 1; color: Theme.mbW } } }
+        }
+        IconChip { mx: Theme.mx; matte: true;
+            id: plate
+            visible: card.plateUp && !card.bleed
+            x: card.padL
+            y: card.padT
+            size: card.plateSize
+            inset: 0
+            source: card.iconSrc
+            logoPx: Theme.s7
         }
 
         // ── title, body, buttons ─────────────────────────────────────────────────────────
         Column {
             id: textCol
-            x: card.plateUp ? card.padL + card.plateSize + Theme.s4 : card.padL
+            x: card.bleed ? card.padL + (card.pic ? card.picW : 34) + Theme.s5 : card.plateUp ? card.padL + card.plateSize + Theme.s4 : card.padL
             y: card.padT
             // the close mark's column is kept clear on every line, so nothing jumps when it appears
             width: card.width - x - card.padR - card.closeSize + Theme.s2
             spacing: Theme.s2
 
-            Text {
+            MbT { visible: card.bleed && card.appName !== ""; width: parent.width; text: card.appName; px: 9; tone: 2; track: 0.16; caps: true; elide: Text.ElideRight }
+            Text { textFormat: Text.PlainText;
                 id: title
                 width: parent.width
                 text: card.summary
-                color: Theme.text
+                color: card.bleed ? Theme.mbW : Theme.swText
                 font.family: Theme.fUi
-                font.pixelSize: Theme.tHead
-                font.weight: Font.DemiBold
+                font.pixelSize: card.bleed ? Theme.typePx(12.5) : Theme.tHead
+                font.weight: card.bleed ? Font.Medium : Font.DemiBold
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 width: parent.width
                 visible: card.body !== ""
                 text: card.body
-                color: Theme.textMuted
+                color: Theme.swBody
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
-                wrapMode: Text.WordWrap
+                // Wrap, not WordWrap: a body with no spaces (a 10 000-character token) breaks anywhere
+                // instead of running past the card's edge (Q-039f D1-g)
+                wrapMode: Text.Wrap
                 maximumLineCount: card.expanded ? 14 : 3
                 elide: Text.ElideRight
                 renderType: Theme.textCrisp
                 // the same text, unclamped and unseen: it says whether a click can show more (E3)
-                Text { renderType: Theme.textCrisp
+                Text { renderType: Theme.textCrisp; textFormat: Text.PlainText;
                     id: bodyFull
                     visible: false
                     width: parent.width
                     text: card.body
-                    wrapMode: Text.WordWrap
+                    wrapMode: Text.Wrap
                     font: parent.font
                 }
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 id: moreLink
                 visible: bodyFull.lineCount > 3
                 text: card.expanded ? qsTr("Show less") : qsTr("Show more")
-                color: Theme.accent
+                color: card.bleed ? Theme.mbT2 : Theme.accInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
@@ -351,28 +406,41 @@ Item {
                 }
             }
             // the progress bar of a task card: the backend's own share, or a sweeping stripe when it has none
+            MbBar {
+                visible: card.bleed && card.hasProgress
+                width: parent.width; height: card.bleed && card.hasProgress ? 6 : 0
+                value: card.progress >= 0 ? card.progress : 0.3; full: card.progress >= 1
+            }
             Item {
                 id: progBar
                 width: parent.width
-                height: card.hasProgress ? 6 : 0
-                visible: card.hasProgress
+                height: card.hasProgress && !card.bleed ? 6 : 0
+                visible: card.hasProgress && !card.bleed
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width; height: 4; radius: 2
-                    color: Theme.soften(Theme.textDim, Theme.aWash)
+                    color: Theme.rose ? "transparent" : Theme.soften(Theme.washDim, Theme.aWash)
+                    RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; slider: true
+                        fillW: card.progress >= 0 && card.progress < 1 ? Math.round(progFill.width) : 0 }
                     Rectangle {
                         id: progFill
+                        opacity: Theme.rose && card.progress < 1 ? 0 : 1
                         height: parent.height; radius: 2
                         visible: card.progress >= 0
-                        width: Theme.px(parent.width * Math.max(0.02, Math.min(1, card.progress)))
-                        color: card.progress >= 1 ? Theme.ok : Theme.copper
+                        width: parent.width * Math.max(0.02, Math.min(1, card.progress))
+                        color: card.progress >= 1 ? Theme.okMi : Theme.weave
                         Behavior on width { NumberAnimation { duration: card.ms(Theme.durQuick) } }
                     }
                     Rectangle {
                         id: progSweep
                         visible: card.progress < 0 && card.progress > -1.5
-                        height: parent.height; radius: 2; width: Theme.px(parent.width * 0.3)
-                        color: Theme.copper
+                        height: parent.height; radius: 2; width: Math.round(parent.width * 0.3)
+                        color: Theme.weave
+                        gradient: Theme.rose ? sweepRamp : null
+                        Gradient { id: sweepRamp; orientation: Gradient.Horizontal
+                            GradientStop { position: 0.0; color: Theme.roseCobalt }
+                            GradientStop { position: 0.55; color: Theme.roseViolet }
+                            GradientStop { position: 1.0; color: Theme.weaveGlow } }
                         SequentialAnimation on x {
                             running: progSweep.visible && !card.still
                             loops: Animation.Infinite
@@ -387,34 +455,40 @@ Item {
                 width: parent.width
                 height: card.replyable ? (card.replyOpen ? Theme.instBtnHSm + Theme.s2 : Theme.instBtnHSm + Theme.s2) : 0
                 visible: card.replyable
-                SmoothRect {
-                    visible: !card.replyOpen
+                MbButton { visible: card.bleed && !card.replyOpen; y: Theme.s2; width: implicitWidth; height: Theme.instBtnHSm; text: qsTr("Reply")
+                    onClicked: { card.replyOpen = true; Qt.callLater(function () { replyInput.forceActiveFocus(); }); } }
+                RoseFace {
+                    hot: replyMa.containsMouse; pressed: replyMa.pressed
+                    visible: !card.replyOpen && !card.bleed
                     y: Theme.s2
                     width: replyLbl.implicitWidth + Theme.s5 * 2; height: Theme.instBtnHSm
                     radius: Theme.r1
-                    color: Theme.soften(Theme.textDim, Theme.aWash)
+                    color: Theme.soften(Theme.washDim, Theme.aWash)
                     border.width: 1
-                    border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
-                    Text { id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
+                    border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
+                    Text { textFormat: Text.PlainText; id: replyLbl; anchors.centerIn: parent; text: qsTr("Reply"); color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                    MouseArea { id: replyMa; hoverEnabled: Theme.rose; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                         onClicked: { card.replyOpen = true; Qt.callLater(function () { replyInput.forceActiveFocus(); }); } }
                 }
                 Row {
                     visible: card.replyOpen
                     y: Theme.s2
                     spacing: Theme.s3
-                    SmoothRect {
+                    MbPool { visible: card.bleed; kind: "deep"; radius: 8; focused: replyInput.activeFocus; width: textCol.width - sendPill.width - Theme.s3; height: Theme.instBtnHSm; feather: Theme.mbRow }
+                    RoseFace {
+                        visible: !card.bleed
+                        carved: true; small: true; sink: false; spillA: 0; rimFloor: 0.34; litHover: 0; hot: replyInput.activeFocus; edgeInk: replyInput.activeFocus ? Theme.ringInk : "transparent"
                         width: textCol.width - sendPill.width - Theme.s3; height: Theme.instBtnHSm
                         radius: Theme.r1
                         color: Theme.soften(Theme.void_, 0.6)
                         border.width: 1
-                        border.color: Theme.soften(replyInput.activeFocus ? Theme.accent : Theme.lookSeam, replyInput.activeFocus ? 0.85 : 0.5)
+                        border.color: Theme.soften(replyInput.activeFocus ? Theme.accInk : Theme.seamInk, replyInput.activeFocus ? 0.85 : 0.5)
                         TextInput {
                             id: replyInput
                             anchors.fill: parent
                             anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4
                             verticalAlignment: TextInput.AlignVCenter
-                            color: Theme.text
+                            color: Theme.swText
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
                             clip: true
@@ -422,18 +496,22 @@ Item {
                             Keys.onReturnPressed: { if (text.trim().length) card.replySent(text.trim()); }
                             Keys.onEnterPressed: { if (text.trim().length) card.replySent(text.trim()); }
                             Keys.onEscapePressed: { text = ""; card.replyOpen = false; }
-                            Text { anchors.verticalCenter: parent.verticalCenter; visible: !parent.text.length; text: card.replyHint.length ? card.replyHint : qsTr("Type a reply…"); color: Theme.textDim; font: parent.font; renderType: Theme.textCrisp }
+                            Text { textFormat: Text.PlainText; anchors.verticalCenter: parent.verticalCenter; visible: !parent.text.length; text: card.replyHint.length ? card.replyHint : qsTr("Type a reply…"); color: Theme.swLabel; font: parent.font; renderType: Theme.textCrisp }
                         }
                     }
-                    SmoothRect {
+                    MbButton { visible: card.bleed; primary: replyInput.text.trim().length > 0; enabled2: replyInput.text.trim().length > 0; text: qsTr("Send"); height: Theme.instBtnHSm
+                        onClicked: if (replyInput.text.trim().length) card.replySent(replyInput.text.trim()) }
+                    RoseFace {
                         id: sendPill
+                        visible: !card.bleed
+                        on: replyInput.text.trim().length > 0; hot: sendMa.containsMouse; pressed: sendMa.pressed
                         width: sendLbl.implicitWidth + Theme.s5 * 2; height: Theme.instBtnHSm
                         radius: Theme.r1
-                        color: Theme.soften(Theme.accent, replyInput.text.trim().length ? 0.55 : 0.15)
+                        color: Theme.soften(Theme.accFill, replyInput.text.trim().length ? 0.55 : 0.15)
                         border.width: 1
-                        border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
-                        Text { id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
+                        border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
+                        Text { textFormat: Text.PlainText; id: sendLbl; anchors.centerIn: parent; text: qsTr("Send"); color: Theme.rose && !replyInput.text.trim().length ? Theme.swLabel : Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp }
+                        MouseArea { id: sendMa; hoverEnabled: Theme.rose; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton
                             onClicked: if (replyInput.text.trim().length) card.replySent(replyInput.text.trim()) }
                     }
                 }
@@ -463,26 +541,37 @@ Item {
                             }
                             width: Math.min(btn.maxW, Math.ceil(lbl.implicitWidth) + Theme.s5 * 2)
                             height: Theme.instBtnHSm
-                            SmoothRect {
+                            MbButton {
+                                visible: card.bleed
+                                anchors.fill: parent
+                                text: String(btn.modelData && btn.modelData.text ? btn.modelData.text : "")
+                                primary: btn.index === 0
+                                onClicked: card.actionTriggered(btn.index)
+                            }
+                            RoseFace {
+                                visible: !card.bleed
+                                hot: btnArea.containsMouse; pressed: btnArea.pressed
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: Theme.soften(Theme.textDim, Theme.aWash)
+                                color: Theme.soften(Theme.washDim, Theme.aWash)
                                 border.width: 1
-                                border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                                border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
                             }
                             // hover = soft wash + fine sheen over Theme.durHover; press dims (the shared HoverWash)
                             HoverWash {
+                                visible: !Theme.rose && !card.bleed
                                 anchors.fill: parent
                                 radius: Theme.r1
                                 hovered: btnArea.containsMouse
                                 pressed: btnArea.pressed
                             }
-                            Text {
+                            Text { textFormat: Text.PlainText;
                                 id: lbl
+                                visible: !card.bleed
                                 anchors.centerIn: parent
                                 width: Math.min(implicitWidth, btn.width - Theme.s5 * 2)
                                 text: String(btn.modelData && btn.modelData.text ? btn.modelData.text : "")
-                                color: Theme.text
+                                color: Theme.swText
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
                                 font.weight: Font.Medium
@@ -491,6 +580,7 @@ Item {
                             }
                             MouseArea {
                                 id: btnArea
+                                visible: !card.bleed
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
@@ -513,16 +603,19 @@ Item {
             opacity: card.hovered ? 1 : 0
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: card.ms(Theme.durQuick) } }
-            SmoothRect {
+            MbPool { visible: card.bleed; anchors.fill: parent; kind: "none"; radius: width / 2; hover: closeArea.containsMouse; feather: Theme.mbRow }
+            RoseFace {
+                visible: !card.bleed
+                asRow: true; roseRadius: width / 2; hot: closeArea.containsMouse; pressed: closeArea.pressed
                 anchors.fill: parent
                 radius: width / 2
-                color: Theme.soften(Theme.textDim, closeArea.containsMouse ? Theme.aRim : 0)
+                color: Theme.soften(Theme.swLabel, closeArea.containsMouse ? Theme.aRim : 0)
             }
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 anchors.centerIn: parent
                 name: "x"
                 size: 16
-                color: closeArea.containsMouse ? Theme.textBase : Theme.textDim
+                color: card.bleed ? (closeArea.containsMouse ? Theme.mbW : Theme.mbT2) : closeArea.containsMouse ? Theme.swBase : Theme.swLabel
             }
             MouseArea {
                 id: closeArea
@@ -532,7 +625,7 @@ Item {
                 acceptedButtons: Qt.LeftButton
                 onClicked: card.closeRequested("close")
             }
-            KitTip { hovered: closeArea.containsMouse; text: qsTr("Dismiss"); alignEnd: true }
+            KitTip { mx: Theme.mx; hovered: closeArea.containsMouse; text: qsTr("Dismiss"); alignEnd: true }
         }
     }
 

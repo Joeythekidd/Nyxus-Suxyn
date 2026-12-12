@@ -24,7 +24,7 @@ Item {
     Accessible.role: Accessible.Button
     Accessible.name: tile.title + " " + tile.value
 
-    SetEtch {
+    SetEtch { mx: Theme.mx
         anchors.fill: parent
         anchors.margins: -(Theme.hair * 4)
         cut: Theme.instChamferTile + Theme.hair * 4
@@ -34,7 +34,7 @@ Item {
         fill: "transparent"
         hi: "transparent"; lip: "transparent"
     }
-    SetEtch {
+    SetEtch { mx: Theme.mx
         anchors.fill: parent
         cut: Theme.instChamferTile
         fill: tileHov.hovered ? FaceKit.instWash : Qt.rgba(0, 0, 0, 0.20)
@@ -56,7 +56,7 @@ Item {
             Item {
                 Layout.preferredWidth: 32
                 Layout.preferredHeight: 32
-                SetEtch {
+                SetEtch { mx: Theme.mx
                     anchors.fill: parent
                     cut: Theme.instChamferSm
                     edge: tile.on ? FaceKit.instLine : FaceKit.instLineSoft
@@ -73,6 +73,7 @@ Item {
                     renderType: Theme.textCrisp
                     visible: tile.icon === ""
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: tile.glyph
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.tBody
@@ -83,12 +84,13 @@ Item {
             Rectangle {
                 visible: tile.meter < 0
                 implicitWidth: Theme.px(4); implicitHeight: Theme.px(4)
-                color: tile.on ? Theme.ok : FaceKit.instDim
+                color: tile.on ? Theme.okMi : FaceKit.instDim
             }
         }
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: tile.title
             font.family: Theme.fUi
             font.pixelSize: Theme.instTBody

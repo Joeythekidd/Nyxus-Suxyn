@@ -4,7 +4,7 @@ pragma ComponentBehavior: Bound
 // Backend: df + lsblk, streamed INTO this window. No terminal. Mount/eject
 // for removable media is the USB page (udisks), not a second copy here.
 //
-// "Free up space" (cleanups with sizes shown first) and an
+// TRK-4300: "Free up space" (cleanups with sizes shown first) and an
 // on-demand "What is using space" breakdown. See the block above measure.
 //
 // DIRECTION A (Settings batch 1, 2026-11-28). One column, one row pattern:
@@ -25,11 +25,12 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
     property var entry: null
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -93,7 +94,7 @@ SetPage {
         // the page is already open when the toast is tapped
         function onStorageAutoChanged() { if (Bus.storageAuto) { Bus.storageAuto = false; measure.running = true; page.analyse(); } }
     }
-    // ══ FREE UP SPACE + WHAT IS USING SPACE ═══════════════════
+    // ══ TRK-4300 · FREE UP SPACE + WHAT IS USING SPACE ═══════════════════
     // Every cleanup shows what it would reclaim BEFORE its button, is a
     // magma (danger) button with a confirm, and re-measures afterwards — the
     // number after the click is read from disk again, never subtracted.
@@ -225,6 +226,13 @@ SetPage {
     function pk(secs, argv) {
         return ["env", page.rootPath, "timeout", "-k", "5", String(secs), "/usr/bin/pkexec"].concat(argv);
     }
+    // A root helper by absolute path (polkit matches the path + the verb). Exit 69 when it is
+    // not installed, so the note can say so instead of blaming the password prompt.
+    readonly property string updaterHelper: "/usr/local/libexec/nyxus-updater-helper"
+    function pkHelper(secs, helper, args) {
+        return ["sh", "-c", 'h="$1"; shift; [ -x "$h" ] || exit 69; exec "$@"', "sh", helper]
+               .concat(page.pk(secs, [helper].concat(args)));
+    }
 
     Process {
         id: cleaner
@@ -245,6 +253,8 @@ SetPage {
                 page.cleanNote = qsTr("%1: the password prompt was dismissed, so nothing was removed.").arg(label);
             else if (code === 127)
                 page.cleanNote = qsTr("%1: not authorised, so nothing was removed.").arg(label);
+            else if (code === 69)
+                page.cleanNote = qsTr("%1: the system update helper is not installed on this computer, so nothing was removed.").arg(label);
             else
                 page.cleanNote = qsTr("%1: did not finish (exit %2). %3").arg(label).arg(code).arg(cleaner.errText);
             cleaner.what = "";
@@ -299,7 +309,7 @@ SetPage {
                 page.homeRows = home.slice(0, 12);
                 page.systemRows = sys;
                 page.analysed = true;
-                page.analyseNote = qsTr("Measured %1").arg(Qt.formatTime(new Date(), "hh:mm"));
+                page.analyseNote = qsTr("Measured %1").arg(Qt.formatTime(new Date(), Prefs.timeFmt));
             }
         }
     }
@@ -503,7 +513,31 @@ SetPage {
         return "disk";
     }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property bool known: page.rootBits.length >= 4
+            function unit(t) { return String(t).replace(/^([\d.]+)([KMGT])i?B?$/, "$1 $2iB"); }       // df writes "7.5G"
+            readonly property var parts_: {
+                if (!page.analysed || analyser.running) return [];
+                var a = page.homeRows.map(function (r) { return { name: r.name, bytes: Number(r.bytes) || 0 }; }).concat(page.systemRows.map(function (r) { return { name: r.name, bytes: Number(r.bytes) || 0 }; }));
+                a.sort(function (x, y) { return y.bytes - x.bytes; }); return a.slice(0, 6);
+            }
+            art: "disk"; artState: ({ v: page.rootPct >= 0 ? page.rootPct / 100 : 0 })
+            title: !known ? qsTr("Reading the system disk") : qsTr("%1 free").arg(unit(page.rootBits[2]))
+            status: known ? page.diskState : qsTr("Reading"); statusTone: !known ? "dim" : page.rootPct >= 85 ? "hot" : "ok"
+            sub: known ? qsTr("%1 of %2 is used on the disk the system runs from").arg(unit(page.rootBits[1])).arg(unit(page.rootBits[0])) : qsTr("Asking how full it is")
+            id: stHero
+            live: SetStorageBar { frac: page.rootPct >= 0 ? page.rootPct / 100 : 0; total: page.parseHuman(page.rootBits.length > 0 ? page.rootBits[0] : ""); parts: stHero.parts_; fmt: page.fmtBytes }
+            busy: analyser.running; busyTitle: qsTr("Counting your files"); busySub: qsTr("Every folder is read once; this can take a minute")
+            SetButton { text: page.analysed ? qsTr("Measure again") : qsTr("What is using space?"); icon: "disk"; busy: analyser.running; busyText: qsTr("Counting…"); onClicked: page.analyse() }
+            SetButton { text: qsTr("Drives"); icon: "usb"; onClicked: Bus.openSettings("drives") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("This system")
         summary: page.diskState
         summaryTone: page.rootPct >= 95 ? "hot" : page.rootPct >= 85 ? "warn" : "ok"
@@ -716,8 +750,10 @@ SetPage {
                 tone: page.tone
                 enabled: !cleaner.running
                 busy: cleaner.running && cleaner.what === qsTr("Unused packages")
+                // M-13: the fixed-verb root helper re-checks that every name is still
+                // unused (pacman -Qdtq) before it runs pacman -Rns; never a bare pacman
                 onClicked: page.runClean(qsTr("Unused packages"),
-                    page.pk(300, ["pacman", "-Rns", "--noconfirm", "--"].concat(page.orphans)))
+                    page.pkHelper(300, page.updaterHelper, ["remove-orphans"].concat(page.orphans)))
             }
         }
 

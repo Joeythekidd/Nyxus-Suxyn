@@ -95,35 +95,35 @@ Item {
         width: map.stageW
         height: map.height
         clip: true
-        SmoothRect {
+        RoseFace {
+            asWell: true; roseRadius: Theme.rPlate
             anchors.fill: parent
             radius: Theme.r3
-            color: Theme.soften(Theme.void_, 0.62)
+            color: Theme.soften(Theme.swaVoid, 0.62)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            border.color: Theme.soften(Theme.swaSeamInk, Theme.aRule)
         }
         Item {
             id: world
             x: map.ox; y: map.oy
             width: World.W; height: World.H
             transformOrigin: Item.TopLeft
-            // pixel-lint: content — the map's own zoom level (pinch and wheel), like a picture viewer's zoom; not the state of an interface element
             scale: map.zoom
             // the graticule: every 30 degrees
             Repeater {
                 model: 11
-                delegate: Rectangle { required property int index; x: (index + 1) * 300; y: 0; width: 1.2 / map.zoom; height: World.H; color: Theme.soften(Theme.lookSeam, 0.10) }   // pixel-lint: vector — graticule inside the zoomed map: world units under the map's own scale
+                delegate: Rectangle { required property int index; x: (index + 1) * 300; y: 0; width: 1.2 / map.zoom; height: World.H; color: Theme.swaSeam(0.10) }
             }
             Repeater {
                 model: 5
-                delegate: Rectangle { required property int index; x: 0; y: (index + 1) * 300; width: World.W; height: 1.2 / map.zoom; color: Theme.soften(Theme.lookSeam, 0.10) }   // pixel-lint: vector — graticule inside the zoomed map: world units under the map's own scale
+                delegate: Rectangle { required property int index; x: 0; y: (index + 1) * 300; width: World.W; height: 1.2 / map.zoom; color: Theme.swaSeam(0.10) }
             }
             Shape {
                 anchors.fill: parent
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
-                    fillColor: Theme.soften(Theme.accent, 0.16)
-                    strokeColor: Theme.soften(Theme.accent, 0.42)
+                    fillColor: Theme.soften(Theme.swaAccFill, 0.16)
+                    strokeColor: Theme.soften(Theme.swaAccFill, 0.42)
                     strokeWidth: map.strokeW
                     joinStyle: ShapePath.RoundJoin
                     fillRule: ShapePath.WindingFill
@@ -145,24 +145,23 @@ Item {
                 readonly property bool focused: pin.modelData.places.some(function (p) { return p.place + "|" + p.country === map.focusPlace; })
                 readonly property string th: (pin.lead.cover && map.lib.thumbs[pin.lead.cover]) || pin.lead.th || ""
                 Component.onCompleted: if (!pin.th.length && pin.lead.cover) map.lib.need(pin.lead.cover)
-                // hover grows sharp: the pin's real size in whole pixels, about its centre
-                property real hv: pin.hot ? 1.12 : 1
-                Behavior on hv { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
-                x: Theme.px(pin.modelData.sx - width / 2)
-                y: pin.modelData.sy - 56 - 6 - Math.floor((height - 56) / 2)
-                width: Theme.grow(56, hv); height: Theme.grow(56, hv)
+                x: pin.modelData.sx - width / 2
+                y: pin.modelData.sy - height - 6
+                width: 56; height: 56
                 z: pin.hot || pin.focused ? 10 : 1
+                scale: pin.hot ? 1.12 : 1
+                Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                 // the pointer under the pin
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: parent.height - 5
                     width: 10; height: 10; rotation: 45
-                    color: pin.focused ? Theme.accent : Theme.text
+                    color: pin.focused ? Theme.swaAccInk : Theme.swaTextValue
                 }
                 SmoothRect {
                     anchors.fill: parent
                     radius: Theme.r2 + 2
-                    color: pin.focused ? Theme.accent : Theme.text
+                    color: pin.focused ? Theme.swaAccInk : Theme.swaTextValue
                 }
                 PhotosTile {
                     anchors.fill: parent
@@ -173,24 +172,24 @@ Item {
                 }
                 // how many
                 Rectangle {
-                    x: Theme.px(parent.width - width / 2 - 4); y: Theme.px(-height / 2 + 4)
+                    x: parent.width - width / 2 - 4; y: -height / 2 + 4
                     width: Math.max(22, cnt.implicitWidth + 10); height: 22; radius: 11
-                    color: Theme.accent
-                    border.width: Theme.strokeW(1.5)
-                    border.color: Theme.void_
+                    color: Theme.swaAccInk
+                    border.width: 1
+                    border.color: Theme.mxBleed ? "transparent" : Theme.swaVoid
                     Text {
                         id: cnt
                         anchors.centerIn: parent
                         text: pin.modelData.n
-                        color: Theme.void_
-                        font.family: Theme.fNum
+                        color: Theme.swaVoid
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.tCaption
                         font.weight: Font.Bold
                         renderType: Theme.textCrisp
                     }
                 }
                 // the name, under the pointer
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.86); SwaPool {}
                     visible: pin.hot || pin.focused || map.zoom > 1.2
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.bottom
@@ -198,12 +197,12 @@ Item {
                     width: nm.implicitWidth + 2 * Theme.s3
                     height: nm.implicitHeight + Theme.s2
                     radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.86)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.86)
                     Text {
                         id: nm
                         anchors.centerIn: parent
                         text: pin.modelData.places.length > 1 ? pin.lead.place + qsTr(" +%1").arg(pin.modelData.places.length - 1) : pin.lead.place
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption + 1
                         font.weight: Font.DemiBold
@@ -271,7 +270,7 @@ Item {
             anchors.bottom: parent.bottom
             anchors.margins: Theme.s3
             text: qsTr("Map: Natural Earth · offline")
-            color: Theme.textDim
+            color: Theme.swaTextLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro + 1
             renderType: Theme.textCrisp
@@ -314,24 +313,25 @@ Item {
                     spacing: Theme.s2
                     Repeater {
                         model: map.lib.countries
-                        delegate: Rectangle {
+                        delegate: RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                            plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: chipH.hovered
                             id: chip
                             required property var modelData
                             width: chipT.implicitWidth + 2 * Theme.s3
                             height: 26
                             radius: 13
-                            color: chipH.hovered ? Theme.soften(Theme.accent, 0.22) : Theme.soften(Theme.text, 0.06)
+                            color: chipH.hovered ? Theme.soften(Theme.swaAccFill, 0.22) : Theme.soften(Theme.swaWashInk, 0.06)
                             Text {
                                 id: chipT
                                 anchors.centerIn: parent
                                 text: chip.modelData.country + "  " + chip.modelData.n
-                                color: Theme.text
+                                color: Theme.swaTextValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 renderType: Theme.textCrisp
                             }
                             HoverHandler { id: chipH; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: map.countryPicked(chip.modelData.country) }
+                            TapHandler { id: rfTap1; onTapped: map.countryPicked(chip.modelData.country) }
                         }
                     }
                 }
@@ -344,12 +344,12 @@ Item {
                 height: 52
                 readonly property string th: (prow.modelData.cover && map.lib.thumbs[prow.modelData.cover]) || prow.modelData.th || ""
                 Component.onCompleted: if (!prow.th.length && prow.modelData.cover) map.lib.need(prow.modelData.cover)
-                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: prowH.hovered }
-                SmoothRect {
+                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: prowH.hovered }
+                SmoothRect { property color swaInk: Theme.swaFill(Theme.swaAccFill, 0.18); SwaPool {}
                     anchors.fill: parent
                     visible: map.focusPlace === prow.modelData.place + "|" + prow.modelData.country
                     radius: Theme.r2
-                    color: Theme.soften(Theme.accent, 0.18)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.18)
                 }
                 PhotosTile {
                     x: Theme.s2; y: 6
@@ -366,7 +366,7 @@ Item {
                         width: parent.width
                         elide: Text.ElideRight
                         text: prow.modelData.place
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                         renderType: Theme.textCrisp
                     }
@@ -374,7 +374,7 @@ Item {
                         width: parent.width
                         elide: Text.ElideRight
                         text: (prow.modelData.country ? prow.modelData.country + "  ·  " : "") + (prow.modelData.n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(prow.modelData.n))
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
                     }

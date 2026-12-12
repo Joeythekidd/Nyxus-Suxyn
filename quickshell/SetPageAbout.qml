@@ -175,7 +175,7 @@ SetPage {
                 }
                 if (page.renameDraft === "")
                     page.renameDraft = page.currentName;
-                page.stampedAt = Qt.formatDateTime(new Date(), "HH:mm:ss");
+                page.stampedAt = Qt.formatDateTime(new Date(), Prefs.timeFmtSeconds);
             }
         }
 
@@ -238,7 +238,7 @@ SetPage {
     }
     property string copyNote: ""
 
-    // ── rename ───────────────────────────────────────────────
+    // ── rename (TRK-4300) ───────────────────────────────────────────────
     // Same rule as the welcome hostname step and Account's rename:
     // letters, digits, hyphens, 1–63, no hyphen at either end. Lower-cased,
     // because hostnames are case-insensitive and hostnamed stores what it
@@ -293,7 +293,7 @@ SetPage {
         }
     }
 
-    // ── export diagnostics ───────────────────────────────────
+    // ── export diagnostics (TRK-4300) ───────────────────────────────────
     // One `sh -c`, read-only on the system, writing ONE file under $HOME.
     // The path is printed on stdout as the last line so the page can show
     // and reveal exactly the file that was written.
@@ -376,12 +376,38 @@ SetPage {
         return m ? m[1].substring(0, 8) : "";
     }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            artState: ({})
+            art: page.fact("chassis") === "desktop" || page.fact("chassis") === "server" ? "tower" : "laptop"
+            title: page.known("model") ? page.fact("model") : page.known("host") ? page.fact("host") : qsTr("This computer")
+            status: page.collected ? (page.known("edition") ? page.fact("edition") : qsTr("Nyxus Suxyn")) : qsTr("Reading")
+            statusTone: page.collected ? "ok" : "dim"
+            sub: [page.known("vendor") ? page.fact("vendor") : "", page.known("model") && page.known("host") ? qsTr("on the network as %1").arg(page.fact("host")) : "",
+                  page.known("uptime") ? qsTr("up for %1").arg(page.fact("uptime")) : ""].filter(function (x) { return x !== ""; }).join(" · ").replace(/^./, function (c) { return c.toUpperCase(); })
+            readonly property int usedPct: AboutModel.percentUsed(page.facts.storage_total, page.facts.storage_used)
+            reads: [
+                { label: qsTr("Processor"), value: page.known("cpu") ? page.fact("cpu").replace(/\(R\)|\(TM\)| CPU.*$| w\/.*$| with .*$|\d+-Core.*$/g, "").trim() : "", words: true, note: page.known("cores") ? page.fact("cores") : "" },
+                { label: qsTr("Memory"), value: page.known("memory") ? String(Math.round(parseFloat(page.fact("memory")))) : "", unit: "GiB", frac: Sys.memPercent !== undefined ? Sys.memPercent / 100 : -1, note: page.known("memfree") ? page.fact("memfree") : "" },
+                { label: qsTr("Storage"), value: usedPct >= 0 ? String(usedPct) : "", unit: "%", frac: usedPct >= 0 ? usedPct / 100 : -1, note: usedPct >= 0 ? qsTr("%1 free").arg(AboutModel.bytes(page.facts.storage_free)) : "", go: function () { Bus.openSettings("storage"); } },
+                { label: qsTr("Graphics"), value: page.known("gpu") ? String(page.fact("gpu").split(";").length) : "", unit: page.known("gpu") && page.fact("gpu").split(";").length === 1 ? qsTr("chip") : qsTr("chips"), note: page.known("gpu") ? page.fact("gpu").split(";").map(function (g) { var b = /\[([^\]]+)\]/g, m, l = ""; while ((m = b.exec(g)) !== null) if (!/^AMD\/ATI$/.test(m[1])) l = m[1]; return (l !== "" ? l : g.trim()).split(" / ")[0]; }).map(function (g, i, all) { return i === 0 ? g + (all.length > 1 ? " " + qsTr("and %1 more").arg(all.length - 1) : "") : ""; }).join("") : "" } ]
+            note: page.copyNote
+            SetButton { visible: page.facts["hasWlcopy"] === "yes"; text: qsTr("Copy the details"); icon: "note"; onClicked: { copyProc.command = ["wl-copy", "--", page.reportText()]; copyProc.running = true; } }
+            SetButton { text: qsTr("Check for updates"); icon: "refresh"; onClicked: Bus.openSettings("updates") }
+            SetButton { text: qsTr("Take the tour"); icon: "help"; onClicked: Bus.openTour() }
+        }
+    }
+
     SetCard {
         heading: qsTr("This machine")
         tone: page.tone
         note: qsTr("Nyxus Suxyn is the name of this edition. The details below describe this computer.")
 
         SetRow {
+            visible: !Theme.mxBleed
             disc: "computer-laptop"
             implicitHeight: Theme.gramRowHero
             title: page.known("edition") ? page.fact("edition") : qsTr("Nyxus Suxyn")
@@ -421,7 +447,7 @@ SetPage {
         SetRow {
             icon: "help"
             title: qsTr("Welcome and tour")
-            sub: qsTr("Run the first-run welcome again, or take the guided tour of the desktop")
+            sub: Theme.mxBleed ? qsTr("Meet the desktop again, step by step") : qsTr("Run the first-run welcome again, or take the guided tour of the desktop")
             Row {
                 spacing: Theme.s3
                 SetButton { text: qsTr("Welcome"); small: true; onClicked: Bus.openWelcome() }
@@ -495,7 +521,7 @@ SetPage {
             icon: "brush"
             title: qsTr("Look")
             sub: Theme.lookMagma ? qsTr("An older look is on · open Appearance to return to Glacier")
-                                 : qsTr("Glacier and copper · the one look")
+                                 : qsTr("Glacier · the one look")
             valueText: Theme.lookMagma ? qsTr("Older look") : qsTr("Glacier")
             navigates: true
             onActivated: Bus.openSettings("appearance")
@@ -578,16 +604,16 @@ SetPage {
             Text {
                 Layout.fillWidth: true; Layout.topMargin: Theme.s4; renderType: Theme.textCrisp
                 text: "WELCOME TO"
-                color: Theme.copper
+                color: Theme.mxBleed ? Theme.mbT2 : Theme.weave
                 font.family: page.wordmarkFont; font.pixelSize: Theme.tLabel; font.letterSpacing: 5
             }
             Text {
                 Layout.fillWidth: true; Layout.topMargin: -Theme.s4; renderType: Theme.textCrisp
                 text: "NYXUS."
-                color: Theme.text
+                color: Theme.swText
                 font.family: page.wordmarkFont; font.pixelSize: Math.round(Theme.tDisplay * 1.5); font.letterSpacing: 7
             }
-            Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.soften(Theme.copper, 0.8) }
+            Rectangle { Layout.preferredWidth: 56; Layout.preferredHeight: 1; color: Theme.mxBleed ? Theme.mbA(0.3) : Theme.soften(Theme.weave, 0.8) }
             Repeater {
                 model: Bus.manifestoParas
                 Text {
@@ -595,14 +621,14 @@ SetPage {
                     Layout.fillWidth: true; Layout.maximumWidth: 600
                     wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
                     text: modelData
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
+                    color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 2
                 }
             }
             Text {
                 Layout.fillWidth: true; Layout.maximumWidth: 600; Layout.topMargin: Theme.s3
                 wrapMode: Text.WordWrap; renderType: Theme.textCrisp; lineHeight: 1.6
                 text: Bus.manifestoSign.toUpperCase()
-                color: Theme.accent
+                color: Theme.mxBleed ? Theme.mbT2 : Theme.accInk
                 font.family: page.wordmarkFont; font.pixelSize: Theme.tCaption + 1; font.letterSpacing: 2.6
             }
         }
@@ -651,7 +677,7 @@ SetPage {
             }
         }
 
-        // the door to the doctor. About is a report; Health is the
+        // TRK-1233: the door to the doctor. About is a report; Health is the
         // check. Same deep-link every other cross-page row uses.
         SetRow {
             icon: "heart"
@@ -678,7 +704,7 @@ SetPage {
         }
     }
 
-    // ══ RENAME ══════════════════════════════════════════════
+    // ══ RENAME (TRK-4300) ══════════════════════════════════════════════
     // The name is typed in its row; the Apply row appears only once there is a valid new name to apply
     // (Apply used to sit greyed beside the field, with no reason).
     SetCard {
@@ -734,7 +760,7 @@ SetPage {
         }
     }
 
-    // ══ DIAGNOSTICS ═════════════════════════════════════════
+    // ══ DIAGNOSTICS (TRK-4300) ═════════════════════════════════════════
     SetCard {
         heading: qsTr("Diagnostics")
         tone: page.tone
@@ -771,6 +797,26 @@ SetPage {
                 icon: "folder"
                 tone: page.tone
                 onClicked: page.revealExport()
+            }
+        }
+    }
+
+    // m-5: the switch behind the hidden Developer test benches (default off).
+    SetCard {
+        heading: qsTr("Developer options")
+        tone: page.tone
+
+        SetRow {
+            icon: "code"
+            title: qsTr("Show developer test pages")
+            sub: SettingsStore.boolValue("developer_mode", false)
+                 ? qsTr("On · the Developer section lists the layer lab and the fallback page")
+                 : qsTr("Off · Developer keeps only Services and Logs")
+
+            SetSwitch {
+                tone: page.tone
+                checked: SettingsStore.boolValue("developer_mode", false)
+                onToggled: function (v) { SettingsStore.setValue("developer_mode", v); }
             }
         }
     }

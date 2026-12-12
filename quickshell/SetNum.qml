@@ -22,7 +22,8 @@ Item {
     property real lineHeight: size
     property real letterSpacing: 0
 
-    readonly property real cellW: Theme.px(size * 0.8)
+    readonly property bool _ui: nm.family === Theme.fUi      // the UI sans has narrower figures than Orbitron
+    readonly property real cellW: Theme.px(size * (nm._ui ? 0.64 : 0.8))
     readonly property real sepW: Theme.px(size * 0.34)
     readonly property bool _plainZero: String(family).toLowerCase().indexOf("orbitron") >= 0
     readonly property var _chars: String(text).split("")

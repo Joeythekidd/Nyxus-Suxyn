@@ -85,8 +85,9 @@ Item {
                 Text {
                     visible: cards.people && !(cd.modelData.avatar || "").length
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: String(cd.modelData.name || "?").split(" ").map(function (w) { return w.charAt(0); }).join("").substring(0, 2).toUpperCase()
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tJumbo
                     font.weight: Font.DemiBold
@@ -113,7 +114,7 @@ Item {
                         delegate: PhotosTile {
                             required property int index
                             width: art.width - Math.round(art.width * 0.66) - 2
-                            height: Theme.pxCell(index, 3, art.height, 4)
+                            height: (art.height - 8) / 3
                             src: cd.thumbAt(index + 1)
                             radius: Theme.r2
                             showMarks: false
@@ -122,52 +123,55 @@ Item {
                     }
                 }
                 // the "New album" card
-                SmoothRect {
+                RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    roseRadius: Theme.rPlate; hot: cd.hot
                     visible: cd.isNew
                     anchors.fill: parent
                     radius: Theme.r3
-                    color: Theme.soften(Theme.accent, cd.hot ? 0.12 : 0.05)
-                    border.width: Theme.strokeW(1.5)
-                    border.color: Theme.soften(Theme.accent, cd.hot ? 0.8 : 0.4)
+                    color: Theme.soften(Theme.swaAccFill, cd.hot ? 0.12 : 0.05)
+                    border.width: 1
+                    border.color: Theme.soften(Theme.swaAccFill, cd.hot ? 0.8 : 0.4)
                     Column {
                         anchors.centerIn: parent
                         spacing: Theme.s3
-                        SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "plus"; size: 32; color: Theme.accent }
+                        SetGlyph { plain: Theme.mxBleed; mx: Theme.mx; anchors.horizontalCenter: parent.horizontalCenter; name: "plus"; size: 32; color: Theme.swaAccInk }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: qsTr("New album")
-                            color: Theme.text
+                            color: Theme.swaTextValue
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             renderType: Theme.textCrisp
                         }
                     }
                 }
                 // a smart album: a glyph card
-                SmoothRect {
+                RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    roseRadius: Theme.rPlate; hot: cd.hot
                     visible: cd.isSmart
                     anchors.fill: parent
                     radius: Theme.r3
-                    color: Theme.soften(Theme.accent, cd.hot ? 0.14 : 0.07)
+                    color: Theme.soften(Theme.swaAccFill, cd.hot ? 0.14 : 0.07)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.accent, cd.hot ? 0.7 : 0.35)
-                    SetGlyph { anchors.centerIn: parent; name: cd.modelData.glyph || "layers"; size: 40; color: Theme.accent }
+                    border.color: Theme.soften(Theme.swaAccFill, cd.hot ? 0.7 : 0.35)
+                    SetGlyph { plain: Theme.mxBleed; mx: Theme.mx; anchors.centerIn: parent; name: cd.modelData.glyph || "layers"; size: 40; color: Theme.swaAccInk }
                     Text {
                         anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: Theme.s4
                         text: qsTr("Smart album")
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
                     }
                 }
                 // an empty album
-                SmoothRect {
+                RoseFace {
+                    asWell: true; roseRadius: Theme.rPlate
                     visible: !cards.people && !cd.isNew && !cd.isSmart && cd.pths.length === 0
                     anchors.fill: parent
                     radius: Theme.r3
-                    color: Theme.soften(Theme.text, 0.05)
+                    color: Theme.soften(Theme.swaWashInk, 0.05)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.text, 0.08)
-                    SetGlyph { anchors.centerIn: parent; name: "layers"; size: 32; color: Theme.textDim }
+                    border.color: Theme.soften(Theme.swaWashInk, 0.08)
+                    SetGlyph { plain: Theme.mxBleed; mx: Theme.mx; anchors.centerIn: parent; name: "layers"; size: 32; color: Theme.swaTextLabel }
                 }
                 SmoothRect {
                     visible: drop.containsDrag
@@ -175,7 +179,7 @@ Item {
                     radius: Theme.r3
                     color: "transparent"
                     border.width: 2
-                    border.color: Theme.accent
+                    border.color: Theme.mxBleed ? Theme.swaRing(Theme.swaAccInk) : Theme.swaAccInk
                 }
             }
             // ── name and count ──
@@ -189,8 +193,9 @@ Item {
                     visible: !cd.isNew
                     horizontalAlignment: cards.people ? Text.AlignHCenter : Text.AlignLeft
                     elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: cd.modelData.name || ""
-                    color: Theme.text
+                    color: Theme.swaTextValue
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
                 }
@@ -199,10 +204,11 @@ Item {
                     visible: !cd.isNew
                     horizontalAlignment: cards.people ? Text.AlignHCenter : Text.AlignLeft
                     elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: cards.people ? (cd.modelData.faces === 1 ? qsTr("1 face") : qsTr("%1 faces").arg(cd.modelData.faces))
                                        : (cd.modelData.n === 1 ? qsTr("1 item") : qsTr("%1 items").arg(cd.modelData.n || 0))
                                          + (cd.modelData.from ? "  ·  " + cards.span(cd.modelData.from, cd.modelData.to) : "")
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp
                 }

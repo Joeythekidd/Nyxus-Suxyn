@@ -58,10 +58,15 @@ function decide(state, r, now) {
 // Home Base "FLEET URGENT — <machine> ..." toasts (sent by the homebase-push helper through the desktop
 // notification service). One about the machine you are sitting at is no toast: the bar's HEALTH line
 // already says it. One that names another machine (or no machine) stays. The record is still kept.
-var FLEET_NAMES = ["alienware", "msi", "ideapad", "raspberrypi", "pi", "pi5", "tablet"];  // HF2: every fleet machine
+// m-24: no machine names ship in the code. The list is the comma-separated settings key
+// `fleet_names` (default empty = a stand-alone computer with no fleet), pushed in by the caller.
+var FLEET_NAMES = [];  // HF2: every fleet machine
+function setFleetNames(csv) {
+    FLEET_NAMES = String(csv || "").toLowerCase().split(",").map(function (n) { return n.trim(); })
+                                   .filter(function (n) { return n !== ""; });
+}
 function isOwnFleetUrgent(appName, summary, body, host) {
-    var app = String(appName || "").toLowerCase().replace(/\s+/g, "");
-    if (app !== "homebase" && app !== "fleetmonitor") return false;  // the push helper sends as "FleetMonitor"
+    if (String(appName || "").toLowerCase().replace(/\s+/g, "") !== "homebase") return false;
     var text = (String(summary || "") + " " + String(body || "")).toLowerCase();
     if (!/fleet\s+urgent/.test(text)) return false;
     var h = String(host || "").trim().toLowerCase();

@@ -1,0 +1,23 @@
+# Nyxus Suxyn - post-update piece inventory.
+# Runs nyxus-verify-installed after any transaction that touched a Nyxus
+# package. It PRINTS its verdict into pacman's output and never aborts the
+# transaction (PostTransaction cannot; the pre-update snapshot taken by
+# nyxus-update is the way back). Trigger is by PACKAGE, so a plain Arch
+# `-Syu` with no nyxus-* change does not run it; nyxus-update runs the same
+# script itself after every run regardless.
+# Targets are the package names the build produces (packaging/*/PKGBUILD).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = nyxus-shell
+Target = nyxus-tools
+Target = nyxus-apps
+Target = nyxus-settings-defaults
+
+[Action]
+Description = Nyxus self-check after a Nyxus package change...
+When = PostTransaction
+Depends = bash
+Exec = /usr/local/bin/nyxus-verify-installed --hook

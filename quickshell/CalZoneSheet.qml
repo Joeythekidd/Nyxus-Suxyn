@@ -51,14 +51,15 @@ CalSheet {
         clip: true
         model: zs.view
         boundsBehavior: Flickable.StopAtBounds
-        delegate: Rectangle {
+        delegate: RoseFace {
+            plain: true; asRow: true; on: row.index === zs.cur; pressed: rfTap1.pressed; hot: rh.hovered
             id: row
             required property var modelData
             required property int index
             width: list.width
             height: 34
             radius: Theme.r1
-            color: row.index === zs.cur ? Theme.soften(Theme.accent, 0.20) : (rh.hovered ? Theme.soften(Theme.text, Theme.aFaint) : "transparent")
+            color: row.index === zs.cur ? Theme.soften(Theme.swaAccFill, 0.20) : (rh.hovered ? Theme.soften(Theme.swaWashInk, Theme.aFaint) : "transparent")
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 x: Theme.s4
@@ -66,25 +67,28 @@ CalSheet {
                 Text {
                     renderType: Theme.textCrisp
                     width: 190; elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: row.modelData.city
-                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                    color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 }
                 Text {
                     renderType: Theme.textCrisp
                     width: 80; elide: Text.ElideRight
+                    textFormat: Text.PlainText
                     text: row.modelData.region
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                    color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     anchors.verticalCenter: parent.verticalCenter
                 }
                 Text {
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: row.modelData.abbr + "  " + zs.offLabel(row.modelData.offset)
-                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel
+                    color: Theme.swaTextSoft; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
                     anchors.verticalCenter: parent.verticalCenter
                 }
             }
             HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-            TapHandler { onTapped: zs.pick(row.modelData) }
+            TapHandler { id: rfTap1; onTapped: zs.pick(row.modelData) }
         }
         ScrollRail { flick: list }
     }

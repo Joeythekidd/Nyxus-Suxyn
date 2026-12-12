@@ -2,7 +2,7 @@ import QtQuick
 
 // SetReadout — a small labelled number (v2, 2026-11-25): label 10/16 caps over
 // a value 24 high. Numbers are tabular (SetNum, fTech 700 20); words ("Off",
-// "Glacier", "joseph") use fUi 600 16 instead. Min height 48 (16 + 8 + 24).
+// "Glacier", "midnight") use fUi 600 16 instead. Min height 48 (16 + 8 + 24).
 Item {
     id: ro
     property string label: ""
@@ -17,6 +17,7 @@ Item {
     Text {
         renderType: Theme.textCrisp
         id: lb
+        textFormat: Text.PlainText
         text: ro.label.toUpperCase()
         height: 16
         verticalAlignment: Text.AlignVCenter

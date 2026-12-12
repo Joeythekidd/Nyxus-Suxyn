@@ -22,7 +22,7 @@
 //  hover or while scrolling the seam lifts to the ice rung, the grip steps up
 //  the ladder and a halo ring lights.
 //
-//  ── 2026-09-01 · THE RAIL DID NOT EXIST UNTIL YOU TOUCHED IT ────
+//  ── TRK-3685 · 2026-09-01 · THE RAIL DID NOT EXIST UNTIL YOU TOUCHED IT ────
 //
 //  Before this the track was `color: "transparent"`, `border.width: 0` at rest
 //  and 3 px wide; only the thumb was drawn. So the resting rail was a bare
@@ -182,7 +182,7 @@ Item {
     readonly property int thumbMin: Theme.s9          // 32 — never a dot
     readonly property int inset:    Theme.s1          // 2  — off the edge
 
-    // the grip sits INSIDE the slot, the way SetSwitch's knob sits
+    // TRK-3685 · the grip sits INSIDE the slot, the way SetSwitch's knob sits
     // inside its track. One inset, so the clearance is equal on both sides by
     // construction and cannot drift apart in a later edit — that is the lesson
     // TRK-3645 wrote into SetSwitch after finding a knob with 3 px above it and
@@ -199,7 +199,7 @@ Item {
     readonly property color icePrimary:  Theme.stateLayer[5]
     readonly property color iceFocus: Theme.stateLayer[0]
     readonly property color icePeak: Theme.stateLayer[6]
-    readonly property color iceHairline: Theme.lookSeam
+    readonly property color iceHairline: Theme.uiSeam
 
     // Only meaningful when there is something to scroll.
     readonly property bool scrollable: flick && flick.contentHeight > flick.height + 1
@@ -227,8 +227,9 @@ Item {
     width: railW
     z: 6                                     // above the fade (z:5), below menus
     visible: scrollable
-    opacity: scrollable ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+    // Midnight Ink: a hairline thumb that FADES IN while scrolling / hovered and out when still
+    opacity: !scrollable ? 0 : (Theme.rose ? ((rail.lit || rail.grabbed) ? 1 : 0.0) : 1)
+    Behavior on opacity { NumberAnimation { duration: Theme.rose && !(rail.lit || rail.grabbed) ? Theme.durSettle : Theme.durQuick } }
 
     x: flick ? flick.width - width - inset : 0
     y: flick ? flick.contentY + inset : 0
@@ -259,7 +260,7 @@ Item {
     }
 
     // ── track · THE SLOT ────────────────────────────────────────────────────
-    // present at rest, which is the whole change. A dark well plus a
+    // TRK-3685 — present at rest, which is the whole change. A dark well plus a
     // 1 px seam, exactly the two-part construction SetSwitch's track uses and
     // exactly what the icon tiles are made of: a ground, an edge, a mark.
     //
@@ -278,8 +279,27 @@ Item {
         width: rail.railW
     }
 
-    SetEtch {
+    // ROSE (PORT.md 3.2): a 4 px thumb on a faint track; the ramp (cobalt at the foot, rose at the top) while it is lit
+    Rectangle {
+        visible: Theme.rose && !Theme.mxBleed      // 12-11 black from the glass: no track, a quiet white thread
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 4; height: parent.height; radius: 2
+        color: Theme.soften(Theme.roseLilac, 0.06)
+    }
+    SetEtch { mx: Theme.mx
         id: thumb
+        Rectangle {
+            visible: opacity > 0
+            opacity: Theme.rose && !Theme.mxBleed && (rail.lit || rail.grabbed) ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.durHover } }
+            anchors.fill: parent; radius: 2; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0.00; color: Theme.rosePink }
+                GradientStop { position: 0.24; color: Theme.roseMagenta }
+                GradientStop { position: 0.50; color: Theme.roseViolet }
+                GradientStop { position: 0.76; color: Theme.roseIndigo }
+                GradientStop { position: 1.00; color: Theme.roseCobalt } }
+        }
         anchors.horizontalCenter: parent.horizontalCenter
         width: Theme.px(4)
         cut: 4
@@ -290,7 +310,8 @@ Item {
             ? Math.min(Math.max(0, flick.visibleArea.yPosition * rail.height),
                        rail.height - height)
             : 0
-        fill: rail.grabbed ? FaceKit.instLit
+        fill: Theme.mxBleed ? Theme.mbA(rail.grabbed ? 1 : rail.lit ? 0.55 : 0.22)
+            : rail.grabbed ? FaceKit.instLit
             : rail.lit     ? FaceKit.instScrollHot
             :                FaceKit.instScroll
         Behavior on fill { ColorAnimation { duration: Theme.durQuick } }

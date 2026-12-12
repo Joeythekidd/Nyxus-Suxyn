@@ -34,6 +34,7 @@ AppWindow {
 
     titleText: qsTr("Archive")
     iconName: "nyxus-archive"
+    escCloses: false                      // a working app: Esc cancels menus, sheets, filter and selection, never the window
     subtitleText: win.hasArch ? win.stackNames() : qsTr("Open, look inside, unpack and make archives")
     open: Bus.archiveOpen
     onDismissed: Bus.archiveOpen = false
@@ -96,7 +97,7 @@ AppWindow {
                                                      : String(win.arch.readOnlyWhy || "")
     readonly property bool hasPacked: win.hasArch && ["tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst"].indexOf(win.arch.kind) < 0
     readonly property real peekMax: 24 * 1024 * 1024
-    readonly property color warm: Theme.copper !== undefined ? Theme.copper : Theme.gold
+    readonly property color warm: Theme.swaWeave !== undefined ? Theme.swaWeave : Theme.swaGold
     readonly property bool wide: win.width >= 760
     readonly property bool roomy: win.width >= 900 || (!win.previewOn && win.width >= 760)
 
@@ -118,8 +119,8 @@ AppWindow {
         if (!t) return "—";
         var d = new Date(t * 1000), now = new Date();
         if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate())
-            return qsTr("Today") + " " + Qt.formatTime(d, "hh:mm");
-        if (d.getFullYear() === now.getFullYear()) return Qt.formatDateTime(d, "d MMM hh:mm");
+            return qsTr("Today") + " " + Qt.formatTime(d, Prefs.timeFmt);
+        if (d.getFullYear() === now.getFullYear()) return Qt.formatDateTime(d, ("d MMM " + Prefs.timeFmt));
         return Qt.formatDate(d, "d MMM yyyy");
     }
     function extOf(p) { var n = win.leaf(p).toLowerCase(); var i = n.lastIndexOf("."); return i <= 0 ? "" : n.substring(i + 1); }
@@ -162,7 +163,7 @@ AppWindow {
         out.push({ label: qsTr("Size"), value: win.sizeText(win.sizeOf(e)) });
         if (win.hasPacked && win.packedOf(e) >= 0)
             out.push({ label: qsTr("Packed"), value: win.sizeText(win.packedOf(e)) + (win.savedOf(e).length ? "  ·  " + qsTr("%1 saved").arg(win.savedOf(e)) : "") });
-        if (e.t) out.push({ label: qsTr("Modified"), value: Qt.formatDateTime(new Date(e.t * 1000), "d MMM yyyy hh:mm") });
+        if (e.t) out.push({ label: qsTr("Modified"), value: Qt.formatDateTime(new Date(e.t * 1000), ("d MMM yyyy " + Prefs.timeFmt)) });
         if (e.d) out.push({ label: qsTr("Files inside"), value: String((win.agg[e.p] || {}).f || 0) });
         if (e.m) out.push({ label: qsTr("Method"), value: e.m });
         if (e.k) out.push({ label: qsTr("CRC"), value: e.k });
@@ -1238,16 +1239,17 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.rightMargin: Theme.s4
                     implicitHeight: 28
-                    Rectangle {
+                    RoseFace {
+                        plain: true; asRow: true; on: node.here; pressed: rfTap1.pressed; hot: nodeHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
                         color: node.here ? FaceKit.instWashHot : nodeHov.hovered ? FaceKit.instWash : "transparent"
                     }
                     Rectangle {
-                        visible: node.here
+                        visible: !Theme.rose && (node.here)
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         width: 2; height: parent.height - 10; radius: 1
-                        color: Theme.accent
+                        color: Theme.swaAccInk
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -1273,6 +1275,7 @@ AppWindow {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: node.modelData.name
                             color: node.here ? FaceKit.text : FaceKit.instDim
                             font.family: Theme.fUi; font.pixelSize: Theme.instTCap
@@ -1281,7 +1284,7 @@ AppWindow {
                         }
                     }
                     HoverHandler { id: nodeHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { win.go(node.modelData.p); win.takeKeys(); } onDoubleTapped: win.toggleNode(node.modelData.p) }
+                    TapHandler { id: rfTap1; onTapped: { win.go(node.modelData.p); win.takeKeys(); } onDoubleTapped: win.toggleNode(node.modelData.p) }
                     // a file dragged onto a folder of the tree is added there
                     DropArea {
                         anchors.fill: parent
@@ -1356,7 +1359,8 @@ AppWindow {
                                 height: parent.height
                                 spacing: Theme.s1
                                 NyxIcon { visible: crumb.index > 0; anchors.verticalCenter: parent.verticalCenter; name: "chev"; size: 10; color: FaceKit.instMuted }
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; asRow: true; pressed: rfTap2.pressed; hot: crumbHov.hovered && !last
                                     anchors.verticalCenter: parent.verticalCenter
                                     height: 24
                                     width: (crumbText.visible ? crumbText.implicitWidth : 14) + 2 * Theme.s3
@@ -1375,13 +1379,14 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         anchors.centerIn: parent
                                         visible: !(crumb.index === 0 && !win.flat && !win.filter.length && win.crumbs.length > 1)
+                                        textFormat: Text.PlainText
                                         text: crumb.modelData.name
                                         color: parent.last ? FaceKit.text : FaceKit.instDim
                                         font.family: Theme.fUi; font.pixelSize: Theme.instTCap
                                         font.weight: parent.last ? Font.DemiBold : Font.Normal
                                     }
                                     HoverHandler { id: crumbHov; cursorShape: Qt.PointingHandCursor }
-                                    TapHandler { onTapped: { win.go(crumb.modelData.p); win.takeKeys(); } }
+                                    TapHandler { id: rfTap2; onTapped: { win.go(crumb.modelData.p); win.takeKeys(); } }
                                 }
                             }
                         }
@@ -1417,13 +1422,14 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    SmoothRect {
+                    RoseFace {
+                        asWell: true; roseRadius: Theme.rPlate
                         anchors.fill: parent
                         visible: win.hasArch
                         radius: Theme.r2
-                        color: Theme.soften(Theme.void_, 0.34)
+                        color: Theme.soften(Theme.swaVoid, 0.34)
                         border.width: Theme.hair
-                        border.color: Theme.soften(Theme.text, Theme.aWash)
+                        border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                     }
 
                     // column heads: tap to sort, tap again to reverse
@@ -1499,14 +1505,14 @@ AppWindow {
                             onReleased: listBg.banding = false
                             onCanceled: listBg.banding = false
                         }
-                        Rectangle {
+                        Rectangle { property color swaInk: Theme.swaFill(Theme.swaAccFill, 0.14); SwaPool {}
                             z: 20
                             visible: listBg.banding
                             x: Math.min(listBg.ax, listBg.bx); y: Math.min(listBg.ay, listBg.by)
                             width: Math.abs(listBg.bx - listBg.ax); height: Math.abs(listBg.by - listBg.ay)
                             radius: Theme.r1
-                            color: Theme.soften(Theme.accent, 0.14)
-                            border.width: 1; border.color: Theme.soften(Theme.accent, 0.7)
+                            color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.14)
+                            border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.7)
                         }
                         Column {
                             width: fl.width
@@ -1521,15 +1527,16 @@ AppWindow {
                                     readonly property bool isCur: win.cur === row.index
                                     width: fl.width
                                     height: win.rowH
-                                    Rectangle {
+                                    RoseFace {
+                                        plain: true; asRow: true; on: row.chosen; pressed: rowMouse.pressed; hot: rowMouse.containsMouse
                                         anchors.fill: parent
                                         color: row.chosen ? FaceKit.instWashHot : rowMouse.containsMouse ? FaceKit.instWash : "transparent"
                                     }
                                     Rectangle {
-                                        visible: row.chosen || row.isCur
+                                        visible: !Theme.rose && (row.chosen || row.isCur)
                                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                                         width: 2; height: parent.height - 8; radius: 1
-                                        color: row.chosen ? Theme.accent : Theme.soften(Theme.accent, 0.45)
+                                        color: row.chosen ? Theme.swaAccInk : Theme.soften(Theme.swaAccFill, 0.45)
                                     }
                                     Rectangle {
                                         anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
@@ -1591,14 +1598,14 @@ AppWindow {
                                             NyxIcon {
                                                 name: win.iconFor(row.modelData)
                                                 size: 16
-                                                color: row.modelData.d ? (row.chosen ? FaceKit.instLit : Theme.soften(Theme.accent, 0.85)) : (row.chosen ? FaceKit.instLit : FaceKit.instMuted)
+                                                color: row.modelData.d ? (row.chosen ? FaceKit.instLit : Theme.soften(Theme.swaAccFill, 0.85)) : (row.chosen ? FaceKit.instLit : FaceKit.instMuted)
                                             }
                                             Text {
                                                 id: nameText
                                                 visible: win.renaming !== row.modelData.p
                                                 renderType: Theme.textCrisp
                                                 Layout.fillWidth: !pathText.visible
-                                                Layout.preferredWidth: Theme.px(pathText.visible ? Math.min(implicitWidth + 2, row.width * 0.4) : -1)
+                                                Layout.preferredWidth: pathText.visible ? Math.min(implicitWidth + 2, row.width * 0.4) : -1
                                                 text: win.leaf(row.modelData.p)
                                                 color: FaceKit.text
                                                 font.family: Theme.fUi; font.pixelSize: Theme.instTBody
@@ -1641,7 +1648,7 @@ AppWindow {
                                             horizontalAlignment: Text.AlignRight
                                             text: row.modelData.d ? ((win.byDir[row.modelData.p] || []).length === 1 ? qsTr("1 item") : qsTr("%1 items").arg((win.byDir[row.modelData.p] || []).length)) : win.sizeText(row.modelData.s)
                                             color: FaceKit.instDim
-                                            font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap
+                                            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap
                                             elide: Text.ElideRight
                                         }
                                         Text {
@@ -1651,7 +1658,7 @@ AppWindow {
                                             horizontalAlignment: Text.AlignRight
                                             text: win.packedOf(row.modelData) >= 0 ? win.sizeText(win.packedOf(row.modelData)) : "—"
                                             color: FaceKit.instDim
-                                            font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap
+                                            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap
                                         }
                                         Text {
                                             renderType: Theme.textCrisp
@@ -1660,7 +1667,7 @@ AppWindow {
                                             horizontalAlignment: Text.AlignRight
                                             text: row.modelData.t ? win.whenText(row.modelData.t) : ""
                                             color: FaceKit.instDim
-                                            font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap
+                                            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap
                                             elide: Text.ElideRight
                                         }
                                     }
@@ -1700,12 +1707,13 @@ AppWindow {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredWidth: 3
-                            SmoothRect {
+                            RoseFace {
+                                asWell: true; roseRadius: Theme.rPlate; edgeInk: win.dropOver ? Theme.swaRingInk : "transparent"
                                 anchors.fill: parent
                                 radius: Theme.r3
-                                color: Theme.soften(Theme.void_, 0.30)
+                                color: Theme.soften(Theme.swaVoid, 0.30)
                                 border.width: 1
-                                border.color: win.dropOver ? Theme.accent : Theme.soften(Theme.accent, 0.28)
+                                border.color: win.dropOver ? Theme.swaAccInk : Theme.soften(Theme.swaAccFill, 0.28)
                             }
                             ColumnLayout {
                                 anchors.centerIn: parent
@@ -1714,7 +1722,7 @@ AppWindow {
                                 Item {
                                     Layout.alignment: Qt.AlignHCenter
                                     Layout.preferredWidth: 64; Layout.preferredHeight: 64
-                                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLine; fill: FaceKit.instWashHot }
+                                    SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLine; fill: FaceKit.instWashHot }
                                     NyxIcon { anchors.centerIn: parent; name: "box"; size: 30; color: FaceKit.instLit }
                                 }
                                 Text {
@@ -1744,9 +1752,6 @@ AppWindow {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
                                     Layout.topMargin: Theme.s4
-                                    // width allowance for hinted text (Theme.textRoom), shared left and right: the first line only just fitted
-                                    Layout.leftMargin: -Math.ceil((Theme.textRoom(parent.width, 2 * Theme.s4) - parent.width) / 2)
-                                    Layout.rightMargin: Layout.leftMargin
                                     horizontalAlignment: Text.AlignHCenter
                                     wrapMode: Text.Wrap
                                     text: qsTr("Opens ZIP · 7z · RAR · TAR (.gz .bz2 .xz .zst) · ISO · split .001 sets\nMakes ZIP · 7z · TAR — with a password, hidden names and split volumes")
@@ -1796,7 +1801,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 text: qsTr("Ctrl+O  open    Ctrl+N  new archive\nCtrl+E  extract here    Ctrl+T  test\nSpace  preview    F2  rename    Del  remove")
                                 color: FaceKit.instMuted
-                                font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap
                                 lineHeight: 1.3
                             }
                         }
@@ -1828,21 +1833,21 @@ AppWindow {
                             Qt.callLater(win.takeKeys);
                         }
                     }
-                    Rectangle {
+                    Rectangle { property color swaInk: Theme.swaFill(Theme.swaAccFill, 0.08); SwaPool {}
                         anchors.fill: parent
                         visible: win.dropOver && win.hasArch
                         radius: Theme.r2
-                        color: Theme.soften(Theme.accent, 0.08)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.08)
                         border.width: 1
-                        border.color: Theme.soften(Theme.accent, 0.8)
-                        Rectangle {
+                        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.8)
+                        Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.92); SwaPool {}
                             anchors.centerIn: parent
                             width: dropRow.implicitWidth + 2 * Theme.s6
                             height: dropRow.implicitHeight + 2 * Theme.s4
                             radius: height / 2
-                            color: Theme.soften(Theme.void_, 0.92)
+                            color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.92)
                             border.width: 1
-                            border.color: Theme.soften(Theme.accent, 0.8)
+                            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.8)
                         }
                         Row {
                             id: dropRow
@@ -1902,24 +1907,24 @@ AppWindow {
                             renderType: Theme.textCrisp
                             text: win.prog >= 0 ? Math.round(win.prog * 100) + "%" : ""
                             color: win.warm
-                            font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap; font.weight: Font.DemiBold
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap; font.weight: Font.DemiBold
                         }
                     }
                     Item {
                         Layout.fillWidth: true
                         implicitHeight: 4
-                        Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.text, 0.08) }
+                        Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.swaWashInk, 0.08) }
                         Rectangle {
                             id: bar
                             height: parent.height; radius: 2
-                            width: Theme.px(win.prog >= 0 ? parent.width * win.prog : parent.width * 0.28)
+                            width: win.prog >= 0 ? parent.width * win.prog : parent.width * 0.28
                             x: win.prog >= 0 ? 0 : sweep.pos * (parent.width - width)
                             color: win.warm
-                            Behavior on width { enabled: win.prog >= 0; NumberAnimation { duration: 120 } }
+                            Behavior on width { enabled: win.prog >= 0; NumberAnimation { duration: Theme.durHover } }
                         }
                         QtObject { id: sweep; property real pos: 0 }
                         SequentialAnimation {
-                            running: !win.idle && win.prog < 0
+                            running: !Prefs.reducedMotion && !win.idle && win.prog < 0
                             loops: Animation.Infinite
                             NumberAnimation { target: sweep; property: "pos"; from: 0; to: 1; duration: 900; easing.type: Easing.InOutQuad }
                             NumberAnimation { target: sweep; property: "pos"; from: 1; to: 0; duration: 900; easing.type: Easing.InOutQuad }
@@ -1937,17 +1942,18 @@ AppWindow {
                         visible: win.notice.length > 0
                         name: win.noticeBad ? "warn" : "check"
                         size: 14
-                        color: win.noticeBad ? Theme.danger : FaceKit.instLit
+                        color: win.noticeBad ? Theme.swaDangerMi : FaceKit.instLit
                     }
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: win.notice.length ? win.notice
                               : !win.hasArch ? ""
                               : win.picked.length ? qsTr("%1 chosen · %2").arg(win.picked.length).arg(win.sizeText(win.chosenBytes()))
                               : !win.canEdit && win.readOnlyWhy.length ? win.readOnlyWhy
                               : win.rows.length === 1 ? qsTr("1 item here") : qsTr("%1 items here").arg(win.rows.length)
-                        color: win.noticeBad ? Theme.danger : FaceKit.instDim
+                        color: win.noticeBad ? Theme.swaDangerMi : FaceKit.instDim
                         font.family: Theme.fUi; font.pixelSize: Theme.instTCap
                         elide: Text.ElideMiddle
                     }
@@ -2003,6 +2009,7 @@ AppWindow {
             Text {
                 renderType: Theme.textCrisp
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: hc.label
                 color: hc.on ? FaceKit.text : FaceKit.instDim
                 font.family: Theme.fUi; font.pixelSize: Theme.instTCap
@@ -2026,20 +2033,20 @@ AppWindow {
     }
 
     // opening a big compressed tar means reading all of it: say so while it happens
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, win.hasArch ? 0.55 : 0.2); SwaPool {}
         anchors.fill: parent
         z: 70
         visible: win.loading && win.sheet === ""
-        color: Theme.soften(Theme.void_, win.hasArch ? 0.55 : 0.2)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, win.hasArch ? 0.55 : 0.2)
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
-        Rectangle {
+        Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.92); SwaPool {}
             anchors.centerIn: parent
             width: loadRow.implicitWidth + 2 * Theme.s6
             height: loadRow.implicitHeight + 2 * Theme.s4
             radius: height / 2
-            color: Theme.soften(Theme.void_, 0.92)
+            color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.92)
             border.width: 1
-            border.color: Theme.soften(Theme.accent, 0.6)
+            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.6)
             Row {
                 id: loadRow
                 anchors.centerIn: parent
@@ -2114,7 +2121,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         text: win.mkStat.items && win.mkStat.items[srcRow.modelData] ? win.sizeText(win.mkStat.items[srcRow.modelData].bytes) : ""
                         color: FaceKit.instDim
-                        font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap
                     }
                     AppGhost { compact: true; icon: "x"; onTapped: win.removeSource(srcRow.modelData) }
                 }
@@ -2145,7 +2152,7 @@ AppWindow {
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 SetField { id: mkName; Layout.fillWidth: true; placeholder: qsTr("Archive name"); onAccepted: win.runMake() }
-                Text { renderType: Theme.textCrisp; text: win.mkSuffix; color: FaceKit.instDim; font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap }
+                Text { renderType: Theme.textCrisp; text: win.mkSuffix; color: FaceKit.instDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap }
             }
             AppCap { label: qsTr("Format") }
             AppSeg {
@@ -2201,7 +2208,7 @@ AppWindow {
                     Layout.fillWidth: true
                     text: win.mkDest.replace(Quickshell.env("HOME") || "\u0000", "~")
                     color: FaceKit.text
-                    font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap
                     elide: Text.ElideLeft
                 }
                 SetButton { text: qsTr("Change…"); small: true; ghost: true; onClicked: win.runPick("mkdest", ["pickdir", win.mkDest]) }
@@ -2267,7 +2274,7 @@ AppWindow {
             Layout.fillWidth: true
             text: win.exDest.replace(Quickshell.env("HOME") || "\u0000", "~")
             color: FaceKit.instDim
-            font.family: FaceKit.fNum; font.pixelSize: Theme.instTCap
+            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.instTCap
             elide: Text.ElideLeft
         }
         GridLayout {
@@ -2311,11 +2318,12 @@ AppWindow {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+            textFormat: Text.PlainText
             text: win.exMode === "smart" ? qsTr("One item lands as itself; several land in a new folder named “%1”. Nothing is ever overwritten.").arg(win.stemOf(String(win.arch.name || "")))
                   : win.exMode === "folder" ? qsTr("Everything lands in a new folder named “%1”. Nothing is ever overwritten.").arg(win.stemOf(String(win.arch.name || "")))
                   : win.exPolicy === "replace" ? qsTr("Files that are already there are replaced; the old ones go to the Trash.")
                   : qsTr("Merged into the folder. Files that are already there are never lost unless you choose Replace.")
-            color: win.exMode === "into" && win.exPolicy === "replace" ? Theme.danger : FaceKit.instDim
+            color: win.exMode === "into" && win.exPolicy === "replace" ? Theme.swaDangerMi : FaceKit.instDim
             font.family: Theme.fUi; font.pixelSize: Theme.instTCap
         }
         buttons: [
@@ -2349,7 +2357,7 @@ AppWindow {
                         [qsTr("Contents"), qsTr("%1 files in %2 folders").arg(a.files).arg(a.folders)],
                         [qsTr("Locked"), a.locked ? (a.namesHidden ? qsTr("Yes, names hidden too") : qsTr("Yes")) : qsTr("No")],
                         [qsTr("Changeable"), win.canEdit ? qsTr("Yes") : win.readOnlyWhy],
-                        [qsTr("Modified"), a.mtime ? Qt.formatDateTime(new Date(a.mtime * 1000), "d MMM yyyy hh:mm") : "—"]
+                        [qsTr("Modified"), a.mtime ? Qt.formatDateTime(new Date(a.mtime * 1000), ("d MMM yyyy " + Prefs.timeFmt)) : "—"]
                     ];
                     if (a.kind === "7z") out.push([qsTr("Solid"), a.solid ? qsTr("Yes") : qsTr("No")]);
                     if (a.comment) out.push([qsTr("Comment"), a.comment]);

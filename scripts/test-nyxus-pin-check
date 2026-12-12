@@ -109,8 +109,8 @@ if unshare -rm true 2>/dev/null; then
   mkdir -p "${fakehome}/carol"                       # a user with no pin
   as_root() {   # as_root HOME_FOR_ROOT cmd... ; /home and /opt are the fakes
     local rh="$1"; shift
-    unshare -rm bash -c 'mount --bind "$1" /home && mount --bind "$2" /opt && shift 3 && exec "$@"' \
-      _ "$fakehome" "$fakeopt" x env HOME="$rh" "$@"
+    # order-independent fake /home + /opt: also works when $tmp is under /home (tests/lib/fake-root-mounts.sh, audit R4)
+    unshare -rm bash "${repo_root}/tests/lib/fake-root-mounts.sh" "$fakehome" "$fakeopt" "$tmp" env HOME="$rh" "$@"
   }
   ships
   run 0 "root: bob's pin, lib still shipped"          -- as_root "${tmp}/roothome" "$check"

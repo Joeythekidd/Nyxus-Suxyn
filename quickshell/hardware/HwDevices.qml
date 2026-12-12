@@ -47,7 +47,7 @@ ColumnLayout {
             Layout.preferredWidth: 400
             Layout.minimumWidth: 300
             Layout.fillWidth: true
-            SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+            SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: Theme.s3
@@ -69,12 +69,12 @@ ColumnLayout {
                         implicitWidth: catChip.implicitWidth + Theme.s6 + 14
                         implicitHeight: 26
                         HoverHandler { id: ccHov; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.devCat = "" }
-                        Rectangle { anchors.fill: parent; radius: 13; color: ccHov.hovered ? FaceKit.instWashHot : FaceKit.instWash; border.width: 1; border.color: FaceKit.instLine }
+                        TapHandler { id: rfTap1; onTapped: win.devCat = "" }
+                        RoseFace { bare: Theme.mxBleed; SwaPlate {} plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: ccHov.hovered; anchors.fill: parent; radius: 13; color: ccHov.hovered ? FaceKit.instWashHot : FaceKit.instWash; border.width: 1; border.color: FaceKit.instLine }
                         Row {
                             anchors.centerIn: parent
                             spacing: Theme.s2
-                            Text { renderType: Theme.textCrisp; id: catChip; text: win.catOf(win.devCat).label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; anchors.verticalCenter: parent.verticalCenter }
+                            Text { renderType: Theme.textCrisp; id: catChip; textFormat: Text.PlainText; text: win.catOf(win.devCat).label; color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; anchors.verticalCenter: parent.verticalCenter }
                             GlyphIcon { size: 10; name: "x"; color: FaceKit.instMuted; anchors.verticalCenter: parent.verticalCenter }
                         }
                     }
@@ -176,9 +176,10 @@ ColumnLayout {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: win.selDev ? win.selDev.name : (win.devKey.indexOf("head:") === 0 ? win.catOf(win.devKey.slice(5)).label : qsTr("Pick a device"))
-                color: Theme.text
-                font.family: FaceKit.fTech
+                color: Theme.swaText
+                font.family: Theme.swaTech; font.features: Theme.swaTnum
                 font.pixelSize: Theme.instTTitle
                 font.weight: Font.Bold
                 wrapMode: Text.Wrap
@@ -199,7 +200,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 visible: !!win.selDev && !!win.selDev.problem
                 implicitHeight: probText.implicitHeight + Theme.s4
-                Rectangle { anchors.fill: parent; radius: 6; color: Theme.soften(win.heat, 0.14); border.width: 1; border.color: Theme.soften(win.heat, 0.5) }
+                Rectangle { property color swaInk: Theme.swaFill(win.heat, 0.14); SwaPool {} anchors.fill: parent; radius: 6; color: Theme.mxBleed ? "transparent" : Theme.soften(win.heat, 0.14); border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(win.heat, 0.5) }
                 Text {
                     renderType: Theme.textCrisp
                     id: probText

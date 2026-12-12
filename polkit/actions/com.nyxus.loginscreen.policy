@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
-<!-- NYXUS SDDM login screen polkit policy   rev 2026-12-04 r1 (Q-006, audit S-2)
+<!-- NYXUS SDDM login screen polkit policy   rev 2026-12-11 r2 (Q-006, audit S-2; ship audit M-13)
 
      Both actions name ONE program, the fixed-verb root helper
      /usr/local/libexec/nyxus-loginscreen-helper, and ONE verb of it
@@ -13,6 +13,9 @@
      Before Q-006 both annotated /usr/bin/env, so the password asked for "to
      change the login screen" authorised any root command, kept for five
      minutes by auth_admin_keep. Do not go back to a generic program here.
+     Since M-13 (2026-12-11) both are auth_admin, not auth_admin_keep: one
+     password is good for one change of the login screen, never for five
+     minutes (set-remember, which writes two keys, asks twice).
 
      Element order is the DTD's: description, message, icon_name, defaults,
      annotate. (No double hyphen anywhere in this comment: XML forbids it.)
@@ -28,7 +31,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-loginscreen-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">write</annotate>
@@ -41,7 +44,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-loginscreen-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">install-background</annotate>

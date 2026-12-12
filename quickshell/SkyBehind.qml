@@ -2,7 +2,7 @@
 //
 // Widget chips live on WlrLayer.Bottom over the Headliner (or wallpaper).
 // Overlay / Top popups sit over WINDOWS, so the same panelMid + swell reads
-// as a hole. Painting Theme.elevated under them (TRK-3082 first cut) made a
+// as a hole. Painting Theme.keepElevated under them (TRK-3082 first cut) made a
 // dark teal box and killed the plum mix. This item is the missing layer:
 // the current sky, screen-aligned, opaque, rounded to the pane, UNDER the
 // glass. Windows cannot show through; the glass still mixes like a chip.
@@ -33,7 +33,6 @@ Item {
 
     clip: true
     layer.enabled: root.radius > 0 && root.width > 2 && root.height > 2
-    layer.textureSize: Theme.texSize(width, height)
     layer.smooth: true
     layer.effect: MultiEffect {
         maskEnabled: true
@@ -46,10 +45,9 @@ Item {
         height: root.height
         visible: false
         layer.enabled: true
-        layer.textureSize: Theme.texSize(width, height)
         Rectangle {
             anchors.fill: parent
-            color: Theme.text
+            color: Theme.keepTextValue
             radius: root.radius
             antialiasing: true
         }

@@ -180,15 +180,15 @@ PanelWindow {
     // the horizon seam, low and faint: the same line as the taskbar, so the screen reads as Nyxus
     Rectangle {
         anchors { left: parent.left; right: parent.right }
-        y: Theme.px(parent.height * 0.82)
+        y: parent.height * 0.82
         height: 1
         opacity: sec._p * 0.8
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.00; color: "transparent" }
-            GradientStop { position: 0.30; color: Theme.soften(Theme.lookSeam, 0.6) }
-            GradientStop { position: 0.50; color: Theme.soften(Theme.copper, 0.55) }
-            GradientStop { position: 0.70; color: Theme.soften(Theme.lookSeam, 0.6) }
+            GradientStop { position: 0.30; color: Theme.soften(Theme.seamInk, 0.6) }
+            GradientStop { position: 0.50; color: Theme.soften(Theme.weave, 0.55) }
+            GradientStop { position: 0.70; color: Theme.soften(Theme.seamInk, 0.6) }
             GradientStop { position: 1.00; color: "transparent" }
         }
     }
@@ -240,15 +240,16 @@ PanelWindow {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: Theme.soften(Theme.stateLayer[0], 0.10)
+                color: Theme.soften(Theme.litState[0], 0.10)
                 border.width: 1
-                border.color: Theme.soften(Theme.copper, 0.7)
+                border.color: Theme.soften(Theme.weave, 0.7)
                 Text {
                     anchors.centerIn: parent
                     visible: face.status !== Image.Ready
+                    textFormat: Text.PlainText
                     text: String(sec.fullName || sec.login).charAt(0).toUpperCase()
-                    color: Theme.text
-                    font.family: Theme.fUiTitle; font.weight: Font.DemiBold; font.pixelSize: Theme.tDisplay
+                    color: Theme.swText
+                    font.family: Theme.fUi; font.weight: Font.DemiBold; font.pixelSize: Theme.tDisplay
                     renderType: Theme.textCrisp
                 }
             }
@@ -264,20 +265,21 @@ PanelWindow {
             }
             MultiEffect { anchors.fill: face; source: face; visible: face.status === Image.Ready
                 maskEnabled: true; maskSource: faceMask }
-            Item { id: faceMask; anchors.fill: face; layer.enabled: true; layer.textureSize: Theme.texSize(width, height); visible: false
+            Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
                 Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            textFormat: Text.PlainText
             text: sec.fullName || sec.login
-            color: Theme.text
+            color: Theme.swText
             font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.Light; font.letterSpacing: Theme.trackTitle
             renderType: Theme.textCrisp
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: qsTr("SIGNED IN AS %1").arg(sec.login.toUpperCase())
-            color: Theme.textDim
+            color: Theme.swLabel
             font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro * 2
             renderType: Theme.textCrisp
         }
@@ -329,30 +331,32 @@ PanelWindow {
                     Accessible.description: row.modelData.desc
                     Accessible.focusable: !row.off
                     Accessible.onPressAction: if (!row.off) sec.act(row.modelData.id)
-                    SmoothRect {
+                    RoseFace {
+                        asRow: true; pressed: rfTap1.pressed; hot: !row.off && (rh.hovered || row.kb); edgeInk: row.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent
                         radius: Theme.r2
-                        color: !row.off && (rh.hovered || row.kb) ? Theme.soften(Theme.stateLayer[0], 0.10) : "transparent"
+                        color: !row.off && (rh.hovered || row.kb) ? Theme.soften(Theme.litState[0], 0.10) : "transparent"
                         border.width: row.kb ? Theme.focusW : 1
-                        border.color: row.kb ? Theme.copper : Theme.soften(Theme.lookSeam, !row.off && rh.hovered ? 0.6 : 0.0)
+                        border.color: row.kb ? Theme.weave : Theme.soften(Theme.seamInk, !row.off && rh.hovered ? 0.6 : 0.0)
                     }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
-                        SetGlyph {
+                        SetGlyph { mx: Theme.mx
                             name: row.modelData.icon
                             size: Theme.iconRow
-                            color: row.off ? Theme.textDim : (rh.hovered || row.kb ? Theme.text : Theme.textMuted)
+                            color: row.off ? Theme.swLabel : (rh.hovered || row.kb ? Theme.swText : Theme.swBody)
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
                             Text {
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: row.modelData.label
-                                color: row.off ? Theme.textDim : Theme.text
+                                color: row.off ? Theme.swLabel : Theme.swText
                                 font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.Medium
                                 renderType: Theme.textCrisp
                             }
@@ -360,7 +364,7 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 visible: row.off
                                 text: row.modelData.desc
-                                color: Theme.textDim
+                                color: Theme.swLabel
                                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
                                 renderType: Theme.textCrisp
@@ -368,17 +372,18 @@ PanelWindow {
                         }
                         Text {
                             visible: !!row.modelData.hint
+                            textFormat: Text.PlainText
                             text: row.modelData.hint || ""
-                            color: Theme.textDim
+                            color: Theme.swLabel
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption; font.letterSpacing: Theme.trackMicro
                             renderType: Theme.textCrisp
                         }
                     }
                     HoverHandler { id: rh; enabled: !row.off; cursorShape: Qt.PointingHandCursor
                         onHoveredChanged: if (hovered) { sec.kbId = row.modelData.id; sec.powerOpen = false; } }
-                    TapHandler { enabled: !row.off; onTapped: sec.act(row.modelData.id) }
+                    TapHandler { id: rfTap1; enabled: !row.off; onTapped: sec.act(row.modelData.id) }
                     HoverHandler { id: offHov; enabled: row.off }
-                    SetTooltip { visible: row.off && offHov.hovered; side: "right"; x: row.width + 10; y: Theme.px((row.height - height) / 2); z: 100
+                    SetTooltip { mx: Theme.mx; visible: row.off && offHov.hovered; side: "right"; x: row.width + 10; y: (row.height - height) / 2; z: 100
                         text: qsTr("The login screen holds one session at a time") }
                 }
             }
@@ -394,18 +399,18 @@ PanelWindow {
             Keys.onEnterPressed: function (ev) { sec.pwSubmit(); ev.accepted = true; }
             RowLayout {
                 spacing: Theme.s5
-                SetGlyph { name: "key"; size: Theme.iconRow; color: Theme.textBase }
+                SetGlyph { mx: Theme.mx; name: "key"; size: Theme.iconRow; color: Theme.swBase }
                 ColumnLayout {
                     spacing: 0
-                    Text { text: qsTr("Change password"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                    Text { text: qsTr("For %1 · used to sign in and unlock").arg(sec.login); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                    Text { text: qsTr("Change password"); color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    Text { text: qsTr("For %1 · used to sign in and unlock").arg(sec.login); color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                 }
             }
-            Text { text: qsTr("Current password"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { text: qsTr("Current password"); color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             SetField { id: pwCur; onAccepted: sec.pwSubmit(); onTextChanged: if (text !== "") { sec.pwNote = ""; sec.pwOk = false; } Layout.fillWidth: true; placeholder: qsTr("Current password")
                 Component.onCompleted: inputItem.echoMode = TextInput.Password
                 Accessible.name: qsTr("Current password") }
-            Text { text: qsTr("New password"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+            Text { text: qsTr("New password"); color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             SetField { id: pwNew; onAccepted: sec.pwSubmit(); onTextChanged: if (text !== "") { sec.pwNote = ""; sec.pwOk = false; } Layout.fillWidth: true; placeholder: qsTr("New password")
                 Component.onCompleted: inputItem.echoMode = TextInput.Password
                 Accessible.name: qsTr("New password") }
@@ -416,10 +421,11 @@ PanelWindow {
             Text {
                 Layout.fillWidth: true
                 visible: text !== ""
+                textFormat: Text.PlainText
                 text: sec.pwBusy ? qsTr("Changing…")
                     : sec.pwNote !== "" ? sec.pwNote
                     : (pwAgain.text !== "" && pwAgain.text !== pwNew.text) ? qsTr("The two new passwords do not match.") : ""
-                color: sec.pwOk ? Theme.ok : (sec.pwBusy ? Theme.textMuted : Theme.warn)
+                color: sec.pwOk ? Theme.okMi : (sec.pwBusy ? Theme.swBody : Theme.swWarn)
                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
                 renderType: Theme.textCrisp
@@ -430,7 +436,7 @@ PanelWindow {
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("ENTER CHANGE · ESC BACK")
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
                     renderType: Theme.textCrisp
                 }
@@ -453,16 +459,17 @@ PanelWindow {
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Cancel")
         Accessible.onPressAction: sec.close()
-        SmoothRect {
+        RoseFace {
+            roseRadius: height / 2; small: true; hot: ch.hovered || cancelBtn.kb; pressed: cancelTap.pressed; edgeInk: cancelBtn.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
             anchors.fill: parent
             radius: height / 2
-            color: ch.hovered || cancelBtn.kb ? Theme.soften(Theme.stateLayer[0], 0.12) : Theme.soften(Theme.stateLayer[0], 0.05)
+            color: ch.hovered || cancelBtn.kb ? Theme.soften(Theme.litState[0], 0.12) : Theme.soften(Theme.litState[0], 0.05)
             border.width: cancelBtn.kb ? Theme.focusW : 1
-            border.color: cancelBtn.kb ? Theme.copper : Theme.soften(Theme.lookSeam, 0.6)
+            border.color: cancelBtn.kb ? Theme.weave : Theme.soften(Theme.seamInk, 0.6)
         }
-        Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium; renderType: Theme.textCrisp }
+        Text { anchors.centerIn: parent; text: qsTr("Cancel"); color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.Medium; renderType: Theme.textCrisp }
         HoverHandler { id: ch; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "cancel" }
-        TapHandler { onTapped: sec.close() }
+        TapHandler { id: cancelTap; onTapped: sec.close() }
     }
 
     // keyboard line, bottom-left
@@ -470,7 +477,7 @@ PanelWindow {
         anchors { left: parent.left; bottom: parent.bottom; margins: Theme.s9 }
         opacity: sec._p
         text: sec.view === "password" ? "" : qsTr("↑ ↓ MOVE · ENTER CHOOSE · ESC CANCEL")
-        color: Theme.textDim
+        color: Theme.swLabel
         font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
         renderType: Theme.textCrisp
     }
@@ -487,16 +494,17 @@ PanelWindow {
         Accessible.name: qsTr("Power")
         Accessible.description: qsTr("Sleep, restart or shut down")
         Accessible.onPressAction: sec.act("power")
-        SmoothRect {
+        RoseFace {
+            roseRadius: height / 2; small: true; pressed: rfTap2.pressed; hot: ph.hovered || powerBtn.kb || sec.powerOpen; heat: true; edgeInk: powerBtn.kb || sec.powerOpen ? Theme.weave : "transparent"; edgeInkW: powerBtn.kb ? Theme.focusW : 1
             anchors.fill: parent
             radius: width / 2
-            color: ph.hovered || powerBtn.kb || sec.powerOpen ? Theme.soften(Theme.stateLayer[0], 0.14) : Theme.soften(Theme.stateLayer[0], 0.05)
+            color: ph.hovered || powerBtn.kb || sec.powerOpen ? Theme.soften(Theme.litState[0], 0.14) : Theme.soften(Theme.litState[0], 0.05)
             border.width: powerBtn.kb ? Theme.focusW : 1
-            border.color: powerBtn.kb || sec.powerOpen ? Theme.copper : Theme.soften(Theme.lookSeam, 0.6)
+            border.color: powerBtn.kb || sec.powerOpen ? Theme.weave : Theme.soften(Theme.seamInk, 0.6)
         }
-        SetGlyph { anchors.centerIn: parent; name: "power"; size: Theme.iconRow; color: Theme.text }
+        SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "power"; size: Theme.iconRow; color: Theme.swText }
         HoverHandler { id: ph; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.kbId = "power" }
-        TapHandler { onTapped: sec.act("power") }
+        TapHandler { id: rfTap2; onTapped: sec.act("power") }
     }
     Item {
         id: powerList
@@ -523,22 +531,23 @@ PanelWindow {
                     Accessible.role: Accessible.MenuItem
                     Accessible.name: pr.modelData.label
                     Accessible.onPressAction: sec.act(pr.modelData.id)
-                    SmoothRect {
+                    RoseFace {
+                        asRow: true; pressed: rfTap3.pressed; hot: prh.hovered || pr.kb; edgeInk: pr.kb ? Theme.weave : "transparent"; edgeInkW: Theme.focusW
                         anchors.fill: parent
                         radius: Theme.r1
-                        color: prh.hovered || pr.kb ? Theme.soften(Theme.stateLayer[0], 0.12) : "transparent"
+                        color: prh.hovered || pr.kb ? Theme.soften(Theme.litState[0], 0.12) : "transparent"
                         border.width: pr.kb ? Theme.focusW : 0
-                        border.color: Theme.copper
+                        border.color: Theme.weave
                     }
                     Row {
                         anchors.verticalCenter: parent.verticalCenter
                         x: Theme.s4
                         spacing: Theme.s4
-                        SetGlyph { anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.icon; size: Theme.iconMenu; color: Theme.text }
-                        Text { anchors.verticalCenter: parent.verticalCenter; text: pr.modelData.label; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                        SetGlyph { mx: Theme.mx; anchors.verticalCenter: parent.verticalCenter; name: pr.modelData.icon; size: Theme.iconMenu; color: Theme.swText }
+                        Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: pr.modelData.label; color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: prh; cursorShape: Qt.PointingHandCursor; onHoveredChanged: if (hovered) sec.powerKb = pr.index }
-                    TapHandler { onTapped: sec.act(pr.modelData.id) }
+                    TapHandler { id: rfTap3; onTapped: sec.act(pr.modelData.id) }
                 }
             }
         }

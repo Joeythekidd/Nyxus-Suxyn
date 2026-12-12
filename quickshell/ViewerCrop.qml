@@ -22,7 +22,7 @@ Item {
     readonly property real cb: crop.snap((crop.ed.cropY + crop.ed.cropH) * crop.height)
 
     // ── what is outside the crop is dimmed (picture content is judged on black: content colour) ──
-    readonly property color dim: Theme.soften(Theme.void_, 0.62)
+    readonly property color dim: Theme.soften(Theme.swaVoid, 0.62)
     Rectangle { x: 0; y: 0; width: crop.width; height: crop.ct; color: crop.dim }
     Rectangle { x: 0; y: crop.cb; width: crop.width; height: crop.height - crop.cb; color: crop.dim }
     Rectangle { x: 0; y: crop.ct; width: crop.cl; height: crop.cb - crop.ct; color: crop.dim }
@@ -33,7 +33,7 @@ Item {
         x: crop.cl; y: crop.ct; width: crop.cr - crop.cl; height: crop.cb - crop.ct
         color: "transparent"
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.text, 0.9)
+        border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaTextValue, 0.9)) : Theme.soften(Theme.swaTextValue, 0.9)
     }
     Repeater {
         model: 2
@@ -42,12 +42,12 @@ Item {
             Rectangle {
                 x: crop.snap(crop.cl + (crop.cr - crop.cl) * (parent.index + 1) / 3)
                 y: crop.ct; width: Theme.hair; height: crop.cb - crop.ct
-                color: Theme.soften(Theme.text, 0.30)
+                color: Theme.soften(Theme.swaTextValue, 0.30)
             }
             Rectangle {
                 x: crop.cl; y: crop.snap(crop.ct + (crop.cb - crop.ct) * (parent.index + 1) / 3)
                 width: crop.cr - crop.cl; height: Theme.hair
-                color: Theme.soften(Theme.text, 0.30)
+                color: Theme.soften(Theme.swaTextValue, 0.30)
             }
         }
     }
@@ -67,37 +67,37 @@ Item {
             Rectangle {
                 x: 0; y: br.modelData.top ? 0 : br.height - crop.bw
                 width: br.width; height: crop.bw
-                color: Theme.text
+                color: Theme.swaTextValue
             }
             Rectangle {
                 x: br.modelData.left ? 0 : br.width - crop.bw; y: 0
                 width: crop.bw; height: br.height
-                color: Theme.text
+                color: Theme.swaTextValue
             }
         }
     }
     // edge bars, centred on each side
-    Rectangle { x: Theme.px(crop.snap((crop.cl + crop.cr) / 2 - 10)); y: crop.ct - crop.bw; width: 20; height: crop.bw; color: Theme.text }
-    Rectangle { x: Theme.px(crop.snap((crop.cl + crop.cr) / 2 - 10)); y: crop.cb; width: 20; height: crop.bw; color: Theme.text }
-    Rectangle { x: crop.cl - crop.bw; y: Theme.px(crop.snap((crop.ct + crop.cb) / 2 - 10)); width: crop.bw; height: 20; color: Theme.text }
-    Rectangle { x: crop.cr; y: Theme.px(crop.snap((crop.ct + crop.cb) / 2 - 10)); width: crop.bw; height: 20; color: Theme.text }
+    Rectangle { x: crop.snap((crop.cl + crop.cr) / 2 - 10); y: crop.ct - crop.bw; width: 20; height: crop.bw; color: Theme.swaTextValue }
+    Rectangle { x: crop.snap((crop.cl + crop.cr) / 2 - 10); y: crop.cb; width: 20; height: crop.bw; color: Theme.swaTextValue }
+    Rectangle { x: crop.cl - crop.bw; y: crop.snap((crop.ct + crop.cb) / 2 - 10); width: crop.bw; height: 20; color: Theme.swaTextValue }
+    Rectangle { x: crop.cr; y: crop.snap((crop.ct + crop.cb) / 2 - 10); width: crop.bw; height: 20; color: Theme.swaTextValue }
 
     // size read-out
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.78); SwaPool {}
         readonly property string txt: Math.round(crop.ed.cropW * crop.pxW) + " × " + Math.round(crop.ed.cropH * crop.pxH)
         visible: crop.ed.cropped && (crop.cr - crop.cl) > 96 && (crop.cb - crop.ct) > 56
-        x: Theme.px(crop.snap((crop.cl + crop.cr) / 2 - width / 2))
+        x: crop.snap((crop.cl + crop.cr) / 2 - width / 2)
         y: crop.cb - height - Theme.s4
         width: readout.implicitWidth + 2 * Theme.s4
         height: readout.implicitHeight + Theme.s2 * 2
         radius: Theme.r1
-        color: Theme.soften(Theme.void_, 0.78)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.78)
         Text {
             id: readout
             anchors.centerIn: parent
             text: parent.txt
-            color: Theme.text
-            font.family: Theme.fNum
+            color: Theme.swaTextValue
+            font.family: Theme.swaNum
             font.pixelSize: Theme.tLabel
             font.features: ({ "tnum": 1 })
             renderType: Theme.textCrisp

@@ -22,11 +22,11 @@ RowLayout {
     // QML Settings ▸ Account (pending page until that subject
     // is ported). Never PATH `nyxus-settings`.
     StGlassChip {
+        id: idTile
         Accessible.role: Accessible.Button
         Accessible.name: qsTr("Account settings")
         Accessible.focusable: true
         Accessible.onPressAction: root.openQmlSettings("account")
-        id: idTile
         Layout.preferredHeight: 56
         Layout.alignment: Qt.AlignVCenter
         implicitWidth: idTileRow.implicitWidth + Theme.s5 * 2
@@ -47,7 +47,7 @@ RowLayout {
                 Rectangle {
                     anchors.fill: parent
                     radius: width / 2
-                    color: Theme.teal
+                    color: Theme.swTeal
                     // A ring on hover so the round photo reads as
                     // the clickable thing it is.
                     border.width: idTileHover.hovered ? 2 : 1
@@ -63,8 +63,9 @@ RowLayout {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         visible: facePic.status !== Image.Ready
+                        textFormat: Text.PlainText
                         text: (root.userName.length > 0 ? root.userName.charAt(0) : "n").toUpperCase()
-                        color: Theme.text
+                        color: Theme.swTx
                         font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tTitle
                         font.weight: Font.DemiBold
@@ -95,12 +96,11 @@ RowLayout {
                     id: faceMask
                     anchors.fill: parent
                     layer.enabled: true
-                    layer.textureSize: Theme.texSize(width, height)
                     visible: false
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
-                        color: "black"
+                        color: Theme.mxBleed ? Theme.mbW : "black"
                     }
                 }
             }
@@ -108,8 +108,9 @@ RowLayout {
                 spacing: 2
                 Text {
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: root.userName
-                    color: Theme.text
+                    color: Theme.swTx
                     font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tTitle
                     font.weight: Font.Light
@@ -119,13 +120,14 @@ RowLayout {
                     spacing: Theme.s3
                     Rectangle {
                         Layout.preferredWidth: 6; Layout.preferredHeight: 6; radius: 3
-                        color: Sys.wifiOn ? Theme.ok : Theme.textDim
+                        color: Sys.wifiOn ? Theme.swOk : Theme.swDim
                         Layout.alignment: Qt.AlignVCenter
                     }
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: Sys.wifiName.toUpperCase()
-                        color: Theme.textDim
+                        color: Theme.swDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
@@ -141,7 +143,7 @@ RowLayout {
                         renderType: Theme.textCrisp
                         visible: Sys.uptimeText.length > 0
                         text: "·  UP " + Sys.uptimeText.toUpperCase()
-                        color: Theme.textDim
+                        color: Theme.swDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.letterSpacing: Theme.trackMicro
@@ -167,12 +169,15 @@ RowLayout {
             { glyph: "\uf011", act: "power", label: qsTr("Power") }
         ]
         delegate: StGlassChip {
+            id: idBtn
+            required property var modelData
             Accessible.role: Accessible.Button
             Accessible.name: idBtn.modelData.label
             Accessible.focusable: true
-            Accessible.onPressAction: { if (idBtn.modelData.act === "power") Bus.togglePower(); else { Quickshell.execDetached(["loginctl", "lock-session"]); Bus.launcherOpen = false; } }
-            id: idBtn
-            required property var modelData
+            Accessible.onPressAction: {
+                if (idBtn.modelData.act === "power") Bus.togglePower();
+                else { Quickshell.execDetached(["loginctl", "lock-session"]); Bus.launcherOpen = false; }
+            }
             Layout.preferredWidth: 74; Layout.preferredHeight: 52
             focusLevel: idBtnTap.pressed ? 0.70 : (idBtnHover.hovered ? 1.0 : 0.0)
             edging: 0.70
@@ -183,23 +188,25 @@ RowLayout {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.alignment: Qt.AlignHCenter
+                    textFormat: Text.PlainText
                     text: idBtn.modelData.glyph
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.tBody
                     color: idBtnHover.hovered || idBtnTap.pressed
                            ? (idBtn.modelData.act === "power" ? root.magmaInteractive : root.iceInteractive)
-                           : Theme.textMuted
+                           : Theme.swMuted
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                 }
                 Text {
                     renderType: Theme.textCrisp
                     Layout.alignment: Qt.AlignHCenter
+                    textFormat: Text.PlainText
                     text: idBtn.modelData.label
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
                     font.letterSpacing: Theme.trackMicro
-                    color: idBtnHover.hovered ? Theme.text : Theme.textDim
+                    color: idBtnHover.hovered ? Theme.swTx : Theme.swDim
                 }
             }
             HoverHandler { id: idBtnHover; cursorShape: Qt.PointingHandCursor }

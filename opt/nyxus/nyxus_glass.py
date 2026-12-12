@@ -44,7 +44,7 @@ try:
         RAMP_TEAL, RAMP_PURPLE, RAMP_GOLD, SWEEP, PLUM, INDIGO,
         TEAL_GLOW, GOLD_GLOW, SURFACE, ELEVATED, ORCHID, VIOLET,
         MAGMA_BASE, MAGMA_GLOW,
-        # ── THE WIDGET MATERIAL ────────────────────────────────
+        # ── THE WIDGET MATERIAL (TRK-3270) ────────────────────────────────
         # One declaration, in nyxus_palette, lifted from shell/Theme.qml.
         # Gate 13ul resolves every one of these against that module, so a
         # rung cannot be renamed here and left dangling there.
@@ -65,7 +65,7 @@ try:
         # back, which is the same reason `13q11` prefers derivation to a
         # membership check: a name in scope is a use waiting to happen.
         CARD_SEAM, CARD_RULE, CARD_GLOW,
-        # ── THE GLASS EDGE, layer 3 of the canonical five ──────
+        # ── THE GLASS EDGE, layer 3 of the canonical five (TRK-3372) ──────
         # `shell/GlassEdge.qml` with `body: 0`, transcribed. Same rule as
         # the block above: declared once in nyxus_palette, derived there
         # from shell/Theme.qml, never retyped at a call site.
@@ -152,31 +152,31 @@ except ImportError as _palette_err:                   # pragma: no cover
     MAGMA_BASE = "#a33214"; MAGMA_GLOW = "#ff7847"
     SURFACE = "#040b0e"; ELEVATED = "#071318"
     SWELL_GROUND_TOP = "rgba(2, 4, 5, 0.84)"
-    SWELL_GROUND_MID = "rgba(1, 3, 4, 0.89)"
-    SWELL_GROUND_FOOT = "rgba(1, 2, 4, 0.93)"
-    PANEL_MID = "rgba(3, 7, 9, 0.34)"; SHELF_DEEP = "rgba(3, 8, 10, 0.34)"
-    GLACIER_INTERACTIVE = "#7fe8ff"; GLACIER_DEEP = "#274b7a"
-    GLACIER_HAIRLINE = "#4f7fa6"; GLACIER_PRIMARY = "#b7e6f2"
-    GLACIER_PEAK = "#eefcff"
-    CARD_SEAM = "rgba(79, 127, 166, 0.45)"   # widget border: glacier[4] @ 45%
-    CARD_RULE = "rgba(79, 127, 166, 0.34)"
-    CARD_GLOW = "rgba(79, 127, 166, 0.14)"
+    SWELL_GROUND_MID = "rgba(3, 2, 8, 0.89)"
+    SWELL_GROUND_FOOT = "rgba(3, 2, 8, 0.93)"
+    PANEL_MID = "rgba(6, 4, 14, 0.34)"; SHELF_DEEP = "rgba(7, 5, 17, 0.34)"
+    GLACIER_INTERACTIVE = "#cba0ff"; GLACIER_DEEP = "#3a268a"
+    GLACIER_HAIRLINE = "#7c70e0"; GLACIER_PRIMARY = "#d9d5ff"
+    GLACIER_PEAK = "#fbf4ff"
+    CARD_SEAM = "rgba(124, 112, 224, 0.45)"   # widget border: glacier[4] @ 45%
+    CARD_RULE = "rgba(124, 112, 224, 0.34)"
+    CARD_GLOW = "rgba(124, 112, 224, 0.14)"
     GLASS_CROWN = "rgba(209, 224, 255, 0.38)"
-    GLASS_LIP = "rgba(3, 10, 12, 0.52)"
-    GLASS_LIP_OUT = "rgba(3, 10, 12, 0.00)"
+    GLASS_LIP = "rgba(8, 5, 20, 0.52)"
+    GLASS_LIP_OUT = "rgba(8, 5, 20, 0.00)"
     GLASS_SHEEN = "rgba(237, 241, 255, 0.055)"
     GLASS_SHEEN_OUT = "rgba(237, 241, 255, 0.000)"
     GLAZE_TOP = "rgba(237, 241, 255, 0.030)"   # widget: neutral lift, no teal glaze (audit 2026-09-08)
     GLAZE_MID = "rgba(237, 241, 255, 0.030)"
     GLAZE_FOOT = "rgba(237, 241, 255, 0.030)"
-    BLEED_A = "rgba(174, 32, 108, 0.000)"; BLEED_A_OUT = "rgba(174, 32, 108, 0.000)"
-    BLEED_B = "rgba(10, 162, 214, 0.000)"; BLEED_B_OUT = "rgba(10, 162, 214, 0.000)"
-    BLEED_C = "rgba(137, 25, 85, 0.000)"; BLEED_C_OUT = "rgba(137, 25, 85, 0.000)"
+    BLEED_A = "rgba(255, 79, 158, 0.000)"; BLEED_A_OUT = "rgba(255, 79, 158, 0.000)"
+    BLEED_B = "rgba(61, 107, 255, 0.000)"; BLEED_B_OUT = "rgba(61, 107, 255, 0.000)"
+    BLEED_C = "rgba(176, 36, 120, 0.000)"; BLEED_C_OUT = "rgba(176, 36, 120, 0.000)"
     TRACK_MICRO = "1.4px"; SIZE_MICRO = "9px"; SIZE_CAPTION = "10px"
     GREY_MID = "#c9d0e8"
     MAGMA_PEAK = "#f7a83b"; GREEN_DIM = "#09c36c"
-    LOAD_CALM = "#b7e6f2"; LOAD_BUSY = "#d8a464"; LOAD_HOT = "#ff7847"
-    LOAD_CALM_PEAK = "#eefcff"
+    LOAD_CALM = "#d9d5ff"; LOAD_BUSY = "#d8a464"; LOAD_HOT = "#ff7847"
+    LOAD_CALM_PEAK = "#fbf4ff"
     LOAD_BUSY_PEAK = LOAD_HOT_PEAK = "#f7a83b"
     LOAD_BUSY_AT = 60; LOAD_HOT_AT = 85
 
@@ -237,7 +237,7 @@ INDIGO_GLOW = "#7a63f0"          # ladders.indigo.glow
 RAMP_VIOLET_UI = (ORCHID, VIOLET_BODY, VIOLET)      # glow -> body -> accent
 RAMP_INDIGO_UI = (INDIGO_GLOW, INDIGO_BODY, INDIGO)
 # glacier[6] peak / glacier[5] primary / glacier[0] interactive — legal fills.
-# By NAME since these three were typed as literals here and in five
+# By NAME since TRK-3270: these three were typed as literals here and in five
 # other app-layer files, so a rung could move in one and not the others.
 RAMP_GLACIER_UI = (GLACIER_PEAK, GLACIER_PRIMARY, GLACIER_INTERACTIVE)
 
@@ -583,7 +583,7 @@ window, .background {{
 /* The signature rule every window wears at the top, so the whole system
  * reads as one product.
  *
- * ⚠ 2026-08-28: this was the five-stop `SWEEP_UI` -- azure,
+ * ⚠ 2026-08-28 (TRK-3271): this was the five-stop `SWEEP_UI` -- azure,
  * indigo, violet, violet, plum. It is the loudest thing in an app window
  * and the widgets have no equivalent of it, so it was also the single
  * biggest reason an app did not read as one of them. The ELEMENT is kept
@@ -629,7 +629,7 @@ frame, .boxed-list, .toolbar-card {{{widget_face()}
  * stack -- so a selected card is the same material lit from inside, and the
  * seam takes the peak rung.
  *
- * ⚠ this used to restate the layer list by hand -- wash, ramp,
+ * ⚠ TRK-3372: this used to restate the layer list by hand -- wash, ramp,
  * paint -- which meant selecting a card DELETED its crown, lip, sheen, glaze
  * and bleed, because a second `background-image` replaces the first list
  * entirely rather than adding to it. That is the whole stack collapsing on a

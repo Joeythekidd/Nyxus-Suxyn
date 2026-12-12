@@ -247,11 +247,15 @@ class Transactions(Base):
         self.assertTrue(d["ok"], d)
         self.assertIn("paccache -rk2", self.calls())
 
-    def test_legacy_helper_falls_back_to_pkexec_pacman(self):
+    def test_legacy_helper_refuses_instead_of_pkexec_pacman(self):
+        # ship audit M-13: an old helper without the verb no longer falls back to a bare
+        # pkexec pacman (that was com.nyxus.updater.helper, auth_admin_keep = any root command)
         write_exec(self.stub / "nyxus-pkg-helper", LEGACY_HELPER)
         d, _ = self.done("remove", "pacman", "gimp")
-        self.assertTrue(d["ok"], d)
-        self.assertIn("pkexec %s/pacman -Rs --noconfirm gimp" % self.stub, self.calls())
+        self.assertFalse(d["ok"], d)
+        self.assertIn("newer package helper", d["error"])
+        self.assertIn("no password was asked", d["error"])
+        self.assertFalse([c for c in self.calls() if "pacman" in c or "pkexec" in c], self.calls())
 
     def test_rollback_passes_the_pair_that_was_shown(self):
         d, _ = self.done("rollback", "pacman", "--expect=69..70")

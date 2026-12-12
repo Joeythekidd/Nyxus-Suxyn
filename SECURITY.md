@@ -9,8 +9,8 @@ builder, and documentation.
 Most of it is user-level and requests no root at all. The parts that do are
 small, named, and listed here:
 
-- `libexec/` — six helpers installed to `/usr/local/libexec` and run as root
-  by design. They are the privilege boundary: `nyxus-greet-auth` (the
+- `libexec/` — 18 helpers installed to `/usr/local/libexec`, most of them run
+  as root by design. They are the privilege boundary. Among them: `nyxus-greet-auth` (the
   greeter's PAM conversation), `nyxus-pkg-helper` (the Store's package
   installs), `nyxus-update-helper`, `nyxus-backup-helper`,
   `nyxus-sound-system-default`, and `nyxus-welcome-helper` (the welcome

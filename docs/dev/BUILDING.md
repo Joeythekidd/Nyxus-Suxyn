@@ -5,8 +5,7 @@ shell runs, how to check a change before it goes anywhere, and how to test it
 without touching a live desktop. For writing an app see `APP-GUIDE.md`, for
 the command surface `IPC.md`, for shipping `PACKAGING.md`. The product
 rules are in `docs/design/NYXUS-DESIGN-GUIDE.md`, the install-level
-dependencies in `DEPENDENCIES.md`, the day-to-day source workflow in
-`MAINTAINING.md`.
+dependencies in `DEPENDENCIES.md`.
 
 ## 1. How the repository is laid out
 
@@ -19,7 +18,7 @@ dependencies in `DEPENDENCIES.md`, the day-to-day source workflow in
 | `opt/nyxus/` | Python programs and helpers installed to `/opt/nyxus` (account, agenda, installer pieces, others). |
 | `hypr/` | Hyprland configuration (`hyprland.conf`, `conf.d/`, `hypridle.conf`, lock config, scripts). |
 | `libexec/`, `polkit/`, `systemd/`, `skel/`, `security/` | Privileged helpers, polkit rules and actions, system and user units, default per-user config, security assets. |
-| `fonts/`, `icons/`, `sounds/`, `docs/assets/`, `quickshell/*.png` | Shipped assets (see `docs/LICENSES-AUDIT.md`). |
+| `fonts/`, `icons/`, `sounds/`, `docs/assets/`, `quickshell/*.png` | Shipped assets (see `docs/ASSET-MANIFEST.md`). |
 | `engine/` | The native (C++/CMake) engine pieces. |
 | `iso-builder/` | The ISO profile and baker (`build-iso.sh`, `packages.x86_64`, `required-commands.txt`). |
 | `packaging/` | PKGBUILDs for the `[nyxus]` pacman repository. |
@@ -27,7 +26,7 @@ dependencies in `DEPENDENCIES.md`, the day-to-day source workflow in
 | `tools/` | Maintainer tools: `nyxus-harvest`, `apply-shell.sh`, `nyxus-release`, `nyxus-bake`, preflight. |
 | `scripts/` | Checks and generators (`check-all.sh`, `check-deps.py`, `check_qml.py`, `build-shaders.sh`, `gen-ipc-doc.py`). |
 | `tests/` | `qs-loadtest.sh` (headless load test), Python tests. |
-| `machines/` | Per-machine files that must never ship in the ISO (not part of the public tree). |
+| `machines/` | Per-machine files that must never ship in the ISO. |
 | `REDESIGN/` | Design grammar, checklists and briefs from the redesign. |
 
 ## 2. How the shell runs
@@ -160,6 +159,7 @@ live system --tools/nyxus-harvest--> repo --tools/apply-shell.sh--> live system
   configuration onto the current user, after taking a timestamped backup in
   `~/.local/share/nyxus/shell-bak-<stamp>/` (with a `RESTORE.txt`). It does not
   touch greetd, initramfs or `/etc`.
-- Commit small and often; the commit history and Btrfs snapshots are the
-  undo.
+- The repository is **local only**: no remotes, no pushing. Other machines
+  pull over SSH. Commit small and often; the commit history and Btrfs
+  snapshots are the undo.
 - Never delete user data, records, logs or backups as a "cleanup". Ask.

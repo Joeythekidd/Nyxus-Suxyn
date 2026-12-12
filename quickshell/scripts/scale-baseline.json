@@ -1,0 +1,277 @@
+{
+ "_note": "check-scale.py ratchet: counts may only go down. Regenerate on purpose with --update-baseline.",
+ "_totals": {
+  "gap": 87,
+  "time": 30,
+  "type": 63
+ },
+ "files": {
+  "ArcadeWheel.qml": {
+   "time": 2
+  },
+  "Archive.qml": {
+   "gap": 1
+  },
+  "Bar.qml": {
+   "gap": 2,
+   "type": 1
+  },
+  "BarSeam.qml": {
+   "time": 2
+  },
+  "BtPair.qml": {
+   "type": 1
+  },
+  "CalEditor.qml": {
+   "gap": 1
+  },
+  "CalMiniMonth.qml": {
+   "gap": 1
+  },
+  "CalendarApp.qml": {
+   "gap": 2
+  },
+  "CardDetailModal.qml": {
+   "gap": 4,
+   "type": 1
+  },
+  "Cards.qml": {
+   "gap": 1
+  },
+  "ClockApp.qml": {
+   "gap": 1
+  },
+  "Condition.qml": {
+   "gap": 3
+  },
+  "DeepShadow.qml": {
+   "gap": 3
+  },
+  "DropGlance.qml": {
+   "gap": 1
+  },
+  "DynamicArtBackground.qml": {
+   "time": 1
+  },
+  "Editor.qml": {
+   "gap": 1,
+   "type": 1
+  },
+  "FloorCover.qml": {
+   "type": 1
+  },
+  "FloorDoor.qml": {
+   "type": 1
+  },
+  "FloorGlow.qml": {
+   "gap": 1,
+   "type": 2
+  },
+  "FloorHero.qml": {
+   "gap": 1,
+   "type": 2
+  },
+  "FloorKiosk.qml": {
+   "gap": 1,
+   "type": 3
+  },
+  "FloorMarquee.qml": {
+   "gap": 1,
+   "type": 5
+  },
+  "FloorMovies.qml": {
+   "type": 3
+  },
+  "FloorNowPlaying.qml": {
+   "gap": 1,
+   "type": 1
+  },
+  "FloorPageMusic.qml": {
+   "type": 2
+  },
+  "FloorPosterArt.qml": {
+   "gap": 2,
+   "type": 1
+  },
+  "FloorSign.qml": {
+   "type": 2
+  },
+  "FogMusic.qml": {
+   "type": 1
+  },
+  "FrostedGlassCard.qml": {
+   "gap": 1,
+   "time": 6
+  },
+  "HotTicker.qml": {
+   "gap": 1,
+   "time": 1
+  },
+  "LayerLabCard.qml": {
+   "type": 1
+  },
+  "Mail.qml": {
+   "gap": 1,
+   "type": 3
+  },
+  "MailSetup.qml": {
+   "type": 2
+  },
+  "MailSheets.qml": {
+   "type": 1
+  },
+  "MbVitalsFace.qml": {
+   "gap": 4
+  },
+  "Media.qml": {
+   "gap": 1
+  },
+  "MediaNow.qml": {
+   "time": 2
+  },
+  "MediaViz.qml": {
+   "time": 2
+  },
+  "MxClockFace.qml": {
+   "gap": 4,
+   "type": 1
+  },
+  "MxDigits.qml": {
+   "type": 1
+  },
+  "MxVitalsFace.qml": {
+   "gap": 8
+  },
+  "Notes.qml": {
+   "gap": 1
+  },
+  "PhoneDigits.qml": {
+   "type": 1
+  },
+  "PhoneHero.qml": {
+   "type": 3
+  },
+  "PhoneImportSheet.qml": {
+   "type": 1
+  },
+  "PhotosMap.qml": {
+   "gap": 1
+  },
+  "PowerMenu.qml": {
+   "gap": 1
+  },
+  "Reader.qml": {
+   "type": 1
+  },
+  "ReaderPdf.qml": {
+   "gap": 4
+  },
+  "ReaderShelf.qml": {
+   "type": 1
+  },
+  "RoomGrid.qml": {
+   "gap": 1
+  },
+  "Screensaver.qml": {
+   "type": 1
+  },
+  "SecurityScreen.qml": {
+   "gap": 1
+  },
+  "SessionEnd.qml": {
+   "time": 1
+  },
+  "SetHubDock.qml": {
+   "gap": 2,
+   "type": 1
+  },
+  "SetInstHome.qml": {
+   "gap": 1
+  },
+  "SetPartBar.qml": {
+   "gap": 1
+  },
+  "SetReadout.qml": {
+   "gap": 1
+  },
+  "SetStateTile.qml": {
+   "gap": 1
+  },
+  "SetStorageBar.qml": {
+   "gap": 2
+  },
+  "Settings.qml": {
+   "gap": 2
+  },
+  "ShotCountdownCard.qml": {
+   "time": 1,
+   "type": 1
+  },
+  "SnapPreview.qml": {
+   "gap": 1,
+   "time": 4
+  },
+  "StarTrack.qml": {
+   "time": 1
+  },
+  "SwirlChip.qml": {
+   "time": 1
+  },
+  "ToastCard.qml": {
+   "gap": 1
+  },
+  "Viewer.qml": {
+   "gap": 1
+  },
+  "Welcome.qml": {
+   "gap": 1,
+   "time": 1
+  },
+  "WidgetColumn.qml": {
+   "gap": 2,
+   "type": 9
+  },
+  "WidgetGalleryTile.qml": {
+   "gap": 3,
+   "type": 4
+  },
+  "WinBars.qml": {
+   "gap": 1
+  },
+  "files/FiProgress.qml": {
+   "time": 1
+  },
+  "files/FiTabChip.qml": {
+   "gap": 1
+  },
+  "hardware/HwDevices.qml": {
+   "gap": 1
+  },
+  "hardware/HwDrivers.qml": {
+   "gap": 1
+  },
+  "hardware/HwNoticeRow.qml": {
+   "gap": 1
+  },
+  "mimir.qml": {
+   "gap": 3,
+   "time": 2,
+   "type": 3
+  },
+  "storekit/StoreDetail.qml": {
+   "time": 1
+  },
+  "storekit/StoreHome.qml": {
+   "time": 1
+  },
+  "sysmon/SmCpu.qml": {
+   "gap": 1
+  },
+  "sysmon/SmNotice.qml": {
+   "gap": 1
+  },
+  "sysmon/SmProcesses.qml": {
+   "gap": 1
+  }
+ }
+}

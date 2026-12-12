@@ -17,7 +17,7 @@ ColumnLayout {
         Text {
             renderType: Theme.textCrisp
             text: qsTr("Processes")
-            color: Theme.text
+            color: Theme.swaText
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tDisplay
             font.weight: Font.DemiBold
@@ -44,11 +44,12 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         spacing: Theme.s3
-        Rectangle {
+        RoseFace {
+            plain: true; asField: true; hot: filtHov.hovered
             Layout.fillWidth: true
             Layout.preferredHeight: 32
             radius: Theme.r1
-            color: Theme.soften(Theme.void_, 0.62)
+            color: Theme.soften(Theme.swaVoid, 0.62)
             border.width: 1
             border.color: Theme.soften(win.iceHairline, filtHov.hovered ? 0.85 : 0.45)
             TextInput {
@@ -57,7 +58,7 @@ ColumnLayout {
                 FieldMenu { target: filtField }   // Phase 10: Cut / Copy / Paste / Select all
                 anchors.fill: parent
                 anchors.margins: 8
-                color: Theme.text
+                color: Theme.swaText
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 clip: true
@@ -158,80 +159,75 @@ ColumnLayout {
                     width: procCol.width
                     height: 30
                     readonly property bool on: win.selPid === modelData.pid
-                    // hover grows sharp (owner 12-04): this item keeps its layout size; `prowFace` below is its real, whole-pixel size
-                    property real hv: pTap.pressed ? 0.985 : (pHov.hovered ? 1.012 : 1.0)
-                    Behavior on hv {
+                    scale: pTap.pressed ? 0.985 : (pHov.hovered ? 1.012 : 1.0)
+                    Behavior on scale {
                         NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuint }
                     }
-                    Item {
-                        id: prowFace
-                        anchors.centerIn: parent
-                        width: Theme.grow(parent.width, prow.hv); height: Theme.grow(parent.height, prow.hv)
-                        CutRect {
-                            anchors.fill: parent
-                            radius: Theme.r1
-                            color: prow.on ? Theme.elevated : Theme.shelfNone
-                            borderWidth: (prow.on || pHov.hovered) ? 1 : 0
-                            borderColor: pHov.hovered ? win.iceFocus : Theme.soften(win.iceHairline, 0.70)
+                    CutRect {
+                        anchors.fill: parent
+                        radius: Theme.r1
+                        color: prow.on ? Theme.swaElevated : Theme.swaShelfNone
+                        borderWidth: (prow.on || pHov.hovered) ? 1 : 0
+                        borderColor: pHov.hovered ? win.iceFocus : Theme.soften(win.iceHairline, 0.70)
+                    }
+                    Rectangle {
+                        width: 3
+                        height: parent.height - 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        radius: 1
+                        color: Theme.swaIcePrime
+                        opacity: Math.max(0.15, Math.min(1, Number(prow.modelData.cpu || 0) / 40))
+                    }
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.s4
+                        anchors.rightMargin: Theme.s3
+                        spacing: Theme.s3
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.preferredWidth: 56
+                            text: String(prow.modelData.pid)
+                            color: FaceKit.instDim
+                            font.family: Theme.swaNum
+                            font.pixelSize: Theme.tCaption
+                            font.features: ({ "tnum": 1 })
+                            elide: Text.ElideRight
+                            clip: true
                         }
-                        Rectangle {
-                            width: 3
-                            height: parent.height - 6
-                            anchors.verticalCenter: parent.verticalCenter
-                            radius: 1
-                            color: Theme.tokenAccentPrimary
-                            opacity: Math.max(0.15, Math.min(1, Number(prow.modelData.cpu || 0) / 40))
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            text: win.n(prow.modelData.name)
+                            color: Theme.swaText
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tCaption
+                            elide: Text.ElideRight
+                            clip: true
                         }
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.s4
-                            anchors.rightMargin: Theme.s3
-                            spacing: Theme.s3
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.preferredWidth: 56
-                                text: String(prow.modelData.pid)
-                                color: FaceKit.instDim
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tCaption
-                                font.features: ({ "tnum": 1 })
-                                elide: Text.ElideRight
-                                clip: true
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.fillWidth: true
-                                text: win.n(prow.modelData.name)
-                                color: Theme.text
-                                font.family: Theme.fUi
-                                font.pixelSize: Theme.tCaption
-                                elide: Text.ElideRight
-                                clip: true
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.preferredWidth: 56
-                                text: Number(prow.modelData.cpu || 0).toFixed(1)
-                                color: FaceKit.instMuted
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tCaption
-                                font.features: ({ "tnum": 1 })
-                                horizontalAlignment: Text.AlignRight
-                                elide: Text.ElideRight
-                                clip: true
-                            }
-                            Text {
-                                renderType: Theme.textCrisp
-                                Layout.preferredWidth: 72
-                                text: win.mib(prow.modelData.rss)
-                                color: FaceKit.instMuted
-                                font.family: Theme.fNum
-                                font.pixelSize: Theme.tCaption
-                                font.features: ({ "tnum": 1 })
-                                horizontalAlignment: Text.AlignRight
-                                elide: Text.ElideRight
-                                clip: true
-                            }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.preferredWidth: 56
+                            text: Number(prow.modelData.cpu || 0).toFixed(1)
+                            color: FaceKit.instMuted
+                            font.family: Theme.swaNum
+                            font.pixelSize: Theme.tCaption
+                            font.features: ({ "tnum": 1 })
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                            clip: true
+                        }
+                        Text {
+                            renderType: Theme.textCrisp
+                            Layout.preferredWidth: 72
+                            text: win.mib(prow.modelData.rss)
+                            color: FaceKit.instMuted
+                            font.family: Theme.swaNum
+                            font.pixelSize: Theme.tCaption
+                            font.features: ({ "tnum": 1 })
+                            horizontalAlignment: Text.AlignRight
+                            elide: Text.ElideRight
+                            clip: true
                         }
                     }
                     HoverHandler { id: pHov; cursorShape: Qt.PointingHandCursor }

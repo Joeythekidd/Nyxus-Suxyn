@@ -61,6 +61,7 @@ Item {
     }
 
     onShownChanged: Qt.callLater(strip._measure)
+    onVisibleChanged: if (Theme.mxBleed && strip.visible) Qt.callLater(strip._measure)      // made on a hidden page, nothing could be measured then
 
     visible: strip.shown.length > 0
     Layout.fillWidth: true
@@ -88,6 +89,7 @@ Item {
                 width: strip.tileW
                 onTapped: strip.tapped(modelData.at)
                 Component.onCompleted: strip._measure()
+                onImplicitWidthChanged: if (Theme.mxBleed) Qt.callLater(strip._measure)      // the label font can arrive after the first measure: a clipped label
             }
         }
     }

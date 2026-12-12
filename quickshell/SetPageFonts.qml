@@ -17,7 +17,7 @@ pragma ComponentBehavior: Bound
 // the next time they start, which is a Qt fact rather than a bug here, and the
 // page says so rather than pretending otherwise.
 //
-// until 2026-09-16 this page had to admit that "the shell's own type
+// TRK-4210: until 2026-09-16 this page had to admit that "the shell's own type
 // is still Theme.qml". That was the bug: Theme hardcoded the same families and
 // pixel ladder no matter what this page saved. Theme now resolves
 // ui_font_family/ui_font_mono and scales its ladder from ui_font_size ×
@@ -32,6 +32,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -101,7 +102,7 @@ SetPage {
     readonly property string family: SettingsStore.stringValue("ui_font_family", "Inter")
     readonly property int    size:   SettingsStore.numberValue("ui_font_size", 11)
     readonly property string mono:   SettingsStore.stringValue("ui_font_mono", "JetBrainsMono Nerd Font")
-    // this was `ui_font_scale` — a SECOND spelling of `font_scale`,
+    // TRK-3463: this was `ui_font_scale` — a SECOND spelling of `font_scale`,
     // the exact WIP-108 defect the Accessibility header documents. Both pages
     // wrote gsettings text-scaling-factor from their own key, so the last
     // page visited silently overwrote the other's scale and each then
@@ -177,16 +178,7 @@ SetPage {
           + "\n"
           + "            # Rendering, for everything at once.\n"
           + "            mkdir -p \"$HOME/.config/fontconfig\"\n"
-          + "            fc=\"$HOME/.config/fontconfig/fonts.conf\"\n"
-          + "            # The shell's own crisp-text block (NYXUS-SHELL-TEXT) is a separate choice, made by its\n"
-          + "            # installer and taken back by its undo, never by this page. It is written again ONLY if\n"
-          + "            # the file already carries it, so a save here never switches it on and never brings it\n"
-          + "            # back after it was removed. While Hinting is off it is held back (one comment line\n"
-          + "            # remembers the choice) and it returns when Hinting is switched on again.\n"
-          + "            shelltext=0\n"
-          + "            if [ -f \"$fc\" ] && grep -q -e NYXUS-SHELL-TEXT-BEGIN -e NYXUS-SHELL-TEXT-HELD \"$fc\"; then shelltext=1; fi\n"
-          + "            {\n"
-          + "            cat <<EOF\n"
+          + "            cat > \"$HOME/.config/fontconfig/fonts.conf\" <<EOF\n"
           + "<?xml version=\"1.0\"?>\n"
           + "<!DOCTYPE fontconfig SYSTEM \"fonts.dtd\">\n"
           + "<!-- Written by NYXUS Settings. Edit it there, not here. -->\n"
@@ -199,31 +191,6 @@ SetPage {
           + "    <edit name=\"lcdfilter\" mode=\"assign\"><const>lcddefault</const></edit>\n"
           + "    <edit name=\"embeddedbitmap\" mode=\"assign\"><bool>false</bool></edit>\n"
           + "  </match>\n"
-          + "EOF\n"
-          + "            if [ \"$shelltext\" = 1 ] && [ \"$hint\" = true ]; then cat <<EOF\n"
-          + "  <!-- NYXUS-SHELL-TEXT-BEGIN: the desktop shell only. Whole-pixel stems, grey antialiasing. -->\n"
-          + "  <match target=\"font\">\n"
-          + "    <test name=\"prgname\" target=\"pattern\" compare=\"eq\"><string>quickshell</string></test>\n"
-          + "    <edit name=\"antialias\" mode=\"assign\"><bool>true</bool></edit>\n"
-          + "    <edit name=\"hinting\" mode=\"assign\"><bool>true</bool></edit>\n"
-          + "    <edit name=\"hintstyle\" mode=\"assign\"><const>hintfull</const></edit>\n"
-          + "    <edit name=\"autohint\" mode=\"assign\"><bool>true</bool></edit>\n"
-          + "    <edit name=\"rgba\" mode=\"assign\"><const>none</const></edit>\n"
-          + "  </match>\n"
-          + "  <match target=\"font\">\n"
-          + "    <test name=\"prgname\" target=\"pattern\" compare=\"eq\"><string>qs</string></test>\n"
-          + "    <edit name=\"antialias\" mode=\"assign\"><bool>true</bool></edit>\n"
-          + "    <edit name=\"hinting\" mode=\"assign\"><bool>true</bool></edit>\n"
-          + "    <edit name=\"hintstyle\" mode=\"assign\"><const>hintfull</const></edit>\n"
-          + "    <edit name=\"autohint\" mode=\"assign\"><bool>true</bool></edit>\n"
-          + "    <edit name=\"rgba\" mode=\"assign\"><const>none</const></edit>\n"
-          + "  </match>\n"
-          + "  <!-- NYXUS-SHELL-TEXT-END -->\n"
-          + "EOF\n"
-          + "            elif [ \"$shelltext\" = 1 ]; then\n"
-          + "              echo \"  <!-- NYXUS-SHELL-TEXT-HELD: crisp shell text is chosen; it is off while Hinting is off in Settings, Fonts -->\"\n"
-          + "            fi\n"
-          + "            cat <<EOF\n"
           + "  <match target=\"pattern\">\n"
           + "    <edit name=\"dpi\" mode=\"assign\"><double>96</double></edit>\n"
           + "  </match>\n"
@@ -235,7 +202,6 @@ SetPage {
           + "  <alias><family>monospace</family><prefer><family>$mono</family></prefer></alias>\n"
           + "</fontconfig>\n"
           + "EOF\n"
-          + "            } > \"$fc\"\n"
           + "[ $? -eq 0 ] || rc=1\n"
           + "exit $rc\n",
            "sh", page.family, String(page.size), page.mono,
@@ -260,7 +226,28 @@ SetPage {
     // its chip the interface family ("JetBrainsMono Nerd Font" beside a green "Inter"), two answers
     // to one question. It now names the interface face and size in the title, the rest in the
     // caption, and carries no chip (a family name is a value, not a status).
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "type"; artState: ({ face: page.family, v: Math.min(1, Theme.typeScale / 2) })
+            title: page.family
+            status: page.probed ? qsTr("%1 pt").arg(page.size) : qsTr("Reading"); statusTone: page.probed ? "ok" : "dim"
+            sub: qsTr("The face of the desktop. Code and terminals are set in %1.").arg(page.mono)
+            live: ColumnLayout { Layout.fillWidth: true; spacing: 2
+                Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: qsTr("The quick brown fox jumps over the lazy dog"); color: Theme.mbW; font.family: page.family; font.pixelSize: Theme.typePx(20); elide: Text.ElideRight; renderType: Theme.textCrisp }
+                Text { Layout.fillWidth: true; textFormat: Text.PlainText; text: "0123456789  {}[]()  il1I O0  => != "; color: Theme.mbT2; font.family: page.mono; font.pixelSize: Theme.typePx(13); elide: Text.ElideRight; renderType: Theme.textCrisp } }
+            reads: [
+                { label: qsTr("Installed"), value: page.probed ? String(page.families.length) : "", note: qsTr("%1 of them for code").arg(page.monoFamilies.length) },
+                { label: qsTr("Scale"), value: String(Math.round(Theme.typeScale * 100)), unit: "%", frac: Math.min(1, Theme.typeScale / 2), note: qsTr("everywhere at once") },
+                { label: qsTr("Yours"), value: page.userFontsRead ? String(page.userFonts.length) : "", note: page.userFontsFailed ? qsTr("not readable") : page.userFontsRead ? qsTr("added by you") : qsTr("Reading…") } ]
+            SetButton { text: qsTr("Accessibility"); icon: "access"; onClicked: Bus.openSettings("access") }
+            SetButton { text: qsTr("Appearance"); icon: "brush"; onClicked: Bus.openSettings("appearance") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Type")
         tone: page.tone
 
@@ -344,7 +331,7 @@ SetPage {
             sub: qsTr("Enlarges text and the space around it")
 
             SetSlider {
-                // `font_scale`, at the schema's own legal range —
+                // TRK-3463: `font_scale`, at the schema's own legal range —
                 // 0.8–2.0 here used to save values the migration then clamped.
                 key: "font_scale"
                 tone: page.tone
@@ -364,7 +351,7 @@ SetPage {
                 renderType: Theme.textCrisp
                 width: Math.min(implicitWidth, 300)
                 text: qsTr("The quick brown fox")
-                color: Theme.text
+                color: Theme.swText
                 elide: Text.ElideRight
                 font.family: page.family
                 font.pixelSize: Math.round(page.size * 1.333 * page.textScale)
@@ -426,7 +413,7 @@ SetPage {
         }
     }
 
-    // ══ INSTALL AND REMOVE FONTS ══════════════════════════════
+    // ══ TRK-4300 · INSTALL AND REMOVE FONTS ══════════════════════════════
     // "Install fonts" opens the shell's own file chooser (Files in pick mode,
     // the same `qs ipc call files pick` route nyxus-portal-filechooser uses),
     // copies the chosen .ttf/.otf/.ttc/.otc into ~/.local/share/fonts, runs

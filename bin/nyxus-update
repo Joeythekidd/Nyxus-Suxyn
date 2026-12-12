@@ -10,8 +10,14 @@
 #                              via pkexec, or snapper directly as root) — skipped
 #                              with a printed reason when snapper has no config
 #   3. pacman -Syu             the upgrade, elevated through polkit (pkexec),
-#                              sudo as fallback, direct when already root
+#                              sudo as fallback, direct when already root.
+#                              Root runs it through the fixed-verb helper
+#                              /usr/local/libexec/nyxus-updater-helper (`upgrade`,
+#                              polkit com.nyxus.updater.upgrade, auth_admin), never
+#                              a bare pkexec pacman (ship audit M-13)
 #      --from <dir>            OFFLINE instead: pacman -U <dir>/*.pkg.tar.*
+#                              (the helper's `install-bundle`: private root-owned
+#                              copies, each with its .sig)
 #                              (a bundle written by scripts/build-packages.sh,
 #                              or a copy of the hosted [nyxus] directory)
 #   3b. snapshot (post)        snapper post-update snapshot, so the update is
@@ -443,6 +449,55 @@ if [[ -z "${FROM_DIR}" ]]; then
     printf 'NYXUS packages to install over the files this ISO install copied: %s\n' "${ADOPT[*]}"
     printf '(one transaction; --overwrite is limited to Nyxus paths; snapshot first)\n'
   fi
+  # ── Qt guard (audit M-21; the 2026-11-25 breakage) ──────────────────────
+  # Quickshell (shell, lock screen, greeter) links Qt PRIVATE API, which only
+  # holds within one exact Qt version. When a qt6-* or quickshell update is
+  # pending, nyxus-qt-guard decides BEFORE anything changes: 0 = fine,
+  # 4 = hold the Qt set back (the rest of the update still goes ahead),
+  # anything else = refuse the whole update (nothing is snapshotted or changed).
+  # The same guard protects the daily timer (nyxus-autoupdate).
+  if (( ${#PENDING[@]} )) && printf '%s\n' "${PENDING[@]}" | grep -qE '^(qt6-[^ ]*|quickshell) '; then
+    QT_GUARD="${NYXUS_QT_GUARD:-}"
+    if [[ -z "${QT_GUARD}" ]]; then
+      for _c in /usr/local/bin/nyxus-qt-guard /usr/local/sbin/nyxus-qt-guard /usr/bin/nyxus-qt-guard; do
+        if [[ -x "${_c}" && "$(stat -c %u "${_c}")" == 0 ]]; then QT_GUARD="${_c}"; break; fi
+      done
+    fi
+    if [[ -z "${QT_GUARD}" ]]; then
+      printf 'Qt or quickshell is in this update, but the Qt guard (nyxus-qt-guard) is not installed,\n' >&2
+      printf 'so the shell / lock screen / login screen Qt match cannot be checked. Nothing was changed.\n' >&2
+      exit 1
+    fi
+    _qdb="${CHECKUPDATES_DB:-${TMPDIR:-/tmp}/checkup-db-${USER:-$(id -un)}}"
+    _qa=(--pending - --preflight); [[ -d "${_qdb}" ]] && _qa+=(--dbpath "${_qdb}")
+    QT_OUT="$(printf '%s\n' "${PENDING[@]}" | "${QT_GUARD}" "${_qa[@]}" 2>&1)"; QT_RC=$?
+    printf '%s\n' "${QT_OUT}"
+    QT_REASON="$(printf '%s\n' "${QT_OUT}" | sed -n 's/^REASON //p' | tail -1)"
+    case "${QT_RC}" in
+      0) ;;
+      4)
+        QT_HOLD="$(printf '%s\n' "${QT_OUT}" | sed -n 's/^HOLD //p' | tail -1)"
+        if [[ ! "${QT_HOLD}" =~ ^[a-z0-9@._+-]+(,[a-z0-9@._+-]+)*$ ]]; then
+          printf 'Qt guard gave an unreadable hold list; refusing the update. Nothing was changed.\n' >&2; exit 1
+        fi
+        IGNORE_PKGS="${IGNORE_PKGS:+${IGNORE_PKGS},}${QT_HOLD}"
+        _kept=()
+        for _l in "${PENDING[@]}"; do
+          case ",${QT_HOLD}," in *",${_l%% *},"*) ;; *) _kept+=("${_l}") ;; esac
+        done
+        PENDING=("${_kept[@]}")
+        printf 'Qt update held back (%s): the shell, lock screen and login screen must be rebuilt for it first.\n' "${QT_REASON:-quickshell not rebuilt for the new Qt}"
+        printf 'The hold lifts by itself once quickshell is rebuilt. Everything else still updates.\n'
+        if (( ${#PENDING[@]} == 0 && ${#ADOPT[@]} == 0 )); then
+          printf 'Only the held Qt set is pending - nothing to update.\n'; exit 0
+        fi
+        ;;
+      *)
+        printf 'Update refused by the Qt guard: %s\nNothing was changed.\n' "${QT_REASON:-Qt and quickshell are out of step}" >&2
+        exit 1
+        ;;
+    esac
+  fi
   if (( ${#PENDING[@]} == 0 && ${#ADOPT[@]} == 0 && ! CHECK_FAILED )); then
     printf 'Arch packages: up to date (checkupdates found none).\n'
     if channel_configured; then
@@ -456,28 +511,27 @@ if [[ -z "${FROM_DIR}" ]]; then
   printf '%s\n' "${PENDING[@]:0:12}"
   (( ${#PENDING[@]} > 12 )) && printf '  … %s more\n' "$(( ${#PENDING[@]} - 12 ))"
   channel_configured || printf '(no [nyxus] channel configured — NYXUS chrome is not in this list)\n'
-  printf '\nThis will: snapshot (snapper) → pkexec pacman -Syu → nyxus-verify-installed\n'
+  printf '\nThis will: snapshot (snapper) → pacman -Syu (one administrator password) → nyxus-verify-installed\n'
   printf 'It will not rewrite your configs.\n'
 else
   [[ -d "${FROM_DIR}" ]] || { printf 'nyxus-update: --from %s is not a directory\n' "${FROM_DIR}" >&2; exit 2; }
   mapfile -t BUNDLE < <(find "${FROM_DIR}" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' | sort)
   (( ${#BUNDLE[@]} )) || { printf 'nyxus-update: no *.pkg.tar.* in %s\n' "${FROM_DIR}" >&2; exit 2; }
-  # Q-032 D8: with LocalFileSigLevel = Required pacman refuses a package file that has no
-  # signature, but only after the password and the snapshot. Check first; change nothing.
-  if pacman-conf LocalFileSigLevel 2>/dev/null | grep -q Required; then
-    _unsigned=()
-    for _f in "${BUNDLE[@]}"; do [[ -f "${_f}.sig" ]] || _unsigned+=("${_f##*/}"); done
-    if (( ${#_unsigned[@]} )); then
-      printf 'nyxus-update: %s package file(s) in %s have no signature (.sig beside them):\n' "${#_unsigned[@]}" "${FROM_DIR}" >&2
-      printf '  %s\n' "${_unsigned[@]:0:12}" >&2
-      printf 'This computer installs only signed package files (LocalFileSigLevel = Required). Nothing was changed\nand no password was asked: copy the bundle again together with its .sig files.\n' >&2
-      exit 4
-    fi
+  # Q-032 D8 + M-13: the root helper installs only package files that have a detached .sig beside
+  # them and verifies each one against pacman's keyring (whatever LocalFileSigLevel says). Check
+  # first; change nothing and ask for no password.
+  _unsigned=()
+  for _f in "${BUNDLE[@]}"; do [[ -f "${_f}.sig" ]] || _unsigned+=("${_f##*/}"); done
+  if (( ${#_unsigned[@]} )); then
+    printf 'nyxus-update: %s package file(s) in %s have no signature (.sig beside them):\n' "${#_unsigned[@]}" "${FROM_DIR}" >&2
+    printf '  %s\n' "${_unsigned[@]:0:12}" >&2
+    printf 'This computer installs only signed package files. Nothing was changed\nand no password was asked: copy the bundle again together with its .sig files.\n' >&2
+    exit 4
   fi
 
   printf 'Offline bundle: %s package file(s) in %s\n' "${#BUNDLE[@]}" "${FROM_DIR}"
   printf '%s\n' "${BUNDLE[@]##*/}"
-  printf '\nThis will: snapshot (snapper) → pkexec pacman -U <bundle> → nyxus-verify-installed\n'
+  printf '\nThis will: snapshot (snapper) → pacman -U <bundle> (one administrator password) → nyxus-verify-installed\n'
 fi
 
 if (( ! ASSUME_YES )) && [[ -t 0 ]]; then
@@ -503,6 +557,15 @@ fi
 
 # ── elevation ─────────────────────────────────────────────────────────────
 elev_setup
+# M-13: the transaction itself goes through the fixed-verb root helper. Without
+# it (an install older than this script) there is no safe way to elevate pacman,
+# so stop here, before any snapshot or password. Root itself needs no helper.
+UPD_HELPER=/usr/local/libexec/nyxus-updater-helper
+if (( ${#ELEV[@]} )) && [[ ! -x "${UPD_HELPER}" ]]; then
+  printf 'nyxus-update: the system update helper (%s) is not installed, so the update cannot ask for the administrator password safely. Nothing was changed.
+' "${UPD_HELPER}" >&2
+  exit 1
+fi
 
 # ── step 2: snapshot (pre) ────────────────────────────────────────────────
 # The description pre-update-<stamp> / post-update-<stamp> IS the record —
@@ -537,20 +600,36 @@ NOCONF=()
 [[ -t 0 ]] || NOCONF=(--noconfirm)
 if [[ -z "${FROM_DIR}" ]]; then
   printf 'Updating packages…\n'
-  _ow=()
-  if (( ${#ADOPT[@]} )); then
-    for _g in "${ADOPT_GLOBS[@]}"; do _ow+=(--overwrite "${_g}"); done
-    # Adoption needs the key in pacman's keyring first. An ISO that ships
-    # the [nyxus] entry ships /usr/share/pacman/keyrings/nyxus* too.
-    if [[ -r /usr/share/pacman/keyrings/nyxus.gpg ]]; then
-      "${ELEV[@]}" /usr/bin/pacman-key --populate nyxus >/dev/null 2>&1 || true
+  if [[ -x "${UPD_HELPER}" ]]; then
+    # the helper adds the FIXED --overwrite globs (= ADOPT_GLOBS above) and runs
+    # pacman-key --populate nyxus itself when anything is adopted
+    _ha=(upgrade "${NOCONF[@]}")
+    [[ -n "${IGNORE_PKGS}" ]] && _ha+=(--ignore "${IGNORE_PKGS}")
+    for _p in "${ADOPT[@]}"; do _ha+=(--adopt "${_p}"); done
+    "${ELEV[@]}" "${UPD_HELPER}" "${_ha[@]}"; _prc=$?
+  else
+    # already root (checked above): pacman directly, exactly as the helper would
+    _ow=()
+    if (( ${#ADOPT[@]} )); then
+      for _g in "${ADOPT_GLOBS[@]}"; do _ow+=(--overwrite "${_g}"); done
+      # Adoption needs the key in pacman's keyring first. An ISO that ships
+      # the [nyxus] entry ships /usr/share/pacman/keyrings/nyxus* too.
+      if [[ -r /usr/share/pacman/keyrings/nyxus.gpg ]]; then
+        /usr/bin/pacman-key --populate nyxus >/dev/null 2>&1 || true
+      fi
     fi
+    _ign=(); [[ -n "${IGNORE_PKGS}" ]] && _ign=(--ignore "${IGNORE_PKGS}")
+    /usr/bin/pacman -Syu --needed "${NOCONF[@]}" "${_ign[@]}" "${_ow[@]}" "${ADOPT[@]}"; _prc=$?
   fi
-  _ign=(); [[ -n "${IGNORE_PKGS}" ]] && _ign=(--ignore "${IGNORE_PKGS}")
-  "${ELEV[@]}" /usr/bin/pacman -Syu --needed "${NOCONF[@]}" "${_ign[@]}" "${_ow[@]}" "${ADOPT[@]}"; _prc=$?
 else
   printf 'Installing the offline bundle…\n'
-  "${ELEV[@]}" /usr/bin/pacman -U "${NOCONF[@]}" "${BUNDLE[@]}"; _prc=$?
+  if [[ -x "${UPD_HELPER}" ]]; then
+    # every file must be an absolute path: the helper refuses anything else
+    _abs=(); for _f in "${BUNDLE[@]}"; do _abs+=("$(realpath -e -- "${_f}")"); done
+    "${ELEV[@]}" "${UPD_HELPER}" install-bundle "${NOCONF[@]}" "${_abs[@]}"; _prc=$?
+  else
+    /usr/bin/pacman -U "${NOCONF[@]}" "${BUNDLE[@]}"; _prc=$?
+  fi
 fi
 # ── step 3b: snapshot (post) — bound the transaction, success OR failure,
 #    so pre-update-<stamp>..post-update-<stamp> is exactly what pacman did

@@ -34,6 +34,7 @@ Rectangle {
 
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: badge.label
                     + (badge.confidence === "low" ? "  ·  LOW LIQ"
                        : (badge.sampleCount != null && Number(badge.sampleCount) > 0
@@ -65,9 +66,10 @@ Rectangle {
                 Text {
                     renderType: Theme.textCrisp
                     visible: badge.note.length > 0
+                    textFormat: Text.PlainText
                     text: badge.note
                     color: CardsTheme.neonAmber
-                    font.pixelSize: 8
+                    font.pixelSize: Theme.typePx(8)
                     font.letterSpacing: 0.4
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -88,7 +90,7 @@ Rectangle {
     }
 
     SequentialAnimation {
-        running: Bus.cardsOpen && badge.pulse && badge.moving
+        running: !Prefs.reducedMotion && Bus.cardsOpen && badge.pulse && badge.moving
         loops: Animation.Infinite
         NumberAnimation { target: arrow; property: "opacity"; from: 1; to: 0.22; duration: 700 }
         NumberAnimation { target: arrow; property: "opacity"; from: 0.22; to: 1; duration: 700 }

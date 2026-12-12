@@ -118,7 +118,7 @@ Item {
                 model: 11
                 Rectangle {
                     required property int index
-                    x: Theme.px(Math.min(rail.width - 1, index * rail.width / 10)); y: 0
+                    x: Math.min(rail.width - 1, index * rail.width / 10); y: 0
                     width: 1; height: index % 5 === 0 ? 4 : 3
                     color: FaceKit.a(FaceKit.l4, index % 5 === 0 ? 0.7 : 0.4)
                 }

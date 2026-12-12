@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate original per-system controller silhouettes for the arcade wheel.
 
-docs/ARCADE-CENTER.md Phase 2 and the owner's creative brief both call for a
+docs/internal/ARCADE-CENTER.md Phase 2 and the owner's creative brief both call for a
 `controller.svg` per system. There is no controller art in the Blast theme
 pack -- checked 2026-09-16, `systems/<id>/` holds only `bg.jpg` and, for
 three systems, `poster.png`.

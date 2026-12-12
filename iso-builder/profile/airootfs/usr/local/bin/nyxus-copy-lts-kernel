@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Calamares shellprocess@copykernel helper: put the fallback kernel's image
+# where grub-mkconfig and mkinitcpio expect it.
+#
+# mkarchiso strips /boot, and the live ISO only carries the live kernel. The
+# fallback kernel (linux-lts) is installed as a package, so its image is
+# already on the target at /usr/lib/modules/<ver>/vmlinuz (pkgbase says which
+# kernel package a module dir belongs to). Copy it to /boot/vmlinuz-linux-lts.
+# Absent linux-lts is not an error: nothing to do.
+#   usage: nyxus-copy-lts-kernel <target-root>
+set -u
+root="${1:?usage: nyxus-copy-lts-kernel <target-root>}"
+found=0
+for d in "${root}"/usr/lib/modules/*/; do
+  [[ -f "${d}pkgbase" && -f "${d}vmlinuz" ]] || continue
+  [[ "$(<"${d}pkgbase")" == linux-lts ]] || continue
+  install -d "${root}/boot"
+  cp -f "${d}vmlinuz" "${root}/boot/vmlinuz-linux-lts"
+  echo "[nyxus-copy-lts-kernel] ${d}vmlinuz -> ${root}/boot/vmlinuz-linux-lts"
+  found=1
+done
+(( found )) || echo "[nyxus-copy-lts-kernel] no linux-lts on the target - nothing to copy"
+exit 0

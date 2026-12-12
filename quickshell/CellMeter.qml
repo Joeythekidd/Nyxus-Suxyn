@@ -72,8 +72,8 @@ Item {
     // Same three rungs, same two edges, as `nyxus_sysmon_gtk.load_hex`. If
     // these ever disagree the build has two answers to "is this hot", so they
     // are named here in the same order and with the same comment.
-    readonly property color calmColor: Theme.paintLayers.glacier[5]   // 0-59
-    readonly property color busyColor: Theme.goldGlow                 // 60-84
+    readonly property color calmColor: Theme.rose ? Theme.litLook[5] : Theme.paintLayers.glacier[5]   // 0-59
+    readonly property color busyColor: Theme.swGoldGlow                 // 60-84
     readonly property color hotColor:  Theme.paintLayers.magma[5]     // 85-100
     readonly property real pct: Math.max(0, Math.min(1, value)) * 100
 
@@ -83,7 +83,7 @@ Item {
     // The catch-light rung for whichever band is live, so the lit cells carry
     // the same glass highlight the solid track used to.
     readonly property color bandPeak: !banded ? overrideColor
-                                    : (pct < 60 ? Theme.paintLayers.glacier[6]
+                                    : (pct < 60 ? (Theme.rose ? Theme.litLook[6] : Theme.paintLayers.glacier[6])
                                     : Qt.color(Theme.paintLayers.magma[0]))
 
     // ── geometry ──────────────────────────────────────────────────────
@@ -129,7 +129,7 @@ Item {
         model: cellMeter.segmented ? cellMeter.cells : 0
         delegate: Rectangle {
             required property int index
-            x: Theme.px(index * cellMeter.pitch + (cellMeter.pitch - cellMeter.cellW) / 2)
+            x: index * cellMeter.pitch + (cellMeter.pitch - cellMeter.cellW) / 2
             width: cellMeter.cellW
             height: cellMeter.height
             radius: Math.min(width, height) / 2
@@ -144,8 +144,8 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
-                anchors.margins: Theme.px(0.5)
-                height: Theme.px(Math.max(1, parent.height * 0.34))
+                anchors.margins: 0.5
+                height: Math.max(1, parent.height * 0.34)
                 radius: height / 2
                 visible: parent.height >= 6
                 color: Theme.soften(cellMeter.bandPeak, 0.72)

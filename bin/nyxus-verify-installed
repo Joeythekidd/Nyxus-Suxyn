@@ -121,20 +121,18 @@ fi
 if command -v pacman >/dev/null 2>&1; then
   _vers=()
   _missing=()
-  for _p in nyxus-shell nyxus-scripts nyxus-theme nyxus-system; do
+  # The packages the build produces (packaging/*/PKGBUILD). Each one is
+  # versioned from its own git paths, so versions legitimately differ.
+  _names=(nyxus-shell nyxus-tools nyxus-apps nyxus-settings-defaults)
+  for _p in "${_names[@]}"; do
     _v="$(pacman -Q "${_p}" 2>/dev/null | awk '{print $2}')"
-    if [[ -n "${_v}" ]]; then _vers+=("${_v}"); else _missing+=("${_p}"); fi
+    if [[ -n "${_v}" ]]; then _vers+=("${_p} ${_v}"); else _missing+=("${_p}"); fi
   done
-  if (( ${#_missing[@]} == 4 )); then
+  if (( ${#_missing[@]} == ${#_names[@]} )); then
     warn "no nyxus-* packages installed (ISO-staged system, not yet on the channel)"
   else
     (( ${#_missing[@]} )) && warn "nyxus-* packages missing: ${_missing[*]}"
-    _uniq="$(printf '%s\n' "${_vers[@]}" | sort -u | wc -l)"
-    if (( _uniq == 1 )); then
-      ok "nyxus-* packages installed at one version: ${_vers[0]}"
-    else
-      bad "nyxus-* packages at MIXED versions: $(printf '%s ' "${_vers[@]}")— a half-applied channel update"
-    fi
+    ok "nyxus-* packages installed: $(printf '%s; ' "${_vers[@]}")"
   fi
 fi
 

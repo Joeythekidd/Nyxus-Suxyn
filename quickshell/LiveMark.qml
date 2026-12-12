@@ -66,7 +66,10 @@ Item {
         }
     }
 
-    StatusPip {
+    StatusPip { mx: Theme.mx
+
+        tip: true
+        color: Theme.swaPipInk(kind)
         id: pip
         anchors.centerIn: parent
         kind: mark.kind

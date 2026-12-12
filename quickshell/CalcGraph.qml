@@ -21,7 +21,7 @@ Item {
 
     readonly property int maxFns: 5
     // one accent family for the curves (Theme tokens: they follow the look)
-    readonly property var palette: [Theme.tealGlow, Theme.copperGlow, Theme.plumGlow, Theme.amberGlow, Theme.violetGlow]
+    readonly property var palette: [Theme.swaTealGlow, Theme.swaWeaveGlow, Theme.swaPlumLit, Theme.swaAmberGlow, Theme.swaVioletLit]
     property var fns: [{ t: "sin(x)", on: true, ci: 0 }, { t: "", on: true, ci: 1 }]
     property int fnCount: 2
     property var comp: []                       // compiled formulas, parallel to fns
@@ -203,12 +203,13 @@ Item {
                         Rectangle {
                             anchors.centerIn: parent; width: 14; height: 14; radius: 7
                             color: row.fn.on ? row.tone : "transparent"
-                            border.width: 2; border.color: row.tone
-                            opacity: row.fn.on ? 1 : 0.55
+                            border.width: 2; border.color: Theme.mxBleed ? "transparent" : row.tone
+                            opacity: row.fn.on ? 1 : Theme.rose ? 0.74 : 0.55
                         }
                         Text {
                             anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: -1
-                            text: g.sub(row.index); color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
+                            text: g.sub(row.index); color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                         }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: g.toggle(row.index) }
                     }
@@ -226,7 +227,8 @@ Item {
                 Text {
                     Layout.fillWidth: true; Layout.leftMargin: 30 + Theme.s3
                     visible: fld.invalid
-                    text: row.cc.error; color: Theme.danger; elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: row.cc.error; color: Theme.swaDangerMi; elide: Text.ElideRight
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption; renderType: Theme.textCrisp
                 }
             }
@@ -251,7 +253,7 @@ Item {
             Layout.fillHeight: true
             Layout.minimumHeight: 180
 
-            StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1 }
+            SwaSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1 }
 
             Item {
                 id: plot
@@ -272,7 +274,7 @@ Item {
                 // a focus ring that is a hairline, not a halo
                 Rectangle {
                     anchors.fill: parent; radius: Theme.r2 - 2; color: "transparent"
-                    border.width: 1; border.color: Theme.accent; opacity: plot.activeFocus ? 0.55 : 0
+                    border.width: 1; border.color: Theme.mxBleed ? Theme.swaRing(Theme.swaAccInk) : Theme.swaAccInk; opacity: plot.activeFocus ? 0.55 : 0
                 }
 
                 MouseArea {
@@ -351,10 +353,11 @@ Item {
         Text {
             Layout.fillWidth: true
             Layout.preferredHeight: Theme.tBody + 8
+            textFormat: Text.PlainText
             text: g.readout
             elide: Text.ElideRight
-            color: g.traceOn ? Theme.text : Theme.textMuted
-            font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+            color: g.traceOn ? Theme.swaTextValue : Theme.swaTextSoft
+            font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -373,7 +376,7 @@ Item {
         var step = G.niceStep(Math.max(w, h) / ppu, Math.max(4, Math.max(w, h) / 90));
         var minor = step / 5;
         var font = '10px "' + Theme.fNum + '"';
-        var gridMinor = g.rgba(Theme.text, 0.05), gridMajor = g.rgba(Theme.text, 0.12), axisCol = g.rgba(Theme.text, 0.55);
+        var gridMinor = g.rgba(Theme.swaTextValue, 0.05), gridMajor = g.rgba(Theme.swaTextValue, 0.12), axisCol = g.rgba(Theme.swaTextValue, 0.55);
         var i, v, p;
 
         // minor lines only while there is room (>= 9 px apart)
@@ -392,7 +395,7 @@ Item {
         var ax = Math.max(0, Math.min(w - 1, Math.round(g.toX(0)))) + 0.5, ay = Math.max(0, Math.min(h - 1, Math.round(g.toY(0)))) + 0.5;
         ctx.beginPath(); ctx.strokeStyle = axisCol; ctx.lineWidth = 1;
         ctx.moveTo(ax, 0); ctx.lineTo(ax, h); ctx.moveTo(0, ay); ctx.lineTo(w, ay); ctx.stroke();
-        ctx.font = font; ctx.fillStyle = g.rgba(Theme.textMuted, 0.95);
+        ctx.font = font; ctx.fillStyle = g.rgba(Theme.swaTextSoft, 0.95);
         ctx.textBaseline = "top"; ctx.textAlign = "center";
         var ly = Math.min(h - 14, ay + 4);
         for (v = Math.ceil(x0 / step) * step; v <= g.fromX(w); v += step) {
@@ -418,7 +421,7 @@ Item {
             var s = G.sample(g.comp[i].f, x0, ppu, w, STEP);
             ys.push(s);
             var tone = g.palette[g.fns[i].ci % g.palette.length];
-            ctx.beginPath(); ctx.strokeStyle = tone; ctx.lineWidth = (g.traceOn && g.traceI === i) ? 2.6 : 2;   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
+            ctx.beginPath(); ctx.strokeStyle = tone; ctx.lineWidth = (g.traceOn && g.traceI === i) ? 2.6 : 2;
             var pen = false, k, py, prev = NaN;
             for (k = 0; k < n; k++) {
                 var y = s[k];
@@ -450,14 +453,14 @@ Item {
             var f = feats[i], fx = g.toX(f.x), fy = g.toY(f.y);
             if (fx < -6 || fx > w + 6 || fy < -6 || fy > h + 6) continue;
             ctx.beginPath(); ctx.arc(fx, fy, f.b < 0 ? 4 : 4.5, 0, Math.PI * 2);
-            ctx.fillStyle = g.rgba(Theme.surface, 0.85); ctx.fill();
-            ctx.lineWidth = 1.6; ctx.strokeStyle = f.b < 0 ? g.palette[g.fns[f.a].ci % g.palette.length] : Theme.copper; ctx.stroke();   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
+            ctx.fillStyle = g.rgba(Theme.swaSurface, 0.85); ctx.fill();
+            ctx.lineWidth = 1.6; ctx.strokeStyle = f.b < 0 ? g.palette[g.fns[f.a].ci % g.palette.length] : Theme.swaWeave; ctx.stroke();
         }
 
         // the trace
         if (g.traceOn && g.usable(g.traceI)) {
             var txp = g.toX(g.traceX), yv = g.valueAt(g.traceI, g.traceX);
-            ctx.beginPath(); ctx.strokeStyle = g.rgba(Theme.copperGlow, 0.5); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.strokeStyle = g.rgba(Theme.swaWeaveGlow, 0.5); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
             ctx.moveTo(Math.round(txp) + 0.5, 0); ctx.lineTo(Math.round(txp) + 0.5, h);
             if (!isNaN(yv)) { var typ = g.toY(yv); ctx.moveTo(0, Math.round(typ) + 0.5); ctx.lineTo(w, Math.round(typ) + 0.5); }
             ctx.stroke(); ctx.setLineDash([]);
@@ -465,15 +468,15 @@ Item {
                 var dy = g.toY(yv);
                 ctx.beginPath(); ctx.arc(txp, dy, 5.5, 0, Math.PI * 2);
                 ctx.fillStyle = g.palette[g.fns[g.traceI].ci % g.palette.length]; ctx.fill();
-                ctx.lineWidth = 2; ctx.strokeStyle = Theme.copperGlow; ctx.stroke();
+                ctx.lineWidth = 2; ctx.strokeStyle = Theme.swaWeaveGlow; ctx.stroke();
                 // a small tag beside the dot
                 var tag = "(" + G.fmtVal(g.traceX) + ", " + G.fmtVal(yv) + ")";
                 ctx.font = font; var tw = ctx.measureText(tag).width + 12;
                 var bx = txp + 10 + tw > w - 4 ? txp - 10 - tw : txp + 10, by = Math.max(4, Math.min(h - 24, dy - 26));
-                ctx.fillStyle = g.rgba(Theme.surface, 0.82);
+                ctx.fillStyle = g.rgba(Theme.swaSurface, 0.82);
                 ctx.fillRect(bx, by, tw, 18);
-                ctx.strokeStyle = g.rgba(Theme.copper, 0.7); ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 17);
-                ctx.fillStyle = Theme.text; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(tag, bx + 6, by + 9);
+                ctx.strokeStyle = g.rgba(Theme.swaWeave, 0.7); ctx.lineWidth = 1; ctx.strokeRect(bx + 0.5, by + 0.5, tw - 1, 17);
+                ctx.fillStyle = Theme.swaTextValue; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(tag, bx + 6, by + 9);
             }
         }
         ctx.restore();

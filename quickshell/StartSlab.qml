@@ -53,7 +53,7 @@ pragma ComponentBehavior: Bound
 // cannot blend, so every edge, glaze and swell in the material dies with it.
 // So this keeps the widgets' exact stack and puts an OPAQUE FLOOR under it:
 //
-//   0 · `Theme.elevated`  #071318   an opaque Rectangle. NEW. This is the
+//   0 · `Theme.keepElevated`  #071318   an opaque Rectangle. NEW. This is the
 //                                   whole fix — nothing behind the slab can
 //                                   reach the eye, whatever is behind it.
 //   1 · `Theme.panelMid`  α 0.34    Start's paint (`Launcher.qml` Pane
@@ -61,7 +61,7 @@ pragma ComponentBehavior: Bound
 //   2 · `swellGround`     0.84 / 0.89 / 0.93   the ramp, unchanged.
 //   3 · `GlassEdge`       body: 0   turning `body` on is the documented
 //                                   "dark box on the wallpaper" failure
-//                                   and it stays off.
+//                                   (WIP-259) and it stays off.
 //   4 · `glacier[4]`      #4f7fa6   a 1 px seam, the rung's allowed role.
 //
 // ══ THE ARITHMETIC, so the claim is not a hope ═════════════════════════════
@@ -87,11 +87,11 @@ pragma ComponentBehavior: Bound
 // through a Settings surface, at the crown):  **10.6% → 0.0%**.
 //
 // ══ what this is NOT ═══════════════════════════════════════════════════════
-// Not a new token. `Theme.elevated`, `Theme.panelMid` and the three
+// Not a new token. `Theme.keepElevated`, `Theme.panelMid` and the three
 // `swellGround` stops are exactly the values already in `Theme.qml`; nothing
 // here invents a colour, lightens `elevated`, or introduces a second hue.
 //
-// ══ ONE WINDOW ══════════════════════════════════════════════════
+// ══ ONE WINDOW (TRK-3260) ══════════════════════════════════════════════════
 // This is a plain `Item`. It declares no `Window`, no `PanelWindow` and no
 // `FloatingWindow`, and every use of it is a child of the Settings window's
 // own surface. The v1 redesign crashed the owner's shell five times with
@@ -105,17 +105,29 @@ Item {
     id: slab
 
     property int cornerRadius: Theme.r2
+    // one-glass-builder-1212: a panel that is square where it meets a screen edge (pull-down, task view) names its
+    // free corners here. Each defaults to cornerRadius, so every existing user draws exactly what it drew.
+    property int radiusTL: cornerRadius
+    property int radiusTR: cornerRadius
+    property int radiusBR: cornerRadius
+    property int radiusBL: cornerRadius
+    // A panel whose SQUARE side is on screen (task view: flush with the bottom edge) draws its floor and swell as plain
+    // per-corner rectangles, so no rounded corner is cut out of a square one. false everywhere else: nothing changes.
+    property bool plainCorners: false
     // The elevation the Pane rim is drawn at. 1 is a card inside a surface;
     // 2 is the surface itself.
     property int level: 1
     // Hover lifts the SAME rim rather than adding an outline — `Pane.qml`
     // §4.4, "never a blue outline".
     property bool lifted: false
+    // one-glass-builder-1212: how far the rim is lit. Follows `lifted` (0.45) as it always did; a surface with a stronger
+    // "this one is active" state (the window bars) names its own level.
+    property real focusLevel: lifted ? 0.45 : 0
     // A slab that is the window's own body wants no seam of its own; a card
     // sitting on that body does.
     property bool seam: true
 
-    // ── THE FLOOR'S RUNG ──────────────────────────────────────
+    // ── THE FLOOR'S RUNG · TRK-3745 ──────────────────────────────────────
     // Owner, 2026-09-06, on his own screenshots: *"i dont want it looking like
     // one solid colors it needs deffition"*, and *"create the look in those
     // places with different layers and shaders to get different looks like how
@@ -145,19 +157,19 @@ Item {
     // as the pointer arrives, which is backwards, so the two are separate
     // knobs and a caller says which it means.
     //
-    // Default `Theme.elevated` — a card. A surface that CONTAINS cards passes
-    // `Theme.surface`, and the window under both stays `Theme.void_`.
+    // Default `Theme.keepElevated` — a card. A surface that CONTAINS cards passes
+    // `Theme.keepSurface`, and the window under both stays `Theme.keepVoid_`.
     //
     // BEFORE / AFTER for the property the claim names (the value step between a
     // Settings card and the panel it sits on):  **ΔRGB (0,0,0) → (3,8,10)**.
-    property color ground: Theme.elevated
+    property color ground: Theme.keepElevated
     // CANONICAL WIDGET MATERIAL (REDESIGN/MATERIAL_REFERENCE.md): edge/mirror = Widgets.qml:812-838. floorOn: floating surfaces true, desktop-level false.
     property bool floorOn: false
     // FLOOR OPACITY: ONE VALUE, ONE PLACE (same text as SetSlab). Every floating surface inherits this; none may set its own.
     // 0.90 chosen by MEASUREMENT (owner 2026-11-28; shots/FxFloorAlpha-*.png): contrast stays >= 8.8:1 at every alpha, so GHOSTING decides:
     // +0.7 counts over solid at 0.90 (not visible), +2.3 at 0.80 (visible). Escalation if ghosting is reported in daily use: 0.95.
     // Never fix ghosting by darkening one surface. Widgets set floorOn:false, which makes it irrelevant to them. LAYOUT_GRAMMAR.md 1c.
-    property real floorAlpha: 0.90      // THIS slab's own ground. Floating surfaces
+    property real floorAlpha: 0.98      // THIS slab's own ground. Floating surfaces
                                        // (Start, flyout, menus, toasts, OSDs, dialogs,
                                        // power menu) override with Theme.floorAlpha
                                        // 0.95 - owner 2026-11-28: the 0.95 floor is for
@@ -166,14 +178,19 @@ Item {
     property real edgeGlaze: 1.0
     property real edgeEdging: 0.85
     property real edgeBleed: 1.0
+    property bool rich: Theme.glassTone      // richglass-1212: the dark rich plum body; false = the glass as it was
     property real mirrorDepth: 10
     property real mirrorStrength: 0.46
+    // one-surface-1212: the Pane's bloom at rest, passed through. false (as it always was here) for every floating surface;
+    // the desktop widget card, which now stands on this slab instead of its own copy of these layers, passes true (its
+    // Sept card always had it). No value in the recipe changed: every existing user draws exactly what it drew.
+    property bool bloomAtRest: false
 
     property alias floorData: floorSlot.data
     default property alias content: inner.data
 
     // ── 0 · THE OPAQUE FLOOR ────────────────────────────────────────────
-    // `Theme.elevated` carries no alpha. Everything above it is the widgets'
+    // `Theme.keepElevated` carries no alpha. Everything above it is the widgets'
     // own translucent stack, blending against this instead of against the
     // terminal behind the window.
     // ⚠ CutRect, NOT Rectangle, and the reason is the chamfer. This floor is
@@ -182,11 +199,18 @@ Item {
     // triangle the cut removes — an opaque notch at every corner of every
     // card. At cut 0 it draws exactly what the Rectangle drew (measured to
     // ZERO differing pixels, scripts/verify-cutrect.py).
+    Rectangle {
+        visible: slab.floorOn && slab.plainCorners
+        anchors.fill: parent
+        topLeftRadius: slab.radiusTL; topRightRadius: slab.radiusTR
+        bottomRightRadius: slab.radiusBR; bottomLeftRadius: slab.radiusBL
+        color: Qt.rgba(slab.ground.r, slab.ground.g, slab.ground.b, slab.floorAlpha)
+    }
     CutRectFine {
-        visible: slab.floorOn
+        visible: slab.floorOn && !slab.plainCorners
         anchors.fill: parent
         radius: slab.cornerRadius
-        // `slab.ground`, defaulting to Theme.elevated — see its declaration.
+        // `slab.ground`, defaulting to Theme.keepElevated — see its declaration.
         // Still one rung of the shipped ladder, still carrying no alpha, so
         // the 10.6% → 0.0% transmittance result above is unchanged whichever
         // rung a caller names.
@@ -199,13 +223,16 @@ Item {
     Item { id: floorSlot; anchors.fill: parent }
 
     // ── 1 · Start's paint ───────────────────────────────────────────────
-    PaneFine {
+    SeptPane {
         id: ground
+        bloomAtRest: slab.bloomAtRest   // default false: Sept Launcher/flyout rule (TRK-3651): no outer glow at rest; the corners of a clipped window must not carry bloom
         anchors.fill: parent
         elevation: slab.level
         radius: slab.cornerRadius
+        radiusTL: slab.radiusTL; radiusTR: slab.radiusTR
+        radiusBR: slab.radiusBR; radiusBL: slab.radiusBL
         fill: Theme.panelMid
-        focusLevel: slab.lifted ? 0.45 : 0
+        focusLevel: slab.focusLevel
         Behavior on focusLevel { NumberAnimation { duration: Theme.durQuick } }
 
         // ── 2 · the widgets' swell, unchanged ───────────────────────────
@@ -213,7 +240,19 @@ Item {
         // ABOVE the Pane: a rounded gradient here paints straight over the
         // cut corner, so the chamfer would not merely be missed, it would be
         // erased on every card in the build.
-        CutRectFine {
+        Rectangle {
+            visible: slab.plainCorners
+            anchors.fill: parent
+            topLeftRadius: slab.radiusTL; topRightRadius: slab.radiusTR
+            bottomRightRadius: slab.radiusBR; bottomLeftRadius: slab.radiusBL
+            gradient: Gradient {
+                GradientStop { position: 0.00; color: Theme.swellGroundTop }
+                GradientStop { position: 0.50; color: Theme.swellGroundMid }
+                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
+            }
+        }
+        SeptCutRect {
+            visible: !slab.plainCorners
             anchors.fill: parent
             radius: slab.cornerRadius
             gradTop:  Theme.swellGroundTop
@@ -224,23 +263,24 @@ Item {
         // ── 3 · the edge ────────────────────────────────────────────────
         // `body: 0`. A GlassEdge body stacked on a surface that already has
         // one reads as a dark card on a dark card, and that failure is in
-        // this build's history once already.
-        GlassEdgeFine {
+        // this build's history once already (WIP-259).
+        SeptGlassEdge {
             anchors.fill: parent
-            radiusTL: slab.cornerRadius; radiusTR: slab.cornerRadius
-            radiusBR: slab.cornerRadius; radiusBL: slab.cornerRadius
+            radiusTL: slab.radiusTL; radiusTR: slab.radiusTR
+            radiusBR: slab.radiusBR; radiusBL: slab.radiusBL
             body: 0
             wash: 0
             glaze: slab.edgeGlaze
-            edging: Theme.edgeG(slab.edgeEdging)
+            edging: slab.edgeEdging
             bleed: slab.edgeBleed
+            rich: slab.rich
             Behavior on glaze { NumberAnimation { duration: Theme.durQuick } }
             Behavior on edging { NumberAnimation { duration: Theme.durQuick } }
         }
 
-        MirrorEdgeFine {
-            radiusTL: slab.cornerRadius; radiusTR: slab.cornerRadius
-            radiusBR: slab.cornerRadius; radiusBL: slab.cornerRadius
+        SeptMirrorEdge {
+            radiusTL: slab.radiusTL; radiusTR: slab.radiusTR
+            radiusBR: slab.radiusBR; radiusBL: slab.radiusBL
             depth: slab.mirrorDepth
             strength: slab.mirrorStrength
             Behavior on strength { NumberAnimation { duration: Theme.durQuick } }
@@ -262,9 +302,10 @@ Item {
         visible: slab.seam
         radius: slab.cornerRadius
         color: "transparent"
+        poolPick: Theme.glassSeamPick
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.seamC(
-                                 slab.lifted ? 0.85
+        borderColor: Theme.soften(Theme.rose ? Theme.keepUiSeam : Theme.lookSeam,   // 12-10 the owner: bar/Start/flyout edges match the widget cards (graphite, not glacier blue)
+                                  slab.lifted ? 0.85
                                   : (Theme.lookMagma ? 0.62 : 0.45))
         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
     }

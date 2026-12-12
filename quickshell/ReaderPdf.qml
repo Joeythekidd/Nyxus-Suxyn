@@ -398,7 +398,7 @@ Item {
             width: lv.contentWidth
             height: pv.rowH(rowItem.row)
             Row {
-                x: Theme.px(Math.max(pv.margin, (lv.contentWidth - pv.rowW(rowItem.row)) / 2))
+                x: Math.max(pv.margin, (lv.contentWidth - pv.rowW(rowItem.row)) / 2)
                 spacing: pv.gap
                 Repeater {
                     model: rowItem.inRow
@@ -475,7 +475,7 @@ Item {
             visible: pic.status !== Image.Ready
             text: String(pg.n)
             color: pv.tone === "night" ? Pal.pageNum.dark : Pal.pageNum.light
-            font.family: Theme.fNum
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Math.max(12, Math.min(40, pg.width / 10))
         }
         Image {
@@ -511,11 +511,11 @@ Item {
                 Rectangle {
                     visible: !!(hl.modelData.note && hl.modelData.note.length) && hl.modelData.rects.length > 0
                     readonly property var d: pv.disp(hl.modelData.rects[0] || [0, 0, 0, 0])
-                    x: Math.max(3, Math.min(10, d[0] * pg.width - 14)); y: Theme.px(d[1] * pg.height + d[3] * pg.height / 2 - 4)
+                    x: Math.max(3, Math.min(10, d[0] * pg.width - 14)); y: d[1] * pg.height + d[3] * pg.height / 2 - 4
                     width: 8; height: 8; radius: 4
                     color: (Pal.marks[hl.modelData.color] || Pal.marks.yellow).fill
                     border.width: 1
-                    border.color: Pal.paperShadow
+                    border.color: Theme.mxBleed ? "transparent" : Pal.paperShadow
                 }
             }
         }
@@ -530,8 +530,8 @@ Item {
                 radius: 2
                 color: modelData.now ? Pal.findNow : Pal.findAll
                 opacity: modelData.now ? 0.45 : 0.25
-                border.width: Theme.strokeW(modelData.now ? 1.5 : 0)
-                border.color: Pal.findNow
+                border.width: modelData.now ? 1.5 : 0
+                border.color: Theme.mxBleed ? "transparent" : Pal.findNow
             }
         }
         // the selection
@@ -542,7 +542,7 @@ Item {
                 readonly property var d: pv.disp(modelData)
                 x: d[0] * pg.width - 1; y: d[1] * pg.height - 1
                 width: d[2] * pg.width + 2; height: d[3] * pg.height + 2
-                color: Theme.tokenAccentPrimary
+                color: Theme.swaIcePrime
                 opacity: 0.32
             }
         }
@@ -649,12 +649,13 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: 2
-                    color: Qt.tint(pv.paperColor, Qt.alpha(Theme.tokenAccentPrimary, inp.activeFocus ? 0.28 : 0.16))
+                    color: Qt.tint(pv.paperColor, Qt.alpha(Theme.swaIcePrime, inp.activeFocus ? 0.28 : 0.16))
                     border.width: ff.live ? 1 : 0
-                    border.color: inp.activeFocus ? Theme.tokenAccentPrimary : Qt.alpha(Theme.tokenAccentPrimary, 0.6)
+                    border.color: Theme.mxBleed ? Theme.swaRing(inp.activeFocus ? Theme.swaIcePrime : Qt.alpha(Theme.swaIcePrime, 0.6)) : inp.activeFocus ? Theme.swaIcePrime : Qt.alpha(Theme.swaIcePrime, 0.6)
                 }
                 // text
-                TextInput { renderType: Theme.textCrisp
+                TextInput {
+                    renderType: Theme.textCrisp
                     id: inp
                     visible: ff.f.type === "text"
                     anchors.fill: parent
@@ -666,8 +667,8 @@ Item {
                     echoMode: ff.f.password ? TextInput.Password : TextInput.Normal
                     maximumLength: ff.f.maxlen > 0 ? ff.f.maxlen : 32767
                     color: pv.tone === "night" ? Pal.formInk.dark : Pal.formInk.light
-                    selectionColor: Theme.tokenAccentPrimary
-                    font.family: Theme.uiFont(Math.max(8, Math.min(ff.height * 0.62, 28)))
+                    selectionColor: Theme.swaIcePrime
+                    font.family: Theme.fUi
                     font.pixelSize: Math.max(8, Math.min(ff.height * 0.62, 28))
                     clip: true
                     onTextEdited: pv.formEdit(ff.f, inp.text)
@@ -680,10 +681,10 @@ Item {
                     Rectangle {
                         visible: ff.val === true
                         anchors.centerIn: parent
-                        width: Theme.px(ff.f.type === "radio" ? Math.min(parent.width, parent.height) * 0.5 : Math.min(parent.width, parent.height) * 0.7)
+                        width: ff.f.type === "radio" ? Math.min(parent.width, parent.height) * 0.5 : Math.min(parent.width, parent.height) * 0.7
                         height: width
                         radius: ff.f.type === "radio" ? width / 2 : 2
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.swaIcePrime
                     }
                     TapHandler {
                         enabled: ff.live
@@ -700,15 +701,16 @@ Item {
                         text: String(ff.val)
                         elide: Text.ElideRight
                         color: pv.tone === "night" ? Pal.formInk.dark : Pal.formInk.light
-                        font.family: Theme.uiFont(Math.max(8, Math.min(ff.height * 0.62, 28)))
+                        font.family: Theme.fUi
                         font.pixelSize: Math.max(8, Math.min(ff.height * 0.62, 28))
                         renderType: Theme.textCrisp
                     }
-                    Text { renderType: Theme.textCrisp
+                    Text {
+                        renderType: Theme.textCrisp
                         visible: ff.live
                         anchors.right: parent.right; anchors.rightMargin: 3; anchors.verticalCenter: parent.verticalCenter
                         text: "\u25BE"
-                        color: Theme.tokenAccentPrimary
+                        color: Theme.swaIcePrime
                         font.pixelSize: Math.max(8, ff.height * 0.5)
                     }
                     TapHandler { enabled: ff.live; onTapped: ff.open = !ff.open }
@@ -720,9 +722,9 @@ Item {
                     width: Math.max(ff.width, 120)
                     height: ch.implicitHeight + 8
                     radius: 4
-                    color: Theme.tokenAccentDeep
+                    color: Theme.swaTokenAccentDeep
                     border.width: 1
-                    border.color: Theme.tokenAccentPrimary
+                    border.color: Theme.mxBleed ? "transparent" : Theme.swaIcePrime
                     Column {
                         id: ch
                         x: 4; y: 4; width: parent.width - 8
@@ -732,11 +734,11 @@ Item {
                                 id: opt
                                 required property string modelData
                                 width: ch.width; height: 24; radius: 3
-                                color: oh.hovered ? Qt.alpha(Theme.tokenAccentPrimary, 0.25) : "transparent"
+                                color: oh.hovered ? Qt.alpha(Theme.swaIcePrime, 0.25) : "transparent"
                                 Text {
                                     x: 6; anchors.verticalCenter: parent.verticalCenter
                                     text: opt.modelData
-                                    color: Theme.text
+                                    color: Theme.swaTextValue
                                     font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                     renderType: Theme.textCrisp
                                 }

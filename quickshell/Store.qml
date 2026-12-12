@@ -267,10 +267,10 @@ AppWindow {
     }
     function srcColor(a) {
         var k = win.srcKind(a);
-        if (k === "aur") return Theme.warn;
-        if (k === "flatpak") return Qt.color(Theme.iceLayer[5]);
-        if (k === "nyxus") return Theme.plum;
-        return Theme.accent;
+        if (k === "aur") return Theme.swaWarnMi;
+        if (k === "flatpak") return Qt.color(Theme.swaLitIce[5]);
+        if (k === "nyxus") return Theme.swaPlumFill;
+        return Theme.swaAccInk;
     }
     function fmtBytes(n) {
         n = Number(n || 0);
@@ -306,8 +306,8 @@ AppWindow {
         return au && au.next ? win.fmtTime(au.next) : "";
     }
     function fmtDate(ts) { return ts > 0 ? Qt.formatDate(new Date(ts * 1000), "d MMM yyyy") : ""; }
-    function fmtTime(ts) { return ts > 0 ? Qt.formatTime(new Date(ts * 1000), "HH:mm") : ""; }
-    function fmtWhen(ts) { return ts > 0 ? Qt.formatDateTime(new Date(ts * 1000), "ddd d MMM, HH:mm") : ""; }
+    function fmtTime(ts) { return ts > 0 ? Qt.formatTime(new Date(ts * 1000), Prefs.timeFmt) : ""; }
+    function fmtWhen(ts) { return ts > 0 ? Qt.formatDateTime(new Date(ts * 1000), ("ddd d MMM, " + Prefs.timeFmt)) : ""; }
     function fmtCount(n, one, many) { return n === 1 ? one : many.arg(n); }
     function artUrl(p) {
         var s = String(p || "");
@@ -1278,23 +1278,25 @@ AppWindow {
         function search(q: string): string { Bus.storeOpen = true; win.setQuery(q); return "search"; }
         function openFile(path: string): string { Bus.storeOpen = true; win.requestLocal(path); return "file"; }
         function checkUpdates(): string { Bus.storeOpen = true; win.go("updates"); win.loadUpdates(true); return "checking"; }
-        function askUpdateAll(): string { win.askUpdateGroup("all"); return ask.shown ? ask.title : "no-sheet"; }
+        function askUpdateAll(): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; win.askUpdateGroup("all"); return ask.shown ? ask.title : "no-sheet"; }
+        // m-19: harness verbs (ask*, answer, fix, key) answer only with developer_mode on (off by default).
         function askInstall(id: string, action: string): string {
+            if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off";
             var a = win.appIndex[id];
             if (!a) return "unknown app";
             win.request(a, action || "install");
             return a.id;
         }
-        function askUninstall(id: string): string { return win.askInstall_(id, "remove"); }
-        function askUpdate(id: string): string { return win.askInstall_(id, "update"); }
-        function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
+        function askUninstall(id: string): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; return win.askInstall_(id, "remove"); }
+        function askUpdate(id: string): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; return win.askInstall_(id, "update"); }
+        function answer(id: string): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; ask.pick(id); return ask.shown ? ask.title : "closed"; }
         // Q-021 harness: undo the last update, the transaction result, the offered fix
-        function askUndo(): string { win.askRollback(); return "asking"; }
+        function askUndo(): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; win.askRollback(); return "asking"; }
         function sheet(): string { return ask.shown ? JSON.stringify({ title: ask.title, body: ask.body, detail: ask.detail, warn: ask.warn }) : "closed"; }
         function tx(): string { return JSON.stringify({ state: win.txState, msg: win.txMsg, detail: win.txDetail, fix: win.txFix, running: win.txCur ? win.txCur.id : "", queue: win.txQueue.length, done: win.txDone }); }
-        function fix(): string { var f = win.txFix; win.runFix(); return f || "none"; }
+        function fix(): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; var f = win.txFix; win.runFix(); return f || "none"; }
         function lastUpdate(): string { win.loadLastUpdate(); return JSON.stringify({ undo: win.lastUpdate.undo || "", pair: win.lastUpdate.pair || "", status: win.lastUpdate.status || "" }); }
-        function key(name: string): string { return win.pressKey(name); }
+        function key(name: string): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; return win.pressKey(name); }
         function state(): string {
             return JSON.stringify({ page: win.page, detail: win.detailApp ? win.detailApp.id : "", query: win.query, mode: win.mode,
                                     updates: win.shownUpdates.length, queue: win.txQueue.length, tx: win.txCur ? win.txCur.id : "", txState: win.txState });
@@ -1339,19 +1341,19 @@ AppWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
                     visible: win.testMode
-                    SmoothRect {
+                    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaWarnMi, 0.14); SwaPool {}
                         anchors.fill: parent
                         radius: Theme.r1
-                        color: Theme.soften(Theme.warn, 0.14)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWarnMi, 0.14)
                         border.width: Theme.hair
-                        border.color: Theme.soften(Theme.warn, 0.55)
+                        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWarnMi, 0.55)
                     }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s4
-                        SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                        SetGlyph { mx: Theme.mx; name: "warn"; size: 14; color: Theme.swaWarnMi }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
@@ -1360,7 +1362,7 @@ AppWindow {
                                   : win.mode === "mock"
                                   ? qsTr("Test mode: sample data, and every install, update and uninstall is only simulated. Nothing on this computer changes.")
                                   : qsTr("Dry run: real package lists, but every install, update and uninstall is only simulated. Nothing on this computer changes.")
-                            color: Theme.text
+                            color: Theme.swaTextValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight

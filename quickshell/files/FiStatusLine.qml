@@ -14,6 +14,7 @@ RowLayout {
     spacing: Theme.s3
     Text {
         Layout.fillWidth: true
+        textFormat: Text.PlainText
         text: {
             var pn = win.ap;
             if (!pn) return "";
@@ -31,12 +32,13 @@ RowLayout {
             if (pn.selPaths.length && !win.pickMode)
                 s += "  ·  " + qsTr("%1 selected").arg(pn.selPaths.length) + (pn.selBytes > 0 ? " (" + win.fmtBytes(pn.selBytes) + ")" : "");
             if (!pn.searchMode && pn.freeText.length) s += "  ·  " + pn.freeText;
+            if (win.roPane(pn)) s += "  ·  " + qsTr("Read-only");
             if (!pn.searchMode && !win.showHidden && pn.hiddenCount > 0) s += "  ·  " + qsTr("%1 hidden").arg(pn.hiddenCount);
             if (win.xferQueue.length && !win.xferShow) s += "  ·  " + qsTr("%1 queued").arg(win.xferQueue.length);
             if (win.notice.length) s += "  ·  " + win.notice;
             return s;
         }
-        color: Theme.textDim
+        color: Theme.swaTextLabel
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         elide: Text.ElideRight

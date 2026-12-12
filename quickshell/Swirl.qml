@@ -159,7 +159,7 @@ Item {
     // 08-18 as "black shadow ... but with it being black". Unknown strings
     // still resolve to 0 = the shipped paint, so a typo cannot break a bar.
     property string paintMode: Prefs.swirlMode
-    // ── the glow, as a DIAL rather than a rung ────────────────
+    // ── TRK-3478 · the glow, as a DIAL rather than a rung ────────────────
     // -1 (the default) means "use the ladder below", so every surface that
     // does not set this is byte-identical. The bar sets it, because the glow
     // is the one term that lifts the bar's RESTING GROUND above the widgets'
@@ -188,10 +188,10 @@ Item {
     // median a shader cannot compute. `swirl_view.frag`'s header argues that
     // substitution and states which way it errs.
     property real shadowNorm: 2.2
-    // the flowing glow-line inside shadow paint, 8-bit levels.
+    // TRK-3466 — the flowing glow-line inside shadow paint, 8-bit levels.
     // 0 = off (shipped); only BarSeam sets it.
     property real shadowFlowLine: 0
-    // ── the SECOND contour · owner 2026-08-30 ─────────────────
+    // ── TRK-3476 · the SECOND contour · owner 2026-08-30 ─────────────────
     // A second isoline of the same advected thickness field `shadowFlowLine`
     // rides, so a stroke shows two nested edges across its fold instead of
     // one outline. `swirl_view.frag`'s own note argues why a contour — and
@@ -211,7 +211,7 @@ Item {
     // Its half-width in T. Narrower than the primary's 0.22 on purpose —
     // this is the line, that is the band.
     property real shadowFilamentW: 0.12
-    // ── the halo floor ────────────────────────────────────────
+    // ── TRK-3478 · the halo floor ────────────────────────────────────────
     // How much of the glow sits on ground with NO paint on it. TRK-3475
     // pinned this at 0.88 to stop the ground flipping with the music; the
     // cost is an even wash the widgets do not carry, which is the owner's
@@ -220,7 +220,7 @@ Item {
     // down without the strokes going with it. 0 = keep 0.88, so every
     // surface that does not set it is unchanged.
     property real shadowHaloFloor: 0
-    // ── LIQUID GLASS · owner 2026-08-30 ───────────────────────
+    // ── TRK-3481 · LIQUID GLASS · owner 2026-08-30 ───────────────────────
     // "what if we made like a liquid glass as the swirls instead ... using
     // the glass materials instead?"
     //
@@ -248,8 +248,8 @@ Item {
     // alpha term) and catches a COOL specular at the fold — the same ice the
     // GlassEdge sheen already uses. So this is glacier, and it is spent
     // almost entirely on the caustic.
-    property color liquidPoolColor: Theme.lookHot
-    // ── refraction ────────────────────────────────────────────
+    property color liquidPoolColor: Theme.keepLookHot
+    // ── TRK-3488 · refraction ────────────────────────────────────────────
     // The item the sheet bends — for the bar, `SkyBehind`: the real
     // HeadlinerSky rendered screen-aligned INSIDE this window so it can be
     // sampled. null = off; `bg` then falls back to the dye buffer so the
@@ -259,13 +259,13 @@ Item {
     property real refractDispersion: 0.45
     property real refractVScale: 1.0
 
-    // how much DYE the ambient stirrers lay down as they move. This
+    // WIP-338 — how much DYE the ambient stirrers lay down as they move. This
     // was effectively 0 (see _ambientStep), which is why the paint went
     // invisible at rest: the field was being stirred and never fed. Deliberately
     // an order below an interaction splat — this is the resting glow the card
     // keeps, not a stroke. Turn it to 0 to get the old behaviour back.
     property real ambientDye: 0.14
-    // ── EVEN SWEEP · owner 2026-08-30 ─────────────────────────
+    // ── TRK-3484 · EVEN SWEEP · owner 2026-08-30 ─────────────────────────
     // The stirrers ride `Math.sin`, whose SPEED goes to zero at its turning
     // points. They therefore linger at the two ends of their travel and race
     // through the middle — and since dye is laid per unit TIME (WIP-648's
@@ -278,7 +278,7 @@ Item {
     // other surface is unchanged — and on a squarer host the dwell is far
     // less visible, which is why this was never noticed anywhere else.
     property bool ambientEvenSweep: false
-    // ── VORTEX INJECTION · owner 2026-08-31 ───────────────────
+    // ── TRK-3493 · VORTEX INJECTION · owner 2026-08-31 ───────────────────
     // "is there a different motion it can do by itself?"
     //
     // The stirrers push dye ALONG their own travel, which makes ribbons that
@@ -300,7 +300,7 @@ Item {
     // x,y in UV per unit of the stirrer's own strength; 0,0 = off.
     property real ambientCurrentX: 0
     property real ambientCurrentY: 0
-    // ── DRIVE IT TO THE MUSIC · owner 2026-08-31 ──────────────
+    // ── TRK-3494 · DRIVE IT TO THE MUSIC · owner 2026-08-31 ──────────────
     // "i wanna drive it a lot harder so you can actually see it to the music."
     //
     // The shipped boost is `1 + 0.7*bass + 0.5*pulse` — a nudge, which is why
@@ -318,7 +318,7 @@ Item {
     // field rather than merely pushing what is already there faster.
     property real audioDyeKick: 0
     property real audioKick: 0
-    // ── A SPECTRUM MADE OF LIQUID · owner 2026-08-31 ──────────
+    // ── TRK-3495 · A SPECTRUM MADE OF LIQUID · owner 2026-08-31 ──────────
     // "do per band spectrum ... i don't want lines, i want it to look like
     // waves or whatever ... something bad ass, not plain and basic."
     //
@@ -336,7 +336,7 @@ Item {
     // is untouched.
     property var audioSpectrum: []
     property real spectrumDrive: 0
-    // ── colour on the contours, only while music plays ────────
+    // ── TRK-3497 · colour on the contours, only while music plays ────────
     // The swirl is a black occluder with near-white filigree, so a beat can
     // only ever make it BRIGHTER — never different. Hue is the strongest
     // signal of the three, and it is the one this treatment has never used.
@@ -344,7 +344,7 @@ Item {
     // wash the whole bar, where colouring the filigree makes the lines
     // themselves burn while the ground stays the material's own dark.
     // 0 = the shipped monochrome swirl, so silence is byte-identical.
-    property color contourColor: Theme.lookHot
+    property color contourColor: Theme.keepLookHot
     property real contourTintAmount: 0
 
     // Band energy at a normalised x, linearly interpolated so the slices
@@ -364,7 +364,7 @@ Item {
     property real decayRate: 0.34       // reference: densityDissipation 0.34
     property real velocityDecay: 0.16   // reference: velocityDissipation 0.16
     property real force: 5200           // reference: force 5200
-    // the pointer's own strength dial. `force` is shared by the
+    // TRK-3474 — the pointer's own strength dial. `force` is shared by the
     // hand and the ambient stirrers, so a tenant tuning its drift slower
     // (the bar's 4300) also weakened the owner's strokes — his hand "feels
     // laggy". 1.0 is byte-neutral for every existing surface; a tenant sets
@@ -544,7 +544,7 @@ Item {
     property real fogEnds: 0
     // The bed's colour. Dark, where the bar is all fog: swirls only show as
     // one thing folding through another (swirl_splat.frag).
-    property color fogBedColor: ContentPalette.pinkDustyLight
+    property color fogBedColor: "#d8c4d2"
     // ── MAKING THE SWIRLS SHOW IN SOLID FOG · owner 2026-11-28 ───────────
     // "the swirls look too tiny or flat almost like there isn't any i want
     // them to look like they did when i moved my mouse over them … real
@@ -597,7 +597,7 @@ Item {
     // It is light, not dye and not force (the WIP-648 law: a beat is an
     // event, and events lay no paint), so a hundred strikes leave the field
     // exactly as it was and silence is the fog with no flash in it.
-    property color boltColor: Theme.lookPeak
+    property color boltColor: Theme.keepLookPeak
     property real boltGain: 1.6
     property real boltReach: 190        // px; each flash draws its own up to ~2x this
     property var _bolts: [null, null]
@@ -636,8 +636,8 @@ Item {
     property real ribbonY: 0.5              // the line's centre, 0…1 of this item's height
     property real ribbonGain: 0
     property real ribbonHalf: 15            // px the strands wander either side of the centre
-    property color ribbonFrom: ContentPalette.cyan
-    property color ribbonTo: ContentPalette.redNeon2
+    property color ribbonFrom: "#5fe0d2"
+    property color ribbonTo: "#ff4638"
     // px the host has raised this item above its usual seat (BarSeam.barLift):
     // the screen's bottom edge is that much lower in the tank
     property real footLift: 0
@@ -658,12 +658,12 @@ Item {
     property real fogCloudPx: 380           // the near layer's puff tile, px
     property real fogCloudBulge: 1.5        // how far the heaps raise and lower a layer's top
     property real fogCloudMist: 0.85        // the mist of `fogGlow` along the foot
-    property color fogCloudBody: ContentPalette.purpleDark1  // the cloud's own colour, in shade
+    property color fogCloudBody: "#35143e"  // the cloud's own colour, in shade
     property real fogCloudHaze: 0.6         // how far the back layers sink into `fogAmb`
-    property color fogCloudCool: ContentPalette.cyanDark1  // a second, cool cloud that mixes with the first …
+    property color fogCloudCool: "#123f48"  // a second, cool cloud that mixes with the first …
     property real fogCloudCoolMix: 0        // … this much (0 = none; the music palette raises it)
     Image { id: puffImg; source: Qt.resolvedUrl("textures/cloud-puff.png"); visible: false; smooth: true; mipmap: true }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: puffBuf
         sourceItem: puffImg
         hideSource: true; live: false; smooth: true; mipmap: true
@@ -683,7 +683,7 @@ Item {
     // manners behind them.
     property Item calmSource: null
     property real calmGain: 1.0
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: calmBuf
         sourceItem: root.calmSource
         // mip-mapped: the fog reads it a few levels down, which is what gives
@@ -693,10 +693,10 @@ Item {
         visible: false; width: 1; height: 1
     }
     property real inlayClear: 0         // how much the fog DARKENS round a thing. 0: "never darker" (owner)
-    property color inlayColor: ContentPalette.skyPale1
-    property color inlayWarm: ContentPalette.orangeNeon1
-    property color inlayCool: ContentPalette.skyPale6
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    property color inlayColor: "#eef6ff"
+    property color inlayWarm: "#ff9a4d"
+    property color inlayCool: "#bfe6ff"
+    ShaderEffectSource {
         id: inlayBuf
         sourceItem: root.inlaySource
         hideSource: true; live: true; mipmap: true; smooth: true
@@ -812,9 +812,9 @@ Item {
     // this file invents no hue: the key is the layer's peak, the ambient is
     // the chrome's own shade (violet on ICE, the deep ember on MAGMA), and
     // the seam's glow is the layer's pale.
-    property color fogKey: Theme.lookPeak
-    property color fogAmb: Theme.lookMagma ? Theme.plumDeep : ContentPalette.violetDeep2
-    property color fogGlow: Theme.lookPale
+    property color fogKey: Theme.keepLookPeak
+    property color fogAmb: Theme.lookMagma ? Theme.plumDeep : "#521e72"
+    property color fogGlow: Theme.keepLookPale
     property real fogGlowGain: 0.5
     // ── GLOW SHAPE (owner 2026-11-28: "flat, and like something semi-
     // transparent is laid over the fog") ────────────────────────────────
@@ -863,7 +863,7 @@ Item {
     property real dt: 1 / 60
 
     // ── derived ──────────────────────────────────────────────────────
-    // never 0, never negative, never non-finite. `_fit` turns this
+    // TRK-2937: never 0, never negative, never non-finite. `_fit` turns this
     // into the width and height of eleven ShaderEffect items. Qt drops a
     // ShaderEffect's scene-graph node when either side is <= 0; when the node
     // comes back it is a NEW node and only uniforms that have CHANGED are
@@ -921,7 +921,7 @@ Item {
     // ── PER-STEP UNIFORMS ARE WRITTEN, NOT BOUND (bar-fog-perf 2026-12-01) ──
     // These used to be root properties that both splat passes BOUND to
     // (`property vector4d sA1: root.sA1` ×2), with `time`, `dt` and the
-    // bolts the same way. Measured on the MSI in the full-shell fence: those
+    // bolts the same way. Measured on the test machine in the full-shell fence: those
     // bindings were ~11% of one core on the GUI thread for the bar alone —
     // re-evaluating a QML binding into a ShaderEffect costs far more than the
     // write it ends in. The values are now written straight into the passes
@@ -930,7 +930,7 @@ Item {
     // static per host is still an ordinary binding below.
 
     // ── wake policy ──────────────────────────────────────────────────
-    // THE WINDOW GATE. `visible` on an ITEM does not follow the
+    // THE WINDOW GATE (WIP-245). `visible` on an ITEM does not follow the
     // WINDOW: when the Launcher sinks, its PanelWindow unmaps while every
     // item inside it stays `visible: true`. The FrameAnimation below is
     // driven by the global animation timer, not the window's render loop —
@@ -964,7 +964,7 @@ Item {
         interval: 250
         onTriggered: root.windowExposed = true
     }
-    // ── never sleeps ───────────────────────────────────────
+    // ── never sleeps (WIP-265) ───────────────────────────────────────
     // Opt-in, default OFF, so every panel keeps the sleep behaviour that
     // WIP-14 measured at 0.1–0.2 % idle. Exactly one surface sets it.
     //
@@ -992,7 +992,7 @@ Item {
                                       || _introAt >= 0
                                       || musicActive
     on_StimulusChanged: _stimulus ? linger.stop() : linger.restart()
-    // ── ON BATTERY, THE PAINT STOPS DRIFTING ──────────────────────
+    // ── ON BATTERY, THE PAINT STOPS DRIFTING (WIP-339) ──────────────────────
     // Measured on the owner's machine, 2026-08-11 — the first real numbers this
     // project has had for the living paint, and PLAN-5 has been asking for them
     // since August:
@@ -1019,7 +1019,7 @@ Item {
     readonly property bool _saving: batterySaver
                                     && Sys.hasBattery && !Sys.batteryCharging
 
-    // ── THE QUALITY LADDER ────────────────────────────────────────
+    // ── THE QUALITY LADDER (WIP-768) ────────────────────────────────────────
     // Measured on the owner's 3060 before any boundary was drawn, because a
     // boundary from a structural estimate is wrong in the way nobody notices
     // until weak hardware hits it. What the measurements changed:
@@ -1070,9 +1070,21 @@ Item {
     // buffers keep their last content when `live` goes false, and the display
     // layer settles to `restOpacity` instead of blinking out. So this costs
     // one added conjunct on `running` and no new machinery.
-    readonly property bool _frozen: _tierCfg !== undefined && _tierCfg.freeze === true
+    // M-9: Reduce motion is the same freeze, asked for by the user instead of by the tier. The field plays
+    // its intro / settles for a moment, then every clock stops and the last frame is held (the buffers keep
+    // their content when `live` goes false). Off = `_rm` is false and nothing here changes.
+    readonly property bool _rm: Prefs.reducedMotion
+    readonly property bool _frozen: _rm || (_tierCfg !== undefined && _tierCfg.freeze === true)
     property bool _floorSpent: false
     on_IntroAtChanged: if (_frozen && _introAt < 0) _floorSpent = true
+    on_RmChanged: _floorSpent = false      // on: settle once more, then rest. off: run again.
+    Timer {
+        // reduce motion on: no intro may be coming (a chip never ignites), so settle for 2.5 s of solving, then rest
+        interval: 2500
+        repeat: true
+        running: root._rm && !root._floorSpent && root.running
+        onTriggered: root._floorSpent = true
+    }
 
     // ── NOBODY CAN SEE IT, SO NOTHING RUNS (bar-fog-perf 2026-12-01) ────────
     // `hold`: the host knows the surface is out of sight (the bar: screen locked,
@@ -1097,11 +1109,9 @@ Item {
             if (root._stalled) root._stalled = false;
         }
     }
-    // Not while `hold` is up (Q-002b): a held field asks for no frames at all, and the probe comes back by
-    // itself if the gate is still stalled when the hold lifts.
     Timer {
         interval: 400; repeat: true
-        running: root._stalled && !root.hold
+        running: root._stalled
         onTriggered: if (root._win) root._win.update()
     }
     function _stallCheck() {
@@ -1119,7 +1129,7 @@ Item {
     // on `maxStepHz` on the very next frame. 0 (the default) = always
     // `maxStepHz`: every host that does not set it is unchanged.
     //
-    // Measured on the MSI: the bar's whole cost — the solver chain, the display
+    // Measured on the test machine: the bar's whole cost — the solver chain, the display
     // pass, the window's frames, the tiles that sample it — follows the rate the
     // field is shown at, almost linearly. Dye and the steady current are laid per
     // STEP, so on a slower step each ambient stroke carries `maxStepHz /
@@ -1146,7 +1156,7 @@ Item {
 
     Timer { id: linger; interval: root.lingerMs; repeat: false }
 
-    // ── the mapped-surface census PaintMood's timer hangs off ──
+    // ── WIP-700 · the mapped-surface census PaintMood's timer hangs off ──
     // `running` is already this shell's honest "the solver is stepping in a
     // mapped, exposed window" predicate — it is what the WIP-245 segfault
     // taught this file to compute, and it is also false on battery
@@ -1239,8 +1249,8 @@ Item {
     Component.onCompleted: {
         _buildStirrers();
         if (playIntroOnLoad) ignite();
-        if (_winVisible) settle.restart();   // arm the expose gate
-        _moodSync();                         // claim only if running
+        if (_winVisible) settle.restart();   // WIP-249: arm the expose gate
+        _moodSync();                         // WIP-700: claim only if running
     }
 
     // Re-enabling from Settings (or any hide→show) replays the intro, so
@@ -1408,7 +1418,7 @@ Item {
     // ── the clock. One FrameAnimation, not a Timer: it hands us the real
     // frame delta. It does NOT stop with the window on its own — it runs
     // off the global animation timer, which is why `running` carries the
-    // window gate above. Everything a frame splats is decided
+    // window gate above (WIP-245). Everything a frame splats is decided
     // here, so the uniforms the render then reads are exactly one frame's
     // worth of stimulus. ─────────────────────────────────────────────
     FrameAnimation {
@@ -1505,6 +1515,7 @@ Item {
     property int _vsCount: 0
     property double _vsLastMs: 0
     property double _vsStepMs: 0
+    property int _vsSortTick: 0
     property var _vsIv: []               // recent frame intervals, ms
     on_VsRunChanged: {
         root._vsCount = 0; root._vsLastMs = 0; root._vsStepMs = Date.now();
@@ -1515,29 +1526,15 @@ Item {
         target: root._vsRun ? root._win : null
         function onFrameSwapped() { root._vsFrame(); }
     }
-    property var _vsBins: new Array(50)
-    function _medianMs(a) {
-        const b = _vsBins;
-        for (let i = 0; i < 50; i++) b[i] = 0;
-        for (let j = 0; j < a.length; j++) b[a[j]]++;
-        const k = a.length >> 1;          // the same element sort()[length >> 1] picked
-        let c = 0;
-        for (let v = 0; v < 50; v++) { c += b[v]; if (c > k) return v; }
-        return a[0];
-    }
     function _vsFrame() {
         const now = Date.now();
         if (_vsLastMs > 0) {
             const iv = now - _vsLastMs;
             if (iv > 0 && iv < 50) {
                 const a = _vsIv; a.push(iv); if (a.length > 24) a.shift();
-                if (a.length >= 12 && (_vsCount === 0 || a.length === 24)) {
-                    // IDLE COST (shell-cpu-1204): the median by counting, not by sort(). Once the window is full
-                    // this ran on EVERY frame and the comparator was ~8,900 JS calls a second (fence qmlprofiler,
-                    // 165 Hz: 454 ms of the main thread in 12 s, the shell's single biggest JS cost at idle). The
-                    // intervals are whole milliseconds in 1..49, so a 50-bin count gives the identical element
-                    // (the (n >> 1)-th smallest) with one pass and no calls.
-                    const per = root._medianMs(a) / 1000;
+                if (a.length >= 12 && (_vsCount === 0 || (a.length === 24 && ++_vsSortTick % 12 === 0))) {   // perf2 12-06: re-sort every 12th frame, not every frame (165 slice+sorts a second)
+                    const srt = a.slice().sort(function (x, y) { return x - y; });
+                    const per = srt[srt.length >> 1] / 1000;
                     if (Math.abs(per - _vsPeriod) > 0.0004) _vsPeriod = per;
                 }
             }
@@ -1601,7 +1598,7 @@ Item {
     // paths, pure velocity so the paint keeps folding, plus a rare faint dye
     // pulse so it never fully dies. Music rides on top of the same stirrers.
     function _ambientStep() {
-        // Motion mode gate: in interactive mode the field has no
+        // Motion mode gate (WIP-621): in interactive mode the field has no
         // life of its own — no stirrers, no replenishment pulse. The slots
         // are cleared so a mode flip mid-session cannot leave a stroke live.
         if (!_motionAmbient) {
@@ -1610,7 +1607,7 @@ Item {
         }
         const ts = time;
         const damp = (ts - _lastPaint < 0.6) ? 0.35 : 1.0;   // pointer is the hero
-        // the AC term is what the music moves; `audioDrive` scales
+        // TRK-3494 — the AC term is what the music moves; `audioDrive` scales
         // it and nothing else, so silence returns the field to its resting
         // behaviour exactly.
         const ac = 0.7 * audioBass + 0.5 * audioPulse + 0.9 * audioKick;
@@ -1618,7 +1615,7 @@ Item {
         for (let i = 0; i < _stir.length; i++) {
             const s = _stir[i];
             const env = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(0.09 * ts + s.env));
-            // (2/pi)*asin(sin(t)) is the triangle wave: same
+            // TRK-3484 — (2/pi)*asin(sin(t)) is the triangle wave: same
             // period and range as the sine, constant speed instead of
             // dwelling at the turnarounds.
             const thx = s.wx * ts * 6.28 + s.phi;
@@ -1628,7 +1625,7 @@ Item {
             const x = 0.5 + 0.46 * sweepX;
             const y = 0.5 + 0.32 * Math.sin(s.wy * ts * 6.28 + s.psi);
             if (s.has) {
-                // ── AMBIENT MUST CARRY DYE ────────────────────────
+                // ── AMBIENT MUST CARRY DYE (WIP-338) ────────────────────────
                 // Owner, 2026-08-11: "the swirls aren't present either."
                 //
                 // This called _strokeSlot with `strength: 0, dyeMul: 0`, and
@@ -1651,7 +1648,7 @@ Item {
                 // is already there rather than adding a second rhythm, and it
                 // scales with `intensity` through _dyeMul like every other
                 // injector — turning the paint down still turns this down.
-                // the injected velocity. `vx,vy` is the stroke's
+                // TRK-3493 — the injected velocity. `vx,vy` is the stroke's
                 // own travel; rotating it 90 degrees (-dy, dx) shears instead
                 // of drags, and the mix between them is a spiral. The current
                 // is added afterwards so it biases every push the same way
@@ -1671,7 +1668,7 @@ Item {
                             { strength: ambientDye * env * _rateMul,
                               dyeMul: _dyeMul,
                               radiusMul: 1.15,
-                              // the spectrum term. Sampled at the
+                              // TRK-3495 — the spectrum term. Sampled at the
                               // stirrer's CURRENT x, so a stirrer crossing the
                               // bar is driven by each band in turn as it
                               // passes through that band's slice.
@@ -1743,26 +1740,8 @@ Item {
     // feedback buffer, those reads come from a cleared texture instead.
     property int _primeSteps: 0
     readonly property bool _primed: _primeSteps >= 2
-
-    // 0b ── UNPRIME WHEN THE WINDOW GOES (Q-010d: the unplug crash).
-    // The four feedback reads above are reference CYCLES as far as Qt is
-    // concerned: a ShaderEffect pins the window of every texture it reads
-    // (refWindow), and a ShaderEffectSource pins its sourceItem's — so
-    // velSplat → velBuf → velAdvFx → … → velSplatBuf → velSplat holds itself.
-    // When the window is torn down (a screen unplugged, a delete-on-hide
-    // popup closed) Qt's derefWindow walk can't drop a cycle to zero: every
-    // item in it keeps a raw pointer to the QQuickWindow after that window
-    // is freed. Quickshell deletes the window before the items, and the late
-    // derefWindow then writes into freed memory — heap corruption that crashed
-    // qs on unplug with a different stack every time.
-    // `_win` changes to null while the window is still alive (it is part of
-    // that very walk), so dropping the prime here re-points all four reads at
-    // zeroBuf and the cycles unwind cleanly, inside the window's lifetime.
-    // It is also correct on its own terms: a new window means new, unwritten
-    // layer textures, which is exactly what priming is for.
-    on_WinChanged: if (_win === null) _primeSteps = 0
     Item { id: zeroSrc; width: 4; height: 4 }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: zeroBuf
         sourceItem: zeroSrc; hideSource: true; live: !root._primed
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1815,7 +1794,7 @@ Item {
         property vector4d dolB: Qt.vector4d(0, 0, 0, 0)
         property vector4d pls: Qt.vector4d(0, 0, 0, 0)
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: velSplatBuf
         sourceItem: velSplat; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1832,7 +1811,7 @@ Item {
         property variant uVelocity: velSplatBuf
         property vector4d texel: root._texel
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: curlBuf
         sourceItem: curlFx; hideSource: true; live: frames.running && root._stepNow
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1862,7 +1841,7 @@ Item {
         property real time: 0                 // written by _pushClock (0 on the plain build)
         property variant uDye: (root._open && root._primed) ? dyeBuf : zeroBuf
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: vortBuf
         sourceItem: vortFx; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1879,7 +1858,7 @@ Item {
         property variant uVelocity: vortBuf
         property vector4d texel: root._texel
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: divBuf
         sourceItem: divFx; hideSource: true; live: frames.running && root._stepNow
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1899,7 +1878,7 @@ Item {
         // .open build: carries the step counter (_kickChain); the plain build has no such uniform
         property vector4d texel: root._texel
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: pClearBuf
         sourceItem: pClearFx; hideSource: true; live: frames.running && root._stepNow
         smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1907,47 +1886,26 @@ Item {
         format: ShaderEffectSource.RGBA16F
     }
 
-    // 6 ── the Jacobi chain. 22 iterations, TWO per layer (11 links).
-    // IDLE COST (Q-002, 2026-12-04): shaders/swirl_pressure2.frag does two iterations in one layer and gives
-    // the same bits as two single links (it recomputes the first iteration's four neighbours and rounds them
-    // the way the RGBA16F layer between them did — proved texel for texel on this machine, see the shader's
-    // header). A layer pass is mostly CPU; at the bar's ~82 steps a second this is ~900 fewer passes a second
-    // for the same solve. An odd iteration count ends on one single-iteration link.
-    readonly property int _pLinks: Math.ceil(pressureIterations / 2)
+    // 6 ── the Jacobi chain. 22 links, each one layer.
     Repeater {
         id: pChain
-        model: root._pLinks
-        // set-coverage-1205: each link learns its predecessor (and the chain its tail) when the Repeater ADDS the
-        // item, not from an itemAt() inside a binding. When a host is rebuilt (Settings ▸ Appearance ▸ Living paint
-        // off → on) the links are created before itemAt() can return them, the bindings threw "Cannot read
-        // property 'out' of null" for links 1..N and, since itemAt() notifies nothing, never ran again.
-        onItemAdded: function (index, item) {
-            if (index > 0)
-                item.prev = pChain.itemAt(index - 1);
-            const nx = pChain.itemAt(index + 1);
-            if (nx)
-                nx.prev = item;
-            if (index === pChain.count - 1)
-                root._pTail = item;
-        }
+        model: root.pressureIterations
         delegate: Item {
             id: link
-            property Item prev: null
             required property int index
             readonly property ShaderEffectSource out: pBuf
             readonly property ShaderEffect fx: pFx
-            readonly property bool single: root.pressureIterations % 2 === 1 && link.index === root._pLinks - 1
             ShaderEffect {
                 id: pFx
                 width: root._simW; height: root._simH
                 blending: false
-                fragmentShader: link.single ? Qt.resolvedUrl("shaders/swirl_pressure.frag.qsb")
-                                            : Qt.resolvedUrl("shaders/swirl_pressure2.frag.qsb")
-                property variant uPressure: (link.index === 0 || !link.prev) ? pClearBuf : link.prev.out
+                fragmentShader: Qt.resolvedUrl("shaders/swirl_pressure.frag.qsb")
+                property variant uPressure: link.index === 0 ? pClearBuf
+                                                             : pChain.itemAt(link.index - 1).out
                 property variant uDivergence: divBuf
                 property vector4d texel: root._texel
             }
-            ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+            ShaderEffectSource {
                 id: pBuf
                 sourceItem: pFx; hideSource: true; live: frames.running && root._stepNow
                 smooth: false; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1956,7 +1914,7 @@ Item {
             }
         }
     }
-    property var _pTail: null      // the last link; set by pChain.onItemAdded (see there)
+    readonly property var _pTail: pChain.count > 0 ? pChain.itemAt(pChain.count - 1) : null
 
     // 7 ── gradient subtract (the projection)
     ShaderEffect {
@@ -1968,7 +1926,7 @@ Item {
         property variant uVelocity: vortBuf
         property vector4d texel: root._texel
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: gradBuf
         sourceItem: gradFx; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -1993,7 +1951,7 @@ Item {
         property vector4d flow: Qt.vector4d(root.airDragShape, 0, 0, 0)
         property vector4d src: Qt.vector4d(1 / root._simW, 1 / root._simH, root._simW, root._simH)
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: velBuf
         sourceItem: velAdvFx; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -2046,7 +2004,7 @@ Item {
         property vector4d dolB: Qt.vector4d(0, 0, 0, 0)
         property vector4d pls: Qt.vector4d(0, 0, 0, 0)
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: dyeSplatBuf
         sourceItem: dyeSplat; hideSource: true; live: frames.running && root._stepNow
         smooth: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -2073,7 +2031,7 @@ Item {
         property vector4d flow: Qt.vector4d(root.airThinShape, root.heatLoss, root.advectSharp, 0)
         property vector4d src: Qt.vector4d(1 / root._dyeW, 1 / root._dyeH, root._dyeW, root._dyeH)
     }
-    ShaderEffectSource {   // pixel-lint: soft — fluid-simulation buffer of the swirl / fog: intentionally soft smoke at the simulation's own resolution
+    ShaderEffectSource {
         id: dyeBuf
         sourceItem: dyeAdvFx; hideSource: true; live: frames.running && root._stepNow
         smooth: true; mipmap: true; wrapMode: ShaderEffectSource.ClampToEdge
@@ -2123,7 +2081,7 @@ Item {
         opacity: (root.running || linger.running) ? 1 : root.restOpacity
         visible: opacity > 0.004
         Behavior on opacity {
-            // Disabled while the window is unmapped: a 1.5 s
+            // Disabled while the window is unmapped (WIP-245): a 1.5 s
             // NumberAnimation ticking opacity on an item in an unexposed
             // window is the same dirty-list walk the window gate exists
             // to stop — the fade is for eyes, and there are none.
@@ -2184,7 +2142,7 @@ Item {
         property real cornerRadius: root.cornerRadius
         property vector4d size: Qt.vector4d(root.width, root.height,
                                             1 / root._dyeW, 1 / root._dyeH)
-        // ── the scan swell ────────────────────────────────────
+        // ── WIP-700 · the scan swell ────────────────────────────────────
         // `look.y` is bloom. A finished Hemera scan lifts it by up to 40%
         // over ~2.2 s and lets it back down over ~4.8 s, once, and then the
         // animation is over — `PaintMood.pulse` returns to a hard 0 and this
@@ -2232,13 +2190,19 @@ Item {
         // Zero is the resting value, not a stand-in: the shader reads
         // `bloomG = look.y * (1 + 0.45*audio.x + 0.60*audio.w)`, so an
         // all-zero vector is numerically the no-music picture.
-        property vector4d audio: root.windowExposed
+        //
+        // perf-diag 12-06: ALSO zero while the host says the surface is out of sight (`hold`: the bar's
+        // fog while the visualiser has taken over, locked, fullscreen) or the item is not visible at all.
+        // Nothing can be seen there, and this binding was rebuilding its vector4d on every one of the
+        // beat engine's ~94 frames/s, four times per frame per swirl, for a picture that is not drawn.
+        // A visible, un-held swirl takes exactly the same path as before.
+        property vector4d audio: (root.windowExposed && root.visible && !root.hold)
             ? Qt.vector4d(root.audioBass, root.audioMid,
                           root.audioHigh, root.audioPulse)
             : Qt.vector4d(0, 0, 0, 0)
         // reference: BASE = [0.014, 0.018, 0.048]
         property vector4d base: Qt.vector4d(0.014, 0.018, 0.048, root.opaque ? 1 : 0)
-        // x = 0 is the shipped paint and the shader's own default;
+        // WIP-880 — x = 0 is the shipped paint and the shader's own default;
         // the compiled GLSL for that path is line-for-line what it was before
         // this uniform existed (`qsb --dump` diff, both 330 and 300 es).
         // Live with no restart: Prefs watches settings.json, this binding
@@ -2252,7 +2216,7 @@ Item {
         // never animates and so never marks `view` dirty (contrast `audio`
         // above, which does).
         property vector4d dissolve: Qt.vector4d(root._dissolveFrac, root.fogEnds, 0, 0)
-        // x = 0 is OFF and is the default on every surface, so
+        // TRK-3476 — x = 0 is OFF and is the default on every surface, so
         // the compiled path for everybody who does not ask is what it was.
         // Static per host like `dissolve`, so it never marks `view` dirty.
         property vector4d liquid: Qt.vector4d(root.liquidStrength,

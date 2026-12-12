@@ -54,7 +54,7 @@ PanelWindow {
     // surface keeps the empty input region and the galaxy simply sits still.
     property bool interactive: true
 
-    // His picture, at the path an INSTALLED system has it. this
+    // His picture, at the path an INSTALLED system has it. TRK-3493: this
     // used to be the absolute repo path under the old home folder, which is a
     // developer machine's layout — on any installed system that file does not
     // exist and the surface would come up empty the moment `wallEnabled` was
@@ -367,7 +367,7 @@ PanelWindow {
                                               root.maskRadiusPx, root.detailRadiusPx)
         onU_maskChanged: root.bake()
     }
-    ShaderEffectSource {   // pixel-lint: soft — living-wallpaper solver buffer: intentionally soft smoke at the solver's own resolution
+    ShaderEffectSource {
         id: prepTex
         anchors.fill: parent
         sourceItem: prepFx
@@ -408,7 +408,7 @@ PanelWindow {
         // The layer FBO is a per-frame render of its own. It is only worth
         // paying for while something is actually being stirred; asleep, this
         // drops away with the composite.
-        layer.enabled: root.composing   // pixel-lint: soft — living-wallpaper capture, capped on purpose (the field is 96-224 px): intentionally soft
+        layer.enabled: root.composing
         layer.smooth: true
         layer.textureSize: Qt.size(480, 270)
         interactive: root.interactive
@@ -434,5 +434,34 @@ PanelWindow {
         property vector2d u_resolution: Qt.vector2d(width, height)
         property vector4d u_flow: Qt.vector4d(root.displacePx, root.paintBleed,
                                               root.paintLift, root.flowGain)
+    }
+
+    // ── 12-09 THE ROOM'S LIGHT (the owner: "go ahead", "make it count") ────────
+    // The sky was cold black and the shell is warm metal on plum glass, so the two never met. This is
+    // NOT a recolour of his picture: a very faint light laid over it - plum falling from the top-left,
+    // bronze from the bottom-right, a breath of copper rising behind the bar - painted ONCE (a static
+    // image; it repaints only on a size change), so it costs nothing while the desktop is idle.
+    Canvas {
+        id: roomLight
+        anchors.fill: parent
+        visible: root.wallEnabled
+        renderTarget: Canvas.Image
+        renderStrategy: Canvas.Immediate
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Component.onCompleted: requestPaint()
+        onPaint: {
+            var g = getContext("2d"); g.reset();
+            var W = width, H = height, R = Math.max(W, H);
+            function pool(x, y, r, rgb, a) {
+                var rg = g.createRadialGradient(x, y, 0, x, y, r);
+                rg.addColorStop(0, "rgba(" + rgb + "," + a + ")");
+                rg.addColorStop(0.55, "rgba(" + rgb + "," + (a * 0.38) + ")");
+                rg.addColorStop(1, "rgba(" + rgb + ",0)");
+                g.fillStyle = rg; g.fillRect(0, 0, W, H);
+            }
+            pool(-0.08 * W, -0.10 * H, 0.72 * R, "74,34,82", 0.26);      // plum, top-left
+            pool(1.06 * W, 1.08 * H, 0.70 * R, "4,3,6", 0.38);           // 12-10: onyx shadow, bottom-right (no bronze/copper)
+        }
     }
 }

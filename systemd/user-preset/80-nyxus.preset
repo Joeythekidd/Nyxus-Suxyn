@@ -27,3 +27,4 @@ enable nyxus-selfcheck-notify.service
 enable nyxus-hemera-defs.timer
 enable nyxus-hemera-scan.timer
 enable nyxus-resume-check.service
+enable nyxus-sound-refresh.path

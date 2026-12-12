@@ -38,33 +38,32 @@ const o = ctx.decide(st, { memAvailGiB: 0.4, swapPercent: 0, diskPercent: 99 }, 
 eq(o.events.map(e => e.key + (e.crit ? "!" : "")).join(","), "ram!,disk!", "both critical");
 eq(JSON.stringify(st), s0, "input state untouched");
 console.log("health gate: OK");
-// Home Base fleet toast
+// Home Base fleet toast (the fleet list is a setting, empty by default)
+ctx.setFleetNames("alpha, beta, gamma");
 const own = (a, s, b, h) => ctx.isOwnFleetUrgent(a, s, b, h);
-eq(own("Home Base", "FLEET URGENT — disk full", "alienware: / is 98% used", "testbox-alienware"), true, "own machine hidden");
-eq(own("Home Base", "FLEET URGENT — disk full", "msi: / is 98% used", "testbox-alienware"), false, "other machine shown");
-eq(own("Home Base", "FLEET URGENT — disk full", "alienware and msi both", "testbox-alienware"), false, "both named: shown");
-eq(own("Home Base", "FLEET URGENT — disk full", "no machine named", "testbox-alienware"), false, "no machine: shown");
-eq(own("Home Base", "backup finished", "alienware ok", "testbox-alienware"), false, "not urgent: shown");
-eq(own("Other", "FLEET URGENT — alienware", "", "testbox-alienware"), false, "other app: shown");
-eq(own("Home Base", "fleet urgent: Alienware disk full", "", "testbox-alienware"), true, "case-insensitive");
-eq(own("Home Base", "FLEET URGENT — alienware", "", ""), false, "unknown host: shown");
+eq(own("Home Base", "FLEET URGENT — disk full", "alpha: / is 98% used", "testbox-alpha"), true, "own machine hidden");
+eq(own("Home Base", "FLEET URGENT — disk full", "box2: / is 98% used", "testbox-alpha"), false, "other machine shown");
+eq(own("Home Base", "FLEET URGENT — disk full", "alpha and beta both", "testbox-alpha"), false, "both named: shown");
+eq(own("Home Base", "FLEET URGENT — disk full", "no machine named", "testbox-alpha"), false, "no machine: shown");
+eq(own("Home Base", "backup finished", "alpha ok", "testbox-alpha"), false, "not urgent: shown");
+eq(own("Other", "FLEET URGENT — alpha", "", "testbox-alpha"), false, "other app: shown");
+eq(own("Home Base", "fleet urgent: Alpha disk full", "", "testbox-alpha"), true, "case-insensitive");
+eq(own("Home Base", "FLEET URGENT — alpha", "", ""), false, "unknown host: shown");
 console.log("fleet filter: OK");
 
 // head HF1/HF2 (Gate 2, 12-05 11:10 PM)
 (function () {
     var HG = ctx;
+    HG.setFleetNames("alpha,beta,gamma");
     var low = { memAvailGiB: 0.8, swapPercent: 0, diskPercent: 50 };
     var st = HG.decide({}, low, 10 * 3600e3).state;
     var back = HG.decide(st, low, 1 * 3600e3);          // clock jumped back 9 h
     if (back.events.length !== 1) throw new Error("HF1: toast suppressed after clock went back");
     var dst = HG.decide({}, { diskPercent: 92 }, 10 * 3600e3).state;
     if (HG.decide(dst, { diskPercent: 92 }, 3600e3).events.length !== 1) throw new Error("HF1 disk");
-    if (HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alienware and pi5 down", "nyxus-alienware"))
+    if (HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alpha and gamma down", "nyxus-alpha"))
         throw new Error("HF2: mixed-host toast dropped");
-    if (!HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alienware disk 96%", "nyxus-alienware"))
+    if (!HG.isOwnFleetUrgent("Home Base", "FLEET URGENT", "alpha disk 96%", "nyxus-alpha"))
         throw new Error("HF2: own toast not dropped");
     console.log("head HF1/HF2: OK");
 })();
-if (!ctx.isOwnFleetUrgent("FleetMonitor", "⚠ FLEET URGENT — Alienware", "• Disk / 95% full (>=95) on Alienware", "nyxus-alienware")) { console.error("FAIL FleetMonitor own toast not dropped"); process.exit(1); }
-if (ctx.isOwnFleetUrgent("FleetMonitor", "⚠ FLEET URGENT — MSI", "• Disk / 95% full on MSI", "nyxus-alienware")) { console.error("FAIL MSI toast dropped"); process.exit(1); }
-console.log("FleetMonitor app name: OK");

@@ -230,6 +230,7 @@ function rowFaults(row, tail, root) {
             var u = null;
             for (j = 0; j < D.leaves.length; j++) {
                 var it = D.leaves[j].item, p = it, under = false;
+                if (it.castShadow === true) continue;     // a cast shadow falls off-centre by design (RosePearl)
                 while (p) { if (p === k) { under = true; break; } p = p.parent; }
                 if (!under) continue;
                 var b = D.leaves[j].raw;        // the unclipped extent, as the card (verifier r1: cut rows)

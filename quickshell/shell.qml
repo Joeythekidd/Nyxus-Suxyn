@@ -1,11 +1,3 @@
-//@ pragma DefaultEnv QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi
-//@ pragma DefaultEnv QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi
-// ↑ Q-002 / S04-06 (2026-12-04): Quickshell reads `//@ pragma` lines before the first import and sets
-// these in its own environment before Qt starts (DefaultEnv = only if the session has not set them).
-// Without them Qt Multimedia's FFmpeg backend probes every hardware decoder it knows, CUDA included,
-// and the live shell held /dev/nvidia0, nvidia-uvm and libcuda (a `cuda000` thread) for its whole
-// life: one of the holders that keep the NVIDIA card from ever runtime-suspending. VA-API is the
-// AMD iGPU (Mesa), which is what plays the shell's video previews anyway.
 // NYXUS Daily Driver — Quickshell shell entry point.
 //
 // This is the file `qs` loads (default config, ~/.config/quickshell/shell.qml).
@@ -38,6 +30,14 @@ ShellRoot {
     // Never put anything above this line.
     Lock { id: nyxLock }
 
+    // login-handoff-1212: the login picture held over the assembling desktop, then one fade (LoginCurtain.qml).
+    // SECOND on purpose. The lock stays first (above). This comes straight after it because windows reach the
+    // screen in the order they are made: made last, the bar and the widgets were on screen for half a second
+    // BEFORE the picture that was meant to hide them arriving (fence frames int10-curtain c01..c03). It moves every
+    // child below it down by one, so the build that brings it in is started cold, never reloaded (it adds new
+    // types, which already needs that).
+    LoginCurtain {}
+
 
     // ── WHICH SKY ────────────────────────────────────────────────────────
     // false — STARLIGHT: the Rolls-Royce headliner, a flat field of fibre
@@ -53,14 +53,14 @@ ShellRoot {
     // turns STARLIGHT off (the two Variants below take opposite models), so
     // there is exactly one sky on screen and never two composited.
     //
-    // Display ▸ Voyage writes `voyage_enabled`. Hardcoding true
+    // TRK-3121 — Display ▸ Voyage writes `voyage_enabled`. Hardcoding true
     // made that switch a JSON-only placebo. Default stays true so a Voyage
     // background still instantiates this Variant; `Starlight3D.skyEnabled`
     // is what actually maps the window. Headliner (the shipped sky_mode)
     // never reaches this Variant.
     readonly property bool voyageSky: SettingsStore.boolValue("voyage_enabled", true)
 
-    // ── REACH — a way OFF whichever sky, back to the wallpaper ──
+    // ── WIP-555: REACH — a way OFF whichever sky, back to the wallpaper ──
     // 19 wallpapers ship and Wallpaper Studio exists to browse them, but
     // with a sky on, applying one wrote wallpaper.conf and nothing visible
     // happened: a sky sits on the Bottom layer, the wallpaper is one layer
@@ -83,7 +83,7 @@ ShellRoot {
     // rather than a fourth boolean.
     readonly property bool skyWantsHeadliner: Prefs.skyWantsHeadliner
 
-    // ── THE LAYERED WALL (owner commission, 2026-09-01) ───────
+    // ── THE LAYERED WALL (owner commission, 2026-09-01 · TRK-3646) ───────
     // `sky_mode: "layered"` — ONE picture cut in two across the compositor's
     // real layers, so his widget chips sit INSIDE the scene:
     //
@@ -108,7 +108,7 @@ ShellRoot {
     // only the near plate. Never a photo of stars, never a flattened
     // composite of the two.
     //
-    // `&& Prefs.nearPlate` is new. Without it this expression never
+    // TRK-4165: `&& Prefs.nearPlate` is new. Without it this expression never
     // consulted anything the user could reach, so under MAGMA the planet was
     // pinned on and Settings ▸ Background ▸ Sky ▸ Starlight was a dead
     // control — it wrote `sky_mode: "headliner"` (which was ALREADY the value
@@ -118,7 +118,7 @@ ShellRoot {
                                         && Prefs.layeredWallFg !== ""
                                         && Prefs.nearPlate
 
-    // BarSeam's HDMI/arcade/swirl gate used to live inside
+    // TRK-4214: BarSeam's HDMI/arcade/swirl gate used to live inside
     // BarSeam.visible, after the PanelWindow had been created. The log proved
     // that loop at the delegate site (`shell.qml[244]/[246]`) because the
     // component also wrote its own HDMI snapshot from `seam.screen`. Filter the
@@ -129,9 +129,7 @@ ShellRoot {
         const ss = Quickshell.screens;
         for (let i = 0; i < ss.length; i++) {
             const s = ss[i];
-            // Q-010: only the ten-foot screen goes without (Prefs.tvScreen). This window IS the
-            // bar's glass body and icon tiles, so an HDMI monitor that has a bar needs it too.
-            if (!Prefs.tvScreen(s))
+            if (String(s.name || "").indexOf("HDMI") !== 0)
                 out.push(s);
         }
         return out;
@@ -147,7 +145,7 @@ ShellRoot {
     // deliberate — it was written in the same breath as the owner saying the
     // 3D sky cost him too much, so it starts costing nothing.
     //
-    // Display ▸ Living wallpaper. Ships OFF (same as this
+    // TRK-3121 — Display ▸ Living wallpaper. Ships OFF (same as this
     // hardcoded false was). The switch default on that page was true, which
     // lied. Default here is false so a fresh settings.json does not turn a
     // full-screen shader on.
@@ -235,7 +233,7 @@ ShellRoot {
     //     }
     // }
 
-    // STARLIGHT — the RR headliner, per screen: a bottom-layer
+    // STARLIGHT (WIP-204) — the RR headliner, per screen: a bottom-layer
     // field of fibre-optic stars lighting the wallpaper, ported from
     // design/starlight-live.html. Owner: "as real as looking at the one."
     // An empty model instantiates nothing, so exactly one of these two is ever
@@ -269,7 +267,7 @@ ShellRoot {
         }
     }
 
-    // THE LAYERED WALL · the NEAR half, per screen.
+    // THE LAYERED WALL · the NEAR half, per screen (TRK-3646).
     //
     // ⚠ DECLARED HERE, FIRST AMONG THE `Bottom` SURFACES, and that is the
     // third of this feature's three guarantees rather than a matter of taste.
@@ -314,7 +312,7 @@ ShellRoot {
         }
     }
 
-    // Owner 00:44: swirls under the glass, not in the same
+    // TRK-3085 · Owner 00:44: swirls under the glass, not in the same
     // surface. Empty mask, no zone. The Top bar stays the glass + icons.
     //
     // This used to read "AFTER Headliner (same Bottom stack — later is
@@ -389,7 +387,7 @@ ShellRoot {
 
     // The living wallpaper, per screen. Empty model = nothing exists.
     //
-    // ── AND THE LAYERED WALL'S FAR HALF RIDES THE SAME SURFACE ─
+    // ── AND THE LAYERED WALL'S FAR HALF RIDES THE SAME SURFACE (TRK-3646) ─
     // `sky_mode: "layered"` needs an opaque `-bg` plate on `WlrLayer.Background`.
     // This IS the shell's Background wallpaper surface — it already anchors
     // full-screen on that layer, already binds a path, already handles a
@@ -430,7 +428,6 @@ ShellRoot {
                 twinkling: !Prefs.reducedMotion
                 twinkleDepth: 0.45
                 layer.enabled: visible
-                layer.textureSize: Theme.texSize(width, height)
                 layer.effect: ShaderEffect {
                     fragmentShader: Qt.resolvedUrl("shaders/starlight-add.frag.qsb")
                 }
@@ -460,7 +457,7 @@ ShellRoot {
             // the fallback default. String comparison first, url coercion
             // happens for free where `wallpaper: ...` assigns into the
             // url-typed property below.
-            // in layered mode the far half is the `-bg` plate and
+            // TRK-3646: in layered mode the far half is the `-bg` plate and
             // NOT wallpaper.conf — the two halves have to come from one pair
             // or they will not register. `shellRoot.layeredSky` already
             // requires a non-empty base, so this branch never resolves empty.
@@ -528,12 +525,7 @@ ShellRoot {
     // ae206c and yellow fffe42), and the two fight. bin/nyxus-supernova:162
     // carries the same warning. Note that `nyxus-beat off` reports
     // "beat: off" while leaving the daemon alive on a stale pidfile.
-    // Q-002: it writes only while a rim can be seen (not locked, no screensaver over it, somebody there,
-    // a window on screen) and only the keywords that changed. See BorderPulse.qml § WHEN NOBODY CAN SEE A RIM.
-    BorderPulse {
-        locked: nyxLock.locked
-        covered: nyxSaver.shown
-    }
+    BorderPulse {}
 
     // ── the Spill · REMOVED on the owner's instruction, 2026-08-05 ──────
     // HORIZON §5.35 argued this was bias lighting for an operating system —
@@ -543,7 +535,7 @@ ShellRoot {
     // It never read that way on a screen. The owner asked "what is the point
     // of the thing above the task bar" twice, unprompted, months apart; agent
     // B measured it painting a flat milky slab over the bottom 130 px of the
-    // wallpaper and corrected two real bugs in it; agent G masked its
+    // wallpaper and corrected two real bugs in it (WIP-13); agent G masked its
     // hard cut-off edge and was told "the spill goes for now" mid-task. The
     // instruction this time was explicit: get rid of the swirls above the bar.
     //
@@ -637,8 +629,6 @@ ShellRoot {
         }
     }
     Toasts {}
-    // set-coverage-1205: Accessibility ▸ Flash the screen for alerts (nothing mapped while idle)
-    ScreenFlash {}
     // Volume / mic / brightness OSD. Self-driving: Pipewire for volume+mic,
     // udev+brightnessctl for the backlight. No hyprland.conf edit — the keys
     // already change the values; this surface reads them. See Osd.qml.
@@ -656,13 +646,13 @@ ShellRoot {
     // the shard declares no workspace and no layer rule at all, so a desktop
     // with the Rooms switched off is the desktop that was there before.
     LazyLoader {
-        active: Prefs.stationEnabled && !SafeMode.on      // Q-035: not in the safe session
+        active: Prefs.stationEnabled
         Station {}
     }
     // Pointer trail (2026-08-20). Empty model = no Overlay and the
-    // hyprctl loop in PointerCursor stays stopped. Not a veil.
+    // hyprctl loop in PointerCursor stays stopped. Not a veil (WIP-783).
     Variants {
-        model: Prefs.pointerTrailEnabled && !SafeMode.on ? Quickshell.screens : []   // Q-035: not in safe mode
+        model: Prefs.pointerTrailEnabled ? Quickshell.screens : []
         PointerTrail {
             required property var modelData
             screen: modelData
@@ -693,22 +683,13 @@ ShellRoot {
     // chip, so with no settings.json this is dormant — no windows mapped,
     // no timers running.
     // Widget themes: the faces' ambient motion stands down under the lock.
-    // Q-035: the safe session leaves the desktop widgets out (LazyLoader: never created there)
-    LazyLoader {
-        active: !SafeMode.on
-        Widgets { locked: nyxLock.locked; covered: nyxSaver.shown }
-    }
-    // Q-035: the safe-mode card (only in the safe session)
-    LazyLoader {
-        active: SafeMode.on
-        SafeModeBanner {}
-    }
+    Widgets { locked: nyxLock.locked }
 
-    // The Rail. One instance: a single edge-docked surface like the
+    // The Rail (WIP-127). One instance: a single edge-docked surface like the
     // Launcher and the Flyout, shown on the focused output.
     SidePanel { id: sideRail }
 
-    // The context menu. One instance, not per-screen: only one menu
+    // The context menu (WIP-126). One instance, not per-screen: only one menu
     // can be open at a time by definition, and `Menu` carries which screen the
     // click came from.
     //
@@ -741,6 +722,8 @@ ShellRoot {
     Files {}
     Store {}
     Reader {}
+    Editor {}
+    Mail {}
     CalendarApp {}
     Viewer {}
     Archive {}
@@ -777,9 +760,8 @@ ShellRoot {
         Component.onCompleted: {
             HyprApply.apply();
             UsbWatch.refresh();
+            PhoneHub.start();      // phone-hub-1211: the cable watch (one idle helper; off with phone_hub = false)
             BatteryWatch.start();
-            ThermalWatch.start();     // Q-031: one notice when the CPU throttles (Settings > Power > Heat)
-            PowerUsage.start();       // Q-031: 5-min sampler for Settings > Power > Battery usage
             LinkWatch.start();
             NetWatch.start();
             NearbyShare.start();
@@ -787,26 +769,21 @@ ShellRoot {
             UpdateWatch.start();
             UpdateReport.start();
             DiskGuardian.start();
-            HdmiWatch.start();        // Q-031d: HDMI screen on a pinned session -> "sign out" toast; Display switch state
-            // Q-035: the safe session reopens nothing and leaves the user's own binds out; it also
-            // leaves session.json alone, so the next normal sign-in still knows what was open.
-            if (!SafeMode.on) {
-                SessionRestore.start();
-                // to-do S2: the user's own binds (Settings ▸ Keyboard shortcuts)
-                // come back at login and after every Hyprland reload.
-                UserBinds.start();
-            }
+            SessionRestore.start();
+            // to-do S2: the user's own binds (Settings ▸ Keyboard shortcuts)
+            // come back at login and after every Hyprland reload.
+            UserBinds.start();
         }
     }
 
-    // the timing-budget watchdog (`shell/Perf.qml`): stalls,
+    // TRK-1273 — the timing-budget watchdog (`shell/Perf.qml`): stalls,
     // sampled frames and timed IPC to ~/.local/state/nyxus/perf.log. One
     // line, outside every window (the WIP-245 crash rule).
     Perf { id: perfWatch }
 
     IpcHandler {
         target: "nyxus"
-        // `qs ipc call nyxus ping` → `pong`. The smoke probe's
+        // TRK-1270 — `qs ipc call nyxus ping` → `pong`. The smoke probe's
         // readiness door. A STRING, not void, because `qs ipc call` exits 0
         // even when the target does not exist (see the `lock` handler).
         function ping(): string { return perfWatch.time("ping", function () { return "pong"; }); }
@@ -821,7 +798,7 @@ ShellRoot {
         function release(): string { Bus.releaseOverlays(); return "released"; }
         function condition(): void { Bus.toggleCondition(); }
         function flyout(): void { Bus.toggleFlyout(); }
-        // `qs ipc call nyxus flyoutAt sound`. The flyout shows ONE
+        // TRK-2400 — `qs ipc call nyxus flyoutAt sound`. The flyout shows ONE
         // section at a time and the rail is the switcher, so `flyout` alone
         // could only ever open Quick: nine of the ten sections were
         // unreachable from a script and therefore unphotographable in a
@@ -829,7 +806,7 @@ ShellRoot {
         // anyone having looked at it. `Bus.openFlyoutAt` already exists and
         // already carries the alias map; this is the door to it.
         function flyoutAt(section: string): void { Bus.openFlyoutAt(section); }
-        // `qs ipc call nyxus flyoutGeom`. `win` is the mapped
+        // TRK-2987 — `qs ipc call nyxus flyoutGeom`. `win` is the mapped
         // PanelWindow (`winH`), not the 996 exclusive-zone leftover. The
         // CARD is `panelH`. `body=MAX` means the Flickable cast missed and
         // the card clamped to `panelCap` (failure direction is the ceiling,
@@ -866,7 +843,7 @@ ShellRoot {
         // wrong corner and had no month grid) survived two live walks. One
         // line, the same `Bus.toggle*` shape as its four neighbours.
         function clock(): void { Bus.toggleClock(); }
-        // Super+. `qs ipc call nyxus emoji`. Same `Bus.toggle*`
+        // WIP-704 — Super+. `qs ipc call nyxus emoji`. Same `Bus.toggle*`
         // shape as its five neighbours, so the picker is reachable from a
         // keybind, from a nested-preview run and from a script without any
         // one of those being a special case.
@@ -887,6 +864,8 @@ ShellRoot {
         function files(): string { Bus.openFiles(); return "files"; }
         function store(): string { Bus.openStore(); return "store"; }
         function reader(): string { Bus.openReader(); return "reader"; }
+        function editor(): string { Bus.openEditor(); return "editor"; }
+        function mail(): string { Bus.openMail(); return "mail"; }
         function calendar(): string { Bus.openCalendar(); return "calendar"; }
         function viewer(): string { Bus.openViewer(); return "viewer"; }
         function archive(): string { Bus.openArchive(); return "archive"; }
@@ -932,7 +911,6 @@ ShellRoot {
     // `lock_secs` listener is what hands over to it. See Screensaver.qml for
     // why splitting the chain across the two is the safe arrangement.
     Screensaver {
-        id: nyxSaver
         // The one wire between the two stages. With the lock up the saver
         // stands down: it could never obscure a session-lock surface anyway,
         // but left alone it would sit underneath it stepping a 25 Hz twinkle
@@ -947,22 +925,7 @@ ShellRoot {
     // Recovery probe: `qs ipc call recovery state` → what the start-up crash check decided and what is open now.
     IpcHandler {
         target: "recovery"
-        function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(",")
-                                          + " | where=" + JSON.stringify(SessionRestore.where) + " | safe=" + (SafeMode.on ? (SafeMode.reason || "1") : "0"); }
-        // Q-035: open Settings ▸ Recovery on a readable report (FILE = a digest in ~/.cache/nyxus/crashes, or "last")
-        function crash(file: string): string {
-            SessionRestore.pendingCrash = "";
-            SessionRestore.pendingCrash = file === "" ? "last" : file;
-            Bus.openSettings("recovery");
-            return "showing";
-        }
-        // Q-035 test door: reopen a list the way the crash path does ("files,settings" + a where JSON)
-        function reopen(list: string, where: string): string {
-            var w = {};
-            try { w = JSON.parse(where || "{}"); } catch (e) { w = {}; }
-            SessionRestore.reopen(String(list).split(",").filter(function (x) { return x !== ""; }), w);
-            return "reopening";
-        }
+        function state(): string { return SessionRestore.status + " | open=" + SessionRestore.openNow().join(","); }
     }
     IpcHandler {
         target: "alttab"

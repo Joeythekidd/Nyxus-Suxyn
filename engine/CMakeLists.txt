@@ -11,6 +11,11 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(TAGLIB REQUIRED IMPORTED_TARGET taglib)
 # Sound engine v2: libmpv (gapless, ReplayGain, crossfade decks, device list).
 pkg_check_modules(MPV REQUIRED IMPORTED_TARGET mpv)
+# The library scan installs a cancellable busy handler on the QSQLITE
+# connection's own sqlite3* (QSqlDriver::handle), so a close mid-scan stops at
+# once instead of aborting the app (12-09 core dump). Qt's QSQLITE plugin links
+# this same system libsqlite3.
+pkg_check_modules(SQLITE3 REQUIRED IMPORTED_TARGET sqlite3)
 qt_standard_project_setup(REQUIRES 6.5)
 include(GNUInstallDirs)
 
@@ -48,7 +53,7 @@ qt_add_qml_module(nyxusmedia
     SOURCES src/probe.h src/probe.cpp src/library.h src/library.cpp src/mediaengine.h src/mediaengine.cpp src/analyzer.h src/analyzer.cpp src/eq.h src/eq.cpp src/mpris.h src/mpris.cpp src/sysspectrum.h src/sysspectrum.cpp src/playback.h src/playback.cpp src/mprisserver.h src/mprisserver.cpp src/coverprovider.h src/coverprovider.cpp src/mpvdeck.h src/mpvdeck.cpp src/loudness.h src/loudness.cpp
 )
 target_include_directories(nyxusmedia PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(nyxusmedia PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::Sql Qt6::Multimedia Qt6::Network Qt6::DBus PkgConfig::TAGLIB PkgConfig::MPV)
+target_link_libraries(nyxusmedia PRIVATE Qt6::Core Qt6::Gui Qt6::Quick Qt6::Qml Qt6::Sql Qt6::Multimedia Qt6::Network Qt6::DBus PkgConfig::TAGLIB PkgConfig::MPV PkgConfig::SQLITE3)
 
 # ---------------------------------------------------------------------------
 # Nyxus.UI: the app's own copy of the theme shim, Beat, MediaArt and MediaViz.
@@ -134,6 +139,14 @@ if(NYXUS_MEDIA_TESTS)
     add_executable(nyxus-media-smarttest tests/smartrules_test.cpp)
     target_link_libraries(nyxus-media-smarttest PRIVATE Qt6::Core Qt6::Sql)
     target_compile_features(nyxus-media-smarttest PRIVATE cxx_std_17)
+    # Close-while-scanning regression (the 12-09 SIGABRT): real engine, real
+    # library.db in a throw-away HOME, write lock held by a second connection.
+    qt_add_executable(nyxus-media-scanstoptest tests/scanstop_test.cpp)
+    target_link_libraries(nyxus-media-scanstoptest PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Sql Qt6::DBus nyxusmedia)
+    # Round-2 scan defects: failed writes must be reported + retried; unreadable folders must not lose rows.
+    qt_add_executable(nyxus-media-scanfailtest tests/scanfail_test.cpp)
+    target_compile_definitions(nyxus-media-scanfailtest PRIVATE HAVE_SCANFAILED)
+    target_link_libraries(nyxus-media-scanfailtest PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Sql Qt6::DBus nyxusmedia)
 endif()
 
 # Test builds only: drive the window through the platform layer (needed for drag proofs).

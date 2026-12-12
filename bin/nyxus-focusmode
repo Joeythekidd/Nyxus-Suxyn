@@ -2,57 +2,52 @@
 # nyxus-focusmode {on|off|toggle|status}
 #
 # Focus Mode minimizes distractions for deep work:
-#   - Pauses notifications (dunst/mako)
-#   - Hides the Eww bar (so the workspace is uncluttered)
-#   - Sets a "do not disturb" indicator the rest of the desktop respects
-#   - Optionally launches a single workspace and locks input to it
+#   - Do Not Disturb, in the Nyxus shell itself (Quickshell IS the notification server, so there is no
+#     dunst/mako to pause): notifications are still collected in the flyout, nothing pops up, the bar shows
+#     the crescent and the flyout says "Focus mode". Turning Do Not Disturb off by hand ends Focus mode.
+#   - Dims the windows that are not in front (Hyprland, best effort).
 #
-# State: ${XDG_RUNTIME_DIR:-/tmp}/nyxus/focusmode.state
+# The shell owns the state (`qs ipc call modes set focus ...`). The state file is only a fallback for when
+# the shell is not running: then nothing can be silenced, and this says so on stderr instead of pretending.
+# State file: ${XDG_RUNTIME_DIR:-/tmp}/nyxus/focusmode.state
 set -u
 CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-
+QS="${NYXUS_QS:-qs}"
 ACTION="${1:-toggle}"
 STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/nyxus"
 STATE="${STATE_DIR}/focusmode.state"
 LOG="${CACHE_HOME}/nyxus/focusmode.log"
 mkdir -p "${STATE_DIR}" "$(dirname "${LOG}")"
 
-current() { [[ -f "${STATE}" ]] && cat "${STATE}" || echo "off"; }
-
-apply_on() {
-  {
-    echo "[$(date -Iseconds)] focusmode: ON"
-    command -v dunstctl >/dev/null 2>&1 && dunstctl set-paused true 2>&1 | sed 's/^/  dunst: /' || true
-    command -v makoctl   >/dev/null 2>&1 && makoctl set-mode do-not-disturb 2>&1 | sed 's/^/  mako: /' || true
-    command -v hyprctl >/dev/null 2>&1 && hyprctl --batch "\
-      keyword decoration:dim_inactive true ;\
-      keyword decoration:dim_strength 0.35" 2>&1 | sed 's/^/  hypr: /' || true
-  } >> "${LOG}" 2>&1
-  echo "on" > "${STATE}"
-  # no `eww update` — Quickshell reads the state file if it cares.
+file_state() { [[ -f "${STATE}" ]] && cat "${STATE}" || echo "off"; }
+# the shell's answer: "on" / "off", or empty when it is not reachable
+shell_say() {
+  local r
+  r="$("${QS}" ipc call modes set focus "$1" 2>&1)" || r=""
+  case "${r}" in on|off) printf '%s' "${r}" ;; queued) case "$1" in on|off) printf '%s' "$1" ;; esac ;; *) printf '' ;; esac   # queued: the shell was still loading its settings and applies it right after
 }
+current() { local s; s="$(shell_say status)"; [[ -n "${s}" ]] && echo "${s}" || file_state; }
 
-apply_off() {
+hypr_on()  { command -v hyprctl >/dev/null 2>&1 && hyprctl --batch "keyword decoration:dim_inactive true ; keyword decoration:dim_strength 0.35" 2>&1 | sed 's/^/  hypr: /'; true; }
+hypr_off() { command -v hyprctl >/dev/null 2>&1 && hyprctl --batch "keyword decoration:dim_inactive false" 2>&1 | sed 's/^/  hypr: /'; true; }
+
+apply() {   # $1 = on|off
+  local want="$1" got
+  got="$(shell_say "${want}")"
   {
-    echo "[$(date -Iseconds)] focusmode: OFF"
-    command -v dunstctl >/dev/null 2>&1 && dunstctl set-paused false 2>&1 | sed 's/^/  dunst: /' || true
-    command -v makoctl   >/dev/null 2>&1 && makoctl set-mode default 2>&1 | sed 's/^/  mako: /' || true
-    command -v hyprctl >/dev/null 2>&1 && hyprctl --batch "\
-      keyword decoration:dim_inactive false" 2>&1 | sed 's/^/  hypr: /' || true
+    echo "[$(date -Iseconds)] focusmode: ${want^^} (shell says: ${got:-unreachable})"
+    if [[ "${want}" == on ]]; then hypr_on; else hypr_off; fi
   } >> "${LOG}" 2>&1
-  echo "off" > "${STATE}"
-  # no `eww update`.
+  if [[ -z "${got}" ]]; then
+    echo "nyxus-focusmode: the Nyxus shell is not running, so notifications were not silenced" >&2
+  fi
+  echo "${got:-${want}}" > "${STATE}"
 }
 
 case "${ACTION}" in
-  on)     apply_on ;;
-  off)    apply_off ;;
+  on)     apply on ;;
+  off)    apply off ;;
   status) current ;;
-  toggle)
-    if [[ "$(current)" == "on" ]]; then apply_off; else apply_on; fi
-    ;;
-  *)
-    echo "usage: nyxus-focusmode {on|off|toggle|status}" >&2
-    exit 2
-    ;;
+  toggle) if [[ "$(current)" == "on" ]]; then apply off; else apply on; fi ;;
+  *) echo "usage: nyxus-focusmode {on|off|toggle|status}" >&2; exit 2 ;;
 esac

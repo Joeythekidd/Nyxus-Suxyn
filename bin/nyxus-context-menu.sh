@@ -16,7 +16,7 @@
 # `_spawn_icon_menu` execs it with no GTK Popover. The old "bigger tab" was
 # rofi's inputbar (prompt + search entry) in galaxy violet.
 #
-# ── THIS FILE IS THE FALLBACK, NOT THE DESKTOP'S MENU ──────────
+# ── WIP-557 · THIS FILE IS THE FALLBACK, NOT THE DESKTOP'S MENU ──────────
 #
 # rofi is a different toolkit drawing a different menu, and no amount of
 # -theme-str makes it Nyxus Glass. The owner said so repeatedly -- "the odd
@@ -152,7 +152,7 @@ _menu() {
 # ---------- helpers ----------
 _term() {
   # The user's default terminal (Settings > Apps & defaults, Q-011) through nyxus-default-app;
-  # its fallback is Ghostty ONLY (TRK-953 / never kitty). Skip leftover
+  # its fallback is Ghostty ONLY (TRK-953 / TRK-3001: never kitty). Skip leftover
   # nyxus-terminal.py — it still exists on PATH and would swallow this row.
   if _have nyxus-default-app; then nyxus-default-app terminal "$@" & return; fi
   if _have ghostty; then ghostty "$@" & return; fi
@@ -178,7 +178,9 @@ _term_in() {
 
 _files_app() {
   # nautilus was dropped from packages 08-20 (PKG-6). Do not exec it.
-  if _have nyxus-files; then nyxus-files "$@" &
+  # OS-themed Files is GTK nyxus_files.py via `nyxus files`.
+  if _have nyxus; then nyxus files "$@" &
+  elif _have nyxus-files; then nyxus-files "$@" &
   elif _have thunar; then thunar "$@" &
   elif _have dolphin; then dolphin "$@" &
   else _term -- "$(command -v lf || command -v ranger || echo bash)" "$@"; fi
@@ -398,7 +400,7 @@ PY
 # The dispatcher for `act`. Unknown actions EXIT NON-ZERO rather than
 # shrugging: the QML menu is the main caller now, and a row that silently
 # does nothing is the defect class this whole item is about.
-# "Scan with Hemera" — the right-click half of the scan suite.
+# WIP-654 · "Scan with Hemera" — the right-click half of the scan suite.
 #
 # It goes through the ONE engine that also runs the weekly timer scan, so
 # the answer to "what does a scan do to my file" never depends on which door
@@ -423,12 +425,12 @@ _act_scan() {
 
 # GAP-937 · "Set as wallpaper" from a file's right-click menu.
 #
-# ⚠ WHICH MENU, 2026-08-22: the DESKTOP ICON surface now has a
+# ⚠ WHICH MENU, 2026-08-22 (TRK-1510): the DESKTOP ICON surface now has a
 # QML mode (`ContextMenu.qml` `iconEntries`) that calls THIS action through
 # `act wallpaper`. The empty-desktop menu (`desktopEntries`) still must not
 # grow the row — that would put "Set as wallpaper" on a click that has no
 # file. Files still execs this script in `icon` mode with no shell
-# pre-flight (`nyxus_files.py:_spawn_icon_menu`).
+# pre-flight (`nyxus_files.py:_spawn_icon_menu`, TRK-1513).
 #
 # ⚠ AND IT DOES NOT BUILD A SECOND WALLPAPER PATH. `_set_wallpaper` below is
 # the route the wallpaper submenu already uses — persist through the shared
@@ -452,7 +454,7 @@ _act_wallpaper() {
   _set_wallpaper "$target"
 }
 
-# icon rows that used to live only inside `_icon_menu`. The QML
+# TRK-1510 · icon rows that used to live only inside `_icon_menu`. The QML
 # icon menu calls these through `act`; the rofi fallback does too. One
 # answer each, in one place.
 _act_open() {
@@ -782,7 +784,7 @@ EOF
       _settings About
       ;;
     *"Lock screen")
-      # never lock an account with no password -- the guard checks
+      # WIP-114: never lock an account with no password -- the guard checks
       # and explains instead of trapping the owner outside his own session.
       if _have nyxus-lock-guard; then nyxus-lock-guard &
       elif _have hyprlock; then hyprlock &
@@ -825,16 +827,14 @@ _wallpaper_menu() {
     \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \) \
     -printf '%f\n' | sort)
   list=$'Browse files…\nOpen Appearance settings…\n'"$list"
-  list=$'Open Wallpaper Studio…\n'"$list"
+  list=$'Open Wallpaper settings…\n'"$list"
   local pick
   pick=$(printf '%s' "$list" | _menu "Wallpaper" search)
   [[ -z "${pick:-}" ]] && exit 0
   case "$pick" in
-    "Open Wallpaper Studio"*)
-      if _have nyxus; then
-        nyxus wallpaper_studio &
-      elif _have nyxus-wallpaper-studio; then
-        nyxus-wallpaper-studio &
+    "Open Wallpaper settings"*)
+      if _have nyxus-settings; then
+        nyxus-settings wallpaper &
       else
         _settings Appearance
       fi

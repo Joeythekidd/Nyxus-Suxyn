@@ -54,12 +54,12 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        SmoothRect {
+        SmoothRect { property color swaInk: Theme.swaFill(Theme.swaText, Theme.aFaint * 0.7); SwaPool {}
             anchors.fill: parent
             radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint * 0.7)
+            color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaText, Theme.aFaint * 0.7)
             border.width: 1
-            border.color: Theme.soften(Theme.text, Theme.aWash)
+            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, Theme.aWash)
         }
         ColumnLayout {
             anchors.fill: parent
@@ -84,7 +84,7 @@ ColumnLayout {
                     }
                 }
             }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.text, 0.08) }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.swaWashInk, 0.08) }
             ListView {
                 id: procList
                 Layout.fillWidth: true
@@ -153,6 +153,7 @@ ColumnLayout {
                     height: 30
                     readonly property bool on: win.selPid === pr.pid
                     SmRowBg { win: smRoot.win; anchors.fill: parent; on: pr.on; lit: prHov.hovered }
+                    SwaMark { on: pr.on; hover: prHov.hovered; side: "left"; inset: 2; z: 2 }
                     // under the cells, so the tree's fold arrow keeps its own click
                     MouseArea {
                         anchors.fill: parent
@@ -174,10 +175,10 @@ ColumnLayout {
                                 required property var modelData
                                 readonly property string cid: cell.modelData.id
                                 height: pr.height
-                                width: Theme.pxDown(cell.modelData.w ? win.colWidth(cell.modelData) : Math.max(cell.modelData.min || 30, (procList.width - win.fixedColsW) / Math.max(1, win.flexCols)))
+                                width: cell.modelData.w ? win.colWidth(cell.modelData) : Math.max(cell.modelData.min || 30, (procList.width - win.fixedColsW) / Math.max(1, win.flexCols))
                                 // name cell: tree indent, fold arrow, state bar
                                 Rectangle {
-                                    visible: cell.cid === "name"
+                                    visible: cell.cid === "name" && (!Theme.mxBleed || !pr.on && !prHov.hovered && pr.state !== "S" && pr.state !== "I")     // bleed: a mark only where something is happening
                                     x: 2 + pr.depth * 14
                                     width: 3; height: pr.height - 12
                                     anchors.verticalCenter: parent.verticalCenter
@@ -206,7 +207,7 @@ ColumnLayout {
                                     color: cell.cid === "state" ? win.stateColor(pr.state)
                                          : (cell.cid === "cpu" && pr.cpu >= 50) ? win.cWarmGlow
                                          : (cell.cid === "pid" || cell.cid === "user" || cell.cid === "cmd" || cell.cid === "started" || cell.cid === "cputime") ? FaceKit.instMuted
-                                         : Theme.text
+                                         : Theme.swaText
                                     font.weight: cell.cid === "name" ? Font.Medium : Font.Normal
                                 }
                             }
@@ -234,14 +235,14 @@ ColumnLayout {
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right
-            width: Theme.px(Math.min(380, parent.width * 0.48))
+            width: Math.min(380, parent.width * 0.48)
             z: 10
-            SmoothRect {
+            SmoothRect { property color swaInk: Theme.swaSheetInk; SwaPool { sheet: true }
                 anchors.fill: parent
                 radius: Theme.r2
-                color: Theme.elevated
+                color: Theme.mxBleed ? "transparent" : Theme.swaSheetInk
                 border.width: 1
-                border.color: Theme.soften(win.accentFocus, 0.45)
+                border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(win.accentFocus, 0.45)) : Theme.soften(win.accentFocus, 0.45)
             }
             TapHandler { }
             ColumnLayout {
@@ -260,15 +261,16 @@ ColumnLayout {
                         spacing: 0
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: dcol.d && dcol.d.name ? dcol.d.name : (dcol.p ? dcol.p.name : qsTr("Process %1").arg(win.detailPid))
-                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead + 2; font.weight: Theme.wTitle
+                            color: Theme.swaText; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead + 2; font.weight: Theme.wTitle
                             elide: Text.ElideRight; renderType: Theme.textCrisp
                         }
                         Text {
                             Layout.fillWidth: true
                             text: win.detail && win.detail.gone ? qsTr("PID %1 · has exited").arg(win.detailPid)
                                   : qsTr("PID %1 · %2 · %3").arg(win.detailPid).arg(dcol.d ? dcol.d.user : (dcol.p ? dcol.p.user : "?")).arg(win.stateWord(dcol.p ? dcol.p.state : ""))
-                            color: FaceKit.instMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                            color: FaceKit.instMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                             elide: Text.ElideRight; renderType: Theme.textCrisp
                         }
                     }
@@ -284,7 +286,7 @@ ColumnLayout {
                     ColumnLayout {
                         id: dInner
                         width: parent.width
-                        spacing: 3
+                        spacing: Theme.s1
                         AppCap { Layout.fillWidth: true; label: qsTr("RESOURCES") }
                         SmInfoLine { labelW: 100; label: qsTr("CPU"); value: dcol.p ? (Number(dcol.p.cpu) || 0).toFixed(1) + "%" : "—"; sub: dcol.d && win.hasNum(dcol.d.cpuSecs) ? qsTr("%1 total").arg(win.durText(dcol.d.cpuSecs)) : "" }
                         SmInfoLine { labelW: 100; label: qsTr("Memory (RSS)"); value: dcol.d ? win.sizeKb(dcol.d.rssKb) : "—"; sub: dcol.d && win.hasNum(dcol.d.peakKb) ? qsTr("peak %1").arg(win.sizeKb(dcol.d.peakKb)) : "" }
@@ -308,7 +310,7 @@ ColumnLayout {
                             wrapMode: Text.WrapAnywhere
                             maximumLineCount: 4
                             elide: Text.ElideRight
-                            color: FaceKit.instMuted; font.family: Theme.fNum; font.pixelSize: Theme.tMicro
+                            color: FaceKit.instMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tMicro
                             renderType: Theme.textCrisp
                         }
                         Item { Layout.preferredHeight: Theme.s3 }
@@ -388,6 +390,7 @@ ColumnLayout {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: win.selProc
                   ? qsTr("%1 · PID %2 · %3 · started %4").arg(win.selProc.name).arg(win.selProc.pid).arg(win.niceWord(win.selProc.nice)).arg(win.startText(win.selProc.startEpoch))
                   : qsTr("Select a process. Enter shows details, Delete ends it (you are always asked first), right-click for more.")

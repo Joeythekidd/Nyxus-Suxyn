@@ -2,7 +2,7 @@ pragma Singleton
 // ===== NYXUS SIGNATURE LAYERED LOOK — LOCKED — DO NOT EDIT (see nyxus-look-guard) =====
 // The plum/galaxy layered glass (glassFill*/glassScrim*/glassLip*/glassSheen*, plum*, iceLayer/emberLayer,
 // paintLayers, glassField/Filament/Sweep/Decouple) lives in THIS file; GlassMaterial/GlassEdge/Pane/BarSeam/Bar/
-// SidePanel/Widgets only read it. the owner: "it should never ever change". Run `nyxus-look-guard --check` first.
+// SidePanel/Widgets only read it. The owner: "it should never ever change". Run `nyxus-look-guard --check` first.
 // =====================================================================================
 // Nyxus Suxyn — the one palette every shell surface reads.
 //
@@ -50,7 +50,6 @@ pragma Singleton
 // The single-value tokens exist because some things genuinely cannot take a
 // gradient (a one-pixel border, an icon tint).
 import Quickshell
-import Quickshell.Io
 import QtQuick
 
 Singleton {
@@ -60,7 +59,7 @@ Singleton {
     // 7-stop, the plum/sweep widgets wear). Outlines stay pale glacier so
     // the look is ember + ice, not one colour.
     readonly property bool lookMagma: Prefs.lookSet === "magma"
-    // an override layer, not a palette rewrite. The ruled look
+    // TRK-4210 · an override layer, not a palette rewrite. The ruled look
     // tokens below (including magmaEmber, explicitly never remapped) keep their
     // bytes when this is false. When true, only contrast-bearing surface/text
     // tokens are derived darker/brighter so Settings ▸ Accessibility stops
@@ -82,9 +81,9 @@ Singleton {
     }
     // ICE glacier, never remapped. paintLayers.glacier becomes magma when
     // MAGMA is on; hairlines still read this.
-    readonly property var iceLayer: ["#33EEFF", "#123C80", "#2B0C80", "#6A2EC8", "#2E92E8", "#F7A2FF", "#FAF6FF"]
+    readonly property var keepIceLayer: ["#33EEFF", "#123C80", "#2B0C80", "#6A2EC8", "#2E92E8", "#F7A2FF", "#FAF6FF"]
 
-    // THE EMBER STATE LAYER, and why it had to exist.
+    // TRK-4193 · THE EMBER STATE LAYER, and why it had to exist.
     //
     // Owner, handing me a written spec: "break up the current 'single-color
     // blend' look by enforcing high contrast, distinct visual zones, and a
@@ -157,12 +156,12 @@ Singleton {
     // ⚠ STATE ONLY. Body text, large fills and background washes deliberately
     // stay ember: the point is a second voice where the eye looks for "what
     // is live", not to repaint MAGMA in ICE's colours.
-    readonly property var stateLayer: lookMagma ? emberLayer : iceLayer
+    readonly property var keepStateLayer: lookMagma ? emberLayer : keepIceLayer
     // Floor hub wears BOTH layers at once (ice/plum + magma). Never remapped.
-    readonly property color iceTeal: "#06C8FF"
+    readonly property color iceTeal: rose ? "#E4E2E6" : "#06C8FF"   // 12-10 neutral in rose   // 12-09: kept original - the BAR (BarSeam fog) reads it; bar is never re-themed
     readonly property color icePlum: "#B935EE"
     readonly property color icePlumGlow: "#F7A2FF"
-    readonly property color iceCyan: "#33EEFF"
+    readonly property color keepIceCyan: rose ? "#E4E2E6" : "#33EEFF"   // 12-10 neutral in rose   // 12-09: kept original - the BAR (BarSeam inlay/fog key) reads it
     readonly property color magmaEmber: "#ff7847"
     readonly property color magmaGold: "#f7a83b"
 
@@ -172,7 +171,7 @@ Singleton {
     // Hue is ours; the ladder shape is measured. `teal` and `gold` keep their
     // exact shipped hexes so nothing in Agent A's half of the build desyncs
     // over a change too small to see.
-    // the MAGMA column of this table used to hand back #ff7847 for
+    // TRK-4147 — the MAGMA column of this table used to hand back #ff7847 for
     // `teal`, for `azure`'s glow and for `plum`, and #f7a83b for `tealGlow`,
     // `plumGlow`, `goldGlow` and `gold`. Seven named accents, two actual
     // colours. ICE spends cyan, ice-blue, deep blue, blue, magenta, pink and
@@ -193,7 +192,7 @@ Singleton {
     // is not repaired here. What is repaired is the collapse itself, which is
     // true whichever screen you find it on: seven names must not answer with
     // two colours.
-    // ── the eight slots that were on the wrong side of red ────
+    // ── TRK-4190 · the eight slots that were on the wrong side of red ────
     // Measured against the planet's line (see the swirl ladder below): these
     // eight -- three distinct hexes -- sat at hue -16° to -29°, i.e. the
     // PURPLE side of red, in the look whose standing rule is "yes no purple".
@@ -209,7 +208,7 @@ Singleton {
     readonly property color tealHaze:   lookMagma ? "#2a0a07" : "#012c3b"
     readonly property color tealDeep:   lookMagma ? "#7a1e0c" : "#026f97"
     readonly property color tealBody:   lookMagma ? "#a33214" : "#048fc5"
-    // the primary accent was still wearing the OLD ladder.
+    // TRK-4191 · the primary accent was still wearing the OLD ladder.
     // Owner, after the planet ramp went in: "we need to add it to where you
     // see it a lot i think thats whats missing and why im not see a change
     // relly". He was right, and it measures. `teal` and `tealGlow` are the
@@ -240,7 +239,7 @@ Singleton {
     //   Kept rather than deleted because the +24.5 ceiling it establishes is
     //   the reason the note below exists.
     //
-    // ── why MAGMA keeps drifting gold, and why it must ───────
+    // ── TRK-4205 · why MAGMA keeps drifting gold, and why it must ───────
     // Owner, 2026-09-16, with three reference stills of lava worlds: "i
     // wanted my magma theme to be like thod". Sampled all three with the
     // filter used at :531 (v>0.45 s>0.55, red sector):
@@ -290,14 +289,14 @@ Singleton {
     // token, it overrides his own written spec, and he was asleep. His
     // standing rule applies -- "i dont wanna waste any time on something i
     // wont get" -- so it waits for him rather than guessing.
-    readonly property color teal:       lookMagma ? "#ff4500" : "#06C8FF"
-    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#6FF2FF"
+    readonly property color teal:       lookMagma ? "#ff4500" : "#B8915F"
+    readonly property color tealGlow:   lookMagma ? "#ffa500" : "#E6C79C"
 
     readonly property color azureHaze:  lookMagma ? "#3a0e0a" : "#000f1c"
     readonly property color azureDeep:  lookMagma ? "#58100f" : "#01203e"
     readonly property color azureBody:  lookMagma ? "#6d1a13" : "#03386b"
-    readonly property color azure:      lookMagma ? "#d0331f" : "#0459c0"
-    readonly property color azureGlow:  lookMagma ? "#ff5b3a" : "#3fa6ff"
+    readonly property color azure:      lookMagma ? "#d0331f" : rose ? "#8E8B92" : "#0459c0"   // 12-10 neutral in rose
+    readonly property color azureGlow:  lookMagma ? "#ff5b3a" : rose ? "#CFCCD3" : "#3fa6ff"
 
     readonly property color indigoHaze: lookMagma ? "#2a0a07" : "#060125"
     readonly property color indigoDeep: lookMagma ? "#58100f" : "#0e0153"
@@ -326,15 +325,15 @@ Singleton {
     // it by eye, which is exactly why it needed to be caught by a value.
     readonly property color plumBody:   lookMagma ? "#050203" : "#9A28E4"
     readonly property color plum:       lookMagma ? "#ff7847" : "#B935EE"
-    // was #f7a83b, the same value `tealGlow` and `goldGlow` both
+    // TRK-4147 — was #f7a83b, the same value `tealGlow` and `goldGlow` both
     // returned. Peach keeps it in the signature lane while separating it.
     readonly property color plumGlow:   lookMagma ? "#ffa07a" : "#F7A2FF"
     // the WINDOW GLOW pair (BorderPulse): glacier <-> plum glow on the ice/Alien look, exactly as the owner approved
     // it live 2026-11-28; copper belongs to Magma (his rule: "copper on Magma, glacier on Glacier").
-    readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#B7E6F2"
-    readonly property color windowGlowWarm: lookMagma ? "#F2955F" : "#D765A2"
+    readonly property color windowGlowCool: lookMagma ? "#D96B3C" : "#D8D6DB"
+    readonly property color windowGlowWarm: lookMagma ? "#F2955F" : rose ? "#050407" : "#D765A2"   // 12-10 no pink window glow
 
-    // ── THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
+    // ── TRK-4213 · THE NEBULA PALETTE, WHICH WAS NEVER ACTUALLY DEFINED ──
     // 428b23d added a 7-uniform nebula palette to starlight.frag and bound
     // all seven in Starlight.qml and LockOcular.qml — `_pal(Theme.skyCloudLow)`
     // and its six siblings. It never added the tokens. `git log -S` over this
@@ -384,7 +383,7 @@ Singleton {
     readonly property color goldHaze:   lookMagma ? "#2a0a07" : "#2a1508"
     readonly property color goldDeep:   lookMagma ? "#7a1e0c" : "#5e3414"
     readonly property color goldBody:   lookMagma ? "#a33214" : "#8a4a24"
-    // gold answering #ff7847 meant the gold family was not gold at
+    // TRK-4147 — gold answering #ff7847 meant the gold family was not gold at
     // all, it was the signature orange wearing gold's name. The gold lane is
     // the top of the ember range, so it gets to actually be yellow.
     readonly property color gold:       lookMagma ? "#e8a021" : "#c0632f"
@@ -410,11 +409,11 @@ Singleton {
     // sweepStops below. The pale-glacier HAIRLINE rule (lookSeam) covers
     // thin outlines only — broad area light (dock pools, ticks, glows)
     // off an ice stop read as leftover ICE on the magma floor.
-    readonly property color sweep0: lookMagma ? "#ff7847" : "#20BBED"
-    readonly property color sweep1: lookMagma ? "#a33214" : "#064f95"
-    readonly property color sweep2: lookMagma ? "#4a100c" : "#1e03ad"
-    readonly property color sweep3: lookMagma ? "#1a0806" : "#5F2EA8"
-    readonly property color sweep4: lookMagma ? "#050203" : "#8A3AC8"
+    readonly property color sweep0: lookMagma ? "#ff7847" : rose ? "#2C2C31" : "#20BBED"
+    readonly property color sweep1: lookMagma ? "#a33214" : rose ? "#35353B" : "#064f95"
+    readonly property color sweep2: lookMagma ? "#4a100c" : rose ? "#3E4249" : "#1e03ad"
+    readonly property color sweep3: lookMagma ? "#1a0806" : rose ? "#484A50" : "#5F2EA8"
+    readonly property color sweep4: lookMagma ? "#050203" : rose ? "#55575D" : "#8A3AC8"
     readonly property var sweepColors: [sweep0, sweep1, sweep2, sweep3, sweep4]
     readonly property var sweepStops: lookMagma
         ? ["#ff7847", "#a33214", "#4a100c", "#1a0806", "#050203"]
@@ -447,7 +446,7 @@ Singleton {
     // Rec.709 luma of paintGlacierHorizon, stop for stop, sRGB-linearised
     // (the same ruler as the 08-20 10:03 table). Ice bright/peak stay
     // 0.694 / 0.950 so drift cannot park a 0.30 window in the dusk trough
-    // Purple stops are one hue (H≈261) at rising Y.
+    // (TRK-914). Purple stops are one hue (H≈261) at rising Y.
     readonly property var _rampLight: [0.694, 0.017, 0.006, 0.022, 0.092, 0.119, 0.950]
     // Admits ice peak / ice bright. Refuses a window that only covers the
     // sampled dusk trough (lin Y 0.009–0.062).
@@ -504,28 +503,10 @@ Singleton {
     property real   _driftTo:    paintCenter
     property double _driftStart: 0
 
-    // Q-002c (S04-05): while AwayWatch.away (5 min, no input, nothing audible; the same rule that holds the
-    // bar fog and the window rim still) the 4 Hz colour wander is held on its frame: it repainted every glass
-    // surface four times a second for a screen nobody is looking at. On the first input it carries on from
-    // exactly where it stopped (the away time is added to _driftStart, so the curve does not jump).
-    readonly property bool _awayHold: AwayWatch.away
-    property double _awayAt: 0
-    on_AwayHoldChanged: {
-        if (theme._awayHold) { theme._awayAt = Date.now(); return; }
-        if (theme._awayAt > 0) theme._driftStart += Date.now() - theme._awayAt;
-        theme._awayAt = 0;
-    }
-
-    FileView {
-        id: shellFontBlock
-        path: (Quickshell.env("XDG_CONFIG_HOME") || ((Quickshell.env("HOME") || "") + "/.config")) + "/fontconfig/fonts.conf"
-        blockLoading: true
-        printErrors: false
-    }
     Timer {
         id: driftStep
         interval: theme._driftStepMs
-        running: !theme.stillMotion && !theme._awayHold && theme._driftTo !== theme._driftFrom
+        running: !theme.stillMotion && theme._driftTo !== theme._driftFrom
         repeat: true
         onTriggered: {
             var span = Math.max(1, theme._driftMs);
@@ -540,7 +521,7 @@ Singleton {
 
     Timer {
         interval: theme._driftMs
-        running: !theme.stillMotion && !theme._awayHold
+        running: !theme.stillMotion
         repeat: true
         onTriggered: {
             // Re-rolled every hop, so the rhythm never becomes a pattern
@@ -579,7 +560,7 @@ Singleton {
                 break;
             }
             // Hand the hop to the stepper rather than assigning through a
-            // Behavior. Endpoints and duration are unchanged; only
+            // Behavior (TRK-2501). Endpoints and duration are unchanged; only
             // the sampling rate is.
             theme._driftFrom  = theme.paintCenter;
             theme._driftTo    = next;
@@ -604,7 +585,7 @@ Singleton {
     function driftLo(off) { return driftCenter(off) - paintSpan / 2; }
     function driftHi(off) { return driftCenter(off) + paintSpan / 2; }
 
-    // ══ THE COLOR LAYERS · one identity, many colours ═════════
+    // ══ THE COLOR LAYERS (WIP-619) · one identity, many colours ═════════
     // The owner ruled 2026-08-14: the bar keeps ONE identity — the liquid
     // swirls — and the variety ships as selectable LAYERS of the seven-stop
     // ramp. Every layer keeps the ramp's proven LIGHTNESS LADDER
@@ -621,7 +602,7 @@ Singleton {
     // Selection is a Settings key (Prefs.swirlLayer); unknown values fall
     // back to glacier so a hand-edited settings.json cannot blank the paint.
     //
-    // ⚠ SOURCE OF TRUTH MOVED, 2026-08-17.
+    // ⚠ SOURCE OF TRUTH MOVED, 2026-08-17 (WIP-744).
     //   `theme/accent.json` → `_paint_layers` now OWNS these stops. This block
     //   is a MIRROR of it, not the definition, and gate `13q42` fails the bake
     //   if the two disagree.
@@ -641,11 +622,11 @@ Singleton {
     //   is that the swirls are never touched. Change `accent.json` if a stop
     //   ever legitimately moves, and expect the gate to make you do both.
     readonly property var paintLayers: {
-        var ice = theme.iceLayer;
+        var ice = theme.keepIceLayer;
         // MAGMA house: magma in one corner, black in the other, they bleed.
         // Same BRIGHT/dark/dark/dark/mid/bright/BRIGHT ladder as glacier.
         //
-        // ── why stop 6 is not #ffb080 any more ────────────────
+        // ── TRK-4138 · why stop 6 is not #ffb080 any more ────────────────
         // Owner, 2026-09-14: "The swirls do you think thats the correcte
         // pallete for the swirls on this theme".
         //
@@ -668,7 +649,7 @@ Singleton {
         // 0.66. It cannot be made more orange AND stay as bright — red is
         // already at 255 — so the ~9 points of luminance are the price,
         // and the ladder is what says how much of that is affordable.
-        // ── the planet's own ladder, by owner override ────────
+        // ── TRK-4190 · the planet's own ladder, by owner override ────────
         // Owner, 2026-09-15: "try to get those exact colors from the lava
         // planet those colors wouldnt look to bad as the theme they link
         // togther better then the ones we have right now", and, when the
@@ -754,7 +735,7 @@ Singleton {
         };
     }
 
-    // ── THE ANALYSER'S COLOUR ────────────────────────────────
+    // ── THE ANALYSER'S COLOUR — TRK-3717 ────────────────────────────────
     // ⚠ THIS BLOCK HELD A FULL 13-STOP RAINBOW AND THE OWNER WITHDREW IT.
     // He asked for it, saw it built at 384 columns, and moved off it
     // (2026-09-02):
@@ -810,10 +791,10 @@ Singleton {
     // is 2 px of a column whose mean drawn height is ~44 px: measured share
     // of lit area is in measure-spectrum-colour.py and reported in the
     // ledger. If that number ever climbs, the tip height is the lever.
-    // the air was "#FAF6FF", a near-white ICE. Under the owner's
+    // TRK-4194: the air was "#FAF6FF", a near-white ICE. Under the owner's
     // spec the top of the analyser is Core Text cream, not glacier.
-    readonly property var spectrumBody: lookMagma ? [
-        // was #58100f, contrast 1.36 against the bar's deepest
+    readonly property var spectrumBody: mxBleed ? [sbWhite, sbWhite] : lookMagma ? [
+        // TRK-4202: was #58100f, contrast 1.36 against the bar's deepest
         // ground -- the same defect as the ramp floor below, on the token
         // that colours the KICK. The loudest moment in the field was its
         // least visible one. Lifted to the ramp's new floor family so the
@@ -822,14 +803,17 @@ Singleton {
         "#913114",  // magma dark, lifted — the kick
         "#fff8f5"   // Core Text cream — the air
     ] : [
-        "#F2B5FF",  // glacier[5] ice PALE  — the kick
-        "#FAF6FF"   // glacier[6] ice PEAK  — the air
+        // polish-1207 M: glacier[5] is #F2B5FF — an ORCHID PINK, and it colours the KICK, so the loudest
+        // moment of the visualiser was the pinkest thing on the bar. Moved onto the ice ladder at the same
+        // lightness, so the kick keeps its weight against the air stop and the TRK-4202 contrast floor holds.
+        "#B8B5BC",  // 12-10 9:42: pearl — the kick
+        "#EDE3D1"   // 12-10 9:42: the theme cream — the air
     ]
     // ICE: magma tip on glacier body. MAGMA: ice tip on gold body, so the
     // analyser does not melt into the ember bar.
-    readonly property color spectrumTip: lookMagma ? "#fff8f5" : "#ff7847"
+    readonly property color spectrumTip: mxBleed ? sbWhite : lookMagma ? "#fff8f5" : "#F4F1EC"   // 12-10: the struck beat = apricot (heat)   // polish-1207: was #ff7847 orange - the one warm thing left in the visualiser
 
-    // ── THE FREQUENCY RAMP ───────────────────────────────────
+    // ── THE FREQUENCY RAMP — TRK-3778 ───────────────────────────────────
     // ⚠ THIS SUPERSEDES THE BODY GRADIENT ABOVE FOR THE FIELD'S HUE, and it
     // is the SECOND time the rainbow has come and gone, so the reasoning is
     // written out rather than assumed.
@@ -863,7 +847,7 @@ Singleton {
     // The only colours this build owns inside that hole are H 226 text_muted,
     // 227 rim_light, 233 bright.blue and 250 indigo_glow — and that interval
     // IS PERIWINKLE, which carries the owner's standing rejection ("yes no
-    // purple"). So a full 200° sweep cannot be built from his
+    // purple", TRK-1750). So a full 200° sweep cannot be built from his
     // palette without shipping periwinkle. The sweep is therefore TWO ARCS
     // — 33°→268° warm-to-violet and 209°→191° azure-to-ice, 143° of hue in
     // total — joined by a HARD STEP with no blended stop between them.
@@ -895,7 +879,7 @@ Singleton {
     // that sits directly under a column of near-black glacier widgets.
     //
     // It also carried #B07DE6 and #b06cff, the VIOLET family, which is a
-    // rejected colour everywhere else in this build. The analyser
+    // rejected colour everywhere else in this build (TRK-1750). The analyser
     // was the last place it survived.
     //
     // One family now, dark at the sub-bass and bright at the air, so the
@@ -917,8 +901,8 @@ Singleton {
     // the same material as the widgets above it. What changed is that the
     // floor of the ramp is lifted off the ground: the quietest column is now
     // a visible seam colour rather than near-void.
-    readonly property var spectrumRamp: lookMagma ? [
-        // ⚠ THE LOW FOUR ARE LIFTED CLEAR OF THE GROUND ─── owner ──
+    readonly property var spectrumRamp: mxBleed ? sbWhiteRamp : lookMagma ? [
+        // ⚠ THE LOW FOUR ARE LIFTED CLEAR OF THE GROUND ─── owner, TRK-4202 ──
         // "the music visulizer needs to be updated its hard to see we need to
         //  be able to see it perfect and clearly as well"
         //
@@ -959,7 +943,7 @@ Singleton {
         // ⚠ #ff4500, #ffa500 and #fff8f5 ARE NOT TOUCHED. They are the
         // owner's named Active Flow and Core Text; the floor was the defect,
         // not the ceiling.
-        // ── THE HUE ARC WIDENED — "bad ass to the core" ──────────
+        // ── TRK-4205 · THE HUE ARC WIDENED — "bad ass to the core" ──────────
         // Owner sent five reference images of neon visualisers and asked,
         // plainly: "id love this instead of what we got now ... i only wanna
         // do any of these if we can achivive one of these looks because
@@ -988,7 +972,7 @@ Singleton {
         // luminance still MONOTONIC so the field continues to read as a
         // meter rather than as noise.
         //
-        // ── THE BASS VIOLET IS OUT. IT WAS NEVER OURS TO ADD ────
+        // ── TRK-4206 · THE BASS VIOLET IS OUT. IT WAS NEVER OURS TO ADD ────
         // TRK-4205 (above) widened the arc by running the bass end through
         // plum #8d286e (hue 318 degrees) and #9c2352 (337 degrees). The owner
         // looked at the result on his own bar and said the visualiser "dosent
@@ -1046,7 +1030,7 @@ Singleton {
         "#ffd8a8",  // hot cream
         "#fff8f5"   // Core Text cream — catch-light
     ] : [
-        // the same widening, in ICE's own vocabulary. ICE is
+        // TRK-4205 — the same widening, in ICE's own vocabulary. ICE is
         // "glacier cyan + plum", and the plum half has never appeared on
         // this surface: the old arm ran #3a6b95 → #FAF6FF, ten stops of one
         // blue getting paler. The bass end now carries the theme's OWN plum
@@ -1055,7 +1039,7 @@ Singleton {
         // against #140f0d, luminance monotonic. glacier[0] #4DE8FF keeps its
         // seat at stop 6.
         //
-        // ── IT SAID PLUM AND IT SHIPPED INDIGO ───────────────────
+        // ── TRK-4206 · IT SAID PLUM AND IT SHIPPED INDIGO ───────────────────
         // The paragraph above is right about the INTENT and wrong about the
         // COLOUR, and the gap went unread for a whole release. "The bass end
         // now carries the theme's OWN plum" — but what it shipped was
@@ -1081,16 +1065,16 @@ Singleton {
         // The two halves named in the theme's own description now both
         // appear, in the right order, at the right hues: plum at the floor,
         // glacier at the ceiling.
-        "#961d64",  // sub-bass — plumBody, solved to the floor  contrast 2.41
-        "#a0238c",  //            plum opening toward violet     contrast 2.82
-        "#9f37b9",  //            violet, the bridge to blue     contrast 3.37
-        "#3f6fd8",  //                                        contrast 4.06
-        "#2f9fe0",  //                                        contrast 6.48
-        "#3fd0e8",  //                                        contrast 10.33
-        "#4DE8FF",  // glacier[0]   accent-interactive        contrast 13.49
-        "#9ff2f6",  //                                        contrast 14.95
-        "#c8f8fb",  //                                        contrast 16.56
-        "#eafeff"   // accent-peak, the catch-light · the air contrast 18.23
+        "#2A2830",  // sub-bass — plumBody, solved to the floor  contrast 2.41
+        "#3A373F",  //            plum opening toward violet     contrast 2.82
+        "#4E4B53",  //            violet, the bridge to blue     contrast 3.37
+        "#6A666E",  //                                        contrast 4.06
+        "#8E8B92",  //                                        contrast 6.48
+        "#B8B5BC",  //                                        contrast 10.33
+        "#CFCCD3",  // glacier[0]   accent-interactive        contrast 13.49
+        "#E4E2E6",  //                                        contrast 14.95
+        "#EDE3D1",  //                                        contrast 16.56
+        "#F4F1EC"   // 12-10 theme: plum -> mauve -> graphite -> platinum -> off-white -> cream (was teal/cyan) · accent-peak, the catch-light · the air contrast 18.23
     ]
     // Positions on the frequency axis, 0 = lowest band, 1 = highest. The
     // 0.7300 → 0.7302 pair IS the step; do not widen it (see above).
@@ -1108,7 +1092,7 @@ Singleton {
     // dark seam, which is the reference's own ~2:1 ink:gap at this scale,
     // and gives 7 cells above the spine and 6 below at chromeH 84.
     readonly property real spectrumCellPx: 6.0
-    // 0.70 → 0.80. The vertical half of the legibility fix; see
+    // TRK-4202: 0.70 → 0.80. The vertical half of the legibility fix; see
     // the long note on `cfg.z` in BarSpectrum.qml for the arithmetic. At 6 px
     // pitch this moves the lit cell from 4.2 px to 4.8 px and leaves a 1.2 px
     // dark seam, which is still a visible seam at this scale — the segmented
@@ -1169,16 +1153,16 @@ Singleton {
     // while the galaxy-tp ruling is fresh: the swirl MECHANICS and the swirl
     // COLOUR are separate commits precisely so the colour can be backed out
     // without taking the paint out of the controls with it.
-    // repointed at `paintRamp`. It used to name `paintLayers.glacier`
+    // TRK-3380: repointed at `paintRamp`. It used to name `paintLayers.glacier`
     // directly, which was the exact drift this token was created to prevent —
     // a control binding it would have worn ice while the Line wore plum. No
-    // host binds it today (SwirlChip defaults to PaintMood.ramp), so
+    // host binds it today (SwirlChip defaults to PaintMood.ramp, TRK-2999), so
     // this is a live token with no live reader; it is kept, and made correct,
     // rather than deleted, because deleting it invites the next control author
     // to name a layer directly and reintroduce "the bar is rose and the flyout
     // is glacier" for the third time.
     readonly property var controlSwirlRamp: theme.paintRamp
-    // ── one ice hue + one purple hue (owner 11:24) ────────────
+    // ── TRK-960 · one ice hue + one purple hue (owner 11:24) ────────────
     // Chrome stays paintLayers.glacier [0]/[5] (`#4DE8FF` / `#F2B5FF`).
     // paintLayers itself is unmoved (13q42 / unread-DND / destroy).
     //
@@ -1207,6 +1191,53 @@ Singleton {
     // Pale glacier for the bar / power seam. glacier[5] and [6] are the
     // bright anchors (the pale ice the owner named). glacier[0] teal is
     // not in this ramp — it stays hover light, never dye.
+    // ── the ROSE living-paint dye (12-06) · same BRIGHT/dark/dark/dark/mid/bright/BRIGHT ladder as glacier,
+    // built from the rose ramp: deep indigo/plum darks so the swirls sit IN the glass, an indigo seam,
+    // magenta filaments and a blush peak, so the paint reads as the rose light, not white.
+    readonly property var paintRoseLight: [
+        keepRosePink,    // BRIGHT: rose #FF4F9E (the owner 3:50 PM "to white or bright": no pale stop anywhere)
+        "#170D16",   // dark: plum black    (12-09 the owner: no teal; was #0E2A32 deep ice)
+        "#20121C",   // dark: deep plum   (12-09: was #13303A deep ice-teal)
+        keepRoseIndigo,  // mid:  cobalt #2F5F9E
+        keepRoseCobalt,  // seam: deep cobalt #1E3A5F
+        "#C9774A",   // filament: copper glint (12-09: copper fades into cobalt, like the widgets; was roseMagenta)
+        iceHi        // peak: ice (was #FF6FAE hot pink at 100 % saturation - the one neon left in the system)
+    ]
+
+    // ── the BAR's rose dye (the owner 12-06 ~5 PM: the bar swirls still read "too white") · measured on the live bar:
+    // where the full-strength rose dye piles up, the display's exposure curve tops out red and blue and lifts green, so the
+    // dense bed came out near-white and, at the bar's 0.40 paint opacity, flat grey (median 90,92,95). The same hues at about
+    // half the light: dense paint now saturates to rose/violet instead of white. Bar only; Start and the power menu keep
+    // paintRoseLight.
+    // polish-1207 G (the owner 12-07: "my swirls' colours don't match the rest of the system ... without changing
+    // anything but those colours"). He is right, and this array is why: NOT ONE of its seven stops was ever
+    // converted. While the shell moved to Midnight Ink, the bar's dye stayed the pre-Ink rose — #B0306E rose,
+    // #260A5E / #521A84 violet, #8E2C9E magenta, #C23A7C rose — at 64 to 100 % saturation, in hues (272, 334)
+    // that exist nowhere else in the system any more. It was the last high-chroma thing on the screen.
+    // WHAT MOVES: hue and chroma only. The LADDER SHAPE is untouched — bright / dark / dark / mid / seam /
+    // filament / peak, and the deliberately lowered lightness from 12-06 5 PM (dense paint piles up and the
+    // display's exposure curve tops out near-white, so the bar dye runs darker than paintRoseLight). The swirl
+    // physics, density and opacity do not move; only what colour the light is.
+    // WHERE THE HUES COME FROM: the same 186-322 arc as the app identity wheel and the glass's own iceLayer —
+    // teal into indigo into violet into orchid, ending on ice. So the bar now reads as the same light that is
+    // inside the glass and the app tiles, just larger and moving.
+    // The owner, 12-07, looking at the first pass: make them ICE — "really clean and crisp so it goes with
+    // everything, just the colour, nothing else". So the dye is now the system's OWN ice ladder end to end
+    // (the same roseCobalt -> roseIndigo -> roseViolet -> roseMagenta -> rosePink stops Theme.qml already
+    // uses everywhere else), not a hue sweep. It also settles the division cleanly: AMBIENT light is ice,
+    // app IDENTITY is the hue wheel — so the bar never competes with an app for meaning.
+    // Still ladder-shape only: bright / dark / dark / mid / seam / filament / peak, at the lowered lightness
+    // the bar needs because dense paint piles up and the display's exposure curve tops out near-white.
+    readonly property var paintRoseBar: [
+        "#6A4430",   // BRIGHT: bronze, held dark for dense paint   (12-09 the owner: recolour the bar, no teal)
+        "#120A10",   // dark:   plum black
+        "#1A0E16",   // dark:   deep plum
+        "#4A2E22",   // mid:    bronze
+        "#2A1A16",   // seam:   deep bronze
+        "#B0663E",   // filament: copper thread
+        "#D8BE98"    // peak:   champagne
+    ]
+
     readonly property var paintPaleGlacier: [
         paintLayers.glacier[5],  // #F2B5FF pale BRIGHT
         paintLayers.glacier[1],  // dark
@@ -1248,7 +1279,7 @@ Singleton {
         emberLayer[6]   // #ffd8a8 hot cream peak
     ]
 
-    // ── the same ladder, for things that must not follow ─────
+    // ── TRK-4161 · the same ladder, for things that must not follow ─────
     // Identical to paintPaleGlacier under ICE and deliberately UNCHANGED
     // under MAGMA, because it is built from iceLayer, which is never
     // remapped (paintLayers.glacier is — Theme.qml:450).
@@ -1266,13 +1297,13 @@ Singleton {
     // TRK-4139 found across 25 files — a value named and annotated for the
     // colour it used to be. Those comments are accurate for THIS array.
     readonly property var paintPaleIce: [
-        iceLayer[5],  // #F2B5FF pale BRIGHT
-        iceLayer[1],
-        iceLayer[2],
-        iceLayer[3],
-        iceLayer[4],  // mid steel seam
-        iceLayer[5],  // pale filament
-        iceLayer[6]   // #FAF6FF peak
+        keepIceLayer[5],  // #F2B5FF pale BRIGHT
+        keepIceLayer[1],
+        keepIceLayer[2],
+        keepIceLayer[3],
+        keepIceLayer[4],  // mid steel seam
+        keepIceLayer[5],  // pale filament
+        keepIceLayer[6]   // #FAF6FF peak
     ]
 
     readonly property var paintGlacierHorizon: [
@@ -1284,7 +1315,7 @@ Singleton {
         "#6f50a8",               // purple HI+,  H 261, lin 0.119 (same hue, brighter filament)
         paintLayers.glacier[6]   // #FAF6FF ice peak, H 191
     ]
-    // ── GLACIER + PLUM, the owner's ruling 2026-08-28 ────────
+    // ── TRK-3380 · GLACIER + PLUM, the owner's ruling 2026-08-28 ────────
     // He pointed at the colour on his widget corners and asked for the bar to
     // wear it. It was already in this file: `plumBody` #8A3AC8 IS
     // `glassBorder`, the token that draws that corner. Nothing was invented —
@@ -1330,7 +1361,7 @@ Singleton {
     //
     // `paintGlacierHorizon` is left defined directly above, untouched, so
     // this is one line to revert.
-    // ── THE PURPLE JOINS THE PLUM · owner 2026-08-28 ─────────
+    // ── TRK-3397 · THE PURPLE JOINS THE PLUM · owner 2026-08-28 ─────────
     // He sent a purple-hair reference with "need to be what we got but with
     // this colour as well", plus a plum satin dress. Measured:
     //     satin dress   H 325  S 57%  L 14%   → already the plum family
@@ -1445,16 +1476,26 @@ Singleton {
     // 7-stop when MAGMA is on, so lookLayer is always paintLayers.glacier.
     readonly property var lookLayer: paintLayers.glacier
     // MAGMA hairline is pale glacier (#F2B5FF), not magma[4]. Fills stay ember.
-    readonly property color lookSeam: highContrast ? (lookMagma ? "#c98a7a" : "#9fb4e6") : (lookMagma ? "#501f1a" : lookLayer[4])
+    // 12-09: the edge of app / popup surfaces. lookSeam is glacier[4] (#2E92E8, blue) and showed as a blue rim on
+    // panels, menus and controls; in rose those take a graphite-platinum seam measured to the widget cards' edge.
+    // (Glass recipe, bar, lock/greeter and the floor scenes keep lookSeam.)
+    readonly property color keepUiSeam: rose && !highContrast ? "#3E4249" : lookSeam
+    // 12-10 the owner "get rid of that purple/teal ... its everywhere": in rose the seam is graphite. The lock + greeter keep
+    // today's exact colour through lockSeam (login/lock are never changed without his OK).
+    readonly property color lockSeam: highContrast ? (lookMagma ? "#c98a7a" : "#9fb4e6") : (lookMagma ? "#501f1a" : lookLayer[4])
+    readonly property color lookSeam: highContrast ? (lookMagma ? "#c98a7a" : "#9fb4e6") : (lookMagma ? "#501f1a" : (rose ? "#3E4249" : lookLayer[4]))
     // ICE stays 1 px. MAGMA needs 2 or the glacier line vanishes into ember.
     readonly property int lookOutlineW: lookMagma ? 2 : 1
-    readonly property color lookPale: lookLayer[5]
-    readonly property color lookPeak: lookLayer[6]
-    readonly property color lookHot:  lookLayer[0]
+    readonly property color keepLookPale: lookLayer[5]
+    readonly property color keepLookPeak: lookLayer[6]
+    readonly property color keepLookHot:  rose ? "#E4E2E6" : lookLayer[0]   // 12-09: not cyan
     readonly property color lookDark: lookLayer[1]
     readonly property color lookWidgetBorder: lookMagma ? "#4a2318" : plumBody
-    readonly property color lookIce: lookHot
-    readonly property var lookSweep: [sweep0, sweep1, sweep2, sweep3, sweep4]
+    readonly property color lookIce: keepLookHot
+    // 12-10 9 AM the owner: "on the bottom bar the edges are a different colour ... too light for this system": in rose the
+    // sweep (bar hairlines, pools, rails, sweepAt/driftAt) is DARK plum-orchid instead of teal -> azure -> indigo.
+    readonly property var lookSweep: rose ? ["#2C2C31", "#35353B", "#3E4249", "#484A50", "#55575D"]   // 12-10 9:40: neutral graphite - the owner: "get rid of that purple" on edges/lines
+                                                          : [sweep0, sweep1, sweep2, sweep3, sweep4]
     readonly property var lookRimSweep: lookMagma ? paintMagmaHorizon : paintPlumHorizon
     function lookStop(i) {
         var s = lookSweep[i];
@@ -1468,6 +1509,10 @@ Singleton {
         // still reads lookLayer, so only the dye brightens, not the accents.
         if (lookMagma)
             return theme.paintEmberGlow;
+        // ROSE (decision #97/#99, the owner 12-06 3:40 PM "make the swirls colors match our theme"):
+        // the living paint wears the rose ramp while the Rose material is on. Off = the glacier ladder below.
+        if (theme.rose)
+            return theme.paintRoseLight;
         var k = Prefs.swirlPreview;
         if (k === "wine")
             return theme.paintPaleWine;
@@ -1476,7 +1521,7 @@ Singleton {
         return theme.paintPaleGlacier;
     }
 
-    // ══ THE EMBER ANCHOR · what "warmer" means, once ══════════
+    // ══ THE EMBER ANCHOR (WIP-700) · what "warmer" means, once ══════════
     // The owner asked for a paint that runs "warmer under cpu load cooler
     // when idle". `PaintMood.qml` leans the selected layer toward THIS ramp
     // by up to 30% as the machine's load average climbs; at rest the layer
@@ -1511,7 +1556,7 @@ Singleton {
         "#ffcf9e"    // BRIGHT — heavy's cream highlight
     ]
 
-    // ══ THE SWIRL QUALITY LADDER ══════════════════════════════
+    // ══ THE SWIRL QUALITY LADDER (WIP-768) ══════════════════════════════
     // Degrade the material, never disable it: every rung still runs the
     // ported solver, the seven-stop ramp and the display pass, so every
     // rung reads as the SAME material.
@@ -1810,7 +1855,7 @@ Singleton {
     // Kept so nothing breaks mid-refactor. Retire as files are converted.
     readonly property color purple:     violet
     readonly property color purpleGlow: violetGlow
-    // ── KEY ACCENT · WITHDRAWN 2026-08-22 ────────────────────
+    // ── KEY ACCENT · WITHDRAWN 2026-08-22 (TRK-1463) ────────────────────
     // THE HISTORY, KEPT BECAUSE AN UNEXPLAINED ABSENCE IS WORSE THAN A
     // SUPERSEDED RULE. On 2026-08-22 at 01:30 the owner ruled: "Add some of
     // that purple on key items throughout the build — not heavy, just enough
@@ -1835,7 +1880,7 @@ Singleton {
     // the desktop is not a dead void, and no darker than it has to be —
     // every bit of black under an accent is what makes the accent read as
     // emitted rather than painted.
-    // ONE GROUND STACK, 2026-08-09. These three were the pre-rose
+    // ONE GROUND STACK, 2026-08-09 (WIP-239). These three were the pre-rose
     // galaxy grounds (#03040c / #07091a / #0b102a, hue ~233) while every app
     // window sat on _palette_fixed's rose-pinned stack (hue ~197) — so the
     // Start menu and the window under it were two different near-blacks,
@@ -1887,8 +1932,8 @@ Singleton {
     // look. The base tokens are byte-for-byte the ruled ICE/MAGMA values; the
     // opt-in skin only tightens the foreground/background separation.
     readonly property color voidBase:  lookMagma ? "#0d0b0a" : "#020506"
-    readonly property color void_:     highContrast ? "#000000" : voidBase
-    // ── THE CRUST SITS ON THE PLANET'S HUE ──────────────────
+    readonly property color keepVoid_:     highContrast ? "#000000" : voidBase
+    // ── TRK-4206 · THE CRUST SITS ON THE PLANET'S HUE ──────────────────
     // Owner, pointing at the restored `suxyn-magma-world.png` wallpaper:
     // "those are the colors i wanted through this theme". Sampled with this
     // file's own documented filter, the planet's crust band P1 is 5.3 deg.
@@ -1905,13 +1950,13 @@ Singleton {
     // 8-bit quantisation at this darkness is why they land at 8.6 and 10.0
     // rather than exactly 5.3; that is the encoding, not a compromise.
     readonly property color surfaceBase:   lookMagma ? "#1b1514" : "#040b0e"
-    readonly property color elevatedBase:  lookMagma ? "#261c1a" : "#071318"
-    readonly property color surface:       highContrast ? "#030303" : surfaceBase
-    readonly property color elevated:      highContrast ? "#070707" : elevatedBase
+    readonly property color elevatedBase:  lookMagma ? "#261c1a" : "#08050A"   // 12-10: plum-black (was teal-black #040B0F)   // 12-09 (the owner): a shade darker glass (was #071318), less teal in the ground
+    readonly property color keepSurface:       highContrast ? "#030303" : surfaceBase
+    readonly property color keepElevated:      highContrast ? "#070707" : elevatedBase
 
     // ── text ─────────────────────────────────────────────────────────
     //
-    // ══ THE TYPE CARRIED ICE INTO MAGMA ══════════════════ 09-15 ══
+    // ══ THE TYPE CARRIED ICE INTO MAGMA ══════════════════ TRK-4154 · 09-15 ══
     // Owner, across most of a session: "the layers didnt change everything
     // like it should have ... this still has the plum in widegets flyoputs
     // apps", and later, of the whole build, "its missing something i feel
@@ -1940,12 +1985,12 @@ Singleton {
     //
     // ⚠ ICE KEEPS ITS EXACT SHIPPED HEXES. It is a cold theme end to end and
     // its cool type is correct; this is the counterpart it never had.
-    readonly property color textBase:      lookMagma ? "#fff8f5" : "#edf1ff"
-    readonly property color textMutedBase: lookMagma ? "#c9c0bc" : "#c9d0e8"
-    readonly property color textDimBase:   lookMagma ? "#9e9592" : "#a8aecc"
-    readonly property color text:          highContrast ? "#ffffff" : textBase
+    readonly property color keepTextBase:      lookMagma ? "#fff8f5" : "#F4EFE8"
+    readonly property color textMutedBase: lookMagma ? "#c9c0bc" : "#D3CCC2"
+    readonly property color textDimBase:   lookMagma ? "#9e9592" : "#B0A89D"
+    readonly property color keepText:          highContrast ? "#ffffff" : keepTextBase
     readonly property color textMuted:     highContrast ? "#f0f0f0" : textMutedBase
-    readonly property color textDim:       highContrast ? "#d8d8d8" : textDimBase
+    readonly property color keepTextDim:       highContrast ? "#d8d8d8" : textDimBase
 
     // ── signal ───────────────────────────────────────────────────────
     readonly property color ok:        "#2cf597"
@@ -1956,9 +2001,9 @@ Singleton {
     // The one warm THIN accent of the ice look: rims of what is on, the warm end of a
     // gradient or hairline, and heat (GPU, fans, temperatures, a filling disk). Teal and
     // plum stay the structure. Never a fill, never text, never content or scene art.
-    readonly property color copper:     "#D96B3C"   // burnt copper: rims, pips, hairline ends
-    readonly property color copperGlow: "#F2955F"   // the lit end: slider/meter tips, the GPU arc, the power glyph
-    readonly property color copperDeep: "#7A3418"   // the cool start of a copper meter fill
+    readonly property color copper:     rose ? "#8E8B92" : "#D96B3C"   // 12-10 rose: no copper - graphite   // burnt copper: rims, pips, hairline ends
+    readonly property color copperGlow: rose ? "#CFCCD3" : "#F2955F"   // the lit end: slider/meter tips, the GPU arc, the power glyph
+    readonly property color copperDeep: rose ? "#1A171D" : "#7A3418"   // the cool start of a copper meter fill
 
     // Calendar category colours (Calendar app, step 3). Look-aware tokens in
     // place of the seven hex literals CalendarApp/calendar-io.py used to carry.
@@ -1987,7 +2032,7 @@ Singleton {
     // build banned it as an off-brand red. Suxyn will want its own palette
     // contract eventually; until then the sanctioned constant is the right
     // answer, and fighting a working drift-guard is not worth the churn.
-    // ══ THE SUCCESS FAMILY · the build's fourth colour ═══════
+    // ══ THE SUCCESS FAMILY (TRK-2930) · the build's fourth colour ═══════
     // Owner ruling 2026-08-24: he asked for "one other color as well to mix
     // up with the build" and chose a SUCCESS role — "connected, secure,
     // backed up, done" — FUNCTIONALLY SCOPED LIKE `danger`, not decorative.
@@ -2067,7 +2112,7 @@ Singleton {
     // of the editor behind it through the app grid — WIP-19's exact defect,
     // reached from the other direction. These sit as light as they can go
     // while a Swell still covers what is under it.
-    // ── the brown was the WALLPAPER, not the paint ──────────
+    // ── TRK-4192 · the brown was the WALLPAPER, not the paint ──────────
     // Owner: "those colors in layers and sections so it evens out the theme
     // not like how it is now all brown do like that black and brown then
     // that red ish orange ect", and before that "or its the brown look".
@@ -2120,14 +2165,14 @@ Singleton {
         : Qt.rgba(0.010, 0.026, 0.040, 0.46)
     readonly property color glassFill:       highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.97)
-        : glassFillBase
+        : solidify(glassFillBase)           // M-10: Reduce transparency lifts the glass fill too
     readonly property color glassFillStrongBase: lookMagma
         ? Qt.rgba(0.030, 0.025, 0.023, 0.96)
         : Qt.rgba(0.010, 0.026, 0.040, 0.66)
     readonly property color glassFillStrong: highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.99)
-        : glassFillStrongBase
-    // THE PANE WASH, and why both of his screenshots were right.
+        : solidify(glassFillStrongBase)
+    // TRK-4196 · THE PANE WASH, and why both of his screenshots were right.
     //
     // Owner, with two shots side by side: "try to use both these looks
     // togrther". The first was the widget column -- warm, a soft amber
@@ -2145,22 +2190,22 @@ Singleton {
     // foot -- warm all the way, but still crust, so the orange on top keeps
     // the pop his second shot has. ICE keeps the exact three values that were
     // hardcoded, to the digit, so nothing about that look moves.
-    readonly property color paneTop:  lookMagma
+    readonly property color paneTop:  solidify(lookMagma
         ? Qt.rgba(0.102, 0.082, 0.075, 0.94)
-        : Qt.rgba(0.006, 0.014, 0.020, 0.94)
-    readonly property color paneMid:  lookMagma
+        : Qt.rgba(0.006, 0.014, 0.020, 0.94))
+    readonly property color paneMid:  solidify(lookMagma
         ? Qt.rgba(0.075, 0.059, 0.053, 0.965)
-        : Qt.rgba(0.005, 0.011, 0.017, 0.965)
-    readonly property color paneFoot: lookMagma
+        : Qt.rgba(0.005, 0.011, 0.017, 0.965))
+    readonly property color paneFoot: solidify(lookMagma
         ? Qt.rgba(0.051, 0.043, 0.039, 0.985)
-        : Qt.rgba(0.004, 0.008, 0.014, 0.985)
+        : Qt.rgba(0.004, 0.008, 0.014, 0.985))
 
     readonly property color glassScrimBase:  lookMagma
         ? Qt.rgba(0.051, 0.043, 0.039, 0.88)
         : Qt.rgba(0.006, 0.008, 0.035, 0.72)
     readonly property color glassScrim:      highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.95)
-        : glassScrimBase
+        : scrimSolid(glassScrimBase)        // M-10: a scrim stays a dim, but stops showing the windows through it
     // ── THE BORDER IS SOLID, AND IT IS ROSE ──────────────────────────
     // Owner: "the border of whatever were solid then the inside were glass",
     // and separately, the standing rule in § THE RATION below: glass carries,
@@ -2250,7 +2295,7 @@ Singleton {
     // `shelfMid`, so the body is close to uniform and the gradient only leans
     // very slightly heavier where it meets the floor.
     // ── THE PAINT GROUND ─────────────────────────────────────────────
-    // Added 2026-08-10, and it exists because of a backdrop, not
+    // Added 2026-08-10 (WIP-265), and it exists because of a backdrop, not
     // because of the paint.
     //
     // The bar's Swirl is tuned on the stated principle in Bar.qml's own
@@ -2277,7 +2322,7 @@ Singleton {
     // ── THE SWELL GROUND ─────────────────────────────────────────────
     // The panel-sized twin of the paint ground below, and the reason it has
     // its own numbers rather than reusing § THE SWELL BODY: once the
-    // darkening moved UNDER the living paint, it stopped sharing
+    // darkening moved UNDER the living paint (WIP-265), it stopped sharing
     // the job with anything. WIP-259's 0.68/0.76/0.82 were measured as a
     // veil lying OVER the paint, where the paint's own dye added to the
     // cover; underneath, it is the only thing between you and the window,
@@ -2288,7 +2333,7 @@ Singleton {
     // that alpha 1 is a wall and a glass value at either end is a bug on
     // sight. These sit where the window is gone but the surface is still
     // something light passes into.
-    // ══ THE GROUND WAS THE LEVER, NOT THE LADDER ═════════ 09-15 ══
+    // ══ THE GROUND WAS THE LEVER, NOT THE LADDER ═════════ TRK-4177 · 09-15 ══
     // Owner, pointing at hypr/walls/suxyn-magma-world.png: "you know the lava
     // planet cant we use like those colors there like a red or darker ornag
     // it all looked good togther".
@@ -2348,7 +2393,7 @@ Singleton {
     // No stop in the paint ladder was edited, so the swirls are untouched and
     // the standing rule at § the ladder still holds. Same hue family, one
     // ladder, no new accent, no purple.
-    // ── THE SECOND VOICE: cooled basalt ──────────────────────
+    // ── TRK-4198 · THE SECOND VOICE: cooled basalt ──────────────────────
     // Owner, sending the widget column back one more time: "i like this
     // color or whatever but i just cant have it all that thats the issue
     // were having we also need more of another color to break it up from
@@ -2380,13 +2425,13 @@ Singleton {
     // one now. Only the hue moves: ~8° red -> ~213° basalt.
     readonly property color swellGroundTop:  lookMagma
         ? Qt.rgba(0.075, 0.086, 0.102, 0.84)
-        : Qt.rgba(0.006, 0.014, 0.020, 0.84)
+        : Qt.rgba(0.016, 0.008, 0.018, 0.84)   // 12-10 plum-black
     readonly property color swellGroundMid:  lookMagma
         ? Qt.rgba(0.059, 0.067, 0.082, 0.89)
-        : Qt.rgba(0.005, 0.011, 0.017, 0.89)
+        : Qt.rgba(0.013, 0.006, 0.015, 0.89)   // 12-10 plum-black
     readonly property color swellGroundFoot: lookMagma
         ? Qt.rgba(0.043, 0.051, 0.063, 0.93)
-        : Qt.rgba(0.004, 0.008, 0.014, 0.93)
+        : Qt.rgba(0.010, 0.005, 0.012, 0.93)   // 12-10 plum-black
 
     readonly property color paintGroundTop:  lookMagma
         ? Qt.rgba(0.040, 0.012, 0.008, 0.00)
@@ -2432,7 +2477,7 @@ Singleton {
     readonly property color surfaceMid:  shelfMid    // 0.20 — through the body
     readonly property color surfaceDeep: shelfDeep   // 0.34 — where it meets its floor
 
-    // ── the PANEL glass, darker than the shelf ────────────────
+    // ── TRK-1812 · the PANEL glass, darker than the shelf ────────────────
     // Owner 2026-08-22: "we need to darken the see through glass a little".
     //
     // He means the panels — Start menu, side panel, Lintel. It could NOT be
@@ -2444,7 +2489,7 @@ Singleton {
     // These are therefore NEW stops rather than edits: identical hue, higher
     // alpha. 0.15 → 0.27, 0.20 → 0.34, 0.34 → 0.48. Used by the three panels
     // and by nothing else, so the bar cannot move when these do.
-    // ── the widget chips join the same object ────────────────
+    // ── TRK-4197 · the widget chips join the same object ────────────────
     // Owner sent the widget column and the media card together: "try to use
     // both these looks togrther". TRK-4196 fixed the media card's hardcoded
     // cold ground, and afterwards I measured the two surfaces against each
@@ -2480,21 +2525,31 @@ Singleton {
         : Qt.rgba(0.012, 0.032, 0.040, 0.27)
     readonly property color panelTop:      highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.92)
-        : panelTopBase
+        : solidify(panelTopBase)
     readonly property color panelMidBase:  lookMagma
         ? Qt.rgba(0.075, 0.059, 0.053, 0.90)
-        : Qt.rgba(0.010, 0.026, 0.034, 0.34)
+        : Qt.rgba(0.020, 0.010, 0.022, 0.93)   // 12-10: plum-black (was teal-black 0.008, 0.016, 0.021)
+    // ── REDUCE TRANSPARENCY (polish-1207, decisions #43) ─────────────────
+    // Opt-in, off by default. It lifts the ALPHA of the three panel fills and nothing else: every layer of the
+    // glass (the rim sweep, the swell, GlassEdge, MirrorEdge, the seam) still draws, so the system keeps its
+    // own face instead of turning into flat boxes — it simply stops showing the wallpaper and the windows
+    // through itself. High contrast still wins where both are on, because that one is a legibility floor.
+    readonly property real solidA: reducedTransparency ? 0.985 : 0
+    function solidify(c) { return theme.solidA > 0 ? Qt.rgba(c.r, c.g, c.b, Math.max(c.a, theme.solidA)) : c; }
+    // a scrim is meant to dim, not to be a wall: it only stops being see-through (floor 0.94)
+    function scrimSolid(c) { return theme.solidA > 0 ? Qt.rgba(c.r, c.g, c.b, Math.max(c.a, 0.94)) : c; }
+    readonly property bool reducedTransparency: Prefs.reducedTransparency
     readonly property color panelMid:      highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.95)
-        : panelMidBase
+        : solidify(panelMidBase)
     readonly property color panelDeepBase: lookMagma
         ? Qt.rgba(0.051, 0.043, 0.039, 0.94)
-        : Qt.rgba(0.012, 0.032, 0.040, 0.48)
+        : Qt.rgba(0.009, 0.018, 0.024, 0.95)
     readonly property color panelDeep:     highContrast
         ? Qt.rgba(0.0, 0.0, 0.0, 0.98)
-        : panelDeepBase
+        : solidify(panelDeepBase)
 
-    // ── tokenAccentGround — the SELECTED ground ───────────────
+    // ── TRK-1784 · tokenAccentGround — the SELECTED ground ───────────────
     // ICEPLATE measured the selected fill at 2.10:1 against the ice plate,
     // under the 3:1 floor that COMPLETION_SPEC sets for UI components, and the
     // next stop up (glacier[4]) is reserved by Theme's own rule for 1 px
@@ -2527,7 +2582,7 @@ Singleton {
         var b = Qt.color(layer[4]);   // glacier[4] #3F86C2 — reserved, dividers
         return Qt.rgba((a.r + b.r) / 2, (a.g + b.g) / 2, (a.b + b.b) / 2, 1.0);
     }
-    readonly property color tokenAccentGround: groundFrom(paintLayers.glacier)
+    readonly property color keepTokenAccentGround: groundFrom(paintLayers.glacier)
 
     // ── THE RATION: how much glass, how much solid ──────────────────
     // The other half of the owner's brief: "so much solid, so much glass, we
@@ -2557,7 +2612,7 @@ Singleton {
     // one of these, you want a glass surface instead — that is the whole tell.
     readonly property color accentInk:       "#ffffff"   // type ON a solid accent
 
-    // ── `accent`, the name three call sites already use ──────
+    // ── TRK-4213 · `accent`, the name three call sites already use ──────
     // SetCard.qml:136/137/141 reads `Theme.soften(Theme.accent, …)` for the
     // note-expander pip — its fill, its hover fill and its border. `accent`
     // was never defined, so all three fed `undefined` into soften() and the
@@ -2567,7 +2622,7 @@ Singleton {
     // else in this file: the BODY rung, not the haze and not the glow. It is
     // an alias on purpose rather than a fourth literal — one more hand-typed
     // #AA50D0 is one more thing to miss when the accent moves.
-    readonly property color accent:          accentSolid
+    readonly property color keepAccent:          rose ? keepAccentIce : accentSolid   // 12-09: ON state = cobalt (was plum #AA50D0)
 
     // ── GLASS EDGES ──────────────────────────────────────────────────
     // What actually says "this is a thick pane" in a flat interface:
@@ -2748,6 +2803,7 @@ Singleton {
     readonly property int r2:  14
     readonly property int r3:  22
     readonly property int rFull: 999
+    readonly property int rTick: 3   // glyph-sized marks (a 14 px check box): r1 would turn them round
 
     // ── INSTRUMENT FAMILY (redesign 2026-11-25, Phase 0) ──────────────
     // Geometry shared by Settings pages, apps and widgets. COLOURS for the
@@ -2765,88 +2821,6 @@ Singleton {
                                 ? Quickshell.screens[0].devicePixelRatio : 1.0
     readonly property real hair: 1 / dpr
     function px(v) { return Math.round(v * dpr) / dpr; }
-    // ── THE PIXEL-GRID SPEC (Q-042, 2026-12-04) ─────────────────────────
-    // One place for every rule that keeps an edge on a device pixel. tools/pixel-lint.sh
-    // (run by scripts/check-all.sh) fails on geometry that can leave the grid and does not go
-    // through one of these, so the rule cannot drift.
-    //   px(v)      nearest whole device pixel           positions, sizes, margins, spacing
-    //   pxUp(v)    next whole device pixel up           a size that must not clip its content
-    //   pxDown(v)  next whole device pixel down         a size that must fit inside something
-    //   pxMid(a,b) the snapped offset that centres b inside a
-    //   pxCell(i,n,total,gap) the width of cell i when `total` is split into n equal cells
-    //   strokeW(v) a stroke: whole device pixels, never thinner than one (0 stays 0: no stroke)
-    //   texSize(w,h) the device-pixel size of a layer / effect-source texture for an item w × h
-    function pxUp(v)   { return Math.ceil(v * dpr - 0.001) / dpr; }
-    function pxDown(v) { return Math.floor(v * dpr + 0.001) / dpr; }
-    function pxMid(outer, inner) { return Math.round((outer - inner) * dpr / 2) / dpr; }
-    // cell i of n equal cells across `total` with `gap` between them: whole-pixel widths that still add up exactly
-    function pxCell(i, n, total, gap) {
-        var c = (total - (n - 1) * gap) / Math.max(1, n);
-        return px((i + 1) * c) - px(i * c);
-    }
-    function strokeW(v) { return v > 0 ? Math.max(1, Math.round(v * dpr)) / dpr : 0; }
-    function texSize(w, h) {
-        return Qt.size(Math.max(1, Math.ceil(w * dpr - 0.001)), Math.max(1, Math.ceil(h * dpr - 0.001)));
-    }
-    // Allowed stroke widths. `hair` (above) is exactly one device pixel; nothing is drawn thinner.
-    readonly property real strokeHair: hair          // rules, dividers, borders, rims
-    readonly property real strokeBold: 2 * hair      // focus rings, selected / active outlines
-    readonly property var  gridStrokes: [strokeHair, strokeBold]
-    // Allowed spacing steps: the s1…s12 scale below this block, all whole device pixels at 1x.
-    readonly property var  gridSpace: [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48]
-    // Allowed icon sizes. A glyph is drawn AT one of these (sourceSize = the size × dpr, see iconTex),
-    // never scaled from a bitmap of another size. 16/20/24 have their own pixel-fitted drawings.
-    readonly property int iconXs: 12
-    readonly property int iconSm: 16
-    readonly property int iconMd: 20
-    readonly property int iconLg: 24
-    readonly property int iconXl: 32
-    readonly property var  gridIcons: [iconXs, iconSm, iconMd, iconLg, iconXl]
-    // HOVER GROWS SHARP (owner 12-04, decision 42). A tile that grows under the pointer (or sinks when
-    // pressed) changes its real SIZE by whole device pixels, and what is inside is drawn again at that
-    // size. No scale transform rests on screen: a scaled picture of a tile is soft for as long as the
-    // pointer stays there. Use: `property real hv: hot ? 1.06 : 1.0` with a Behavior, then
-    // `width: Theme.grow(base, hv)`. The size steps through whole pixels while hv animates and lands
-    // within half a pixel of base x factor.
-    function grow(base, f) { return Math.round(base * f * dpr) / dpr; }
-    // Something centred inside a grown box grows by the same rule (Theme.grow of its own size); when the
-    // two margins cannot be equal it sits on the whole pixel nearest the centre, never on a half pixel.
-    // GLASS EDGE STRENGTH (owner 12-04: decision 44 chose +2 steps = 1.67; decision 47: that strength, but
-    // in today's ice-blue hue). 1.0 = the edge as it was before. One gain for the edge of every pane of
-    // glass, and for nothing else: not the body, the ramp or the glow, and never a width.
-    //   seamC(alpha)  the 1 px glacier seam that outlines a pane. Above 1.0 its alpha rises with the gain
-    //                 and the seam colour gets LIGHTER IN ITS OWN HUE (same hue, same saturation, higher
-    //                 lightness), so an edge that is already near full alpha still gets brighter. It
-    //                 never moves toward another colour: the first preview mixed toward the ladder's pale
-    //                 rung and turned every edge lavender, which the owner turned down.
-    //                 The lightness step is sized so that 1.67 is as bright as that preview was.
-    //   edgeG(edging) the edge layer's own strength (GlassEdge `edging`: the lip of light along the top).
-    // At 1.0 both functions return exactly what the callers used to write.
-    readonly property real glassEdgeGain: 1.67
-    function seamC(a) {
-        if (glassEdgeGain === 1.0) return soften(lookSeam, a);
-        var l = lookSeam.hslLightness;
-        var up = Math.max(0, Math.min(0.3, (glassEdgeGain - 1) * 0.42));
-        return Qt.hsla(lookSeam.hslHue, lookSeam.hslSaturation, l + (1 - l) * up, Math.min(1, a * glassEdgeGain));
-    }
-    function edgeG(e) { return Math.min(1.5, e * glassEdgeGain); }
-    function iconTex(size) { return Qt.size(Math.round(size * dpr), Math.round(size * dpr)); }
-
-    // ── literals lifted out of surface files (Q-042, tools/pixel-lint.sh: no hex outside the token modules) ──
-    // Every value is byte-for-byte what sat in the surface file; nothing here changes a colour.
-    readonly property color barFloorMagma: "#0a0404"   // the bar's floor under the fog (Magma)
-    readonly property color barFloorIce:   "#0d060d"   // the bar's floor under the fog (the one look)
-    readonly property color glassBodyDeep: "#0b0510"   // GlassBody foot: the near-black plum of the widget cards
-    readonly property color glassBodyMid:  "#1a0b26"   // GlassBody body
-    readonly property color glassBodyHigh: "#2a1240"   // GlassBody upper body, where the glass catches light
-    readonly property string etchInkHex:   "#ffffff"   // ink handed to the etched-glyph SVG builder (a string on purpose)
-    readonly property color labRampPale:   "#b7e6f2"   // Layer Lab / Mimir fallbacks when no ramp is loaded yet
-    readonly property color labRampMid:    "#4f7fa6"
-    readonly property color labRampDark:   "#123a5e"
-    readonly property color labRampPeak:   "#eefcff"
-    readonly property color mimirMagma:    "#ff7847"
-    readonly property color sigilFillTop:  "#1a1024"   // the bar mark's dark glass fill, top
-    readonly property color sigilFillBot:  "#05040a"   // … and bottom
     function up4(v) { return Math.ceil(v / 4 - 0.001) * 4; }     // control widths
     readonly property int s12: 48
 
@@ -2941,6 +2915,121 @@ Singleton {
     readonly property int  hStart:     672  // Start card height
     readonly property int  lhBody:     20   // body line height (the caret uses this)
 
+    // ══ ROSE (decision #97, the owner 12-06 ~9:40 AM; spec scratch/blend-1206/live/PORT.md, css/rose4.css) ══════════
+    // ONE light, the rose wallpaper's: cobalt from the lower left, rose from the upper right, violet where they meet.
+    // At rest it only catches the EDGE (a 1 px rim on a dark body); ON it comes up from underneath (RimLight.qml).
+    // Lives inside the widget column + the tray flyout only; the StartSlab glass, the bar, lock and greeter are
+    // untouched. `material_rose` (Prefs.materialRose, default ON) switches it; OFF = today's look exactly (every
+    // call site reads `Theme.rose ? rose : today`). Copper stays a signature accent (decision #99): the
+    // crown of what is ON, focus, "now", what is chosen, and heat. Azure = water only.
+    readonly property bool  rose: Prefs.materialRose
+    // 1.1 the palette
+    readonly property color keepRoseCobalt:   "#0B0A0D"
+    readonly property color keepRoseIndigo:   "#2A2630"
+    readonly property color keepRoseViolet:   "#8E8B92"
+    readonly property color keepRoseMagenta:  "#EDE3D1"
+    readonly property color keepRosePink:     "#ECEAEE"   // PORT.md calls it `rose`; that name is the switch here
+    readonly property color keepRoseBlush:    "#F6F4F7"
+    readonly property color roseAzure:    "#B8B5BC"   // water data only
+    readonly property color roseAzureText: "#D8D6DB"  // water, as text
+    readonly property color keepRoseInk:      "#0A080C"
+    readonly property color keepRoseTrack:    "#0E0D16"
+    readonly property color keepRoseEdgeCool: Qt.rgba(214/255, 218/255, 224/255, 0.12)
+    readonly property color keepRoseLavender: Qt.rgba(214/255, 218/255, 224/255, 1)        // the cool edge hue (soften() it)
+    readonly property color keepRoseLilac:    Qt.rgba(214/255, 218/255, 224/255, 1)        // the scroll thumb hue
+    readonly property color roseScale:    Qt.rgba(163/255, 167/255, 184/255, 0.86)     // a graph's scale figures
+    readonly property color keepRosePearl:    "#C7CBD8"   // a lit knob / thumb, foot
+    readonly property color keepRoseKnobTop:  "#C7CBD8"   // an off knob, top
+    readonly property color keepRoseKnobFoot: "#8E92A4"   // an off knob, foot
+    readonly property color keepRoseCalBlue:  "#B8B5BC"   // a calendar event mark
+    readonly property color roseHeatDeep: "#1A171D"   // the heat ramp (the power key): deep, copper, glow
+    readonly property color roseHeatMid:  "#6A666E"
+    readonly property color roseHeatHi:   "#CFCCD3"
+    readonly property color roseHeatHot:  "#FFFFFF"   // the power glyph on hover
+    readonly property color roseShadowInk: Qt.rgba(0/255, 0/255, 0/255, 0.6)         // text on a lit plate: 0 1px 2px
+    readonly property color roseBadgeInk: Qt.rgba(8/255, 6/255, 10/255, 0.7)           // a badge's body
+    readonly property color roseGroove:   Qt.rgba(10/255, 10/255, 18/255, 0.8)           // a meter / slider groove
+    readonly property color roseRainFoot: Qt.rgba(142/255, 139/255, 146/255, 0.42)      // rain bars, foot
+    readonly property color roseRainTip:  Qt.rgba(228/255, 226/255, 230/255, 0.95)      // rain bars, tip
+    readonly property color roseRainCap:  Qt.rgba(246/255, 244/255, 247/255, 0.95)     // rain bars, the 3 x 1 lit cap
+    readonly property color rosePool:     Qt.rgba(236/255, 234/255, 240/255, 0.04)      // the violet pool on a well's floor
+    readonly property color roseWaterPool: Qt.rgba(220/255, 218/255, 224/255, 0.08)     // the pool on a water well
+    readonly property color keepRoseWhite:    "#ffffff"   // lit text, ticks, the "now" point
+    readonly property color roseNowGlow:  orchidAccent ? Qt.rgba(196/255, 139/255, 190/255, 0.30) : Qt.rgba(220/255, 218/255, 224/255, 0.3)      // a hero floor's glow under "now"
+    readonly property color roseTipGlow:  Qt.rgba(244/255, 241/255, 236/255, 0.45)     // the glow round a graph line's tip
+    readonly property color roseDimLine:  Qt.rgba(163/255, 167/255, 184/255, 0.75)     // a graph's quiet third line
+    // ONE ramp (stops 0, .24, .50, .76, 1) for rim, sheet, lip and meters
+    // 12-09 (the owner, head): the ONE data-viz ramp = copper -> neutral -> cobalt blue (was all-teal cobalt/violet/
+    // magenta/pink). Drives every gauge arc, meter, sparkline, trend via roseAt(). Literal values so the rose*
+    // tokens (wallpaper light etc.) are untouched. No teal.
+    readonly property var   roseRamp:     [Qt.color("#1A171D"), Qt.color("#3A363E"), Qt.color("#7E7A80"), Qt.color("#D6CFC4"), Qt.color("#EDE3D1")]   // colour OBJECTS: canvas cssOf() reads .r/.g/.b
+    readonly property var   roseRampAt:   [0, 0.24, 0.50, 0.76, 1]
+    // the lip: the ramp lifted 42 % toward white
+    readonly property var   roseLip:      ["#1A171D", "#4A464E", "#8E8B92", "#CFCCD3", "#F6F4F7"]
+    // 1.2 NEW in round 4
+    readonly property real  rimRest:      0.46
+    readonly property real  litHover:     0.28
+    readonly property color keepInkTop:       threeBlacks ? keepTbBodyTop : Qt.rgba(24/255, 19/255, 28/255, 0.70)   // 12-11 three blacks (was Qt.rgba(24/255, 19/255, 28/255, 0.70))
+    readonly property color inkFoot:      threeBlacks ? keepTbBodyFoot : Qt.rgba(8/255, 6/255, 10/255, 0.84)   // 12-11 three blacks (was Qt.rgba(8/255, 6/255, 10/255, 0.84))
+    readonly property color keepWellTop:      threeBlacks ? keepTbDeepTop : Qt.rgba(8/255, 6/255, 10/255, 0.86)   // 12-11 three blacks (was Qt.rgba(8/255, 6/255, 10/255, 0.86))
+    readonly property color keepWellFoot:     threeBlacks ? keepTbDeepFoot : Qt.rgba(12/255, 9/255, 14/255, 0.8)   // 12-11 three blacks (was Qt.rgba(12/255, 9/255, 14/255, 0.8))
+    readonly property int   rIn:          6
+    // the rose ramp at t (0..1), piecewise-linear through the five stops (JS of the page's roseAt)
+    function roseAt(t) {
+        t = Math.max(0, Math.min(1, t));
+        const s = roseRampAt, c = roseRamp;
+        for (let i = 1; i < s.length; i++) if (t <= s[i]) {
+            const k = (t - s[i - 1]) / (s[i] - s[i - 1]), a = Qt.color(c[i - 1]), b = Qt.color(c[i]);
+            return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
+        }
+        return Qt.color(c[c.length - 1]);
+    }
+    // the heat ramp at t (copper deep -> copper -> glow): fans, temperatures
+    function heatAt(t) {
+        // 12-10: a READING's colour by its value (Vitals graphs, dials, cores, temperature/fan meters)
+        t = Math.max(0, Math.min(1, t));
+        const at = [0, 0.30, 0.55, 0.72, 0.86, 1.0];
+        const st = ["#3A363E", "#8E8B92", "#F4F1EC", "#EDE1CC", "#E6A27C", "#D9664A"];
+        for (let i = 1; i < at.length; i++) if (t <= at[i]) {
+            const k = (t - at[i - 1]) / (at[i] - at[i - 1]), a = Qt.color(st[i - 1]), b = Qt.color(st[i]);
+            return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
+        }
+        return Qt.color(st[st.length - 1]);
+    }
+
+    // ── ROSE, SYSTEM-WIDE (rose-wide-1206; additive, after builder 1's block) ─────────────────────────────────────
+    // The words the apps, Settings, Start, toasts and menus use where they used plum or ice as an ACCENT. Each
+    // is today's token when `material_rose` is off, so off = today by construction. `weave*` is copper in both looks
+    // (decision #99); water keeps its azure.
+    readonly property color keepAccFill:    rose ? keepRoseViolet : keepAccent                    // a fill or an edge that means "lit" (soften() it)
+    readonly property color keepAccInk:     rose ? "#D4D7DC" : keepAccent                     // the accent as a glyph, a word, a thin line (cobalt 12-09)
+    readonly property color keepIceInk:     rose ? "#D4D7DC" : keepTokenAccentInteractive     // the ice accent as ink (cobalt 12-09)
+    readonly property color keepIcePrime:   rose ? "#F1EDE6" : keepTokenAccentPrimary         // the pale accent as a bar, a value, a series
+    readonly property color keepIcePeak:    rose ? "#F6F4F7" : keepTokenAccentPeak            // the brightest rung
+    readonly property color keepTealInk:    rose ? "#E4E2E6" : tealGlow                   // "playing / on / this one" -> copper glow (12-09)
+    readonly property color waterInk:   rose ? roseAzureText : tealGlow               // teal that means water (rain, snow, humidity)
+    readonly property color keepPaleInk:    rose ? "#E4E6EA" : keepLookPale
+    readonly property color waterFill:  rose ? roseAzure : teal                       // rain, snow and humidity bars
+    readonly property color keepPlumFill:   rose ? keepRoseViolet : plum                      // plum as a second series or a mark
+    // 12-09 (the owner, head): copper is the 'now/active/chosen' mark in BOTH looks (the documented ice+copper).
+    // rose used to flip this to ice-teal -> that was the 'teal everywhere'. Copper now, fading to blue in the fills.
+    readonly property color keepWeave:      rose ? (orchidAccent ? orchidMid : "#4A464E") : copper                                         // the warm mark of what is chosen, new or "now"
+    readonly property color keepWeaveGlow:  rose ? (orchidAccent ? orchidLit : "#EDE3D1") : copperGlow                                     // the same as ink, or a lit end
+    readonly property color weaveDeep:  rose && orchidAccent ? orchidDeep : copperDeep                                     // the cool start of a fill
+    readonly property color keepSeamInk:    rose ? (highContrast ? "#F8EFE4" : "#8E939B") : lookSeam                   // a hairline inside a surface (soften() it)
+    // the small status lamp, for call sites outside the lock screen (StatusPip itself is shared with it): "live" is lavender
+    // in rose, so it stays apart from the amber "waiting" and the warm "armed"
+    function pipInk(kind) { return kind === "magma" ? paintLayers.magma[5] : kind === "amber" ? goldGlow : rose ? keepAccInk : keepTokenAccentInteractive; }
+    readonly property color keepRingInk:    threeBlacks ? keepTbFocusRim : rose ? keepAccentIce : keepTokenAccentInteractive   // 12-11 three blacks (was rose ? accentIce : tokenAccentInteractive)
+    readonly property color keepSheetInk:   rose && !highContrast ? keepRoseInk : keepElevated    // the opaque ground of a sheet or a popover
+    readonly property color keepWashInk:    rose ? keepRoseLavender : keepText                    // a quiet ground that used to be a grey wash of text
+    readonly property color keepWashDim:    rose ? keepRoseLavender : keepTextDim                 // the same, of textDim
+    // the seven-rung ladder (bright, dark x3, hairline, pale, peak) for the surfaces that index a layer: same slots, rose light
+    readonly property var   roseLadder: [Qt.color("#E8E9EC"), Qt.color("#0E0B10"), Qt.color("#171219"), Qt.color("#8E8B92"), Qt.color("#8E939B"), Qt.color("#D4D7DC"), Qt.color("#F6F4F7")]
+    readonly property var   keepLitState:   rose ? roseLadder : keepStateLayer
+    readonly property var   keepLitLook:    rose ? roseLadder : lookLayer
+    readonly property var   keepLitIce:     rose ? roseLadder : keepIceLayer
+
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
     // surfaces sit over app windows and need a floor or the window reads
@@ -2974,6 +3063,28 @@ Singleton {
     // vector3d, NOT color: a QColor keeps 16-bit channels (0.969 -> 0.968994), which moved the shader input and
     // flipped the glass dither by one level on every glass panel (verifier lane1 round 2, R2). Floats keep
     // the shader input exactly what the literal vectors gave it.
+    // ── POOL DEPTH TINT (owner 2026-12-06: "make the plum/teal corner pools more visible") ──────────────
+    // Peak alpha of the two corner pools GlassEdgeFine's bleed.frag draws (plum = poolA, teal = poolB). Were literals .100 / .070.
+    readonly property real glassPoolPlumA:   0.100
+    readonly property real glassPoolTealA:   glassWorn ? 0 : 0.070   // 12-12: no teal shows through the worn spots (the owner: no teal anywhere)
+    // The third (bottom, plum-body) pool keeps its old alpha.
+    readonly property real glassPoolBodyA:   0.085
+    // Pool radii multiplier (1.0 = the old reach): +18 %. Shared by bleed.frag and swell.frag (they must agree).
+    readonly property real glassPoolReach:   1.0
+    // The swell (ground ramp, .84/.89/.93 alpha) thins to this alpha over the pools only; the body keeps its own.
+    readonly property real glassPoolSwellA:  0
+    // The seam (1 px outline) takes the pool colour near the pools: how far (0..1) and its alpha at full pick-up.
+    readonly property real glassSeamPick:    0
+    readonly property real glassSeamPickA:   0.65
+    // ── SEPT GLASS (exact port of the Sep-06 widget glass: SeptPane / SeptGlassEdge / SeptMirrorEdge / SeptCutRect) ──
+    // The VALUES those files read that differ from today's tokens, copied from quickshell-20260906/Theme.qml (1737-1745 rim/bloom
+    // per elevation, 1447 sheen alpha). Everything else the port reads (panelMid, swellGround*, glaze*, glassLip*, reflect*, r0/r2/r3,
+    // rimDisp*) has the same ice value as the Sep-06 file, so the port uses those tokens directly.
+    readonly property real septE0Rim: 0.38;  readonly property real septE0Bloom:  0
+    readonly property real septE1Rim: 0.58;  readonly property real septE1Bloom:  0
+    readonly property real septE2Rim: 0.88;  readonly property real septE2Bloom: 20
+    readonly property real septE3Rim: 1.10;  readonly property real septE3Bloom: 34
+    readonly property real septGlassSheenA: 0.055
     readonly property vector3d glassPoolA: lookMagma ? Qt.vector3d(0.969, 0.659, 0.231) : Qt.vector3d(0.753, 0.376, 0.910)
     readonly property vector3d glassPoolB: lookMagma ? Qt.vector3d(lookSeam.r, lookSeam.g, lookSeam.b) : Qt.vector3d(0.251, 0.839, 0.969)
     readonly property vector3d glassPoolC: lookMagma ? Qt.vector3d(0.020, 0.008, 0.012) : Qt.vector3d(0.541, 0.227, 0.784)
@@ -2992,7 +3103,7 @@ Singleton {
     readonly property color instWarn:      lookMagma ? "#ff872e" : "#e68a45"   // the orange warn rung
     readonly property color instHotRung:   lookMagma ? "#f5d76e" : "#d96b3c"   // the hot rung
     readonly property color instGold:      lookMagma ? "#e8a021" : "#b07a2a"   // the gold rung
-    readonly property color instPipHot:    "#d84e22"                           // a lit pip (one value, both looks)
+    readonly property color instPipHot:    rose ? "#E4E2E6" : "#d84e22"                           // a lit pip (one value, both looks)
     readonly property color instHot:       lookMagma ? "#ff5a36" : instHotRung // hot, beside the gold warn
     readonly property color instEdgeTop:   lookMagma ? Qt.rgba(1.000, 0.769, 0.627, 0.30) : Qt.rgba(0.839, 0.957, 1.000, 0.46) // bright top edge
     readonly property color instEdgeSide:  lookMagma ? Qt.rgba(0.745, 0.314, 0.173, 0.36) : Qt.rgba(0.431, 0.667, 0.843, 0.32) // side edge
@@ -3005,11 +3116,11 @@ Singleton {
     readonly property color instPipOff:    lookMagma ? Qt.rgba(0.588, 0.227, 0.133, 0.42) : soften(Qt.color(lookLayer[4]), 0.32)  // an unlit pip
     readonly property color instLit:       lookMagma ? "#ffb27a" : Qt.color(lookLayer[6])                                        // the peak of a lit part
     readonly property color instGlow:      lookMagma ? Qt.rgba(1.0, 0.471, 0.157, 0.36) : soften(Qt.color(lookLayer[0]), 0.34)    // glow off a lit part
-    readonly property color instScroll:    lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.718, 0.902, 0.949, 0.26)     // scrollbar thumb
-    readonly property color instScrollHot: lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.718, 0.902, 0.949, 0.48)     // scrollbar thumb, hot
+    readonly property color instScroll:    lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.26) : Qt.rgba(0.902, 0.800, 0.660, 0.26)     // scrollbar thumb
+    readonly property color instScrollHot: lookMagma ? Qt.rgba(1.0, 0.529, 0.180, 0.50) : Qt.rgba(0.902, 0.800, 0.660, 0.48)     // scrollbar thumb, hot
     readonly property color instFocus:     lookMagma ? "#ffb27a" : Qt.color(lookLayer[0])                                        // focus ring
     readonly property color instMuted:     lookMagma ? "#dacdc6" : textMuted   // tinted muted text
-    readonly property color instDim:       lookMagma ? "#b49f95" : textDim     // tinted dim text
+    readonly property color instDim:       lookMagma ? "#b49f95" : keepTextDim     // tinted dim text
     readonly property color instFaint:     lookMagma ? "#8c776d" : "#7d88aa"   // the faintest label, below dim
 
     // ── RESTORED 2026-11-28, verbatim from ff0dbbf ──────────────────────
@@ -3056,17 +3167,1003 @@ Singleton {
     // disc. The Magma app icons light their plate from the top with the look's glow (their SVG: a
     // 0.30 bloom of #ffa500 over the ground, and a 0.22 edge of the same). The drawn plate does the
     // same from the same token (tealGlow is that amber on Magma).
+    // ── MIDNIGHT INK palette (the mock: scratch/midnight-ink-1207/page/css/theme.css) ─────────────────────────────────────────
+    readonly property color textSoft:       "#D4CDC3"          // --inkSoft (the body tier between value and label)
+    readonly property color matteWarn:      "#F0A33C"          // --warn: muted amber, the only warm
+    readonly property color matteWarnGlow:  "#ECC489"
+    readonly property color matteWarnDeep:  "#5A4018"
+    readonly property color matteCrit:      "#E0A05A"          // --crit
+    readonly property color iceHi:          "#F6F4F7"          // --iceHi
+    readonly property color iceDeep:        "#1A171D"
+    readonly property color iceHaze:        "#0B1A1C"
+    readonly property color duskInk:        "#B8B5BC"          // --dusk
+    readonly property color selWash:        Qt.rgba(220/255, 218/255, 224/255, 0.12)
+    readonly property color selRing:        Qt.rgba(236/255, 234/255, 238/255, 0.34)
+    readonly property color hoverWashMi:    Qt.rgba(226/255, 229/255, 234/255, 0.045)
+    readonly property color pressWashMi:    Qt.rgba(226/255, 229/255, 234/255, 0.08)
+    // ── CONTENT COLOUR vs INTERFACE COLOUR (polish-1207 C2, the owner 12-07 ~04:40) ──────────────────────────────
+    // His report: "everything blends together because there is too much gray and single-tone cyan ... metrics,
+    // graphs, icons and active states have no clear visual contrast." Measured, he is right, and the cause is
+    // here: `miCats` below WAS six shades of one cool grey-blue (#BFEFF4 #7FC4CC #9DB2D8 #6E8FA8 #B8C6D6
+    // #8FA8C4), and `plumLit`/`violetLit`/`indigoLit` were all remapped into that same family — so three named
+    // HUES and six CATEGORIES all came out as the same colour. A pie chart of six greys is not a pie chart.
+    //
+    // THE RULE THIS KEEPS (theme-blend-with-glass, 12-06: he rejected "Patina" as "all like a green color" and
+    // set "no single dominant accent hue ... nothing jumps out of the glass's colour family"):
+    //   INTERFACE colour — buttons, toggles, focus, selection, nav — stays the ONE ice accent. Untouched.
+    //   CONTENT colour — series, categories, metrics, thresholds — may separate, because telling two lines
+    //   apart is INFORMATION, not decoration. This is his own content-vs-interface principle.
+    // Every stop below is taken from `iceLayer` (the glass's own 7 stops: #33EEFF #123C80 #2B0C80 #6A2EC8
+    // #2E92E8 #F7A2FF #FAF6FF) lifted to read on a near-black card, plus `copper` — which rule 43 names as the
+    // system's second accent ("ice/Glacier + copper") and which the Ink pass had switched off
+    // (`weave: rose ? accentIce : copper`). Nothing is invented; it squints back into the glass.
+    // WARM IS NOT A CATEGORY. Measured 12-07: copper #E08A52 is 10 deg of hue from statusWarn #E0B072 and 7 deg
+    // from statusDanger #E0A05A. A copper "category 5" next to an amber "this is a real warning" is the same
+    // colour to the eye, and an ambiguous palette is WORSE than a flat one. So warm gets exactly one job in
+    // this system — "this matters" (thresholds, and the single live/now mark) — and never means "series 5".
+    // The categories are therefore a COOL HUE LADDER, 21 to 42 deg apart and 5.8:1 to 13:1 on the card:
+    readonly property var   miCats:         ["#E4E2E6", "#A8A4AC", "#A4AAB2", "#7A767E", "#D4D7DC", "#F2F0F3"]
+    //                                        cyan 186   azure 207  violet 259 orchid 301 steel 213  pale
+    // the same six as a DIM pair for fills / grounds that sit under their own line
+    readonly property var   miCatsDim:      ["#4A484E", "#3E3C42", "#3E4148", "#36343A", "#4A4D54", "#56545A"]
+    // ── THRESHOLD SCALE ──────────────────────────────────────────────────────────────────────────────────────
+    // A reading that is fine is COOL; amber appears only once a number genuinely matters, which is the owner's
+    // 12-07 1:30 AM rule ("amber ONLY for real warnings") expressed as a scale instead of a single colour.
+    //   < 60 %  ice-dim      the normal state
+    //   < 80 %  cool steel   climbing, worth a glance, still not a warning
+    //   < 92 %  amber        a real warning
+    //   >= 92 % deep amber   critical
+    function inkThresh(f) {
+        return f < 0.60 ? theme.keepAccentIceDim
+             : f < 0.80 ? theme.miCats[5]
+             : f < 0.92 ? theme.statusWarn
+                        : theme.statusDanger;
+    }
+    // the second accent, named so a caller can ask for it on purpose. INTERFACE use stays sparing (the "now"
+    // mark, a second series, a header rule) — never a button, never a focus ring; those are ice.
+    readonly property color accentWarm:     "#B8B5BC"
+    readonly property color accentWarmDim:  "#3A363E"
+    // ── PINNED: the plate behind an outside app's bare logo ──────────────────────────────────────────────────
+    // `AppIconRule` is reachable from `Bar.qml`, so this is one of the few places a theme token escapes onto
+    // the BAR. When plumLit got its orchid stop back, a pixel diff of the bar strip caught the Chromium
+    // launcher icon turning from blue-grey to pink. The owner, 12-06 ~02:00: "bar is fine for now, it is getting
+    // redesigned anyways ... no bar changes until the redesign." So this holds plumLit's 12-07 a7ab95b4 value
+    // and is read by BOTH AppIconRule and SetAppIcon, so the icon is the same colour everywhere it is drawn.
+    // When the bar redesign lands, point it back at plumLit.
+    readonly property color iconPlateChromium: "#8E939B"
+
+    // ══ APP IDENTITY (polish-1207 D, the owner 12-07 ~05:00) ════════════════════════════════════════════════════
+    // "break it all up so it's separate but flows as one ... it's almost all one colour ... not alive ... plain
+    // ... seems like it was just thrown together."
+    //
+    // THE CAUSE, found in one line: `FaceKit.instAcc` is `Theme.rose ? Theme.accInk : ...` — ONE colour, read at
+    // 30 sites in 24 files. Every app already HAS an identity on its icon (the per-app strip in `matteHues`,
+    // and `Launcher.tileCore` maps ~20 apps to their own tone) — and then the moment you open the app that
+    // identity vanishes and every window's "active" colour is the same ice. So the desktop looks varied and the
+    // system looks monotone, which is exactly what he is describing.
+    //
+    // THE SHAPE: identity in the ACCENT, unity in the MATERIAL.
+    //   separate — each app's marker, selected row, focus ring and primary series take ITS hue
+    //   one      — glass, wells, tiles, shadows, hairlines, type and spacing stay byte-identical everywhere
+    // That is how a system reads as alive without reading as a box of crayons, and it changes nothing about
+    // the materials the owner has already approved.
+    //
+    // THE WHEEL: 11 stops, 186 to 322 deg — the glass's OWN arc (iceLayer spans #33EEFF 187 -> #2E92E8 207 ->
+    // #6A2EC8 262 -> #F7A2FF 292). Generated at a held lightness and chroma, not hand-picked, so no stop jumps
+    // out: 5.9:1 to 12.7:1 on the card. NO GREEN (he rejected "Patina" for being "all like a green color" and
+    // said it again on 12-07) and NO WARM — warm stays reserved for "this matters" (see inkThresh), because
+    // copper measures 7-10 deg from the warning ambers.
+    readonly property var appHue: ["#E4E6EA", "#DADDE1", "#D0D3D8", "#C6CACF", "#BCC0C6", "#B2B7BD",
+                                   "#A8ADB4", "#9EA4AB", "#949AA2", "#8A9099", "#808790"]
+    readonly property var appHueDim: ["#4A4D54", "#46494F", "#42454B", "#3E4147", "#3A3D43", "#36393F",
+                                      "#33363B", "#303338", "#2D3035", "#2A2D32", "#272A2F"]
+    //          0 cyan  1 sky  2 azure  3 steel  4 indigo  5 blue-violet  6 violet  7 purple  8 orchid  9 magenta  10 pink
+    // Related apps sit on neighbouring stops so the family still reads as a family: time/sky together, storage
+    // together, writing together, media together.
+    readonly property var appHueIndex: ({
+        "nyxus-clock": 0, "nyxus-weather": 1, "nyxus-condition": 1,
+        "nyxus-files": 2, "nyxus-archive": 2,
+        "nyxus-sysmon-gtk": 3, "computer": 3, "nyxus-hardware": 3,
+        "nyxus-store": 4, "nyxus-help": 4,
+        "nyxus-calculator": 5, "nyxus-editor": 5,
+        "nyxus-notes": 6, "nyxus-reader": 6,
+        "nyxus-calendar": 7, "nyxus-clipboard": 7,
+        "nyxus-brain": 8, "nyxus-screenshot": 8,
+        "nyxus-media": 9, "nyxus-viewer": 9,
+        "nyxus-mail": 10, "nyxus-cards": 10
+    })
+    function appAccent(key) {
+        var i = theme.appHueIndex[String(key)];
+        return i === undefined ? theme.keepAccentIce : theme.appHue[i];
+    }
+    // ── SETTINGS SECTIONS (polish-1207 K) ────────────────────────────────────────────────────────────────
+    // Settings is the largest surface in the system — twelve sections, ~70 pages — and it had no identity at
+    // all: every page, every nav row and every marker was the same ice. Each section now takes a stop from
+    // the SAME wheel the apps use, so moving from Network to Personalization actually looks like moving
+    // somewhere. Related sections sit on neighbouring stops; the materials do not change at all.
+    readonly property var settingsHueIndex: ({
+        "time": 0, "network": 1, "condition": 1, "devices": 2,
+        "system": 3, "developer": 3, "apps": 4, "privacy": 5,
+        "access": 6, "personal": 7, "updates": 8, "about": 9, "accounts": 10
+    })
+    function settingsAccent(id) {
+        var i = theme.settingsHueIndex[String(id)];
+        return i === undefined ? theme.keepAccentIce : theme.appHue[i];
+    }
+
+    function appAccentDim(key) {
+        var i = theme.appHueIndex[String(key)];
+        return i === undefined ? theme.keepAccentIceDim : theme.appHueDim[i];
+    }
+    // 12-09 (the owner, head): glacier-white ramp, was teal #244B51->#5FA6AF->#BFEFF4. Meter fills / graph fills /
+    // dial arcs read as cool silver->glacier white on the dark glass, no neon teal. statusOk (dots, 'ok', bars) too.
+    // 12-09 (the owner, head): copper -> blue. Meter/arc/graph fills rise from copper through to cobalt blue.
+    readonly property var   miFillRamp:     ["#1A171D", "#6A666E", "#CFCCD3"]
+    readonly property color statusOk:       "#D4D7DC"
+    readonly property color statusWarn:     "#F0A33C"
+    readonly property color statusDanger:   "#E2525C"
+    readonly property color windowGlow:       "#050407"
+    readonly property color keepWindowGlowStrike: "#CFCCD3"
+    readonly property color windowGlowDeep:   "#050407"
+    readonly property color keepWindowRimA:       "#BDBAC2"   // 12-09 the owner "go ahead": the focus ring is metal - champagne
+    readonly property color keepWindowRimB:       "#5A5660"   //   ... sweeping into bronze (was teal #5E9299/#46747B)
+    readonly property color keepWindowRimDark:    "#1A171D"
+    // ── THE THREE NAMED HUES, GIVEN THEIR NAMES BACK (polish-1207 C2) ────────────────────────────────────────
+    // These three are what actually paint the icon ramps (GlyphIcon, SetDisc, Launcher app tones), the graph
+    // palettes (CalcGraph), the Hardware categories and the editor's syntax colours — about 20 call sites.
+    // The Ink pass mapped all three into one cool family: plum #9DB2D8 (blue-grey), violet #7FC4CC (teal),
+    // indigo #6E8FA8 (blue-grey). Three HUES rendering as one colour is the whole of "too much gray and
+    // single-tone cyan": an icon ramp that should sweep cyan->violet swept grey->grey.
+    // They now take their own stop from the glass's ladder (iceLayer #2E92E8 azure, #6A2EC8 violet, #F7A2FF
+    // orchid), lifted to read on a near-black card. 21 to 42 deg apart, so a ramp is a ramp again, and every
+    // one of them is a colour the glass itself is made of.
+    readonly property color keepIndigoLit:      rose ? "#B8B5BC" : indigoGlow     // azure  207
+    readonly property color keepVioletLit:      rose ? "#B8B5BC" : violetGlow   // 12-10 pearl (was pewter-lavender #ABA4C2)     // 12-09: pewter-lavender (was #9B7BE0)
+    readonly property color keepPlumLit:        rose ? "#C8B6C6" : plumGlow       // 12-09: platinum with a whisper of the glass plum (was orchid #D98FD8)
+    readonly property color keepVioletFill:     rose ? "#1A171D" : violet   // 12-10 smoke (was violet #43356B)         // the violet ground under its own line
+    readonly property color keepVioletDark:     rose ? "#241C3E" : violetDeep
+    readonly property color keepOkMi:           rose ? statusOk : ok
+    readonly property color warnMi:         rose ? statusWarn : warn
+    readonly property color dangerMi:       rose ? statusDanger : danger
+
+    // ── THE THREE MATERIALS: tokens (the owner brief 3, 12-06 11:55 PM; the fixed set, plus the grain strength) ────────────────────────
+    // Glass shell (untouched) > MatteTile (raised) > MatteWell (recessed). One accent: ice. Three text tiers.
+    readonly property color matteWellDeep:     "#070609"
+    readonly property color matteWell:         "#0C0A0E"
+    readonly property color keepMatteControl:      threeBlacks ? keepTbRaisedTop : "#17141B"   // 12-11 three blacks (was "#17141B")
+    readonly property color keepMatteControlHover: threeBlacks ? keepTbRaisedTop : "#211D25"   // 12-11 three blacks (was "#211D25")
+    // 12-10 GLASS WELLS (owner 8 AM: "these colours stop me seeing the glass look ... I wanted that glass look on some of this
+    // stuff"): every MatteWell/RoseWell (clock face, world tiles, graph beds, weather plates, app wells) is CLEAR GLASS over the
+    // card - see-through fill, glaze, lit top edge, dark foot lip - instead of an opaque matte fill. false = the matte wells back.
+    readonly property bool glassWells: true
+    // 12-10 ORCHID (the owner: "lets do 2 and 3"): ONE lit colour, a brighter cousin of the plum glass, ONLY for what is on, now,
+    // selected, today, playing, due or chosen (the old copper "weave" meaning). Everything else stays pearl + blacks.
+    // false = the pearl/black accents back.
+    readonly property bool orchidAccent: false   // 12-10 9:41 the owner: "its everywhere get rid of it asap" - orchid OFF; accents back to pearl/black
+    // 12-10 THE ONE LIGHT (the owner "lets do 2 and 3"): every glass surface lit from the top-left (pearl edge + glow), its
+    // bottom-right edges in plum, and one soft sheen across it when it appears (none with Reduce motion). false = off.
+    readonly property bool glassLight: true
+    readonly property color orchidLit:   "#C48BBE"   // text / glyph / lit end on dark (7:1 on the wells)
+    readonly property color orchidMid:   "#8E4C86"   // rings, borders, marks
+    readonly property color orchidDeep:  "#3A1A37"   // the start of a fill
+    // 12-10 (the owner 8:10 AM "darken the main glass more so that plum looking colour in the corner is darker"): the Bleed's
+    // colour pools (plum #ae206c top-left, teal, plum foot) at half strength on every glass surface. The bar opts out
+    // (BarSeam bleedScale 1) so its layered plum is unchanged. 1.0 = as before.
+    // 12-10 8:15 AM the owner: "it lost that plum look, it went back to that teal look" -> keep the plum, make it DEEPER:
+    // plum pools near full, the teal pool cut, and the glass ground moved from teal-black to plum-black.
+    readonly property real glassBleedDim: 0.85
+    readonly property real glassTealCut: 0.8
+    // richglass-1212: the ONE switch and the ONE colour of the rich dark plum glass (every SeptGlassEdge body). The
+    // lock screen and the greeter draw GlassEdge, not SeptGlassEdge, so they read neither; the bar opts out (BarFiveLayer). Undo: `glass_rich` false.
+    readonly property bool  glassRich: mxBleed && Prefs.glassRich
+    // the darker plum COLOUR only (the glass body), shapes untouched: on with glass_rich or with glass_tone alone
+    readonly property bool  glassTone: mxBleed && (Prefs.glassRich || Prefs.glassTone)
+    // the ORIGINAL glass + a worn black glass over it (SeptGlassEdge veil); wins over the dark tone body
+    readonly property bool  glassWorn: mxBleed && Prefs.glassWorn && !Prefs.glassRich
+    readonly property color glassRichPlum: Qt.rgba(16.5/255, 4.4/255, 15.3/255, 1)
+    // one-surface-1212 (the owner 12-12): ONE glass surface per panel. The panel's glass is the only surface; a section, a row,
+    // a tile, a reading's bed, a dish or a glyph's disc inside it draws NOTHING at rest (MbPool `plain`), so the panel reads as
+    // the blank widget card with its content printed on it. The glass, its colours and every content token are untouched.
+    // What still draws: the pool under the pointer / on a press, a chosen state, and a control's own body (a button, a field,
+    // a switch). Undo: settings `glass_one_surface` false.
+    readonly property bool  oneSurface: mxBleed && Prefs.glassOneSurface
+    // The mark on the chosen item (MbMark): a bar of white light, solid at its foot and fading up. Undo: settings `chosen_mark` "point".
+    readonly property bool  chosenBar:   mxBleed && Prefs.chosenMark !== "point"
+    readonly property int   mbMarkW:     3        // the bar's thickness
+    readonly property int   mbMarkInset: 7        // how far it stops short of the row's ends
+    readonly property real  mbMarkFade:  0.12     // its light where it thins out
+    // White app icons (IconWhiten): other programs' coloured icons drawn without their colour. Settings `icons_white`, off by default.
+    readonly property bool  whiteIcons:         mxBleed && Prefs.iconsWhite
+    readonly property real  iconWhitenLift:     0.22     // lifted towards white
+    readonly property real  iconWhitenContrast: 0.30
+    readonly property color glassWellTop:      Qt.rgba(246/255, 244/255, 247/255, 0.045)
+    readonly property color glassWellMid:      Qt.rgba(20/255, 14/255, 24/255, 0.16)
+    readonly property color glassWellFoot:     Qt.rgba(4/255, 3/255, 6/255, 0.42)
+    readonly property color glassWellRim:      Qt.rgba(214/255, 218/255, 224/255, 0.13)
+    readonly property color glassWellEdgeLit:  Qt.rgba(246/255, 244/255, 247/255, 0.34)
+    readonly property color glassWellGlaze:    Qt.rgba(246/255, 244/255, 247/255, 0.065)
+    readonly property color glassWellLip:      Qt.rgba(0, 0, 0, 0.55)
+    readonly property color keepMatteHairline:     Qt.rgba(214/255, 218/255, 224/255, 0.07)
+    readonly property color matteShadowInner:  Qt.rgba(0, 0, 0, 0.45)
+    readonly property real  matteGrainA:       0.03                 // monochrome noise, 2 to 3 % (textures/matte-grain.png)
+    // ── polish-1207 P1 · THE SECOND HAIRLINE ────────────────────────────────────────────────────────────────────────
+    // The mock has TWO, and the difference is what tells a CONTROL from a CONTENT WELL:
+    //   --hair       rgba(200,220,255,.07)  the big wells that hold data (a list, a page, a graph, a grouped section)
+    //   --hairStrong rgba(200,220,255,.12)  the control-sized surfaces (.tg track, .cb, .radio, .field, .btn.second,
+    //                                       the chosen .seg button, .pill)
+    // Only the first was ported on 12-07, so every control went out wearing the big-well hairline and read washed
+    // out: a switch you cannot find in a row (P2), a Filter box that looks like empty space, a seg with no track.
+    // A control is small, so its edge carries proportionally less ink — it needs the heavier line to read at all.
+    readonly property color keepMatteHairStrong:   Qt.rgba(214/255, 218/255, 224/255, 0.12)
+    readonly property color matteSheen:        Qt.rgba(226/255, 229/255, 234/255, 0.06)   // --sheen:   a raised control's 1 px top line
+    readonly property color keepMatteSheenHi:      Qt.rgba(226/255, 229/255, 234/255, 0.10)   // --sheenHi: the same, hovered / on a knob
+    // ── polish-1207 P2 · THE SWITCH ─────────────────────────────────────────────────────────────────────────────────
+    // Rendered 12-07 04:00 (fence polish-a, Settings > Sound): OFF was a flat matteControl knob on a matteWell track
+    // (~1.1:1 — the row looked like it had no switch), and ON was a BLACK knob punched out of a flat ice slab. The
+    // mock's `.tg` is the opposite way round: the knob is the lit part when it is on.
+    readonly property color matteKnobTop:      "#2E2A36"   // .tg::after              rest knob, 180deg to foot
+    readonly property color matteKnobFoot:     "#17151D"
+    readonly property color matteKnobOnTop:    "#F8F4ED"   // .tg[aria-checked]::after on knob — near-white, not a hole
+    readonly property color matteKnobOnFoot:   "#E3D8C5"
+    readonly property color matteTrackOnFoot:  orchidAccent ? "#5A2A54" : "#050407"   // .tg[aria-checked] track  90deg from this to accentIceDim
+    readonly property color matteThumbTop:     "#F8F4ED"   // .sl .th                 the slider pearl, 180deg to foot
+    readonly property color matteThumbFoot:    "#DFD4C1"
+    readonly property color matteThumbRing:    Qt.rgba(5/255, 4/255, 7/255, 0.7)    // the dark 1 px collar that seats it
+    // ── polish-1207 P3 · THE TRACK ──────────────────────────────────────────────────────────────────────────────────
+    // --trackOff: the groove a slider, a meter or a progress bar runs in. The sliders and the Monitor / Files / Vitals
+    // meters were drawing a bare hairline, so a value at 20 % was indistinguishable from a value at 0.
+    readonly property color matteTrackOff:     threeBlacks ? keepTbDeepFoot : Qt.rgba(226/255, 229/255, 234/255, 0.07)   // 12-11 three blacks (was Qt.rgba(226/255, 229/255, 234/255, 0.07))
+    // 12-09 (owner, head): glacier white, not neon teal. These drive weave/icePrime (dial arcs, graph lines,
+    // 'now' marks, active states). He wants luxury eye-candy that reads with the dark glass — the refined ice of
+    // the flyout, not the bright #BFEFF4 cyan. accentIce = the glacier highlight, accentIceDim = cool silver.
+    // 12-09 (the owner, head): cobalt blue = the cool data accent (arcs, series, meters, 'ok'); pairs with copper weave.
+    // 12-09 TWO-TONE (the owner: "too much of the same colour"): PLATINUM is the second metal - edges, icons, rest, ok.
+    // Copper / champagne only for what is live, selected, hot or an amount.
+    // 12-10 THREE BLACKS: onyx (recess: wells, tracks), jet (controls), smoke (raised / on / selected).
+    readonly property color blackOnyx:        "#050407"
+    readonly property color blackJet:         "#0E0C11"
+    readonly property color blackSmoke:       "#1A171D"
+    // ── 12-11 THE THREE BLACKS (owner 12-11 ~2:00 AM, three-blacks-1211) ─────────────────────────────────────────────────
+    // The plum glass stays exactly as it is; everything that SITS ON it is one of three near-blacks, neutral (no plum
+    // cast on the controls), slightly see-through so the glass shows, told apart by lightness: rendered over the glass they are OKLCH
+    // Deep L .13 / Body L .19 / Raised L .25 (hover .28), chroma <= .003 (neutral, a breath warm; never brown, navy or
+    // plum), even steps of .06. Each is a MATERIAL (MatteWell role): Deep is inset (inner top shadow, lit foot lip),
+    // Body has a quiet top highlight, Raised a top highlight + foot shade + a short soft shadow onto what it sits on.
+    //   DEEP    wells and sunken things: search / text fields, slider + meter grooves, data beds, a switch track when off
+    //   BODY    cards and tiles on the glass: Settings cards / rows, quick tiles, widget inner tiles
+    //   RAISED  what you touch: buttons, a hovered row, the selected tab / item, a switch track when on
+    // ON / selected / focus = LIGHT, not colour: a cream (#EDE3D1) rim and a soft inner glow on the Raised black.
+    // 12-11 ~2:30 AM (owner, on the live screen: "still those tiles need to be BLACK ... and glass over them"): the steps
+    // read as charcoal grey next to the near-black glass. The whole scale moved to MODE blacks - rendered Deep ~4,
+    // Body ~10, Raised ~15, hover ~17 sRGB, nothing above ~17 - and the SEPARATION now comes from edges + glass:
+    // hairline rims (a touch stronger), Deep's inset lip, Raised's drop shadow, and CrystalCover over the key blacks.
+    // Hover = the rim and sheen brighten, not a grey fill. (The OKLCH L figures above were the first, lighter scale.)
+    // threeBlacks false = the 12-10 surfaces back (one-step rollback).
+    readonly property bool  threeBlacks:      true
+    readonly property color keepTbDeepTop:        solidify(Qt.rgba(4/255, 4/255, 4/255, 0.94))   // 12-11 2:30 AM MODE blacks (was 7,6,6 .92)
+    readonly property color keepTbDeepFoot:       solidify(Qt.rgba(4/255, 4/255, 4/255, 0.94))   // (was 8,8,7 .92)
+    readonly property color keepTbBodyTop:        solidify(Qt.rgba(10/255, 10/255, 10/255, 0.94))   // (was 23,22,21 .90)
+    readonly property color keepTbBodyFoot:       solidify(Qt.rgba(9/255, 9/255, 9/255, 0.94))   // (was 20,20,19 .90)
+    readonly property color keepTbRaisedTop:      solidify(Qt.rgba(16/255, 16/255, 16/255, 0.94))   // (was 38,37,36 .92)
+    readonly property color keepTbRaisedFoot:     solidify(Qt.rgba(14/255, 14/255, 14/255, 0.94))   // (was 34,34,33 .92)
+    readonly property color keepTbRaisedHotTop:   solidify(Qt.rgba(17/255, 17/255, 17/255, 0.94))   // Raised under the pointer: one hair up - the rim + sheen do the rest (Gate 2: 18 -> 17 so a hovered crystal button stays <= 17; was 45,45,44 .93)
+    readonly property color keepTbRaisedHotFoot:  solidify(Qt.rgba(16/255, 16/255, 16/255, 0.94))   // (Gate 2: 17 -> 16; was 42,41,40 .93)
+    readonly property color tbShade:          Qt.rgba(0, 0, 0, 0.55)                  // Deep: the 1 px inner shadow under its top edge (+ a short fall)
+    // graphite hairlines (thin, cool-neutral grey; never a glow)
+    readonly property color keepTbEdgeDeep:       Qt.rgba(178/255, 174/255, 168/255, 0.18)   // 12-11 2:30 AM: edges carry the separation now (was .14)
+    readonly property color keepTbEdgeBody:       Qt.rgba(178/255, 174/255, 168/255, 0.16)   // (was .12)
+    readonly property color keepTbEdgeRaised:     Qt.rgba(184/255, 180/255, 174/255, 0.21)   // (was .17)
+    readonly property color keepTbEdgeHot:        Qt.rgba(206/255, 202/255, 196/255, 0.36)   // (was .30)
+    readonly property color keepTbSheen:          Qt.rgba(244/255, 240/255, 234/255, 0.08)  // Raised: 1 px top highlight (6-9 % pearl); Body uses it at 0.6
+    readonly property color keepTbSheenHot:       Qt.rgba(244/255, 240/255, 234/255, 0.16)   // hover: the sheen brightens (was .12)
+    readonly property color tbFootShade:      Qt.rgba(0, 0, 0, 0.32)                     // Raised: 1 px bottom shade (its thickness)
+    // 12-11 Gate 2: on the MODE blacks a Deep groove (slider / meter / range) vanished - it is a recessed CHANNEL now:
+    // a hairline round its mouth and a lit lip along its floor
+    readonly property color keepTbGrooveRim:      Qt.rgba(214/255, 208/255, 198/255, 0.16)
+    readonly property color keepTbGrooveLip:      Qt.rgba(244/255, 240/255, 234/255, 0.16)
+    readonly property color keepTbDeepLip:        Qt.rgba(244/255, 240/255, 234/255, 0.05)   // Deep: the faint lit lip along its foot
+    readonly property color tbDrop:           Qt.rgba(0, 0, 0, 0.34)                     // Raised casts a soft short shadow onto Body:
+    readonly property color tbDropSoft:       Qt.rgba(0, 0, 0, 0.14)                     //   1 px tight + 3 px soft, down-right (light top-left)
+    // the light: cream rim + glow for ON / selected / focus
+    readonly property color keepTbOnRim:          Qt.rgba(237/255, 227/255, 209/255, 0.62)
+    readonly property color keepTbOnRimHot:       Qt.rgba(237/255, 227/255, 209/255, 0.80)
+    readonly property color keepTbOnGlow:         Qt.rgba(237/255, 227/255, 209/255, 0.14)   // inner glow, rising from the foot
+    readonly property color keepTbOnMark:         Qt.rgba(237/255, 227/255, 209/255, 0.85)   // a selected row's thin marker
+    readonly property color keepTbFocusRim:       Qt.rgba(237/255, 227/255, 209/255, 0.90)   // keyboard focus
+    // ── 12-11 WATCH DIAL (clock-dial-1211; owner 3:50 AM: "an old-school round clock with really, really nice detail") ──
+    // The Clock widget's face as a round analog watch: a black sunburst dial under the sapphire crystal (WatchDial.qml,
+    // WatchFace.qml). analogClock false = the digital face only, exactly as before (one-step rollback). The owner picks
+    // Analog / Digital per taste in the Clock's right-click menu or Settings > Desktop widgets (`widget_clock_face`).
+    // One light, top-left: every facet (bezel, applied indices, dauphine hands) is shaded by how its normal faces it.
+    readonly property bool  analogClock:      true
+    readonly property int   watchSweepHz:     24                                         // seconds-hand steps per second while it sweeps (under half a pixel a step: it reads as a glide); 0 = every frame
+    readonly property int   watchBeatHz:      8                                          // "Mechanical beat": 8 steps a second, a 28,800 vph movement
+    readonly property color watchDialDeep:    "#040404"                                  // the dial ground between the sunburst's lit lobes (Deep)
+    readonly property color watchDialLift:    "#100F0E"                                  // the lobes' peak: stays under 20 sRGB, a breath warm, never grey
+    readonly property color watchTrack:       "#030303"                                  // the minute track's flat ground
+    readonly property color watchWheel:       "#090909"                                  // the date wheel seen through its window
+    readonly property color watchPrint:       "#EDE3D1"                                  // printed ticks, numerals and the signature (cream)
+    readonly property color watchSteelDark:   "#060606"                                  // polished bezel: what faces away from the light
+    readonly property color watchSteelMid:    "#2B2926"
+    readonly property color watchSteelLit:    "#F2E8D4"                                  // ... and the streak that faces it
+    readonly property color watchFacetLit:    "#FCF6EA"                                  // a polished facet facing the light
+    readonly property color watchFacetDark:   "#B4AB9A"                                  // ... and facing away (still >= 7:1 on the dial, so the hands read at any angle)
+    readonly property color watchLume:        "#E4D8BE"                                  // the lume inlay by day: matte, a shade under the polished facets
+    readonly property color watchLumeGlow:    "#FFE7B0"                                  // ... and charged, after sunset: a warm cream-gold glow
+    readonly property color watchSecond:      "#E3B672"                                  // the seconds hand and the day arc: warm gold
+    readonly property color watchSecondDark:  "#8C6A3A"
+    readonly property color watchShadow:      Qt.rgba(0, 0, 0, 0.46)                     // what a hand or an index casts on the dial (down-right)
+    readonly property color watchMoon:        "#EDE4D0"
+    readonly property color watchMoonMare:    "#B7AD98"
+    readonly property color watchMoonShade:   "#1D1B18"                                  // the moon's unlit part (earthshine)
+    // ── 12-11 CRYSTAL (owner ~2:05 AM): the SMALL controls only (switch knobs, slider thumbs, Raised buttons) are clear
+    // sapphire crystal: no fill colour, a crisp bevelled pearl rim (brightest top-left, the one light), one specular arc
+    // across the top, a faint shade at the foot for thickness. ON = the crystal catches the cream light.
+    // Reduce transparency makes it a solid pearl (crystalSolid*).
+    readonly property color keepCrystalRimLit:    Qt.rgba(246/255, 243/255, 238/255, 0.95)   // top-left of the bevel
+    readonly property color keepCrystalRimMid:    Qt.rgba(236/255, 232/255, 238/255, 0.46)
+    readonly property color keepCrystalRimFoot:   Qt.rgba(214/255, 210/255, 220/255, 0.22)   // bottom-right
+    readonly property color keepCrystalOnLit:     Qt.rgba(244/255, 236/255, 222/255, 1.0)    // the same, ON: cream
+    readonly property color keepCrystalOnMid:     Qt.rgba(237/255, 227/255, 209/255, 0.72)
+    readonly property color keepCrystalOnFoot:    Qt.rgba(237/255, 227/255, 209/255, 0.40)
+    readonly property color crystalFaceTop:   Qt.rgba(1, 1, 1, 0.24)                     // the clear face: light caught at the top ...
+    readonly property color crystalFaceFoot:  Qt.rgba(0, 0, 0, 0.26)                     // ... to a shade at the foot (its thickness)
+    readonly property color keepCrystalOnFace:    Qt.rgba(237/255, 227/255, 209/255, 0.20)   // ON: cream caught inside the crystal
+    readonly property color crystalPlateFace:   Qt.rgba(1, 1, 1, 0.005)                  // 12-11 Gate 2: the same on a PLATE (Raised button): a breath only,
+    readonly property color keepCrystalPlateOnFace: Qt.rgba(237/255, 227/255, 209/255, 0.006) //   so the button's black stays <= 17 sRGB
+    readonly property color crystalSpec:      Qt.rgba(1, 1, 1, 0.92)                     // the specular arc / line
+    readonly property color crystalFootLine:  Qt.rgba(0, 0, 0, 0.38)                     // the inner shade along the foot
+    readonly property color crystalSolidTop:  "#F4F0EA"                                  // Reduce transparency: an opaque pearl
+    readonly property color crystalSolidFoot: "#D9CFBF"
+    // ── 12-11 CRYSTAL OVER (owner ~2:40 AM: "they have to be black - and layer real glass over some of that stuff"):
+    // a watch's black dial under its sapphire crystal. CrystalCover lies OVER a few Body/Raised blacks (the Weather
+    // hero, its Right Now tiles, the hour that is now, the picked city, the Clock's face, a chosen segment). The crystal
+    // is fully clear - no fog, no tint, no gloss arc - and reads as glass only through its light: a LIT 1 px rim
+    // (LitRim: peak top-left, a hairline round the far sides, a counter-catch bottom-right), the BLOOM (light entering
+    // through the lit edge, gone within ~8 px so the face stays black), a hair bevel just inside the rim, one cream
+    // hair line in its foot and a tiny warm prism glint beside the lit corner.
+    // Reduce transparency: the rim alone. false = no crystal over anything (one-step rollback).
+    readonly property bool  crystalCover:      true
+    readonly property bool  crystalCoverClock: true                                       // the Clock face joins in (its plate turns Body black)
+    readonly property bool  crystalCoverSeg:   true                                       // the chosen segment of a segmented control: a crystal pill in its Deep track
+    // owner refs 12-11 (dark glass menu, cosmic design system): the rim is a hairline that runs ALL the way round, lit
+    // warm cream-gold (never white-blue), brightest top-left - drawn by LitRim (litRim* below)
+    // the cut edge's dispersion: one tiny prismatic glint where the light hits the rim top-left (warm half of the
+    // spectrum only - copper, amber, straw; no blue/teal/pink), as on a real cut crystal edge
+    readonly property color coverPrismCopper: Qt.rgba(232/255, 150/255, 96/255, 0.60)    // (was a rose, hue 353: too near pink for the owner's rule)
+    readonly property color coverPrismAmber:  Qt.rgba(240/255, 190/255, 120/255, 0.55)
+    readonly property color coverPrismStraw:  Qt.rgba(236/255, 230/255, 170/255, 0.40)
+    readonly property color coverBevelDark:   Qt.rgba(0, 0, 0, 0.34)                     // the hair bevel inside the rim: shade top-left ...
+    readonly property color coverBevelLit:    Qt.rgba(246/255, 243/255, 238/255, 0.07)   // ... a light catch bottom-right
+    // 12-11 Gate 2: the foot reflection is a NEUTRAL-WARM light (hue ~32, s <= 25 %), not the plum pool - plum/magenta
+    // on the controls is against the owner's rule (it measured hue 325-330, s 51-58 %, as #ae206c)
+    readonly property color coverFoot:        Qt.rgba(237/255, 227/255, 209/255, 0.07)   // the room's light caught in the foot: one cream hair line (was a 2 px 160,145,128 strip: it read brown)
+    // ── 12-11 THE KIT'S EDGE + LIGHT (LitRim, CrystalCover): edges are LIT, not outlined. One light, top-left.
+    // The alpha of each ink is its PEAK (the lit corner); LitRim's profile takes it down round the far sides.
+    readonly property color litRim:           Qt.rgba(248/255, 238/255, 218/255, 0.78)   // a crystal's rim at rest
+    readonly property color litRimHot:        Qt.rgba(250/255, 242/255, 226/255, 0.95)   // ... under the pointer
+    readonly property color keepLitRimOn:         Qt.rgba(246/255, 232/255, 206/255, 0.96)   // ON / chosen / now: cream, with a floor all round
+    readonly property color keepLitRimOnHot:      Qt.rgba(250/255, 240/255, 220/255, 1.0)
+    readonly property real  tbEdgeUnderCrystal: 0.40                                     // a black under a CrystalCover keeps this much of its own hairline (the crystal's lit rim is its edge)
+    readonly property bool  litRims:          true                                       // false = the flat cream outlines back (one-step rollback of the lit ON rims)
+    readonly property color tbOnFlat:         litRims ? "transparent" : keepTbOnRim           // the flat ON outline: gone while LitRim draws the rim
+    readonly property color tbOnFlatHot:      litRims ? "transparent" : keepTbOnRimHot
+    readonly property color litRimInset:      Qt.rgba(244/255, 236/255, 220/255, 0.34)   // a recess: the far lip catches the light
+    readonly property color coverBloom:       Qt.rgba(248/255, 236/255, 214/255, 0.115)  // light entering through the lit edge (dies within a few px)
+    readonly property color keepCoverBloomOn:     Qt.rgba(248/255, 230/255, 200/255, 0.150)
+    // ── 12-11 BLACK VALUES (owner ~3:45 AM, on the live screen: "the rest that's cream - do blacks"): a READING is a
+    // black construction too. Light is a LINE or a POINT, never an area: the value's body is a Raised black riding in
+    // its Deep channel, and what you read is its lit edge (a warm cream hairline that brightens toward the value) and
+    // the point of light at the value itself. In an instrument, light means the reading and nothing else - no
+    // decorative specular competes with it. Gauges, meters, sliders, range bars, graphs, core strips, the day band.
+    // Heat keeps its meaning: a reading in its top quarter turns copper, then ember - as light, on black.
+    // false = the cream / pearl fills back (one-step rollback).
+    readonly property bool  blackValues:      true
+    readonly property color keepBvLight:          Qt.rgba(246/255, 232/255, 206/255, 1)       // the light itself: warm cream-gold (litRimOn's ink)
+    readonly property color bvCopper:         Qt.rgba(230/255, 162/255, 124/255, 1)       // a hot reading (heatAt's copper)
+    readonly property color bvEmber:          Qt.rgba(217/255, 102/255, 74/255, 1)        // ... at its limit (heatAt's ember)
+    readonly property real  bvEdgeRoot:       0.38                                        // the lit edge where the value starts ...
+    readonly property real  bvEdgeTip:        0.96                                        // ... and where it ends (the reading)
+    readonly property real  bvBloom:          0.42                                        // the point of light's halo (peak; gone in ~7 px)
+    readonly property real  bvUnderGlow:      0.11                                        // a graph line's glow (a wide soft stroke under the hairline)
+    readonly property real  bvSecond:         0.56                                        // a second series / the unlit remainder of a lit rail
+    readonly property real  bvThird:          0.34                                        // a third series
+    readonly property color bvRail:           Qt.rgba(206/255, 200/255, 190/255, 0.15)    // a hairline rail (a 2 px bar's track, a graph's grid, a day band's unlit part)
+    readonly property color bvBandEdge:       Qt.rgba(196/255, 190/255, 180/255, 0.28)    // the value band's own hairline, so the Raised black reads on the Deep channel
+    readonly property color bvChannelShade:   Qt.rgba(0, 0, 0, 0.60)                      // a round channel's lit-side wall (in shade)
+    readonly property real  bvEdgeSecond:     0.50                                        // the lit edge's second row (the edge is 2 px on a band 4 px or taller: it carries at arm's length)
+    readonly property real  bvBodyGlow:       0.10                                        // the edge's light falling into the band, along the whole filled length (filled reads against the empty channel)
+    readonly property real  bvRest:           0.50                                        // a reading at zero: its point of light at rest at the root (dim, no halo)
+    readonly property real  bvHeld:           0.50                                        // a slider's lit edge where it starts (a control reads from further off than a meter)
+    readonly property color bvChannelLip:     Qt.rgba(244/255, 240/255, 234/255, 0.15)    // ... and its far wall (catches the light)
+    // the light's colour for a reading at v (0..1): cream up to .72, copper by .86, ember at the limit
+    function keepBvAt(v) {
+        v = Math.max(0, Math.min(1, v));
+        if (v <= 0.72) return keepBvLight;
+        const a = v <= 0.86 ? keepBvLight : bvCopper, b = v <= 0.86 ? bvCopper : bvEmber;
+        const k = v <= 0.86 ? (v - 0.72) / 0.14 : (v - 0.86) / 0.14;
+        return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
+    }
+    // ══ 12-11 THEME MASTER (theme-master-1211; the head's pixel target, scratch/head-1211/theme-target) ═══════════════
+    // BLACK ON BLACK ON BLACK for the widget column: three blacks as real MATERIALS and ONE light.
+    //   Deep    a sunken well   (flat #030304, inner shadow from the top, a faint lit lip under its foot)
+    //   Body    a card / tile   (top-lit gradient, a 1 px rim bright at the top and fading down, a soft drop shadow,
+    //                            a faint warm sheen from above)
+    //   Raised  a control       (a brighter top inset line, a small shadow)
+    // No surface is brighter than ~sRGB 20: the layers separate by edge light and shadow, never by grey fills.
+    // The ONE light (gold; cream by Settings > Appearance > Light) carries every reading: ring arcs, bars, graph tips,
+    // lamps, the seconds. A reading that runs hot turns ember. Text is soft white (t1 / t2 / t3); the only words in
+    // the light are a live state's own (the seconds, "now", "Playing", a due day).
+    // Read by WidgetColumn.qml (gated `col.mx`), the Mx* kit files and the parts handed `mx: true`
+    // (MatteWell, RoseWell, RoseGroove, RoseEmpty, WatchFace). The plum glass reads none of it.
+    // ONE-STEP ROLLBACK: the settings key `theme_master` (default true). false = the column exactly as it was before
+    // this look, at once, with no restart: every Mx part is behind this one flag.
+    readonly property bool  mx:            Prefs.themeMaster
+    readonly property bool  mxCream:       Prefs.lightTone === "cream"
+    // the three blacks
+    readonly property color mxDeep:        "#030304"
+    // THE CAP: the target's CSS as written peaks at sRGB 28-30 on a tile's top (its #141315 plus a .075 sheen) and 29
+    // on a Raised control (#1D1B1E) - over its own "at or below ~20" rule, and grey is what failed three times. So the
+    // fills are set so that fill + sheen PEAKS at the target's hex: Body is #111012 -> #0A0A0B and the sheen lifts
+    // its top centre to ~#151415 (21); Raised tops out at 21. The lit look comes from the rim, the sheen's shape and
+    // the shadow. (To get the page's literal CSS back: mxBodyTop #141315, mxSheenA .075, mxRaisedTop #1D1B1E.)
+    readonly property color mxBodyTop:     "#111012"
+    readonly property color mxBodyBot:     "#0A0A0B"
+    readonly property color mxRaisedTop:   "#151416"
+    readonly property color mxRaisedBot:   "#0E0D0F"
+    readonly property color mxRaisedHotTop: "#171618"                               // Raised under the pointer / chosen: one hair up; its line does the rest
+    readonly property color mxRaisedHotBot: "#100F11"
+    readonly property color mxWarm:        Qt.rgba(1, 236/255, 210/255, 1)            // the room's warm white: every edge light is this at an alpha
+    readonly property color mxRimTop:      Qt.rgba(1, 232/255, 196/255, 0.22)         // Body's rim: bright where it faces the light ...
+    readonly property color mxRimMid:      Qt.rgba(1, 232/255, 196/255, 0.035)        // ... all but gone down the sides (at 55 %) ...
+    readonly property color mxRimBot:      Qt.rgba(1, 232/255, 196/255, 0.07)         // ... a breath of return light along the foot
+    readonly property real  mxSheenA:      0.025                                      // Body: the top sheen's peak (a radial from above); see THE CAP
+    readonly property real  mxSheen:       reducedTransparency ? 0 : mxSheenA
+    readonly property real  mxLip:         0.05                                       // Deep: the lit lip under its foot
+    readonly property real  mxRaisedLine:  0.16                                       // Raised: the top inset line
+    readonly property real  mxRaisedLineHot: 0.26
+    // text: soft white. t3 is LIFTED from the target's #6F695F: that value is 3.9:1 on pure black and 3.5:1 on a Body
+    // tile, so it cannot meet the brief's own 4.5:1 floor on any surface. #8A8378 is the darkest warm grey that
+    // passes on all three blacks and on the glass (5.0:1 on Body's lit top) and still sits a clear step under t2.
+    readonly property color mxT1:          "#F3EEE6"
+    readonly property color mxT2:          "#A59D92"
+    readonly property color mxT3:          "#8A8378"
+    // the ONE light
+    // 12-12 ~3:20 AM the owner: "still show yellow ... make sure that isnt anywhere": under black-from-the-glass the ONE light is white,
+    // its deep end plum (LOCKED rule: white is the only light, no gold/cream). Other looks unchanged.
+    readonly property color mxL:           mxBleed ? "#FFFFFF" : mxCream ? "#F2E8D6" : "#ECC47E"            // the light
+    readonly property color mxL2:          mxBleed ? "#6A2862" : mxCream ? "#B9AD98" : "#B4843F"            // its deep end (a bar's root, an arc's start)
+    readonly property color mxLcore:       mxBleed ? "#FFFFFF" : mxCream ? "#FFFFFF" : "#FFF2D6"            // its core (a tip, a lamp)
+    readonly property real  mxGlowA:       reducedTransparency ? 0 : (mxCream ? 0.45 : 0.55)   // the glow's strength (Reduce transparency: the light alone, no halo)
+    readonly property real  mxFillA:       mxCream ? 0.14 : 0.20                      // a graph's faint light area (peak)
+    readonly property color mxEmber:       "#E2733F"                                  // a reading that runs hot
+    readonly property color mxEmber2:      "#9C4520"
+    readonly property real  mxHotAt:       0.80                                       // a share / load at or over this is hot
+    readonly property color mxLine:        Qt.rgba(243/255, 238/255, 230/255, 0.90)   // a graph's line: soft white, never the light
+    readonly property color mxShade:       "#000000"                                  // shadow and shade (always at an alpha)
+    // large numerals: soft white, top to bottom
+    readonly property color mxDigitTop:    "#FFFBF4"
+    readonly property color mxDigitMid:    "#EDE5D8"
+    readonly property color mxDigitBot:    "#C9BEAD"
+    // the clock crystal: how clear glass handles the light
+    readonly property color mxBevel:       Qt.rgba(1, 240/255, 220/255, 0.28)         // the top bevel hairline (its middle)
+    readonly property color mxGlintA:      Qt.rgba(1, 214/255, 190/255, 0.06)         // the corner glint: at the corner ...
+    readonly property color mxGlintB:      Qt.rgba(1, 226/255, 170/255, 0.03)         // ... and 45 % out
+    readonly property color mxSweepA:      Qt.rgba(1, 244/255, 228/255, 0.055)        // the sweep band: its leading light ...
+    readonly property color mxSweepB:      Qt.rgba(1, 232/255, 200/255, 0.02)         // ... and its tail
+    // the token bag the Canvas painters take (MxPaint.js)
+    function mxBag(hot) {
+        return { deep: mxDeep, warm: mxWarm, L: mxL, L2: mxL2, core: mxLcore, ember: mxEmber, ember2: mxEmber2, line: mxLine,
+                 glow: mxGlowA > 0 ? mxGlowA / 0.55 : 0, hot: hot === true };
+    }
+    // motion: one slow sweep of light across the clock crystal every `mxSweepEvery` ms, and the day tip answers with
+    // one breath. Stepped at `mxSweepFps` (a wide, faint band: it needs no more), so the column draws ~4 extra frames
+    // a second on average instead of 60. Off under Reduce motion and Reduce transparency; paused hidden / locked.
+    readonly property bool  mxSweep:       !stillMotion && !reducedTransparency
+    readonly property int   mxSweepEvery:  11000
+    readonly property int   mxSweepMs:     3300
+    readonly property int   mxSweepFps:    20
+    // a reading eases to a new value in this many frames, this far apart (MxEase), instead of on every display frame
+    readonly property int   mxEaseSteps:   8
+    readonly property int   mxEaseMs:      50
+    function mxA(c, a) { return Qt.rgba(c.r, c.g, c.b, a); }
+    // the light of a reading at v (0..1): the light, ember once it is hot
+    function mxAt(v) { return v >= mxHotAt ? mxEmber : mxL; }
+    // ══ 12-11 BLACK FROM THE GLASS (bleed-1211; the owner's locked look, spec = scratch/lux-theme-1211/page/index.html) ══
+    // The widget column, phase 1 of the system-wide look. Inside the plum glass EVERYTHING is black and the black has
+    // NO EDGES: each shape is a solid fill plus a soft feather of the SAME colour outward, so it reads as a pool of
+    // black bleeding out of the glass (MbPool). Pools sit inside pools: a tile pool (#030203) holds a deep pool (#000).
+    // WHITE IS THE ONLY LIGHT, and it BUILDS from faint to solid toward the reading (gauge arcs, graph lines, bars).
+    // No rim, lip, sheen, glint, sweep, grain, crystal or glow; no gold, cream, ember or purple. Hot is told by a
+    // full-strength arc and a small white HOT tag, never by colour. The glass layers read none of this.
+    // ONE-STEP UNDO: the settings key `theme_bleed` (default true). false = the column exactly as the Theme Master
+    // drew it, at once, with no restart: every Mb part is behind this one flag (WidgetColumn `col.bleed`).
+    readonly property bool  mxBleed:       mx && !highContrast && Prefs.themeBleed
+    // the blacks
+    // Under BLACK GLASS (mbGlass, in the bleed-1211 token block below) the blacks are the owner's two named ones and nothing
+    // else: Onyx (the deepest) and Jet (the body). Off = the flat pools and their blacks as they were.
+    readonly property color mbK0:          mbGlass ? mbOnyx : "#000000"               // the deep pool (clock face, graph bed, gauge dish)
+    readonly property color mbK1:          mbGlass ? mbJet : "#030203"                // a tile pool
+    readonly property color mbK2:          mbGlass ? mbJet : "#060506"                // a soft pool (a small quiet chip)
+    readonly property color mbTrk:         mbGlass ? (glassRich ? "#1B0D19" : glassTone ? "#1A0C18" : mbJet) : "#151215"                // a track (a gauge's, a bar's) and its marks. Black glass: Jet - a track lies in an Onyx bed or on the card's dark glass, where Onyx could not be seen
+    readonly property color mbCore:        mbGlass ? (glassRich ? "#1B0D19" : glassTone ? "#1A0C18" : mbJet) : "#110E11"                // a solid column in a deep bed (the cores)
+    // the light and the words: white, then three warm off-white tiers (never grey)
+    readonly property color mbW:           "#FFFFFF"                                  // values, large digits, the light itself
+    readonly property color mbT1:          "#F5F2F4"                                  // body
+    readonly property color mbT2:          "#E2DCE0"                                  // labels
+    readonly property color mbT3:          "#C6BEC3"                                  // hints
+    // a pool's feather, as the spec's CSS box-shadow `0 0 <B>px <S>px <colour at A>`: [B, S, A]
+    readonly property var   mbTile:        [14, 6, 0.90]
+    readonly property var   mbDeepF:       [18, 8, 0.92]
+    readonly property var   mbDish:        [12, 5, 1.00]
+    readonly property var   mbSoft:        [10, 4, 0.85]
+    readonly property var   mbChip:        [6, 2, 1.00]
+    readonly property var   mbHover:       [20, 10, 0.95]                             // under the pointer: the pool goes to #000 and spreads
+    // a RectangularShadow's `blur` for a CSS blur radius B (calibrated against the spec page's render, bleed-1211 notes)
+    readonly property var   mbRow:         [8, 3, 1.00]                               // a pool in a tight list (a row, a chip, a day): the feather kept short of its neighbours' words
+    // WORN (theme_wear 1-3; 0 = solid): the black thins in soft patches so the real glass shows through, more toward
+    // the edges and corners. Per level: how much of the black a worn patch gives up, where the noise is cut, the wear
+    // every part of a surface may take, and how far out from the middle the edge wear starts. A pool that holds a
+    // reading (a deep bed, a dish) wears only from its last 4 px outward through its feather, with no base, so white always sits on solid black.
+    readonly property int   mbWear:        mxBleed && !Prefs.reducedTransparency ? Math.max(0, Math.min(3, Prefs.themeWear)) : 0   // Reduce transparency: no wear
+    readonly property var   mbWearDepth:   [0, 0.42, 0.56, 0.70]
+    readonly property var   mbWearCut:     [9, 2.05, 1.85, 1.65]
+    readonly property var   mbWearBase:    [0, 0.05, 0.15, 0.32]
+    readonly property var   mbWearEdge:    [1, 0.50, 0.42, 0.32]
+    readonly property int   mbWearPad:     30                                         // the feather margin the worn layer carries round a pool
+    readonly property real  mbBlurK:       1.1
+    readonly property real  mbSpreadK:     0.09                                       // ... and what to add to its spread, per px of B (same calibration: within 2-3 % alpha of the CSS profile)
+    readonly property int   mbHoverMs:     stillMotion ? 0 : 300                      // Reduce motion: the pool changes at once
+    // the light builds toward the reading: alpha at the start, at 55 % of the lit length, and 1 at the reading
+    readonly property var   mbArcFade:     [0.06, 0.35]                               // a gauge arc
+    readonly property var   mbLineFade:    [0.12, 0.50]                               // a graph line (oldest -> newest)
+    readonly property var   mbBarFade:     [0.08, 0.45]                               // a bar (the day, a share, a slider)
+    readonly property real  mbFadeAt:      0.55
+    function mbA(a) { return Qt.rgba(1, 1, 1, a); }
+    // == sw-bar tokens ==
+    // The bar's CONTENT (swirls, visualizer, notes, lyrics) under theme_bleed: white is the only light, it fades up, no hue.
+    // The bar's glass is not touched. theme_bleed=false reads none of this.
+    readonly property color sbWhite:       "#F3EEF2"
+    readonly property color sbOnyx:        "#050407"
+    readonly property var   sbWhiteRamp:   [sbWhite, sbWhite, sbWhite, sbWhite, sbWhite, sbWhite, sbWhite, sbWhite, sbWhite, sbWhite]
+    // a dye ramp -> the same light/dark ladder with no hue: each stop becomes Onyx..white at its own lightness,
+    // so the swirls keep every fold and contour of today's ladder and carry no colour
+    function sbMono(r) {
+        var o = [];
+        for (var i = 0; i < r.length; i++) {
+            var s = r[i], c = (s && s.x !== undefined) ? {r: s.x, g: s.y, b: s.z} : Qt.color(s);
+            var l = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+            var u = Math.max(0, Math.min(1, (l - 0.65) / 0.35));
+            l = 0.85 * u * u * (3 - 2 * u);   // Onyx exactly below 0.65: only the brightest filaments rise, quickly, to soft white
+            o.push(Qt.rgba(0.0196 + (0.953 - 0.0196) * l, 0.0157 + (0.933 - 0.0157) * l, 0.0275 + (0.949 - 0.0275) * l, 1));
+        }
+        return o;
+    }
+    // == end sw-bar ==
+    // == sw-shell-1211 tokens ==
+    // the shell surfaces' words under bleed: white, then the three warm off-white tiers; theme_bleed false = today's token
+    readonly property color swText:   mxBleed ? mbW  : textValue    // a title / the value
+    readonly property color swBody:   mxBleed ? mbT1 : textSoft     // body
+    readonly property color swLabel:  mxBleed ? mbT2 : textLabel    // a label
+    readonly property color swHint:   mxBleed ? mbT3 : textHintInk      // a hint / placeholder
+    readonly property var   swRowPress: [11, 5, 1.00]   // a pressed row: the pool deepens and spreads a little past hover
+    readonly property color swPrime:  mxBleed ? mbW  : icePrime
+    readonly property color swGoldGlow: mxBleed ? mbW : goldGlow
+    readonly property color swTealGlow: mxBleed ? mbW : tealGlow
+    readonly property color swVioletLit: mxBleed ? mbW : violetLit
+    readonly property color swBase:   mxBleed ? mbW  : textBase      // the base ink (icons, close marks)
+    readonly property color swDim:    mxBleed ? mbT2 : textDim
+    readonly property color swPlat:   mxBleed ? mbW  : platinum
+    readonly property color swInkTop: mxBleed ? mbW  : inkTop
+    readonly property color swLight:  mxBleed ? mbW  : weaveGlow    // the one light: white (was the gold / copper)
+    readonly property color swWeave:  mxBleed ? mbT2 : weave             // was the copper weave (a quiet mark)
+    readonly property color swAccent: mxBleed ? mbW  : accent            // was the gold accent
+    readonly property color swAccInk: mxBleed ? mbW  : accInk
+    readonly property color swDanger: mxBleed ? mbW  : dangerMi          // danger is told by a white tag / full white, never by colour
+    readonly property color swOk:     mxBleed ? mbW  : okMi
+    readonly property color swWarn:   mxBleed ? mbW  : warnMi
+    readonly property color swLit0:   mxBleed ? mbW  : litState[0]
+    readonly property color swLit5:   mxBleed ? mbT1 : litState[5]
+    readonly property color swLit6:   mxBleed ? mbW  : litState[6]
+    // a tint of a colour as a fill / edge: under bleed there is no tint (no edges, no coloured wash): the pool is drawn instead
+    function swSoft(c, a) { return mxBleed ? Qt.rgba(0, 0, 0, 0) : soften(c, a); }
+    readonly property color swMuted:  mxBleed ? mbT2 : textMuted
+    readonly property color swTx:     mxBleed ? mbW  : text
+    // one-surface-1212 (the owner's OK 12-12 for the bar and the login screen): the bar, lock and greeter read the keepX inks
+    // directly, so the remap never reached them and their lettering stayed cream. These are the same inks under the one look.
+    readonly property color swKeep:    mxBleed ? mbW  : keepText        // #F4EFE8 -> white
+    readonly property color swKeepDim: mxBleed ? mbT3 : keepTextDim     // #B0A89D -> the quiet white
+    readonly property color swKeepIce: mxBleed ? mbW  : keepAccentIce
+    readonly property color swAmber:   mxBleed ? mbW  : amberGlow       // an alert is told by full white, never by colour
+    readonly property color swKeepDanger: mxBleed ? mbW : danger
+    readonly property color swTeal:   mxBleed ? mbK1 : teal
+    // == end sw-shell-1211 ==
+    // == sw-apps-1211 tokens == (generated by scratch/sw-apps-1211/tools/swagen.py; edit the table there)
+    // THE APP TIER of "black from the glass" (systemwide brief 12-11 7:00 PM). Every app window (Files, Store, Notes,
+    // Weather, Clock, Calculator, Photos, Calendar, Media, Mail, Reader, Editor, Archive, Hardware, Monitor, Help,
+    // Clipboard, Condition, Screenshot) reads these twins instead of the shared tokens. Each twin is
+    // `mxBleed ? <black-from-the-glass value> : <the shared token>`, so theme_bleed false reads EXACTLY today.
+    // Blacks are ONLY Onyx and Jet (no Smoke, nothing lifted); white is the only light; labels are plum-tinted.
+    readonly property color swaW:      mbW                                          // the light, values, the current item
+    readonly property color swaT1:     "#F3EEF2"                                     // words
+    readonly property color swaT15:    "#D8CBD5"                                     // body tier between words and labels
+    readonly property color swaT2:     "#B9A2B6"                                     // labels: plum-tinted, never grey
+    readonly property color swaT3:     "#A08B9D"                                     // hints, quiet marks (4.9:1 on Onyx)
+    readonly property color swaOnyx:   "#050407"                                     // ONYX: wells, tracks, reading beds
+    readonly property color swaJet:    "#0E0C11"                                     // JET: body (sheets, tiles, controls)
+    readonly property color swaLow:    Qt.rgba(185/255, 162/255, 182/255, 0.60)  // the deep end of the light / a 2nd series: the plum label tone, low (white at part strength reads grey)
+    readonly property color swaWater:  Qt.rgba(1, 1, 1, 0.62)                         // rain / humidity: white, part strength
+    readonly property color swaRoot:   Qt.rgba(1, 1, 1, 0.08)                         // the root of a fill
+    readonly property color swaShade:  "#000000"                                    // a wash deepens: black at the caller's alpha
+    readonly property color swaHair:   Qt.rgba(185/255, 162/255, 182/255, 0.10)           // a divider: faded plum, faint
+    readonly property color swaClear:  "transparent"
+    readonly property color swaFkWash:    Qt.rgba(0, 0, 0, 0.3)                    // FaceKit instWash: the pool deepens
+    readonly property color swaFkWashHot: Qt.rgba(0, 0, 0, 0.5)
+    readonly property color swaDisabled: Qt.rgba(1, 1, 1, 0.42)                       // disabled: lower white, never a grey hex
+    readonly property var   swaLadder: [swaW, swaOnyx, swaJet, swaLow, swaT3, swaT1, swaW]   // the rung ladder (lit, deep, body, deep end, quiet, text, peak)
+    // a FILL under bleed is never a tint: a light tint (chosen / hover) is the deepest pool, a dark wash is Jet going to
+    // Onyx as it deepens; nothing under 2 %. SwaPool draws it (feathered MbPool); a solid light stays light.
+    // a ring survives only where it marks focus or the chosen thing: solid white, else nothing
+    function swaRing(c) { return c.a > 0.5 ? swaW : swaClear; }
+    function swaFill(c, a) {
+        if (!mxBleed) return soften(c, a);
+        if (a < 0.02) return Qt.rgba(0, 0, 0, 0);
+        var light = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.35;
+        if (light && a >= 0.35) return Qt.rgba(c.r, c.g, c.b, a * c.a);   // a mark, a badge, a bar: it stays the light it is
+        var t = Math.min(1, a / (light ? 0.14 : 0.30));
+        return Qt.rgba(swaJet.r + (swaOnyx.r - swaJet.r) * t, swaJet.g + (swaOnyx.g - swaJet.g) * t, swaJet.b + (swaOnyx.b - swaJet.b) * t, 1);
+    }
+    // a seam (a 1 px divider or a drag grip): nothing at rest, a low white only while the hand is on it
+    function swaSeam(a) { return !mxBleed ? soften(swaSeamInk, a) : a > 0.7 ? Qt.rgba(1, 1, 1, 0.35) : swaClear; }
+    // ONE typeface at every size: numbers are the UI sans with tabular figures, never the monospace face (code stays mono)
+    readonly property string swaNum:  mxBleed ? fUi : fNum
+    readonly property string swaTech: mxBleed ? fUi : fTech
+    readonly property var    swaTnum: mxBleed ? ({ "tnum": 1 }) : ({})
+    function swaHeroW(w) { return mxBleed ? Font.Light : w; }              // the one large reading of a surface: Inter Light
+    // the twins
+    readonly property color swaTextValue: mxBleed ? swaT1 : textValue
+    readonly property color swaText: mxBleed ? swaT1 : text
+    readonly property color swaTextBase: mxBleed ? swaT1 : textBase
+    readonly property color swaPaleInk: mxBleed ? swaT1 : paleInk
+    readonly property color swaPlatinum: mxBleed ? swaT1 : platinum
+    readonly property color swaLookPale: mxBleed ? swaT1 : lookPale
+    readonly property color swaIceInk: mxBleed ? swaT1 : iceInk
+    readonly property color swaAccInk: mxBleed ? swaT1 : accInk
+    readonly property color swaTextSoft: mxBleed ? swaT15 : textSoft
+    readonly property color swaTextLabel: mxBleed ? swaT2 : textLabel
+    readonly property color swaTextDim: mxBleed ? swaT2 : textDim
+    readonly property color swaVioletLit: mxBleed ? swaT2 : violetLit
+    readonly property color swaPlumLit: mxBleed ? swaT2 : plumLit
+    readonly property color swaIndigoLit: mxBleed ? swaT2 : indigoLit
+    readonly property color swaTextMuted: mxBleed ? swaT2 : textMuted
+    readonly property color swaRoseCalBlue: mxBleed ? swaT2 : roseCalBlue
+    readonly property color swaMxT2: mxBleed ? swaT2 : mxT2
+    readonly property color swaTextHintInk: mxBleed ? swaT3 : textHintInk
+    readonly property color swaSeamInk: mxBleed ? swaT3 : seamInk
+    readonly property color swaWeave: mxBleed ? swaT3 : weave
+    readonly property color swaAccent: mxBleed ? swaW : accent
+    readonly property color swaAccentIce: mxBleed ? swaW : accentIce
+    readonly property color swaIcePrime: mxBleed ? swaW : icePrime
+    readonly property color swaTealInk: mxBleed ? swaW : tealInk
+    readonly property color swaTokenAccentInteractive: mxBleed ? swaW : tokenAccentInteractive
+    readonly property color swaAccFill: mxBleed ? swaW : accFill
+    readonly property color swaOkMi: mxBleed ? swaW : okMi
+    readonly property color swaWeaveGlow: mxBleed ? swaW : weaveGlow
+    readonly property color swaIceCyan: mxBleed ? swaW : iceCyan
+    readonly property color swaRoseMagenta: mxBleed ? swaW : roseMagenta
+    readonly property color swaGold: mxBleed ? swaW : gold
+    readonly property color swaGoldGlow: mxBleed ? swaW : goldGlow
+    readonly property color swaAzure: mxBleed ? swaW : azure
+    readonly property color swaAzureGlow: mxBleed ? swaW : azureGlow
+    readonly property color swaTealGlow: mxBleed ? swaW : tealGlow
+    readonly property color swaAmberGlow: mxBleed ? swaW : amberGlow
+    readonly property color swaPlum: mxBleed ? swaW : plum
+    readonly property color swaTeal: mxBleed ? swaW : teal
+    readonly property color swaCopper: mxBleed ? swaW : copper
+    readonly property color swaRosePink: mxBleed ? swaW : rosePink
+    readonly property color swaLookHot: mxBleed ? swaW : lookHot
+    readonly property color swaIcePeak: mxBleed ? swaW : icePeak
+    readonly property color swaRoseWhite: mxBleed ? swaW : roseWhite
+    readonly property color swaRoseBlush: mxBleed ? swaW : roseBlush
+    readonly property color swaLookPeak: mxBleed ? swaW : lookPeak
+    readonly property color swaTokenAccentPrimary: mxBleed ? swaW : tokenAccentPrimary
+    readonly property color swaTokenAccentPeak: mxBleed ? swaW : tokenAccentPeak
+    readonly property color swaWarnMi: mxBleed ? swaW : warnMi
+    readonly property color swaDangerMi: mxBleed ? swaW : dangerMi
+    readonly property color swaStatusWarn: mxBleed ? swaW : statusWarn
+    readonly property color swaStatusDanger: mxBleed ? swaW : statusDanger
+    readonly property color swaWaterInk: mxBleed ? swaW : waterInk
+    readonly property color swaCalGeneral: mxBleed ? swaW : calGeneral
+    readonly property color swaCalWork: mxBleed ? swaW : calWork
+    readonly property color swaCalTravel: mxBleed ? swaW : calTravel
+    readonly property color swaCalPersonal: mxBleed ? swaW : calPersonal
+    readonly property color swaCalHealth: mxBleed ? swaW : calHealth
+    readonly property color swaCalBirthday: mxBleed ? swaW : calBirthday
+    readonly property color swaRingInk: mxBleed ? swaW : ringInk
+    readonly property color swaFocusRing: mxBleed ? swaW : focusRing
+    readonly property color swaTbOnMark: mxBleed ? swaW : tbOnMark
+    readonly property color swaAccentInk: mxBleed ? swaOnyx : accentInk
+    readonly property color swaAccentIceDim: mxBleed ? swaLow : accentIceDim
+    readonly property color swaPlumFill: mxBleed ? swaLow : plumFill
+    readonly property color swaRoseViolet: mxBleed ? swaLow : roseViolet
+    readonly property color swaTokenAccentDeep: mxBleed ? swaLow : tokenAccentDeep
+    readonly property color swaWaterFill: mxBleed ? swaWater : waterFill
+    readonly property color swaWeaveDeep: mxBleed ? swaRoot : weaveDeep
+    readonly property color swaVoid: mxBleed ? swaOnyx : void_
+    readonly property color swaSurface: mxBleed ? swaOnyx : surface
+    readonly property color swaVoidBase: mxBleed ? swaOnyx : voidBase
+    readonly property color swaShelfDeep: mxBleed ? swaOnyx : shelfDeep
+    readonly property color swaMatteTrackOff: mxBleed ? swaOnyx : matteTrackOff
+    readonly property color swaElevated: mxBleed ? swaJet : elevated
+    readonly property color swaSheetInk: mxBleed ? swaJet : sheetInk
+    readonly property color swaInkTop: mxBleed ? swaJet : inkTop
+    readonly property color swaTbRaisedTop: mxBleed ? swaJet : tbRaisedTop
+    readonly property color swaVioletFill: mxBleed ? swaJet : violetFill
+    readonly property color swaMatteControlHover: mxBleed ? swaJet : matteControlHover
+    readonly property color swaTokenAccentGround: mxBleed ? swaJet : tokenAccentGround
+    readonly property color swaShelfNone: mxBleed ? swaJet : shelfNone
+    readonly property color swaWashInk: mxBleed ? swaShade : washInk
+    readonly property color swaWashDim: mxBleed ? swaShade : washDim
+    readonly property color swaRoseLavender: mxBleed ? swaShade : roseLavender
+    readonly property color swaMxWarm: mxBleed ? swaShade : mxWarm
+    readonly property color swaUiSeam: mxBleed ? swaHair : uiSeam
+    readonly property color swaMatteHairline: mxBleed ? swaHair : matteHairline
+    readonly property color swaTbEdgeRaised: mxBleed ? swaClear : tbEdgeRaised
+    readonly property color swaTbOnFlat: mxBleed ? swaClear : tbOnFlat
+    readonly property var swaLitLook: mxBleed ? swaLadder : litLook
+    readonly property var swaLitIce: mxBleed ? swaLadder : litIce
+    readonly property var swaLitState: mxBleed ? swaLadder : litState
+    readonly property var swaStateLayer: mxBleed ? swaLadder : stateLayer
+    readonly property var swaIceLayer: mxBleed ? swaLadder : iceLayer
+    function swaCalCategoryColor(x) { return mxBleed ? swaT1 : calCategoryColor(x); }
+    function swaInkThresh(x) { return mxBleed ? swaW : inkThresh(x); }
+    function swaPipInk(x) { return mxBleed ? swaW : pipInk(x); }
+    function swaRoseAt(t) { return mxBleed ? mbA(0.08 + 0.92 * Math.max(0, Math.min(1, t))) : roseAt(t); }   // white fades up toward the reading
+    // == end sw-apps-1211 ==
+    // == bleed-1211 tokens ==
+    // BLACK GLASS (settings theme_black_glass, default on). the owner 12-11: "we should have built the black paint in glass"
+    // and "i like the onyx jet but the smoke part is almost grey ... keep it all that dark black". Every MbPool is a body
+    // of black glass (MbGlass.qml, shaders/mbglass.frag; the body copied from KCALB 7c86b93) made of his two named
+    // blacks and nothing else: ONYX, the deepest (wells, reading beds), and JET, the body (tiles, controls, tracks).
+    // No pixel of a pool is over Jet or under Onyx. Raised / chosen / under the pointer = a deeper Onyx pool and a
+    // white point, never a lighter fill. theme_black_glass=false = the flat pools and their blacks as before.
+    readonly property bool  mbGlass:       mxBleed && Prefs.themeBlackGlass
+    readonly property color mbOnyx:        "#050407"
+    readonly property color mbJet:         "#0E0C11"
+    readonly property real  mbGlassLip:    16                                         // px: the curved lip at a body's rim (KCALB bedLip)
+    readonly property real  mbGlassThick:  13                                         // px: how thick the glass is (KCALB: the rear face's inset)
+    readonly property real  mbGlassVeil:   0.40                                       // a body's core against its Jet face (KCALB's reading veil is .55 of a taller range)
+    readonly property real  mbGlassRecess: 0.40                                       // a recess's wall against Jet (KCALB: a recess = its body x .4); its core is Onyx itself
+    readonly property real  mbGlassMelt:   3                                          // px over which a body's own edge gives way to its feather (0.5 = the CSS step)
+    // richglass-1212 (the owner 12-12: "the black is showing stuff in it, outlines, shapes"): on the rich glass a box that only
+    // stands behind a reading is not drawn at all; what the hand needs (the pointer's place, a button, a field, a choice) is
+    // one soft plum lift, because black on black cannot be seen. MbPool decides which. mbJet / mbOnyx stay (the bar's fog reads them).
+    readonly property color mbLift:        Qt.rgba(20/255, 7/255, 18.5/255, 1)
+    // glass_tone (12-12 1:20 AM, the owner: "stuff coming through the blacks like faint grey ... shapes"): COLOUR only, every
+    // shape stays. Jet #0E0C11 is blue-grey and showed as grey boxes on the darker plum glass: the pool face takes the
+    // plum's own hue at its darkest, the floor true black. mbJet / mbOnyx themselves stay (the bar's fog reads them).
+    readonly property color mbGlassFace:   glassRich ? mbLift : glassTone ? "#080207" : mbJet
+    readonly property color mbGlassFloor:  glassRich ? mbLift : glassTone ? "#000000" : mbOnyx                // what the glass absorbs toward: the deepest any pool pixel goes
+    readonly property vector2d mbGlassShift: Qt.vector2d(-3, 0)                       // px: the rear face seen a little from the side (the column stands at the screen's right)
+    // == end bleed-1211 ==
+    // == phone-hub-1211 tokens ==
+    // the phone hub's own marks: the Theme Master's under theme_bleed=false, black and white under bleed (no gold, no ember)
+    readonly property color phLight:     mxBleed ? mbW  : mxL          // the one light
+    readonly property color phLight2:    mxBleed ? mbA(mbBarFade[1]) : mxL2      // its root
+    readonly property color phWarn:      mxBleed ? mbW  : mxEmber      // told by its words, never by a colour
+    readonly property color phT1:        mxBleed ? mbW  : mxT1
+    readonly property color phT2:        mxBleed ? mbT2 : mxT2
+    readonly property color phT3:        mxBleed ? mbT3 : mxT3
+    readonly property color phDeep:      mxBleed ? mbK0 : mxDeep
+    readonly property color phInk:       mxBleed ? mbW  : mxWarm       // a hairline's ink, at an alpha
+    readonly property color phBodyTop:   mxBleed ? mbCore : mxBodyTop  // the drawn phone's screen
+    readonly property color phBodyBot:   mxBleed ? mbK2 : mxBodyBot
+    readonly property color phRaisedTop: mxBleed ? mbTrk : mxRaisedTop // the alert on it
+    // == end phone-hub-1211 ==
+    // ══ 12-11 THEME REMAP (theme-rollout-1211) — generated by remapgen.py; edit the table there, not here ══
+    // THE CENTRAL REMAP. While `mx` (settings theme_master, default true) is on, the shared interface tokens below
+    // resolve to the theme master (three blacks, t1/t2/t3, the gold or cream light, ember for danger), so every
+    // surface follows at once. Each keepX is today's definition, untouched; theme_master false = keepX = today.
+    // The bar, the lock and the greeter read keepX directly (remapgen.py), so they never see the remap.
+    readonly property color textValue: mx && !highContrast ? mxT1 : keepTextValue   // value text
+    readonly property color text: mx && !highContrast ? mxT1 : keepText   // body text
+    readonly property color textBase: mx && !highContrast ? mxT1 : keepTextBase
+    readonly property color paleInk: mx && !highContrast ? mxT1 : keepPaleInk   // was cool #E4E6EA
+    readonly property color platinum: mx && !highContrast ? mxT1 : keepPlatinum   // was cool #D4D7DC
+    readonly property color textLabel: mx && !highContrast ? mxT2 : keepTextLabel   // label text
+    readonly property color textDim: mx && !highContrast ? mxT2 : keepTextDim
+    readonly property color violetLit: mx && !highContrast ? mxT2 : keepVioletLit   // was #B8B5BC
+    readonly property color plumLit: mx && !highContrast ? mxT2 : keepPlumLit   // was #C8B6C6
+    readonly property color indigoLit: mx && !highContrast ? mxT2 : keepIndigoLit
+    readonly property color roseCalBlue: mx && !highContrast ? mxT2 : keepRoseCalBlue   // an event mark
+    readonly property color textHintInk: mx && !highContrast ? mxT3 : keepTextHintInk   // hint text
+    readonly property color seamInk: mx && !highContrast ? mxT3 : keepSeamInk   // a hairline inside a surface (softened)
+    readonly property color accent: mx && !highContrast ? mxL : keepAccent
+    readonly property color accentIce: mx && !highContrast ? mxL : keepAccentIce   // ON fill
+    readonly property color icePrime: mx && !highContrast ? mxL : keepIcePrime   // the pale accent as a bar / value / series
+    readonly property color accInk: mx && !highContrast ? mxT1 : keepAccInk   // the accent as glyph / word / line: under rose it was platinum text, so soft white (words are never in the light)
+    readonly property color iceInk: mx && !highContrast ? mxT1 : keepIceInk
+    readonly property color tealInk: mx && !highContrast ? mxL : keepTealInk   // playing / on / this one
+    readonly property color tokenAccentInteractive: mx && !highContrast ? mxL : keepTokenAccentInteractive
+    readonly property color lookHot: mx && !highContrast ? mxL : keepLookHot
+    readonly property color rosePink: mx && !highContrast ? mxL : keepRosePink   // PORT.md "rose": the light
+    readonly property color roseMagenta: mx && !highContrast ? mxL : keepRoseMagenta
+    readonly property color weaveGlow: mx && !highContrast ? mxL : keepWeaveGlow   // a lit end
+    readonly property color bvLight: mx && !highContrast ? mxL : keepBvLight   // a reading
+    readonly property color cream: mx && !highContrast ? mxL : keepCream
+    readonly property color iceCyan: mx && !highContrast ? mxL : keepIceCyan
+    readonly property color tokenAccentPrimary: mx && !highContrast ? mxL : keepTokenAccentPrimary
+    readonly property color tokenAccentPeak: mx && !highContrast ? mxLcore : keepTokenAccentPeak
+    readonly property color lookPeak: mx && !highContrast ? mxLcore : keepLookPeak
+    readonly property color lookPale: mx && !highContrast ? mxT1 : keepLookPale
+    readonly property color tokenAccentGround: mx && !highContrast ? mxRaisedTop : keepTokenAccentGround   // was blue #3b6590
+    readonly property color accFill: mx && !highContrast ? mxL : keepAccFill   // a fill / edge that means lit (softened)
+    readonly property color okMi: mx && !highContrast ? mxL : keepOkMi   // ok / connected = on
+    readonly property color litRimOn: mx && !highContrast ? mxA(mxL, 0.96) : keepLitRimOn
+    readonly property color litRimOnHot: mx && !highContrast ? mxA(mxL, 1.0) : keepLitRimOnHot
+    readonly property color accentIceDim: mx && !highContrast ? mxL2 : keepAccentIceDim   // the light, deep end
+    readonly property color plumFill: mx && !highContrast ? mxL2 : keepPlumFill   // a second series
+    readonly property color roseViolet: mx && !highContrast ? mxL2 : keepRoseViolet
+    readonly property color weave: mx && !highContrast ? mxT3 : keepWeave   // was graphite #4A464E: a quiet mark (hover edge, done, picked) - a warm graphite, not the light
+    readonly property color rosePearl: mx && !highContrast ? mxL : keepRosePearl   // a lit knob foot
+    readonly property color roseWhite: mx && !highContrast ? mxLcore : keepRoseWhite   // lit text, ticks, the now point
+    readonly property color roseBlush: mx && !highContrast ? mxLcore : keepRoseBlush
+    readonly property color icePeak: mx && !highContrast ? mxLcore : keepIcePeak   // the brightest rung
+    readonly property color ringInk: mx && !highContrast ? mxA(mxL, 0.9) : keepRingInk   // keyboard focus
+    readonly property color tbFocusRim: mx && !highContrast ? mxA(mxL, 0.9) : keepTbFocusRim   // keyboard focus
+    readonly property color tbOnRim: mx && !highContrast ? mxA(mxL, 0.62) : keepTbOnRim
+    readonly property color tbOnRimHot: mx && !highContrast ? mxA(mxL, 0.8) : keepTbOnRimHot
+    readonly property color tbOnGlow: mx && !highContrast ? mxA(mxL, 0.14) : keepTbOnGlow
+    readonly property color tbOnMark: mx && !highContrast ? mxA(mxL, 0.85) : keepTbOnMark   // a chosen row marker
+    readonly property color focusRing: mx && !highContrast ? soften(mxL, focusRingA) : keepFocusRing   // was plum
+    readonly property color coverBloomOn: mx && !highContrast ? mxA(mxL, 0.15) : keepCoverBloomOn
+    readonly property color crystalOnLit: mx && !highContrast ? mxLcore : keepCrystalOnLit   // the crystal ON: catches the light
+    readonly property color crystalOnMid: mx && !highContrast ? mxA(mxL, 0.72) : keepCrystalOnMid
+    readonly property color crystalOnFoot: mx && !highContrast ? mxA(mxL, 0.4) : keepCrystalOnFoot
+    readonly property color crystalOnFace: mx && !highContrast ? mxA(mxL, 0.2) : keepCrystalOnFace
+    readonly property color crystalPlateOnFace: mx && !highContrast ? mxA(mxL, 0.006) : keepCrystalPlateOnFace
+    readonly property color roseLavender: mx && !highContrast ? mxWarm : keepRoseLavender   // the edge hue (softened)
+    readonly property color washInk: mx && !highContrast ? mxWarm : keepWashInk   // a quiet wash (softened)
+    readonly property color washDim: mx && !highContrast ? mxWarm : keepWashDim
+    readonly property color roseLilac: mx && !highContrast ? mxWarm : keepRoseLilac   // the scroll thumb hue
+    readonly property color roseEdgeCool: mx && !highContrast ? mxA(mxWarm, 0.12) : keepRoseEdgeCool
+    readonly property color hoverSheen: mx && !highContrast ? soften(mxT1, hoverSheenA) : keepHoverSheen
+    readonly property color hoverWash: mx && !highContrast ? soften(mxWarm, hoverWashA) : keepHoverWash   // was plum
+    readonly property color matteHairline: mx && !highContrast ? mxA(mxWarm, 0.07) : keepMatteHairline
+    readonly property color matteHairStrong: mx && !highContrast ? mxA(mxWarm, 0.12) : keepMatteHairStrong
+    readonly property color matteSheenHi: mx && !highContrast ? mxA(mxWarm, 0.1) : keepMatteSheenHi
+    readonly property color uiSeam: mx && !highContrast ? "#3B3731" : keepUiSeam   // was cool #3E4249
+    readonly property color tbEdgeDeep: mx && !highContrast ? mxA(mxWarm, 0.13) : keepTbEdgeDeep
+    readonly property color tbEdgeBody: mx && !highContrast ? mxA(mxWarm, 0.11) : keepTbEdgeBody
+    readonly property color tbEdgeRaised: mx && !highContrast ? mxA(mxWarm, 0.15) : keepTbEdgeRaised
+    readonly property color tbEdgeHot: mx && !highContrast ? mxA(mxWarm, 0.27) : keepTbEdgeHot
+    readonly property color tbSheen: mx && !highContrast ? mxA(mxWarm, 0.08) : keepTbSheen
+    readonly property color tbSheenHot: mx && !highContrast ? mxA(mxWarm, 0.16) : keepTbSheenHot
+    readonly property color tbGrooveRim: mx && !highContrast ? mxA(mxWarm, 0.11) : keepTbGrooveRim
+    readonly property color tbGrooveLip: mx && !highContrast ? mxA(mxWarm, 0.12) : keepTbGrooveLip
+    readonly property color tbDeepLip: mx && !highContrast ? mxA(mxWarm, mxLip) : keepTbDeepLip
+    readonly property color crystalRimLit: mx && !highContrast ? mxA(mxWarm, 0.95) : keepCrystalRimLit
+    readonly property color crystalRimMid: mx && !highContrast ? mxA(mxWarm, 0.46) : keepCrystalRimMid   // was lilac-cool
+    readonly property color crystalRimFoot: mx && !highContrast ? mxA(mxWarm, 0.22) : keepCrystalRimFoot   // was cool
+    readonly property color roseKnobTop: mx && !highContrast ? "#E9E2D6" : keepRoseKnobTop   // an off knob (was blue-grey #C7CBD8)
+    readonly property color roseKnobFoot: mx && !highContrast ? "#A39B8E" : keepRoseKnobFoot   // (was #8E92A4)
+    readonly property color tbDeepTop: mx && !highContrast ? mxDeep : keepTbDeepTop
+    readonly property color tbDeepFoot: mx && !highContrast ? mxDeep : keepTbDeepFoot
+    readonly property color wellTop: mx && !highContrast ? mxDeep : keepWellTop
+    readonly property color wellFoot: mx && !highContrast ? mxDeep : keepWellFoot
+    readonly property color tbBodyTop: mx && !highContrast ? mxBodyTop : keepTbBodyTop
+    readonly property color tbBodyFoot: mx && !highContrast ? mxBodyBot : keepTbBodyFoot
+    readonly property color inkTop: mx && !highContrast ? mxBodyTop : keepInkTop
+    readonly property color tbRaisedTop: mx && !highContrast ? mxRaisedTop : keepTbRaisedTop
+    readonly property color tbRaisedFoot: mx && !highContrast ? mxRaisedBot : keepTbRaisedFoot
+    readonly property color tbRaisedHotTop: mx && !highContrast ? mxRaisedHotTop : keepTbRaisedHotTop
+    readonly property color tbRaisedHotFoot: mx && !highContrast ? mxRaisedHotBot : keepTbRaisedHotFoot
+    readonly property color matteControl: mx && !highContrast ? mxRaisedTop : keepMatteControl
+    readonly property color matteControlHover: mx && !highContrast ? mxRaisedHotTop : keepMatteControlHover
+    readonly property color violetFill: mx && !highContrast ? mxRaisedTop : keepVioletFill   // was smoke
+    readonly property color violetDark: mx && !highContrast ? mxRaisedTop : keepVioletDark   // was purple #241C3E
+    readonly property color roseIndigo: mx && !highContrast ? "#211F1C" : keepRoseIndigo   // was #2A2630
+    readonly property color roseTrack: mx && !highContrast ? mxDeep : keepRoseTrack   // was blue-black #0E0D16
+    readonly property color roseCobalt: mx && !highContrast ? mxBodyBot : keepRoseCobalt
+    readonly property color roseInk: mx && !highContrast ? mxBodyBot : keepRoseInk   // was plum-black
+    readonly property color sheetInk: mx && !highContrast ? mxBodyBot : keepSheetInk   // the opaque ground of a sheet / popover
+    readonly property color elevated: mx && !highContrast ? mxBodyBot : keepElevated   // was plum-black
+    readonly property color surface: mx && !highContrast ? mxDeep : keepSurface   // was teal-black #040b0e
+    readonly property color void_: mx && !highContrast ? mxDeep : keepVoid_   // was teal-black #020506 (shadows: softened)
+    readonly property var litState: mx && !highContrast ? [mxL, mxDeep, mxBodyTop, mxL2, mxT3, mxT1, mxLcore] : keepLitState   // the rung ladder
+    readonly property var litLook: mx && !highContrast ? [mxL, mxDeep, mxBodyTop, mxL2, mxT3, mxT1, mxLcore] : keepLitLook
+    readonly property var litIce: mx && !highContrast ? [mxL, mxDeep, mxBodyTop, mxL2, mxT3, mxT1, mxLcore] : keepLitIce
+    readonly property var stateLayer: mx && !highContrast ? [mxL, mxDeep, mxBodyTop, mxL2, mxT3, mxT1, mxLcore] : keepStateLayer   // was the ice ladder (#33EEFF cyan ... #F7A2FF) even under rose
+    readonly property var iceLayer: mx && !highContrast ? [mxL, mxDeep, mxBodyTop, mxL2, mxT3, mxT1, mxLcore] : keepIceLayer   // was cyan / navy / violet
+    function bvAt(v) { return mx && !highContrast ? (v >= mxHotAt ? mxEmber : mxL) : keepBvAt(v); }
+    readonly property color windowRimA: mx && !highContrast ? mxL : keepWindowRimA   // the focused window ring: the light (was champagne metal #BDBAC2)
+    readonly property color windowRimB: mx && !highContrast ? mxL2 : keepWindowRimB   // ... sweeping into its deep end (was #5A5660)
+    readonly property color windowRimDark: mx && !highContrast ? "#1A1814" : keepWindowRimDark   // unfocused ring end: warm near-black (was #1A171D)
+    readonly property color windowGlowStrike: mx && !highContrast ? mxLcore : keepWindowGlowStrike   // the beat strike: the light's core (was #CFCCD3)
+    // ══ end THEME REMAP ══
+    function mxAt2(v) { return v >= mxHotAt ? mxEmber2 : mxL2; }
+    // ══ end THEME MASTER ═════════════════════════════════════════════════════════════════════════════════════════
+    // 12-10 OFF-WHITE + CREAM (the owner: "lets try off white and cream ... wherever it looks best"): the warm light on
+    // the three blacks - knobs, thumbs, slider ends, "on" glow, the accent ink. Never a fill colour of its own.
+    readonly property color offWhite:         "#F4F1EC"
+    readonly property color keepCream:            "#EDE3D1"
+    readonly property color creamDeep:        "#B9AD9A"
+    readonly property color keepPlatinum:         "#D4D7DC"
+    readonly property color platinumDim:      "#8E939B"
+    readonly property color keepAccentIce:         "#F1EDE6"   // 12-10: pearl (was champagne)
+    readonly property color keepAccentIceDim:      "#9A948B"
+    readonly property color keepTextValue:         "#F2EDE5"   // 12-09: IVORY (the owner: off-white / cream) - was cool #ECEEF5
+    readonly property color keepTextLabel:         "#B2AA9F"   // 12-09: warm greige, brighter for small type - was blue-grey #A3A7B8
+    readonly property color keepTextHintInk:       threeBlacks ? "#A0978C" : "#7C7469"   // (named textHintInk: Theme.textHint is already the font-hinting enum); 12-11 lifted: 4.5:1 on every one of the three blacks (was 3.1 on Raised)
+
+    // ── MATTE TILE (matte-tile-1206; the owner 11:45 PM: reuse the Start app-icon tile, extracted, not approximated) ─────
+    // The NYXUS-Dark app plate (/usr/share/icons/NYXUS-Dark/scalable/apps/nyxus-*.svg, Sept 8), same template on a 512 box.
+    // The Start tile of shell 69d8ca9 (the 4:53 AM Dec 6 capture) is this plate + a contact shadow. MatteTile.qml draws the plate
+    // from these tokens; the per-app strip colour is a (hue, deep) pair from matteHues. Plain values, not look-dependent.
+    readonly property color matteGroundA:  "#1C1A22"          // the plate ground, diagonal, top-left
+    readonly property color matteGroundB:  "#08070B"          //   ... to bottom-right
+    readonly property real  matteBloomA:   0.07               // the bloom's peak alpha (a radial pool at the top)
+    readonly property real  matteEdgeA:    0.16               // the 2 px edge's alpha (in the hue)
+    readonly property var   matteHues: [["#D4D7DC", "#5A5F67"], ["#D4D7DC", "#5A5F67"], ["#D4D7DC", "#5A5F67"], ["#D4D7DC", "#5A5F67"], ["#D4D7DC", "#5A5F67"]]
+                                       // 0 files/weather/account...  1 settings/terminal/clock  2 store/notes/calendar  3 media  4 calculator
+    readonly property var   matteInks:  ["#E4E6EA", "#F0F1F3", "#F4F5F7", "#e0ada9", "#071318", "#cd5e56"]   // the glyph strokes of the app SVGs
+    readonly property var   matteIceHue: ["#D4D7DC", "#5A5F67"]   // the default strip for everything that is not an app (ice / white)
+    // the plate a MatteTile draws for an outside app's bare logo (chromium, thunderbird): the 69d8ca9 glacier values, fixed
+    readonly property color matteOutTop:  Qt.color("#24222A")
+    readonly property color matteOutMid:  Qt.color("#121016")
+    readonly property color matteOutFoot: Qt.color("#060509")
+    readonly property color matteOutEdge: soften(Qt.color("#D4D7DC"), 0.12)
+    readonly property color matteOutRule: Qt.color("#D4D7DC")  // the top rule of a plain outside plate (the glacier lookLayer[0])
+    readonly property color matteOutRuleChromium: "#D4D7DC"    // 12-09: platinum (was pink #F7A2FF)
     readonly property color plateTop:  lookMagma ? Qt.tint(Qt.lighter(surfaceBase, 1.4), Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.22))
-                                                 : Qt.darker(Qt.color(iceLayer[4]), 2.2)
+                                                 : Qt.darker(Qt.color(keepIceLayer[4]), 2.2)
     readonly property color plateMid:  lookMagma ? Qt.tint(surfaceBase, Qt.rgba(tealGlow.r, tealGlow.g, tealGlow.b, 0.07))
-                                                 : Qt.darker(Qt.color(iceLayer[1]), 3.4)
-    readonly property color plateFoot: lookMagma ? voidBase                     : Qt.darker(Qt.color(iceLayer[1]), 14)
+                                                 : Qt.darker(Qt.color(keepIceLayer[1]), 3.4)
+    readonly property color plateFoot: lookMagma ? voidBase                     : Qt.darker(Qt.color(keepIceLayer[1]), 14)
     // The plate's hairline edge: the look's glow at the same faint strength in both looks. (It was
     // 0.22 on Magma for one commit, copied from the Magma icons, whose edge is 2 units on a 512 box:
     // a twentieth of a pixel at this size. As a 1 px border on a 28 px plate that was a bright ring
     // all the way round; the approved plate has only a soft top light.)
     readonly property color plateEdge: lookMagma ? soften(tealGlow, aWash)
-                                                 : soften(Qt.color(iceLayer[4]), aWash)
+                                                 : soften(Qt.color(keepIceLayer[4]), aWash)
+
+    // THE FLAT PLATE (owner 12-06: "different tints ... I like the way those look, system wide"). Every value below is
+    // read off the NYXUS icon-set plate (NYXUS-Dark/scalable/apps/nyxus-archive.svg, viewBox 512, plate 460 at rx 116),
+    // so a drawn plate (FlatInset / IconChip) and the house art are the same material. They do not follow the look.
+    // ROSE (decision #97, PORT.md 1.3): with Theme.rose the plate takes the rose tint (ground, bloom, arc, ring, ink);
+    // the recipe itself (FlatInset / IconChip) is untouched. rose off = the ice values exactly.
+    readonly property color chipGroundTop:  rose ? "#100b26" : "#071318"                 // icon plate ground, diagonal start (top-left)
+    readonly property color chipGroundFoot: rose ? "#05030f" : "#020506"                 // icon plate ground, diagonal end (bottom-right)
+    readonly property color chipBloom:      rose ? Qt.rgba(100/255, 80/255, 255/255, 0.36)
+                                                 : Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.30)  // top bloom: #52a0ea 0.30 -> 0, radial at (0.5, 0.16), r 0.7
+    readonly property color chipArcA:       rose ? "#8E8B92" : "#52a0ea"   // 12-10 graphite (was blue #6f8bff)                 // the top arc line, left end
+    readonly property color chipArcB:       rose ? "#CFCCD3" : "#064f95"   // 12-10 pearl (was pink #ff4f9e)                 // the top arc line, right end
+    readonly property color chipRing:       rose ? Qt.rgba(130/255, 120/255, 255/255, 0.30)
+                                                 : Qt.rgba(0x52/255, 0xa0/255, 0xea/255, 0.22)  // the edge ring: #52a0ea at 0.22
+    readonly property color chipInk:        rose ? "#E4E2E6" : "#b7e6f2"   // 12-10 neutral pearl                 // the glyph ink of the icon art
+    // MIDNIGHT INK plate (the mock's --chipTop/--chipFoot/--chipPool/--chipRing/--chipArc/--chipInk). The BAR keeps the chip* values above
+    // (it must stay pixel-identical); every other IconChip / FlatInset user sets `matte: true` and reads these.
+    readonly property color chipMiGroundTop:  threeBlacks ? keepTbBodyTop : Qt.rgba(24/255, 19/255, 28/255, 0.62)   // 12-11 three blacks (was Qt.rgba(24/255, 19/255, 28/255, 0.62))
+    readonly property color chipMiGroundFoot: threeBlacks ? keepTbBodyFoot : Qt.rgba(8/255, 6/255, 10/255, 0.82)   // 12-11 three blacks (was Qt.rgba(8/255, 6/255, 10/255, 0.82))
+    readonly property color chipMiBloom:      threeBlacks ? Qt.rgba(248/255, 236/255, 214/255, 0.030) : Qt.rgba(220/255, 218/255, 224/255, 0.06)   // 12-11 the kit: an icon chip's top light stays under 17 sRGB (it rendered 20-21) and is the same warm light as the crystal's bloom
+    readonly property color chipMiArcA:       "#D4D7DC"
+    readonly property color chipMiArcB:       "#8E939B"
+    readonly property color chipMiRing:       threeBlacks ? keepTbEdgeBody : Qt.rgba(214/255, 218/255, 224/255, 0.10)   // 12-11 three blacks (was Qt.rgba(214/255, 218/255, 224/255, 0.10))
+    readonly property color chipMiInk:        "#E4E6EA"
+    // the mock's .chip states (Midnight Ink): sheen, hover ring / arc, the ON ice tile
+    readonly property color chipMiSheen:      threeBlacks ? keepTbSheen : Qt.rgba(226/255, 229/255, 234/255, 0.14)   // 12-11 three blacks (was Qt.rgba(226/255, 229/255, 234/255, 0.14))
+    readonly property color chipMiHotRing:    threeBlacks ? keepTbEdgeHot : Qt.rgba(214/255, 218/255, 224/255, 0.20)   // 12-11 three blacks (was Qt.rgba(214/255, 218/255, 224/255, 0.20))
+    readonly property color chipMiHotArc:     threeBlacks ? keepTbSheenHot : Qt.rgba(226/255, 229/255, 234/255, 0.22)   // 12-11 three blacks (was Qt.rgba(226/255, 229/255, 234/255, 0.22))
+    readonly property color chipMiOnTop:      threeBlacks ? keepTbRaisedTop : orchidAccent ? "#4A2246" : "#1A171D"   // 12-11 three blacks (was orchidAccent ? "#4A2246" : "#1A171D")
+    readonly property color chipMiOnFoot:     threeBlacks ? keepTbRaisedFoot : orchidAccent ? "#200D1D" : "#050407"   // 12-11 three blacks (was orchidAccent ? "#200D1D" : "#050407")
+    readonly property color chipMiOnArc:      threeBlacks ? keepTbOnRimHot : orchidAccent ? Qt.rgba(214/255, 170/255, 208/255, 0.70) : Qt.rgba(226/255, 229/255, 234/255, 0.50)   // 12-11 three blacks (was orchidAccent ? Qt.rgba(214/255, 170/255, 208/255, 0.70) : Qt.rgba(226/255, 229/255, 234/255, 0.50))
+    readonly property color chipMiOnRing:     threeBlacks ? keepTbOnRim : orchidAccent ? Qt.rgba(196/255, 139/255, 190/255, 0.55) : Qt.rgba(237/255, 227/255, 209/255, 0.34)   // 12-11 three blacks (was orchidAccent ? Qt.rgba(196/255, 139/255, 190/255, 0.55) : Qt.rgba(237/255, 227/255, 209/255, 0.34))
+    readonly property color chipMiDrop:       Qt.rgba(0, 0, 0, 0.35)
+    readonly property real  chipRadiusK:    0.25                      // plate radius / plate size (116 / 460)
+    readonly property real  chipArcInsetK:  0.117                     // arc inset from the plate side / plate width (54 / 460)
+    readonly property real  chipArcYK:      0.074                     // arc centre below the plate top / plate height (34 / 460)
+    readonly property real  chipArcWK:      0.030                     // arc stroke / plate size (14 / 460)
+    readonly property int   chipSmall:      16                        // below this height a plate is ground + ring only (no bloom, no arc)
 
     // The floor (grammar s1c). ONE rule, two cases - not two materials.
     // Desktop-level surfaces (widgets) keep the canonical no-floor. Floating
@@ -3074,7 +4171,7 @@ Singleton {
     // through. 0.90 chosen by measurement over a busy window, 2026-11-28.
 
 
-    readonly property real floorAlpha: 0.95
+    readonly property real floorAlpha: 0.98
 
     // The z ladder (grammar s8). Within a surface, then between surfaces.
     readonly property int zFloor:   0
@@ -3136,7 +4233,7 @@ Singleton {
         return out;
     }
 
-    // Fonts used to stop at GTK/Qt/fontconfig. The shell now
+    // TRK-4210 · Fonts used to stop at GTK/Qt/fontconfig. The shell now
     // resolves the same settings, defensively: the default Inter path remains
     // byte-for-byte the old title/body split, but a non-default family or mono
     // face is tried first. Type size is the app point size normalised to the
@@ -3285,8 +4382,8 @@ Singleton {
     readonly property int tHead:    typePx(15)
     readonly property int tBody:    typePx(13)
     readonly property int tLabel:   typePx(12)
-    readonly property int tCaption: typePx(10)
-    readonly property int tMicro:   typePx(9)
+    readonly property int tCaption: typePx(11)   // 12-09: 10 read soft on glass
+    readonly property int tMicro:   typePx(10)
     // 1× panel: FreeType native glyphs, not Qt's distance-field raster.
     // Fractional scale would prefer QtRendering; this machine is scale 1.
     readonly property int textRender: Text.NativeRendering
@@ -3296,39 +4393,7 @@ Singleton {
     // with harder stem edges (measured +15..20% edge, no wider layout, no colour fringes), and it
     // stays sharp under scale and rotation. Change this ONE line to Text.QtRendering to undo the
     // whole pass. (textRender above stays as it was for the apps that already chose it.)
-    // TEXT, HINTED (owner 12-04, decision 42): the shell's text is drawn by FreeType with every stem
-    // snapped to whole pixels and grey antialiasing. That needs a font setting for the shell alone
-    // (the NYXUS-SHELL-TEXT block in the user's fonts.conf: hintfull + autohint + rgba none, matched on
-    // the shell's program name; its installer adds it and its undo removes it; Settings > Fonts keeps it
-    // when it is there, holds it back while Hinting is off, and never adds it by itself). Without that
-    // block the native renderer would use the desktop-wide sub-pixel setting and fringe every glyph
-    // with colour, so the renderer follows the block: present = native (hinted), absent = the curve
-    // renderer as before. fontconfig is read when the shell starts, and so is this.
-    readonly property bool textHinted: {
-        const t = shellFontBlock.text();
-        const a = t.indexOf("NYXUS-SHELL-TEXT-BEGIN"), b = t.indexOf("NYXUS-SHELL-TEXT-END");
-        return a >= 0 && b > a && t.substring(a, b).indexOf("autohint") >= 0;
-    }
-    readonly property int textCrisp: textHinted ? Text.NativeRendering : Text.CurveRendering
-    // WIDTH ALLOWANCE for a label in a fixed-width slot. Hinted text sets every glyph on whole pixels,
-    // so a line runs wider than the curve renderer drew it. Measured on the target laptop over 2,300
-    // labels: the median is +2 to +6 % depending on size (largest at 10 to 12 px), nine in ten are
-    // under +8 %, the worst +10 %. A label that only just fitted would now wrap or be cut.
-    // `textRoom(w)` is the slot's width with 8 % added (rounded up) while the hinted renderer is on,
-    // and exactly `w` otherwise; `textRoom(w, cap)` never adds more than `cap` pixels, for a slot whose
-    // neighbour or edge is that close. THE RULE FOR `cap`: at most HALF of the clear space the slot has
-    // to its neighbour or edge today (an 8 px gap gives 4), so text never comes to touch what is beside
-    // it. A label that needs more is cut with an ellipsis and has a tooltip, or wraps where its box is
-    // built for it. Never a smaller font.
-    function textRoom(w, cap) {
-        if (!textHinted) return w;
-        var r = Math.ceil(w * 1.08);
-        return cap === undefined ? r : Math.min(r, w + cap);
-    }
-    // THE TYPE RULE (owner 12-04): Inter (text) below 20 px, Inter Display at 20 px and over.
-    // Use uiFont(size) wherever the size is not a fixed number; tools/pixel-lint.sh enforces the rule.
-    readonly property int displayFromPx: 20
-    function uiFont(px) { return px >= displayFromPx ? fUiTitle : fUi; }
+    readonly property int textCrisp: Text.NativeRendering   // 12-09: hinted FreeType - small type was soft under CurveRendering (the owner "blurry")
 
     // ── weight ───────────────────────────────────────────────────────
     // Four weights, named by their job rather than their number, because
@@ -3395,6 +4460,36 @@ Singleton {
     // Prefs.reducedMotion):
     readonly property int durHover:  motionMs(120)   // hover wash / sheen in+out
     readonly property int durOpen:   motionMs(160)   // open/close fade and rise, no bounce
+    // ONE OPEN / CLOSE MOTION (one-surface-1212). Two sizes, the same curves:
+    //   a pop (menu, dialog, sheet, switcher, toast)     openMs(open)        durOpen both ways
+    //   a panel that travels (Start, task view, pull-down, power)  openMs(open, true)  durRise up, durSink down
+    //   curve: openCurve(open) = curveRise opening, curveSink closing. Use with easing.type: Easing.BezierSpline.
+    function openMs(open, travels) { return travels ? (open ? durRise : durSink) : durOpen; }
+    function openCurve(open) { return open ? curveRise : curveSink; }
+    readonly property int openRiseBy: 10      // px a pop-up rises as it appears (OpenRise)
+    // the Start mark (StartMark / MbPaint.eclipse): how far round the light has come at rest and under the pointer
+    // (1 = all the way: Start is open), and the quiet white of the unlit limb
+    readonly property real startArcRest: 0.34
+    readonly property real startArcHover: 0.62
+    readonly property real startLimbA: 0.14
+    // a switch that is ON (glass_tone pill): white light rising toward the knob, and a brighter rim. the owner 12-12 5:40 AM
+    // on the decide sheet: ON was the one place a colour (plum) still marked a state; white is the only light.
+    // corners-1212: the pale glow DeepShadow used to lay around floating panels. Off under the look: every host cut it
+    // into a square (see DeepShadow.qml). One number brings it back.
+    readonly property real dsGlowA: mxBleed ? 0 : 0.10
+    readonly property color swOnFoot: mbA(0.05)
+    readonly property color swOnHead: mbA(0.30)
+    readonly property real swOnRimA: 0.40
+    // the Start tile when it carries the mark: larger than the app tiles (40) so it reads as the button it is, inside the
+    // bar's 52; and how far it stands off from the rail and the first app, on each side
+    readonly property int startTile: 48
+    readonly property int startGap: s5
+    // LoginCurtain (login -> desktop as one flow): how young the session must be to show it, how long the shell gets to
+    // draw after its settings arrive, how long to wait for the desktop icons, and the hard limit after which it lifts anyway
+    readonly property int loginCurtainFreshS: 25
+    readonly property int loginCurtainSettleMs: 900
+    readonly property int loginCurtainIconsMs: 2600
+    readonly property int loginCurtainCapMs: 7000
     readonly property int openRisePx: 6              // how far an opening surface rises
     // Hover = soft lit wash + faint sheen; press = slight dim. Alphas are
     // multipliers of the ladder, not new colours.
@@ -3421,9 +4516,9 @@ Singleton {
     readonly property real edgeSeamHoverA:    0.85
     readonly property color edgeSeam:         soften(lookSeam, edgeSeamA)
     readonly property color pressDim:         soften(swellGroundFoot, pressDimA)
-    readonly property color hoverWash:        soften(plumGlow, hoverWashA)
-    readonly property color hoverSheen:       soften(text, hoverSheenA)
-    readonly property color focusRing:        soften(plumGlow, focusRingA)
+    readonly property color keepHoverWash:        soften(plumGlow, hoverWashA)
+    readonly property color keepHoverSheen:       soften(keepText, hoverSheenA)
+    readonly property color keepFocusRing:        soften(plumGlow, focusRingA)
     readonly property color focusRingHalo:    soften(plumGlow, focusRingHaloA)
     readonly property color greetGlow:        soften(plumGlow, greetGlowA)
 
@@ -3437,7 +4532,7 @@ Singleton {
     readonly property real e2Rim: 1.05;  readonly property real e2Bloom: 30
     readonly property real e3Rim: 1.35;  readonly property real e3Bloom: 48
 
-    // ── the rim as a STATE CUE · dispersion gain ──────────
+    // ── the rim as a STATE CUE · dispersion gain (TRK-3546) ──────────
     // The elevation ladder above says how BRIGHT a surface's rim is. This
     // says how WIDELY that surface splits the one sweep — its refractive
     // index, not its colour. See shaders/pane.frag's header for why the
@@ -3548,7 +4643,7 @@ Singleton {
     // meant. A dock icon is the thing you aim at; it is allowed to be the
     // biggest thing in the chrome after the clock.
     readonly property int  dockIcon:      30
-    // 54 -> 48. The SLOT tightens; `dockIcon` stays 30 on purpose.
+    // TRK-3557 — 54 -> 48. The SLOT tightens; `dockIcon` stays 30 on purpose.
     // Theme.qml § THE DECK records 24 px icons being called "dots" and "too
     // plain, too bla" (owner, 08-05), so shrinking the icon is a road already
     // walked and rejected. Closing the gap around it groups the dock without
@@ -3599,11 +4694,11 @@ Singleton {
     // task 11, not task 0.
 
     // accent roles — glacier[i], rev 3 §1.2
-    readonly property color tokenAccentInteractive:  lookLayer[0]
+    readonly property color keepTokenAccentInteractive:  rose ? keepAccentIce : lookLayer[0]   // 12-09: focus = cobalt, not cyan #33EEFF
     readonly property color tokenAccentDeep:         lookLayer[3]
-    readonly property color tokenAccentHairline:     lookLayer[4]
-    readonly property color tokenAccentPrimary:      lookLayer[5]
-    readonly property color tokenAccentPeak:         lookLayer[6]
+    readonly property color tokenAccentHairline:     rose ? keepUiSeam : lookLayer[4]   // 12-10 the owner: Start edge turned teal on open (pearl mixed with glacier blue) -> graphite
+    readonly property color keepTokenAccentPrimary:      lookLayer[5]
+    readonly property color keepTokenAccentPeak:         lookLayer[6]
     readonly property color tokenAccentPinned:       plum
 
     // ambient clamp — COMPLETION_SPEC §3, owner Ruling 2. NOT void.
@@ -3673,7 +4768,7 @@ Singleton {
                        a.b + (b.b - a.b) * t, 1.0);
     }
 
-    // ══ THE EMBER LANE WALK, for runs that are too short ══════
+    // ══ TRK-4215 · THE EMBER LANE WALK, for runs that are too short ══════
     // Owner, 2026-09-16, looking at his dock: *"do you think the icons need
     // something i feel like there to much of the same colros ands i feel like
     // we should add that redish orange in the theme as well"*.

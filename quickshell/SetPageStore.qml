@@ -71,6 +71,19 @@ SetPage {
     blurb: qsTr("Which sources the Store searches, and whether it asks first.")
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "bag"
+        heroTitle: UpdateWatch.count > 0 ? (UpdateWatch.count === 1 ? qsTr("1 app has an update") : qsTr("%1 apps have updates").arg(UpdateWatch.count)) : qsTr("Nyxus Store")
+        heroSub: qsTr("System packages come first; these are the other shelves it may look on")
+        heroReads: [
+            { label: qsTr("AUR"), value: SettingsStore.value("app_store_include_aur", false) ? qsTr("On") : qsTr("Off"), note: SettingsStore.value("app_store_include_aur", false) ? qsTr("made by the community") : qsTr("community packages hidden") },
+            { label: qsTr("Flatpak"), value: SettingsStore.value("app_store_include_flatpak", true) ? qsTr("On") : qsTr("Off"), note: SettingsStore.value("app_store_include_flatpak", true) ? qsTr("apps in their own box") : qsTr("not searched") },
+            { label: qsTr("Asks first"), value: SettingsStore.value("app_store_confirm_install", true) ? qsTr("Yes") : qsTr("No"), note: SettingsStore.value("app_store_confirm_install", true) ? qsTr("before it installs") : qsTr("installs on one click") } ]
+        heroActions: Component { Flow { spacing: 8
+            SetButton { text: qsTr("Open the Store"); icon: "bag"; primary: true; onClicked: Bus.openStore() }
+            SetButton { text: qsTr("Find & install apps"); icon: "search"; onClicked: Bus.openSettings("store-search") }
+            SetButton { text: qsTr("Updates"); icon: "refresh"; onClicked: Bus.openSettings("updates") }
+        } }
         label: qsTr("Sources")
         icon: "bag"
         status: SettingsStore.value("app_store_confirm_install", true) ? qsTr("Confirms actions") : qsTr("No confirm")
@@ -197,7 +210,7 @@ SetPage {
                 visible: page.sign.key === true && page.sign.pacman_trusts_key !== "yes" && page.trustCommands !== ""
                 width: parent.width - 2 * parent.padding
                 text: page.trustCommands
-                color: Theme.text
+                color: Theme.swText
                 wrapMode: Text.WrapAnywhere
                 font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
@@ -205,7 +218,7 @@ SetPage {
             Text {
                 width: parent.width - 2 * parent.padding
                 text: qsTr("What gets signed: only an AUR build you reviewed in the Store, one package at a time; the build script must still be the one you read. A build you start yourself (makepkg, yay) is not signed, so while this is on pacman refuses to install it: install AUR packages and their updates from the Store.")
-                color: Theme.textMuted
+                color: Theme.swBody
                 wrapMode: Text.Wrap
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                 renderType: Theme.textCrisp
@@ -213,7 +226,7 @@ SetPage {
             Text {
                 width: parent.width - 2 * parent.padding
                 text: qsTr("The limit: the build key has no password (the Store uses it on its own) and lives in your home folder, so a program that already runs as you could use it. This stops mistakes and tricked installs; it is no wall against software already running as you.")
-                color: Theme.textMuted
+                color: Theme.swBody
                 wrapMode: Text.Wrap
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                 renderType: Theme.textCrisp

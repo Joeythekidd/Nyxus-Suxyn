@@ -4,8 +4,8 @@ pragma ComponentBehavior: Bound
 // Quickshell.Networking for the radio and the scan list (same graph as the
 // flyout). nmcli only for a NEW network's password, rescan, forget, and
 // the IPv4 line. GUI fields, not a terminal. No NetworkManager secret
-// agent — unknown SSIDs join from this page.
-// airplane mode, VPN import/remove, connection details, IP/DNS/
+// agent (TRK-3114) — unknown SSIDs join from this page.
+// TRK-4300: airplane mode, VPN import/remove, connection details, IP/DNS/
 // metered editing, Wi-Fi password, hotspot and Ethernet status — see the
 // block comment above `hotspotName`.
 import Quickshell
@@ -18,7 +18,7 @@ import QtQuick.Layouts
 SetPage {
     id: page
     property var entry: null
-    // shipped-first PATH via `env`, never a shell. Ruling:
+    // TRK-3435: shipped-first PATH via `env`, never a shell. Ruling:
     // SetPageBackup.qml.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -105,6 +105,7 @@ SetPage {
     property string ipDns: ""
     property string metered: "unknown"
     property string editNote: ""
+    property bool editFailed: false   // the last Apply was refused: say so on the Apply row itself, where the eye already is
     property string pskUuid: ""
     property string pskText: ""
     property string pskNote: ""
@@ -205,6 +206,7 @@ SetPage {
         page.ipDns = page.dnsList(c.dns || "").join(", ");
         page.metered = c.metered === "yes" || c.metered === "no" ? c.metered : "unknown";
         page.editSnap = page.editNow;
+        page.editFailed = false;
     }
 
     function readEdit() {
@@ -235,6 +237,7 @@ SetPage {
                               "ipv4.ignore-auto-dns", dns !== "" ? "yes" : "no"]);
         cmd = cmd.concat(["connection.metered", page.metered]);
         page.editNote = "";
+        page.editFailed = false;
         editWrite.command = cmd;
         editWrite.running = true;
     }
@@ -880,7 +883,8 @@ SetPage {
             if (code !== 0) {
                 page.editNote = qsTr("NetworkManager refused the change: %1").arg(
                     String(editWriteErr.text || "").trim() || ("exit " + code));
-                page.readEdit();
+                // keep what was typed so it can be fixed and applied again; Undo still puts back the stored values
+                page.editFailed = true;
                 return;
             }
             if (page.editActive) {
@@ -1030,7 +1034,40 @@ SetPage {
     // AIRPLANE MODE. The page used to open on a CONNECTION hero, then Airplane mode,
     // Captive portal and Proxy, with the networks themselves a screen and a half down.
     // Nothing was removed: every section below the approved five is still here, after them.
+    // ══ settings-hub-1211 · THE HERO (black from the glass): what you are connected through, and how well ══
+    readonly property bool onWire: page.det.type === "ethernet"
+    readonly property string heroRate: page.onWire ? String(page.det.cap || "") : String(page.det.rate || "")
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            id: netHero
+            readonly property bool up: page.wifiJoined || page.onWire
+            readonly property real q: Math.max(0, Math.min(1, wifiInst.qual))
+            readonly property bool online: netHero.up && !page.routeless && !page.portal && page.connectivityState !== "connected, no internet"
+            art: page.onWire ? "wired" : NetWatch.airplaneOn ? "plane" : "wifi"; artState: ({ on: netHero.up, v: page.wifiJoined ? Math.round(netHero.q * 20) / 20 : 0 })
+            title: page.onWire ? (String(page.det.name || "") !== "" ? String(page.det.name) : qsTr("Wired")) : page.wifiJoined && Sys.wifiName !== "On" ? Sys.wifiName : NetWatch.airplaneOn ? qsTr("Airplane mode") : !Sys.hasWifi ? qsTr("Not connected") : !Sys.wifiOn ? qsTr("Wi-Fi is off") : qsTr("Not connected")
+            status: page.portal ? qsTr("Sign in needed") : netHero.online ? qsTr("Online") : netHero.up ? (page.detRead ? qsTr("No internet") : qsTr("Connected")) : qsTr("Offline")
+            statusTone: page.portal || (netHero.up && page.detRead && !netHero.online) ? "hot" : netHero.up ? "ok" : "dim"
+            sub: netHero.up ? [page.onWire ? qsTr("By cable") : wifiInst.current && Sys.wifiIsOpen(wifiInst.current) ? qsTr("Open network: others nearby can read what is not encrypted") : qsTr("Secured with a password"), String(page.det.dev || "")].filter(function (x) { return x !== ""; }).join(" · ")
+                 : NetWatch.airplaneOn ? qsTr("Every radio is off") : Sys.hasWifi && Sys.wifiOn ? (page.otherNets.length > 0 ? qsTr("%1 networks in range").arg(page.otherNets.length) : qsTr("Looking for networks…")) : qsTr("Plug in a cable or turn Wi-Fi on")
+            reads: !netHero.up ? [] : [
+                page.onWire ? { label: qsTr("Cable"), value: qsTr("Plugged in"), note: page.heroRate !== "" ? page.heroRate : "" }
+                            : { label: qsTr("Signal"), value: String(Math.round(netHero.q * 100)), unit: "%", frac: netHero.q, note: String(wifiInst.signalWord).charAt(0).toUpperCase() + String(wifiInst.signalWord).slice(1) + (page.det.signal ? " · " + page.det.signal : "") },
+                { label: qsTr("Link speed"), value: /^[\d.]+/.test(page.heroRate) ? String(Math.round(parseFloat(page.heroRate))) : "", unit: "Mb/s", note: page.onWire ? qsTr("agreed with the router") : qsTr("to the router, now") },
+                { label: qsTr("Traffic"), value: String(Sys.netText).replace(/\s*[A-Za-z\/]+$/, ""), unit: String(Sys.netText).replace(/^[\d.,—]+\s*/, ""), spark: Sys.histNet, note: qsTr("this last minute") },
+                { label: qsTr("Address"), value: String(page.det.ip4 || "").replace(/\/\d+$/, ""), words: true, note: page.det.gw ? qsTr("through %1").arg(page.det.gw) : page.detRead ? qsTr("no way out found") : qsTr("Reading…") } ]
+            problem: page.portal ? qsTr("This network wants you to sign in before it lets you online.") : ""
+            note: netHero.up && page.detRead && !netHero.online && !page.portal ? qsTr("You are joined, but nothing reaches the internet. Restarting the router usually fixes this.") : ""
+            SetButton { visible: page.portal; primary: true; icon: "globe"; text: qsTr("Open the sign-in page"); onClicked: NetWatch.portalOpen() }
+            SetButton { visible: Sys.hasWifi && !Sys.wifiOn && !NetWatch.airplaneOn; primary: true; icon: "wifi"; text: qsTr("Turn Wi-Fi on"); onClicked: { wifiMark.request(true); Sys.toggleWifi(); } }
+            SetButton { visible: Sys.hasWifi && Sys.wifiOn; icon: "refresh"; text: qsTr("Look for networks"); onClicked: page.refreshNet() }
+            SetButton { visible: page.airAvailable; icon: "bolt"; text: NetWatch.airplaneOn ? qsTr("Leave airplane mode") : qsTr("Airplane mode"); busy: NetWatch.apBusy; onClicked: NetWatch.airplaneToggle() }
+            SetButton { icon: "share"; text: qsTr("File sharing"); onClicked: Bus.openSettings("sharing") }
+        }
+    }
     SetInstWifi {
+        id: wifiInst
         radioPending: wifiMark.pending
         radioFailed: wifiMark.failed
         noInternet: page.wifiJoined && page.routeless
@@ -1315,31 +1352,6 @@ SetPage {
                               : String(erow.modelData.state))))
                 chip: erow.modelData.state === "connected" ? qsTr("Connected") : qsTr("Not connected")
                 chipTone: erow.modelData.state === "connected" ? "ok" : "dim"
-
-                // Q-023 net-eth: this port's saved profile (the one on it now, else the first wired one), and
-                // a way into its IP settings (automatic / static address, gateway, DNS) under Connection settings.
-                readonly property var prof: {
-                    var first = null;
-                    for (var i = 0; i < page.conns.length; ++i) {
-                        var c = page.conns[i];
-                        if (c.type !== "802-3-ethernet") continue;
-                        if (c.device === erow.modelData.dev) return c;
-                        if (first === null && c.device === "") first = c;
-                    }
-                    return first;
-                }
-                SetButton {
-                    visible: erow.prof !== null
-                    text: qsTr("IP settings")
-                    icon: "gear"
-                    tone: page.tone
-                    onClicked: {
-                        page.editUuid = String(erow.prof.uuid);
-                        page.editNote = qsTr("Editing %1 · change automatic or manual IP and DNS in Connection settings below.").arg(String(erow.prof.name));
-                        page.readEdit();
-                        drvEditUuid.value = Qt.binding(function () { return page.editUuid; });
-                    }
-                }
             }
         }
     }
@@ -1862,7 +1874,7 @@ SetPage {
                 spacing: Theme.s4
                 NyxField { implicitWidth: 150; text: page.ipAddr; placeholder: "192.168.1.50"; numeric: true
                            onEdited: function (t) { page.ipAddr = t; } }
-                Text { renderType: Theme.textCrisp; text: "/"; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                Text { renderType: Theme.textCrisp; text: "/"; color: Theme.swLabel; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
                 NyxField { implicitWidth: 50; text: page.ipPrefix; placeholder: "24"; numeric: true
                            onEdited: function (t) { page.ipPrefix = t; } }
             }
@@ -1917,6 +1929,7 @@ SetPage {
             icon: "check"
             title: qsTr("Apply connection settings")
             sub: page.editProblem !== "" ? page.editProblem
+                 : page.editFailed ? page.editNote
                  : (page.editActive ? qsTr("This network is in use · it drops for a few seconds, then reconnects")
                                     : qsTr("Saved now, used the next time this network connects"))
             available: page.editConn !== null && (page.editDirty || editWrite.running || editUp.running)
@@ -2152,7 +2165,8 @@ SetPage {
     }
 
     // A plain framed one-line field. Theme tokens only.
-    component NyxField: Rectangle {
+    component NyxField: RoseFace {
+        plain: true; asField: true; hot: inp.activeFocus; edgeInk: inp.activeFocus ? Theme.ringInk : "transparent"
         id: fld
         property alias text: inp.text
         property string placeholder: ""
@@ -2162,9 +2176,9 @@ SetPage {
         implicitWidth: 200
         implicitHeight: 30
         radius: Theme.r1
-        color: Theme.surface
-        border.width: Theme.hair
-        border.color: inp.activeFocus ? Theme.stateLayer[0] : Theme.lookSeam
+        color: Theme.mxBleed ? Theme.mbK0 : Theme.surface
+        border.width: Theme.mxBleed ? (inp.activeFocus ? 1.5 : 0) : Theme.hair
+        border.color: Theme.mxBleed ? Theme.mbW : inp.activeFocus ? Theme.litState[0] : Theme.seamInk
         TextInput {
             renderType: Theme.textCrisp
             id: inp
@@ -2173,7 +2187,7 @@ SetPage {
             anchors.rightMargin: Theme.s4
             verticalAlignment: TextInput.AlignVCenter
             clip: true
-            color: Theme.text
+            color: Theme.swText
             echoMode: fld.secret ? TextInput.Password : TextInput.Normal
             font.family: fld.numeric ? Theme.fNum : Theme.fUi
             font.pixelSize: Theme.tLabel
@@ -2186,7 +2200,7 @@ SetPage {
             verticalAlignment: Text.AlignVCenter
             visible: inp.text === "" && !inp.activeFocus
             text: fld.placeholder
-            color: Theme.textDim
+            color: Theme.swLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tLabel
         }

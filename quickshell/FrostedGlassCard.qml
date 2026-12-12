@@ -21,7 +21,7 @@ Item {
     property color rim: CardsTheme.neonCyan
 
     SequentialAnimation on rim {
-        running: Bus.cardsOpen
+        running: !Prefs.reducedMotion && Bus.cardsOpen
         loops: Animation.Infinite
         ColorAnimation { to: CardsTheme.neonCyan; duration: 1800 }
         ColorAnimation { to: CardsTheme.neonMagenta; duration: 1800 }
@@ -106,7 +106,7 @@ Item {
             GradientStop { position: 1.0; color: CardsTheme.neonMagenta }
         }
         SequentialAnimation on opacity {
-            running: root.lit && root._shown
+            running: !Prefs.reducedMotion && root.lit && root._shown
             loops: Animation.Infinite
             NumberAnimation { from: 0.06; to: 0.16; duration: 900 }
             NumberAnimation { from: 0.16; to: 0.06; duration: 900 }

@@ -44,7 +44,7 @@ ColumnLayout {
             Text {
                 Layout.preferredWidth: 104
                 text: prow.modelData[0]
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
@@ -52,7 +52,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 text: prow.modelData[1]
-                color: Theme.text
+                color: Theme.swaTextValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 wrapMode: Text.WrapAnywhere
@@ -84,7 +84,7 @@ ColumnLayout {
                     Text {
                         Layout.preferredWidth: 104
                         text: permRow.modelData[0]
-                        color: Theme.textDim
+                        color: Theme.swaTextLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
@@ -117,8 +117,8 @@ ColumnLayout {
             Layout.fillWidth: true
             text: (win.sheetData.mode || "") + "   " + ((win.sheetData.perm || 0) | 0).toString(8).padStart(3, "0")
                   + (win.sheetData.perm !== win.sheetData.permOrig ? "   " + qsTr("(not applied yet)") : "")
-            color: win.sheetData.perm !== win.sheetData.permOrig ? Theme.accent : Theme.textDim
-            font.family: Theme.fNum
+            color: win.sheetData.perm !== win.sheetData.permOrig ? Theme.swaAccInk : Theme.swaTextLabel
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tCaption
             renderType: Theme.textCrisp
         }
@@ -144,9 +144,9 @@ ColumnLayout {
             readOnly: true
             selectByMouse: true
             text: win.sheetData.summing ? qsTr("Reading the whole file…") : (win.sheetData.sum || "")
-            color: Theme.textMuted
-            selectionColor: Theme.soften(Theme.accent, 0.45)
-            font.family: Theme.fNum
+            color: Theme.swaTextSoft
+            selectionColor: Theme.soften(Theme.swaAccFill, 0.45)
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tMicro
             wrapMode: TextEdit.WrapAnywhere
         }

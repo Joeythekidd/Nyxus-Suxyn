@@ -36,9 +36,10 @@ AppBar {
         Layout.fillWidth: true
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: hd.where
-            color: Theme.text
-            font.family: Theme.fUiTitle
+            color: Theme.swaText
+            font.family: Theme.fUi
             font.pixelSize: Theme.tTitle
             font.weight: Font.DemiBold
             elide: Text.ElideRight
@@ -48,7 +49,7 @@ AppBar {
             renderType: Theme.textCrisp
             visible: text.length > 0
             text: hd.s ? hd.s.status : ""
-            color: Theme.textMuted
+            color: Theme.swaTextMuted
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             elide: Text.ElideRight

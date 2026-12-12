@@ -32,7 +32,7 @@ Item {
     property string title: ""
     property string body: ""
     property string detail: ""
-    property string warn: ""            // optional second, louder warning line (Theme.danger)
+    property string warn: ""            // optional second, louder warning line (Theme.swaDangerMi)
     property var choices: []
     property string defaultId: ""
     property var _cb: null
@@ -150,11 +150,12 @@ Item {
     }
 
     Rectangle {
-        Accessible.ignored: true
         anchors.fill: parent
         opacity: sh._p
-        color: Theme.soften(Theme.void_, 0.72)
-        MouseArea { anchors.fill: parent; onClicked: sh.pick("") }
+        color: Theme.soften(Theme.swaVoid, 0.72)
+        MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons     // no click of ANY button reaches the app behind
+                    onClicked: function (m) { if (m.button === Qt.LeftButton) sh.pick(""); }
+                    onWheel: function (w) { w.accepted = true; } }   // a modal question: the wheel must not scroll the app behind it
     }
     FocusScope {
         id: keyCatch
@@ -195,43 +196,36 @@ Item {
             floorAlpha: Theme.floorAlpha   // floating: the one 0.95 token floor
             seam: true
         }
-        // copper accent (aud-M1): a hairline under the top edge of the question card; tokens only
-        Rectangle {
-            Accessible.ignored: true
-            anchors { top: parent.top; topMargin: 1; horizontalCenter: parent.horizontalCenter }
-            width: Math.round(parent.width / 3); height: 1
-            color: Theme.soften(Theme.copper, 0.6)
-        }
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             id: col
             anchors.fill: parent
             anchors.margins: Theme.s6
             spacing: Theme.s4
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: sh.title
-                color: Theme.text
+                color: Theme.swaTextValue
                 font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                 wrapMode: Text.Wrap
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.body.length > 0
                 text: sh.body
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody
                 wrapMode: Text.Wrap
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.detail.length > 0
                 text: sh.detail
-                color: Theme.text
-                font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                 wrapMode: Text.Wrap
                 maximumLineCount: 14
                 elide: Text.ElideRight
@@ -244,7 +238,7 @@ Item {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("Jump to")
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                     height: Theme.s8
                     verticalAlignment: Text.AlignVCenter
@@ -261,15 +255,16 @@ Item {
                     }
                 }
             }
-            Rectangle {
+            RoseFace {
+                plain: true; asWell: true
                 id: codeWell
                 Layout.fillWidth: true
                 visible: sh.code.length > 0
                 Layout.preferredHeight: visible ? Math.min(codeEdit.implicitHeight + 2 * Theme.s3, Math.max(Theme.s9 * 4, Math.round(sh.height * 0.5))) : 0
                 radius: Theme.r1
-                color: Theme.soften(Theme.void_, 0.34)
+                color: Theme.soften(Theme.swaVoid, 0.34)
                 border.width: 1
-                border.color: Theme.soften(Theme.text, Theme.aWash)
+                border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                 clip: true
                 Flickable {
                     id: codeFlick
@@ -287,7 +282,7 @@ Item {
                         id: codeLit
                         width: codeFlick.width
                         visible: sh.codeLine > 0
-                        color: Theme.soften(Theme.accent, 0.18)
+                        color: Theme.soften(Theme.swaAccFill, 0.18)
                     }
                     TextEdit {
                         id: codeEdit
@@ -299,10 +294,10 @@ Item {
                         textFormat: TextEdit.PlainText
                         wrapMode: TextEdit.WrapAnywhere
                         text: sh.code
-                        color: Theme.text
-                        selectionColor: Theme.soften(Theme.accent, 0.45)
-                        selectedTextColor: Theme.text
-                        font.family: Theme.fNum
+                        color: Theme.swaTextValue
+                        selectionColor: Theme.soften(Theme.swaAccFill, 0.45)
+                        selectedTextColor: Theme.swaTextValue
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.tCaption
                     }
                 }
@@ -312,9 +307,10 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.code.length > 0 && sh.codeNote.length > 0
+                textFormat: Text.PlainText
                 text: sh.codeNote
-                color: Theme.text
-                font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                 wrapMode: Text.Wrap
             }
             Text {
@@ -323,16 +319,16 @@ Item {
                 visible: sh.code.length > 0 && !sh.codeRead
                 text: qsTr("Scroll through the whole script to continue (PageDown, the wheel or the rail): every line has to have been on screen.")
 
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                 wrapMode: Text.Wrap
             }
-            Text {
+            Text { textFormat: Text.PlainText;
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: sh.warn.length > 0
                 text: sh.warn
-                color: Theme.danger   // §9c3: follows the look; >= 4.5:1 on both floors
+                color: Theme.swaDangerMi   // §9c3: follows the look; >= 4.5:1 on both floors
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Theme.wStrong
                 wrapMode: Text.Wrap
             }

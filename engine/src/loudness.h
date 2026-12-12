@@ -66,7 +66,8 @@ public:
     // Parses one ffmpeg run (exposed for tests).
     static bool parse(const QString &ffmpegLog, LoudnessInfo &out);
     // Measures one file synchronously (worker thread / tests).
-    static bool measure(const QString &path, LoudnessInfo &out);
+    // stop: checked while ffmpeg runs; when set, ffmpeg is killed and false returned.
+    static bool measure(const QString &path, LoudnessInfo &out, const QAtomicInt *stop = nullptr);
 
 signals:
     void scanned(const QString &path);
@@ -102,5 +103,6 @@ private:
     QStringList m_priority;
     bool m_background = true;
     bool m_quit = false;
+    QAtomicInt m_stop{0};    // m_quit for the ffmpeg wait, which runs without m_mx
     bool m_dirty = true;     // re-query the pending list
 };

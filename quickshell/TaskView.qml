@@ -376,42 +376,20 @@ PanelWindow {
     // the bar's 84 px exclusive zone and `parent.bottom` IS the top of the
     // chrome. Any margin here is counted twice — with `chromeH` the card's
     // foot photographed at y 912, a clear 84 px short of the horizon.
-    Pane {
+    // one-glass-builder-1212: stands on the one shared slab (was its own pane, paint, swell, edge and mirror; same values).
+    // Its own seam stays below: it follows the square bottom corners.
+    StartSlab {
         id: card
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 0
         width: Math.min(1280, parent.width - Theme.s10 * 2)
         height: Math.min(520, parent.height - Theme.s10 * 3)
-        elevation: 2
-        // no outer glow at rest; see Pane.qml.
-        bloomAtRest: false
-        // the widgets' stack, hand-carried because of the mixed
-        // corner radii (SetSlab is uniform-radius): opaque elevated floor as
-        // the Pane's own fill, panelMid paint + swellGround ramp as the two
-        // Rectangles below. Arithmetic in SetSlab.qml.
-        fill: Theme.elevated
-        radiusTL: Theme.r3
-        radiusTR: Theme.r3
-        radiusBR: Theme.r0
-        radiusBL: Theme.r0
-
-        Rectangle {
-            anchors.fill: parent
-            topLeftRadius: Theme.r3; topRightRadius: Theme.r3
-            bottomLeftRadius: Theme.r0; bottomRightRadius: Theme.r0
-            color: Theme.panelMid
-        }
-        Rectangle {
-            anchors.fill: parent
-            topLeftRadius: Theme.r3; topRightRadius: Theme.r3
-            bottomLeftRadius: Theme.r0; bottomRightRadius: Theme.r0
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-            }
-        }
+        cornerRadius: Theme.r3; radiusBR: Theme.r0; radiusBL: Theme.r0
+        plainCorners: true
+        level: 2; seam: false
+        floorOn: true; floorAlpha: 1; ground: Theme.elevated
+        mirrorDepth: 20; mirrorStrength: 1.0
 
         transform: Translate {
             y: Bus.taskViewOpen ? 0 : card.height
@@ -427,42 +405,15 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
 
         // The same glass as the bar, the Start menu and the flyout.
-        GlassEdge {
-            // page-scale floating pane, SidePanel's rung.
-            // It had no `edging`, so it took the component default while
-            // the rest of the build had moved off it. Found by
-            // docs/proof/audit-0901/glass-consistency.py, not by eye.
-            edging: 0.85
-            anchors.fill: parent
-            radiusTL: Theme.r3
-            radiusTR: Theme.r3
-            // body 0 — the slab stack above already carries the
-            // ground; a GlassEdge body on top of it is the WIP-259 "dark
-            // card on a dark card" failure.
-            body: 0
-            wash: 0
-        }
-        // The living border (owner ruling 2026-08-09) — see ReactiveEdge.qml.
         ReactiveEdge {
-            // no resting outer halo. This pane floats over the
-            // desktop, so the always-on 8 px band outside its edge read as a
-            // second edge - the widgets never drew it. The beat bloom stays.
             haloAtRest: false
             radiusTL: Theme.r3
             radiusTR: Theme.r3
             radiusBR: Theme.r0
             radiusBL: Theme.r0
         }
-        // The mirror rim — Launcher.qml § the mirror rim carries the ruling
-        // (2026-08-14, "complete … system wide"). Page weight.
-        MirrorEdge {
-            radiusTL: Theme.r3; radiusTR: Theme.r3
-            radiusBR: Theme.r0; radiusBL: Theme.r0
-            depth: 20
-            strength: 1.0
-        }
 
-        // ── 4 · THE SEAM ─────────────────────────────────
+        // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────
         // 1 px glacier[4], on the same mixed radii as the rest of the
         // stack so the seam traces the surface rather than a different
         // outline. Task View is flush with the horizon at the foot, which
@@ -476,7 +427,7 @@ PanelWindow {
             bottomRightRadius: Theme.r0
             bottomLeftRadius: Theme.r0
             border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
+            border.color: Theme.swSoft(Theme.seamInk, 0.45)
         }
 
         // Swallow clicks so the dismiss MouseArea behind does not close us
@@ -498,7 +449,7 @@ PanelWindow {
                     font.pixelSize: Theme.tMicro
                     font.letterSpacing: Theme.trackMicro
                     font.weight: Font.DemiBold
-                    color: Theme.textMuted
+                    color: Theme.swBody
                 }
                 Item { width: parent.width - tvTitle.width - tvHelp.width; height: 1 }
                 Text {
@@ -507,7 +458,7 @@ PanelWindow {
                     text: qsTr("Arrows to move · Enter to open · Del closes a window · drag a window to another desktop · Esc to close")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
-                    color: Theme.textDim
+                    color: Theme.swLabel
                 }
             }
 
@@ -615,7 +566,9 @@ PanelWindow {
                                             width: cardCol.width
                                             height: root.tvCardH
 
-                                            Rectangle {
+                                            RoseFace {
+                                                plain: true; bleedPool: true; roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: wcHov.hovered || (colItem.kbHere && root.kbRow === slot.index); litHover: 0.35
+                                                edgeInk: colItem.kbHere && root.kbRow === slot.index ? Theme.swSoft(Theme.swWeave, 0.9) : "transparent"; edgeInkW: 2
                                                 id: wcard
                                                 property var client: slot.modelData
                                                 width: slot.width
@@ -624,7 +577,7 @@ PanelWindow {
                                                 color: Theme.soften(root.iceHover, wcHov.hovered ? 0.14 : 0.07)
                                                 border.width: (colItem.kbHere && root.kbRow === slot.index) ? 2 : 1
                                                 border.color: (colItem.kbHere && root.kbRow === slot.index)
-                                                              ? Theme.soften(Theme.copper, 0.9) : Theme.soften(Theme.lookSeam, 0.8)     // copper weave: the keyboard-focused window card
+                                                              ? Theme.swSoft(Theme.swWeave, 0.9) : Theme.swSoft(Theme.seamInk, 0.8)     // copper weave: the keyboard-focused window card
                                                 clip: true
 
                                                 Drag.active: wcDrag.active
@@ -654,13 +607,13 @@ PanelWindow {
                                                     readonly property var topl: root.thumbsOn && Bus.taskViewOpen
                                                                                 ? root.toplFor(slot.modelData.address) : null
                                                     property bool has: false
-                                                    Image {
+                                                    // [iconchip-1206] the no-thumbnail app icon is the flat IconChip (decision #95)
+                                                    SetAppIcon {
                                                         anchors.centerIn: parent
                                                         visible: !thumb.has
-                                                        width: 40; height: 40
-                                                        sourceSize: Theme.iconTex(40)
-                                                        source: Quickshell.iconPath(slot.modelData.icon, "application-x-executable")
-                                                        fillMode: Image.PreserveAspectFit
+                                                        size: 40
+                                                        icon: String(slot.modelData.icon || "")
+                                                        name: String(slot.modelData.title || slot.modelData.icon || "")
                                                     }
                                                     Loader {
                                                         anchors.fill: parent
@@ -683,7 +636,7 @@ PanelWindow {
                                                     Image {
                                                         width: 20; height: 20
                                                         anchors.verticalCenter: parent.verticalCenter
-                                                        sourceSize: Theme.iconTex(20)
+                                                        sourceSize.width: 40; sourceSize.height: 40
                                                         source: Quickshell.iconPath(slot.modelData.icon, "application-x-executable")
                                                         fillMode: Image.PreserveAspectFit
                                                     }
@@ -693,8 +646,9 @@ PanelWindow {
                                                         Text {
                                                             renderType: Theme.textCrisp
                                                             width: parent.width
+                                                            textFormat: Text.PlainText
                                                             text: slot.modelData.title
-                                                            color: Theme.text
+                                                            color: Theme.swText
                                                             font.family: Theme.fUi
                                                             font.pixelSize: Theme.tCaption
                                                             elide: Text.ElideRight
@@ -702,8 +656,9 @@ PanelWindow {
                                                         Text {
                                                             renderType: Theme.textCrisp
                                                             width: parent.width
+                                                            textFormat: Text.PlainText
                                                             text: slot.modelData.app
-                                                            color: Theme.textDim
+                                                            color: Theme.swLabel
                                                             font.family: Theme.fUi
                                                             font.pixelSize: Theme.tMicro
                                                             elide: Text.ElideRight
@@ -727,12 +682,12 @@ PanelWindow {
                                                         renderType: Theme.textCrisp
                                                         anchors.centerIn: parent
                                                         text: "✕"
-                                                        color: Theme.text
+                                                        color: Theme.swText
                                                         font.family: Theme.fUi
                                                         font.pixelSize: Theme.tCaption
                                                     }
                                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                                                    KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
+                                                    KitTip { mx: Theme.mx; hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                                     TapHandler {
                                                         onTapped: root.closeClient(slot.modelData)
                                                     }
@@ -740,6 +695,7 @@ PanelWindow {
 
                                                 HoverHandler { id: wcHov; cursorShape: Qt.PointingHandCursor }
                                                 TapHandler {
+                                                    id: rfTap1
                                                     acceptedButtons: Qt.LeftButton
                                                     onTapped: root.focusClient(slot.modelData)
                                                 }
@@ -786,9 +742,9 @@ PanelWindow {
     }
 
     readonly property int tvCardH: 132
-    readonly property color iceFocus: Theme.stateLayer[0]
-    readonly property color iceHover: Theme.stateLayer[5]
-    readonly property color magmaPrimary: Theme.paintLayers.magma[5]
+    readonly property color iceFocus: Theme.swLit0
+    readonly property color iceHover: Theme.swLit5
+    readonly property color magmaPrimary: Theme.swLit0
 
     // Digit keys jump; Escape closes (FocusGrab also clears on outside click).
     Shortcut {

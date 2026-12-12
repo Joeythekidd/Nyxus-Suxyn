@@ -325,7 +325,7 @@ INDEX = DATA_HOME / "nyxus" / "media" / "keeps.json"
 #
 #   2 · WHETHER. Nothing checked that the image was a cover at all. Measured
 #       on the owner's machine: 92 kept FLACs carrying essentially TWO
-#       distinct images -- a channel avatar reading "JOSEPH PLAYLIST" and the
+#       distinct images -- a channel avatar reading "OWNER PLAYLIST" and the
 #       Chromium logo. That is a CONTENT defect; every tile in Media looked
 #       identical because every file genuinely held the same picture.
 #

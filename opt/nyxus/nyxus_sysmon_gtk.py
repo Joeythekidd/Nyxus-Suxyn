@@ -56,7 +56,7 @@ ICE_ELEVATED = ELEVATED             # the instrument body, not a veil
 ICE_SWEEP = (ICE_FOCUS, ICE_SEAM, ICE_HOVER, ICE_PEAK)
 MAGMA_HOT = LOAD_HOT                # magma glow — KILL SELECTED *and* hot load
 
-# ── DEPTH ─────────────────────────────────
+# ── DEPTH — TRK-3749 / TRK-3750 ─────────────────────────────────
 # docs/DESIGN_DEPTH_2026-09-06.md, the owner's own eight rules.
 # He sent six captures of THIS app and said "i dont want it looking like one
 # solid colors it needs deffition", then "that goes for everything". Monitor
@@ -64,7 +64,7 @@ MAGMA_HOT = LOAD_HOT                # magma glow — KILL SELECTED *and* hot loa
 # to be lifted: the tokens are named by ROLE, the helpers take a colour, and
 # nothing in them knows it is a system monitor.
 #
-# ⚠ RULE 4 — COLOUR MEANS SOMETHING. A card at 11% and a card at
+# ⚠ RULE 4 (TRK-3750) — COLOUR MEANS SOMETHING. A card at 11% and a card at
 # 85% must not be the same colour. The three bands are now IMPORTED, not
 # restated: LOAD_CALM / LOAD_BUSY / LOAD_HOT above are the palette's own,
 # which are the widgets' own, with the same 60 / 85 edges. Magma being
@@ -105,7 +105,7 @@ LOAD_PEAK = {
     LOAD_HOT:  MAGMA_PEAK,
 }
 
-# ⚠ RULE 6 — PAIRED OPPOSITES ARE NOT THE SAME COLOUR. Owner,
+# ⚠ RULE 6 (TRK-3750) — PAIRED OPPOSITES ARE NOT THE SAME COLOUR. Owner,
 # pointing at the NETWORK card: "this graph that should be a color that little
 # oval inside should be different". That card was telling you two OPPOSITE
 # facts — bytes in and bytes out — in one cyan across four elements plus the
@@ -128,7 +128,7 @@ PAIR_OUT = ACCENT_FAMILIES["azure"][2]    # azure glow · outbound / write
 #             material and it must never grow into a transcription of one:
 #             it is a small raised chip built from two palette rungs, and if
 #             it ever needs the real face the answer is to make it a widget,
-#             not to copy the recipe.
+#             not to copy the recipe (TRK-3275/TRK-3371).
 #   the WELL  the recessed ground a trace sits in. The inverse of a card:
 #             darkest at the TOP, where its own lip shades it, catch-light at
 #             the foot. Recesses are how a card gets a third ground without a
@@ -782,7 +782,7 @@ def ice_track(cr, x, y, w, h, pct, color):
     #
     # `shell/MeterRow.qml` in THIS repo instantiates `CellMeter` — counted
     # capsules — and the 09-07 brief told every lane to build that. But the
-    # widget the owner actually praised, and the one running on 192.168.1.91
+    # widget the owner actually praised, and the one running on the other test machine
     # right now, is the POURED BAR. Two independent pieces of evidence, both
     # gathered rather than reasoned:
     #
@@ -928,7 +928,7 @@ def sparkline(cr, x, y, w, h, hist, color, max_val=None, band_of=None):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# Ice instrument — Sysmon's one signature object
+# Ice instrument — Sysmon's one signature object (TRK-950 / TRK-958)
 # Four gauges: CPU · Memory · Network · Disk. Elevated body, seam
 # bezel, peak crown. The reading lives in a glacier[0] stadium lens.
 # The fill is a bezel track, not a CSS bar on a card. Magma is not
@@ -1244,7 +1244,7 @@ EXTRA_CSS = f"""
     color: {ICE_HOVER};
     letter-spacing: 0.06em;
 }}
-/* ⚠ RULE 0 — THE FOUR HERO CARDS WEAR THE WIDGET FACE.
+/* ⚠ RULE 0 (TRK-3749) — THE FOUR HERO CARDS WEAR THE WIDGET FACE.
  *
  * This rule was `background: transparent; border: none; box-shadow: none` —
  * the material switched OFF, so that ice_chassis could hand-paint a flat
@@ -1361,8 +1361,8 @@ EXTRA_CSS = f"""
     font-family: "{FONT_MONO}", monospace;
 }}
 .sysmon-desk treeview:selected {{
-    background-color: rgba(183, 230, 242, 0.13);
-    box-shadow: inset 3px 0 0 #b7e6f2;
+    background-color: rgba(217, 213, 255, 0.13);
+    box-shadow: inset 3px 0 0 #d9d5ff;
     color: #edf1ff;
 }}
 /* RULE 3: column headings NAME the columns; the rows are what you read. The
@@ -1387,16 +1387,6 @@ EXTRA_CSS = f"""
 assert_no_forbidden(EXTRA_CSS, "nyxus_sysmon_gtk.py EXTRA_CSS")
 
 
-def _state_log(name):
-    """Per-user log path under $XDG_STATE_HOME (0700), never a shared /tmp name (S-17)."""
-    d = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "nyxus")
-    try:
-        os.makedirs(d, mode=0o700, exist_ok=True)
-    except OSError:
-        pass
-    return os.path.join(d, name)
-
-
 class NyxusSysmonGtk(Adw.Application):
     def __init__(self):
         super().__init__(application_id="io.nyxus.sysmon",
@@ -1416,7 +1406,7 @@ class NyxusSysmonGtk(Adw.Application):
         try:
             self._do_activate_inner()
         except Exception:
-            log = _state_log("sysmon.log")
+            log = "/tmp/nyxus-sysmon.log"
             with open(log, "a") as f:
                 f.write("do_activate crash:\n"); traceback.print_exc(file=f)
             print(f"Nyxus Monitor do_activate crashed — see {log}")
@@ -1428,7 +1418,7 @@ class NyxusSysmonGtk(Adw.Application):
                 subprocess.Popen(
                     ["notify-send", "-u", "critical", "-a", "Nyxus Monitor",
                      "Nyxus Monitor",
-                     f"Could not open. See {log}"],
+                     "Could not open. See /tmp/nyxus-sysmon.log"],
                     start_new_session=True,
                 )
             except OSError:
@@ -1445,7 +1435,7 @@ class NyxusSysmonGtk(Adw.Application):
         self.win = Adw.ApplicationWindow(application=self, title="Nyxus Monitor")
         # Hyprland rule is 1280×760 (clears the 84 px bar). A 1600×900 first
         # map then a shrink left the process ScrolledWindow with a negative
-        # scrollbar allocation (TA: height −19).
+        # scrollbar allocation (TA: height −19, TRK-974).
         self.win.set_default_size(1280, 760)
         self._das = {}
 
@@ -1664,7 +1654,7 @@ class NyxusSysmonGtk(Adw.Application):
         sy = track_y + 28
         sh = max(20, iy + ih - sy)
         graph_well(cr, ix, sy, iw, sh)
-        # the owner's SECOND reference image, and this is the card
+        # TRK-3760 — the owner's SECOND reference image, and this is the card
         # it was made for. Down and up were two sparklines drawn over each
         # other in the same rectangle: wherever the machine was busy both ways
         # at once they overlapped into one tangle, and the only thing telling
@@ -1960,7 +1950,7 @@ if __name__ == "__main__":
     try:
         NyxusSysmonGtk().run(None)
     except Exception:
-        log = _state_log("sysmon.log")
+        log = "/tmp/nyxus-sysmon.log"
         with open(log, "w") as f:
             traceback.print_exc(file=f)
         print(f"Nyxus Monitor crashed — see {log}")

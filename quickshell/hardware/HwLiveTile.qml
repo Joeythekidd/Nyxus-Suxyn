@@ -26,14 +26,14 @@ Item {
     Layout.fillHeight: true
     Layout.preferredWidth: 1
     HoverHandler { id: ltHov; cursorShape: lt.go.length ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    SetTooltip { visible: ltHov.hovered && lt.tip.length > 0; side: "above"; text: lt.tip; x: Theme.s4; y: -height - 6; z: 100 }
+    SetTooltip { mx: Theme.mx; visible: ltHov.hovered && lt.tip.length > 0; side: "above"; text: lt.tip; x: Theme.s4; y: -height - 6; z: 100 }
     TapHandler { onTapped: if (lt.go.length) { win.query = ""; win.tab = lt.go; } }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(lt.kicker, lt.value + (lt.unit.length ? " " + lt.unit : "") + (lt.sub.length ? " · " + lt.sub : "")) }
-    SetEtch {
+    SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
         anchors.fill: parent
         cut: Theme.instChamfer
         edge: lt.warn ? win.heat : (ltHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft)
-        fill: ltHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.void_, 0.34)
+        fill: ltHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.swaVoid, 0.34)
     }
     ColumnLayout {
         anchors.fill: parent
@@ -57,10 +57,10 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 text: lt.value
-                color: lt.warn ? win.heatGlow : Theme.text
-                font.family: FaceKit.fTech
+                color: lt.warn ? win.heatGlow : Theme.swaText
+                font.family: Theme.swaTech
                 font.pixelSize: Theme.instTRead + 2
-                font.weight: Font.DemiBold
+                font.weight: Theme.swaHeroW(Font.DemiBold)
                 font.features: ({ "tnum": 1 })
             }
             Text {
@@ -69,7 +69,7 @@ Item {
                 visible: lt.unit.length > 0
                 text: lt.unit
                 color: FaceKit.instMuted
-                font.family: Theme.fNum
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tCaption
             }
             Item { Layout.fillWidth: true }
@@ -77,6 +77,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: lt.sub
             color: FaceKit.instMuted
             font.family: Theme.fUi

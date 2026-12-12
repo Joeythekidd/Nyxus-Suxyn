@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# NYXUS · Account privileged helper · rev 2026-12-04 r3 (Q-006)
+# NYXUS · Account privileged helper · rev 2026-12-11 r4 (Q-006, M-13 HF5)
 # Installed at /usr/local/libexec/nyxus-account-helper.
 # Invoked via pkexec from nyxus_account.py and from Settings ▸ Your Account
 # for the small set of ops that need root: change the display name, change
@@ -24,6 +24,16 @@ ACTION="$1"; USER="$2"; shift 2
 [[ "$USER" =~ ^[a-z_][a-z0-9_-]*\$?$ ]] || fail "invalid user name"
 [[ "$USER" != "root" ]]                  || fail "refusing to operate on root"
 id -u "$USER" >/dev/null 2>&1            || fail "no such user: $USER"
+# M-13 HF5: only an ORDINARY account (uid 1000..65533), never a system account.
+_uid="$(id -u "$USER")"
+[[ "$_uid" =~ ^[0-9]+$ ]] && (( _uid >= 1000 && _uid < 65534 )) || fail "refusing to operate on a system account"
+
+# Groups this helper may add or remove: ORDINARY desktop groups only. NEVER wheel / sudo / root / disk /
+# empower (systemd's empower.rules answers YES to every polkit action for its members) / shadow / adm /
+# docker / any group with root-equivalent reach. The administrator switch in Settings > Your Account does
+# not use this helper (it asks pkexec gpasswd -a/-d <user> wheel, auth_admin every time).
+ALLOWED_GROUPS=" audio video users lp scanner optical storage "
+group_ok() { [[ "$ALLOWED_GROUPS" == *" $1 "* ]]; }
 
 case "$ACTION" in
   set-name)
@@ -99,12 +109,14 @@ except BaseException:
   add-group)
     [[ $# -eq 1 ]] || fail "usage: add-group <user> <group>"
     [[ "$1" =~ ^[a-z_][a-z0-9_-]*$ ]] || fail "invalid group"
+    group_ok "$1" || fail "group not allowed here: $1"
     getent group "$1" >/dev/null || fail "no such group: $1"
     log "add-group $USER $1"; exec gpasswd -a "$USER" "$1"
     ;;
   remove-group)
     [[ $# -eq 1 ]] || fail "usage: remove-group <user> <group>"
     [[ "$1" =~ ^[a-z_][a-z0-9_-]*$ ]] || fail "invalid group"
+    group_ok "$1" || fail "group not allowed here: $1"
     getent group "$1" >/dev/null || fail "no such group: $1"
     log "remove-group $USER $1"; exec gpasswd -d "$USER" "$1"
     ;;

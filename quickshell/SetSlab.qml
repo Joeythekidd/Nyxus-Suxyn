@@ -23,7 +23,7 @@ pragma ComponentBehavior: Bound
 // cannot blend, so every edge, glaze and swell in the material dies with it.
 // So this keeps the widgets' exact stack and puts an OPAQUE FLOOR under it:
 //
-//   0 · `Theme.elevated`  #071318   an opaque Rectangle. NEW. This is the
+//   0 · `Theme.keepElevated`  #071318   an opaque Rectangle. NEW. This is the
 //                                   whole fix — nothing behind the slab can
 //                                   reach the eye, whatever is behind it.
 //   1 · `Theme.panelMid`  α 0.34    Start's paint (`Launcher.qml` Pane
@@ -31,7 +31,7 @@ pragma ComponentBehavior: Bound
 //   2 · `swellGround`     0.84 / 0.89 / 0.93   the ramp, unchanged.
 //   3 · `GlassEdge`       body: 0   turning `body` on is the documented
 //                                   "dark box on the wallpaper" failure
-//                                   and it stays off.
+//                                   (WIP-259) and it stays off.
 //   4 · `glacier[4]`      #4f7fa6   a 1 px seam, the rung's allowed role.
 //
 // ══ THE ARITHMETIC, so the claim is not a hope ═════════════════════════════
@@ -57,11 +57,11 @@ pragma ComponentBehavior: Bound
 // through a Settings surface, at the crown):  **10.6% → 0.0%**.
 //
 // ══ what this is NOT ═══════════════════════════════════════════════════════
-// Not a new token. `Theme.elevated`, `Theme.panelMid` and the three
+// Not a new token. `Theme.keepElevated`, `Theme.panelMid` and the three
 // `swellGround` stops are exactly the values already in `Theme.qml`; nothing
 // here invents a colour, lightens `elevated`, or introduces a second hue.
 //
-// ══ ONE WINDOW ══════════════════════════════════════════════════
+// ══ ONE WINDOW (TRK-3260) ══════════════════════════════════════════════════
 // This is a plain `Item`. It declares no `Window`, no `PanelWindow` and no
 // `FloatingWindow`, and every use of it is a child of the Settings window's
 // own surface. The v1 redesign crashed the owner's shell five times with
@@ -85,7 +85,7 @@ Item {
     // sitting on that body does.
     property bool seam: true
 
-    // ── THE FLOOR'S RUNG ──────────────────────────────────────
+    // ── THE FLOOR'S RUNG · TRK-3745 ──────────────────────────────────────
     // Owner, 2026-09-06, on his own screenshots: *"i dont want it looking like
     // one solid colors it needs deffition"*, and *"create the look in those
     // places with different layers and shaders to get different looks like how
@@ -115,17 +115,17 @@ Item {
     // as the pointer arrives, which is backwards, so the two are separate
     // knobs and a caller says which it means.
     //
-    // Default `Theme.elevated` — a card. A surface that CONTAINS cards passes
-    // `Theme.surface`, and the window under both stays `Theme.void_`.
+    // Default `Theme.keepElevated` — a card. A surface that CONTAINS cards passes
+    // `Theme.keepSurface`, and the window under both stays `Theme.keepVoid_`.
     //
     // BEFORE / AFTER for the property the claim names (the value step between a
     // Settings card and the panel it sits on):  **ΔRGB (0,0,0) → (3,8,10)**.
-    property color ground: Theme.elevated
+    property color ground: Theme.keepElevated
 
     default property alias content: inner.data
 
     // ── 0 · THE OPAQUE FLOOR ────────────────────────────────────────────
-    // `Theme.elevated` carries no alpha. Everything above it is the widgets'
+    // `Theme.keepElevated` carries no alpha. Everything above it is the widgets'
     // own translucent stack, blending against this instead of against the
     // terminal behind the window.
     // ⚠ CutRect, NOT Rectangle, and the reason is the chamfer. This floor is
@@ -137,7 +137,7 @@ Item {
     CutRect {
         anchors.fill: parent
         radius: slab.cornerRadius
-        // `slab.ground`, defaulting to Theme.elevated — see its declaration.
+        // `slab.ground`, defaulting to Theme.keepElevated — see its declaration.
         // Still one rung of the shipped ladder, still carrying no alpha, so
         // the 10.6% → 0.0% transmittance result above is unchanged whichever
         // rung a caller names.
@@ -170,7 +170,7 @@ Item {
         // ── 3 · the edge ────────────────────────────────────────────────
         // `body: 0`. A GlassEdge body stacked on a surface that already has
         // one reads as a dark card on a dark card, and that failure is in
-        // this build's history once already.
+        // this build's history once already (WIP-259).
         GlassEdge {
             anchors.fill: parent
             radiusTL: slab.cornerRadius; radiusTR: slab.cornerRadius
@@ -178,7 +178,7 @@ Item {
             body: 0
             wash: 0
             glaze: slab.lifted ? 0.62 : 0.42
-            edging: Theme.edgeG(slab.lifted ? 0.66 : 0.46)
+            edging: slab.lifted ? 0.66 : 0.46
             bleed: 0.55
             Behavior on glaze { NumberAnimation { duration: Theme.durQuick } }
             Behavior on edging { NumberAnimation { duration: Theme.durQuick } }
@@ -209,8 +209,8 @@ Item {
         radius: slab.cornerRadius
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.seamC(
-                                 slab.lifted ? 0.85
+        borderColor: Theme.soften(Theme.keepUiSeam,
+                                  slab.lifted ? 0.85
                                   : (Theme.lookMagma ? 0.62 : 0.45))
         Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
     }

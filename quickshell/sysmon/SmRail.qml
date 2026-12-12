@@ -25,7 +25,7 @@ Item {
                 Layout.fillWidth: true
                 text: win.host.length ? win.host : qsTr("This machine")
                 color: FaceKit.text
-                font.family: FaceKit.fTech
+                font.family: Theme.swaTech; font.features: Theme.swaTnum
                 font.pixelSize: Theme.instTTitle - 2
                 font.weight: Font.Bold
                 elide: Text.ElideRight
@@ -43,7 +43,7 @@ Item {
                     .arg(win.nproc !== null ? win.nproc : (win.cpu.threads ? "—" : "—"))
                   : qsTr("connecting…")
             color: FaceKit.instDim
-            font.family: FaceKit.fNum
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.instTCap
             elide: Text.ElideRight
         }
@@ -70,9 +70,10 @@ Item {
                 RowLayout {
                     anchors.fill: parent
                     spacing: Theme.s3
-                    StatusPip { kind: ar.modelData.sev === "hot" ? "magma" : "amber"; pulse: true }
+                    StatusPip { mx: Theme.mx; kind: ar.modelData.sev === "hot" ? "magma" : "amber"; pulse: true }
                     Text {
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: ar.modelData.label
                         color: ar.modelData.sev === "hot" ? win.cHot : win.cWarmGlow
                         font.family: Theme.fUi
@@ -90,7 +91,7 @@ Item {
             text: win.paused ? qsTr("Updates paused · Ctrl+P resumes")
                   : win.everLoaded ? qsTr("every %1 s · %2 samples · %3 kept").arg(win.refreshSecs).arg(win.histRev >= 0 ? win.hist.t.length : 0).arg(win.agoText(Math.round(win.histKeepMs / 1000))) : ""
             color: win.paused ? win.cWarmGlow : FaceKit.instDim
-            font.family: Theme.fNum
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight
             renderType: Theme.textCrisp

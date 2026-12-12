@@ -1,0 +1,8 @@
+[Unit]
+Description=Add newly saved songs to the Media library (phone app sees them)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/nyxus-media-index
+Nice=15
+IOSchedulingClass=idle

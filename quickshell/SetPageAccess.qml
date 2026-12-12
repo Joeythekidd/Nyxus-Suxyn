@@ -13,7 +13,7 @@ pragma ComponentBehavior: Bound
 //                   this (0.85–1.40) and applied gsettings
 //                   text-scaling-factor since before the glass existed. A
 //                   `text_scale` twin would be a second spelling of one
-//                   fact. Three stops here: 1.0 / 1.15 / 1.3.
+//                   fact (WIP-108). Three stops here: 1.0 / 1.15 / 1.3.
 //   high_contrast   reaches libadwaita apps through
 //                   org.gnome.desktop.a11y.interface high-contrast (via the
 //                   gtk settings portal) and the shell through Theme.qml's
@@ -48,8 +48,17 @@ SetPage {
     blurb: qsTr("Motion, text size, contrast, and the assistive tools on this machine.")
 
     readonly property bool reduced: SettingsStore.boolValue("reduced_motion", false)
+    readonly property bool lessClear: SettingsStore.boolValue("reduced_transparency", false)
     readonly property real textScale: SettingsStore.numberValue("font_scale", 1.0)
     readonly property bool contrast: SettingsStore.boolValue("high_contrast", false)
+    readonly property bool stickyOn: SettingsStore.boolValue("sticky_keys", false)
+    readonly property bool slowOn: SettingsStore.boolValue("slow_keys", false)
+    readonly property bool bounceOn: SettingsStore.boolValue("bounce_keys", false)
+    readonly property bool monoOn: SettingsStore.boolValue("mono_audio", false)
+    // The key filter (nyxus-accesskeys) starts at sign-in; until it runs, an "On" row says so instead of promising an effect.
+    readonly property string keysWait: page.keysDaemon ? "" : qsTr(" · starts at your next sign-in")
+    readonly property int slowMs: Math.round(SettingsStore.numberValue("slow_keys_ms", 300))
+    readonly property int bounceMs: Math.round(SettingsStore.numberValue("bounce_keys_ms", 500))
     readonly property string colourVisionRaw: SettingsStore.stringValue("colour_vision_filter", "off")
     readonly property string colourVision: (colourVisionRaw === "protanopia"
                                             || colourVisionRaw === "deuteranopia"
@@ -59,6 +68,9 @@ SetPage {
 
     readonly property int activeAids: (page.reduced ? 1 : 0) + (page.contrast ? 1 : 0)
         + (page.textScale > 1.001 ? 1 : 0) + (page.colourVision !== "off" ? 1 : 0)
+
+    // the same count with Reduce transparency in it, so the hero never says 1 while two switches stand on (settings-hub-1211)
+    readonly property int aidsOn: page.activeAids + (Theme.mxBleed && SettingsStore.boolValue("reduced_transparency", false) ? 1 : 0)
 
     // ── what the probe found ─────────────────────────────────────────────
     property bool probed: false
@@ -70,6 +82,7 @@ SetPage {
     property bool shaderHere: false
     property real zoom: 1.0
     property bool gsettingsHere: false
+    property bool keysDaemon: false
     property string lastNote: ""
     // which control the last action came from, so its result is said in THAT row's caption
     // (it was a title-only notice row of its own: audit P12)
@@ -92,6 +105,14 @@ SetPage {
           + '[ -x "$HOME/.config/hypr/scripts/nyxus-lens.sh" ] && printf "lens\\t1\\n" || printf "lens\\t0\\n"; '
           + 'command -v nyxus-shader >/dev/null 2>&1 && printf "shader\\t1\\n" || printf "shader\\t0\\n"; '
           + 'command -v gsettings >/dev/null 2>&1 && printf "gs\\t1\\n" || printf "gs\\t0\\n"; '
+          // the key filter runs as the system service (its pid in /run/nyxus-accesskeys-d, another user, so
+          // kill -0 cannot be used; /proc/PID existing is enough) or, in development, in the session
+          // (service mode also needs the session side alive: /run/nyxus-accesskeys/want written < 30 s ago)
+          + 'k=0; if p=$(cat /run/nyxus-accesskeys-d/pid 2>/dev/null) && [ -n "$p" ]; then '
+          + '  w=/run/nyxus-accesskeys/want; m=$(stat -c %Y "$w" 2>/dev/null || echo 0); '
+          + '  [ -d "/proc/$p" ] && [ -f "$w" ] && [ $(( $(date +%s) - m )) -lt 30 ] && k=1; '
+          + 'else p=$(cat "${XDG_RUNTIME_DIR:-/nonexistent}/nyxus-accesskeys.pid" 2>/dev/null); '
+          + '  [ -n "$p" ] && [ -d "/proc/$p" ] && k=1; fi; printf "keys\\t%s\\n" "$k"; '
           + 'z=$(hyprctl getoption cursor:zoom_factor -j 2>/dev/null | tr -d "\\n" || true); '
           + 'printf "zoom\\t%s\\n" "$z"']
         stdout: StdioCollector {
@@ -108,6 +129,7 @@ SetPage {
                     else if (k === "lens")     page.lensHere = v === "1";
                     else if (k === "shader")   page.shaderHere = v === "1";
                     else if (k === "gs")       page.gsettingsHere = v === "1";
+                    else if (k === "keys")     page.keysDaemon = v === "1";
                     else if (k === "zoom") {
                         var z = 1.0;
                         try {
@@ -232,7 +254,7 @@ SetPage {
     // ── apps follow the shell keys ───────────────────────────────────────
     // gsettings is the path GTK / libadwaita apps read (directly, or via
     // the gtk settings portal). Missing gsettings is a clean no-op, not an
-    // error — a fresh ISO without gsettings-desktop-schemas
+    // error — a fresh ISO without gsettings-desktop-schemas (TRK-1204)
     // still gets the shell half of every switch.
     Process {
         id: gsApply
@@ -319,6 +341,13 @@ SetPage {
         shaderApply.running = true;
     }
 
+    // Mono audio: `apply` reads mono_audio from the store file and turns the PipeWire down-mix on or off.
+    Process {
+        id: monoApply
+        running: false
+        command: ["nyxus-mono-audio", "apply"]
+    }
+
     Connections {
         target: SettingsStore
         function onCommitted(keys) {
@@ -326,6 +355,11 @@ SetPage {
                 var k = String(keys[i]);
                 if (k === "reduced_motion" || k === "font_scale" || k === "high_contrast") {
                     page.applyApps();
+                    return;
+                }
+                if (k === "mono_audio") {
+                    monoApply.running = false;
+                    monoApply.running = true;
                     return;
                 }
                 if (k === "colour_vision_filter" || k === "colour_vision_severity") {
@@ -338,10 +372,24 @@ SetPage {
 
     // ── OVERVIEW ─────────────────────────────────────────────────────────
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "access"
+        heroTitle: page.aidsOn === 0 ? qsTr("No aids are on") : page.aidsOn === 1 ? qsTr("1 aid is on") : qsTr("%1 aids are on").arg(page.aidsOn)
+        heroSub: qsTr("Every change is live, on every page and in every app that follows the desktop")
+        heroReads: [
+            { label: qsTr("Text"), value: String(Math.round(page.textScale * 100)), unit: "%", frac: Math.min(1, page.textScale / 2), note: page.textScale === 1 ? qsTr("the standard size") : page.textScale > 1 ? qsTr("larger than standard") : qsTr("smaller than standard") },
+            { label: qsTr("Motion"), value: page.reduced ? qsTr("Still") : qsTr("Full"), note: page.reduced ? qsTr("things appear at once") : qsTr("things glide and fade") },
+            { label: qsTr("Contrast"), value: page.contrast ? qsTr("High") : qsTr("Normal"), note: page.contrast ? qsTr("every edge is drawn") : qsTr("the desktop's own") },
+            { label: qsTr("Colour"), value: page.colourVision === "off" ? qsTr("Off") : page.colourVision.charAt(0).toUpperCase() + page.colourVision.slice(1), note: page.colourVision === "off" ? qsTr("no filter") : qsTr("filter on the whole screen") } ]
+        heroActions: Component { Flow { spacing: 8
+            SetButton { text: qsTr("Fonts"); icon: "type"; onClicked: Bus.openSettings("fonts") }
+            SetButton { text: qsTr("Pointer"); icon: "cur"; onClicked: Bus.openSettings("cursor") }
+            SetButton { text: qsTr("Keyboard"); icon: "kb"; onClicked: Bus.openSettings("keyboard") }
+        } }
         label: qsTr("Aids")
         icon: "access"
-        status: page.activeAids > 0 ? qsTr("%1 active").arg(page.activeAids) : qsTr("None active")
-        level: page.activeAids > 0 ? 0 : -1
+        status: page.aidsOn > 0 ? qsTr("%1 active").arg(page.aidsOn) : qsTr("None active")
+        level: page.aidsOn > 0 ? 0 : -1
         live: qsTr("settings")
         readouts: [
             { label: qsTr("Text scale"), value: String(Math.round(page.textScale * 100)), unit: "%" },
@@ -367,6 +415,16 @@ SetPage {
                  : page.reduced ? qsTr("On · the desktop holds still")
                  : qsTr("Off · animations play as usual")
             SetSwitch { key: "reduced_motion"; defaultValue: false; tone: page.tone }
+        }
+
+        // polish-1207: the second switch the owner approved on 12-04 (decisions #43) and that was never built.
+        // Opt-in, default off, so the shipped look does not move.
+        SetRow {
+            icon: "layers"
+            title: qsTr("Reduce transparency")
+            sub: page.lessClear ? qsTr("On · panels are solid, the layers stay")
+                                : qsTr("Off · panels let the wallpaper through")
+            SetSwitch { key: "reduced_transparency"; defaultValue: false; tone: page.tone }
         }
     }
 
@@ -570,6 +628,7 @@ SetPage {
             available: page.lensHere && page.zoom > 1.001
             SetButton {
                 text: qsTr("Reset")
+                second: true
                 tone: page.tone
                 onClicked: page.lens("reset")
             }
@@ -601,27 +660,65 @@ SetPage {
         }
     }
 
-    // ── HEARING (set-coverage-1205) ──────────────────────────────────────
-    // A visual alert for the chime: ScreenFlash.qml pulses every screen when a notification or alert would sound.
+    // ── KEYBOARD AIDS + MONO (m-42) ──────────────────────────────────────
+    // Hyprland has no AccessX layer, so the three key switches are done by the key filter
+    // nyxus-accesskeys (scripts/nyxus_accesskeys.py), which reads these same keys from the store.
     SetCard {
-        heading: qsTr("Hearing")
+        heading: qsTr("Keyboard aids")
         tone: page.tone
+
         SetRow {
-            icon: "bell"
-            title: qsTr("Flash the screen for alerts")
-            sub: qsTr("A soft light pulse on every screen when a notification or alert arrives · works with the sound on or off")
-            SetSwitch { key: "a11y_flash_alerts"; defaultValue: false; tone: page.tone }
+            icon: "kb"
+            title: qsTr("Sticky keys")
+            sub: page.stickyOn ? qsTr("On · tap a modifier once and it waits for the next key; tap twice to lock") + page.keysWait
+                               : qsTr("Off · hold modifier keys while pressing the other key")
+            SetSwitch { key: "sticky_keys"; defaultValue: false; tone: page.tone }
         }
         SetRow {
-            visible: SettingsStore.boolValue("a11y_flash_alerts", false)
-            icon: "eye"
-            title: qsTr("Try it")
-            sub: qsTr("Shows the flash once")
-            SetButton {
-                text: qsTr("Flash now")
-                tone: page.tone
-                onClicked: Sys.visualAlert()
+            icon: "kb"
+            title: qsTr("Slow keys")
+            sub: page.slowOn ? qsTr("On · a key must be held for %1 ms to count").arg(page.slowMs) + page.keysWait
+                             : qsTr("Off · every touch of a key counts")
+            SetSwitch { key: "slow_keys"; defaultValue: false; tone: page.tone }
+        }
+        SetRow {
+            icon: "kb"
+            available: page.slowOn
+            title: qsTr("Slow keys delay")
+            sub: qsTr("How long a key is held before it counts")
+            SetSlider {
+                key: "slow_keys_ms"; defaultValue: 300; from: 100; to: 2000; snap: 50; live: false; tone: page.tone
+                format: function (v) { return Math.round(v) + " ms"; }
             }
+        }
+        SetRow {
+            icon: "kb"
+            title: qsTr("Bounce keys")
+            sub: page.bounceOn ? qsTr("On · pressing the same key again within %1 ms is ignored").arg(page.bounceMs) + page.keysWait
+                               : qsTr("Off · quick repeat presses all count")
+            SetSwitch { key: "bounce_keys"; defaultValue: false; tone: page.tone }
+        }
+        SetRow {
+            icon: "kb"
+            available: page.bounceOn
+            title: qsTr("Bounce keys delay")
+            sub: qsTr("How soon after letting go the same key may be pressed again")
+            SetSlider {
+                key: "bounce_keys_ms"; defaultValue: 500; from: 100; to: 2000; snap: 50; live: false; tone: page.tone
+                format: function (v) { return Math.round(v) + " ms"; }
+            }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Audio")
+        tone: page.tone
+        SetRow {
+            icon: "sound"
+            title: qsTr("Mono audio")
+            sub: page.monoOn ? qsTr("On · left and right are mixed so both ears hear everything")
+                             : qsTr("Off · stereo sound")
+            SetSwitch { key: "mono_audio"; defaultValue: false; tone: page.tone }
         }
     }
 
@@ -642,7 +739,6 @@ SetPage {
         tone: page.tone
         // Phase 10: one plain line says what is missing (the rows themselves stay hidden: grammar 9c, no
         // disabled rows). Shake-to-find is real now and lives on the Mouse pointer page.
-        note: qsTr("Not available on this desktop yet: sticky, slow and bounce keys, and mono audio.")
 
         SetRow {
             icon: "cur"
@@ -658,21 +754,11 @@ SetPage {
             navigates: true
             onActivated: Bus.openSettings("fonts")
         }
-        SetRow {
-            title: qsTr("Sticky keys, slow keys and bounce keys")
-            available: false
-            unavailableReason: qsTr("Not available on this desktop yet")
-        }
-        SetRow {
-            title: qsTr("Mono audio")
-            available: false
-            unavailableReason: qsTr("Not available on this desktop yet")
-        }
     }
 
     SetResetRow {
         what: qsTr("Accessibility")
-        keys: ["reduced_motion", "font_scale", "high_contrast",
-               "colour_vision_filter", "colour_vision_severity", "a11y_flash_alerts"]
+        keys: ["sticky_keys", "slow_keys", "slow_keys_ms", "bounce_keys", "bounce_keys_ms", "mono_audio", "reduced_motion", "font_scale", "high_contrast",
+               "colour_vision_filter", "colour_vision_severity"]
     }
 }

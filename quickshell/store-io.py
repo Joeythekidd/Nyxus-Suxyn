@@ -162,7 +162,14 @@ def _aur_helper() -> str:
 AUR_HELPER = _aur_helper()
 HAS_FLATPAK = bool(shutil.which("flatpak"))
 PKG_HELPER = "/usr/local/libexec/nyxus-pkg-helper"
-# The ONE system updater: snapshot -> pacman -Syu (incl. the signed
+# Ship audit M-13: the fixed-verb system-update helper (polkit com.nyxus.updater.upgrade,
+# auth_admin). Root never runs a bare `pkexec pacman` from the Store any more: that was
+# com.nyxus.updater.helper = /usr/bin/pacman at auth_admin_keep (any root command).
+UPDATER_HELPER = "/usr/local/libexec/nyxus-updater-helper"
+# What the Store says when the package helper is too old for a verb (M-13: no fallback).
+NEEDS_PKG_HELPER = ("This needs the newer package helper (nyxus-pkg-helper), which is not installed on this "
+                    "computer yet. Nothing was changed and no password was asked.")
+# The ONE system updater (TRK-1282): snapshot -> pacman -Syu (incl. the signed
 # [nyxus] channel) -> self-check. Settings > Updates and the daily
 # nyxus-autoupdate.timer both go through it, so the Store does too.
 # S-1: never shutil.which() for something that will run as root; only a root-owned copy counts.
@@ -1149,11 +1156,18 @@ def _nyxus_update() -> str:
     return _rb_or_empty("nyxus-update") if STUB else NYXUS_UPDATE
 
 
+def _no_verb() -> RuntimeError:
+    """The refusal when the package helper cannot do a verb (M-13: no pkexec pacman
+    fallback). A missing or untrusted helper (or a refused stub seal) says that first."""
+    _rb(PKG_HELPER)
+    return RuntimeError(NEEDS_PKG_HELPER)
+
+
 def _helper_verbs() -> set[str]:
     """What the installed nyxus-pkg-helper can do. Its `# verbs:` line says
     so; an older copy without that line knows install/remove/update only.
-    Missing (or not root-owned) = nothing: the Store then falls back to
-    pkexec pacman (polkit action com.nyxus.updater.helper)."""
+    Missing (or not root-owned) = nothing: the Store then REFUSES in words
+    (M-13: no fallback to a bare pkexec pacman)."""
     path = _rb_or_empty(PKG_HELPER)
     if not path:
         return set()
@@ -1743,8 +1757,22 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
     counter the backends print, or stays indeterminate)."""
     src = (source or "pacman").lower()
     act = (action or "install").lower()
-    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback", "appstream"):
+    if act not in ("install", "remove", "upgrade", "update", "orphans", "cache", "local", "rollback", "appstream",
+                   "downgrade"):
         raise ValueError(f"unknown action {action!r}")
+    if act == "downgrade":
+        # upd-rollback (Settings > Updates, "Undo last update"): put the versions from before the last update
+        # back from the package cache, in ONE pacman -U transaction, through nyxus-pkg-helper downgrade-files
+        # (it checks every file sits in the cache with its .sig, and hands pacman root-owned copies).
+        # Never a fallback to pkexec pacman: without the verb, nothing runs.
+        files = [p for p in pkgs if p.startswith("/") and LOCAL_PKG.match(p) and os.path.isfile(p)
+                 and os.path.isfile(p + ".sig")]
+        if not files or len(files) != len(pkgs):
+            raise ValueError("only package files from the cache, each with its signature, can be put back")
+        if "downgrade-files" not in _helper_verbs():
+            raise RuntimeError("Putting the earlier versions back needs the newer package helper, which is not "
+                               "installed on this computer yet. Nothing was changed and no password was asked.")
+        return [_rb("pkexec"), _rb(PKG_HELPER), "downgrade-files", *files]
     if act == "local":
         # a package file the user dropped on / opened with the Store
         refs = [p for p in pkgs if p.endswith(".flatpakref") and p.startswith("/") and os.path.isfile(p)]
@@ -1767,7 +1795,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         # Q-021 D3: the helper checks the file and hands pacman a root-owned copy (with its .sig)
         if "install-file" in _helper_verbs():
             return [_rb("pkexec"), _rb(PKG_HELPER), "install-file", files[0]]
-        return [_rb("pkexec"), _rb("pacman"), "-U", "--needed", "--noconfirm", *files]
+        raise _no_verb()
 
     if act == "appstream":
         # Flathub's app catalog (names, descriptions, screenshots): metadata
@@ -1796,21 +1824,20 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         if not pkgs:
             raise ValueError("bad package")
     # Root goes through ONE fixed, validating binary: nyxus-pkg-helper
-    # (polkit com.nyxus.pkg.manage, auth_admin_keep). Only when the installed
-    # copy predates a verb does the Store fall back to pkexec pacman, which
-    # is polkit com.nyxus.updater.helper (exec.path /usr/bin/pacman).
+    # (polkit com.nyxus.pkg.manage), or for the system upgrade nyxus-update /
+    # nyxus-updater-helper. When the installed helper predates a verb the Store
+    # refuses in words (ship audit M-13): the old fallback, pkexec pacman, was
+    # polkit com.nyxus.updater.helper = /usr/bin/pacman at auth_admin_keep.
     verbs = _helper_verbs()
     if act == "cache":
         if "clean-cache" in verbs:
             return [_rb("pkexec"), _rb(PKG_HELPER), "clean-cache"]
-        if _rb_or_empty("paccache"):
-            return [_rb("pkexec"), _rb("paccache"), "-rk2"]
-        return [_rb("pkexec"), _rb("pacman"), "-Sc", "--noconfirm"]
+        raise _no_verb()
     if act == "orphans":
         # -Rs, not -Rns: changed config files are kept as .pacsave
         if "remove-deps" in verbs:
             return [_rb("pkexec"), _rb(PKG_HELPER), "remove-deps", *pkgs]
-        return [_rb("pkexec"), _rb("pacman"), "-Rs", "--noconfirm", *pkgs]
+        raise _no_verb()
     if act == "update":
         if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
@@ -1841,7 +1868,9 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
             return [_rb("pkexec"), nu, "--yes"]
         if "update" in verbs:
             return [_rb("pkexec"), _rb(PKG_HELPER), "update"]
-        return [_rb("pkexec"), _rb("pacman"), "-Syu", "--noconfirm"]
+        if _rb_or_empty(UPDATER_HELPER):
+            return [_rb("pkexec"), _rb(UPDATER_HELPER), "upgrade", "--noconfirm"]
+        raise _no_verb()
     if act == "remove":
         if src in ("flatpak", "flathub"):
             if not HAS_FLATPAK:
@@ -1851,7 +1880,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         # config files are kept as .pacsave (never -n, which deletes them)
         if "remove-deps" in verbs:
             return [_rb("pkexec"), _rb(PKG_HELPER), "remove-deps", *pkgs]
-        return [_rb("pkexec"), _rb("pacman"), "-Rs", "--noconfirm", *pkgs]
+        raise _no_verb()
     if src == "aur":
         helper = AUR_HELPER
         if not helper:
@@ -1864,7 +1893,7 @@ def _plan(action: str, source: str, pkgs: list[str]) -> list[str]:
         return ["flatpak", "install", "-y", "--noninteractive", "flathub", *pkgs]
     if "install" in verbs:
         return [_rb("pkexec"), _rb(PKG_HELPER), "install", *pkgs]
-    return [_rb("pkexec"), _rb("pacman"), "-S", "--needed", "--noconfirm", *pkgs]
+    raise _no_verb()
 
 
 def _emit(event: dict) -> None:
@@ -2200,10 +2229,13 @@ def cmd_upgrade(include_aur: bool, include_flatpak: bool) -> None:
     if DRY:
         json.dump({"ok": True, "error": "", "dry": True}, sys.stdout)
         return
-    r = subprocess.run(
-        [rootbin("pkexec"), rootbin("pacman"), "-Syu", "--noconfirm"],
-        capture_output=True, text=True, timeout=900, env=dict(os.environ, PATH=ROOT_PATH),
-    )
+    try:                        # M-13: the fixed-verb helper, never a bare pkexec pacman
+        argv = [rootbin("pkexec"), rootbin(UPDATER_HELPER), "upgrade", "--noconfirm"]
+    except RootBinError:
+        json.dump({"ok": False, "error": "The system update helper is not installed on this computer. "
+                                         "Nothing was changed and no password was asked."}, sys.stdout)
+        return
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=900, env=dict(os.environ, PATH=ROOT_PATH))
     ok = r.returncode == 0
     err = (r.stderr or r.stdout or "")[-400:]
     if ok and include_aur and AUR_HELPER and AUR_UNATTENDED:

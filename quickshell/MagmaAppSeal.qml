@@ -11,7 +11,7 @@ Canvas {
     // bindings make the seal repaint when Settings ▸ Appearance ▸ Theme
     // flips — the glyph stays the readable near-white, the glow rides the
     // look (ice hot ↔ magma hot).
-    property color glyphColor: Theme.text
+    property color glyphColor: Theme.textValue
     property color glowColor: Theme.lookHot
 
     implicitWidth: 128

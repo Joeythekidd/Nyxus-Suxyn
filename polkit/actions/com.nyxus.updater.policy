@@ -2,20 +2,67 @@
 <!DOCTYPE policyconfig PUBLIC
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
-<!-- NYXUS System Updater polkit policy   rev 2026-05-13 r1 -->
+<!-- NYXUS system updater polkit policy   rev 2026-12-11 r2 (ship audit M-13)
+
+     Every action here names ONE program, the fixed-verb root helper
+     /usr/local/libexec/nyxus-updater-helper, and ONE verb of it
+     (org.freedesktop.policykit.exec.argv1). pkexec matches an action by the
+     program path AND the first argument, so "install the system updates" can
+     only ever authorise the upgrade verb, and so on. Each is auth_admin: one
+     password is good for one run, never kept for five minutes.
+
+     Before M-13 the single action com.nyxus.updater.helper annotated
+     /usr/bin/pacman at auth_admin_keep. pacman takes a config file, a hook
+     folder, another root and any local package file, so one password was any
+     root command, kept for five minutes. Do not go back to a generic program
+     here; add a verb to the helper instead.
+
+     Element order is the DTD's: description, message, icon_name, defaults,
+     annotate. (No double hyphen anywhere in this comment: XML forbids it.)
+-->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
   <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
-  <icon_name>system-software-update</icon_name>
-  <action id="com.nyxus.updater.helper">
-    <description>Updater privileged action</description>
-    <message>Updater needs administrator access to install system updates.</message>
+
+  <action id="com.nyxus.updater.upgrade">
+    <description>Install the system updates</description>
+    <message>Authentication is required to install the system updates</message>
+    <icon_name>system-software-update</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/pacman</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-updater-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">upgrade</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.updater.install-bundle">
+    <description>Install an offline update bundle</description>
+    <message>Authentication is required to install the offline update you picked</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-updater-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-bundle</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.updater.remove-orphans">
+    <description>Remove unused packages</description>
+    <message>Authentication is required to remove packages that nothing on this computer needs</message>
+    <icon_name>system-software-update</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-updater-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-orphans</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
   </action>
 </policyconfig>

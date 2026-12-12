@@ -177,20 +177,7 @@ def cmd_show() -> None:
         json.dump({"ok": True, "empty": True, "units": conf.get("units", "imperial"),
                    "places": conf.get("places") or [], "name": ""}, sys.stdout)
         return
-    _fetch_or_say(conf)
-
-
-def _fetch_or_say(conf: dict) -> None:
-    """cmd_fetch, but offline (or any failed fetch) it still answers in JSON with the place and the chosen
-    units, instead of dying with a traceback: Settings > Weather > Units read nothing back from a dead
-    process and sat on "Changing…" with the old unit shown, though the change was already saved
-    (set-coverage-1205, found by use in the network-less fence)."""
-    try:
-        cmd_fetch()
-    except Exception as e:  # noqa: BLE001 — every failure is put into words by _why
-        kind, words = _why(e)
-        json.dump({"ok": False, "kind": kind, "error": words, "units": conf.get("units", "imperial"),
-                   "places": conf.get("places") or [], "name": conf.get("name") or ""}, sys.stdout)
+    cmd_fetch()
 
 
 def cmd_fetch() -> None:
@@ -262,7 +249,7 @@ def cmd_units() -> None:
     conf["units"] = "imperial" if conf.get("units") != "imperial" else "metric"
     if not _save_conf(conf):
         return
-    _fetch_or_say(conf)     # the switch is saved; a failed refetch is said, not a crash
+    cmd_fetch()
 
 
 def cmd_place(name: str) -> None:
@@ -648,7 +635,7 @@ def _populated(r: dict) -> bool:
 
 
 def _search(q: str) -> list:
-    """Towns for what was typed. Accepts 'Gaylord', 'Gaylord, MI', 'Traverse City MI', 'Paris, France', '49684'."""
+    """Towns for what was typed. Accepts 'Denver', 'Denver, CO', 'Boulder CO', 'Paris, France', '80202'."""
     q = " ".join(q.split())
     tries: list[tuple[str, str]] = []
     if "," in q:
@@ -656,7 +643,7 @@ def _search(q: str) -> list:
         tries.append((head.strip(), tail.strip()))
     tries.append((q, ""))
     words = q.replace(",", " ").split()
-    for k in (1, 2):                                   # 'Traverse City MI' -> name 'Traverse City', hint 'MI'
+    for k in (1, 2):                                   # 'Boulder CO' -> name 'Boulder', hint 'CO'
         if len(words) > k:
             tries.append((" ".join(words[:-k]), " ".join(words[-k:])))
     seen: set = set()

@@ -43,9 +43,14 @@ READABLE = [
     CONFIG_HOME,
     os.path.join(DATA_HOME, "nyxus-brain"),
     os.path.join(HOME, "nyxus-brain-corpus"),
-    "/etc/jett",
-    "/var/log/jett",
 ]
+# Extra read-only roots, one absolute path per line, from the user's own config
+# (nothing is added by default). The owner's overlay uses this; see personal/README.md.
+try:
+    with open(os.path.join(CONFIG_HOME, "nyxus", "brain-roots.txt"), encoding="utf-8") as _fh:
+        READABLE += [ln.strip() for ln in _fh if ln.strip().startswith("/")]
+except OSError:
+    pass
 
 TIMEOUT = 10
 
@@ -89,7 +94,7 @@ def top_processes(_=None):
 
 def service_status(args):
     name = (args or {}).get("name", "")
-    # Unit names only. This is the check that stops "jett; rm -rf /" being a
+    # Unit names only. This is the check that stops "foo; rm -rf /" being a
     # unit name, and it is why the argv form above is not enough on its own.
     if not name or not all(c.isalnum() or c in "-_.@" for c in name):
         return "(refused: not a valid unit name)"
@@ -128,19 +133,6 @@ def list_dir(args):
     return "\n".join(sorted(os.listdir(real))[:200])
 
 
-def jett_recent(_=None):
-    """The last few Jett verdicts — the question he actually asks most."""
-    log = "/var/log/jett/quarantine.log"
-    alt = "/var/jett/quarantine/quarantine.log"
-    path = log if os.path.exists(log) else alt
-    if not os.path.exists(path):
-        return "(no jett log readable)"
-    try:
-        return _run(["tail", "-15", path])
-    except Exception as e:
-        return f"(failed: {e})"
-
-
 TOOLS = {
     "disk_usage": (disk_usage, "Free and used disk space.", {}),
     "memory": (memory, "RAM usage.", {}),
@@ -148,13 +140,34 @@ TOOLS = {
     "gpu": (gpu, "GPU utilisation, memory and temperature.", {}),
     "uptime": (uptime, "Uptime and load average.", {}),
     "service_status": (service_status, "Whether a systemd unit is active/enabled.",
-                       {"name": "unit name, e.g. jett-daemon"}),
+                       {"name": "unit name, e.g. sshd.service"}),
     "read_file": (read_file, "Read a config file under the allowed roots.",
                   {"path": "absolute or ~ path"}),
     "list_dir": (list_dir, "List a directory under the allowed roots.",
                  {"path": "absolute or ~ path"}),
-    "jett_recent": (jett_recent, "The most recent Jett verdicts.", {}),
 }
+
+
+def _load_extra_tools():
+    """Optional extra tools: every *.py in ~/.config/nyxus/brain-tools.d/ may define
+    register(TOOLS, _run) and add entries. User-owned code, same trust as ~/.local/bin."""
+    import importlib.util
+    d = os.path.join(CONFIG_HOME, "nyxus", "brain-tools.d")
+    try:
+        names = sorted(n for n in os.listdir(d) if n.endswith(".py"))
+    except OSError:
+        return
+    for n in names:
+        try:
+            spec = importlib.util.spec_from_file_location("brain_tool_" + n[:-3], os.path.join(d, n))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            mod.register(TOOLS, _run)
+        except Exception:
+            continue
+
+
+_load_extra_tools()
 
 
 def describe():

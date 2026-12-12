@@ -71,6 +71,7 @@ bin nyxus-permguard user
 # root helpers (polkit exec.path, one job each)
 libexec nyxus-account-helper
 libexec nyxus-backup-helper
+libexec nyxus-firewall-helper
 libexec nyxus-greet-auth check
 libexec nyxus-hwcaps-root
 libexec nyxus-loginconfig-helper check
@@ -81,6 +82,7 @@ libexec nyxus-pkg-helper
 libexec nyxus-recovery-helper
 libexec nyxus-sound-system-default
 libexec nyxus-update-helper
+libexec nyxus-updater-helper
 libexec nyxus-usbwatch-helper
 libexec nyxus-welcome-helper
 libexec nyxus-widevine-helper

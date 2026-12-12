@@ -7,4 +7,4 @@ Exec lines are bare command names resolved on PATH (/usr/local/bin on the
 image). Never an absolute home path: the owner's own copies in
 ~/.local/share/applications use /home/<user>/.local/bin and still win for
 that user, because ~/.local/share comes first in XDG_DATA_DIRS lookup.
-Personal apps (Helm, cards, studio tools, games) do not belong here.
+Personal apps (remote control, cards, studio tools, games) do not belong here.

@@ -18,8 +18,9 @@ RowLayout {
         Layout.fillWidth: true
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: ph.title
-            color: Theme.text
+            color: Theme.swaText
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tDisplay
             font.weight: Font.DemiBold
@@ -28,6 +29,7 @@ RowLayout {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             visible: ph.line.length > 0
+            textFormat: Text.PlainText
             text: ph.line
             color: FaceKit.instMuted
             font.family: Theme.fUi

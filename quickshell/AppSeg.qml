@@ -57,6 +57,8 @@ FocusScope {
     Keys.onLeftPressed: seg._step(-1)
     Keys.onRightPressed: seg._step(1)
 
+    // Midnight Ink .seg: the track is a small well, the chosen segment a raised tile with a thin ice underline
+    MatteWell { mx: Theme.mx; visible: Theme.rose; x: -3; y: row.y - 3; width: row.width + 6; height: row.height + 6; radius: Theme.r1 + 3; grain: false }
     Row {
         id: row
         anchors.verticalCenter: parent.verticalCenter
@@ -65,48 +67,59 @@ FocusScope {
 
         Repeater {
             model: seg.options
-            delegate: SmoothRect {
+            delegate: RoseFace {
                 id: chip
                 required property var modelData
-                readonly property bool on: chip.modelData.value === seg.value
+                on: chip.modelData.value === seg.value
+                asRow: Theme.rose; rowMarker: false; roseRadius: Theme.r1
+                hot: chip.lit; pressed: chipTap.pressed; small: true
                 readonly property bool lit: chipHov.hovered || chipTap.pressed
                 width: 2 * Math.ceil((chipText.implicitWidth
                                       + (seg.tight ? 8 : seg.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
                 height: row.height
                 radius: Theme.r1
-                color: chip.on ? Theme.soften(Theme.accent, 0.30)
-                               : Theme.soften(Theme.textDim, chip.lit ? Theme.aRim : 0.08)
-                border.width: 1
-                border.color: chip.on ? Theme.soften(Theme.copper, 0.8)     // copper weave: the chosen segment's edge
-                                      : Theme.soften(Theme.lookSeam, chip.lit ? Theme.aFocus : 0.6)
+                // 12-11 THREE BLACKS: the chosen segment is the RAISED black with the cream rim; the rest sit clear on the
+                // Deep track and take Raised under the pointer
+                color: Theme.threeBlacks ? (chip.on || chip.lit ? Theme.tbRaisedTop : "transparent")
+                     : chip.on ? Theme.soften(Theme.accent, 0.30)
+                               : Theme.soften(Theme.swLabel, chip.lit ? Theme.aRim : 0.08)
+                border.width: Theme.mxBleed ? 0 : 1
+                border.color: Theme.threeBlacks ? (chip.on ? Theme.tbOnFlat : chip.lit ? Theme.tbEdgeRaised : "transparent") : chip.on ? Theme.soften(Theme.weave, 0.8)     // copper weave: the chosen segment's edge
+                                      : Theme.soften(Theme.uiSeam, chip.lit ? Theme.aFocus : 0.6)
                 Text {
                     id: chipText
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: chip.modelData.label
-                    color: Theme.text
-                    font.family: Theme.fNum
+                    color: Theme.mxBleed ? (chip.on ? Theme.mbW : chip.lit ? Theme.mbT1 : Theme.mbT2) : !Theme.rose ? Theme.textValue : chip.on ? Theme.roseWhite : chip.lit ? Theme.textValue : Theme.textSoft
+                    style: Theme.rose && chip.on ? Text.Raised : Text.Normal
+                    styleColor: Theme.roseShadowInk
+                    font.family: Theme.mxBleed ? Theme.fUi : Theme.fNum
                     font.pixelSize: Theme.tLabel
-                    font.weight: chip.on ? Font.DemiBold : Font.Normal
+                    font.weight: Theme.rose ? Font.Medium : chip.on ? Font.DemiBold : Font.Normal     // ROSE: one weight, nothing shifts
                     renderType: Theme.textCrisp
                 }
+                Rectangle { visible: Theme.rose && chip.on && !Theme.threeBlacks && !Theme.mxBleed; x: 8; y: parent.height - 4; width: parent.width - 16; height: 2; radius: 1; color: Theme.accentIceDim }
+                SwaMark { on: chip.on; side: "top"; inset: seg.tight ? 2 : 4 }      // bleed: the chosen word is white and carries the point
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: chip.modelData.label
                 Accessible.checkable: true
                 Accessible.checked: chip.on
                 Accessible.onPressAction: seg.selected(chip.modelData.value)
+                // 12-11 CRYSTAL OVER (owner ref: the dark glass menu): the chosen segment is a crystal pill - the Raised
+                // black under clear glass with the cream on-rim - in its Deep track
+                LitRim { mx: Theme.mx; visible: !Theme.mxBleed && Theme.threeBlacks && Theme.litRims && chip.on && !(Theme.rose && Theme.crystalCover && Theme.crystalCoverSeg); anchors.fill: parent; radius: chip.radius; on: true }
+                CrystalCover { mx: Theme.mx; visible: !Theme.mxBleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && chip.on; anchors.fill: parent; radius: chip.radius; on: true; sweepDepth: 0.25; sweepX: 0.06 }
                 HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: chipTap; onTapped: seg.selected(chip.modelData.value) }
             }
         }
     }
 
-    SmoothRect {
-        visible: seg.activeFocus
+    RoseRing {
+        shown: seg.activeFocus
         anchors.fill: row
-        anchors.margins: -3
-        radius: Theme.r1 + 3
-        color: "transparent"
-        border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
+        gap: 3; ringRadius: Theme.r1 + 3
+        today: Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
     }
 }

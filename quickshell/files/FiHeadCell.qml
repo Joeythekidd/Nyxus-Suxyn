@@ -21,16 +21,17 @@ Item {
         anchors.left: hc.alignRight ? undefined : parent.left
         anchors.right: hc.alignRight ? (hcArrow.visible ? hcArrow.left : parent.right) : undefined
         anchors.rightMargin: hc.alignRight && hcArrow.visible ? Theme.s1 : 0
+        textFormat: Text.PlainText
         text: hc.label.toUpperCase()
-        color: hc.on ? Theme.text : Theme.textMuted
-        font.family: Theme.fNum
+        color: hc.on ? Theme.swaTextValue : Theme.swaTextSoft
+        font.family: Theme.swaNum; font.features: Theme.swaTnum
         font.pixelSize: Theme.tLabel
         font.letterSpacing: Theme.trackLabel
         font.weight: Font.DemiBold
         elide: Text.ElideRight
         renderType: Theme.textCrisp
     }
-    SetGlyph {
+    SetGlyph { mx: Theme.mx
         id: hcArrow
         visible: hc.on
         anchors.verticalCenter: parent.verticalCenter
@@ -39,7 +40,7 @@ Item {
         anchors.right: hc.alignRight ? parent.right : undefined
         name: hc.pane && hc.pane.sortDesc ? "chevd" : "up"
         size: 12
-        color: Theme.accent
+        color: Theme.swaAccInk
     }
     HoverHandler { enabled: hc.key.length > 0; cursorShape: Qt.PointingHandCursor }
     TapHandler { enabled: hc.key.length > 0; onTapped: hc.pane.headerSort(hc.key) }

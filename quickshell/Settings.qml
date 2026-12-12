@@ -83,7 +83,10 @@ FloatingWindow {
     minimumSize: Qt.size(960, 600)
 
     readonly property int sideW: Theme.wNav      // GRAMMAR s3
-    readonly property int colMax: Theme.wColumn  // GRAMMAR s3
+    // the owner 12-12: no unused room. Under the black glass the column grows with the window, up to a measure a row still reads
+    // across; Home and the section landings may go wider, they are tiles. With theme_bleed off it is the 680 of GRAMMAR s3.
+    readonly property int colMax: Theme.mxBleed ? 1120 : Theme.wColumn  // GRAMMAR s3
+    readonly property int tileMax: Theme.mxBleed ? 1480 : Theme.wColumn
     readonly property int gutter: Theme.s9
     // Where you are, for the header: each crumb is a label and where a click on it goes.
     readonly property var sectionPages: ["network"]
@@ -146,7 +149,7 @@ FloatingWindow {
     readonly property bool hasLanding: win.currentCategory !== ""
                                        && SettingsCatalog.inCategory(win.currentCategory).length > 1
 
-    // ══ THE DRAWERS ══════════════════════════════════════════
+    // ══ THE DRAWERS (TRK-3224) ══════════════════════════════════════════
     // "" · "notify". (TRK-4300: the "hub" drawer is retired — the sidebar IS
     // the switcher now; SetHubDock.qml is kept on disk, unused.) ONE string, and that is the whole enforcement of
     // the owner's TRK-1811 ruling — *one section at a time, the rail is the
@@ -166,7 +169,7 @@ FloatingWindow {
     }
 
     readonly property bool searching: win.query.trim().length > 0
-    // keep the results that are real answers. Cross-link keywords
+    // TRK-4300: keep the results that are real answers. Cross-link keywords
     // (Display lists "bluetooth, sound, printers" so those words find it)
     // also make five other pages match "night light" weakly; anything under
     // 40% of the best score is that echo, not an answer.
@@ -202,12 +205,12 @@ FloatingWindow {
     // rungs the kit uses for interactive / on (index 0 and 5); mid (4) is
     // the 1 px seam, never a fill. tokenAccent* is now glacier too
     // (owner 2026-08-19 ~20:42). Hub LAYOUT is unchanged.
-    readonly property color iceInteractive: Theme.stateLayer[0]
-    readonly property color icePrimary:     Theme.stateLayer[5]
-    readonly property color iceHairline:    Theme.lookSeam
-    readonly property color icePeak:        Theme.tokenAccentPeak
+    readonly property color iceInteractive: Theme.litState[0]
+    readonly property color icePrimary:     Theme.litState[5]
+    readonly property color iceHairline:    Theme.seamInk
+    readonly property color icePeak:        Theme.icePeak
     readonly property color magmaMark:      Theme.paintLayers.magma[5]
-    readonly property color glacierText:    Theme.paintLayers.glacier[5]
+    readonly property color glacierText:    Theme.litLook[5]
 
     // How many notifications are actually waiting. `Sys.notifications` is the
     // tracked model of the NotificationServer this shell IS; there is no
@@ -248,11 +251,12 @@ FloatingWindow {
               emit model "$(hostnamectl --json=short 2>/dev/null \\
                             | sed -n 's/.*"HardwareModel":"\\([^"]*\\)".*/\\1/p')"
             fi
-            # Home's "This device" card. Same one Process.
+            # TRK-4300 · Home's "This device" card. Same one Process.
             emit cpu "$(sed -n 's/^model name[[:space:]]*:[[:space:]]*//p' /proc/cpuinfo 2>/dev/null | head -n1)"
             emit mem "$(awk '/^MemTotal:/ { printf "%.0f GiB", $2 / 1048576 }' /proc/meminfo 2>/dev/null)"
             emit kernel "$(uname -r 2>/dev/null)"
             case " $(id -Gn 2>/dev/null) " in *" wheel "*) emit admin yes ;; esac
+            case ",$(getent group wheel | cut -d: -f4)," in *",$(id -un),"*) emit admindb yes ;; esac   # what Your account reads, so the two never disagree
             emit realname "$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f5 | cut -d, -f1)"
             for f in "$HOME/.face" "$HOME/.face.icon"; do
               [ -r "$f" ] && { emit avatar "$f"; break; }
@@ -326,6 +330,16 @@ FloatingWindow {
         }
         return null;
     }
+    // KEYBOARD (settings-hub-1211): what SetPage.revealFocus does for a page, for Home and the section landings
+    function revealIn(fl) {
+        var qw = fl && fl.visible ? fl.Window.window : null, it = qw ? qw.activeFocusItem : null, p = it;
+        if (!Theme.mxBleed || !it) return;
+        while (p && p !== fl.contentItem) p = p.parent;
+        if (!p) return;
+        var y = it.mapToItem(fl.contentItem, 0, 0).y, m = Theme.s6, most = Math.max(0, fl.contentHeight - fl.height);
+        if (y - m < fl.contentY) fl.contentY = Math.max(0, y - m);
+        else if (y + it.height + m > fl.contentY + fl.height) fl.contentY = Math.min(most, y + it.height + m - fl.height);
+    }
     function goHome() {
         win.drawer = "";
         win.currentCategory = "";
@@ -363,6 +377,11 @@ FloatingWindow {
         // the notifications drawer: it lost its bell in the header, so pages reach it by key
         if (key === "@notify") {
             win.drawer = "notify";
+            return;
+        }
+        // "room:privacy" is a section's landing, where its name is also a page's (settings-hub-1211)
+        if (String(key).indexOf("room:") === 0 && SettingsCatalog.category(String(key).slice(5)) !== null) {
+            win.openCategory(String(key).slice(5));
             return;
         }
         if (key === "media")
@@ -463,7 +482,7 @@ FloatingWindow {
             win.focusRetry();
         }
     }
-    // ── audit-0908 · the dispatch that raced the compositor ──
+    // ── audit-0908 · TRK-3964 · the dispatch that raced the compositor ──
     //
     // This was a one-shot 80 ms timer that dispatched
     // `focuswindow title:^(Settings)` and hoped. On the FIRST open the
@@ -539,11 +558,6 @@ FloatingWindow {
     // Click door is `Bus.openSettings` (flyout gear, `qs ipc call nyxus
     // settings`). This handler is the stills / preview door. Verb is
     // `engage`, not `show` — `qs ipc` eats `show` (see Screensaver.qml).
-
-    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
-    // shell crash it reopens HERE and not on its first page.
-    readonly property string restoreWhere: win.currentKey
-    onRestoreWhereChanged: SessionRestore.note("settings", win.restoreWhere)
     IpcHandler {
         target: "qmlsettings"
         function ready(): string { return "ready"; }
@@ -580,75 +594,18 @@ FloatingWindow {
                 }
             return JSON.stringify({ rows: rows.length, width: Math.round(win.width), height: Math.round(win.height), faults: faults });
         }
-        // set-coverage-1205: EVERY CONTROL of the open page, read-only — its kind, the row it sits in,
-        // its store key, what it holds now, whether it can be used, and where its centre is in window
-        // coordinates (a segmented choice lists each segment). A test drives these with the real
-        // pointer and keyboard and reads the result back; nothing here changes anything.
-        function controls(): string {
-            var out = [], seen = [];
-            var kinds = ["SetSwitch", "SetSlider", "SetChoice", "SetField", "SetButton"];
-            function kindOf(it) {
-                var m = /^([A-Za-z]+?)(?:_QMLTYPE_\d+|_QML_\d+)?\(/.exec(String(it));
-                return m && kinds.indexOf(m[1]) >= 0 ? m[1] : "";
+        // Keyboard walk (M-40): what holds keyboard focus right now. Read-only; the Tab-walk proof calls it
+        // after every key. {"item": "<type>", "label": "<nearest title/text>", "ring": bool}
+        function focus(): string {
+            var qw = win.contentItem.Window.window;
+            var it = qw ? qw.activeFocusItem : null;
+            if (!it) return JSON.stringify({ item: "none", label: "", ring: false });
+            var t = String(it).split("(")[0], lab = "", p = it, n = 0;
+            while (p && n++ < 12 && lab === "") {
+                lab = String(p.title || p.label || p.text || p.placeholderText || p.key || "");
+                p = p.parent;
             }
-            function rowOf(it) {
-                for (var p = it.parent; p; p = p.parent)
-                    if (p.isSetRow === true) return String(p.title || "");
-                return "";
-            }
-            function walk(it, depth) {
-                if (!it || depth > 60 || !it.visible) return;
-                var k = kindOf(it);
-                // a row that goes somewhere (a link): its centre, so a test can follow it by pointer
-                if (k === "" && it.isSetRow === true && it.navigates === true && it.available !== false
-                        && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
-                    seen.push(it);
-                    var rc = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
-                    out.push({ t: "SetNavRow", row: String(it.title || ""), key: "", en: it.enabled === true,
-                               x: Math.round(rc.x), y: Math.round(rc.y), w: Math.round(it.width), h: Math.round(it.height) });
-                }
-                if (k !== "" && seen.indexOf(it) < 0 && it.width > 0 && it.height > 0) {
-                    seen.push(it);
-                    var c = it.mapToItem(win.contentItem, it.width / 2, it.height / 2);
-                    var o = { t: k, row: rowOf(it), key: String(it.key || ""), en: it.enabled === true,
-                              x: Math.round(c.x), y: Math.round(c.y), w: Math.round(it.width), h: Math.round(it.height) };
-                    if (it.activeFocus === true) o.f = true;      // keyboard focus is on (or inside) it
-                    if (k === "SetSwitch") o.v = it.checked === true;
-                    else if (k === "SetSlider") { o.v = Number(it.value); o.from = Number(it.from); o.to = Number(it.to); }
-                    else if (k === "SetChoice") {
-                        o.v = it.value === undefined ? "" : String(it.value);
-                        o.seg = it.segmented === true;
-                        o.n = it._opts ? it._opts.length : 0;
-                        o.open = !!(it.menuOpen);
-                        if (o.seg) {
-                            o.segs = [];
-                            (function segs(s, d) {
-                                if (!s || d > 6) return;
-                                if (s.modelData !== undefined && s.on !== undefined && s.visible) {
-                                    var q = s.mapToItem(win.contentItem, s.width / 2, s.height / 2);
-                                    o.segs.push({ l: String(s.modelData.label), v: String(s.modelData.value), on: s.on === true,
-                                                  x: Math.round(q.x), y: Math.round(q.y) });
-                                    return;
-                                }
-                                var ks = s.children || [];
-                                for (var j = 0; j < ks.length; j++) segs(ks[j], d + 1);
-                            })(it, 0);
-                        }
-                    }
-                    else if (k === "SetField") o.v = String(it.text || "");
-                    else if (k === "SetButton") { o.v = String(it.text || ""); o.danger = it.danger === true; }
-                    out.push(o);
-                }
-                var kids = it.children;
-                if (kids) for (var i = 0; i < kids.length; i++) walk(kids[i], depth + 1);
-                if (it.contentItem && it.contentItem !== it) walk(it.contentItem, depth + 1);
-            }
-            walk(win.contentItem, 0);
-            var f = win.pageFlick(), top = 0, bottom = win.height;
-            if (f) { var fp = f.mapToItem(win.contentItem, 0, 0); top = Math.round(fp.y); bottom = Math.round(fp.y + f.height); }
-            return JSON.stringify({ key: win.currentKey, view: [top, bottom], w: Math.round(win.width), h: Math.round(win.height),
-                                    scroll: f ? Math.round(f.contentY) : -1, extent: f ? Math.round(f.contentHeight) : -1,
-                                    controls: out });
+            return JSON.stringify({ item: t, label: lab.slice(0, 60), ring: it.activeFocus === true });
         }
         function engage(): string {
             win.goHome();
@@ -778,6 +735,7 @@ FloatingWindow {
         // canonical widget material with the floating-surface floor (1b / 1c). It used to be a
         // hand-drawn stack here at elevation 2: a 20 px bloom, a ReactiveEdge, a mirror at depth
         // 20 / strength 1.0 - brighter and busier than the widgets it is meant to match.
+        DeepShadow { anchors.fill: parent; radius: Theme.r3 }
         StartSlab {
             anchors.fill: parent
             cornerRadius: Theme.r3
@@ -818,16 +776,24 @@ FloatingWindow {
 
                 // the hairline between the index and the page
                 Rectangle {
+                    visible: !Theme.mxBleed      // 12-11 bleed: no hairlines, the index and the page are told apart by their pools
                     x: parent.width - 1; y: Theme.s6
                     width: 1; height: parent.height - 2 * Theme.s6
-                    color: Theme.soften(Theme.lookSeam, Theme.aHover)
+                    color: Theme.soften(Theme.seamInk, Theme.aHover)
                 }
 
                 Item {
                     id: searchBox
                     x: Theme.s6; y: Theme.s6
                     width: parent.width - 2 * Theme.s6; height: 40
+                    // ROSE: a field is a carved well; the rim wakes under the pointer and while you type
+                    // 12-11 BLACK FROM THE GLASS: the search field is a deep black pool, hover deepens, focus = a white ring
+                    MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "deep"; radius: 12; wear: false; feather: [12, 5, 1]
+                        hover: searchBoxHov.hovered || search.activeFocus; focused: search.activeFocus }
+                    RoseFace { visible: Theme.rose && !Theme.mxBleed; asField: true; anchors.fill: parent; roseRadius: Theme.rPlate; hot: searchBoxHov.hovered || search.activeFocus }
+                    HoverHandler { id: searchBoxHov }
                     StartSlab {
+                        visible: !Theme.rose && !Theme.mxBleed
                         anchors.fill: parent
                         cornerRadius: Theme.r2; level: 1
                         floorOn: true; ground: Theme.elevated
@@ -845,11 +811,11 @@ FloatingWindow {
                         width: parent.width - x - Theme.s4 - (keycap.visible ? keycap.width + Theme.s4 : 24)
                         text: win.query
                         onTextChanged: win.query = text
-                        color: Theme.text
+                        color: Theme.mxBleed ? Theme.mbW : Theme.textValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         selectByMouse: true
-                        selectionColor: Theme.soften(win.iceInteractive, Theme.aRule)
+                        selectionColor: Theme.mxBleed ? Theme.mbA(0.25) : Theme.soften(win.iceInteractive, Theme.aRule)
                         clip: true
                         Keys.onEscapePressed: function (e) {
                             if (search.text !== "") {
@@ -876,23 +842,26 @@ FloatingWindow {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: search.text === ""
                             text: qsTr("Find a setting")
-                            color: Theme.textMuted
+                            color: Theme.swBody
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                         }
                     }
-                    SmoothRect {
+                    RoseFace {
+                        small: true; still: true; spillA: 0
                         id: keycap
+                        bare: Theme.mxBleed
                         visible: search.text === "" && !search.activeFocus
                         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
                         width: 2 * Math.ceil((kcText.implicitWidth + Theme.s4 * 2) / 2); height: 22
                         radius: Theme.r1
-                        color: Theme.soften(Theme.textDim, Theme.aWash)
-                        border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.washDim, Theme.aWash)
+                        border.width: Theme.mxBleed ? 0 : 1; border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
+                        MbPool { visible: Theme.mxBleed; anchors.fill: parent; z: -1; kind: "chip"; plain: false; radius: Theme.r1; wear: false }
                         Text {
                             id: kcText
                             anchors.centerIn: parent
-                            text: "Ctrl F"; color: Theme.textMuted
+                            text: "Ctrl F"; color: Theme.mxBleed ? Theme.mbT2 : Theme.textSoft
                             font.family: Theme.fNum; font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
                         }
@@ -901,8 +870,12 @@ FloatingWindow {
                         visible: search.text !== ""
                         anchors { right: parent.right; rightMargin: Theme.s4; verticalCenter: parent.verticalCenter }
                         name: "x"; size: 16
-                        color: clearHov.hovered ? Theme.text : Theme.textMuted
+                        color: Theme.mxBleed ? (clearHov.hovered ? Theme.mbW : Theme.mbT2) : clearHov.hovered ? Theme.textValue : Theme.textSoft
                         HoverHandler { id: clearHov; cursorShape: Qt.PointingHandCursor }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Clear search")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: { search.text = ""; search.forceActiveFocus(); }
                         TapHandler { onTapped: { search.text = ""; search.forceActiveFocus(); } }
                     }
                     // FOCUS (polish 2026-11-28): a lit FocusRing (Theme.focusRing, 1 px, plus its halo
@@ -912,15 +885,17 @@ FloatingWindow {
                     FocusRing {
                         anchors.fill: parent
                         radius: Theme.r2
-                        active: search.activeFocus
+                        active: search.activeFocus && !Theme.mxBleed
                     }
                 }
 
                 Text {
                     id: indexLabel
                     x: Theme.s6 + Theme.s4; y: searchBox.y + searchBox.height + Theme.s8
-                    text: qsTr("SETTINGS"); color: Theme.textMuted
-                    font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.letterSpacing: Theme.trackLabel
+                    text: qsTr("SETTINGS"); color: Theme.mxBleed ? Theme.mbT2 : Theme.textSoft
+                    font.family: Theme.mxBleed ? Theme.fUi : Theme.fNum; font.pixelSize: Theme.mxBleed ? Theme.typePx(9) : Theme.tLabel
+                    font.weight: Theme.mxBleed ? Font.Medium : Font.Normal
+                    font.letterSpacing: Theme.mxBleed ? 0.3 * 9 * Theme.typeScale : Theme.trackLabel
                     renderType: Theme.textCrisp
                 }
 
@@ -932,12 +907,21 @@ FloatingWindow {
                     contentHeight: navCol.height
                     boundsBehavior: Flickable.StopAtBounds
 
+                    // the ONE ice marker of the current section; it slides to the next (Theme.durBase follows Reduce motion)
+                    Rectangle {
+                        readonly property Item cur: navRep.itemAt(Math.max(0, win.navIndex))
+                        visible: Theme.rose && cur !== null && !Theme.mxBleed
+                        x: 2; width: 2; height: 20; radius: 1; color: Theme.threeBlacks ? Theme.tbOnMark : Theme.accentIceDim; z: 2   // 12-11: the cream mark
+                        y: cur ? cur.y + Math.round((cur.children[0].height - height) / 2) : 0
+                        Behavior on y { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
+                    }
                     Column {
                         id: navCol
                         width: parent.width
                         spacing: Theme.s2
 
                         Repeater {
+                            id: navRep
                             model: win.navList
                             delegate: Column {
                                 id: navEntry
@@ -986,7 +970,7 @@ FloatingWindow {
                           ? qsTr("settings.json is unreadable — showing defaults, nothing overwritten")
                           : (SettingsStore.status !== "" ? SettingsStore.status
                                                          : "Nyxus Suxyn · " + win.machineFact("host"))
-                    color: SettingsStore.parseError !== "" ? Theme.warn : Theme.textDim
+                    color: Theme.mxBleed ? (SettingsStore.parseError !== "" ? Theme.mbW : Theme.mbT3) : SettingsStore.parseError !== "" ? Theme.warnMi : Theme.textLabel
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WordWrap
@@ -1015,10 +999,11 @@ FloatingWindow {
                     z: 10
 
                     Rectangle {
+                        visible: !Theme.mxBleed
                         anchors.left: parent.left; anchors.right: parent.right
                         anchors.bottom: parent.bottom
                         height: 1
-                        color: Theme.soften(Theme.lookSeam, Theme.aHover)
+                        color: Theme.soften(Theme.seamInk, Theme.aHover)
                     }
 
                     Row {
@@ -1034,45 +1019,58 @@ FloatingWindow {
                                 spacing: Theme.s4
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
+                                    textFormat: Text.PlainText
                                     text: crumb.modelData.label
-                                    color: crumb.last || crumbHov.hovered ? Theme.text : Theme.textMuted
+                                    color: Theme.mxBleed ? (crumb.last || crumbHov.hovered ? Theme.mbW : Theme.mbT2) : crumb.last || crumbHov.hovered ? Theme.textValue : Theme.textSoft
                                     font.family: crumb.last ? Theme.fUiTitle : Theme.fUi
-                                    font.pixelSize: crumb.last ? Theme.tTitle : Theme.tBody
-                                    font.weight: crumb.last ? Font.DemiBold : Font.Normal
+                                    font.pixelSize: crumb.last ? (Theme.mxBleed ? Theme.typePx(22) : Theme.tTitle) : Theme.tBody
+                                    font.weight: crumb.last ? (Theme.mxBleed ? Font.Light : Font.DemiBold) : Font.Normal
                                     renderType: Theme.textCrisp
                                     HoverHandler { id: crumbHov; enabled: !crumb.last; cursorShape: Qt.PointingHandCursor }
+                                    Accessible.role: Accessible.Link
+                                    Accessible.name: crumb.modelData.label
+                                    Accessible.focusable: true
+                                    Accessible.onPressAction: win.crumbGo(crumb.modelData.to)
                                     TapHandler { enabled: !crumb.last; onTapped: win.crumbGo(crumb.modelData.to) }
                                 }
                                 Text {
                                     renderType: Theme.textCrisp
                                     visible: !crumb.last
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "›"; color: Theme.textDim
+                                    text: "›"; color: Theme.mxBleed ? Theme.mbT3 : Theme.textLabel
                                     font.family: Theme.fUi; font.pixelSize: Theme.tHead
                                 }
                             }
                         }
                     }
 
-                    SmoothRect {
+                    RoseFace {
+                        pressed: rfTap1.pressed; hot: closeHov.hovered
                         id: closeBtn
+                        bare: Theme.mxBleed
                         anchors { right: parent.right; rightMargin: Theme.s6; verticalCenter: parent.verticalCenter }
                         width: 32; height: 32; radius: Theme.r2
-                        color: Theme.soften(Theme.textDim, closeHov.hovered ? Theme.aRim : Theme.aWash)
-                        border.width: 1
-                        border.color: Theme.soften(closeHov.hovered ? Theme.danger : Theme.lookSeam, Theme.aBorder)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.textLabel, closeHov.hovered ? Theme.aRim : Theme.aWash)
+                        border.width: Theme.mxBleed ? 0 : 1
+                        border.color: Theme.soften(closeHov.hovered ? Theme.dangerMi : Theme.seamInk, Theme.aBorder)
+                        MbPool { visible: Theme.mxBleed; anchors.fill: parent; z: -1; kind: "tile"; plain: false; radius: Theme.r2; wear: false; feather: Theme.mbRow
+                            hover: closeHov.hovered || rfTap1.pressed; focused: closeBtn.activeFocus }
                         activeFocusOnTab: true
                         Keys.onReturnPressed: Bus.settingsOpen = false
                         Keys.onSpacePressed: Bus.settingsOpen = false
                         Text {
                             renderType: Theme.textCrisp
                             anchors.centerIn: parent
-                            text: "✕"; color: closeHov.hovered ? Theme.text : Theme.textMuted
+                            text: "✕"; color: Theme.mxBleed ? (closeHov.hovered ? Theme.mbW : Theme.mbT2) : closeHov.hovered ? Theme.textValue : Theme.textSoft
                             font.family: Theme.fUi; font.pixelSize: Theme.tBody
                         }
                         HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: closeHov.hovered; text: qsTr("Close Settings"); kbd: "Esc"; alignEnd: true }
-                        TapHandler { onTapped: Bus.settingsOpen = false }
+                        KitTip { mx: Theme.mx; hovered: closeHov.hovered; text: qsTr("Close Settings"); kbd: "Esc"; alignEnd: true }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Close Settings")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: Bus.settingsOpen = false
+                        TapHandler { id: rfTap1; onTapped: Bus.settingsOpen = false }
                     }
                 }
 
@@ -1130,7 +1128,8 @@ FloatingWindow {
                                 "entry": p,
                                 "tone": win.toneFor(p.cat),
                                 "colMax": win.colMax,
-                                "gutter": win.gutter
+                                "gutter": win.gutter,
+                                "roomLive": win.live
                             });
                         }
 
@@ -1153,13 +1152,13 @@ FloatingWindow {
                         renderType: Theme.textCrisp
                         anchors.centerIn: parent
                         visible: pageLoader.status === Loader.Error && win.currentKey !== ""
-                        width: Theme.px(parent.width * 0.7)
+                        width: parent.width * 0.7
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
                         text: qsTr("This page could not be loaded.\n")
                               + pageLoader.source
                               + "\n\nThe rest of Settings is unaffected."
-                        color: Theme.warn
+                        color: Theme.mxBleed ? Theme.mbW : Theme.warnMi
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
                     }
@@ -1195,7 +1194,7 @@ FloatingWindow {
                             Rectangle {
                                 required property int index
                                 width: 6; height: 6; radius: 3
-                                color: index === pageBusy.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
+                                color: index === pageBusy.step ? Theme.swText : Theme.soften(Theme.swLabel, Theme.aRule)
                             }
                         }
                     }
@@ -1213,7 +1212,7 @@ FloatingWindow {
             width: 440
             height: dropCol.implicitHeight + 2 * Theme.s4
 
-            SetSlab { anchors.fill: parent; level: 1; cornerRadius: Theme.r2 }
+            SeptSlab { anchors.fill: parent; level: 1; cornerRadius: Theme.r2 }
 
             ColumnLayout {
                 id: dropCol
@@ -1227,6 +1226,7 @@ FloatingWindow {
                     Layout.leftMargin: Theme.s5
                     Layout.topMargin: Theme.s2
                     Layout.bottomMargin: Theme.s3
+                    textFormat: Text.PlainText
                     text: win.results.length === 0
                           ? qsTr("Nothing matches “%1”").arg(win.query.trim())
                           : qsTr("%1 RESULTS").arg(win.results.length)
@@ -1234,7 +1234,7 @@ FloatingWindow {
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.DemiBold
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.mxBleed ? Theme.mbT2 : Theme.textLabel
                 }
 
                 Repeater {
@@ -1248,13 +1248,17 @@ FloatingWindow {
                         Layout.fillWidth: true
                         implicitHeight: 46
 
-                        Rectangle {
+                        MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: hit.on ? "deep" : "none"; radius: Theme.r1; wear: false
+                            feather: Theme.mbRow; hover: hitHov.hovered && !hit.on }
+                        RoseFace {
+                            bare: Theme.mxBleed
+                            plain: true; asRow: true; on: hit.on; pressed: rfTap2.pressed; hot: hitHov.hovered
                             anchors.fill: parent
                             radius: Theme.r1
-                            visible: hit.on || hitHov.hovered
-                            color: Theme.soften(Theme.paintLayers.glacier[3], hit.on ? 0.35 : 0.2)
+                            visible: (hit.on || hitHov.hovered) && !Theme.mxBleed
+                            color: Theme.soften(Theme.litLook[3], hit.on ? 0.35 : 0.2)
                             border.width: hit.on ? 1 : 0
-                            border.color: Theme.soften(Theme.tokenAccentInteractive, 0.5)
+                            border.color: Theme.soften(Theme.iceInk, 0.5)
                         }
                         RowLayout {
                             anchors.fill: parent
@@ -1265,11 +1269,12 @@ FloatingWindow {
                                 renderType: Theme.textCrisp
                                 Layout.preferredWidth: 18
                                 horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
                                 text: hit.modelData.glyph
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Black
-                                color: Theme.textMuted
+                                color: Theme.mxBleed ? Theme.mbT2 : Theme.textSoft
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -1277,21 +1282,23 @@ FloatingWindow {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: hit.modelData.hit ? hit.modelData.hit.label : hit.modelData.title
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.Medium
-                                    color: Theme.text
+                                    color: Theme.mxBleed ? Theme.mbT1 : Theme.textValue
                                     elide: Text.ElideRight
                                 }
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: (hit.cat ? hit.cat.title : "")
                                           + (hit.modelData.hit ? "  ›  " + hit.modelData.title : "")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
-                                    color: Theme.textDim
+                                    color: Theme.mxBleed ? Theme.mbT3 : Theme.textLabel
                                     elide: Text.ElideRight
                                 }
                             }
@@ -1301,7 +1308,11 @@ FloatingWindow {
                             }
                         }
                         HoverHandler { id: hitHov; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: win.openResult(hit.index) }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: hit.modelData.hit ? hit.modelData.hit.label : hit.modelData.title
+                        Accessible.focusable: true
+                        Accessible.onPressAction: win.openResult(hit.index)
+                        TapHandler { id: rfTap2; onTapped: win.openResult(hit.index) }
                     }
                 }
 
@@ -1315,7 +1326,7 @@ FloatingWindow {
                           + qsTr("↑ ↓ to move · Enter to open · Esc to clear")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
-                    color: Theme.textDim
+                    color: Theme.mxBleed ? Theme.mbT3 : Theme.textLabel
                 }
             }
         }
@@ -1401,6 +1412,17 @@ FloatingWindow {
     // way). medium / low are the icon theme's names for those states. SetDiscArt.js has no drawing
     // for either yet, so SetDisc draws the house outline shield (NyxIcons "shield": outline, no tick,
     // no fill) for both, from the row's / entry's "shield" glyph, until Foundation adds them.
+    // settings-hub-1211: what every page is doing now, for Home's rooms and the section tiles
+    readonly property SetLive live: SetLive {
+        protText: !win.protProbed ? "" : win.protScore === 3 ? qsTr("All 3 protections on") : qsTr("%1 of 3 protections on").arg(win.protScore)
+        fwText: !win.protProbed ? "" : win.protFw ? qsTr("On") : qsTr("Off: inbound is open")
+        sbText: !win.protProbed ? "" : win.protSb ? qsTr("On") : qsTr("Off")
+        userText: win.machineFact("realname") !== "" ? win.machineFact("realname") : win.machineFact("user")
+        hostText: win.machineFact("model") !== "" ? win.machineFact("model") : win.machineFact("host")
+        cpuText: win.machineFact("cpu")
+        mf: ({ user: win.machineFact("user"), host: win.machineFact("host"), model: win.machineFact("model"), cpu: win.machineFact("cpu"), mem: win.machineFact("mem"), os: win.machineFact("os"), kernel: win.machineFact("kernel"),
+               admin: win.machineFact("admin") === "yes" || win.machineFact("admindb") === "yes" ? "yes" : "", avatar: win.machineFact("avatar"), prot: win.protProbed, fw: win.protFw, enc: win.protEnc, sb: win.protSb, score: win.protScore })
+    }
     readonly property string protDisc: !win.protProbed ? "security-medium"
                                        : (win.protScore === 3 ? "security-high"
                                           : (win.protScore === 0 ? "security-low" : "security-medium"))
@@ -1448,6 +1470,7 @@ FloatingWindow {
             contentHeight: homeCol.implicitHeight + 2 * Theme.s8
             boundsBehavior: Flickable.StopAtBounds
             ScrollRail { flick: homeFlick }
+            Connections { target: homeFlick.Window.window; ignoreUnknownSignals: true; function onActiveFocusItemChanged() { win.revealIn(homeFlick); } }      // Tab into a tile below the fold brings it up (settings-hub-1211)
 
             // Protection: the window's probe (win.prot*), run again each time Home is built.
             Component.onCompleted: win.probeProtection()
@@ -1469,10 +1492,75 @@ FloatingWindow {
                 // GRAMMAR s3: the one column, centred in the content area, pixel-snapped
                 x: Math.max(win.gutter, Math.round((homeFlick.width - width) / 2))
                 y: Theme.s8
-                width: Math.max(0, Math.min(win.colMax, homeFlick.width - 2 * win.gutter))
+                width: Math.max(0, Math.min(win.tileMax, homeFlick.width - 2 * win.gutter))
                 spacing: Theme.s9
 
+                // ══ settings-hub-1211 · black from the glass: who you are and how the machine is doing, at a glance ══
+                Loader { Layout.fillWidth: true; active: Theme.mxBleed; visible: active; sourceComponent: SetHero {
+                    id: homeHero
+                    artItem: Component { Item {
+                        SetAvatar { id: homeAv; anchors.horizontalCenter: parent.horizontalCenter; y: Math.max(8, Math.round((parent.height - 118) / 2)); size: 76
+                            source: win.machineFact("avatar"); initials: win.initialsOf(win.machineFact("realname") !== "" ? win.machineFact("realname") : win.machineFact("user")) }
+                        MbT { anchors.horizontalCenter: parent.horizontalCenter; anchors.top: homeAv.bottom; anchors.topMargin: 10; width: Math.min(Math.ceil(implicitWidth), parent.width); px: 11; tone: 2; elide: Text.ElideRight; text: win.machineFact("user") }
+                        MbT { anchors.horizontalCenter: parent.horizontalCenter; anchors.top: homeAv.bottom; anchors.topMargin: 26; width: Math.min(Math.ceil(implicitWidth), parent.width); px: 10; tone: 3; elide: Text.ElideRight; text: win.machineFact("host") }
+                    } }
+                    title: win.machineFact("realname") !== "" ? win.machineFact("realname") : win.machineFact("user") !== "" ? win.machineFact("user") : qsTr("Your account")
+                    status: win.machineFact("admin") === "yes" || win.machineFact("admindb") === "yes" ? qsTr("Administrator") : win.machineFact("user") !== "" ? qsTr("Standard account") : ""
+                    sub: [win.machineFact("model"), win.machineFact("cpu").replace(/ w\/.*$/, "").replace(/ with .*$/, ""), win.machineFact("mem")].filter(function (x) { return x !== ""; }).join(" · ")
+                    reads: [
+                        { label: qsTr("Protection"), value: win.protProbed ? win.protScore + "/3" : "", pips: 3, pipsOn: win.protScore,
+                          note: !win.protProbed ? qsTr("Checking…") : win.protScore === 3 ? qsTr("Firewall, encryption and Secure Boot") : !win.protFw ? qsTr("Firewall is off") : !win.protEnc ? qsTr("No encrypted volume") : qsTr("Secure Boot is off"),
+                          hot: win.protProbed && !win.protFw, go: function () { win.openKey(!win.protFw ? "firewall" : !win.protSb ? "secboot" : "security"); } },
+                        { label: qsTr("Storage"), value: homeFlick.diskKnown ? String(Sys.diskPercent) : "", unit: "%", frac: homeFlick.diskKnown ? Sys.diskPercent / 100 : 0,
+                          hot: homeFlick.diskKnown && Sys.diskPercent >= 90, hotText: qsTr("FULL"), note: homeFlick.diskKnown ? qsTr("%1 used").arg(Sys.diskText) : qsTr("Measuring…"), go: function () { win.openKey("storage"); } },
+                        { label: qsTr("Updates"), value: UpdateWatch.checkedAt > 0 || UpdateWatch.count > 0 ? String(UpdateWatch.count) : "",
+                          note: UpdateWatch.restartNeeded ? qsTr("Restart to finish") : UpdateWatch.count > 0 ? qsTr("waiting to install") : UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked yet"), go: function () { win.openKey("updates"); } },
+                        Sys.hasBattery ? { label: qsTr("Battery"), value: String(Sys.batteryPercent), unit: "%", frac: Sys.batteryPercent / 100, hot: Sys.batteryPercent <= 10 && !Sys.batteryCharging, hotText: qsTr("LOW"),
+                          note: String(Sys.batteryStatusWord), go: function () { win.openKey("power"); } }
+                                       : { label: qsTr("Memory"), value: Sys.memText !== "" ? String(Sys.memPercent) : "", unit: "%", frac: Sys.memText !== "" ? Sys.memPercent / 100 : 0, note: Sys.memText, go: function () { win.openKey("health"); } }
+                    ]
+                    SetButton { text: qsTr("Your account"); icon: "user"; onClicked: win.openKey("account") }
+                    SetButton { text: qsTr("About this computer"); icon: "info"; onClicked: win.openKey("about") }
+                    SetButton { text: qsTr("Find a setting"); icon: "search"; onClicked: { search.forceActiveFocus(); search.selectAll(); } }
+                } }
+                // what needs you: only when something does, each with the one thing to press
+                Loader { id: needs; Layout.fillWidth: true; active: Theme.mxBleed; visible: active && item && item.n > 0; sourceComponent: SetCard {
+                    readonly property int n: (nRestart.available ? 1 : 0) + (nFw.available ? 1 : 0) + (nDisk.available ? 1 : 0) + (nNet.available ? 1 : 0)
+                    heading: qsTr("Needs you")
+                    SetRow { id: nRestart; available: UpdateWatch.restartNeeded; icon: "power"; title: qsTr("Restart to finish updating")
+                        sub: UpdateWatch.restartWhat !== "" ? UpdateWatch.restartWhat.charAt(0).toUpperCase() + UpdateWatch.restartWhat.slice(1) : qsTr("Parts of the system were updated and are waiting for a restart"); navigates: true; onActivated: win.openKey("updates") }
+                    SetRow { id: nFw; available: win.protProbed && !win.protFw; icon: "shield"; title: qsTr("The firewall is off")
+                        sub: qsTr("Anything on your network can reach this computer"); navigates: true; onActivated: win.openKey("firewall") }
+                    SetRow { id: nDisk; available: homeFlick.diskKnown && Sys.diskPercent >= 90; icon: "disk"; title: qsTr("The disk is nearly full")
+                        sub: homeFlick.diskKnown ? qsTr("%1 used").arg(Sys.diskText) : ""; navigates: true; onActivated: win.openKey("storage") }
+                    SetRow { id: nNet; available: NetWatch.portal; icon: "wifi"; title: qsTr("This network wants you to sign in"); sub: Sys.wifiName; navigates: true; onActivated: win.openKey("network") }
+                } }
+                // the things people flip most: the switch flips it here, the tile opens its page
+                Loader { Layout.fillWidth: true; active: Theme.mxBleed; visible: active; sourceComponent: SetCard {
+                    heading: qsTr("Quick"); bare: true
+                    GridLayout {
+                        Layout.fillWidth: true; columns: homeCol.width >= 1000 * Theme.typeScale ? 4 : Theme.typeScale >= 1.5 ? 1 : 2; columnSpacing: Theme.s5; rowSpacing: Theme.s5
+                        SetNavTile { quick: true; columns: parent.columns; glyph: "wifi"; title: qsTr("Wi-Fi"); visible: Sys.hasWifi; line: win.live.of("network"); checked: Sys.wifiOn
+                            onToggled: Sys.toggleWifi(); onActivated: win.openKey("network") }
+                        SetNavTile { quick: true; columns: parent.columns; glyph: "bt"; title: qsTr("Bluetooth"); visible: Sys.btAdapter !== null; line: win.live.of("bluetooth"); checked: Sys.btOn
+                            onToggled: Sys.toggleBt(); onActivated: win.openKey("bluetooth") }
+                        SetNavTile { quick: true; columns: parent.columns; glyph: Sys.muted ? "sound-off" : "sound-high"; title: qsTr("Sound"); visible: !!Sys.sink; line: win.live.of("sound"); checked: !Sys.muted
+                            onToggled: Sys.toggleMute(); onActivated: win.openKey("sound") }
+                        SetNavTile { quick: true; columns: parent.columns; glyph: "bell"; title: qsTr("Do not disturb"); line: Sys.dnd ? qsTr("On · alerts wait quietly") : qsTr("Off · alerts show as they arrive"); checked: Sys.dnd
+                            onToggled: function (v) { Sys.dnd = v; } onActivated: win.openKey("notifications") }
+                    }
+                } }
+                Loader { Layout.fillWidth: true; active: Theme.mxBleed; visible: active; sourceComponent: SetCard {
+                    heading: qsTr("Rooms"); bare: true
+                    SetTileField {
+                        live: win.live
+                        pages: SettingsCatalog.categories.map(function (c) { return { key: "room:" + c.id, title: c.title, blurb: c.blurb }; })
+                        onOpenKey: function (k) { win.openCategory(k.slice(5)); }
+                    }
+                } }
+
                 SetCard {
+                    visible: !Theme.mxBleed
                     heading: qsTr("Account")
                     SetRow {
                         // the machine facts arrive a moment after the window is made: a plain name until then,
@@ -1502,6 +1590,7 @@ FloatingWindow {
                 }
 
                 SetCard {
+                    visible: !Theme.mxBleed
                     heading: qsTr("Status")
                     SetRow {
                         disc: win.protDisc
@@ -1550,6 +1639,7 @@ FloatingWindow {
                 }
 
                 SetCard {
+                    visible: !Theme.mxBleed
                     heading: qsTr("Quick")
                     SetRow {
                         disc: "network-wireless"
@@ -1584,6 +1674,7 @@ FloatingWindow {
                 }
 
                 SetCard {
+                    visible: !Theme.mxBleed
                     heading: qsTr("Rooms")
                     Repeater {
                         model: SettingsCatalog.categories
@@ -1623,27 +1714,56 @@ FloatingWindow {
             contentHeight: landCol.implicitHeight + 2 * Theme.s8
             boundsBehavior: Flickable.StopAtBounds
             ScrollRail { flick: landFlick }
+            Connections { target: landFlick.Window.window; ignoreUnknownSignals: true; function onActiveFocusItemChanged() { win.revealIn(landFlick); } }      // Tab into a tile below the fold brings it up (settings-hub-1211)
 
             ColumnLayout {
                 id: landCol
                 // GRAMMAR s3: centred in the content area, pixel-snapped
                 x: Math.max(win.gutter, Math.round((landFlick.width - width) / 2))
                 y: Theme.s8
-                width: Math.max(0, Math.min(win.colMax, landFlick.width - 2 * win.gutter))
+                width: Math.max(0, Math.min(win.tileMax, landFlick.width - 2 * win.gutter))
                 spacing: Theme.s9
                 // (no intro line: the approved pages open on their first section. The section's
                 // one-line description is the caption of its row on Home ▸ ROOMS.)
 
+                // the sections as tiles. One-page sections stand together (Sharing · Firmware), and what is left of the window under
+                // the hero is dealt out to the rows, so a room with two pages fills it as well as one with seven
+                readonly property var secs: {
+                    var a = SettingsCatalog.sectionsOf(win.currentCategory), out = [];
+                    for (var i = 0; i < a.length; i++) {
+                        var last = out.length > 0 ? out[out.length - 1] : null;
+                        if (Theme.mxBleed && last && last.title !== "" && a[i].pages.length === 1) { last.title += " · " + a[i].title; last.pages = last.pages.concat(a[i].pages); }
+                        else out.push({ title: a[i].title, pages: a[i].pages.slice() });
+                    }
+                    return out;
+                }
+                readonly property int most: Math.max(1, Math.floor((landCol.width + 14) / (262 * Theme.typeScale + 14)))
+                readonly property int rowsAll: { var n = 0; for (var i = 0; i < landCol.secs.length; i++) n += Math.ceil(landCol.secs[i].pages.length / landCol.most); return Math.max(1, n); }
+                readonly property int fixedH: { var h = 0; for (var i = 0; i < landCol.secs.length; i++) h += Theme.s9 + (landCol.secs[i].title !== "" ? 20 + Theme.s4 : 0) + 14 * (Math.ceil(landCol.secs[i].pages.length / landCol.most) - 1); return h; }
+                readonly property int rowH: Math.floor((landFlick.height - 2 * Theme.s8 - landHero.height - landCol.fixedH) / landCol.rowsAll)
+
+                Loader { id: landHero; Layout.fillWidth: true; active: Theme.mxBleed && win.currentCategory !== ""; visible: active; sourceComponent: SetRoomHero {
+                    room: win.currentCategory; live: win.live
+                    facts: win.live.mf
+                    onOpenKey: function (k) { win.openKey(k); }
+                } }
                 Repeater {
-                    model: SettingsCatalog.sectionsOf(win.currentCategory)
+                    model: landCol.secs
                     delegate: SetCard {
                         id: secCard
                         required property var modelData
                         heading: secCard.modelData.title
                         tone: win.tone
+                        bare: Theme.mxBleed
+
+                        // settings-hub-1211: each page is a tile with what it is doing now (SetLive), not a line in a list
+                        Loader { Layout.fillWidth: true; active: Theme.mxBleed; visible: active; sourceComponent: SetTileField {
+                            pages: secCard.modelData.pages; live: win.live; most: landCol.most; rowH: landCol.rowH
+                            onOpenKey: function (k) { win.openKey(k); }
+                        } }
 
                         Repeater {
-                            model: secCard.modelData.pages
+                            model: Theme.mxBleed ? [] : secCard.modelData.pages
                             delegate: SetRow {
                                 required property var modelData
                                 glyph: modelData.glyph

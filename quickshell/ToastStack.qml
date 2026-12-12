@@ -115,7 +115,7 @@ Item {
         stack.progCancels = m;
         var i = stack.rowForProg(id);
         if (i < 0) {
-            stack.push({ summary: summary, body: body, appName: "Store", progId: id, progress: value });
+            stack.push({ summary: summary, body: body, appName: String(id).indexOf("phone-") === 0 ? "Phone" : "Store", progId: id, progress: value });
             return;
         }
         toastModel.setProperty(i, "summary", String(summary));
@@ -179,14 +179,6 @@ Item {
         for (var k = 0; k < keys.length; k++)
             stack.closeKey(keys[k]);
     }
-    // Close every live card with this summary + app (a warning that stopped being true).
-    function closeMatching(summary, appName) {
-        for (var i = 0; i < toastModel.count; i++) {
-            var r = toastModel.get(i);
-            if (!r.gone && r.summary === summary && r.appName === appName)
-                stack.closeKey(r.key);
-        }
-    }
     // Esc: the newest live card (the last row; for a bottom corner it is the one nearest the corner).
     function dismissNewest() {
         var keys = stack.liveKeys();
@@ -239,7 +231,8 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: stack.overflow > 0 ? Theme.s8 : 0
             visible: stack.overflow > 0
-            SmoothRect {
+            RoseFace {
+                small: true; still: true; spillA: 0; roseRadius: height / 2
                 anchors.right: stack.atLeft ? undefined : parent.right
                 anchors.left: stack.atLeft ? parent.left : undefined
                 anchors.verticalCenter: parent.verticalCenter
@@ -248,12 +241,12 @@ Item {
                 radius: height / 2
                 color: Theme.soften(Theme.elevated, 0.90)
                 border.width: 1
-                border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
+                border.color: Theme.soften(Theme.seamInk, Theme.aBorder)
                 Text {
                     id: pillText
                     anchors.centerIn: parent
                     text: qsTr("+%1 more waiting").arg(stack.overflow)
-                    color: Theme.textMuted
+                    color: Theme.swBody
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
@@ -346,6 +339,8 @@ Item {
 
                     summary: slot.summary
                     body: slot.body
+                    appName: slot.appName
+                    at: slot.at
                     urgency: slot.urgency
                     stayMs: stack.stayMs
                     running: slot.shown && !slot.lit && !slot.gone && slot.progress < -1.5

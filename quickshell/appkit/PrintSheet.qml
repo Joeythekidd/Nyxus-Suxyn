@@ -267,10 +267,9 @@ Item {
     }
 
     Rectangle {
-        Accessible.ignored: true
         anchors.fill: parent
         opacity: sh._p
-        color: Theme.soften(Theme.void_, 0.72)
+        color: Theme.soften(Theme.swaVoid, 0.72)
         MouseArea { anchors.fill: parent; onClicked: { } }
     }
 
@@ -305,18 +304,18 @@ Item {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s4
-                    NyxIcon { name: "printer"; size: 20; color: Theme.text }
+                    NyxIcon { name: "printer"; size: 20; color: Theme.swaTextValue }
                     Text {
                         renderType: Theme.textCrisp
                         text: qsTr("Print")
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                     }
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: sh.heading
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                         font.family: Theme.fUi; font.pixelSize: Theme.tBody
                         elide: Text.ElideMiddle
                     }
@@ -336,12 +335,13 @@ Item {
                             id: pvArea
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            Rectangle {
+                            RoseFace {
+                                plain: true; asWell: true
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: Theme.soften(Theme.void_, 0.55)
+                                color: Theme.soften(Theme.swaVoid, 0.55)
                                 border.width: 1
-                                border.color: Theme.soften(Theme.lookSeam, Theme.aStrong)
+                                border.color: Theme.soften(Theme.swaSeamInk, Theme.aStrong)
                             }
                             Item {
                                 id: paperBox
@@ -349,9 +349,9 @@ Item {
                                 readonly property real maxW: pvArea.width - 2 * Theme.s5
                                 readonly property real maxH: pvArea.height - 2 * Theme.s5
                                 width: Math.min(maxW, maxH * ar)
-                                height: Theme.px(width / ar)
+                                height: width / ar
                                 anchors.centerIn: parent
-                                Rectangle { anchors.fill: parent; color: ContentPalette.white2 }
+                                Rectangle { anchors.fill: parent; color: "#ffffff" }
                                 Image {
                                     anchors.fill: parent
                                     source: sh.previewPath !== "" ? "file://" + sh.previewPath : ""
@@ -361,7 +361,7 @@ Item {
                                     asynchronous: true
                                     opacity: sh.previewBusy ? 0.55 : 1.0
                                 }
-                                Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.lookSeam, 0.5) }
+                                Rectangle { anchors.fill: parent; color: "transparent"; border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.5) }
                             }
                             Text {
                                 renderType: Theme.textCrisp
@@ -369,7 +369,7 @@ Item {
                                 width: parent.width - 2 * Theme.s6
                                 visible: sh.previewErr !== ""
                                 text: sh.previewErr
-                                color: Theme.danger
+                                color: Theme.swaDangerMi
                                 wrapMode: Text.Wrap
                                 horizontalAlignment: Text.AlignHCenter
                                 font.family: Theme.fUi; font.pixelSize: Theme.tBody
@@ -384,8 +384,8 @@ Item {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
                                 text: qsTr("Page %1 of %2").arg(sh.page).arg(sh.pages)
-                                color: Theme.textMuted
-                                font.family: Theme.fNum; font.pixelSize: Theme.tLabel
+                                color: Theme.swaTextSoft
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel
                             }
                             SetButton { text: "›"; small: true; ghost: true; enabled: sh.page < sh.pages; onClicked: sh.page++ }
                         }
@@ -404,7 +404,7 @@ Item {
                             visible: sh.svc !== "ok"
                             spacing: Theme.s5
                             Item { Layout.fillHeight: true }
-                            NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "printer"; size: 40; color: Theme.textDim }
+                            NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "printer"; size: 40; color: Theme.swaTextLabel }
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
@@ -413,7 +413,7 @@ Item {
                                     : sh.svc === "none" ? qsTr("No printer is installed")
                                     : sh.svc === "service" ? qsTr("The print service is not running")
                                     : qsTr("Printing is not set up")
-                                color: Theme.text
+                                color: Theme.swaTextValue
                                 font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                             }
                             Text {
@@ -425,7 +425,7 @@ Item {
                                 text: sh.svc === "none" ? qsTr("Add a printer in Settings and it will be here the next time you print. The preview on the left is what would come out.")
                                     : sh.svc === "service" ? qsTr("The system's print service (CUPS) did not answer. Start it, or add a printer in Settings, then try again.")
                                     : (sh.svcMsg !== "" ? sh.svcMsg : qsTr("This computer has no print software."))
-                                color: Theme.textMuted
+                                color: Theme.swaTextSoft
                                 font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             }
                             SetButton {
@@ -443,7 +443,7 @@ Item {
                             visible: sh.svc === "ok"
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Printer"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Printer"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 id: printerPick
                                 Layout.fillWidth: true
@@ -466,7 +466,7 @@ Item {
                             visible: sh.svc === "ok"
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Copies"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Copies"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetButton { text: "−"; small: true; ghost: true; enabled: sh.copies > 1; onClicked: sh.copies = Math.max(1, sh.copies - 1) }
                             SetField {
                                 id: copiesField
@@ -486,7 +486,7 @@ Item {
                             visible: sh.svc === "ok"
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Pages"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Pages"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 segmentLimit: 3
                                 defaultValue: sh.rangeAll ? "all" : "range"
@@ -509,7 +509,7 @@ Item {
                             visible: sh.svc === "ok" && sh.isPhotos
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Layout"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Layout"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 id: layoutPick
                                 Layout.fillWidth: true
@@ -530,7 +530,7 @@ Item {
                             visible: sh.svc === "ok"
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Orientation"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Orientation"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 segmentLimit: 3
                                 defaultValue: sh.orient
@@ -544,7 +544,7 @@ Item {
                             visible: sh.svc === "ok"
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Paper"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Paper"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 id: paperPick
                                 Layout.fillWidth: true
@@ -564,7 +564,7 @@ Item {
                             visible: sh.svc === "ok"
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Colour"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Colour"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 enabled: !!(sh.caps && sh.caps.canColour && sh.caps.canGrey) || !(sh.caps && sh.caps.colourKey)
                                 segmentLimit: 3
@@ -576,7 +576,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 visible: !!(sh.caps && sh.caps.colourKey && !sh.caps.canColour)
                                 text: qsTr("Black and white printer")
-                                color: Theme.textDim
+                                color: Theme.swaTextLabel
                                 font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                             }
                             Item { Layout.fillWidth: true }
@@ -586,7 +586,7 @@ Item {
                             visible: sh.svc === "ok" && !!(sh.caps && sh.caps.duplex)
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Two-sided"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: qsTr("Two-sided"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 segmentLimit: 3
                                 defaultValue: sh.sides
@@ -605,7 +605,7 @@ Item {
                             visible: sh.svc === "ok" && (sh.docKind === "image" || (sh.isPhotos && sh.layout !== "contact") || (sh.src && sh.src.kind === "file" && String(sh.src.path || "").toLowerCase().slice(-4) === ".pdf"))
                             Layout.fillWidth: true
                             spacing: Theme.s4
-                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: sh.isPhotos ? qsTr("In the frame") : qsTr("Scale"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                            Text { Layout.preferredWidth: 96; renderType: Theme.textCrisp; text: sh.isPhotos ? qsTr("In the frame") : qsTr("Scale"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                             SetChoice {
                                 segmentLimit: 3
                                 defaultValue: sh.fit ? "fit" : "full"
@@ -633,7 +633,7 @@ Item {
                             : (sh.svc === "ok" && !sh.rangeValid) ? qsTr("The page range is not valid. This document has %1 pages. Write it like 1-3, 5.").arg(sh.pages)
                             : sh.svc === "ok" ? (sh.sheetsCount === 1 ? qsTr("1 page") : qsTr("%1 pages").arg(sh.sheetsCount)) + (sh.copies > 1 ? qsTr(" × %1 copies").arg(sh.copies) : "")
                             : ""
-                        color: (sh.sendErr !== "" || (sh.svc === "ok" && !sh.rangeValid)) ? Theme.danger : Theme.textMuted
+                        color: (sh.sendErr !== "" || (sh.svc === "ok" && !sh.rangeValid)) ? Theme.swaDangerMi : Theme.swaTextSoft
                         font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                     }
                     SetButton { text: qsTr("Cancel"); small: true; ghost: true; onClicked: sh.cancel() }

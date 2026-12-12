@@ -73,6 +73,9 @@ Item {
     // second gradient API. Default leaves every existing caller unmoved.
     property real gradMidPos: 0.5
     readonly property bool _grad: gradTop.a > 0
+    // Pool depth tint (see swell.frag): swell alpha over the pools, and how far the seam takes the pool colour. 0 = off.
+    property real poolThin: 0
+    property real poolPick: 0
 
     // The seam. A card's 1 px outline is its own layer in this build, and it
     // is a Rectangle too — so it needs cutting for exactly the same reason the
@@ -126,5 +129,11 @@ Item {
         property color colStroke: cut._stroked ? cut.borderColor : "transparent"
         property real strokeW: cut._stroked ? cut.borderWidth : 0
         property real solid: cut._grad ? 0 : 1
+        property real poolReach: Theme.glassPoolReach
+        property real poolThin: cut.poolThin
+        property real seamPick: cut.poolPick
+        property real seamPickA: Theme.glassSeamPickA
+        property vector4d poolPlum: Qt.vector4d(Theme.glassPoolA.x, Theme.glassPoolA.y, Theme.glassPoolA.z, 1)
+        property vector4d poolTeal: Qt.vector4d(Theme.glassPoolB.x, Theme.glassPoolB.y, Theme.glassPoolB.z, 1)
     }
 }

@@ -1,0 +1,27 @@
+# check-ship-drift.py allow list: names the gate reads as a command / file that are NOT shipped programs.
+# FORMAT: <name> or <kind>:<name>   <reason>     (kind = command | file | type | qmldir)
+# Every line needs a reason. Never list a real program here to get a bake through: ship it instead.
+
+command:nyxus-cards          AppIconRule.qml / SetAppIcon.qml bareNyxus: an ICON name list, nothing is launched
+command:nyxus-mail-msg       Mail.qml: a Drag.keys / DropArea keys string, nothing is launched
+command:nyxus-draft-base     Notes.qml / notes-io.py: a text marker at the start of a draft, nothing is launched
+command:nyxus-clip           help-io.py: a regex that LABELS a Hyprland bind in Help > Keys; the shell never runs it
+command:nyxus-lock           help-io.py: a regex that LABELS a Hyprland bind in Help > Keys; the shell never runs it
+command:nyxus-homepod-voice  optional owner helper (personal/bin); SetPageSound probes `command -v` and hides the HomePod card without it
+
+# --- hardening pass 2026-12-11 (gate-harden-1211): bin/ scan, array/property literals ---
+command:nyxus-supervisor     Sysmon.qml: a process-NAME list the Sysmon page labels (pipewire, wireplumber, ...); never launched
+command:nyxus-probe          browser-io.py: the attribute key of a `secret-tool lookup`, not a program
+command:suxyn-magma-crucible bin/nyxus-gen-wall: a wallpaper SLUG (theme id), not a program
+command:suxyn-magma-forge    bin/nyxus-gen-wall: a wallpaper SLUG (theme id), not a program
+command:suxyn-plum-cryo      bin/nyxus-gen-wall: a wallpaper SLUG (theme id), not a program
+command:nyxus-galaxy         bin/nyxus-kde-look: a qt6ct colour-scheme file stem, not a program
+command:nyxus-tools          bin/nyxus-update: a pacman PACKAGE name, not a program
+command:nyxus-apps           libexec/nyxus-updater-helper ADOPTABLE: a pacman PACKAGE name, not a program (M-13)
+command:nyxus-vm             bin/nyxus-vm-keys: a runtime directory name ($XDG_RUNTIME_DIR/nyxus-vm/qmp.sock), not a program
+command:nyxus-toast          nyxus_brain_core.py: guarded by shutil.which("nyxus-toast"); an optional notifier, skipped when absent
+command:nyxus-usb-watch      nyxus_usb_watch.py: a logger label; the service runs /opt/nyxus/nyxus_usb_watch.py directly
+command:nyxus-board-say      bin/nyxus-bake-watch: guarded by `command -v nyxus-board-say || true`; owner release-board helper in personal/bin
+
+# --- B-1 resync 12-11 (live fa95a9b1 brought into quickshell/) ---
+command:nyxus-accesskeys     m-42 key filter: quickshell/scripts/nyxus_accesskeys.py names itself; the command only exists once quickshell/scripts/install-a11y-input.sh (owner step, not yet applied live or baked into the image) installs it AND writes its exec-once. Nothing in the shipped image runs it until then. Follow-up: bake the a11y service into the ISO.

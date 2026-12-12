@@ -19,14 +19,19 @@ Item {
     Accessible.role: Accessible.PageTab
     Accessible.name: tab.text
 
-    SetEtch {
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): the current tab is the deepest pool, hover deepens one; no etched edge
+    MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: tab.current ? "deep" : "none"; radius: 10; wear: false
+        feather: tab.current ? Theme.mbRow : Theme.mbHover; hover: hh.hovered && !tab.current; focused: tab.activeFocus }
+    MbMark { visible: Theme.mxBleed; on: tab.current && Theme.chosenBar; under: true }     // a tab had no point: the bar only
+    SetEtch { mx: Theme.mx
+        visible: !Theme.mxBleed
         anchors.fill: parent
         cut: Theme.instChamferSm
         edge: tab.current ? FaceKit.instLit : hh.hovered ? FaceKit.instLine : FaceKit.instLineSoft
         fill: tab.current ? FaceKit.instWashHot : "transparent"
     }
     Rectangle {
-        visible: tab.current
+        visible: tab.current && !Theme.rose && !Theme.mxBleed
         anchors.left: parent.left; anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.leftMargin: Theme.s2; anchors.rightMargin: Theme.s2
@@ -36,6 +41,7 @@ Item {
     Text {
         id: lab
         anchors.centerIn: parent
+        textFormat: Text.PlainText
         text: tab.text.toUpperCase()
         color: tab.current ? FaceKit.text : hh.hovered ? FaceKit.text : FaceKit.instDim
         font.family: FaceKit.fNum

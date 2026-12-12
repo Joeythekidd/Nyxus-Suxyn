@@ -6,7 +6,7 @@
 import QtQuick
 import QtQuick.Layouts
 
-// this was a ROW -- label | track | readout -- so two fixed text
+// TRK-1808: this was a ROW -- label | track | readout -- so two fixed text
 // columns ate 140 px of a 284 px pane and the meter itself was a ~140 px stub
 // between them. It is now a COLUMN: the label and the readout share one line,
 // and the track gets the whole width underneath. Every caller already places
@@ -29,21 +29,9 @@ ColumnLayout {
     // the caller says `hot`. The property stays declared so that the call
     // sites still passing it keep LOADING -- see the module docstring.
     property bool banded: true
-    readonly property color markOn: meter.hot
-                                    ? (Theme.lookMagma ? Theme.goldGlow : Theme.paintLayers.magma[5])
-                                    : meter.warn
-                                      ? (Theme.lookMagma
-                                         ? Qt.color(Theme.paintLayers.magma[6])
-                                         : Qt.color(Theme.paintLayers.magma[0]))
-                                      : Theme.paintLayers.glacier[5]
-    // Catch-light and the readout. magma stops are hex STRINGS. Qt.color()
-    // before .r (PQ 08-21); Theme.soften(markPeak) reads channels.
-    readonly property color markPeak: (!meter.hot && !meter.warn)
-                                      ? Theme.paintLayers.glacier[6]
-                                      : Theme.lookMagma
-                                        ? (meter.hot ? Theme.goldGlow
-                                                     : Qt.color(Theme.paintLayers.magma[6]))
-                                        : Qt.color(Theme.paintLayers.magma[0])
+    // amber only AT the limit (a real warning); near it the mark stays ice (Midnight Ink review)
+    readonly property color markOn: Theme.mxBleed ? Theme.mbW : (meter.hot ? Theme.matteWarn : Theme.litLook[5])
+    readonly property color markPeak: Theme.mxBleed ? Theme.mbW : (meter.hot ? Theme.matteWarnGlow : Theme.litLook[6])
 
     spacing: Theme.s3
 
@@ -63,8 +51,9 @@ ColumnLayout {
         x: 0
         y: 0
         width: Math.max(0, meterReadout.x - Theme.s5)
+        textFormat: Text.PlainText
         text: meter.label
-        color: Theme.textMuted
+        color: Theme.swBody
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         elide: Text.ElideRight
@@ -75,8 +64,9 @@ ColumnLayout {
         renderType: Theme.textCrisp
         x: Math.round(meterHead.width - implicitWidth)
         y: Math.round(meterLabel.y + meterLabel.baselineOffset - baselineOffset)
+        textFormat: Text.PlainText
         text: meter.readout
-        color: (meter.hot || meter.warn) ? meter.markPeak : Theme.tokenAccentPrimary
+        color: meter.hot ? meter.markPeak : Theme.swPrime
         font.family: Theme.fNum
         font.pixelSize: Theme.tMicro
     }
@@ -98,11 +88,15 @@ ColumnLayout {
         // meter has no cap and stays a short track. The 4 px well + 4 px fill
         // catch-light are the cut-glass that fits, and none of the part that
         // does not.
-        color: Theme.shelfDeep
+        color: Theme.rose ? "transparent" : Theme.shelfDeep
+        // ROSE: the one groove; copper only when the caller says it is hot
+        RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6
+            warm: false; tint: meter.hot ? (Theme.mxBleed ? Theme.mbW : Theme.matteWarn) : "transparent"; fillW: Math.round(width * Math.max(0, Math.min(1, meter.value))) }
 
         // Inner well — the cut inside the glass. 4 px at the top of the
         // groove. Not a 1 px hairline (Calendar: 2 px was invisible).
         Rectangle {
+            visible: !Theme.rose
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
@@ -118,6 +112,7 @@ ColumnLayout {
         }
 
         Item {
+            visible: !Theme.rose
             anchors.fill: parent
             clip: true
 

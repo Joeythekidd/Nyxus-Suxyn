@@ -28,8 +28,7 @@ Item {
         x: tach.cx - tach.r - 8; y: tach.cy - tach.r - 8
         width: 2 * tach.r + 16; height: 2 * tach.r + 16
         layer.enabled: true
-        layer.textureSize: Theme.texSize(width, height)
-        layer.smooth: true
+        layer.smooth: false
         Item {
             x: -(tach.cx - tach.r - 8); y: -(tach.cy - tach.r - 8)
             FaceDisc {
@@ -52,7 +51,7 @@ Item {
             Shape {
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
-                    strokeColor: FaceKit.a(FaceKit.l5, 0.85); strokeWidth: 1.4; fillColor: "transparent"   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                    strokeColor: FaceKit.a(FaceKit.l5, 0.85); strokeWidth: 1.4; fillColor: "transparent"
                     PathSvg {
                         path: {
                             var p = "";

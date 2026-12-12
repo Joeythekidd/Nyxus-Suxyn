@@ -155,7 +155,7 @@ FocusScope {
     // ── the veil ──
     Rectangle {
         anchors.fill: parent
-        color: Theme.soften(Theme.void_, 0.62)
+        color: Theme.soften(Theme.swaVoid, 0.62)
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: sh.close(); onWheel: function (w) { w.accepted = true; } }
     }
     Keys.onPressed: function (ev) {
@@ -178,18 +178,18 @@ FocusScope {
         anchors.centerIn: parent
         width: Math.min(sc.cardW, parent.width - 2 * Theme.s8)
         height: Math.min(scCol.implicitHeight + 2 * Theme.s7, parent.height - 2 * Theme.s7)
-        StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 3; lifted: true; floorOn: true; ground: Theme.elevated }
+        StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 3; lifted: true; floorOn: true; ground: Theme.swaElevated }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons }
         ColumnLayout {
             id: scCol
             x: Theme.s7; y: Theme.s7
             width: sc.width - 2 * Theme.s7
             spacing: Theme.s4
-            Text { text: sc.title; color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+            Text { textFormat: Text.PlainText; text: sc.title; color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
         }
     }
     component Label: Text {
-        color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+        color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
     }
 
     // ══ NAME ══
@@ -223,7 +223,7 @@ FocusScope {
                 Layout.preferredWidth: 280
                 Layout.alignment: Qt.AlignTop
                 spacing: Theme.s3
-                MediaArt {
+                MediaArt { bleed: Theme.mxBleed
                     Layout.preferredWidth: 180; Layout.preferredHeight: 180
                     art: sh.infoTrack ? sh.infoTrack.art : ""
                     seed: sh.infoTrack ? (sh.infoTrack.album || sh.infoTrack.title) : ""
@@ -250,8 +250,8 @@ FocusScope {
                     delegate: RowLayout {
                         required property var modelData
                         Layout.fillWidth: true
-                        Label { Layout.preferredWidth: 96; text: modelData.k }
-                        Text { Layout.fillWidth: true; text: modelData.v; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Label { renderType: Theme.textCrisp; Layout.preferredWidth: 96; text: modelData.k }
+                        Text { Layout.fillWidth: true; text: modelData.v; color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                 }
                 Row {
@@ -263,7 +263,7 @@ FocusScope {
                             required property int index
                             width: 20; height: 20
                             readonly property int cur: sh.infoTrack ? sh.a.ratingOf(sh.infoTrack) : 0
-                            MediaGlyph { anchors.centerIn: parent; name: is.cur > is.index ? "star-fill" : "star"; size: 16; color: is.cur > is.index ? Theme.copperGlow : Theme.textDim }
+                            MediaGlyph { anchors.centerIn: parent; name: is.cur > is.index ? "star-fill" : "star"; size: 16; color: is.cur > is.index ? Theme.swaWeaveGlow : Theme.swaTextLabel }
                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: sh.a.rate([sh.infoPath], is.cur === is.index + 1 ? 0 : is.index + 1) }
                         }
@@ -279,32 +279,32 @@ FocusScope {
                     columns: 4
                     columnSpacing: Theme.s4
                     rowSpacing: Theme.s3
-                    Label { text: qsTr("Title") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Title") }
                     SetField { id: fTitle; Layout.columnSpan: 3; Layout.fillWidth: true; FieldMenu { target: fTitle.inputItem } }
-                    Label { text: qsTr("Artist") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Artist") }
                     SetField { id: fArtist; Layout.columnSpan: 3; Layout.fillWidth: true; FieldMenu { target: fArtist.inputItem } }
-                    Label { text: qsTr("Album") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Album") }
                     SetField { id: fAlbum; Layout.columnSpan: 3; Layout.fillWidth: true; FieldMenu { target: fAlbum.inputItem } }
-                    Label { text: qsTr("Album artist") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Album artist") }
                     SetField { id: fAA; Layout.columnSpan: 3; Layout.fillWidth: true; FieldMenu { target: fAA.inputItem } }
-                    Label { text: qsTr("Genre") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Genre") }
                     SetField { id: fGenre; Layout.fillWidth: true; FieldMenu { target: fGenre.inputItem } }
-                    Label { text: qsTr("Year") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Year") }
                     SetField { id: fYear; numeric: true; Layout.preferredWidth: 90 }
-                    Label { text: qsTr("Track") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Track") }
                     SetField { id: fTrack; numeric: true; Layout.preferredWidth: 90 }
-                    Label { text: qsTr("Disc") }
+                    Label { renderType: Theme.textCrisp; text: qsTr("Disc") }
                     SetField { id: fDisc; numeric: true; Layout.preferredWidth: 90 }
                 }
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("Changes are kept by Media as corrections — the music file itself is never rewritten, so nothing can damage it. “Use the file's tags” removes them.")
-                    color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                 }
                 Text {
                     Layout.fillWidth: true
                     text: sh.infoPath
-                    color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; wrapMode: Text.WrapAnywhere; renderType: Theme.textCrisp
+                    color: Theme.swaTextSoft; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; wrapMode: Text.WrapAnywhere; renderType: Theme.textCrisp
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -329,7 +329,7 @@ FocusScope {
             Layout.fillWidth: true
             spacing: Theme.s4
             SetField { id: smartName; Layout.fillWidth: true; placeholder: qsTr("Name"); FieldMenu { target: smartName.inputItem } }
-            Label { text: qsTr("Match") }
+            Label { renderType: Theme.textCrisp; text: qsTr("Match") }
             AppSeg {
                 small: true
                 options: [{ value: "all", label: qsTr("All rules") }, { value: "any", label: qsTr("Any rule") }]
@@ -393,9 +393,9 @@ FocusScope {
             spacing: Theme.s4
             AppGhost { compact: true; icon: "plus"; mark: qsTr("Add a rule"); onTapped: sh.addRule() }
             Item { Layout.fillWidth: true }
-            Label { text: qsTr("At most") }
+            Label { renderType: Theme.textCrisp; text: qsTr("At most") }
             SetField { id: smartLimit; numeric: true; Layout.preferredWidth: 70; placeholder: "∞" }
-            Label { text: qsTr("songs, by") }
+            Label { renderType: Theme.textCrisp; text: qsTr("songs, by") }
             AppSeg {
                 small: true
                 options: [{ value: "added", label: qsTr("Newest") }, { value: "plays", label: qsTr("Most played") }, { value: "rating", label: qsTr("Rating") },
@@ -408,7 +408,7 @@ FocusScope {
             Layout.fillWidth: true
             Text {
                 text: sh.draftCount === 1 ? qsTr("1 song matches right now") : qsTr("%1 songs match right now").arg(sh.draftCount)
-                color: sh.draftCount ? Theme.tealGlow : Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp
+                color: sh.draftCount ? Theme.swaTealInk : Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; renderType: Theme.textCrisp
             }
             Item { Layout.fillWidth: true }
             AppGhost { mark: qsTr("Cancel"); onTapped: sh.close() }
@@ -421,16 +421,16 @@ FocusScope {
         visible: sh.which === "station"
         cardW: 560
         title: sh.stationPlay ? qsTr("Play a stream") : qsTr("Add a radio station")
-        Label { text: qsTr("Address") }
+        Label { renderType: Theme.textCrisp; text: qsTr("Address") }
         SetField { id: stUrl; Layout.fillWidth: true; numeric: true; placeholder: "https://…"; invalid: stUrl.text.length > 0 && !sh.urlOk; FieldMenu { target: stUrl.inputItem } }
-        Label { text: sh.stationPlay ? qsTr("Name (fill this in to also save it as a station)") : qsTr("Name") }
+        Label { renderType: Theme.textCrisp; text: sh.stationPlay ? qsTr("Name (fill this in to also save it as a station)") : qsTr("Name") }
         SetField { id: stName; Layout.fillWidth: true; placeholder: qsTr("Station name"); FieldMenu { target: stName.inputItem } }
-        Label { text: qsTr("Genre (optional)") }
+        Label { renderType: Theme.textCrisp; text: qsTr("Genre (optional)") }
         SetField { id: stGenre; Layout.fillWidth: true; placeholder: qsTr("Jazz, News, Lo-fi…"); FieldMenu { target: stGenre.inputItem } }
         Text {
             Layout.fillWidth: true
             text: qsTr("Media connects to the station only when you press play. Streams play through the same Sound & EQ chain.")
-            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+            color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
         }
         RowLayout {
             Layout.fillWidth: true
@@ -473,17 +473,17 @@ FocusScope {
                     Layout.columnSpan: 2
                     Layout.fillWidth: true
                     implicitHeight: 28
-                    Rectangle {
+                    Rectangle { property color swaInk: Theme.swaFill(Theme.swaWashDim, 0.12); SwaPool {}
                         id: kbd
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.max(44, kt.implicitWidth + 2 * Theme.s3); height: 22; radius: 5
-                        color: Theme.soften(Theme.textDim, 0.12); border.width: 1; border.color: Theme.soften(Theme.lookSeam, 0.7)
-                        Text { id: kt; anchors.centerIn: parent; text: kr.modelData[0]; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashDim, 0.12); border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.7)
+                        Text { id: kt; anchors.centerIn: parent; text: kr.modelData[0]; color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     }
                     Text {
                         x: 150; anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 150
-                        text: kr.modelData[1]; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
+                        text: kr.modelData[1]; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp
                     }
                 }
             }

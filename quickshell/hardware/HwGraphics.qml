@@ -40,11 +40,12 @@ ColumnLayout {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: win.shortGpu(gpuPanel.g.name)
-                    color: Theme.text
-                    font.family: FaceKit.fTech
+                    color: Theme.swaText
+                    font.family: Theme.swaTech; font.features: Theme.swaTnum
                     font.pixelSize: Theme.instTTitle
-                    font.weight: Font.Bold
+                    font.weight: Theme.swaHeroW(Font.Bold)
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                 }
@@ -143,6 +144,7 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: win.shortGpu(modelData.name) + (modelData.sleeping ? qsTr(" · sleeping") : "")
                             color: FaceKit.instDim
                             font.family: Theme.fUi
@@ -152,8 +154,8 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             text: win.hasValue(modelData.util) ? Number(modelData.util).toFixed(0) + qsTr("% busy") : (modelData.sleeping ? qsTr("0% · asleep") : "")
-                            color: Theme.text
-                            font.family: Theme.fNum
+                            color: Theme.swaText
+                            font.family: Theme.swaNum
                             font.pixelSize: Theme.tMicro
                             font.features: ({ "tnum": 1 })
                         }

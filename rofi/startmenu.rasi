@@ -1,4 +1,4 @@
-/* NYXUS GLASS — what a rofi theme can and cannot wear (2026-08-05, WIP-57/58)
+/* NYXUS GLASS — what a rofi theme can and cannot wear (2026-08-05/58)
  *
  * The body and every ground in this file moved onto the material's green-teal
  * axis with the rest of the build. The RIM is now the Crown's own colour
@@ -15,15 +15,15 @@
  */
 /* GALAXY glass — the teal-to-plum sweep on deep void */
 * {
-    bg-deep:   #020506;
-    bg-card:   #040b0e;
+    bg-deep:   #05030f;
+    bg-card:   #0a0715;
     text-hi:   #edf1ff;
     text-lo:   rgba(237, 241, 255, 0.55);
-    hairline:  rgba(156, 39, 230, 0.35);
-    accent:    #521e72;
+    hairline:  rgba(155, 77, 255, 0.35);
+    accent:    #3a1f8a;
     accent2:   #ff2d55;
-    glass-bg:  rgba(2, 5, 6, 0.88);
-    glass-line: rgba(31, 227, 214, 0.44);
+    glass-bg:  rgba(5, 3, 15, 0.88);
+    glass-line: rgba(111, 139, 255, 0.44);
 
     background-color: transparent;
     text-color: @text-hi;
@@ -80,7 +80,7 @@ listview {
 }
 
 element {
-    background-color: rgba(4, 11, 14, 0.85);
+    background-color: rgba(10, 7, 21, 0.85);
     text-color: @text-hi;
     border: 1px;
     border-color: @hairline;
@@ -95,7 +95,7 @@ element selected.alternate.normal,
 element selected.urgent,
 element selected.active {
     background-color: @accent;
-    text-color: #020506;
+    text-color: #05030f;
     border: 1px;
     border-color: @accent;
     border-radius: 10px;
@@ -122,7 +122,7 @@ mode-switcher {
 }
 
 button {
-    background-color: rgba(4, 11, 14, 0.85);
+    background-color: rgba(10, 7, 21, 0.85);
     text-color: @text-lo;
     border: 1px;
     border-color: @hairline;
@@ -133,7 +133,7 @@ button {
 
 button selected {
     background-color: @accent;
-    text-color: #020506;
+    text-color: #05030f;
     border-color: @accent;
     border-radius: 10px;
 }

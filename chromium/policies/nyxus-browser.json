@@ -1,0 +1,10 @@
+{
+  "_comment": "Q-022. Managed policy for the Nyxus browser: the browser's OWN local password manager on (no cloud copy, no leak-check upload, no sharing), no default-browser nag, no promo tabs, no usage reporting. Every key here is a Chromium 158 policy. Dark mode is NOT a policy (Chromium 158 has none for it): the launcher nyxus-chromium adds --force-dark-mode, which also tells sites the browser is dark. The look (frame, tabs, copper accents) is the Nyxus theme extension that browser-io.py registers; nyxus-theme.json no longer sets BrowserThemeColor, because a managed seed colour overrides any theme. Installs to /etc/chromium/policies/managed via the root steps printed by scripts/install-q022.sh.",
+  "PasswordManagerEnabled": true,
+  "PasswordLeakDetectionEnabled": false,
+  "PasswordSharingEnabled": false,
+  "DefaultBrowserSettingEnabled": false,
+  "PromotionalTabsEnabled": false,
+  "MetricsReportingEnabled": false,
+  "ShowHomeButton": false
+}

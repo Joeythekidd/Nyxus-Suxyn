@@ -363,6 +363,28 @@ SetPage {
     property string micNote: ""
     function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property int using: (page.camInUse ? 1 : 0) + (page.micInUse ? 1 : 0)
+            art: "eye"; artState: ({ on: using > 0 })
+            title: using === 0 ? qsTr("Nobody is watching or listening") : page.camInUse && page.micInUse ? qsTr("Camera and microphone in use") : page.camInUse ? qsTr("The camera is in use") : qsTr("The microphone is in use")
+            status: page.deviceError !== "" ? qsTr("Not readable") : using === 0 ? qsTr("Quiet") : qsTr("In use")
+            statusTone: page.deviceError !== "" ? "dim" : using === 0 ? "ok" : "hot"
+            sub: using === 0 ? qsTr("No app has the camera or the microphone open right now") : page.usesText((page.camInUse ? page.cameraRows() : []).concat(page.micInUse ? page.microphoneRows() : []), "").split("\n").join(" · ")
+            problem: page.deviceError
+            reads: [
+                { label: qsTr("Camera"), value: page.camInUse ? qsTr("In use") : qsTr("Idle"), hot: page.camInUse, hotText: qsTr("LIVE"), note: /^No /.test(page.cameraDeviceText()) ? qsTr("no camera found") : page.cameraDeviceText() },
+                { label: qsTr("Microphone"), value: page.micMuted ? qsTr("Muted") : page.micInUse ? qsTr("In use") : qsTr("Idle"), hot: page.micInUse && !page.micMuted, hotText: qsTr("LIVE"), note: page.micMuted ? qsTr("hears silence") : page.micMuteKnown ? qsTr("can hear when asked") : qsTr("no mute found") },
+                { label: qsTr("Clipboard"), value: page.clipCount >= 0 ? String(page.clipCount) : "", note: page.clipCount >= 0 ? qsTr("things remembered") : qsTr("history not readable") },
+                { label: qsTr("Recent files"), value: page.recentCount >= 0 ? String(page.recentCount) : page.recentCount === -2 ? "0" : "", note: page.recentCount === -1 ? qsTr("Reading…") : qsTr("remembered for you") } ]
+            SetButton { visible: page.micMuteKnown; text: page.micMuted ? qsTr("Unmute the microphone") : qsTr("Mute the microphone"); icon: page.micMuted ? "mic" : "mic-off"; busy: micProc.running; onClicked: page.setMicMute(!page.micMuted) }
+            SetButton { text: qsTr("App permissions"); icon: "shield"; onClicked: Bus.openSettings("permissions") }
+            SetButton { text: qsTr("Look again"); icon: "refresh"; busy: deviceProc.running; onClicked: deviceProc.running = true }
+        }
+    }
     SetCard {
         heading: qsTr("Camera and microphone")
         tone: page.tone
@@ -421,6 +443,7 @@ SetPage {
         }
 
         SetRow {
+            visible: !Theme.mxBleed
             icon: "refresh"
             title: qsTr("Read the camera and microphone again")
             sub: qsTr("Only reads the status · never mutes or blocks anything")
@@ -537,6 +560,7 @@ SetPage {
                     SetButton {
                         visible: !permReset.running || page.resetApp === String(permRow.modelData.app)
                         text: qsTr("Reset")
+                        second: true
                         danger: true
                         confirmText: qsTr("Click again · resets all of its permissions")
                         tone: page.tone
@@ -604,12 +628,39 @@ SetPage {
         }
     }
 
+    // m-17: every outbound request the desktop makes on its own account is listed here, with the switch.
+    SetCard {
+        heading: qsTr("Online lookups")
+        tone: page.tone
+        note: qsTr("What leaves this computer when you use the desktop. Nothing here is analytics, and no account or file contents are sent.")
+
+        SetRow {
+            icon: "music"
+            title: qsTr("Music information lookups")
+            sub: SettingsStore.boolValue("music_metadata_lookups", true)
+                 ? qsTr("On · Media sends artist names from your library to Apple (iTunes) and MusicBrainz to fill in genres")
+                 : qsTr("Off · artist names are not sent anywhere and genres are not looked up")
+
+            SetSwitch {
+                checked: SettingsStore.boolValue("music_metadata_lookups", true)
+                tone: page.tone
+                onToggled: function (v) { SettingsStore.setValue("music_metadata_lookups", v); }
+            }
+        }
+
+        SetRow {
+            icon: "wifi"
+            title: qsTr("Network connection check")
+            sub: qsTr("NetworkManager asks nmcheck.gnome.org over plain HTTP (not encrypted) to tell whether you are online or behind a sign-in page · it sends no personal data, but anyone on the network can see the request · this is NetworkManager's own standard check and has no switch here")
+        }
+    }
+
     SetCard {
         heading: qsTr("What else remembers")
         tone: page.tone
         note: qsTr("Other things this desktop keeps. Each one is set on its own page.")
 
-        // a POINTER, never a second writer. One key, one control,
+        // TRK-3812 · a POINTER, never a second writer. One key, one control,
         // and that control lives with the rest of the bar's media settings —
         // two stones writing `lyrics_online` is how a page and a shell end up
         // disagreeing about what somebody consented to.

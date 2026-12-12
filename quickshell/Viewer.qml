@@ -208,9 +208,9 @@ AppWindow {
     readonly property int cmpIndex: win.cmpPath.length ? win.files.indexOf(win.cmpPath) : -1
     readonly property string cmpName: win.baseName(win.cmpPath)
 
-    readonly property color ice: Theme.tokenAccentPrimary
-    readonly property color iceHair: Theme.tokenAccentHairline
-    readonly property color magma: Theme.paintLayers.magma[5]
+    readonly property color ice: Theme.swaIcePrime
+    readonly property color iceHair: Theme.swaLitLook[4]
+    readonly property color magma: Theme.mxBleed ? Theme.swaW : Theme.paintLayers.magma[5]
     readonly property string current: (win.files.length && win.index >= 0 && win.index < win.files.length)
                                       ? String(win.files[win.index]) : ""
     readonly property string currentName: {
@@ -1051,18 +1051,6 @@ AppWindow {
     onInfoOnChanged: if (win.infoOn && win.hist === null && !win.isVideo) win.loadHist()
     onModeChanged: if (win.mode === "edit" && win.hist === null) win.loadHist()     // Auto needs the histogram
 
-
-    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
-    // shell crash it reopens HERE and not on its first page.
-    readonly property string restoreWhere: win.libraryOn ? "" : String(win.current || "")
-    onRestoreWhereChanged: SessionRestore.note("viewer", win.restoreWhere)
-    Connections {
-        target: SessionRestore
-        function onReopenAt(app: string, where: string) {
-            if (app !== "viewer" || where === "") return;
-            Bus.viewerOpen = true; win.openPath(where);
-        }
-    }
     IpcHandler {
         target: "viewer"
         function ready(): string { return "ready"; }
@@ -1573,15 +1561,16 @@ AppWindow {
                 // the picture WELL. Grammar §9c4: what sits behind content is
                 // content colour - a photograph is judged against near-black,
                 // not against a tinted interface surface - so this stays
-                // Theme.void_ and only the SHAPE joins the system (Theme.r2,
+                // Theme.swaVoid and only the SHAPE joins the system (Theme.r2,
                 // the radius every card and row in the shell takes, instead of
                 // the instrument's TL/BR chamfer).
-                SmoothRect {
+                RoseFace {
+                    asWell: true; roseRadius: Theme.rPlate; poolA: 0.15
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.soften(Theme.void_, 0.94)      // the immersive well: near-black, content colour
+                    color: Theme.soften(Theme.swaVoid, 0.94)      // the immersive well: near-black, content colour
                     border.width: win.fullscreen ? 0 : Theme.hair
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                 }
                 HoverHandler { id: stageHover; onPointChanged: win.poke() }
                 Flickable {
@@ -1597,8 +1586,8 @@ AppWindow {
                         id: holder
                         width: win.turned ? pic.height : pic.width
                         height: win.turned ? pic.width : pic.height
-                        x: Theme.px(Math.max(0, (picFlick.width - width) / 2))
-                        y: Theme.px(Math.max(0, (picFlick.height - height) / 2))
+                        x: Math.max(0, (picFlick.width - width) / 2)
+                        y: Math.max(0, (picFlick.height - height) / 2)
                         // turn (outer) around mirror (inner): the file is made flip first, then turn
                         Item {
                             id: turnBox
@@ -1758,7 +1747,6 @@ AppWindow {
                                     yScale: win.flipV ? -1 : 1
                                 }
                                 layer.enabled: win.ed.toned && !win.peek
-                                layer.textureSize: Theme.texSize(width, height)
                                 layer.smooth: true
                                 layer.effect: ShaderEffect {
                                     property real bright: win.ed.bright
@@ -1785,15 +1773,15 @@ AppWindow {
                         fragmentShader: Qt.resolvedUrl("shaders/photos_vignette.frag.qsb")
                     }
                     // "Original" while \ is held
-                    Rectangle {
+                    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.85); SwaPool {}
                         visible: win.peek
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: Theme.s3
                         width: peekT.implicitWidth + 2 * Theme.s4; height: peekT.implicitHeight + Theme.s2 * 2
                         radius: height / 2
-                        color: Theme.soften(Theme.void_, 0.85)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.85)
                         z: 5
-                        Text { id: peekT; anchors.centerIn: parent; text: qsTr("Original"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                        Text { id: peekT; anchors.centerIn: parent; text: qsTr("Original"); color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                     }
                     ViewerCrop {
                         x: eframe.x
@@ -1850,19 +1838,19 @@ AppWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: Theme.hair * 2
                             height: parent.height
-                            color: Theme.soften(Theme.text, 0.85)
+                            color: Theme.soften(Theme.swaTextValue, 0.85)
                         }
-                        Rectangle {
+                        Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.8); SwaPool {}
                             anchors.centerIn: parent
                             width: 22; height: 44; radius: 11
-                            color: Theme.soften(Theme.void_, 0.8)
+                            color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.8)
                             border.width: Theme.hair
-                            border.color: Theme.soften(Theme.text, 0.85)
+                            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaTextValue, 0.85)
                             Text {
                                 anchors.centerIn: parent
                                 text: "‹›"
-                                color: Theme.text
-                                font.family: Theme.fNum
+                                color: Theme.swaTextValue
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                 font.pixelSize: Theme.tBody
                                 renderType: Theme.textCrisp
                             }
@@ -1879,20 +1867,20 @@ AppWindow {
                         }
                     }
                     // the A label sits on the left of the swipe
-                    Rectangle {
+                    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.78); SwaPool {}
                         visible: !overlay.diff && win.currentName.length > 0
                         x: Theme.s4; y: Theme.s4
                         width: Math.min(overlay.cut - 2 * Theme.s4, aRow.implicitWidth + 2 * Theme.s4)
                         height: aRow.implicitHeight + 2 * Theme.s2
                         radius: Theme.r1
-                        color: Theme.soften(Theme.void_, 0.78)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.78)
                         clip: true
                         Row {
                             id: aRow
                             anchors.centerIn: parent
                             spacing: Theme.s3
-                            Text { text: "A"; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                            Text { text: win.currentName; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                            Text { text: "A"; color: Theme.swaAccInk; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                            Text { textFormat: Text.PlainText; text: win.currentName; color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                         }
                     }
                 }
@@ -1908,8 +1896,8 @@ AppWindow {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         text: win.loadError.length ? qsTr("Cannot show this picture") : qsTr("Converting…")
-                        color: Theme.text
-                        font.family: Theme.fUi
+                        color: Theme.swaTextValue
+                        font.family: Theme.fUiTitle
                         font.pixelSize: Theme.tHead
                         font.weight: Font.DemiBold
                     }
@@ -1918,9 +1906,10 @@ AppWindow {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.WordWrap
+                        textFormat: Text.PlainText
                         text: win.loadError.length ? win.loadError
                               : qsTr("%1 needs a quick conversion before it can be shown.").arg(win.currentName)
-                        color: Theme.textMuted
+                        color: Theme.swaTextSoft
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                     }
@@ -1953,20 +1942,20 @@ AppWindow {
                     SetButton { text: qsTr("Open a file"); icon: "folder"; onClicked: win.pick() }
                 }
                 // the A label in the plain views that have a second pane
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.78); SwaPool {}
                     visible: win.comparing && win.cmpMode === "split" && win.currentName.length > 0
                     x: Theme.s4; y: 52 + Theme.s6
                     width: Math.min(stage.width - 2 * Theme.s4, aRow2.implicitWidth + 2 * Theme.s4)
                     height: aRow2.implicitHeight + 2 * Theme.s2
                     radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.78)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.78)
                     clip: true
                     Row {
                         id: aRow2
                         anchors.centerIn: parent
                         spacing: Theme.s3
-                        Text { text: "A"; color: Theme.accent; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-                        Text { text: win.currentName + (win.imgW ? "  ·  " + win.imgW + "×" + win.imgH : ""); width: Math.min(implicitWidth, stage.width - 100); elide: Text.ElideMiddle; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                        Text { text: "A"; color: Theme.swaAccInk; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                        Text { textFormat: Text.PlainText; text: win.currentName + (win.imgW ? "  ·  " + win.imgW + "×" + win.imgH : ""); width: Math.min(implicitWidth, stage.width - 100); elide: Text.ElideMiddle; color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                     }
                 }
 
@@ -1996,9 +1985,9 @@ AppWindow {
                         z: 20
                         x: Theme.s4; y: Theme.s4
                         height: 52
-                        // never under the verbs: the room left of them (the sub-line elides in the middle); snapped to the pixel grid (Q-042)
-                        width: Theme.px(Math.max(0, Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5,
-                                                             chromeArea.width - (verbCap.visible ? verbCap.width + Theme.s4 : 0) - 2 * Theme.s4)))
+                        // never under the verbs: the room left of them (the sub-line elides in the middle)
+                        width: Math.max(0, Math.min(stage.width * 0.52, titleRow.implicitWidth + Theme.s2 + Theme.s5,
+                                                    chromeArea.width - (verbCap.visible ? verbCap.width + Theme.s4 : 0) - 2 * Theme.s4))
                         opacity: win.chromeShown || titleHov.hovered ? 1 : 0
                         visible: opacity > 0.01 && (win.current.length > 0 || win.files.length > 0)
                         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
@@ -2024,7 +2013,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     elide: Text.ElideRight
                                     text: win.titleLine
-                                    color: Theme.text
+                                    color: Theme.swaTextValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody + 1
                                     font.weight: Font.DemiBold
@@ -2034,7 +2023,7 @@ AppWindow {
                                     Layout.fillWidth: true
                                     elide: Text.ElideMiddle
                                     text: win.subLine
-                                    color: Theme.textMuted
+                                    color: Theme.swaTextSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                     renderType: Theme.textCrisp
@@ -2182,10 +2171,10 @@ AppWindow {
                                     showMarks: false
                                     hovered: stripTileHov.hovered && !stripItem.current
                                 }
-                                SetGlyph {
+                                SetGlyph { mx: Theme.mx
                                     visible: win.videoPath(stripItem.modelData)
                                     anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 3
-                                    name: "play"; size: 12; color: Theme.text
+                                    name: "play"; size: 12; color: Theme.swaTextValue
                                 }
                                 SmoothRect {
                                     anchors.fill: parent
@@ -2194,20 +2183,20 @@ AppWindow {
                                     radius: Theme.r1 + 4
                                     color: "transparent"
                                     border.width: 2
-                                    border.color: Theme.accent
+                                    border.color: Theme.mxBleed ? Theme.swaRing(Theme.swaAccInk) : Theme.swaAccInk
                                 }
-                                Rectangle {
+                                Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.85); SwaPool {}
                                     visible: win.comparing && (stripItem.current || stripItem.isB)
                                     x: 3; y: 3
                                     width: 16; height: 16; radius: 8
-                                    color: Theme.soften(Theme.void_, 0.85)
+                                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.85)
                                     border.width: Theme.hair
-                                    border.color: Theme.accent
+                                    border.color: Theme.mxBleed ? "transparent" : Theme.swaAccInk
                                     Text {
                                         anchors.centerIn: parent
                                         text: stripItem.current ? "A" : "B"
-                                        color: Theme.accent
-                                        font.family: Theme.fNum
+                                        color: Theme.swaAccInk
+                                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                                         font.pixelSize: Theme.tMicro + 1
                                         font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp
@@ -2217,8 +2206,8 @@ AppWindow {
                                     visible: stripItem.picked
                                     x: parent.width - 19; y: 3
                                     width: 16; height: 16; radius: 8
-                                    color: Theme.accent
-                                    SetGlyph { anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
+                                    color: Theme.swaAccInk
+                                    SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.swaVoid }
                                 }
                                 HoverHandler { id: stripTileHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler {
@@ -2293,7 +2282,7 @@ AppWindow {
                             Text {
                                 Layout.leftMargin: Theme.s2
                                 text: qsTr("%1 ticked").arg(win.picks.length)
-                                color: Theme.text
+                                color: Theme.swaTextValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.DemiBold

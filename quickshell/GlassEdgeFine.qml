@@ -76,7 +76,7 @@ Item {
     // Shelf), 1 for a Swell.
     property real glaze: 1.0
 
-    // ── THE BODY · the second thickness ────────────────────────
+    // ── THE BODY · the second thickness (WIP-259) ────────────────────────
     // Opt-in, and OFF by default on purpose. A Swell floats over your
     // WINDOWS, not over the wallpaper, so at the bar's density you read the
     // window through it — measured at 1.3:1 for textDim over a light window,
@@ -163,7 +163,7 @@ Item {
         topRightRadius: edge.radiusTR
         bottomRightRadius: edge.radiusBR
         bottomLeftRadius: edge.radiusBL
-        // the ground tokens, not the old § THE SWELL BODY ones.
+        // WIP-265 — the ground tokens, not the old § THE SWELL BODY ones.
         // The owner, on the Start Menu and the flyout after the paint-order
         // fix: "do that same thing everywhere the glass is, that's a sharp
         // look I love it." This is where "everywhere" is spelled once —
@@ -222,14 +222,14 @@ Item {
         visible: edge.bleed > 0.005
         blending: true
         fragmentShader: Qt.resolvedUrl("shaders/fine/bleed.frag.qsb")
-        property vector4d geom: Qt.vector4d(width, height, edge.bleed, 0)
+        property vector4d geom: Qt.vector4d(width, height, edge.bleed, Theme.glassPoolReach)
         property vector4d radii: Qt.vector4d(edge.radiusTL, edge.radiusTR,
                                              edge.radiusBR, edge.radiusBL)
         // ICE: plum / teal / plum. MAGMA: gold / the look seam / black. Colours are Theme tokens
         // (glassPoolA/B/C, the values these vectors carried); the strengths are the material's own.
-        property vector4d poolA: Qt.vector4d(Theme.glassPoolA.x, Theme.glassPoolA.y, Theme.glassPoolA.z, 0.100)
-        property vector4d poolB: Qt.vector4d(Theme.glassPoolB.x, Theme.glassPoolB.y, Theme.glassPoolB.z, 0.070)
-        property vector4d poolC: Qt.vector4d(Theme.glassPoolC.x, Theme.glassPoolC.y, Theme.glassPoolC.z, 0.085)
+        property vector4d poolA: Qt.vector4d(Theme.glassPoolA.x, Theme.glassPoolA.y, Theme.glassPoolA.z, Theme.glassPoolPlumA)
+        property vector4d poolB: Qt.vector4d(Theme.glassPoolB.x, Theme.glassPoolB.y, Theme.glassPoolB.z, Theme.glassPoolTealA)
+        property vector4d poolC: Qt.vector4d(Theme.glassPoolC.x, Theme.glassPoolC.y, Theme.glassPoolC.z, Theme.glassPoolBodyA)
     }
 
     // The Lip and the Sheen. Pixel heights, never a fraction of the host —
@@ -240,7 +240,7 @@ Item {
     // top radius, so they never enter the bend. Body/Glaze stay rounded
     // (the window). topEdge 0 (the bar) still hides both. Theme.r3 and
     // Launcher radii untouched.
-    // ⚠ ONE ShaderEffect, not two Rectangles, and the reason is the
+    // ⚠ TRK-3541 — ONE ShaderEffect, not two Rectangles, and the reason is the
     // corner. Anchored `leftMargin: radiusTL` / `rightMargin: radiusTR` made
     // both bands stop DEAD at the pixel the bend begins: square terminus, whole
     // quarter-turn unlit. pane.frag's `crown` meanwhile is an SDF band weighted

@@ -6,10 +6,10 @@ Rectangle {
     id: sign
     property string title: "NOW PLAYING"
     property string sub: ""
-    property color neon: ContentPalette.magentaNeon2
+    property color neon: "#ff2bd6"
     width: 512
     height: 160
-    color: ContentPalette.purpleNight2
+    color: "#120814"
     border.color: sign.neon
     border.width: 4
     Column {
@@ -17,6 +17,7 @@ Rectangle {
         spacing: 8
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: sign.title
             color: sign.neon
             font.pixelSize: 42
@@ -26,8 +27,9 @@ Rectangle {
         Text {
             renderType: Theme.textCrisp
             visible: sign.sub !== ""
+            textFormat: Text.PlainText
             text: sign.sub
-            color: ContentPalette.amberDustyPale
+            color: "#e8e4dc"
             font.pixelSize: 22
             anchors.horizontalCenter: parent.horizontalCenter
         }

@@ -1,7 +1,7 @@
 # Nyxus Suxyn — Bundled Asset Manifest
 
 Every non-code file this repository ships, where it came from, and what licence
-it is under. Written for release item 3 of `RELEASE-CHECKLIST.md`.
+it is under. Written for release item 3 of the release checklist.
 
 **Why this document exists.** `LICENSE` is MIT. MIT is a *software* licence and
 says nothing useful about artwork, photographs, audio or fonts, so a repository
@@ -38,18 +38,15 @@ of origin on its own, and it is not treated as proof below.
 | `tools/house/` | 1 | Authored — hand-written SVG (Neon TV fantasy garden; machine-local, not in the ISO) | MIT |
 | `icons/NYXUS-Dark/` | 197 | Authored — hand-written SVG | MIT |
 | `icons/NYXUS-Magma/` | 96 | Derived — MAGMA app-icon overlay from NYXUS-Dark SVG using existing Theme tokens | MIT |
+| `icons/NYXUS-Rose/` | 196 | Derived — the NYXUS-Dark SVG art recoloured onto the rose chip using existing Theme tokens | MIT |
 | `icons/NYXUS-Aurora/` | 44 | Authored — hand-written hyprcursor SVG plus descriptors | MIT |
+| `icons/NYXUS-Aurora-Rose/` | 29 | Derived — the NYXUS-Aurora cursor art recoloured with the rose ramp | MIT |
 | `quickshell/floor-art/*.png` | 19 | Authored — flat platform name plates | MIT, see note |
 | `quickshell/floor-art/door-*`, `music-doodle` | 4 | AI image generation | MIT, see note |
 | `quickshell/greeter/*.png` | 5 | Authored — project marks | MIT |
-| `quickshell/companion-*.png` | 4 | Project artwork, AI-assisted — see *Added 2026-12-04* | MIT, see note |
-| `quickshell/st-icons/` | 96 | Authored — house icon set sources (SVG) | MIT |
-| `quickshell/textures/cloud-puff.png` | 1 | Generated — tileable cloud sprite for the swirl shader | MIT |
-| `boot/plymouth/nyxus-earth/`, `quickshell/greeter/earth.webp` | 99 | Generated — `boot/render-earth-frames.py`, `boot/render-earth-v6.py` from `quickshell/greeter/login-still.png` (NASA Earth texture + the Nyxus wordmark) | MIT + NASA public domain |
-| `quickshell/fonts/Michroma-Regular.ttf`, `boot/fonts/Michroma-Regular.ttf` | 2 | Third-party — SIL Open Font License 1.1 | OFL-1.1 — licence text in `boot/fonts/OFL.txt` |
 | `quickshell/thumbs/` | 12 | Authored — preview renders of this build's own widget faces (classic, cryo, deck, monolith, orrery, reactor; ice and magma) | MIT |
 | `quickshell/textures/ocular-*`, `crystal-well` | 5 | Authored — generated/painted for this build | MIT |
-| `docs/assets/`, `docs/from-msi/`, `docs/*.png` | 35 | Authored — screen captures of this build | MIT |
+| `docs/assets/`, `docs/archive/assets-2026-09/`, `docs/archive/from-msi/` | 47 | Authored — screen captures of this build | MIT |
 | `installer/calamares/branding/nyxus/*.png` | 2 | Authored — project artwork | MIT |
 | `opt/nyxus/swirl-chips/` | 8 | Authored — living-paint sprite sheets for Settings | MIT |
 | `quickshell/textures/earth-*`, `moon-*` | 4 | Third-party, public domain | NASA — see *Resolved* |
@@ -82,9 +79,9 @@ can be rebuilt byte-for-byte. Provenance is therefore not a matter of memory.
 | `icons/NYXUS-Magma/` (96 SVG) | TRK-4212 overlay, not a second full icon set: app-launcher SVGs are recoloured from NYXUS-Dark with existing MAGMA Theme tokens, while neutral actions/places/status inherit from NYXUS-Dark/Papirus/Adwaita. |
 | `icons/NYXUS-Aurora/` (29 SVG + 13 `meta.hl` + `manifest.hl` + `index.theme`) | The **cursor** theme, not an icon theme — hyprcursor shape sources with their size/hotspot descriptors, including the 12-frame `wait` and 6-frame `progress` animations. Recovered from this machine's installed tree during the 2026-09 audit: `hyprland.conf` names it via `XCURSOR_THEME`, `HYPRCURSOR_THEME` and `hyprctl setcursor`, and both `gtk settings.ini` files set `gtk-cursor-theme-name`, but it shipped in no install path. Because it declares `Inherits=Adwaita`, its absence never raised an error — every cursor silently became a stock Adwaita one. |
 | `quickshell/floor-art/*.png` (19) | Flat rounded rectangles carrying a platform's name set in a generic sans face — `GENESIS`, `MAME`, `ATARI 2600`. These are **not** the platform holders' logos; no trademarked mark, wordmark styling or colourway is reproduced. They identify a system nominatively, in the way a file manager labels a folder. |
-| `docs/assets/*.jpg`, `*.webm` (30) | Screenshots and screen recordings of this desktop. |
-| `docs/from-msi/*.png` (3) | MAGMA screenshots captured on the author's other machine. |
-| `docs/ice-vs-magma.png`, `docs/swirl-preview.png` | Screen captures of this build. |
+| `docs/assets/*.webp` (12) | Captures of the current build, 12 December 2026, taken in a sealed test session with demo data (the machine name is blanked in the two Settings shots). |
+| `docs/archive/assets-2026-09/` (32) | The September 2026 screenshots and clips of the two retired looks, kept for history. |
+| `docs/archive/from-msi/*.png` (3) | MAGMA screenshots captured on the author's other machine. |
 | `quickshell/textures/ocular-*.png`, `crystal-well.png` | Made for this build; `ocular-sdf` is a signed-distance field generated for the mark. |
 | `quickshell/greeter/*.png` (5) | The greeter overlay's copies of the project marks — `nyxus-logo-mark`, `nyxus-mark-eyes`, `nyxus-mark-sdf`, `sigil-mark-alien` — plus `login-still.png`, a 1920×1080 capture of this build's own login scene. |
 | `opt/nyxus/swirl-chips/` (8 PNG) | Living-paint preview sheets (`chip-*` 1344×560, `strip-*` 700×2556, glacier/magma/rose/violet). `opt/nyxus/nyxus_swirl_preview.py` plays them in Settings; it names `design/render-swirl-chips.sh` as the baker, but that script is not in this repository, so they cannot be classed as generated. No EXIF. First-party swirl, not third-party art. |
@@ -92,6 +89,19 @@ can be rebuilt byte-for-byte. Provenance is therefore not a matter of memory.
 | `installer/calamares/branding/nyxus/logo.png`, `welcome.png` | Project artwork. |
 
 All of the above are the project's own work and are covered by `LICENSE` (MIT).
+
+### Added 12 December 2026
+
+| Asset | Origin | Licence |
+|---|---|---|
+| `icons/NYXUS-Rose/` | NYXUS-Dark art recoloured onto the rose chip; inherits the rest from NYXUS-Dark | MIT |
+| `icons/NYXUS-Aurora-Rose/` | NYXUS-Aurora cursors recoloured with the rose ramp | MIT |
+| `quickshell/st-icons/`, `quickshell/st-icons-rose/` (96 SVG each) | The Settings page icon set; the rose set is the same art in the rose ring. Written as SVG by tooling, with no generator script in this tree | MIT |
+| `quickshell/share/icons/` (2 SVG) | App icons from the house set | MIT |
+| `boot/plymouth/nyxus-earth/`, `quickshell/greeter/earth.webp` | Rendered by `boot/render-earth-frames.py` and `boot/render-earth-v6.py` from `quickshell/greeter/login-still.png`. The planet in it comes from the NASA public-domain Earth imagery listed below | MIT over public-domain source |
+| `quickshell/textures/matte-grain.png`, `mbwear-noise.png`, `cloud-puff.png` | Grayscale noise and soft-shape maps sampled by the material and swirl shaders. (material-grain) Their small generators are not in this tree | MIT |
+| `boot/fonts/Michroma-Regular.ttf`, `quickshell/fonts/Michroma-Regular.ttf` | Michroma, with its `OFL.txt` beside each copy | OFL-1.1 |
+| `archive/` | Retired first-party files | MIT |
 
 ## AI-generated artwork
 
@@ -178,12 +188,12 @@ almost certainly photographs collected from the internet while designing the
 Floor. Nothing shipped them and no code referenced them, but a public repository
 redistributes them all the same, and photographs are somebody's copyright.
 
-`docs/FLOOR-LOOK.md` already made the rule explicit — *"copyrighted photos stay
+`docs/internal/FLOOR-LOOK.md` already made the rule explicit — *"copyrighted photos stay
 references … we do not ship Cinemarcade / Regal / Cinemark / Pizza Hut art"* —
 and the same rule applies to the references themselves.
 
 **Owner: remove them.** Done: 55 files, 25 MB, deleted from the working tree and
-kept locally at `~/Pictures/nyxus-floor-refs/`. `docs/FLOOR-LOOK.md` now carries
+kept locally at `~/Pictures/nyxus-floor-refs/`. `docs/internal/FLOOR-LOOK.md` now carries
 the numbered list of names, which is the part that was actually the project's
 own — the text of that page already described the look in words.
 
@@ -194,20 +204,6 @@ own — the text of that page already described the look in words.
 > not worth doing unilaterally — flagged, not performed.
 
 ---
-
-## Added 2026-12-04 (licence audit)
-
-These shipped earlier without a line of their own. Where the origin cannot be
-proved from files in this tree, that is said plainly.
-
-| Asset | What it is, and what is known |
-|---|---|
-| `quickshell/companion-back.png`, `-front.png`, `-side.png`, `-threequarter.png` | The Companion alien turnaround (`quickshell/Companion.qml`). The comments in that file say it was drawn as a 2D turnaround and that a 3D model (Meshy-generated `nyxus_alien.glb`) was made from it. The tool that produced the original art is not recorded in this tree, so treat these four as **AI-assisted**: the same legal position as the door art above (MIT is a permission, not a claim of exclusive authorship; the generator's own terms of use apply to the account that made them). They show an original character, no third-party mark. |
-| `quickshell/st-icons/*.svg` (96) | The "St" icon set used by menus and Start (`ContextMenu.qml`, `MenuCard.qml`: `st-icons/<name>-sm.svg`). Machine-written SVG (a transform wrapper and numeric stroke widths per file) used as source for the hand-drawn house glyph set (`NyxIcons.js`, `SetIcons.js`, `SetDiscArt.js`). First-party; no third-party icon files are copied (no Papirus or Adwaita content). |
-| `quickshell/textures/cloud-puff.png` | 512x512 tileable height and wisp sprite read by `quickshell/shaders/swirl_view.frag`. Made by a small script named in that shader's comment (`mk-puff.py`), which is not in this repository, so it cannot be re-generated from the tree; it contains no third-party imagery. |
-| `boot/plymouth/nyxus-earth/` (98 PNG/JPG), `quickshell/greeter/earth.webp` | Boot and login Earth animation frames rendered by `boot/render-earth-frames.py` and `boot/render-earth-v6.py` from `quickshell/greeter/login-still.png`, which carries the NASA Earth texture (public domain, see *Resolved*) plus the Nyxus wordmark. Derived work: first-party plus public domain. |
-| `quickshell/textures/moon-color-4k.jpg`, `moon-normal-4k.jpg` | NASA SVS CGI Moon Kit, public domain; source and credit in `quickshell/textures/NOTICE-moon.txt`. |
-| `quickshell/fonts/Michroma-Regular.ttf`, `boot/fonts/Michroma-Regular.ttf` | Copyright 2011 The Michroma Project Authors, SIL OFL 1.1 (read from the font's own `name` table, IDs 0/13/14; text in `boot/fonts/OFL.txt`). Byte-identical copies. |
 
 ## Checking this document
 
@@ -270,16 +266,22 @@ author, not to anyone on this project, and must stay.
 
 ### Unattributed, from cava upstream
 
-The remaining five carry no licence header of their own. Their filenames are
+The remaining six carry no licence header of their own. Their filenames are
 cava's (`karlstav/cava`, MIT), and the Arch `cava` package ships no shaders
 at all, so these came from the upstream source tree rather than from a
 package:
 
 `bar_spectrum.frag`, `northern_lights.frag`, `pass_through.vert`,
-`spectrogram.frag`, `winamp_line_style_spectrum.frag`
+`spectrogram.frag`, `winamp_line_style_spectrum.frag`, `eye_of_phi.frag`
 
-A sixth shader that came with them, `eye_of_phi.frag`, said at line 3
-"this shader was stolen from shadertoy user ChunderFPV". Shadertoy's default
-terms are CC BY-NC-SA, which is not compatible with this repository's licence,
-so the file was removed from the tree on 2026-12-04 (nothing referenced it).
-The five above are ordinary cava shaders under that project's MIT licence.
+One of them, `eye_of_phi.frag`, says at line 3:
+
+    // this shader was stolen from shadertoy user ChunderFPV
+
+That comment is upstream's, not this project's. It is recorded here rather
+than quietly deleted, because deleting the sentence would not change where
+the shader came from — it would only make the question harder to ask later.
+Shadertoy's default terms are CC BY-NC-SA, which is not compatible with
+unrestricted redistribution, so anyone publishing this image commercially
+should replace that one file or confirm its terms with its author. The other
+five are ordinary cava shaders under that project's MIT licence.

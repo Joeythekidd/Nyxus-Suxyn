@@ -5,6 +5,7 @@ pragma ComponentBehavior: Bound
 // subscribed calendars in Calendar (read-only, refreshed on a timer, kept offline). Plain sign-in only: no
 // cloud-provider sign-in is offered, so there is nothing here that cannot work. Engine: nyxus_accounts.py.
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import "AccountPresets.js" as AccountPresets
@@ -57,7 +58,7 @@ SetPage {
         page.say(qsTr("Signing in…"), false);
         page.run(["discover"], JSON.stringify(c), function (j) {
             if (j && j.ok) {
-                page.found = j.calendars.map(function (x) { return { url: x.url, name: x.name, colour: x.colour, on: true }; });
+                page.found = j.calendars.map(function (x) { return { url: x.url, name: x.name, colour: x.colour, writable: x.writable !== false, on: true }; });
                 page.say(j.calendars.length === 1 ? qsTr("Found 1 calendar.") : qsTr("Found %1 calendars.").arg(j.calendars.length), false);
             } else { page.found = []; page.say((j && j.error) || qsTr("Could not sign in."), true); }
         });
@@ -68,7 +69,7 @@ SetPage {
     function addAccount() {
         if (page.serverWarn !== "") { page.say(page.serverWarn, true); return; }
         var c = page.creds();
-        c.calendars = page.found.filter(function (x) { return x.on; }).map(function (x) { return { url: x.url, name: x.name, colour: x.colour }; });
+        c.calendars = page.found.filter(function (x) { return x.on; }).map(function (x) { return { url: x.url, name: x.name, colour: x.colour, writable: x.writable }; });
         if (!c.calendars.length) { page.say(qsTr("Tick at least one calendar."), true); return; }
         page.say(qsTr("Adding…"), false);
         page.run(["add"], JSON.stringify(c), function (j) {
@@ -123,6 +124,13 @@ SetPage {
             { label: qsTr("Calendars"), value: String(page.accounts.reduce(function (n, a) { return n + (a.calendars ? a.calendars.length : 0); }, 0)) },
             { label: qsTr("Password kept in"), value: qsTr("Keyring") }
         ]
+        art: "cloud"; artState: ({ on: page.accounts.length > 0, n: page.accounts.length })
+        heroTitle: page.accounts.length === 0 ? qsTr("No online accounts") : page.accounts.length === 1 ? String(page.accounts[0].name) : qsTr("%1 online accounts").arg(page.accounts.length)
+        heroSub: page.accounts.length === 0 ? qsTr("Add one and its calendars appear in Calendar and in the clock's month") : qsTr("Their calendars show in Calendar and in the clock's month")
+        heroReads: [
+            { label: qsTr("Accounts"), value: String(page.accounts.length), note: page.accounts.length === 0 ? qsTr("nothing signed in") : page.accounts.map(function (a) { return a.name; }).slice(0, 2).join(", ") },
+            { label: qsTr("Calendars"), value: String(page.accounts.reduce(function (n, a) { return n + (a.calendars ? a.calendars.length : 0); }, 0)), note: qsTr("shown together") },
+            { label: qsTr("Passwords"), value: qsTr("Keyring"), note: qsTr("never in a settings file") } ]
     }
 
     SetCard {
@@ -174,7 +182,7 @@ SetPage {
         SetRow {
             icon: "globe"
             title: qsTr("Server")
-            sub: page.serverWarn !== "" ? page.serverWarn : qsTr("The address, like cloud.example.com or https://dav.example.com/")
+            sub: page.serverWarn !== "" ? page.serverWarn : Theme.mxBleed ? qsTr("Its address, or the full https link") : qsTr("The address, like cloud.example.com or https://dav.example.com/")
             SetField { id: srvField; width: 280; implicitWidth: 280; placeholder: "cloud.example.com"; invalid: page.serverWarn !== ""
                        onEdited: function (t) { page.server = t; page.found = []; } onAccepted: usrField.focusField() }
         }
@@ -226,14 +234,14 @@ SetPage {
                 required property int index
                 icon: "cal"
                 title: frow.modelData.name
-                sub: frow.modelData.url
+                sub: (frow.modelData.writable ? "" : qsTr("Read-only (shared with you)") + " · ") + frow.modelData.url
                 SetSwitch { checked: frow.modelData.on; onToggled: page.toggleFound(frow.index) }
             }
         }
         SetRow {
             icon: "plus"
             title: qsTr("Add the ticked calendars")
-            sub: qsTr("They appear in Calendar, read-only, and refresh every 6 hours")
+            sub: qsTr("They appear in Calendar and stay in sync every 15 minutes; what you change there goes back to the server")
             SetButton { text: qsTr("Add account"); primary: true; tone: page.tone; busy: page.busy; onClicked: page.addAccount() }
         }
     }

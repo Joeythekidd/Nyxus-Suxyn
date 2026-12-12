@@ -19,7 +19,7 @@ ColumnLayout {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
             text: qsTr("Fans")
-            color: Theme.text
+            color: Theme.swaText
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tDisplay
             font.weight: Font.DemiBold
@@ -91,7 +91,7 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: win.sensLoaded && win.mainFans.length === 0
         text: qsTr("No fan on this machine reports a speed that can be trusted.")
-        color: Theme.text
+        color: Theme.swaText
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
     }
@@ -131,8 +131,9 @@ ColumnLayout {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.preferredWidth: 190
+                    textFormat: Text.PlainText
                     text: modelData.name
-                    color: modelData.dim ? FaceKit.instDim : Theme.text
+                    color: modelData.dim ? FaceKit.instDim : Theme.swaText
                     font.family: Theme.fUi
                     font.pixelSize: modelData.dim ? Theme.tCaption : Theme.tLabel
                     elide: Text.ElideRight
@@ -151,8 +152,8 @@ ColumnLayout {
                     Layout.preferredWidth: 96
                     horizontalAlignment: Text.AlignRight
                     text: win.fmtSens(modelData.kind, modelData.v)
-                    color: modelData.dim ? FaceKit.instDim : Theme.text
-                    font.family: Theme.fNum
+                    color: modelData.dim ? FaceKit.instDim : Theme.swaText
+                    font.family: Theme.swaNum
                     font.pixelSize: Theme.tLabel
                     font.weight: modelData.dim ? Font.Normal : Theme.wStrong
                     font.features: ({ "tnum": 1 })

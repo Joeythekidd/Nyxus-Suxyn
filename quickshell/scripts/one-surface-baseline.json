@@ -1,0 +1,470 @@
+{
+ "_note": "check-one-surface.py ratchet: counts may only go down. Regenerate on purpose with --update-baseline.",
+ "_totals": {
+  "dark-fill": 65,
+  "glass": 117,
+  "kept-pool": 35,
+  "old-ink": 44,
+  "warm-hex": 99
+ },
+ "files": {
+  "AltTab.qml": {
+   "glass": 1
+  },
+  "AppSheet.qml": {
+   "glass": 1
+  },
+  "AppWindow.qml": {
+   "glass": 1
+  },
+  "ArcadeLibrary.qml": {
+   "warm-hex": 4
+  },
+  "ArcadeRack.qml": {
+   "old-ink": 5,
+   "warm-hex": 1
+  },
+  "ArcadeWheel.qml": {
+   "warm-hex": 5
+  },
+  "ArchiveCard.qml": {
+   "glass": 1
+  },
+  "BtPair.qml": {
+   "glass": 1
+  },
+  "CalEditor.qml": {
+   "glass": 1
+  },
+  "CalSheet.qml": {
+   "glass": 1
+  },
+  "CanonEdge.qml": {
+   "glass": 2
+  },
+  "Clipboard.qml": {
+   "glass": 1
+  },
+  "Clock.qml": {
+   "glass": 1
+  },
+  "ClockApp.qml": {
+   "glass": 2
+  },
+  "DropGlance.qml": {
+   "glass": 1
+  },
+  "EmojiPicker.qml": {
+   "glass": 2,
+   "warm-hex": 6
+  },
+  "FaceKit.qml": {
+   "dark-fill": 8,
+   "warm-hex": 11
+  },
+  "Floor3D.qml": {
+   "warm-hex": 4
+  },
+  "FloorArcade.qml": {
+   "warm-hex": 26
+  },
+  "FloorCover.qml": {
+   "glass": 1,
+   "old-ink": 4
+  },
+  "FloorDoor.qml": {
+   "glass": 1,
+   "old-ink": 1
+  },
+  "FloorHero.qml": {
+   "warm-hex": 2
+  },
+  "FloorHub.qml": {
+   "old-ink": 4
+  },
+  "FloorIsland.qml": {
+   "warm-hex": 7
+  },
+  "FloorKiosk.qml": {
+   "warm-hex": 1
+  },
+  "FloorMarquee.qml": {
+   "warm-hex": 1
+  },
+  "FloorMovies.qml": {
+   "warm-hex": 19
+  },
+  "FloorNeonName.qml": {
+   "warm-hex": 1
+  },
+  "FloorNowPlaying.qml": {
+   "warm-hex": 1
+  },
+  "FloorPageGames.qml": {
+   "old-ink": 1
+  },
+  "FloorPageMovies.qml": {
+   "glass": 1,
+   "old-ink": 3
+  },
+  "FloorPageMusic.qml": {
+   "old-ink": 6
+  },
+  "FloorPosterArt.qml": {
+   "warm-hex": 1
+  },
+  "FloorRocket.qml": {
+   "warm-hex": 3
+  },
+  "FloorScreens.qml": {
+   "warm-hex": 2
+  },
+  "FlyCard.qml": {
+   "dark-fill": 2,
+   "glass": 1,
+   "kept-pool": 3
+  },
+  "FogIsland.qml": {
+   "glass": 1
+  },
+  "GlassEdgeFine.qml": {
+   "old-ink": 3
+  },
+  "GlassTile.qml": {
+   "glass": 1,
+   "old-ink": 2
+  },
+  "Headliner.qml": {
+   "glass": 1
+  },
+  "InlayTile.qml": {
+   "glass": 5
+  },
+  "LayerLabCard.qml": {
+   "glass": 1
+  },
+  "MagmaAppSeal.qml": {
+   "old-ink": 1
+  },
+  "MatteTile.qml": {
+   "kept-pool": 1
+  },
+  "MbBar.qml": {
+   "dark-fill": 1
+  },
+  "MbButton.qml": {
+   "dark-fill": 1,
+   "kept-pool": 1
+  },
+  "MbHot.qml": {
+   "dark-fill": 1
+  },
+  "MbSwitch.qml": {
+   "kept-pool": 1
+  },
+  "MbVitalsFace.qml": {
+   "dark-fill": 1
+  },
+  "MbWatchFace.qml": {
+   "dark-fill": 1
+  },
+  "MediaArt.qml": {
+   "dark-fill": 2
+  },
+  "MediaCrest.qml": {
+   "dark-fill": 1,
+   "glass": 3,
+   "kept-pool": 1
+  },
+  "MediaSheets.qml": {
+   "glass": 1
+  },
+  "MenuCard.qml": {
+   "dark-fill": 1,
+   "glass": 1
+  },
+  "MirrorEdgeFine.qml": {
+   "old-ink": 4
+  },
+  "MonthCalendar.qml": {
+   "glass": 1
+  },
+  "MxGroove.qml": {
+   "dark-fill": 2
+  },
+  "MxRaised.qml": {
+   "kept-pool": 1
+  },
+  "MxWell.qml": {
+   "kept-pool": 1
+  },
+  "NoteTableSheet.qml": {
+   "glass": 1
+  },
+  "OcrSheet.qml": {
+   "glass": 1
+  },
+  "OsdCard.qml": {
+   "glass": 1
+  },
+  "PhoneRaised.qml": {
+   "kept-pool": 1
+  },
+  "PhoneSheet.qml": {
+   "glass": 1
+  },
+  "PhoneWell.qml": {
+   "kept-pool": 1
+  },
+  "PolkitSheet.qml": {
+   "glass": 1
+  },
+  "PowerMenu.qml": {
+   "glass": 4,
+   "kept-pool": 1
+  },
+  "PrivacyPill.qml": {
+   "glass": 1
+  },
+  "PullDown.qml": {
+   "glass": 1
+  },
+  "Reader.qml": {
+   "glass": 5
+  },
+  "ReaderLook.qml": {
+   "glass": 1
+  },
+  "RecordHud.qml": {
+   "glass": 1
+  },
+  "RecoveryBrowser.qml": {
+   "glass": 1
+  },
+  "ReminderFace.qml": {
+   "glass": 1
+  },
+  "Rooms.qml": {
+   "old-ink": 2
+  },
+  "RoseFace.qml": {
+   "kept-pool": 1
+  },
+  "SecurityScreen.qml": {
+   "glass": 2
+  },
+  "SessionEnd.qml": {
+   "glass": 2
+  },
+  "SetAppIcon.qml": {
+   "dark-fill": 3
+  },
+  "SetAvatar.qml": {
+   "dark-fill": 2
+  },
+  "SetBanner.qml": {
+   "glass": 1
+  },
+  "SetButton.qml": {
+   "dark-fill": 2,
+   "kept-pool": 1
+  },
+  "SetChip.qml": {
+   "dark-fill": 1,
+   "kept-pool": 1
+  },
+  "SetChoice.qml": {
+   "glass": 1,
+   "kept-pool": 2
+  },
+  "SetEmpty.qml": {
+   "glass": 1
+  },
+  "SetEtch.qml": {
+   "kept-pool": 1
+  },
+  "SetField.qml": {
+   "kept-pool": 1
+  },
+  "SetHeroArt.qml": {
+   "dark-fill": 4
+  },
+  "SetHubDock.qml": {
+   "glass": 2
+  },
+  "SetIceFace.qml": {
+   "kept-pool": 1
+  },
+  "SetIdleLine.qml": {
+   "dark-fill": 1
+  },
+  "SetInstLook.qml": {
+   "dark-fill": 3
+  },
+  "SetInstrument.qml": {
+   "glass": 1
+  },
+  "SetKeycap.qml": {
+   "dark-fill": 1
+  },
+  "SetNavItem.qml": {
+   "dark-fill": 1
+  },
+  "SetNotifyFlyout.qml": {
+   "glass": 2
+  },
+  "SetPageDisplay.qml": {
+   "dark-fill": 2
+  },
+  "SetPageKeyboard.qml": {
+   "glass": 1
+  },
+  "SetPageNetwork.qml": {
+   "dark-fill": 1
+  },
+  "SetPageShortcuts.qml": {
+   "dark-fill": 1
+  },
+  "SetPageTerminal.qml": {
+   "dark-fill": 1
+  },
+  "SetPageWallpaper.qml": {
+   "dark-fill": 1
+  },
+  "SetPartBar.qml": {
+   "kept-pool": 1
+  },
+  "SetRow.qml": {
+   "glass": 1
+  },
+  "SetStone.qml": {
+   "kept-pool": 1
+  },
+  "SetSwitch.qml": {
+   "kept-pool": 1
+  },
+  "SetTooltip.qml": {
+   "kept-pool": 1
+  },
+  "Settings.qml": {
+   "glass": 3,
+   "kept-pool": 3
+  },
+  "ShotCountdownCard.qml": {
+   "glass": 1
+  },
+  "ShotDoc.js": {
+   "warm-hex": 2
+  },
+  "ShotScroll.qml": {
+   "glass": 1
+  },
+  "Sigil.qml": {
+   "glass": 1,
+   "old-ink": 2
+  },
+  "SigilMark.qml": {
+   "old-ink": 1
+  },
+  "SliderRow.qml": {
+   "glass": 1
+  },
+  "SnapLayouts.qml": {
+   "glass": 1
+  },
+  "StartCard.qml": {
+   "glass": 3,
+   "kept-pool": 2
+  },
+  "Station.qml": {
+   "glass": 2
+  },
+  "SwaPlate.qml": {
+   "kept-pool": 1
+  },
+  "SwaPool.qml": {
+   "glass": 1,
+   "kept-pool": 1
+  },
+  "SwaSlab.qml": {
+   "glass": 1
+  },
+  "Swirl.qml": {
+   "warm-hex": 1
+  },
+  "SwirlChip.qml": {
+   "old-ink": 2
+  },
+  "TaskFace.qml": {
+   "glass": 1,
+   "kept-pool": 1
+  },
+  "TaskView.qml": {
+   "glass": 1
+  },
+  "ToastCard.qml": {
+   "glass": 1,
+   "kept-pool": 1
+  },
+  "TogglePill.qml": {
+   "glass": 2
+  },
+  "UsbDock.qml": {
+   "glass": 1
+  },
+  "ViewerHelp.qml": {
+   "glass": 1
+  },
+  "ViewerSaveSheet.qml": {
+   "glass": 1
+  },
+  "WatchFace.qml": {
+   "old-ink": 3
+  },
+  "Weather.qml": {
+   "kept-pool": 1
+  },
+  "WidgetColumn.qml": {
+   "dark-fill": 18,
+   "glass": 1,
+   "kept-pool": 1
+  },
+  "Widgets.qml": {
+   "glass": 1
+  },
+  "WinBars.qml": {
+   "glass": 4
+  },
+  "appkit/AskSheet.qml": {
+   "glass": 1
+  },
+  "appkit/PrintSheet.qml": {
+   "glass": 1
+  },
+  "files/FiQuickLook.qml": {
+   "glass": 1
+  },
+  "files/FiSheet.qml": {
+   "glass": 1
+  },
+  "mimir.qml": {
+   "warm-hex": 1
+  },
+  "start/StApps.qml": {
+   "dark-fill": 2,
+   "glass": 2
+  },
+  "start/StCard.qml": {
+   "glass": 6
+  },
+  "start/StCrystalChip.qml": {
+   "glass": 1
+  },
+  "start/StGlassChip.qml": {
+   "glass": 4
+  },
+  "start/StMachine.qml": {
+   "glass": 2
+  }
+ }
+}

@@ -54,6 +54,8 @@ AppWindow {
     // ══ LIBRARY ═════════════════════════════════════════════════════════════
     property var lib: ({})
     property bool loaded: false
+    property bool loadTried: false        // the first scan has answered (even with an error): the "Reading…" state ends
+    readonly property bool shown: win.loaded || win.loadTried
     property bool loading: false
     property var byPath: ({})
     readonly property var tracks: win.lib.tracks || []
@@ -86,8 +88,9 @@ AppWindow {
     function refresh() {
         if (win.loading) { win.reloadAgain = true; return; }
         win.loading = true;
-        win.run([], function (j) {
+        win.run(win.autoMixesKey === null ? ["list"] : ["list", "--auto-mixes=" + (win.autoMixesKey ? "on" : "off")], function (j) {
             win.loading = false;
+            win.loadTried = true;
             if (j && j.tracks) {
                 var m = {};
                 for (var i = 0; i < j.tracks.length; i++) m[j.tracks[i].path] = j.tracks[i];
@@ -776,15 +779,20 @@ AppWindow {
         });
     }
     function showPaths(paths, title) { searchField.text = String(title || ""); win.setQuery(String(title || "")); }
-    property bool autoMixes: win.lib.autoMixes !== false
+    // ONE source of truth (audit m-3): the settings key `app_media_auto_mixes`, shared with Settings > Apps > Media.
+    // A key that was never set falls back to what the library reports (the old media.json flag).
+    readonly property var autoMixesKey: SettingsStore.value("app_media_auto_mixes", null)
+    property bool autoMixes: win.autoMixesKey === null ? win.lib.autoMixes !== false : !!win.autoMixesKey
+    onAutoMixesChanged: if (win.loaded) refreshSoon.restart()
     function setAutoMixes(on) {
         if (!on) {
             ask.show({ title: qsTr("Turn off automatic mixes?"),
                        body: qsTr("The mixes Media made for you (named \"Auto · …\") will be removed from your mixes list. Your music files are not touched. Turning this back on makes them again."),
                        choices: [{ id: "go", label: qsTr("Turn off and remove them"), danger: true }], defaultId: "", cancelLabel: qsTr("Keep them") },
-                     function (id) { if (id === "go") win.run(["auto", "off"], function () { win.refresh(); }); });
+                     function (id) { if (id === "go") { SettingsStore.setValue("app_media_auto_mixes", false); win.run(["auto", "off"], function () { win.refresh(); }); } });
             return;
         }
+        SettingsStore.setValue("app_media_auto_mixes", true);
         win.run(["auto", "on"], function () { win.refresh(); });
     }
     function clearHistory() {
@@ -979,18 +987,6 @@ AppWindow {
     Component.onCompleted: { if (win.open) win.refresh(); }
     property string nowTab: "lyrics"
 
-
-    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
-    // shell crash it reopens HERE and not on its first page.
-    readonly property string restoreWhere: win.page === "home" ? "" : String(win.page || "")
-    onRestoreWhereChanged: SessionRestore.note("media", win.restoreWhere)
-    Connections {
-        target: SessionRestore
-        function onReopenAt(app: string, where: string) {
-            if (app !== "media" || where === "") return;
-            win.mini = false; Bus.mediaOpen = true; win.go(where); win.refresh();
-        }
-    }
     IpcHandler {
         target: "media"
         function ready(): string { return "ready"; }
@@ -1030,12 +1026,12 @@ AppWindow {
         property string keys: ""
         compact: true
         HoverHandler { id: toolHov }
-        SetTooltip {
+        SetTooltip { mx: Theme.mx
             visible: toolHov.hovered && tool.tip.length > 0 && tipDelay.done
             side: "below"
             text: tool.tip
             kbd: tool.keys
-            x: Theme.px(Math.min(0, tool.width / 2 - 16))
+            x: Math.min(0, tool.width / 2 - 16)
             y: tool.height + 6
             z: 100
         }
@@ -1059,7 +1055,7 @@ AppWindow {
             radius: Theme.r2
             color: "transparent"
             border.width: reDrop.containsDrag ? 2 : 0
-            border.color: Theme.copperGlow
+            border.color: Theme.swaWeaveGlow
         }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: function (ep) { var g = re.mapToItem(null, ep.position.x, ep.position.y); re.menu(g.x, g.y); } }
         DropArea {
@@ -1195,11 +1191,11 @@ AppWindow {
                 TapHandler { acceptedButtons: Qt.BackButton; onTapped: win.back() }
                 TapHandler { acceptedButtons: Qt.ForwardButton; onTapped: win.forward() }
 
-                Loader { anchors.fill: parent; active: !!win.visited.home; visible: win.page === "home"; sourceComponent: MediaHome { app: win; mode: "home" } }
-                Loader { id: searchPage; anchors.fill: parent; active: win.page === "search"; visible: active; sourceComponent: MediaHome { app: win; mode: "search" } }
-                Loader { anchors.fill: parent; active: ["songs", "recent", "loved", "history", "kept", "queue", "detail"].indexOf(win.page) >= 0; visible: active
+                Loader { anchors.fill: parent; active: !!win.visited.home; visible: win.shown && win.page === "home"; sourceComponent: MediaHome { app: win; mode: "home" } }
+                Loader { id: searchPage; anchors.fill: parent; active: win.page === "search"; visible: active && win.shown; sourceComponent: MediaHome { app: win; mode: "search" } }
+                Loader { anchors.fill: parent; active: ["songs", "recent", "loved", "history", "kept", "queue", "detail"].indexOf(win.page) >= 0; visible: active && win.shown
                          sourceComponent: MediaDetail { app: win } }
-                Loader { anchors.fill: parent; active: ["albums", "artists", "genres", "playlists"].indexOf(win.page) >= 0; visible: active
+                Loader { anchors.fill: parent; active: ["albums", "artists", "genres", "playlists"].indexOf(win.page) >= 0; visible: active && win.shown
                          sourceComponent: MediaShelf { app: win } }
                 Loader { anchors.fill: parent; active: !!win.visited.now; visible: win.page === "now"; sourceComponent: MediaNow { app: win } }
                 Loader { anchors.fill: parent; active: win.page === "sound"; visible: active; sourceComponent: MediaTone { app: win } }
@@ -1207,11 +1203,11 @@ AppWindow {
 
                 // first open: say it is looking, never a blank stage
                 Column {
-                    visible: !win.loaded
+                    visible: !win.shown
                     anchors.centerIn: parent
                     spacing: Theme.s4
-                    MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
-                    Text { text: qsTr("Reading your music library…"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
+                    MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 36; color: Theme.soften(Theme.swaIcePrime, 0.7) }
+                    Text { text: qsTr("Reading your music library…"); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tHead; renderType: Theme.textCrisp }
                 }
             }
         }
@@ -1233,7 +1229,7 @@ AppWindow {
     }
 
     // toast
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaElevated, 0.96); SwaPool {}
         id: toast
         visible: opacity > 0
         opacity: win.note.length ? 1 : 0
@@ -1245,19 +1241,19 @@ AppWindow {
         width: toastRow.implicitWidth + 2 * Theme.s6
         height: 40
         radius: 20
-        color: Theme.soften(Theme.elevated, 0.96)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaElevated, 0.96)
         border.width: 1
-        border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aFocus)
         Row {
             id: toastRow
             anchors.centerIn: parent
             spacing: Theme.s5
-            Text { anchors.verticalCenter: parent.verticalCenter; text: win.note; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+            Text { anchors.verticalCenter: parent.verticalCenter; textFormat: Text.PlainText; text: win.note; color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
             Text {
                 visible: win.noteUndo !== null
                 anchors.verticalCenter: parent.verticalCenter
                 text: qsTr("Undo")
-                color: Theme.tealGlow
+                color: Theme.swaTealInk
                 font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                 renderType: Theme.textCrisp
                 TapHandler { onTapped: { var u = win.noteUndo; win.note = ""; win.noteUndo = null; if (u) u(); } }

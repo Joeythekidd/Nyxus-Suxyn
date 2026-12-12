@@ -35,4 +35,3 @@ bin nyxus-greeter-safety   leave  login screen (lockout-class): by hand, with th
 bin nyxus-session-start    leave  the session the login screen starts (lockout-class): by hand
 bin nyxus-media            leave  Media lane (Q-018) owns it: the installed copy has newer engine paths
 bin nyxus-chromium         leave  Q-022 owner step (scripts/install-q022.sh) installs it together with its theme / policy files
-bin nyxus-helm             leave  the owner's own app: the installed copy is his live launcher, the build has the public shim

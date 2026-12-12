@@ -10,6 +10,14 @@ SetPage {
     blurb: qsTr("How the Hardware window checks this computer.")
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "chip"; artState: ({ v: ringFrac >= 0 ? Math.round(ringFrac * 50) / 50 : undefined })
+        heroTitle: Sys.cpuTempC > 0 ? (ringHot ? qsTr("Running hot") : Sys.cpuTempC >= 70 ? qsTr("Working warm") : qsTr("Running cool")) : qsTr("No temperature reported")
+        heroSub: qsTr("What the Hardware app watches, and when it warns you")
+        heroReads: [
+            { label: qsTr("Processor"), value: Sys.cpuTempC > 0 ? String(Sys.cpuTempC) : "", unit: "°C", spark: Sys.histTemp, hot: ringHot, hotText: qsTr("HOT"), note: qsTr("this last minute") },
+            { label: qsTr("Warns above"), value: String(SettingsStore.value("app_hw_warn_temp", 85)), unit: "°C", frac: ringFrac, note: Sys.cpuTempC > 0 ? qsTr("%1 degrees to go").arg(Math.max(0, Number(SettingsStore.value("app_hw_warn_temp", 85)) - Sys.cpuTempC)) : "" },
+            { label: qsTr("Checks every"), value: String(SettingsStore.value("app_hw_poll_secs", 2)), unit: "s", note: qsTr("while it is open") } ]
         label: qsTr("Hardware")
         icon: "chip"
         // how often it checks is a setting, shown in a neutral chip (batch 5: a green OK chip)

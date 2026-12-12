@@ -27,7 +27,7 @@ Item {
             spacing: Theme.s5
             Item {
                 Layout.preferredWidth: 64; Layout.preferredHeight: 64
-                SetEtch { anchors.fill: parent; cut: 8; cutBR: 8; fill: Theme.void_ }
+                SetEtch { mx: Theme.mx; anchors.fill: parent; cut: 8; cutBR: 8; fill: Theme.void_ }
                 Image {
                     anchors.fill: parent; anchors.margins: 1
                     visible: status === Image.Ready

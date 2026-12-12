@@ -9,6 +9,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -39,7 +40,7 @@ SetPage {
 
     Component.onCompleted: probe.running = true
 
-    // ── a role is a FAMILY of types, not one ─────────────────
+    // ── TRK-4300 · a role is a FAMILY of types, not one ─────────────────
     // Until 2026-11-20 each role set exactly one MIME type (Photos =
     // image/jpeg), so a PNG still opened in whatever had it before. The
     // probe and the write now live in settings-io.py next to this file:
@@ -193,6 +194,67 @@ SetPage {
             { label: qsTr("Browser"), value: page.roleName("browser") },
             { label: qsTr("Files"), value: page.roleName("files") }
         ]
+        // ── settings-hub-1211: the apps you really open things with, on the plinth ──
+        artItem: Component { Item { Grid {
+            anchors.centerIn: parent; columns: 2; spacing: Theme.s4
+            Repeater { model: page.heroApps; delegate: SetAppIcon { required property var modelData; icon: String(modelData.icon || ""); name: String(modelData.name || ""); size: 44 } }
+        } } }
+        heroTitle: qsTr("%1 apps").arg(page.installed.length)
+        heroSub: !page.probed ? qsTr("Reading what opens what…") : page.probeFailed ? qsTr("The list of default apps could not be read; everything still opens as it did") : qsTr("Installed on this computer, and what opens each kind of file")
+        heroReads: [
+            { label: qsTr("Default apps"), value: page.probed && page.allRoles.length > 0 ? page.rolesSet + "/" + page.allRoles.length : "", pips: page.allRoles.length, pipsOn: page.rolesSet, hot: page.probed && page.allRoles.length > 0 && page.rolesSet < page.allRoles.length, hotText: qsTr("SET"), note: !page.probed ? qsTr("Reading…") : page.allRoles.length > 0 && page.rolesSet < page.allRoles.length ? (page.allRoles.length - page.rolesSet === 1 ? qsTr("1 kind has no app") : qsTr("%1 kinds have no app").arg(page.allRoles.length - page.rolesSet)) : page.rolesPartial > 0 ? qsTr("%1 only open some types").arg(page.rolesPartial) : page.allRoles.length > 0 ? qsTr("Every kind has an app") : qsTr("Not readable") },
+            { label: qsTr("Browser"), value: page.roleName("browser") === "—" ? "" : page.roleName("browser"), words: true, note: qsTr("opens links") },
+            { label: qsTr("Files"), value: page.roleName("files") === "—" ? "" : page.roleName("files"), words: true, note: qsTr("opens folders") } ]
+        heroActions: Component { Flow { spacing: 8
+            SetButton { text: qsTr("Find & install apps"); icon: "search"; onClicked: Bus.openSettings("store-search") }
+            SetButton { text: qsTr("Startup apps"); icon: "rocket"; onClicked: Bus.openSettings("startup") }
+            SetButton { text: qsTr("Open the Store"); icon: "apps"; onClicked: Bus.openStore() }
+        } }
+    }
+    // every app with a place in Start (the same list Start reads), A to Z
+    readonly property var installed: {
+        var a = DesktopEntries.applications ? DesktopEntries.applications.values : [], out = [];
+        for (var i = 0; i < a.length; i++) if (a[i] && !a[i].noDisplay && String(a[i].name || "") !== "") out.push(a[i]);
+        return out.sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    }
+    readonly property var heroApps: {
+        var ids = ["browser", "files", "terminal", "photos", "mail", "text"], out = [], r = page.allRoles;
+        for (var i = 0; i < ids.length && out.length < 4; i++) for (var j = 0; j < r.length; j++) if (r[j].id === ids[i] && r[j].current) {
+            var want = String(r[j].current).replace(/\.desktop$/, "");
+            for (var k = 0; k < page.installed.length; k++) if (String(page.installed[k].id) === want) { if (out.indexOf(page.installed[k]) < 0) out.push(page.installed[k]); break; }
+        }
+        for (var n = 0; n < page.installed.length && out.length < 4; n++) if (out.indexOf(page.installed[n]) < 0) out.push(page.installed[n]);
+        return out;
+    }
+    property string appQuery: ""
+    property bool appAll: false
+    readonly property var appHits: {
+        var q = page.appQuery.trim().toLowerCase();
+        return q === "" ? page.installed : page.installed.filter(function (a) { return (String(a.name) + " " + String(a.genericName || "") + " " + String(a.comment || "")).toLowerCase().indexOf(q) >= 0; });
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetCard {
+            heading: qsTr("Installed apps")
+            summary: page.appQuery !== "" ? qsTr("%1 found").arg(page.appHits.length) : ""
+            SetRow { icon: "search"; title: qsTr("Find an app"); sub: qsTr("By name, or by what it does")
+                SetField { width: 240; placeholder: qsTr("Search %1 apps").arg(page.installed.length); onTextChanged: page.appQuery = text } }
+            Repeater {
+                model: page.appAll || page.appQuery !== "" ? page.appHits.slice(0, 60) : page.appHits.slice(0, 8)
+                delegate: SetRow {
+                    id: ar
+                    required property var modelData
+                    title: String(ar.modelData.name)
+                    sub: String(ar.modelData.comment || ar.modelData.genericName || "")
+                    lead: SetAppIcon { anchors.centerIn: parent; size: 32; icon: String(ar.modelData.icon || ""); name: String(ar.modelData.name) }
+                    menuRows: [{ label: qsTr("Open the app"), action: function () { ar.modelData.execute(); } }, { label: qsTr("Look it up in the Store"), action: function () { Bus.openSettings("store-search"); } }]
+                    SetButton { text: qsTr("Open"); onClicked: ar.modelData.execute() }
+                }
+            }
+            SetRow { available: page.appHits.length === 0; icon: "search"; title: qsTr("No app called that"); sub: qsTr("It may still be in the Store"); navigates: true; onActivated: Bus.openSettings("store-search") }
+            SetRow { available: page.appQuery === "" && page.installed.length > 8; icon: "list"; title: page.appAll ? qsTr("Show fewer") : qsTr("Show all %1 apps").arg(page.installed.length); sub: ""; navigates: true; chevron: false; onActivated: page.appAll = !page.appAll }
+        }
     }
 
     SetCard {
@@ -299,29 +361,6 @@ SetPage {
             title: page.lastFailed ? qsTr("The change did not fully take") : qsTr("Default changed")
             sub: page.lastNote !== "" ? page.lastNote
                                       : qsTr("The change gave no readable answer · the list above shows what is set now")
-        }
-    }
-
-    // set-coverage-1205: INSTALLED APPS (Windows: Apps > Installed apps; macOS: Applications). The list itself,
-    // with open / update / remove and each app's size, is the Store's Installed view: this page does not keep a
-    // second, thinner copy of it (header: "not the installed-package dump"), it opens that view by name.
-    SetCard {
-        heading: qsTr("Installed apps")
-        tone: page.tone
-
-        SetRow {
-            icon: "apps"
-            title: qsTr("Installed apps")
-            sub: qsTr("Every app on this computer · open, update or remove one")
-            navigates: true
-            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "installed"])
-        }
-        SetRow {
-            icon: "dl"
-            title: qsTr("App updates")
-            sub: qsTr("Apps with a newer version waiting")
-            navigates: true
-            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "store", "at", "updates"])
         }
     }
 

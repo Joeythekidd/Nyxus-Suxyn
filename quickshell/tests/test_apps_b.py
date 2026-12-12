@@ -87,4 +87,13 @@ ok(oh["ok"] and (os.stat(oh["path"]).st_mode & 0o777) == 0o600, "history export 
 # Help: spacer before each heading but the first; win.body untouched
 hq = (ROOT / "Help.qml").read_text()
 ok("readonly property string shownBody" in hq and "text: win.shownBody" in hq, "Help shows shownBody")
+# Clipboard: every action follows what is VISIBLE (no hidden-entry Copy / Pin / Trash after a no-match search)
+cq = (ROOT / "Clipboard.qml").read_text()
+ok("readonly property string actRef: win.curEntry ? win.cur : \"\"" in cq, "actRef is empty unless the entry is visible")
+fn = lambda name: cq.split("function " + name, 1)[1].split("\n    function ", 1)[0]
+for name in ("copyCurrent", "pasteCurrent", "targets", "deleteKey", "saveCurrent"):
+    body = fn(name)
+    ok("win.cur." not in body and "win.cur," not in body and "[win.cur]" not in body, name + " never reads the raw cur")
+ok("enabled: win.cur.length" not in cq, "header Copy / Pin / Trash gate on actRef, not cur")
+ok("win.copyRef(win.cur," not in cq, "no direct copyRef on the raw cur")
 print("PASS", n, "assertions")

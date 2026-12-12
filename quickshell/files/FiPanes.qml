@@ -24,12 +24,13 @@ RowLayout {
         visible: win.previewPane
         Layout.preferredWidth: 288
         Layout.fillHeight: true
-        SmoothRect {
+        RoseFace {
+            asWell: true; roseRadius: Theme.rPlate; poolA: 0.22
             anchors.fill: parent
             radius: Theme.r2
-            color: Theme.soften(Theme.void_, 0.26)
+            color: Theme.soften(Theme.swaVoid, 0.26)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.text, Theme.aWash)
+            border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
         }
         FiInfoView { win: body.win;
             anchors.fill: parent

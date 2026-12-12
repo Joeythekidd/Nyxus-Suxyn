@@ -105,7 +105,7 @@ Item {
     }
     function whenText(p) {
         var d = new Date(String(p.date).replace(" ", "T"));
-        return isNaN(d.getTime()) ? String(p.date) : Qt.formatDateTime(d, "ddd d MMM yyyy, HH:mm");
+        return isNaN(d.getTime()) ? String(p.date) : Qt.formatDateTime(d, ("ddd d MMM yyyy, " + Prefs.timeFmt));
     }
     function placeText(c) { return c === "home" ? qsTr("Home folders") : qsTr("System files"); }
     function kindText(p) {
@@ -120,7 +120,7 @@ Item {
     function nowText(e) {
         return e.now === "gone" ? qsTr("Gone now") : e.now === "changed" ? qsTr("Changed since") : e.now === "same" ? qsTr("Same now") : "";
     }
-    function mtimeText(t) { return t > 0 ? Qt.formatDateTime(new Date(t * 1000), "d MMM yyyy, HH:mm") : ""; }
+    function mtimeText(t) { return t > 0 ? Qt.formatDateTime(new Date(t * 1000), ("d MMM yyyy, " + Prefs.timeFmt)) : ""; }
     function crumbs() {
         var a = [{ label: br.openPt && br.openPt.config === "home" ? qsTr("Home folders") : qsTr("System"), rel: "" }];
         if (br.rel === "") return a;
@@ -558,9 +558,9 @@ Item {
         id: resultComp
         RowLayout {
             spacing: Theme.s5
-            SetGlyph { name: br.resultOk ? "check" : "warn"; size: 14; color: br.resultOk ? Theme.ok : Theme.warn; Layout.alignment: Qt.AlignTop }
+            SetGlyph { mx: Theme.mx; name: br.resultOk ? "check" : "warn"; size: 14; color: br.resultOk ? Theme.okMi : Theme.swWarn; Layout.alignment: Qt.AlignTop }
             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: br.resultText
-                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                   color: Theme.textValue; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
             SetButton { visible: br.lastIds.length > 0; text: qsTr("Undo"); icon: "undo"; small: true; tone: br.tone; busy: undoProc.running; busyText: qsTr("Undoing…"); keys: qsTr("Ctrl+Z")
                         Layout.alignment: Qt.AlignTop; onClicked: br.undoLast() }
             SetButton { visible: br.lastFolder !== ""; text: qsTr("Show in Files"); icon: "folder"; small: true; ghost: true; tone: br.tone
@@ -583,15 +583,15 @@ Item {
             visible: br.listRead && br.homeLocked
             Layout.fillWidth: true
             spacing: Theme.s5
-            SetGlyph { name: "lock"; size: 16; color: Theme.textMuted; Layout.alignment: Qt.AlignTop }
+            SetGlyph { mx: Theme.mx; name: "lock"; size: 16; color: Theme.swBody; Layout.alignment: Qt.AlignTop }
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s1
                 Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: qsTr("Your home folder’s restore points are locked")
-                       color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                       color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap
                        text: qsTr("Only an administrator may open them now. Allow this account to look inside, read-only: you still see only files you could open then. Asks for your password once.")
-                       color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                       color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
             }
             SetButton { text: qsTr("Allow browsing…"); icon: "key"; tone: br.tone; busy: unlockProc.running; busyText: qsTr("Waiting for password…")
                         Layout.alignment: Qt.AlignTop; onClicked: br.unlockHome() }
@@ -636,7 +636,7 @@ Item {
                 : br.points.length === 0 ? qsTr("No restore points yet. Create one above; the system also makes one every hour and before every update.")
                 : br.shown.length === br.points.length ? br.plural(br.points.length, qsTr("1 restore point"), qsTr("%1 restore points")) + " · " + qsTr("double-click or press Enter to look inside")
                 : qsTr("%1 of %2 restore points shown").arg(br.shown.length).arg(br.points.length)
-            color: br.listError !== "" ? Theme.warn : Theme.textMuted
+            color: br.listError !== "" ? Theme.swWarn : Theme.swBody
             font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             wrapMode: Text.WordWrap
         }
@@ -685,34 +685,36 @@ Item {
                     width: listView.width - Theme.s4
                     height: 44
                     readonly property bool on: pr.index === br.cur
-                    Rectangle {
+                    RoseFace {
+                        plain: true; asRow: true; on: pr.on; pressed: rfTap1.pressed; hot: pHov.hovered; rowLit: listView.activeFocus ? 0.5 : 0.28
                         anchors.fill: parent
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
                         radius: Theme.r1
-                        color: pr.on ? Theme.soften(Theme.copper, listView.activeFocus ? 0.20 : 0.12)
-                             : (pHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
+                        color: pr.on ? Theme.soften(Theme.weave, listView.activeFocus ? 0.20 : 0.12)
+                             : (pHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
                         border.width: pr.on && listView.activeFocus ? 1 : 0
-                        border.color: Theme.soften(Theme.copperGlow, 0.55)
+                        border.color: Theme.soften(Theme.weaveGlow, 0.55)
                     }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: Theme.s5
                         anchors.rightMargin: Theme.s5
                         spacing: Theme.s5
-                        SetGlyph { name: br.kindGlyph(pr.modelData); size: 14; color: pr.on ? Theme.copperGlow : Theme.textMuted }
-                        Text { renderType: Theme.textCrisp; text: br.whenText(pr.modelData); color: Theme.text
+                        SetGlyph { mx: Theme.mx; name: br.kindGlyph(pr.modelData); size: 14; color: pr.on ? Theme.weaveGlow : Theme.swBody }
+                        Text { renderType: Theme.textCrisp; text: br.whenText(pr.modelData); color: Theme.textValue
                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                Layout.preferredWidth: 190; elide: Text.ElideRight }
                         Text { renderType: Theme.textCrisp; text: br.kindText(pr.modelData) + (pr.modelData.description !== "" ? " · " + pr.modelData.description : "")
-                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                               color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                Layout.fillWidth: true; elide: Text.ElideRight }
                         Text { renderType: Theme.textCrisp; text: br.placeText(pr.modelData.config) + (pr.modelData.open ? "" : " · " + qsTr("locked"))
-                               color: pr.modelData.open ? Theme.textDim : Theme.warn; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                               color: pr.modelData.open ? Theme.swLabel : Theme.swWarn; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                horizontalAlignment: Text.AlignRight; Layout.preferredWidth: 130; elide: Text.ElideRight }
                     }
                     HoverHandler { id: pHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler {
+                        id: rfTap1
                         onTapped: { br.cur = pr.index; listView.forceActiveFocus(); }
                         onDoubleTapped: { br.cur = pr.index; br.openPoint(pr.modelData); }
                     }
@@ -751,7 +753,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: br.openPt ? br.whenText(br.openPt) + " · " + br.kindText(br.openPt) + " · " + br.placeText(br.openPt.config) : ""
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                 elide: Text.ElideRight
             }
             SetChip { text: qsTr("Read-only"); tone: "dim" }
@@ -767,7 +769,7 @@ Item {
                     required property var modelData
                     required property int index
                     spacing: Theme.s1
-                    Text { visible: cr.index > 0; text: "›"; color: Theme.textDim; renderType: Theme.textCrisp
+                    Text { visible: cr.index > 0; text: "›"; color: Theme.swLabel; renderType: Theme.textCrisp
                            font.family: Theme.fUi; font.pixelSize: Theme.tBody; anchors.verticalCenter: parent.verticalCenter }
                     SetButton { small: true; ghost: true; tone: br.tone; text: cr.modelData.label
                                 checked: cr.modelData.rel === br.rel; onClicked: br.go(cr.modelData.rel) }
@@ -831,11 +833,11 @@ Item {
                         anchors.topMargin: 1
                         anchors.bottomMargin: 1
                         radius: Theme.r1
-                        color: fr.marked ? Theme.soften(Theme.copper, 0.22)
-                             : fr.on ? Theme.soften(Theme.copper, filesView.activeFocus ? 0.14 : 0.08)
-                             : (fHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
+                        color: fr.marked ? Theme.soften(Theme.weave, 0.22)
+                             : fr.on ? Theme.soften(Theme.weave, filesView.activeFocus ? 0.14 : 0.08)
+                             : (fHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
                         border.width: fr.on && filesView.activeFocus ? 1 : 0
-                        border.color: Theme.soften(Theme.copperGlow, 0.55)
+                        border.color: Theme.soften(Theme.weaveGlow, 0.55)
                     }
                     RowLayout {
                         anchors.fill: parent
@@ -844,24 +846,25 @@ Item {
                         spacing: Theme.s4
                         Rectangle {
                             Layout.preferredWidth: 14; Layout.preferredHeight: 14; radius: Theme.rTick
-                            color: fr.marked ? Theme.copper : "transparent"
-                            border.width: 1; border.color: fr.marked ? Theme.copperGlow : Theme.soften(Theme.text, 0.35)
-                            SetGlyph { anchors.centerIn: parent; visible: fr.marked; name: "check"; size: 10; color: Theme.void_ }
+                            color: fr.marked ? Theme.weave : "transparent"
+                            border.width: 1; border.color: fr.marked ? Theme.weaveGlow : Theme.soften(Theme.swText, 0.35)
+                            SetGlyph { mx: Theme.mx; anchors.centerIn: parent; visible: fr.marked; name: "check"; size: 10; color: Theme.void_ }
                             TapHandler { onTapped: { br.fcur = fr.index; br.toggleMark(fr.modelData.name); filesView.forceActiveFocus(); } }
                             Accessible.role: Accessible.CheckBox
                             Accessible.name: qsTr("Mark %1").arg(fr.modelData.name)
                             Accessible.checked: fr.marked
                         }
-                        SetGlyph { name: fr.modelData.kind === "dir" ? "folder" : "file"; size: 14
-                                   color: fr.modelData.readable ? (fr.modelData.kind === "dir" ? Theme.copperGlow : Theme.textMuted) : Theme.textDim }
+                        SetGlyph { mx: Theme.mx; name: fr.modelData.kind === "dir" ? "folder" : "file"; size: 14
+                                   color: fr.modelData.readable ? (fr.modelData.kind === "dir" ? Theme.weaveGlow : Theme.swBody) : Theme.swLabel }
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideMiddle
+                               textFormat: Text.PlainText
                                text: fr.modelData.name + (fr.modelData.kind === "link" ? "  →  " + fr.modelData.target : "")
-                               color: fr.modelData.readable ? Theme.text : Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
+                               color: fr.modelData.readable ? Theme.swText : Theme.swLabel; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                         Text { renderType: Theme.textCrisp; Layout.preferredWidth: 76; horizontalAlignment: Text.AlignRight
                                text: fr.modelData.kind === "file" ? br.human(fr.modelData.size) : ""
-                               color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                               color: Theme.swBody; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
                         Text { renderType: Theme.textCrisp; Layout.preferredWidth: 150; horizontalAlignment: Text.AlignRight
-                               text: br.mtimeText(fr.modelData.mtime); color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
+                               text: br.mtimeText(fr.modelData.mtime); color: Theme.textSoft; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
                         Item {
                             Layout.preferredWidth: 128; Layout.preferredHeight: 24
                             SetChip { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
@@ -890,7 +893,7 @@ Item {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
                 text: br.lsBusy ? qsTr("Reading…") : br.lsNote
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tBody
             }
         }
         RowLayout {
@@ -903,7 +906,7 @@ Item {
                 elide: Text.ElideRight
                 text: br.markedNames.length > 0 ? br.plural(br.markedNames.length, qsTr("1 item marked"), qsTr("%1 items marked"))
                     : (br.truncated ? qsTr("Only the first 5000 items are shown") : br.plural(br.entries.length, qsTr("1 item"), qsTr("%1 items")))
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
             SetButton { text: qsTr("Up"); icon: "up"; ghost: true; small: true; tone: br.tone; keys: qsTr("Backspace"); visible: br.rel !== ""; onClicked: br.up() }
             SetButton { text: qsTr("Show in Files"); icon: "folder"; ghost: true; small: true; tone: br.tone
@@ -918,7 +921,7 @@ Item {
             visible: br.mode === "files" && br.openPt !== null
             Layout.fillWidth: true
             spacing: Theme.s5
-            SetGlyph { name: br.isSystem ? "refresh" : "folder"; size: 14; color: Theme.textMuted; Layout.alignment: Qt.AlignTop }
+            SetGlyph { mx: Theme.mx; name: br.isSystem ? "refresh" : "folder"; size: 14; color: Theme.swBody; Layout.alignment: Qt.AlignTop }
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
@@ -926,7 +929,7 @@ Item {
                 text: br.isSystem
                       ? qsTr("Whole system: every system file goes back to how it was then, through a safety restore point first. Your home folder is not touched. The computer has to restart to finish.")
                       : qsTr("Whole folders: mark them and choose Restore → Replace. Each folder’s current contents are kept, so Undo puts them back. Nothing else in your home folder changes.")
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
             SetButton { visible: br.isSystem && br.openPt !== null && br.openPt.num < br.latest; text: qsTr("Restore system…"); icon: "refresh"; ghost: true; tone: br.tone
                         Layout.alignment: Qt.AlignTop; onClicked: br.systemRestore(br.openPt.num) }
@@ -940,11 +943,12 @@ Item {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: Theme.s5
-                SetGlyph { name: "history"; size: 14; color: Theme.textMuted }
+                SetGlyph { mx: Theme.mx; name: "history"; size: 14; color: Theme.swBody }
                 Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideMiddle
-                       text: qsTr("Restored “%1” on %2").arg(rr.modelData.name).arg(Qt.formatDateTime(new Date(rr.modelData.when * 1000), "d MMM, HH:mm"))
+                       textFormat: Text.PlainText
+                       text: qsTr("Restored “%1” on %2").arg(rr.modelData.name).arg(Qt.formatDateTime(new Date(rr.modelData.when * 1000), ("d MMM, " + Prefs.timeFmt)))
                              + (rr.modelData.mode === "replace" ? " · " + qsTr("replaced the one there") : "")
-                       color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                       color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
                 SetButton { text: qsTr("Undo"); icon: "undo"; small: true; ghost: true; tone: br.tone; busy: undoProc.running; busyText: qsTr("Undoing…")
                             onClicked: br.undoIds([rr.modelData.state === "system-done" ? rr.modelData.id + "|" + rr.modelData.helperId : rr.modelData.id]) }
             }
@@ -958,13 +962,14 @@ Item {
                 required property var modelData
                 Layout.fillWidth: true
                 spacing: Theme.s5
-                SetGlyph { name: "warn"; size: 14; color: Theme.warn }
+                SetGlyph { mx: Theme.mx; name: "warn"; size: 14; color: Theme.swWarn }
                 Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap
-                       text: qsTr("Restoring “%1” on %2 did not finish").arg(fr2.modelData.name).arg(Qt.formatDateTime(new Date(fr2.modelData.when * 1000), "d MMM, HH:mm"))
+                       textFormat: Text.PlainText
+                       text: qsTr("Restoring “%1” on %2 did not finish").arg(fr2.modelData.name).arg(Qt.formatDateTime(new Date(fr2.modelData.when * 1000), ("d MMM, " + Prefs.timeFmt)))
                              + (fr2.modelData.canClean ? " · " + (fr2.modelData.partialSize > 0 ? qsTr("a half-made copy uses %1").arg(br.human(fr2.modelData.partialSize)) : qsTr("a half-made copy is kept"))
                                                         : "")
                              + (fr2.modelData.kept && fr2.modelData.kept !== "" ? " · " + qsTr("the item that was there is kept safe at %1").arg(fr2.modelData.kept) : "")
-                       color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                       color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
                 SetButton { visible: fr2.modelData.canClean === true; text: qsTr("Remove half-made copy"); icon: "trash"; small: true; ghost: true; tone: br.tone
                             busy: cleanProc.running; busyText: qsTr("Removing…"); onClicked: br.cleanRec(fr2.modelData) }
             }
@@ -999,7 +1004,7 @@ Item {
             else if (ev.key === Qt.Key_O && (ev.modifiers & Qt.ControlModifier)) { br.sheetMode = "to-folder"; br.pickFolder(); ev.accepted = true; }
         }
         StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
-        Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.copperGlow, 0.35) }
+        Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; border.width: 1; border.color: Theme.soften(Theme.weaveGlow, 0.35) }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; Accessible.ignored: true }   // a click on the sheet does not close it
         ColumnLayout {
             id: sheetCol
@@ -1008,9 +1013,9 @@ Item {
             width: parent.width - 2 * Theme.s7
             spacing: Theme.s4
             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideMiddle; text: br.sheetTitle()
-                   color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold }
+                   color: Theme.swText; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold }
             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: br.sheetSub()
-                   color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                   color: Theme.textSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
             Repeater {
                 model: br.canInPlace
                        ? [{ v: "keep-both", t: qsTr("Keep both"),
@@ -1028,25 +1033,25 @@ Item {
                     Layout.fillWidth: true
                     implicitHeight: optCol.implicitHeight + 2 * Theme.s3
                     readonly property bool on: br.sheetMode === opt.modelData.v
-                    Rectangle { anchors.fill: parent; radius: Theme.r1
-                                color: opt.on ? Theme.soften(Theme.copper, 0.16) : (oHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
-                                border.width: opt.on ? 1 : 0; border.color: Theme.soften(Theme.copperGlow, 0.5) }
+                    RoseFace { plain: true; asRow: true; on: opt.on; pressed: rfTap2.pressed; hot: oHov.hovered; anchors.fill: parent; radius: Theme.r1
+                                color: opt.on ? Theme.soften(Theme.weave, 0.16) : (oHov.hovered ? Theme.soften(Theme.washInk, Theme.aWash) : "transparent")
+                                border.width: opt.on ? 1 : 0; border.color: Theme.soften(Theme.weaveGlow, 0.5) }
                     Rectangle { x: Theme.s4; y: Theme.s4; width: 14; height: 14; radius: Theme.rFull; color: "transparent"
-                                border.width: 1; border.color: opt.on ? Theme.copperGlow : Theme.soften(Theme.text, 0.4)
-                                Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: Theme.rFull; color: Theme.copperGlow; visible: opt.on } }
+                                border.width: 1; border.color: opt.on ? Theme.weaveGlow : Theme.soften(Theme.swText, 0.4)
+                                Rectangle { anchors.centerIn: parent; width: 6; height: 6; radius: Theme.rFull; color: Theme.weaveGlow; visible: opt.on } }
                     ColumnLayout {
                         id: optCol
                         x: Theme.s4 + 14 + Theme.s4
                         y: Theme.s3
                         width: parent.width - x - Theme.s4
                         spacing: Theme.s1
-                        Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: opt.modelData.t; color: Theme.text
+                        Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: opt.modelData.t; color: Theme.swText
                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap; text: opt.modelData.s
-                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                               color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
                     }
                     HoverHandler { id: oHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { br.sheetMode = opt.modelData.v; sheet.forceActiveFocus(); } }
+                    TapHandler { id: rfTap2; onTapped: { br.sheetMode = opt.modelData.v; sheet.forceActiveFocus(); } }
                     Accessible.role: Accessible.RadioButton
                     Accessible.name: opt.modelData.t
                     Accessible.checked: opt.on
@@ -1062,7 +1067,7 @@ Item {
                 SetButton { text: qsTr("Choose…"); icon: "folder"; small: true; tone: br.tone; busy: pickProc.running; busyText: qsTr("Choosing…"); keys: qsTr("Ctrl+O"); onClicked: br.pickFolder() }
             }
             Text { visible: br.sheetNote !== ""; renderType: Theme.textCrisp; Layout.fillWidth: true; wrapMode: Text.WordWrap
-                   text: br.sheetNote; color: Theme.warn; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
+                   text: br.sheetNote; color: Theme.swWarn; font.family: Theme.fUi; font.pixelSize: Theme.tLabel }
             RowLayout {
                 Layout.fillWidth: true
                 Layout.topMargin: Theme.s3

@@ -25,6 +25,7 @@ Item {
             renderType: Theme.textCrisp
             Layout.preferredWidth: mt.labelW
             Layout.maximumWidth: mt.labelW
+            textFormat: Text.PlainText
             text: mt.label
             color: FaceKit.instMuted
             font.family: Theme.fUi
@@ -43,9 +44,10 @@ Item {
             renderType: Theme.textCrisp
             Layout.preferredWidth: mt.readW
             Layout.maximumWidth: mt.readW
+            textFormat: Text.PlainText
             text: mt.readout
-            color: Theme.text
-            font.family: Theme.fNum
+            color: Theme.swaText
+            font.family: Theme.swaNum
             font.pixelSize: Theme.tCaption
             font.features: ({ "tnum": 1 })
             horizontalAlignment: Text.AlignRight

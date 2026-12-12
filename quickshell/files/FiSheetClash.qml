@@ -15,10 +15,11 @@ ColumnLayout {
     Text {
         Layout.fillWidth: true
         wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
         text: (win.sheetData.dir ? qsTr("A folder with this name is already in %1.") : qsTr("A file with this name is already in %1."))
               .arg(win.baseName(win.sheetData.dest || "") || "/")
               + " " + qsTr("Replace moves the old one to the Trash first, so nothing is lost.")
-        color: Theme.textMuted
+        color: Theme.swaTextSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
@@ -31,23 +32,24 @@ ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
             implicitHeight: 44
-            SmoothRect {
+            RoseFace {
+                asWell: true; roseRadius: Theme.rPlate
                 anchors.fill: parent
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.35)
+                color: Theme.soften(Theme.swaVoid, 0.35)
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                border.color: Theme.soften(Theme.swaSeamInk, Theme.aRule)
             }
             RowLayout {
                 anchors.fill: parent
                 anchors.leftMargin: Theme.s5
                 anchors.rightMargin: Theme.s5
                 spacing: Theme.s4
-                SetGlyph { name: win.sheetData.dir ? "folder" : "file"; size: 16; color: Theme.textMuted }
+                SetGlyph { mx: Theme.mx; name: win.sheetData.dir ? "folder" : "file"; size: 16; color: Theme.swaTextSoft }
                 Text {
                     Layout.preferredWidth: 110
                     text: cmpRow.modelData[0]
-                    color: Theme.textDim
+                    color: Theme.swaTextLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
@@ -55,15 +57,15 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: (cmpRow.modelData[1].sizeText || "") + "   " + (cmpRow.modelData[1].mtimeText || "")
-                    color: Theme.text
-                    font.family: Theme.fNum
+                    color: Theme.swaTextValue
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
                 }
                 Text {
                     visible: cmpRow.modelData[2]
                     text: qsTr("newer")
-                    color: Theme.accent
+                    color: Theme.swaAccInk
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Font.DemiBold

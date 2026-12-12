@@ -43,6 +43,7 @@ GridView {
         property bool banding: false
         property var base: ({})
         onPressed: function (mouse) {
+            pn.endEdit();
             win.focusPane(pn);
             body.forceActiveFocus();
             if (mouse.button === Qt.BackButton) { pn.back(); return; }
@@ -75,9 +76,9 @@ GridView {
         y: Math.min(gridBg.ay, gridBg.by)
         width: Math.abs(gridBg.bx - gridBg.ax)
         height: Math.abs(gridBg.by - gridBg.ay)
-        color: Theme.soften(Theme.accent, 0.16)
+        color: Theme.soften(Theme.swaAccFill, 0.16)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.accent, 0.85)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.85)
     }
     delegate: Item {
         id: cell
@@ -89,33 +90,37 @@ GridView {
         readonly property string thumbSrc: win.thumbFor(cell.modelData)
         readonly property int tile: pn.cellBase - 28
         opacity: win.isCut(cell.modelData.path) ? 0.5 : 1
+        z: pn.editPath === cell.modelData.path ? 5 : 0          // the name box and its "why not" line sit above the next rows
         Accessible.role: Accessible.ListItem
         Accessible.name: cell.modelData.name + ((cell.modelData.dir) ? ", " + qsTr("folder") : "")
         Accessible.selectable: true
         Accessible.selected: cell.chosen
         Accessible.focusable: true
-        SmoothRect {
+        RoseFace {
+            asRow: true; on: cell.chosen || cellDrop.containsDrag; roseRadius: Theme.rPlate; rowLit: pn.isActive ? 0.5 : 0.25
+            edgeInk: pn.isActive && cell.index === pn.cursorIdx && body.activeFocus && !cell.chosen ? Theme.swaRingInk : "transparent"
             anchors.fill: parent
             anchors.margins: 4
             radius: Theme.r2
-            color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.accent, pn.isActive ? 0.22 : 0.12) : "transparent"
+            color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.swaAccFill, pn.isActive ? 0.22 : 0.12) : "transparent"
             border.width: cell.chosen || cellDrop.containsDrag || (pn.isActive && cell.index === pn.cursorIdx && body.activeFocus) ? Theme.hair : 0
-            border.color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.lookSeam, 0.8)
-                          : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+            border.color: cell.chosen || cellDrop.containsDrag ? Theme.soften(Theme.swaSeamInk, 0.8)
+                          : Theme.soften(Theme.swaRingInk, Theme.aFocus)
         }
-        HoverWash { anchors.fill: parent; anchors.margins: 4; radius: Theme.r2; hovered: cellHov.hovered && !cell.chosen }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; anchors.margins: 4; radius: Theme.rose ? Theme.rPlate : Theme.r2; hovered: cellHov.hovered && !cell.chosen }
+        SwaMark { on: cell.chosen; hover: cellHov.hovered; side: "top"; inset: 12 }
         Item {
             id: tileBox
             width: cell.tile
             height: cell.tile
             x: Math.round((cell.width - width) / 2)
             y: Theme.s3
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 anchors.centerIn: parent
                 visible: !cellThumb.visible
                 name: win.glyphName(cell.modelData)
                 size: Math.round(cell.tile * 0.62)
-                color: cell.modelData.dir ? Theme.accent : Theme.textMuted
+                color: cell.modelData.dir ? Theme.swaAccInk : Theme.swaTextSoft
             }
             Image {
                 id: cellThumb
@@ -129,13 +134,13 @@ GridView {
                 asynchronous: true
                 smooth: true
             }
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 visible: !!cell.modelData.starred
                 anchors.right: parent.right
                 anchors.top: parent.top
                 name: "star"
                 size: 12
-                color: Theme.accent
+                color: Theme.swaAccInk
             }
         }
         Text {
@@ -143,8 +148,9 @@ GridView {
             anchors.topMargin: Theme.s2
             x: Theme.s3
             width: cell.width - 2 * Theme.s3
+            textFormat: Text.PlainText
             text: cell.modelData.name
-            color: cell.modelData.hidden ? Theme.textMuted : Theme.text
+            color: cell.modelData.hidden ? Theme.swaTextSoft : Theme.swaTextValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             horizontalAlignment: Text.AlignHCenter
@@ -152,12 +158,23 @@ GridView {
             maximumLineCount: 2
             elide: Text.ElideRight
             renderType: Theme.textCrisp
+            FiNameEdit {
+                win: gridView.win
+                pn: gridView.pn
+                path: cell.modelData.path
+                centred: true
+                anchors.top: parent.top
+                anchors.topMargin: -4
+                x: -Theme.s2
+                width: parent.width + 2 * Theme.s2
+            }
         }
         HoverHandler { id: cellHov; cursorShape: Qt.PointingHandCursor }
         // dragged OUT through the pane's one drag source (paneDrag, in Pane)
         MouseArea {
             id: cellMouse
             anchors.fill: parent
+            enabled: pn.editPath !== cell.modelData.path
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
             drag.target: pn.inTrash ? null : paneDrag
             drag.threshold: 10
@@ -166,6 +183,7 @@ GridView {
                 cell.thumbSrc.length ? "file://" + cell.thumbSrc
                     : Quickshell.iconPath(cell.modelData.dir ? "folder" : "text-x-generic", true))
             onPressed: function (mouse) {
+                pn.endEdit();
                 win.focusPane(pn);
                 body.forceActiveFocus();
                 if (mouse.button === Qt.BackButton) { pn.back(); return; }

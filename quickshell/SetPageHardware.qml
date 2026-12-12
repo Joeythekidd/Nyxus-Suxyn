@@ -105,6 +105,25 @@ SetPage {
     readonly property string machineName: page.ready ? ((page.m.vendor || "") + " " + (page.m.product || "")).trim() : ""
 
     // ══ WHAT THIS MACHINE IS ═══════════════════════════════════════════
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property var fan: HardwareCaps.fans.length > 0 ? HardwareCaps.fans.reduce(function (a, b) { return Number(b.rpm) > Number(a.rpm) ? b : a; }) : null
+            art: "laptop"
+            title: page.machineName !== "" ? page.machineName.replace(/^(\S+) \1 /, "$1 ") : qsTr("This computer")      // the maker often repeats itself
+            status: !page.ready ? qsTr("Reading") : page._hot >= 85 ? qsTr("Hot") : page._hot >= 70 ? qsTr("Warm") : page._hot >= 0 ? qsTr("Cool") : qsTr("Read"); statusTone: !page.ready ? "dim" : page._hot >= 85 ? "hot" : "ok"
+            sub: !page.ready ? qsTr("Reading what this computer exposes") : [page.m.board ? qsTr("Board %1").arg(page.m.board) : "", page.m.bios ? qsTr("firmware %1").arg(page.m.bios) : ""].filter(function (x) { return x !== ""; }).join(" · ")
+            problem: HardwareCaps.lastError !== "" ? HardwareCaps.lastError : HardwareCaps.helperMissing ? qsTr("Hardware detection is not available here") : ""
+            reads: !page.ready ? [] : [
+                { label: qsTr("Hottest"), value: HardwareCaps.hottest >= 0 ? String(Math.round(HardwareCaps.hottest)) : "", unit: "°C", spark: Sys.histTemp, hot: HardwareCaps.hottest >= 85, hotText: qsTr("HOT"), note: qsTr("of %1 sensors").arg(HardwareCaps.temps.length) },
+                { label: qsTr("Fans"), value: fan !== null ? (Number(fan.rpm) > 0 ? String(fan.rpm) : qsTr("Resting")) : "", unit: fan !== null && Number(fan.rpm) > 0 ? "rpm" : "", note: fan === null ? qsTr("no speed is reported") : HardwareCaps.fans.length === 1 ? qsTr("one fan") : qsTr("the faster of %1").arg(HardwareCaps.fans.length) },
+                { label: qsTr("Charge limit"), value: !HardwareCaps.hasChargeLimit ? qsTr("None") : HardwareCaps.chargeLimitIsZero || HardwareCaps.chargeLimit >= 100 ? qsTr("Full") : String(HardwareCaps.chargeLimit), unit: HardwareCaps.hasChargeLimit && !HardwareCaps.chargeLimitIsZero && HardwareCaps.chargeLimit < 100 ? "%" : "", note: HardwareCaps.hasChargeLimit ? qsTr("set it below") : qsTr("not offered here") } ]
+            SetButton { text: qsTr("Power"); icon: "bolt"; onClicked: Bus.openSettings("power") }
+            SetButton { text: qsTr("Health"); icon: "heart"; onClicked: Bus.openSettings("health") }
+        }
+    }
     SetCard {
         heading: qsTr("This machine")
         tone: page.tone
@@ -115,6 +134,7 @@ SetPage {
 
         // the page's one summary row: what the machine is, and how warm it runs right now
         SetRow {
+            visible: !Theme.mxBleed
             disc: "computer-laptop"
             implicitHeight: Theme.gramRowHero
             title: page.machineName !== "" ? page.machineName : qsTr("This machine")
@@ -238,7 +258,7 @@ SetPage {
         SetRow {
             icon: "leaf"
             title: qsTr("Energy preference")
-            // both halves of this line were reading fields that did
+            // TRK-3745: both halves of this line were reading fields that did
             // not exist. `policies` and `driver` are now probed and emitted;
             // each half is still guarded, so an older helper renders a shorter
             // sentence rather than the word `undefined`.
@@ -383,7 +403,7 @@ SetPage {
             }
         }
 
-        // ── TRK-3745 / THE DANGEROUS ONE ────────────────────
+        // ── TRK-3745 / TRK-3962 · THE DANGEROUS ONE ────────────────────
         // This control once offered Automatic / 50% / 75% / 100%. The helper
         // understood exactly two fan values: it wrote pwm*_enable = 2 for
         // "auto" and = 1 (manual) for ANYTHING else, and it wrote an actual
@@ -515,44 +535,10 @@ SetPage {
                     live: false
                     tone: page.tone
                     suffix: "%"
-                    // `kbdLeds[0].percent` was never emitted either.
+                    // TRK-3745: `kbdLeds[0].percent` was never emitted either.
                     // max_brightness on a keyboard LED is typically 2 or 3.
                     value: HardwareCaps.kbdLedPercent
                     onReleased: function (v) { HardwareCaps.apply("kbd-led", Math.round(v)); }
-                }
-            }
-        }
-    }
-
-    // ══ FUNCTION KEYS (Q-023 hw-laptop) ════════════════════════════════
-    // Shown only where the kernel exposes a documented Fn-lock switch (ideapad_acpi, hid_apple);
-    // hidden everywhere else, never a dead toggle.
-    SetCard {
-        heading: qsTr("Function keys")
-        tone: page.tone
-        visible: HardwareCaps.hasFnLock
-        note: qsTr("Fn lock decides what the top row of keys does on its own. On: F1 to F12 are plain function keys, and brightness, volume and media need Fn held. Off: brightness, volume and media first.")
-              + (HardwareCaps.canSetFnLock && !(HardwareCaps.fnLock && HardwareCaps.fnLock.writable === true)
-                 ? qsTr(" Changing it asks for an administrator password.") : "")
-
-        SetRow {
-            icon: "kb"
-            title: qsTr("Fn lock")
-            sub: HardwareCaps.lastError !== "" && HardwareCaps.busy === false && fnSwitch.asked
-                 ? HardwareCaps.lastError
-                 : (HardwareCaps.fnLock && HardwareCaps.fnLock.on ? qsTr("On · F1 to F12 are function keys")
-                                                                  : qsTr("Off · the top row does brightness, volume and media"))
-            available: HardwareCaps.hasFnLock
-            unavailableReason: qsTr("This computer has no Fn lock switch")
-            Row {
-                SetSwitch {
-                    id: fnSwitch
-                    property bool asked: false
-                    // read back from the machine, never from what was asked for
-                    checked: !!(HardwareCaps.fnLock && HardwareCaps.fnLock.on)
-                    enabled: HardwareCaps.canSetFnLock && !HardwareCaps.busy
-                    tone: page.tone
-                    onToggled: function (on) { fnSwitch.asked = true; HardwareCaps.apply("fn-lock", on ? 1 : 0); }
                 }
             }
         }
@@ -581,7 +567,7 @@ SetPage {
                 icon: "battery"
                 title: HardwareCaps.batteries.length > 1 ? qsTr("Battery %1").arg(index + 1) : qsTr("Battery")
                 sub: String(modelData.status || qsTr("Status not reported")) + " · " + qsTr("reported as %1").arg(modelData.name)
-                // the helper's field is `capacity`, not `percent`.
+                // TRK-3745: the helper's field is `capacity`, not `percent`.
                 valueText: modelData.capacity !== null
                            && modelData.capacity !== undefined
                            ? (modelData.capacity + "%") : ""
@@ -611,7 +597,7 @@ SetPage {
                     live: false
                     tone: page.tone
                     suffix: "%"
-                    // was `b.end_threshold.value` — the helper emits
+                    // TRK-3745: was `b.end_threshold.value` — the helper emits
                     // `end_threshold` as an integer or null, so `.value` on it was
                     // `undefined` (and on null, a hard TypeError). The 0-means-
                     // no-limit reading moved into HardwareCaps with it.

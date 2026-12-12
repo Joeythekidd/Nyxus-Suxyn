@@ -33,7 +33,7 @@ ColumnLayout {
                 Layout.preferredWidth: 1
                 title: (gp.modelData.vendor === "nvidia" ? "NVIDIA · " : gp.modelData.vendor === "intel" ? "INTEL · " : "") + String(gp.modelData.name || "GPU").replace("NVIDIA ", "")
                 note: gp.modelData.asleep ? qsTr("asleep — powered down, no work") : gp.modelData.unreadable ? qsTr("no reading — %1").arg(gp.modelData.utilReason) : win.pct1(gp.modelData.utilPct)
-                noteColor: gp.modelData.asleep ? win.cLav : Theme.textDim
+                noteColor: gp.modelData.asleep ? win.cLav : Theme.swaTextDim
                 SmChart { win: smRoot.win;
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -100,7 +100,7 @@ ColumnLayout {
                     SmCellText { Layout.fillWidth: true; leftPadding: 6; text: gr.modelData.name }
                     SmCellText { Layout.preferredWidth: 70; alignRight: true; mono: true; dim: true; text: String(gr.modelData.pid) }
                     SmCellText { Layout.preferredWidth: 120; leftPadding: 16; dim: true; text: gr.modelData.src }
-                    SmCellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: gr.modelData.pct.toFixed(1) + "%"; color: gr.modelData.pct >= 50 ? win.cWarmGlow : Theme.text }
+                    SmCellText { Layout.preferredWidth: 80; alignRight: true; mono: true; text: gr.modelData.pct.toFixed(1) + "%"; color: gr.modelData.pct >= 50 ? win.cWarmGlow : Theme.swaText }
                     SmCellText { Layout.preferredWidth: 90; alignRight: true; mono: true; rightPadding: 6; dim: true; text: win.hasNum(gr.modelData.memMb) ? Math.round(gr.modelData.memMb) + " MiB" : "—" }
                 }
                 HoverHandler { id: grHov; cursorShape: Qt.PointingHandCursor }

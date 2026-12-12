@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """NYXUS ARCADE — the cabinet's hands.
 
-docs/ARCADE-CENTER.md Phase 2 calls for this: "scan ~/Games/roms/<System>/,
+docs/internal/ARCADE-CENTER.md Phase 2 calls for this: "scan ~/Games/roms/<System>/,
 launch retroarch -L <core> <rom>". It is the data layer under ArcadeWheel and
 ArcadeCabinet, and it replaces the part of EmulationStation we actually used.
 
 Three things it must never do, because the library is a network mount of
 someone else's disk and the shell blocks on our stdout:
 
-  1. Never copy the mounted library. docs/FLOOR-LIBRARY.md: "mounted, never
+  1. Never copy the mounted library. docs/internal/FLOOR-LIBRARY.md: "mounted, never
      copied". The one exception is set archives, below, and those land in a
      clearly-marked local cache, never back on the mount.
   2. Never hang. Every filesystem walk is under a SIGALRM budget, the same
@@ -436,7 +436,7 @@ def cmd_extract(args: list[str]) -> int:
     """Unpack a set archive into LOCAL/<folder>/. Progress on stderr.
 
     Writes ONLY to LOCAL. The mount is never modified — that is the whole
-    point of docs/FLOOR-LIBRARY.md's "mounted, never copied", and unpacking
+    point of docs/internal/FLOOR-LIBRARY.md's "mounted, never copied", and unpacking
     3.4 GB back over sshfs would also take most of an evening.
     """
     if not args:

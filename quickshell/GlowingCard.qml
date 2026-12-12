@@ -30,7 +30,7 @@ Item {
     }
 
     scale: tap.pressed ? 0.985 : 1.0
-    Behavior on scale { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+    Behavior on scale { NumberAnimation { duration: Theme.durHover; easing.type: Easing.OutCubic } }
 
     FrostedGlassCard {
         id: frost

@@ -20,17 +20,19 @@ Item {
     signal menuWanted()
     readonly property bool sorted: hc.sortKey === hc.col.id
     implicitHeight: 26
-    Rectangle {
+    RoseFace {
+        plain: true; asRow: true; pressed: rfTap1.pressed; hot: hcHov.hovered
         anchors.fill: parent
         radius: Theme.r1 - 2
-        color: hcHov.hovered ? Theme.soften(Theme.text, Theme.aFaint) : "transparent"
+        color: hcHov.hovered ? Theme.soften(Theme.swaWashInk, Theme.aFaint) : "transparent"
     }
     Text {
         anchors.fill: parent
         anchors.leftMargin: 6
         anchors.rightMargin: 8
+        textFormat: Text.PlainText
         text: hc.col.label + (hc.sorted ? (hc.desc ? "  ▾" : "  ▴") : "")
-        color: hc.sorted ? Theme.text : FaceKit.instDim
+        color: hc.sorted ? Theme.swaText : FaceKit.instDim
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         font.weight: hc.sorted ? Font.DemiBold : Theme.wStrong
@@ -40,7 +42,7 @@ Item {
         renderType: Theme.textCrisp
     }
     HoverHandler { id: hcHov; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: hc.sortTapped() }
+    TapHandler { id: rfTap1; onTapped: hc.sortTapped() }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: hc.menuWanted() }
     SmToolTipLite { text: hc.col.tip || ""; shown: hcHov.hovered && (hc.col.tip || "").length > 0 }
     Rectangle {

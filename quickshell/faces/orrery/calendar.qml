@@ -149,7 +149,7 @@ Item {
             visible: face.holH > 0
             bx: 22; by: 286; maxW: 304
             text: face.holidays
-            px: 9; color: Theme.teal
+            px: 9; color: (Theme.mxBleed ? Theme.mbW : Theme.teal)
         }
 
         // NEXT

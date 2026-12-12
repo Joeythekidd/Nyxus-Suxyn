@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # nyxus-bake-watch — put a remote ISO bake on the release board.
 #
-# The bake runs on the MSI as a systemd unit so it survives an ssh drop.
+# The bake runs on a build host (NYXUS_BAKE_HOST) as a systemd unit so it survives an ssh drop.
 # That is good for the bake and bad for watching it, because nothing on
 # this machine knows it is happening. This polls the unit and feeds the
 # board, so the television shows the bake instead of a stale task.
@@ -15,7 +15,8 @@
 # would read as progress that is not happening.
 set -uo pipefail
 
-HOST="${NYXUS_BAKE_HOST:-msi}"
+HOST="${NYXUS_BAKE_HOST:-}"
+[[ -n "$HOST" ]] || { echo "nyxus-bake-watch: set NYXUS_BAKE_HOST to the ssh host that runs the bake" >&2; exit 2; }
 UNIT="${NYXUS_BAKE_UNIT:-nyxus-bake}"
 LOG="${NYXUS_BAKE_LOG:-${HOME}/nyxus-build/bake.log}"
 INTERVAL="${NYXUS_BAKE_INTERVAL:-10}"

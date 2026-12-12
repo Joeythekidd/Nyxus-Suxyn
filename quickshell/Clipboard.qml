@@ -65,8 +65,8 @@ AppWindow {
         for (var i = 0; i < win.shown.length; i++) if (win.shown[i].ref === win.cur) return win.shown[i];
         return null;
     }
-    // the ref that actions may touch: the previewed entry only while the search / filter still lists it
-    readonly property string visCur: win.curEntry ? win.cur : ""
+    // the ref every action (Copy, Pin, Remove, Save, Paste, Return) acts on: "" unless that entry is VISIBLE
+    readonly property string actRef: win.curEntry ? win.cur : ""
     readonly property var shown: {
         var q = win.query.trim().toLowerCase(), f = win.filter, out = [];
         var now = new Date(), day0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
@@ -99,7 +99,7 @@ AppWindow {
         if (s < 60) return qsTr("just now");
         if (s < 3600) return qsTr("%1 min ago").arg(Math.floor(s / 60));
         if (s < 86400) return qsTr("%1 h ago").arg(Math.floor(s / 3600));
-        return Qt.formatDateTime(new Date(t * 1000), "d MMM, hh:mm");
+        return Qt.formatDateTime(new Date(t * 1000), ("d MMM, " + Prefs.timeFmt));
     }
 
     // ── one helper call at a time (output AND exit before the next) ──
@@ -172,12 +172,12 @@ AppWindow {
     }
     function copyCurrent(close) {
         if (win.selRefs.length > 1) { win.copyJoined(close); return; }
-        if (!win.visCur.length) return;
+        if (!win.actRef.length) return;
         if (win.edited && win.editText.length) {
             win.runOp(["copytext", win.editText], function (r) { win.say(r.ok ? qsTr("Copied as edited") : r.error); if (r.ok && close) quitT.start(); });
             return;
         }
-        win.copyRef(win.visCur, false, close);
+        win.copyRef(win.actRef, false, close);
     }
     function copyJoined(close) {
         var refs = win.selRefs.filter(function (x) { var e = win.entryOf(x); return e && e.kind !== "image" && e.kind !== "binary"; });
@@ -206,13 +206,13 @@ AppWindow {
             quitT.start();
         };
         if (win.edited && win.editText.length) win.runOp(["copytext", win.editText], finish);
-        else win.runOp(["copy", win.visCur, "plain"], finish);
+        else win.runOp(["copy", win.actRef, "plain"], finish);
     }
     function entryOf(ref) {
         for (var i = 0; i < win.entries.length; i++) if (win.entries[i].ref === ref) return win.entries[i];
         return null;
     }
-    function targets() { return win.selRefs.length ? win.selRefs : (win.visCur.length ? [win.visCur] : []); }
+    function targets() { return win.selRefs.length ? win.selRefs : (win.actRef.length ? [win.actRef] : []); }
     function pinToggle(refs) {
         refs = refs || win.targets();
         var pins = [], ids = [];
@@ -234,7 +234,7 @@ AppWindow {
     // separate press within 4 s removes. A held key (auto-repeat), a press inside the double-click
     // interval, moving to another entry or the timeout never remove anything.
     function deleteKey(autoRepeat) {
-        if (!win.targets().length || autoRepeat) return;
+        if (!win.actRef.length || autoRepeat) return;
         var key = win.targets().join("|");
         var r = MenuModel.confirmStep(win.armRef, win.armAt, key, Date.now(), MenuModel.dblMs(Qt.styleHints));
         if (r.verdict === "act") { win.armRef = ""; win.armAt = 0; win.removeRefs(); return; }
@@ -244,7 +244,7 @@ AppWindow {
         win.say(win.targets().length > 1 ? qsTr("Press Delete again to remove %1 entries").arg(win.targets().length)
                                          : qsTr("Press Delete again to remove it from the history"));
     }
-    function saveCurrent() { if (win.visCur.length) win.act(["save", win.visCur]); }
+    function saveCurrent() { if (win.actRef.length) win.act(["save", win.actRef]); }
     function openLink() { var e = win.curEntry; if (e && e.url) Quickshell.execDetached(["xdg-open", e.url]); }
     function setRecording(on) { win.runOp(["recording", on ? "on" : "off"], function (r) { win.recording = !!r.recording; win.say(r.message); }); }
 
@@ -377,7 +377,7 @@ AppWindow {
     Process {
         id: watch
         running: win.visible
-        command: ["setpriv", "--pdeathsig", "TERM", "inotifywait", "-mq", "-e", "close_write,modify,moved_to", "--format", "%e",
+        command: ["inotifywait", "-mq", "-e", "close_write,modify,moved_to", "--format", "%e",
                   (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/cliphist"]
         stdout: SplitParser { onRead: function () { settle.restart(); } }
     }
@@ -445,10 +445,10 @@ AppWindow {
                         inputItem.Keys.onEscapePressed: { search.text = ""; win.query = ""; body.forceActiveFocus(); }
                     }
                     trailing: [
-                        AppGhost { icon: "copy"; mark: win.selRefs.length > 1 ? qsTr("Copy %1").arg(win.selRefs.length) : qsTr("Copy"); enabled: win.visCur.length > 0 || win.selRefs.length > 0; onTapped: win.copyCurrent(false) },
-                        AppGhost { icon: "star"; on: !!win.curEntry && win.curEntry.pinned; checked: !!win.curEntry && win.curEntry.pinned; enabled: win.visCur.length > 0 || win.selRefs.length > 0; onTapped: win.pinToggle() },
+                        AppGhost { icon: "copy"; mark: win.selRefs.length > 1 ? qsTr("Copy %1").arg(win.selRefs.length) : qsTr("Copy"); enabled: win.actRef.length > 0; onTapped: win.copyCurrent(false) },
+                        AppGhost { icon: "star"; on: !!win.curEntry && win.curEntry.pinned; checked: !!win.curEntry && win.curEntry.pinned; enabled: win.actRef.length > 0; onTapped: win.pinToggle() },
                         AppDiv {},
-                        AppGhost { icon: "trash"; enabled: win.visCur.length > 0 || win.selRefs.length > 0; onTapped: win.deleteKey(false) }
+                        AppGhost { icon: "trash"; enabled: win.actRef.length > 0; onTapped: win.deleteKey(false) }
                     ]
                 }
 
@@ -461,12 +461,13 @@ AppWindow {
                     Item {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        SmoothRect {
+                        RoseFace {
+                            asWell: true; roseRadius: Theme.rPlate
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.soften(Theme.void_, 0.34)
                             border.width: Theme.hair
-                            border.color: Theme.soften(Theme.text, Theme.aWash)
+                            border.color: Theme.swSoft(Theme.washInk, Theme.aWash)
                         }
                         ListView {
                             id: list
@@ -490,24 +491,25 @@ AppWindow {
                                 readonly property bool isCur: row.modelData.ref === win.cur
                                 width: list.width
                                 height: 58
-                                SmoothRect {
+                                RoseFace {
+                                    asRow: true; on: row.chosen; edgeInk: row.isCur && body.activeFocus && !row.chosen ? (Theme.mxBleed ? Theme.mbW : Theme.ringInk) : "transparent"
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     radius: Theme.r1
-                                    color: row.chosen ? Theme.soften(Theme.accent, 0.22) : "transparent"
+                                    color: row.chosen ? Theme.soften(Theme.accFill, 0.22) : "transparent"
                                     border.width: row.chosen || (row.isCur && body.activeFocus) ? Theme.hair : 0
-                                    border.color: row.chosen ? Theme.soften(Theme.copper, 0.7) : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                                    border.color: row.chosen ? Theme.swSoft(Theme.swWeave, 0.7) : Theme.soften((Theme.mxBleed ? Theme.mbW : Theme.ringInk), Theme.aFocus)
                                 }
                                 SmoothRect {
                                     visible: win.armRef.length > 0 && win.armRef.split("|").indexOf(row.modelData.ref) >= 0
                                     anchors.fill: parent
                                     anchors.margins: 1
                                     radius: Theme.r1
-                                    color: Theme.soften(Theme.danger, 0.16)
+                                    color: Theme.swSoft(Theme.swDanger, 0.16)
                                     border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.danger, 0.8)
+                                    border.color: Theme.swSoft(Theme.swDanger, 0.8)
                                 }
-                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !row.chosen }
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: rowHov.hovered && !row.chosen }
                                 RowLayout {
                                     anchors.fill: parent
                                     anchors.leftMargin: Theme.s4
@@ -519,9 +521,9 @@ AppWindow {
                                         SmoothRect {
                                             anchors.fill: parent
                                             radius: Theme.r1
-                                            color: row.modelData.kind === "color" ? row.modelData.color : Theme.soften(Theme.textDim, 0.08)
+                                            color: row.modelData.kind === "color" ? row.modelData.color : Theme.soften(Theme.washDim, 0.08)
                                             border.width: Theme.hair
-                                            border.color: Theme.soften(Theme.lookSeam, 0.6)
+                                            border.color: Theme.swSoft(Theme.seamInk, 0.6)
                                         }
                                         Image {
                                             anchors.fill: parent
@@ -533,12 +535,12 @@ AppWindow {
                                             fillMode: Image.PreserveAspectCrop
                                             asynchronous: true
                                         }
-                                        SetGlyph {
+                                        SetGlyph { mx: Theme.mx
                                             anchors.centerIn: parent
                                             visible: row.modelData.kind !== "image" && row.modelData.kind !== "color"
                                             name: win.kindGlyph(row.modelData.kind)
                                             size: 18
-                                            color: row.modelData.kind === "text" ? Theme.textMuted : Theme.accent
+                                            color: row.modelData.kind === "text" ? Theme.swBody : Theme.swAccInk
                                         }
                                     }
                                     ColumnLayout {
@@ -546,8 +548,9 @@ AppWindow {
                                         spacing: 2
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: row.modelData.kind === "image" ? qsTr("Picture") + (row.modelData.dims ? "  " + row.modelData.dims : "") : row.modelData.text
-                                            color: Theme.text
+                                            color: Theme.swText
                                             font.family: row.modelData.kind === "code" || row.modelData.kind === "color" ? Theme.fNum : Theme.fUi
                                             font.pixelSize: Theme.tBody
                                             elide: Text.ElideRight
@@ -556,20 +559,21 @@ AppWindow {
                                         }
                                         Text {
                                             Layout.fillWidth: true
+                                            textFormat: Text.PlainText
                                             text: win.kindLabel(row.modelData.kind) + (row.modelData.time ? "  ·  " + win.ago(row.modelData.time) : "")
                                                   + (row.modelData.url ? "  ·  " + row.modelData.url.replace(/^https?:\/\//, "").split("/")[0] : "")
-                                            color: Theme.textDim
+                                            color: Theme.swLabel
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption
                                             elide: Text.ElideRight
                                             renderType: Theme.textCrisp
                                         }
                                     }
-                                    SetGlyph { visible: row.modelData.pinned; name: "star"; size: 14; color: Theme.copperGlow }
+                                    SetGlyph { mx: Theme.mx; visible: row.modelData.pinned; name: "star"; size: 14; color: Theme.swLight }
                                     Text {
                                         visible: row.index < 9
                                         text: String(row.index + 1)
-                                        color: Theme.textDim
+                                        color: Theme.swLabel
                                         font.family: Theme.fNum
                                         font.pixelSize: Theme.tLabel
                                         renderType: Theme.textCrisp
@@ -621,12 +625,13 @@ AppWindow {
                     Item {
                         Layout.preferredWidth: 320
                         Layout.fillHeight: true
-                        SmoothRect {
+                        RoseFace {
+                            asWell: true; roseRadius: Theme.rPlate
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.soften(Theme.void_, 0.26)
                             border.width: Theme.hair
-                            border.color: Theme.soften(Theme.text, Theme.aWash)
+                            border.color: Theme.swSoft(Theme.washInk, Theme.aWash)
                         }
                         ColumnLayout {
                             anchors.fill: parent
@@ -636,11 +641,11 @@ AppWindow {
                             RowLayout {
                                 Layout.fillWidth: true
                                 spacing: Theme.s3
-                                SetGlyph { name: win.curEntry ? win.kindGlyph(win.curEntry.kind) : "clip"; size: 16; color: Theme.accent }
+                                SetGlyph { mx: Theme.mx; name: win.curEntry ? win.kindGlyph(win.curEntry.kind) : "clip"; size: 16; color: Theme.swAccInk }
                                 Text {
                                     Layout.fillWidth: true
                                     text: win.curEntry ? win.kindLabel(win.curEntry.kind) + (win.curEntry.pinned ? "  ·  " + qsTr("pinned") : "") : ""
-                                    color: Theme.text
+                                    color: Theme.swText
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.DemiBold
@@ -648,7 +653,7 @@ AppWindow {
                                 }
                                 Text {
                                     text: win.curEntry ? win.ago(win.curEntry.time) : ""
-                                    color: Theme.textDim
+                                    color: Theme.swLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
                                     renderType: Theme.textCrisp
@@ -663,7 +668,7 @@ AppWindow {
                                     radius: Theme.r1
                                     color: win.curEntry && win.curEntry.kind === "color" ? win.curEntry.color : Theme.soften(Theme.void_, 0.4)
                                     border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                                    border.color: Theme.swSoft(Theme.seamInk, Theme.aRule)
                                 }
                                 Image {
                                     anchors.fill: parent
@@ -689,9 +694,9 @@ AppWindow {
                                         id: editor
                                         width: textFlick.width
                                         text: win.editText
-                                        color: Theme.text
-                                        selectionColor: Theme.soften(Theme.accent, 0.45)
-                                        selectedTextColor: Theme.text
+                                        color: Theme.swText
+                                        selectionColor: Theme.soften(Theme.accFill, 0.45)
+                                        selectedTextColor: Theme.swText
                                         font.family: win.curEntry && win.curEntry.kind === "code" ? Theme.fNum : Theme.fUi
                                         font.pixelSize: Theme.tCaption
                                         wrapMode: TextEdit.Wrap
@@ -714,7 +719,7 @@ AppWindow {
                                             id: colorText
                                             anchors.centerIn: parent
                                             text: win.curEntry ? (win.curEntry.value || win.curEntry.color || "") + (win.curEntry.value && win.curEntry.value !== win.curEntry.color ? "   " + win.curEntry.color : "") : ""
-                                            color: Theme.text
+                                            color: Theme.swText
                                             font.family: Theme.fNum
                                             font.pixelSize: Theme.tBody
                                             renderType: Theme.textCrisp
@@ -727,7 +732,7 @@ AppWindow {
                                 text: !win.curEntry ? "" : win.curEntry.kind === "image" ? (win.curEntry.dims || "") + "  ·  " + qsTr("Drag it into any app, or Save as a file")
                                       : (win.full.chars !== undefined ? qsTr("%1 characters · %2 words · %3").arg(win.full.chars).arg(win.full.words).arg(win.full.lines === 1 ? qsTr("1 line") : qsTr("%1 lines").arg(win.full.lines))
                                          + (win.edited ? "  ·  " + qsTr("edited — Copy takes your version") : "") : qsTr("Reading…"))
-                                color: win.edited ? Theme.accent : Theme.textDim
+                                color: win.edited ? Theme.swAccInk : Theme.swLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
@@ -738,7 +743,7 @@ AppWindow {
                                 spacing: Theme.s3
                                 SetButton { primary: true; small: true; text: win.edited ? qsTr("Copy edited") : qsTr("Copy"); onClicked: win.copyCurrent(false) }
                                 SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind !== "image" && win.curEntry.kind !== "binary"; text: qsTr("Paste"); onClicked: win.pasteCurrent() }
-                                SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind !== "image" && win.curEntry.kind !== "binary"; text: qsTr("Plain text"); onClicked: win.copyRef(win.visCur, true, false) }
+                                SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind !== "image" && win.curEntry.kind !== "binary"; text: qsTr("Plain text"); onClicked: win.copyRef(win.actRef, true, false) }
                                 SetButton { small: true; visible: !!win.curEntry && win.curEntry.kind === "image"; text: qsTr("Copy text"); onClicked: win.ocrImage(null) }
                                 SetButton { small: true; visible: !!win.curEntry && !!win.curEntry.url; text: qsTr("Open link"); onClicked: win.openLink() }
                                 SetButton { small: true; text: win.curEntry && win.curEntry.pinned ? qsTr("Unpin") : qsTr("Pin"); onClicked: win.pinToggle() }
@@ -752,11 +757,11 @@ AppWindow {
                             anchors.margins: Theme.s5
                             spacing: Theme.s4
                             visible: win.selRefs.length > 1
-                            SetGlyph { name: "layers"; size: 40; color: Theme.accent }
+                            SetGlyph { mx: Theme.mx; name: "layers"; size: 40; color: Theme.swAccInk }
                             Text {
                                 text: qsTr("%1 entries selected").arg(win.selRefs.length)
-                                color: Theme.text
-                                font.family: Theme.fUi
+                                color: Theme.swText
+                                font.family: Theme.fUiTitle
                                 font.pixelSize: Theme.tHead
                                 font.weight: Font.DemiBold
                                 renderType: Theme.textCrisp
@@ -764,7 +769,7 @@ AppWindow {
                             Text {
                                 Layout.fillWidth: true
                                 text: qsTr("Copy joins the text entries, one per line, in the order shown.")
-                                color: Theme.textMuted
+                                color: Theme.swBody
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.WordWrap
@@ -791,9 +796,10 @@ AppWindow {
 
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: (win.notice.length ? win.notice : (win.entries.length - win.pinnedCount) + " " + qsTr("in history") + "  ·  "
                            + win.pinnedCount + " " + qsTr("pinned") + "  ·  " + qsTr("Enter copies and closes · Shift+Enter pastes · 1–9 quick copy"))
-                    color: win.notice.length ? Theme.text : Theme.textDim
+                    color: win.notice.length ? Theme.swText : Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -856,14 +862,14 @@ AppWindow {
                 spacing: Theme.s5
                 RowLayout {
                     spacing: Theme.s4
-                    SetGlyph { name: "trash"; size: 32; color: Theme.danger }
-                    Text { text: qsTr("Clear the clipboard history?"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                    SetGlyph { mx: Theme.mx; name: "trash"; size: 32; color: Theme.swDanger }
+                    Text { text: qsTr("Clear the clipboard history?"); color: Theme.swText; font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 }
                 Text {
                     Layout.fillWidth: true
                     text: qsTr("All %1 history entries are removed. Your %2 pinned items stay. This cannot be undone.")
                           .arg(win.entries.length - win.pinnedCount).arg(win.pinnedCount)
-                    color: Theme.textMuted
+                    color: Theme.swBody
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     wrapMode: Text.WordWrap
@@ -889,7 +895,7 @@ AppWindow {
         function ready(): string { return "ready"; }
         function state(): string {
             return JSON.stringify({ "entries": win.entries.length, "shown": win.shown.length, "filter": win.filter,
-                                    "query": win.query, "cur": win.cur, "selected": win.selRefs.length,
+                                    "query": win.query, "cur": win.cur, "act": win.actRef, "selected": win.selRefs.length,
                                     "recording": win.recording, "notice": win.notice });
         }
         function filter(k: string): string { win.filter = k; return win.filter; }

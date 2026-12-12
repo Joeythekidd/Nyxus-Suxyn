@@ -36,7 +36,7 @@ FocusScope {
         ev.accepted = true;
     }
 
-    Rectangle { anchors.fill: parent; opacity: sh._p; color: Theme.soften(Theme.void_, 0.55) }
+    Rectangle { anchors.fill: parent; opacity: sh._p; color: Theme.soften(Theme.swaVoid, 0.55) }
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: sh.close(); onWheel: function (w) { w.accepted = true; } }
 
     Item {
@@ -57,7 +57,7 @@ FocusScope {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("Insert a table")
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
             }
             RowLayout {
                 spacing: Theme.s6
@@ -68,12 +68,13 @@ FocusScope {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 96
-                Rectangle {
+                RoseFace {
+                    plain: true; asWell: true; roseRadius: Theme.rPlate
                     anchors.fill: parent
                     radius: Theme.r2
-                    color: Theme.soften(Theme.void_, 0.5)
+                    color: Theme.soften(Theme.swaVoid, 0.5)
                     border.width: 1
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                 }
                 Grid {
                     anchors.fill: parent
@@ -82,13 +83,13 @@ FocusScope {
                     spacing: 2
                     Repeater {
                         model: Math.min(sh.rows, 6) * sh.cols
-                        delegate: Rectangle {
+                        delegate: Rectangle { property color swaInk: head ? Theme.swaFill(Theme.swaAccFill, 0.30) : Theme.swaFill(Theme.swaWashInk, 0.07); SwaPool {}
                             required property int index
                             readonly property bool head: index < sh.cols
-                            width: Theme.pxCell(index % sh.cols, sh.cols, parent.width, 2)
-                            height: Theme.pxCell(Math.floor(index / sh.cols), Math.min(sh.rows, 6), parent.height, 2)
+                            width: (parent.width - (sh.cols - 1) * 2) / sh.cols
+                            height: (parent.height - (Math.min(sh.rows, 6) - 1) * 2) / Math.min(sh.rows, 6)
                             radius: 2
-                            color: head ? Theme.soften(Theme.accent, 0.30) : Theme.soften(Theme.text, 0.07)
+                            color: Theme.mxBleed ? "transparent" : head ? Theme.soften(Theme.swaAccFill, 0.30) : Theme.soften(Theme.swaWashInk, 0.07)
                         }
                     }
                 }
@@ -96,7 +97,7 @@ FocusScope {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("%1 columns, %2 rows including the header. Arrow keys change the size.").arg(sh.cols).arg(sh.rows)
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
@@ -120,8 +121,9 @@ FocusScope {
         spacing: Theme.s3
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: st.label
-            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }
         SetButton { small: true; ghost: true; text: "−"; enabled: st.value > st.lo; onClicked: st.edited(st.value - 1) }
         Text {
@@ -129,7 +131,7 @@ FocusScope {
             Layout.preferredWidth: 26
             horizontalAlignment: Text.AlignHCenter
             text: String(st.value)
-            color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+            color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
         }
         SetButton { small: true; ghost: true; text: "+"; enabled: st.value < st.hi; onClicked: st.edited(st.value + 1) }
     }

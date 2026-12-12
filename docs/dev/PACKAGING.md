@@ -2,8 +2,8 @@
 
 Nyxus reaches a machine two ways: as an **ISO** (live image plus Calamares
 installer) and as **packages** from the signed `[nyxus]` pacman repository
-that updates keep current. This page covers both. Day-to-day source flow is
-in `MAINTAINING.md`; the commands the shell needs are in `DEPENDENCIES.md`.
+that updates keep current. This page covers both. The commands
+the shell needs are in `DEPENDENCIES.md`.
 
 ## 1. The packages (`packaging/`)
 
@@ -52,7 +52,7 @@ keeps its version and is not rebuilt; (2) the source is `git archive HEAD`
 log` of the package's paths; (4) `makepkg --sign` with the Nyxus packaging
 key; (5) `repo-add --sign` into `DIR/x86_64/nyxus.db`; (6) a signed
 `nyxus.changelog.json`; (7) `--publish` rsyncs the repo to the host
-(never with `--delete`, over a private network only).
+(never with `--delete`, over Tailscale only).
 
 Old package files are kept in the repository so pacman can downgrade; nothing
 is deleted. The signing key lives **outside** the repo (`$NYXUS_SIGNING_HOME`).
@@ -83,8 +83,8 @@ label `NYXUS_SUXYN`) from the archiso `profile/` using `packages.x86_64`. Read
   into a local pacman repository first (the profile's `pacman.conf` enables
   only core, extra and multilib).
 - `tools/bake-iso-container.sh` and `tools/nyxus-bake` wrap the bake.
-- `iso-builder/RELEASE-NOTES.md` and `docs/RELEASE-CHECKLIST.md` are the
-  release record and the checklist; `docs/ISO.md` describes the image.
+- `iso-builder/RELEASE-NOTES.md` is the release record; `docs/ISO.md`
+  describes the image.
 - Do not bake a new ISO unless a fresh install is planned or it is asked for.
   Normal changes reach machines through the repository and updates.
 

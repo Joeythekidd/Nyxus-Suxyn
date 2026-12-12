@@ -7,6 +7,7 @@ pragma Singleton
 // FileView is inotify, not a poll.
 import Quickshell
 import Quickshell.Io
+import Quickshell.Wayland
 import QtQuick
 
 Singleton {
@@ -15,12 +16,12 @@ Singleton {
     property int count: 0
     readonly property bool hasUpdates: count > 0
 
-    // WHEN it was last checked, not just how many. The same file
+    // TRK-3215 — WHEN it was last checked, not just how many. The same file
     // already carries it: `nyxus-update-check` writes
     // `{"count": N, "checked": <epoch seconds>}`. Zero means the check has
     // never run on this machine (or the file is unreadable).
     //
-    // every branch here is a fragment meant to follow a
+    // TRK-3538 — every branch here is a fragment meant to follow a
     // "checked " prefix ("checked 5 min ago", "checked just now", "checked
     // never"). It used to return the standalone clause "never checked" for
     // the zero case, which read fine alone but stuttered wherever a caller
@@ -33,14 +34,14 @@ Singleton {
             return qsTr("never");
         var mins = Math.floor((Date.now() / 1000 - watch.checkedAt) / 60);
         if (mins < 0)
-            return Qt.formatDateTime(new Date(watch.checkedAt * 1000), "d MMM HH:mm");
+            return Qt.formatDateTime(new Date(watch.checkedAt * 1000), ("d MMM " + Prefs.timeFmt));
         if (mins < 1)
             return qsTr("just now");
         if (mins < 60)
             return mins + qsTr(" min ago");
         if (mins < 24 * 60)
             return Math.floor(mins / 60) + qsTr(" h ago");
-        return Qt.formatDateTime(new Date(watch.checkedAt * 1000), "d MMM HH:mm");
+        return Qt.formatDateTime(new Date(watch.checkedAt * 1000), ("d MMM " + Prefs.timeFmt));
     }
     readonly property string label: count <= 0
         ? "Updates"
@@ -126,8 +127,15 @@ Singleton {
     // for 5 minutes (otherwise the Restart now / Tonight / Remind me later prompt shows). Apps are asked to
     // close and nothing is force-killed: if one holds back, the restart is skipped and a morning
     // notice says which app, and that the update still needs a restart.
-    // how late a planned restart may still run by itself (and only if the machine has been idle for 5 minutes: AwayWatch.idle)
+    // how late a planned restart may still run by itself (and only if the machine has been idle for 5 minutes: `idle` below)
     readonly property int restartWindowSecs: 300
+    // Is anybody at the machine? `ext-idle-notify-v1` through the compositor, 300 s, inhibitors RESPECTED: a playing
+    // film (anything that took an idle inhibit) keeps this false, and any key / pointer input ends it at once.
+    // (This was AwayWatch.idle; AwayWatch left the shell in the 12-06 stabilize, so the planned-restart timer
+    // below threw a ReferenceError the first time it ran. Same rule, own monitor: nothing else is brought back.)
+    // The timeout is armed when the monitor is created, so it is a constant for the life of the shell.
+    readonly property bool idle: idleMon.isIdle
+    IdleMonitor { id: idleMon; timeout: 300; respectInhibitors: true }
     property bool restartNeeded: false
     property bool restartChecked: false
     property string restartWhat: ""
@@ -166,7 +174,7 @@ Singleton {
         SettingsStore.setValue("restart_remind_until", 0);
         Bus.announceWith(qsTr("Restart planned for tonight"),
                          qsTr("Your computer will restart at %1 to finish updating. Cancel any time in Settings > Updates.")
-                             .arg(Qt.formatDateTime(d, "HH:mm")), "Updates", "notification", [], false, false);
+                             .arg(Qt.formatDateTime(d, Prefs.timeFmt)), "Updates", "notification", [], false, false);
     }
     function cancelTonight() { SettingsStore.setValue("restart_tonight_at", 0); }
     function remindLater() {
@@ -263,11 +271,11 @@ Singleton {
             // Q-036b: somebody is at the machine (input within the last 5 minutes, or something holds an idle
             // inhibit such as a film) and we are still inside the window: keep the plan and look again next
             // minute; the machine may go idle before the window closes. A restart is never sprung on a person.
-            if (late <= watch.restartWindowSecs && !AwayWatch.idle && watch.restartNeeded) return;
+            if (late <= watch.restartWindowSecs && !watch.idle && watch.restartNeeded) return;
             SettingsStore.setValue("restart_tonight_at", 0);
             if (!watch.restartNeeded) return;
             // missed the time (asleep, clock jumped) or the person is still using the machine: ask, don't restart
-            if (late > watch.restartWindowSecs || !AwayWatch.idle) { SettingsStore.setValue("restart_prompt_sig", ""); watch._restartPrompt(); return; }
+            if (late > watch.restartWindowSecs || !watch.idle) { SettingsStore.setValue("restart_prompt_sig", ""); watch._restartPrompt(); return; }
             Bus.requestSessionEndPlanned("restart");           // at once at the planned time (decision #46): apps asked to close, nothing force-killed
         }
     }

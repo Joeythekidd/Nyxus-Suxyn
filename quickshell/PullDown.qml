@@ -52,7 +52,7 @@ import QtQuick.Layouts
 Scope {
     id: pd
 
-    readonly property var screen: Prefs.primaryScreen   // Q-010: the main screen (was screens[0])
+    readonly property var screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
     readonly property bool open: Bus.pullDownOpen
 
     // The same question Widgets.qml asks before it animates a chip.
@@ -67,7 +67,7 @@ Scope {
     // `pulldown_edge` (Settings > Taskbar): the top-edge touch can be switched
     // off and the sheet kept on its key alone.
     readonly property bool edgeWanted: SettingsStore.boolValue("pulldown_edge", true)
-    readonly property bool onTv: Prefs.tvScreen(pd.screen)
+    readonly property bool onTv: pd.screen && String(pd.screen.name || "").indexOf("HDMI") === 0
     readonly property bool armed: pd.edgeWanted && !pd.fullscreen && !pd.onTv && !Prefs.arcadeMode
 
     readonly property int holdMs: 200       // how long the pointer rests on the edge
@@ -89,7 +89,7 @@ Scope {
     property real t: pd.open ? 1 : 0
     Behavior on t {
         enabled: !Prefs.reducedMotion
-        NumberAnimation { duration: Theme.durBase; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: Theme.openMs(pd.open, true); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(pd.open) }
     }
 
     Connections {
@@ -117,7 +117,6 @@ Scope {
         implicitHeight: 8
 
         Item {
-            Accessible.ignored: true
             id: strip
             width: parent.width
             height: 2
@@ -142,7 +141,7 @@ Scope {
             height: 2
             radius: 1
             // rest / under the pointer / pressed
-            color: edgeTap.pressed ? Theme.copperGlow : (edgeHover.hovered ? Theme.copper : Theme.soften(Theme.lookSeam, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
+            color: edgeTap.pressed ? Theme.swLight : (edgeHover.hovered ? Theme.swWeave : Theme.swSoft(Theme.seamInk, 0.72))     // copper accent (aud-J1): hover / press; rest stays the seam
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
     }
@@ -211,8 +210,9 @@ Scope {
         spacing: Theme.s4
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: head.text
-            color: Theme.textDim
+            color: Theme.swLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -223,14 +223,6 @@ Scope {
 
     // A glyph button with all three states: hover, pressed, focus.
     component GlyphButton: Item {
-        activeFocusOnTab: gb.enabled
-        Accessible.role: Accessible.Button
-        Accessible.name: gb.hint.length > 0 ? gb.hint : gb.glyph
-        Accessible.focusable: true
-        Accessible.onPressAction: gb.activated()
-        Keys.onReturnPressed: function (e) { gb.activated(); e.accepted = true; }
-        Keys.onSpacePressed: function (e) { gb.activated(); e.accepted = true; }
-        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
         id: gb
         property string glyph: ""
         property int px: Theme.tBody
@@ -240,21 +232,26 @@ Scope {
         width: 32
         height: 32
         opacity: gb.enabled ? 1.0 : 0.4
-        Rectangle {
+        RoseFace {
+            plain: true; bleedPool: true; asRow: true; hot: gbHov.hovered; pressed: gbTap.pressed
             anchors.fill: parent
             radius: Theme.r1
-            color: Theme.soften(Theme.text, gbTap.pressed ? 0.14 : (gbHov.hovered ? 0.07 : 0))
+            color: Theme.soften(Theme.swText, gbTap.pressed ? 0.14 : (gbHov.hovered ? 0.07 : 0))
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: gb.glyph
             font.family: Theme.fIcon
             font.pixelSize: gb.px
-            color: (gb.strong || gbHov.hovered) ? Theme.text : Theme.textMuted
+            color: (gb.strong || gbHov.hovered) ? Theme.swText : Theme.swBody
             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
         }
+        Accessible.role: Accessible.Button
+        Accessible.name: gb.hint
+        KitTip { mx: Theme.mx; hovered: Theme.rose && gbHov.hovered; text: gb.hint }
         HoverHandler { id: gbHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: gbTap; enabled: gb.enabled; onTapped: gb.activated() }
     }
@@ -358,44 +355,16 @@ Scope {
             // Pane + cut body + GlassEdge + MirrorEdge + cut outline. It
             // starts 24 px above the screen so the sheet has no top corners:
             // it hangs from the edge instead of floating under it.
-            Pane {
+            // one-glass-builder-1212: stands on the one shared slab (was its own pane, swell, edge, mirror and seam; same values)
+            StartSlab {
                 x: 0
                 y: -Theme.s8
                 width: parent.width
                 height: parent.height + Theme.s8
-                elevation: 2
-                fill: Theme.panelMid
-                radius: Theme.r3
-                radiusTL: 0; radiusTR: 0
-
-                CutRect {
-                    anchors.fill: parent
-                    radius: Theme.r3
-                    gradTop:  Theme.swellGroundTop
-                    gradMid:  Theme.swellGroundMid
-                    gradFoot: Theme.swellGroundFoot
-                }
-                GlassEdge {
-                    anchors.fill: parent
-                    radiusTL: 0; radiusTR: 0
-                    radiusBR: Theme.r3; radiusBL: Theme.r3
-                    body: 0
-                    wash: 0
-                    edging: Theme.edgeG(0.85)
-                }
-                MirrorEdge {
-                    radiusTL: 0; radiusTR: 0
-                    radiusBR: Theme.r3; radiusBL: Theme.r3
-                    depth: 10
-                    strength: 0.58
-                }
-                CutRect {
-                    anchors.fill: parent
-                    radius: Theme.r3
-                    color: "transparent"
-                    borderWidth: Theme.lookOutlineW
-                    borderColor: Theme.seamC(Theme.lookMagma ? 0.62 : 0.45)
-                }
+                cornerRadius: Theme.r3; radiusTL: 0; radiusTR: 0
+                level: 2; seam: !Theme.mxBleed
+                bloomAtRest: true
+                mirrorStrength: 0.58
             }
 
             RowLayout {
@@ -473,25 +442,18 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                     }
                     // the way to the full panel
                     Item {
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Button
-                        Accessible.name: qsTr("More quick settings")
-                        Accessible.focusable: true
-                        Accessible.onPressAction: moreLink.activated()
-                        Keys.onReturnPressed: function (e) { moreLink.activated(); e.accepted = true; }
-                        Keys.onSpacePressed: function (e) { moreLink.activated(); e.accepted = true; }
-                        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                         id: moreLink
                         signal activated()
                         onActivated: Bus.openFlyoutAt("quick")
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
-                        Rectangle {
+                        RoseFace {
+                            plain: true; bleedPool: true; asRow: true; hot: moreHov.hovered; pressed: moreTap.pressed
                             x: -Theme.s4
                             width: moreRow.width + Theme.s4 * 2
                             height: parent.height
                             radius: Theme.r1
-                            color: Theme.soften(Theme.text, moreTap.pressed ? 0.14 : (moreHov.hovered ? 0.07 : 0))
+                            color: Theme.soften(Theme.swText, moreTap.pressed ? 0.14 : (moreHov.hovered ? 0.07 : 0))
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Row {
@@ -504,7 +466,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 text: qsTr("FULL PANEL")
                                 // whole pixels, so the arrow after it is not drawn on a fraction
                                 width: Math.ceil(implicitWidth)
-                                color: moreHov.hovered ? Theme.text : Theme.textMuted
+                                color: moreHov.hovered ? Theme.swText : Theme.swBody
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 font.weight: Font.Medium
@@ -515,7 +477,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                 renderType: Theme.textCrisp
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: ""
-                                color: moreHov.hovered ? Theme.copperGlow : Theme.textMuted     // copper accent (aud-J1): the arrow lights
+                                color: moreHov.hovered ? Theme.swLight : Theme.swBody     // copper accent (aud-J1): the arrow lights
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tMicro
                             }
@@ -559,32 +521,36 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: Sys.playerHasTrack ? Sys.playerTitle : qsTr("Nothing playing")
                                 elide: Text.ElideRight
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Medium
-                                color: Sys.playerHasTrack ? Theme.text : Theme.textMuted
+                                color: Sys.playerHasTrack ? Theme.swText : Theme.swBody
                             }
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 visible: Sys.playerHasTrack && Sys.playerArtist !== ""
+                                textFormat: Text.PlainText
                                 text: Sys.playerArtist
                                 elide: Text.ElideRight
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
-                                color: Theme.textMuted
+                                color: Theme.swBody
                             }
                         }
                         GlyphButton {
                             id: bPrev
+                            hint: qsTr("Previous")
                             glyph: ""
                             enabled: Sys.playerCanGoPrevious === true
                             onActivated: Sys.playerPrevious()
                         }
                         GlyphButton {
                             id: bPlay
+                            hint: Sys.playerPlaying ? qsTr("Pause") : qsTr("Play")
                             glyph: Sys.playerPlaying ? "" : ""
                             px: Theme.tBody + 2
                             strong: true
@@ -593,6 +559,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                         }
                         GlyphButton {
                             id: bNext
+                            hint: qsTr("Next")
                             glyph: ""
                             enabled: Sys.playerCanGoNext === true
                             onActivated: Sys.playerNext()
@@ -617,14 +584,14 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             font.weight: Theme.wLabel
                             font.letterSpacing: Theme.trackTech
                             font.features: ({ "tnum": 1 })
-                            color: Theme.text
+                            color: Theme.swText
                         }
                         Text {
                             renderType: Theme.textCrisp
                             text: Qt.formatDateTime(clock.date, "dddd, d MMMM")
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
-                            color: Theme.textMuted
+                            color: Theme.swBody
                         }
                     }
                     Item { Layout.preferredHeight: Theme.s2; Layout.fillWidth: true }
@@ -641,7 +608,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                         text: Sys.dnd ? qsTr("Do Not Disturb is on") : qsTr("Nothing waiting")
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
-                        color: Theme.textMuted
+                        color: Theme.swBody
                     }
                     Repeater {
                         id: notices
@@ -654,24 +621,17 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                             return out;
                         }
                         delegate: Item {
-                            activeFocusOnTab: true
-                            Accessible.role: Accessible.Button
-                            Accessible.name: qsTr("Open notifications")
-                            Accessible.focusable: true
-                            Accessible.onPressAction: Bus.openFlyoutAt("notifications")
-                            Keys.onReturnPressed: function (e) { Bus.openFlyoutAt("notifications"); e.accepted = true; }
-                            Keys.onSpacePressed: function (e) { Bus.openFlyoutAt("notifications"); e.accepted = true; }
-                            FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                             id: note
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.preferredHeight: 32
-                            Rectangle {
+                            RoseFace {
+                                plain: true; bleedPool: true; asRow: true; hot: noteHov.hovered; pressed: noteTap.pressed
                                 x: -Theme.s4
                                 width: parent.width + Theme.s4 * 2
                                 height: parent.height
                                 radius: Theme.r1
-                                color: Theme.soften(Theme.text, noteTap.pressed ? 0.14 : (noteHov.hovered ? 0.07 : 0))
+                                color: Theme.soften(Theme.swText, noteTap.pressed ? 0.14 : (noteHov.hovered ? 0.07 : 0))
                                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                             }
                             Column {
@@ -682,20 +642,22 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                                     renderType: Theme.textCrisp
                                     width: parent.width
                                     elide: Text.ElideRight
+                                    textFormat: Text.PlainText
                                     text: String(note.modelData.appName || qsTr("Notice"))
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     font.weight: Font.Medium
-                                    color: Theme.text
+                                    color: Theme.swText
                                 }
                                 Text {
                                     renderType: Theme.textCrisp
                                     width: parent.width
                                     elide: Text.ElideRight
+                                    textFormat: Text.PlainText
                                     text: String(note.modelData.summary || note.modelData.body || "")
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption
-                                    color: Theme.textMuted
+                                    color: Theme.swBody
                                 }
                             }
                             HoverHandler { id: noteHov; cursorShape: Qt.PointingHandCursor }
@@ -719,7 +681,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                 radius: Theme.r1 + 3
                 color: "transparent"
                 border.width: 2
-                border.color: Theme.soften(Theme.copper, 0.9)     // copper accent (aud-J1): the keyboard ring, as SetButton's
+                border.color: Theme.swSoft(Theme.swWeave, 0.9)     // copper accent (aud-J1): the keyboard ring, as SetButton's
             }
 
             // the grip the sheet hangs by
@@ -729,7 +691,7 @@ Run.cmd(["nmcli", "radio", "all", goingOn ? "off" : "on"], function () {
                 width: pd.gripW
                 height: 2
                 radius: 1
-                color: Theme.soften(Theme.lookSeam, 0.72)
+                color: Theme.swSoft(Theme.seamInk, 0.72)
             }
         }
     }

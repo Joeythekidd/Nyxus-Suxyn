@@ -15,7 +15,8 @@
 
     com.nyxus.account.helper   → /usr/local/libexec/nyxus-account-helper
     com.nyxus.security.helper  → /usr/local/libexec/nyxus-security-helper
-    com.nyxus.firewall.helper  → /usr/bin/firewall-cmd
+    com.nyxus.firewall.helper  → (was /usr/bin/firewall-cmd; since M-13 the four
+                                  com.nyxus.firewall.* verbs of the fixed helper)
 
   polkit matches a pkexec request by the PROGRAM PATH in
   `org.freedesktop.policykit.exec.path`, not by the name of the action or the
@@ -45,6 +46,11 @@
   settings in a row was being asked for the same password twice for the same
   intent. The `snapper` action below is the exception and says why.
 
+  M-13 HF5 (2026-12-11): com.nyxus.settings.secure is auth_admin, NOT keep. It names
+  nyxus-secure itself, and that program takes an lsm-edit FILE option (rewrites ANY
+  existing file as root) and switches protections off, so a cached password was five
+  minutes of that for any process of the user. One password per change.
+
   ⚠ ELEMENT ORDER IS LOAD-BEARING. policyconfig-1.dtd declares
   `action (vendor?, vendor_url?, description+, message+, icon_name?, defaults,
   annotate*)`, so `icon_name` goes AFTER `message`, not first. Written the
@@ -69,7 +75,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/nyxus-secure</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>

@@ -76,48 +76,21 @@ PanelWindow {
     }
 
     // ── the glass of the chip family (RecordHud / Toasts: SetSlab arithmetic) ──
-    component Slab: Pane {
+    // one-glass-builder-1212: stands on the one shared slab (was its own pane, paint, swell, edge, mirror and seam; same values)
+    component Slab: StartSlab {
         id: slab
         property int rad: Theme.r2
-        elevation: 2
-        radius: slab.rad
-        fill: Theme.elevated
-        Rectangle { anchors.fill: parent; radius: slab.rad; color: Theme.panelMid }
-        Rectangle {
-            anchors.fill: parent
-            radius: slab.rad
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-            }
-        }
-        GlassEdge {
-            edging: 0.70
-            anchors.fill: parent
-            radiusTL: slab.rad; radiusTR: slab.rad; radiusBR: slab.rad; radiusBL: slab.rad
-            body: 0
-            wash: 0
-        }
-        MirrorEdge {
-            radiusTL: slab.rad; radiusTR: slab.rad; radiusBR: slab.rad; radiusBL: slab.rad
-            depth: 12
-            strength: 0.62
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: slab.rad
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
-        }
+        cornerRadius: slab.rad; level: 2; seam: !Theme.mxBleed
+        floorOn: true; floorAlpha: 1; ground: Theme.elevated
+        bloomAtRest: !Theme.mxBleed   // corners-1212: this window is exactly the pill, so a 20 px bloom is cut square at its edge
+        edgeEdging: 0.70
+        mirrorDepth: 12; mirrorStrength: 0.62
     }
 
     // an app switched off in App permissions still holds the mic but hears silence: dimmed, not lit
-    readonly property color micTone: PrivacyWatch.micLive ? Theme.copper : Theme.textMuted
-    readonly property color camTone: Theme.ok
-    readonly property color screenTone: Theme.stateLayer[6]
+    readonly property color micTone: PrivacyWatch.micLive ? Theme.swWeave : Theme.swBody
+    readonly property color camTone: Theme.swOk
+    readonly property color screenTone: Theme.swLit6
 
     Item {
         id: frame
@@ -174,8 +147,9 @@ PanelWindow {
                     // words only while pointed at (or open): the resting pill stays small
                     visible: pillHov.hovered || root.open
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: root.summary
-                    color: Theme.text
+                    color: Theme.swText
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -214,7 +188,7 @@ PanelWindow {
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("In use now")
-                    color: Theme.textMuted
+                    color: Theme.swBody
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.weight: Font.Medium
@@ -256,8 +230,9 @@ PanelWindow {
                             spacing: Theme.s1
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: line.modelData.title
-                                color: Theme.text
+                                color: Theme.swText
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Medium
@@ -265,9 +240,10 @@ PanelWindow {
                             Text {
                                 Layout.fillWidth: true
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: root.names(line.modelData.apps)
                                       + (line.modelData.note !== "" ? "\n" + line.modelData.note : "")
-                                color: Theme.textMuted
+                                color: Theme.swBody
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: Text.Wrap
@@ -287,7 +263,7 @@ PanelWindow {
                     }
                 }
 
-                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.soften(Theme.lookSeam, 0.45) }
+                Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.swSoft(Theme.seamInk, 0.45) }
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -295,7 +271,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         renderType: Theme.textCrisp
                         text: qsTr("Choose which apps may use them")
-                        color: Theme.textMuted
+                        color: Theme.swBody
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         wrapMode: Text.Wrap

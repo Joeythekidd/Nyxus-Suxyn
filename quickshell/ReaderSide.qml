@@ -42,34 +42,36 @@ Item {
             readonly property real openW: Math.max(iconW, width - (sd.tabs.length - 1) * (iconW + spacing))
             Repeater {
                 model: sd.tabs
-                delegate: SmoothRect {
+                delegate: RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    small: true; pressed: rfTap1.pressed; hot: tbHov.hovered
                     id: tb
                     required property var modelData
-                    readonly property bool on: tb.modelData.value === sd.tab
+                    on: tb.modelData.value === sd.tab
                     width: tb.on ? tabRow.openW : tabRow.iconW
                     height: tabRow.height
                     radius: Theme.r1
-                    color: tb.on ? Theme.soften(Theme.accent, 0.30) : Theme.soften(Theme.textDim, tbHov.hovered ? Theme.aRim : 0.08)
+                    color: tb.on ? Theme.soften(Theme.swaAccFill, 0.30) : Theme.soften(Theme.swaTextLabel, tbHov.hovered ? Theme.aRim : 0.08)
                     border.width: 1
-                    border.color: tb.on ? Theme.soften(Theme.accent, 0.9) : Theme.soften(Theme.lookSeam, tbHov.hovered ? Theme.aFocus : 0.6)
+                    border.color: tb.on ? Theme.soften(Theme.swaAccFill, 0.9) : Theme.soften(Theme.swaSeamInk, tbHov.hovered ? Theme.aFocus : 0.6)
                     Behavior on width { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
                     Row {
                         anchors.centerIn: parent
                         spacing: Theme.s3
-                        NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: tb.modelData.icon; size: 14; color: tb.on ? Theme.text : Theme.textMuted }
+                        NyxIcon { anchors.verticalCenter: parent.verticalCenter; name: tb.modelData.icon; size: 14; color: tb.on ? Theme.swaTextValue : Theme.swaTextSoft }
                         Text {
                             visible: tb.on
                             anchors.verticalCenter: parent.verticalCenter
+                            textFormat: Text.PlainText
                             text: tb.modelData.label
-                            color: Theme.text
-                            font.family: Theme.fNum
+                            color: Theme.swaTextValue
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tLabel
                             font.weight: Font.DemiBold
                             renderType: Theme.textCrisp
                         }
                     }
                     HoverHandler { id: tbHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: sd.tabPicked(tb.modelData.value) }
+                    TapHandler { id: rfTap1; onTapped: sd.tabPicked(tb.modelData.value) }
                 }
             }
         }
@@ -150,7 +152,7 @@ Item {
                     height: thumbs.thumbW * thumbs.ratio
                     color: Pal.pagePaper.none
                     border.width: th.cur ? 2 : 1
-                    border.color: th.cur ? Theme.tokenAccentPrimary : Theme.soften(Theme.lookSeam, thHov.hovered ? Theme.aFocus : 0.7)
+                    border.color: Theme.mxBleed ? Theme.swaRing(th.cur ? Theme.swaIcePrime : Theme.soften(Theme.swaSeamInk, thHov.hovered ? Theme.aFocus : 0.7)) : th.cur ? Theme.swaIcePrime : Theme.soften(Theme.swaSeamInk, thHov.hovered ? Theme.aFocus : 0.7)
                     Image {
                         anchors.fill: parent
                         anchors.margins: frame.border.width
@@ -167,15 +169,15 @@ Item {
                         anchors.margins: 4
                         name: "star"
                         size: 14
-                        color: Theme.copper
+                        color: Theme.swaWeave
                     }
                 }
                 Text {
                     anchors.horizontalCenter: frame.horizontalCenter
                     y: frame.y + frame.height + 4
                     text: String(th.n)
-                    color: th.cur ? Theme.text : Theme.textMuted
-                    font.family: Theme.fNum
+                    color: th.cur ? Theme.swaTextValue : Theme.swaTextSoft
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: Theme.tLabel
                     font.weight: th.cur ? Font.DemiBold : Font.Normal
                     renderType: Theme.textCrisp
@@ -225,7 +227,7 @@ Item {
                     required property int index
                     width: markList.width - Theme.s5
                     icon: "star"
-                    iconColor: Theme.copper
+                    iconColor: Theme.swaWeave
                     title: modelData.label
                     sub: modelData.snip || ""
                     trail: modelData.where || ""
@@ -265,24 +267,24 @@ Item {
                 spacing: Theme.s2
                 Repeater {
                     model: [""].concat(Pal.markOrder)
-                    delegate: Rectangle {
+                    delegate: Rectangle { property color swaInk: dot.modelData === "" ? Theme.swaFill(Theme.swaTextLabel, dot.on ? 0.3 : 0.08) : Pal.marks[dot.modelData].fill; SwaPool {}
                         id: dot
                         required property var modelData
                         readonly property bool on: sd.noteFilter === dot.modelData
                         width: dot.modelData === "" ? allT.implicitWidth + Theme.s5 : 22
                         height: 22
                         radius: 11
-                        color: dot.modelData === "" ? Theme.soften(Theme.textDim, dot.on ? 0.3 : 0.08) : Pal.marks[dot.modelData].fill
+                        color: Theme.mxBleed ? "transparent" : dot.modelData === "" ? Theme.soften(Theme.swaTextLabel, dot.on ? 0.3 : 0.08) : Pal.marks[dot.modelData].fill
                         opacity: dot.modelData === "" || dot.on || sd.noteFilter === "" ? 1 : 0.45
                         border.width: dot.on ? 2 : 1
-                        border.color: dot.on ? Theme.text : Theme.soften(Theme.lookSeam, 0.7)
+                        border.color: Theme.mxBleed ? "transparent" : dot.on ? Theme.swaTextValue : Theme.soften(Theme.swaSeamInk, 0.7)
                         Text {
                             id: allT
                             visible: dot.modelData === ""
                             anchors.centerIn: parent
                             text: qsTr("All")
-                            color: Theme.text
-                            font.family: Theme.fNum
+                            color: Theme.swaTextValue
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
                         }
@@ -304,10 +306,11 @@ Item {
                     required property var modelData
                     width: noteList.width - Theme.s5
                     height: nCol.implicitHeight + Theme.s4 * 2
-                    Rectangle {
+                    RoseFace {
+                        plain: true; asRow: true; pressed: rfTap2.pressed; hot: nHov.hovered
                         anchors.fill: parent
                         radius: Theme.r1
-                        color: nHov.hovered ? Theme.soften(Theme.textDim, Theme.aRim) : Theme.soften(Theme.textDim, 0.05)
+                        color: nHov.hovered ? Theme.soften(Theme.swaWashDim, Theme.aRim) : Theme.soften(Theme.swaWashDim, 0.05)
                     }
                     Rectangle {
                         x: 0; y: Theme.s3
@@ -323,8 +326,9 @@ Item {
                         spacing: Theme.s2
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: "“" + String(nr.modelData.text || "").replace(/\s+/g, " ") + "”"
-                            color: Theme.text
+                            color: Theme.swaTextValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             wrapMode: Text.WordWrap
@@ -335,8 +339,9 @@ Item {
                         Text {
                             visible: !!(nr.modelData.note && nr.modelData.note.length)
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: nr.modelData.note || ""
-                            color: Theme.tokenAccentPrimary
+                            color: Theme.swaIcePrime
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.italic: true
@@ -347,16 +352,17 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: nr.modelData.where || ""
-                            color: Theme.textMuted
-                            font.family: Theme.fNum
+                            color: Theme.swaTextSoft
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight
                             renderType: Theme.textCrisp
                         }
                     }
                     HoverHandler { id: nHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: sd.rd.goHighlight(nr.modelData) }
+                    TapHandler { id: rfTap2; onTapped: sd.rd.goHighlight(nr.modelData) }
                     TapHandler {
                         acceptedButtons: Qt.RightButton
                         onTapped: function (ep) {
@@ -396,7 +402,7 @@ Item {
                         : sd.rd.findHits.length === 1 ? qsTr("1 match for “%1”").arg(sd.rd.lastQuery)
                         : qsTr("%1 matches for “%2”").arg(sd.rd.findHits.length).arg(sd.rd.lastQuery))
                     : sd.rd.lastQuery.length ? qsTr("No matches for “%1”").arg(sd.rd.lastQuery) : qsTr("Type in the find box above.")
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -435,7 +441,7 @@ Item {
         property string sub: ""
         property string trail: ""
         property string icon: ""
-        property color iconColor: Theme.textMuted
+        property color iconColor: Theme.swaTextSoft
         property real indent: 0
         property bool current: false
         property bool strong: false
@@ -444,18 +450,19 @@ Item {
         signal tapped()
         signal context(real gx, real gy)
         height: row.tall || row.sub.length ? Math.max(48, rCol.implicitHeight + Theme.s4 * 2) : 34
-        Rectangle {
+        RoseFace {
+            plain: true; asRow: true; on: row.current; pressed: rfTap3.pressed; hot: rHov.hovered
             anchors.fill: parent
             radius: Theme.r1
-            color: row.current ? Theme.soften(Theme.accent, 0.20)
-                 : rHov.hovered ? Theme.soften(Theme.textDim, Theme.aRim) : "transparent"
+            color: row.current ? Theme.soften(Theme.swaAccFill, 0.20)
+                 : rHov.hovered ? Theme.soften(Theme.swaWashDim, Theme.aRim) : "transparent"
         }
         Rectangle {
-            visible: row.current
+            visible: !Theme.rose && (row.current)
             x: 0; y: Theme.s3
             width: 2; height: parent.height - 2 * Theme.s3
             radius: 1
-            color: Theme.tokenAccentPrimary
+            color: Theme.swaIcePrime
         }
         NyxIcon {
             id: rIcon
@@ -474,9 +481,9 @@ Item {
             spacing: 1
             Text {
                 Layout.fillWidth: true
-                text: row.title
+                text: row.title   // plaintext-ok: rich only when the caller sets rich: true and escapes (Reader.markSnip uses win.esc)
                 textFormat: row.rich ? Text.StyledText : Text.PlainText
-                color: row.current ? Theme.text : (row.strong ? Theme.text : Theme.textMuted)
+                color: row.current ? Theme.swaTextValue : (row.strong ? Theme.swaTextValue : Theme.swaTextSoft)
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.weight: row.current || row.strong ? Font.DemiBold : Font.Normal
@@ -488,8 +495,9 @@ Item {
             Text {
                 visible: row.sub.length > 0
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: row.sub
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 elide: Text.ElideRight
@@ -505,13 +513,13 @@ Item {
             anchors.rightMargin: Theme.s3
             anchors.verticalCenter: parent.verticalCenter
             text: row.trail
-            color: Theme.textMuted
-            font.family: Theme.fNum
+            color: Theme.swaTextSoft
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tMicro
             renderType: Theme.textCrisp
         }
         HoverHandler { id: rHov; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: row.tapped() }
+        TapHandler { id: rfTap3; onTapped: row.tapped() }
         TapHandler {
             acceptedButtons: Qt.RightButton
             onTapped: function (ep) {

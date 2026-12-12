@@ -171,17 +171,19 @@ AppWindow {
     readonly property bool alertNotify: SettingsStore.boolValue("app_mon_alert_notify", false)
 
     // ── palette: one look (ice / Nyxus-Alien), copper only for heat/warm ──
-    readonly property color cTeal: Theme.teal
-    readonly property color cIce: Theme.tokenAccentPrimary
-    readonly property color cPlum: Theme.plum
-    readonly property color cLav: Theme.plumGlow
-    readonly property color cWarm: Theme.copper
-    readonly property color cWarmGlow: Theme.copperGlow
-    readonly property color cWarmDeep: Theme.copperDeep
-    readonly property color cHot: Theme.danger
-    readonly property color cOk: Theme.ok
-    readonly property color accentHair: Theme.tokenAccentHairline
-    readonly property color accentFocus: Theme.tokenAccentInteractive
+    readonly property color cTeal: Theme.mxBleed ? Theme.swaW : Theme.rose ? Theme.swaRoseCalBlue : Theme.swaTeal
+    readonly property color cIce: Theme.mxBleed ? Theme.swaT2 : Theme.swaIcePrime
+    readonly property color cPlum: Theme.rose ? Theme.swaRoseViolet : Theme.swaPlumFill
+    readonly property color cLav: Theme.mxBleed ? Theme.swaT15 : Theme.rose ? Theme.swaRoseBlush : Theme.swaPlumLit
+    readonly property color cAlt: Theme.swaWeave           // the extra series that is NOT heat (disk, swap)
+    readonly property color cAltGlow: Theme.swaWeaveGlow
+    readonly property color cWarm: Theme.swaWeave
+    readonly property color cWarmGlow: Theme.swaWeaveGlow
+    readonly property color cWarmDeep: Theme.swaWeaveDeep
+    readonly property color cHot: Theme.swaDangerMi
+    readonly property color cOk: Theme.swaOkMi
+    readonly property color accentHair: Theme.swaLitLook[4]
+    readonly property color accentFocus: Theme.swaRingInk
     // kept for the meters and the per-state colours
     readonly property color calm: win.cTeal
     readonly property color busyTone: win.cWarmGlow
@@ -345,11 +347,10 @@ AppWindow {
             return "—";
         var d = new Date(Number(epoch) * 1000);
         var now = new Date();
-        var hh = ("0" + d.getHours()).slice(-2);
-        var mm = ("0" + d.getMinutes()).slice(-2);
+        var hm = Qt.formatTime(d, Prefs.timeFmt);   // follows the 12/24-hour setting (m-43)
         if (d.toDateString() === now.toDateString())
-            return hh + ":" + mm;
-        return (d.getMonth() + 1) + "/" + d.getDate() + " " + hh + ":" + mm;
+            return hm;
+        return (d.getMonth() + 1) + "/" + d.getDate() + " " + hm;
     }
     function clockText(ms) {
         var d = new Date(ms);
@@ -667,9 +668,9 @@ AppWindow {
             { key: qsTr("User"), val: Number(s.user) || 0, color: win.cTeal },
             { key: qsTr("System"), val: Number(s.system) || 0, color: win.cPlum },
             { key: qsTr("Nice"), val: Number(s.nice) || 0, color: win.cLav },
-            { key: qsTr("I/O wait"), val: Number(s.iowait) || 0, color: win.cWarmGlow },
+            { key: qsTr("I/O wait"), val: Number(s.iowait) || 0, color: Theme.mxBleed ? Theme.swaT2 : win.cWarmGlow },
             { key: qsTr("IRQ"), val: (Number(s.irq) || 0) + (Number(s.steal) || 0), color: win.cWarm },
-            { key: qsTr("Idle"), val: Math.max(0, Number(s.idle) || 0), color: Theme.soften(win.accentHair, 0.4) }
+            { key: qsTr("Idle"), val: Math.max(0, Number(s.idle) || 0), color: Theme.mxBleed ? Theme.swaOnyx : Theme.soften(win.accentHair, 0.4) }
         ];
     }
     readonly property var memParts: {
@@ -685,7 +686,7 @@ AppWindow {
             { key: qsTr("Programs"), val: app / total * 100, color: win.cTeal, kb: app },
             { key: qsTr("Cache"), val: cache / total * 100, color: win.cPlum, kb: cache },
             { key: qsTr("Buffers"), val: buf / total * 100, color: win.cLav, kb: buf },
-            { key: qsTr("Free"), val: free / total * 100, color: Theme.soften(win.accentHair, 0.4), kb: free }
+            { key: qsTr("Free"), val: free / total * 100, color: Theme.mxBleed ? Theme.swaOnyx : Theme.soften(win.accentHair, 0.4), kb: free }
         ];
     }
     // Top consumers, straight from the latest process sample.
@@ -1448,14 +1449,14 @@ AppWindow {
         function dismiss(): string { Bus.sysmonOpen = false; return "hidden"; }
         function tab(id: string): string { win.tab = id; return win.tab; }
         function range(secs: string): string { SettingsStore.setValue("app_mon_graph_span", Number(secs)); return String(win.rangeSecs); }
-        // test hooks (drive the Processes tab without a pointer)
+        // test hooks (drive the Processes tab without a pointer). m-19/HF8: the verbs that signal or renice (askAction, answer) answer only with developer_mode on.
         function selectPid(pid: string): string { win.showProcess(Number(pid)); return String(win.selPid); }
-        function askAction(kind: string): string { win.askAction(kind); return ask.shown ? ask.title : "no-sheet"; }
+        function askAction(kind: string): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; win.askAction(kind); return ask.shown ? ask.title : "no-sheet"; }
         function sortBy(k: string): string { win.setSort(k); return win.procSort + (win.procDesc ? " desc" : " asc"); }
         function view(v: string): string { win.procView = v; return v; }
         function filter(q: string): string { smProcesses.filtField.text = q; win.procFilter = q; return String(win.shownProcs.length); }
         function procState(): string { var a = []; for (var i = 0; i < Math.min(4, procModel.count); i++) a.push(procModel.get(i).pid + ":" + procModel.get(i).cpu.toFixed(1)); return "n=" + procModel.count + " sel=" + win.selPid + " first=" + a.join(",") + " selProc=" + (win.selProc ? win.selProc.pid : "none"); }
-        function answer(id: string): string { ask.pick(id); return ask.shown ? ask.title : "closed"; }
+        function answer(id: string): string { if (!SettingsStore.boolValue("developer_mode", false)) return "refused: developer mode is off"; ask.pick(id); return ask.shown ? ask.title : "closed"; }
         function state(): string { return JSON.stringify({ tab: win.tab, live: win.live, polling: win.polling, paused: win.paused, samples: win.hist.t.length, range: win.rangeSecs, alerts: win.alerts.length, procs: win.procs.length }); }
         function pause(on: string): string { win.paused = on === "1" || on === "true"; return String(win.paused); }
     }
@@ -1690,25 +1691,26 @@ AppWindow {
             columnSpacing: Theme.s2
             Repeater {
                 model: win.affSel.length
-                Rectangle {
+                RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    plain: true; small: true; pressed: rfTap1.pressed; hot: acHov.hovered
                     id: ac
                     required property int index
-                    readonly property bool on: !!win.affSel[ac.index]
+                    on: !!win.affSel[ac.index]
                     Layout.fillWidth: true
                     Layout.preferredHeight: 30
                     radius: Theme.r1
-                    color: ac.on ? Theme.soften(win.cTeal, 0.22) : Theme.soften(Theme.text, acHov.hovered ? Theme.aWash : Theme.aFaint)
+                    color: ac.on ? Theme.soften(win.cTeal, 0.22) : Theme.soften(Theme.swaTextValue, acHov.hovered ? Theme.aWash : Theme.aFaint)
                     border.width: 1
-                    border.color: ac.on ? Theme.soften(win.cTeal, 0.7) : Theme.soften(Theme.text, Theme.aWash)
+                    border.color: ac.on ? Theme.soften(win.cTeal, 0.7) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                     Text {
                         anchors.centerIn: parent
                         text: (ac.on ? "✓ " : "") + qsTr("CPU %1").arg(ac.index)
-                        color: ac.on ? Theme.text : FaceKit.instMuted
-                        font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        color: ac.on ? Theme.swaTextValue : FaceKit.instMuted
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         renderType: Theme.textCrisp
                     }
                     HoverHandler { id: acHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: { var a = win.affSel.slice(); a[ac.index] = !a[ac.index]; win.affSel = a; } }
+                    TapHandler { id: rfTap1; onTapped: { var a = win.affSel.slice(); a[ac.index] = !a[ac.index]; win.affSel = a; } }
                 }
             }
         }
@@ -1737,7 +1739,7 @@ AppWindow {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 0
-                Text { text: qsTr("Send a desktop notification"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                Text { text: qsTr("Send a desktop notification"); color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                 Text { text: qsTr("while Monitor is open"); color: FaceKit.instMuted; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; renderType: Theme.textCrisp }
             }
             SetSwitch { key: "app_mon_alert_notify"; defaultValue: false }

@@ -103,6 +103,17 @@ the image is the one that was built.
   hardware yet.
 - **BIOS/CSM boot** is built in but has not been regularly tested. UEFI is
   the tested path.
+- **NVIDIA graphics: Turing (GTX 16xx / RTX 20xx) and newer only.** The image
+  ships the open NVIDIA kernel driver (`nvidia-open-dkms`) and nothing else
+  from NVIDIA, and that driver supports Turing and newer. Older cards
+  (Pascal / GTX 10xx, Maxwell / GTX 9xx and earlier) are not supported with the
+  NVIDIA driver; `nyxus-hwdetect` falls back to the open `nouveau` driver for
+  them, which runs a desktop but is slower and has no CUDA.
+  Intel and AMD graphics are unaffected.
+- **Right-to-left languages (Arabic, Hebrew, Persian, Urdu) are not supported
+  yet.** The shell ships English plus partial Spanish and French. The layout
+  does not mirror, and right-to-left text is not shaped or aligned for it.
+  Do not expect a usable desktop in an RTL language.
 - **Secure Boot:** turn it off in the firmware. The image is not signed for
   Secure Boot.
 - **Disk encryption:** the automatic partitioning does not encrypt. Use

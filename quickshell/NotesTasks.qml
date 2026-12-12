@@ -132,18 +132,20 @@ Item {
                                     readonly property var t: row.modelData.task
                                     readonly property var note: row.modelData.note
                                     readonly property int lvl: row.t.due !== "" ? NM.dueLevel(row.t.due, tb.now) : 0
-                                    readonly property color chipInk: row.lvl === 2 ? Theme.danger : (row.lvl === 1 ? Theme.warn : Theme.textMuted)
+                                    readonly property color chipInk: row.lvl === 2 ? Theme.swaDangerMi : (row.lvl === 1 ? Theme.swaWarnMi : Theme.swaTextSoft)
                                     width: grp.width
                                     height: tb.rowH
 
-                                    SmoothRect {
+                                    RoseFace {
+                                        asWell: true; roseRadius: Theme.rPlate
                                         anchors.fill: parent
                                         radius: Theme.r2
-                                        color: Theme.soften(Theme.text, Theme.aFaint)
+                                        color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
                                         border.width: Theme.hair
-                                        border.color: Theme.soften(Theme.text, Theme.aWash)
+                                        border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                                     }
                                     HoverWash {
+                                        rose: Theme.rose
                                         anchors.fill: parent
                                         radius: Theme.r2
                                         hovered: rowHov.hovered
@@ -151,21 +153,22 @@ Item {
                                     HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
                                     TapHandler { onTapped: tb.opened(row.note.path, row.t.line) }
 
-                                    SmoothRect {
+                                    RoseFace {
+                                        roseRadius: 4; small: true; carved: true; rimFloor: 0.66; on: row.t.done; hot: boxHov.hovered
                                         id: box
                                         x: Theme.s6
                                         y: Math.round((parent.height - height) / 2)
                                         width: 18; height: 18
                                         radius: 6
-                                        color: row.t.done ? Theme.accent : Theme.soften(Theme.text, boxHov.hovered ? Theme.aWash : Theme.aFaint)
+                                        color: row.t.done ? Theme.swaAccInk : Theme.soften(Theme.swaTextValue, boxHov.hovered ? Theme.aWash : Theme.aFaint)
                                         border.width: Theme.hair
-                                        border.color: row.t.done ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aRim + 0.2)
-                                        SetGlyph {
+                                        border.color: row.t.done ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaTextValue, Theme.aRim + 0.2)
+                                        SetGlyph { mx: Theme.mx
                                             anchors.centerIn: parent
                                             visible: row.t.done
                                             name: "check"
                                             size: 12
-                                            color: Theme.text
+                                            color: Theme.swaTextValue
                                         }
                                     }
                                     Item {
@@ -186,30 +189,30 @@ Item {
                                             visible: !row.t.done
                                             width: Theme.s8; height: Theme.s8
                                             anchors.verticalCenter: parent.verticalCenter
-                                            SetGlyph {
+                                            SetGlyph { mx: Theme.mx
                                                 anchors.centerIn: parent
                                                 name: "star"
                                                 size: 14
-                                                color: row.t.pin ? Theme.accent : Theme.textDim
+                                                color: row.t.pin ? Theme.swaAccInk : Theme.swaTextLabel
                                             }
                                             HoverHandler { cursorShape: Qt.PointingHandCursor }
                                             TapHandler { onTapped: tb.pinToggled(row.note.path, row.t.line, row.t.raw, !row.t.pin) }
                                         }
-                                        SmoothRect {
+                                        SmoothRect { property color swaInk: row.t.due !== "" ? Theme.swaFill(row.chipInk, 0.14) : "transparent"; SwaPool {}
                                             visible: !row.t.done
                                             anchors.verticalCenter: parent.verticalCenter
                                             width: Math.max(64, dueText.implicitWidth + Theme.s6 * 2)
                                             height: 24
                                             radius: Theme.r1
-                                            color: row.t.due !== "" ? Theme.soften(row.chipInk, 0.14) : "transparent"
+                                            color: Theme.mxBleed ? "transparent" : row.t.due !== "" ? Theme.soften(row.chipInk, 0.14) : "transparent"
                                             border.width: Theme.hair
-                                            border.color: row.t.due !== "" ? Theme.soften(row.chipInk, 0.5) : Theme.soften(Theme.text, Theme.aWash)
+                                            border.color: Theme.mxBleed ? "transparent" : row.t.due !== "" ? Theme.soften(row.chipInk, 0.5) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                                             Text {
                                                 id: dueText
                                                 anchors.centerIn: parent
                                                 text: row.t.due !== "" ? NM.dueWords(row.t.due, tb.now) : qsTr("No date")
-                                                color: row.t.due !== "" ? row.chipInk : Theme.textDim
-                                                font.family: Theme.fNum
+                                                color: row.t.due !== "" ? row.chipInk : Theme.swaTextLabel
+                                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                                 font.pixelSize: Theme.tLabel
                                                 renderType: Theme.textCrisp
                                             }
@@ -225,8 +228,9 @@ Item {
                                         spacing: 1
                                         Text {
                                             width: parent.width
+                                            textFormat: Text.PlainText
                                             text: NM.plainInline(row.t.text)
-                                            color: row.t.done ? Theme.textDim : Theme.text
+                                            color: row.t.done ? Theme.swaTextLabel : Theme.swaTextValue
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tBody
                                             font.weight: Font.Medium
@@ -237,8 +241,9 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
+                                            textFormat: Text.PlainText
                                             text: String(row.note.title || row.note.name) + (row.note.book && row.note.book !== "Notes" ? "  ·  " + row.note.book : "")
-                                            color: Theme.textMuted
+                                            color: Theme.swaTextSoft
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tCaption + 1
                                             elide: Text.ElideRight
@@ -257,17 +262,17 @@ Item {
                 visible: tb.groups.length === 0
                 anchors.centerIn: parent
                 spacing: Theme.s5
-                SetGlyph {
+                SetGlyph { mx: Theme.mx
                     anchors.horizontalCenter: parent.horizontalCenter
                     name: "check"
                     size: 32
-                    color: Theme.textDim
+                    color: Theme.swaTextLabel
                 }
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("All clear")
-                    color: Theme.text
-                    font.family: Theme.fUi
+                    color: Theme.swaTextValue
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
@@ -275,7 +280,7 @@ Item {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("Type a to-do above, or write “- [ ] something” in any note.")
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp

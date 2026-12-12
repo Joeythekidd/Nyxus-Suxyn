@@ -11,7 +11,7 @@ Item {
     signal activated(var item)
 
     SequentialAnimation on rim {
-        running: Bus.cardsOpen
+        running: !Prefs.reducedMotion && Bus.cardsOpen
         loops: Animation.Infinite
         ColorAnimation { to: CardsTheme.neonCyan; duration: 1600 }
         ColorAnimation { to: CardsTheme.neonMagenta; duration: 1600 }
@@ -80,7 +80,7 @@ Item {
             TapHandler { onTapped: ticker.activated(chip.modelData) }
 
             SequentialAnimation on edge {
-                running: Bus.cardsOpen
+                running: !Prefs.reducedMotion && Bus.cardsOpen
                 loops: Animation.Infinite
                 PauseAnimation { duration: (chip.index % 5) * 180 }
                 ColorAnimation { to: CardsTheme.neonCyan; duration: 1400 }
@@ -107,6 +107,7 @@ Item {
                     spacing: 0
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: chip.modelData.name || ""
                         color: CardsTheme.textPrimary
                         font.pixelSize: Theme.typePx(12)

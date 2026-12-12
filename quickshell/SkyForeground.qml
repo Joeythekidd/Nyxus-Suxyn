@@ -88,7 +88,7 @@ PanelWindow {
     // a black screen. Coercion to a url happens for free at `Image.source`.
     property string artwork: ""
 
-    // THE KEEP-OUT IS GONE, AND WHY ────────────────────────────
+    // TRK-4172 — THE KEEP-OUT IS GONE, AND WHY ────────────────────────────
     // This carried `keepOutLeft/Top/Bottom` and drew itself as three clipped
     // viewports with the widget board's rectangle punched out. The owner saw
     // the result before he saw the code: "it dosent truly sit behind the
@@ -136,7 +136,7 @@ PanelWindow {
     property bool artBroken: false
     onArtworkChanged: root.artBroken = false
 
-    readonly property bool onTv: Prefs.tvScreen(root.screen)
+    readonly property bool onTv: root.screen && String(root.screen.name || "").indexOf("HDMI") === 0
     visible: root.artEnabled && root.artwork !== "" && !root.artBroken
              && root.screenW > 0 && root.screenH > 0
 

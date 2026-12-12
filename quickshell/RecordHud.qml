@@ -26,73 +26,21 @@ PanelWindow {
     implicitWidth: 220
     implicitHeight: 44
 
-    readonly property color magmaHot: Theme.paintLayers.magma[5]
-    readonly property color icePeak: Theme.stateLayer[6]
+    readonly property color magmaHot: Theme.swLit0
+    readonly property color icePeak: Theme.swLit6
 
-    Pane {
+    // one-glass-builder-1212: stands on the one shared slab (was its own pane, paint, swell, edge, mirror and seam; same values)
+    StartSlab {
         id: chip
         anchors.fill: parent
-        elevation: 2
-        radius: Theme.r2
-        // the widgets' stack: opaque elevated floor as the Pane
-        // fill, panelMid + swellGround below. Arithmetic in SetSlab.qml.
-        fill: Theme.elevated
+        cornerRadius: Theme.r2; level: 2; seam: !Theme.mxBleed
+        floorOn: true; floorAlpha: 1; ground: Theme.elevated
+        bloomAtRest: !Theme.mxBleed   // corners-1212: this window is exactly the pill, so a 20 px bloom is cut square at its edge
+        edgeEdging: 0.70
+        mirrorDepth: 12; mirrorStrength: 0.62
         focusLevel: stopHov.hovered ? 0.55 : 0.35
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.panelMid
-        }
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r2
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-            }
-        }
-
-        GlassEdge {
-            // small transient HUD - the chip rung, not the pane rung.
-            // It had no `edging`, so it took the component default while
-            // the rest of the build had moved off it. Found by
-            // docs/proof/audit-0901/glass-consistency.py, not by eye.
-            edging: 0.70
-            anchors.fill: parent
-            radiusTL: Theme.r2
-            radiusTR: Theme.r2
-            radiusBR: Theme.r2
-            radiusBL: Theme.r2
-            // body 0 — the slab stack above already carries the
-            // ground (a body over it is the WIP-259 failure). Still matches
-            // Toasts.qml, which now stands on the same slab.
-            body: 0
-            wash: 0
-        }
-        // The mirror rim — Launcher.qml § the mirror rim carries the
-        // ruling (2026-08-14, "complete … system wide"). Card weight,
-        // SetCard's own numbers. Radii untouched.
-        MirrorEdge {
-            radiusTL: Theme.r2; radiusTR: Theme.r2
-            radiusBR: Theme.r2; radiusBL: Theme.r2
-            depth: 12
-            strength: 0.62
-        }
-
-        // ── 4 · THE SEAM ─────────────────────────────────
-        // 1 px glacier[4]. `SetSlab.qml` — which this HUD's stack is a
-        // hand-carried copy of — draws it on every surface it dresses;
-        // the copy stopped after the edge. Same rung, same resting alpha.
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r2
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
-        }
+        // ROSE: the whole HUD is the Stop key, so the light on it is the warm one
+        RimLight { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; radius: Theme.r2; heat: true; body: false; spill: 0; hot: stopHov.hovered; pressed: stopTap.pressed }
 
         RowLayout {
             anchors.fill: parent
@@ -119,7 +67,7 @@ PanelWindow {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("Stop")
-                color: stopHov.hovered ? root.magmaHot : Theme.textMuted
+                color: stopHov.hovered ? root.magmaHot : Theme.swBody
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.weight: Font.Medium
@@ -127,6 +75,7 @@ PanelWindow {
         }
         HoverHandler { id: stopHov; cursorShape: Qt.PointingHandCursor }
         TapHandler {
+            id: stopTap
             onTapped: RecordWatch.stop()
         }
     }

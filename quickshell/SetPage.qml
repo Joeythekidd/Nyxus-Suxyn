@@ -11,7 +11,7 @@
 //         SetCard { ... }
 //     }
 //
-// ══ ONE READABLE COLUMN (owner 2026-11-20, mockup approved) ══
+// ══ TRK-4300 · ONE READABLE COLUMN (owner 2026-11-20, mockup approved) ══
 // the owner: "look more normal of a setup, like normal as in Windows or Mac".
 // Windows 11 Settings and macOS System Settings both stack a page's groups in
 // ONE column of fixed reading width. The TRK-3215 masonry deal (two or three
@@ -42,11 +42,12 @@ Item {
     // Kept so every card on the page can still inherit a category stop. The
     // page chrome itself is uncoloured.
     property real tone: 0.35
-    readonly property color iceHairline: Theme.lookSeam
+    readonly property color iceHairline: Theme.seamInk
 
     // Reading width of the column. Matches the window's header gutter.
     property int colMax: Theme.wColumn   // GRAMMAR s3
     property int gutter: Theme.s9
+    property var roomLive: null          // the window's SetLive (settings-hub-1211): what every page is doing, for the tiles at the foot
 
     default property alias body: column.data
 
@@ -98,14 +99,32 @@ Item {
 
     // Reported upward so the window can show a scroll position; a page that
     // does not overflow reports 0.
-    // Q-010: back to the top of the page (Display jumps to its "Keep these display settings?" card,
-    // which sits under the list of screens, the moment a change is applied from further down).
-    function scrollToTop() { flick.contentY = 0; }
-
     readonly property real scrollFraction:
         flick.contentHeight <= flick.height ? 0
         : Math.max(0, Math.min(1, flick.contentY
                                   / (flick.contentHeight - flick.height)))
+
+    // KEYBOARD (M-40): Tab / Shift+Tab into a control that is scrolled out of view brings it into view, so the focus
+    // ring is never off-screen. Does nothing for focus outside this page's scroll area (nav, search, header).
+    function revealFocus() {
+        var qw = page.Window.window;
+        var it = qw ? qw.activeFocusItem : null;
+        if (!it) return;
+        var p = it, inside = false;
+        while (p) { if (p === flick.contentItem) { inside = true; break; } p = p.parent; }
+        if (!inside) return;
+        var r = it.mapToItem(flick.contentItem, 0, 0);
+        var m = Theme.s6;
+        var maxY = Math.max(0, flick.contentHeight - flick.height);
+        if (r.y - m < flick.contentY) flick.contentY = Math.max(0, r.y - m);
+        else if (r.y + it.height + m > flick.contentY + flick.height)
+            flick.contentY = Math.min(maxY, r.y + it.height + m - flick.height);
+    }
+    Connections {
+        target: page.Window.window
+        ignoreUnknownSignals: true
+        function onActiveFocusItemChanged() { page.revealFocus(); }
+    }
 
     Flickable {
         id: flick
@@ -134,7 +153,7 @@ Item {
                 // help text everywhere.
                 visible: page.blurb !== "" && Prefs.settingsHelp
                 text: page.blurb
-                color: Theme.textDim
+                color: Theme.mxBleed ? Theme.mbT3 : Theme.textLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
@@ -145,7 +164,7 @@ Item {
                 Layout.fillWidth: true
                 visible: page.failNotes.length > 0
                 text: page.failNotes.join("\n")
-                color: Theme.warn
+                color: Theme.mxBleed ? Theme.mbW : Theme.warnMi     // 12-11 bleed: a warning is white, never amber
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
@@ -161,6 +180,50 @@ Item {
                 // is the section rhythm for every Settings page.
                 spacing: Theme.s9
             }
+
+            // WHERE NEXT (settings-hub-1211, the owner 12-12: no unused room). What Windows and macOS end a page with: the other pages
+            // of the same section, each with what it is doing now. Black glass only; a section of one page has none.
+            Loader {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.s9 - Theme.s6
+                active: Theme.mxBleed && page.kin.length > 0; visible: active
+                sourceComponent: SetCard {
+                    heading: qsTr("Also in %1").arg(page.kinOf); bare: true
+                    GridLayout {
+                        id: kinGrid
+                        readonly property int fit: Math.max(1, Math.min(4, Math.floor((frame.width + 14) / (250 * Theme.typeScale + 14))))
+                        Layout.fillWidth: true
+                        columns: Math.min(page.kin.length, kinGrid.fit); columnSpacing: Theme.s5; rowSpacing: Theme.s5
+                        Repeater {
+                            model: page.kin.slice(0, kinGrid.fit === 1 ? 2 : kinGrid.fit)
+                            delegate: SetNavTile {
+                                id: kt
+                                required property var modelData
+                                columns: kinGrid.columns
+                                glyph: SetIcons.pick("", kt.modelData.glyph, kt.modelData.title, page.setPageGlyph)
+                                title: kt.modelData.title
+                                line: page.roomLive ? page.roomLive.of(kt.modelData.key) : ""
+                                blurb: kt.modelData.blurb
+                                onActivated: Bus.openSettings(kt.modelData.key)
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+    readonly property string kinOf: { var c = page.entry ? SettingsCatalog.category(page.entry.cat) : null; return c ? c.title : ""; }
+    // the neighbours of this page: its own group first, then the rest of the section
+    readonly property var kin: {
+        var e = page.entry; if (!Theme.mxBleed || !e || !e.cat) return [];
+        var s = SettingsCatalog.sectionsOf(e.cat), near = [], far = [];
+        for (var i = 0; i < s.length; i++) {
+            var mine = s[i].pages.some(function (p) { return p.key === e.key; });
+            for (var j = 0; j < s[i].pages.length; j++) if (s[i].pages[j].key !== e.key) (mine ? near : far).push(s[i].pages[j]);
+        }
+        // start after this page, so a walk along the section does not keep showing its first two
+        var order = []; s.forEach(function (x) { x.pages.forEach(function (p) { order.push(p.key); }); });
+        var at = order.indexOf(e.key), after = near.filter(function (p) { return order.indexOf(p.key) > at; }), before = near.filter(function (p) { return order.indexOf(p.key) < at; });
+        return after.concat(before).concat(far);
     }
 }

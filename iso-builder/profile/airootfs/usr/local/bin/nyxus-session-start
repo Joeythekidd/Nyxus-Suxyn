@@ -201,6 +201,12 @@ if [[ -t 1 ]]; then
   printf '\033[H\033[2J\033[3J' >/dev/tty 2>/dev/null || clear 2>/dev/null || true
 fi
 
+# ── m-25: resolve @NYXUS_HOME@ for THIS account (dunst/qt5ct/qt6ct need literal paths). The first-boot
+# script only covers accounts that existed at first boot; this covers every later account. Best-effort.
+if command -v nyxus-resolve-home-paths >/dev/null 2>&1; then
+  nyxus-resolve-home-paths || true
+fi
+
 # ── publish the look so the NEXT login screen matches the desktop ─
 # The greeter runs as `greeter` and cannot read ~/.config/nyxus/settings.json
 # (0600 inside a 0700 home). Without a published value it always painted ICE,

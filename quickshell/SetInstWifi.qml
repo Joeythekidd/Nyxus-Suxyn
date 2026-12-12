@@ -92,9 +92,19 @@ SetCard {
         property bool secured: false
         implicitWidth: 32; implicitHeight: 32
         width: 32; height: 32
-        SetDisc { anchors.fill: parent; disc: "wifi-" + Math.max(1, Math.min(4, wd.level)); size: 32 }
+        SetDisc { visible: !Theme.mxBleed; anchors.fill: parent; disc: "wifi-" + Math.max(1, Math.min(4, wd.level)); size: 32 }
+        // settings-hub-1211: the gold-rimmed disc becomes a black one with the same four steps in white
+        MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "chip"; radius: 16; wear: false }
+        Loader { active: Theme.mxBleed; x: 6; y: 3; width: 20; height: 24; 
+            // the house's own wifi mark, lit from the foot up as far as the signal reaches. A mark, not a drawing: the rows
+            // are rebuilt on every scan and a Canvas starts empty each time
+            sourceComponent: Item {
+                SetGlyph { id: far; mx: Theme.mx; name: "wifi"; size: 18; color: Theme.mbA(0.26); x: 1; y: 3 }
+                Item { x: 1; width: 18; height: Math.round(18 * [0.34, 0.52, 0.7, 1][Math.max(1, Math.min(4, wd.level)) - 1]); y: 3 + 18 - height; clip: true
+                    SetGlyph { mx: Theme.mx; name: "wifi"; size: 18; color: Theme.mbW; y: parent.height - 18 } }
+            } }
         // 10 px at (20, 19): clear of the inner arc's end, on the ring like the approved VPN disc's lock
-        SetGlyph { visible: wd.secured; name: "lock"; size: 10; color: Theme.ok; x: 20; y: 19 }
+        SetGlyph { mx: Theme.mx; visible: wd.secured; name: "lock"; size: 10; color: Theme.mxBleed ? Theme.mbT2 : Theme.okMi; x: 20; y: 19 }
     }
     SetRow {
         visible: Sys.hasWifi && Sys.wifiOn

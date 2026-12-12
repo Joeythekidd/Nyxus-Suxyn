@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ System ▸ Health.
+// Nyxus Suxyn — Settings ▸ System ▸ Health (TRK-1233).
 //
 // `nyxus doctor` and `nyxus status` as a page. Two processes, each run ONCE
 // when the page opens and again only when asked (About's rule: no timer, a
@@ -11,8 +11,8 @@ pragma ComponentBehavior: Bound
 // `--fast` skips `pacman -Qu` so the page answers in about a second; the
 // full check is one click away in a terminal (`nyxus doctor`).
 //
-// Levels paint with the build's own tokens and nothing else: Theme.ok,
-// Theme.warn, Theme.danger — the three semantic rungs Theme declares for
+// Levels paint with the build's own tokens and nothing else: Theme.okMi,
+// Theme.warnMi, Theme.dangerMi — the three semantic rungs Theme declares for
 // exactly this, and the one place `danger` is legal as a mark (errors).
 // The chip is a hairline + text, never a filled badge (HORIZON §4.3: on is
 // LIT, not filled).
@@ -30,6 +30,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -82,9 +83,10 @@ SetPage {
     readonly property string unknownText: "—"
 
     function levelColor(level) {
-        if (level === "ok")   return Theme.ok;
-        if (level === "warn") return Theme.warn;
-        return Theme.danger;
+        if (Theme.mxBleed) return level === "ok" ? Theme.mbT2 : Theme.mbW;     // 12-11 bleed: status is told by the chip's point and words, never a colour
+        if (level === "ok")   return Theme.okMi;
+        if (level === "warn") return Theme.warnMi;
+        return Theme.dangerMi;
     }
     // A level is a status CHIP (ok / warn / hot), in plain words: it was bare mono "FAIL" / "WARN"
     function levelText(level) {
@@ -115,6 +117,13 @@ SetPage {
         for (let i = 0; i < map.length; i++)
             if (n.indexOf(map[i][0]) >= 0) return map[i][1];
         return "check";
+    }
+    // settings-hub-1211: the checker's own short names ("time-sync") said as a person says them; the old look keeps them
+    function niceName(name) {
+        var n = String(name || "");
+        if (!Theme.mxBleed || n === "") return n;
+        var known = { "smart": qsTr("Drive health"), "time-sync": qsTr("Clock sync"), "updates-age": qsTr("Last update"), "dns": "DNS" }[n.toLowerCase()];
+        return known || (n.charAt(0).toUpperCase() + n.slice(1)).replace(/[-_]/g, " ");
     }
     // A background process: what it does decides the glyph, the gear for the rest
     function procGlyph(name) {
@@ -176,7 +185,7 @@ SetPage {
         return [n(page.summary.ok, qsTr("1 passed"), qsTr("%1 passed")),
                 n(page.summary.warn, qsTr("1 warning"), qsTr("%1 warnings")),
                 n(page.summary.fail, qsTr("1 failed"), qsTr("%1 failed"))].join(" · ")
-               + (page.doctorStamp !== "" ? " · " + qsTr("checked at %1").arg(page.doctorStamp.substring(0, 5)) : "");
+               + (page.doctorStamp !== "" ? " · " + qsTr("checked at %1").arg(page.doctorStamp) : "");
     }
     // The bundle preview names a source as the command that reads it ("nyxus-doctor --json --fast,
     // after redaction"). The row says it in words: what collects it, and whether it is cleaned.
@@ -215,7 +224,7 @@ SetPage {
         id: doctorProc
         running: false
         command: ["sh", "-c",
-                  // shipped-first (ruling: SetPageBackup.qml).
+                  // TRK-3435: shipped-first (ruling: SetPageBackup.qml).
                   'PATH="${NYXUS_BIN_DIR:-/usr/local/bin}:$PATH"; '
                   + "if command -v nyxus-doctor >/dev/null 2>&1; then exec nyxus-doctor --json --fast; fi; "
                   + "exec nyxus doctor --json --fast"]
@@ -238,7 +247,7 @@ SetPage {
                     }
                     page.doctorError = "";
                     page.doctorDone = true;
-                    page.doctorStamp = Qt.formatDateTime(new Date(), "HH:mm:ss");
+                    page.doctorStamp = Qt.formatDateTime(new Date(), Prefs.timeFmt);
                 } catch (e) {
                     page.doctorDone = false;
                     page.doctorError = qsTr("Unavailable");
@@ -428,7 +437,28 @@ SetPage {
     readonly property string statusTone: !page.doctorDone ? "dim"
         : page.summary.fail > 0 ? "hot" : page.summary.warn > 0 ? "warn" : "ok"
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "pulse"
+            title: !page.doctorDone ? (page.doctorError !== "" ? qsTr("The check gave no answer") : qsTr("Checking this computer")) : page.summary.fail > 0 ? (page.summary.fail === 1 ? qsTr("1 thing is broken") : qsTr("%1 things are broken").arg(page.summary.fail)) : page.summary.warn > 0 ? qsTr("Well, with %1 to note").arg(page.summary.warn) : qsTr("In good health")
+            status: page.statusWord; statusTone: page.statusTone === "hot" ? "hot" : page.doctorDone ? "ok" : "dim"
+            sub: page.doctorDone ? page.headlineCaption() : qsTr("Every part is looked at once; it takes a few seconds")
+            problem: page.doctorError
+            reads: [
+                { label: qsTr("Checks"), value: page.doctorDone ? page.summary.ok + "/" + page.checkTotal : "", frac: page.doctorDone && page.checkTotal > 0 ? page.summary.ok / page.checkTotal : -1, hot: page.summary.fail > 0, note: !page.doctorDone ? qsTr("Checking…") : page.summary.fail > 0 ? qsTr("%1 failing").arg(page.summary.fail) : page.summary.warn > 0 ? qsTr("%1 to note").arg(page.summary.warn) : qsTr("all passing") },
+                { label: qsTr("Processor"), value: String(Sys.cpuPercent), unit: "%", spark: Sys.histCpu, sparkMax: 100, note: Sys.cpuTempC > 0 ? qsTr("%1 °C").arg(Sys.cpuTempC) : "" },
+                { label: qsTr("Memory"), value: String(Sys.memPercent), unit: "%", spark: Sys.histMem, sparkMax: 100, note: qsTr("in use") },
+                { label: qsTr("Disk"), value: String(Sys.diskPercent), unit: "%", frac: Sys.diskPercent / 100, hot: Sys.diskPercent >= 90, note: qsTr("full"), go: function () { Bus.openSettings("storage"); } } ]
+            SetButton { text: qsTr("Check again"); icon: "refresh"; busy: doctorProc.running || statusProc.running; busyText: qsTr("Checking…"); onClicked: page.refresh() }
+            SetButton { text: qsTr("Logs"); icon: "log"; onClicked: Bus.openSettings("logs") }
+            SetButton { text: qsTr("Services"); icon: "gear"; onClicked: Bus.openSettings("services") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("This machine, right now")
         summary: page.statusWord
         summaryTone: page.statusTone
@@ -479,7 +509,7 @@ SetPage {
                 id: svc
                 required property var modelData
                 icon: page.checkGlyph(svc.modelData.name)
-                title: svc.modelData.name
+                title: page.niceName(svc.modelData.name)
                 sub: page.checkLine(svc.modelData)
                 chip: page.levelText(svc.modelData.level)
                 chipTone: page.levelTone(svc.modelData.level)
@@ -494,9 +524,8 @@ SetPage {
                 var w = String(Sys.batteryStatusWord || "");
                 if (Sys.batteryCharging)
                     return w !== "" ? w.charAt(0).toUpperCase() + w.substring(1) : qsTr("On the charger");
-                return Sys.batteryPercent <= BatteryWatch.lowPercent
-                    ? qsTr("On battery · at %1% it will %2 by itself").arg(BatteryWatch.actionPercent).arg(BatteryWatch.actionPhrase)
-                    : qsTr("On battery");
+                return Sys.batteryPercent <= 15 ? qsTr("On battery · if you wait, it will sleep, then switch off")
+                                                : qsTr("On battery");
             }
             valueText: qsTr("%1%").arg(Sys.batteryPercent)
         }
@@ -562,7 +591,7 @@ SetPage {
         heading: qsTr("First-login hardware checklist")
         tone: page.tone
         // Release item 53, 2026-09-16: this is the same read-only pass
-        // nyxus-welcome fires once on first login. The Health page re-runs it
+        // nyxus-hardware-checklist runs once on first login. The Health page re-runs it
         // on demand so the user can see whether audio, network, Bluetooth,
         // displays and backup are actually working on this machine.
         note: qsTr("The first sign-in runs this once and keeps the result. Check again runs the same checks without changing anything.")
@@ -581,7 +610,7 @@ SetPage {
                 id: hw
                 required property var modelData
                 icon: page.checkGlyph(hw.modelData.name)
-                title: hw.modelData.name
+                title: page.niceName(hw.modelData.name)
                 sub: String(hw.modelData.detail || "")
                      + (hw.modelData.level !== "ok" && hw.modelData.fix
                         ? " · " + qsTr("Fix: ") + hw.modelData.fix : "")
@@ -609,7 +638,7 @@ SetPage {
                 id: chk
                 required property var modelData
                 icon: page.checkGlyph(chk.modelData.name)
-                title: chk.modelData.name
+                title: page.niceName(chk.modelData.name)
                 sub: page.checkLine(chk.modelData)
                 chip: page.levelText(chk.modelData.level)
                 chipTone: page.levelTone(chk.modelData.level)

@@ -10,15 +10,15 @@ a Quickshell user interface, its supporting programs, a Calamares installer
 and an ISO builder. It is built to be installed by people other than its
 author.
 
-It is developed on one machine (an Alienware 15, `eDP-1` 1920×1200 @ 165 Hz),
+It is developed on one machine (a gaming laptop with a 1920×1200, 165 Hz screen),
 and that shows up as bugs: a hardcoded monitor name, a username baked into
 the greeter, theming that only ever existed on the author's disk. Those are
 **defects to fix**, not the intended design. Anything that makes the build
 work correctly on hardware it has not met is welcome.
 
-What is *not* open is the design. This is an opinionated desktop with two
-looks, ICE and MAGMA, and a deliberate visual language. That part is the
-work, not an accident of configuration.
+What is *not* open is the design. This is an opinionated desktop with one
+look and a deliberate visual language. That part is the work, not an accident
+of configuration.
 
 > This section used to say the opposite — "a single-machine personal shell…
 > not a distribution", with "turning the repository into a full distribution
@@ -40,7 +40,7 @@ work, not an accident of configuration.
 
 ### Out of scope
 
-- Changes to the visual identity: new themes beyond ICE and MAGMA, restyling
+- Changes to the visual identity: new themes, restyling
   the bar, replacing the icon set.
 - Swapping out core components — a different compositor, bar or shell
   toolkit. Those are forks, and forks are a perfectly good answer.
@@ -69,6 +69,20 @@ reviewable:
   `WIP-`/`TRK-` markers.
 - **Shaders** — after editing a `.frag`, rebuild the `.qsb` beside it with
   `quickshell/shaders/build.sh` (requires `qt6-shadertools`).
+
+## Secret scanning
+
+The repository ships a gitleaks config (`.gitleaks.toml`) and an optional
+pre-push hook that scans the commits you are about to push. Nothing installs
+it for you. To opt in, once per clone:
+
+    sudo pacman -S gitleaks
+    ln -s ../../scripts/hooks/pre-push .git/hooks/pre-push
+
+A blocked push means gitleaks found something that looks like a key or token.
+Take it out of the commit, and if it was real, rotate it. `git push --no-verify`
+skips the hook once. Please do not widen the allowlist in `.gitleaks.toml`
+to get a push through; add a narrow entry with a reason instead.
 
 ## Reporting bugs
 

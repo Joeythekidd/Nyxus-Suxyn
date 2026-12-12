@@ -7,7 +7,7 @@ import QtQuick.Layouts
 
 // Label · bar · value. The bar track is the accent at low alpha so an
 // empty run reads as the channel the fill runs in, not a scuff — the same
-// reasoning AppCard's meter carries.
+// reasoning AppCard's meter carries (TRK-4149).
 RowLayout {
     required property var win
     id: meterRow
@@ -23,9 +23,10 @@ RowLayout {
     Text {
         renderType: Theme.textCrisp
         Layout.preferredWidth: meterRow.labelW
+        textFormat: Text.PlainText
         text: meterRow.label
         color: FaceKit.instDim
-        font.family: Theme.fNum
+        font.family: Theme.swaNum
         font.pixelSize: Theme.tMicro
         font.features: ({ "tnum": 1 })
         elide: Text.ElideRight
@@ -43,7 +44,7 @@ RowLayout {
         Layout.preferredWidth: meterRow.valueW
         text: meterRow.value
         color: meterRow.warn ? win.magma : FaceKit.instMuted
-        font.family: Theme.fNum
+        font.family: Theme.swaNum
         font.pixelSize: Theme.tMicro
         font.features: ({ "tnum": 1 })
         horizontalAlignment: Text.AlignRight

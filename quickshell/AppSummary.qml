@@ -72,9 +72,9 @@ Item {
     // SetInstrument:21. Painted over the plate, UNDER the content, clipped to
     // the card — Weather's drifting-cloud sky Loader lives here.
     property alias backdrop: bd.data
-    readonly property color levelColor: sum.level === 2 ? Theme.danger
-                                      : sum.level === 1 ? Theme.warn
-                                      : sum.level < 0 ? Theme.textDim : Theme.ok
+    readonly property color levelColor: sum.level === 2 ? Theme.swaDangerMi
+                                      : sum.level === 1 ? Theme.swaWarnMi
+                                      : sum.level < 0 ? Theme.swaTextLabel : Theme.swaOkMi
 
     // ── SetInstClassic's contract ───────────────────────────────────────
     property var readouts: []
@@ -113,6 +113,7 @@ Item {
     // window's OWN CrystalGem, the same etched-crystal app mark AppWindow puts
     // in the title bar. The app's identity, not a cog, and no app file changes.
     property string winIcon: ""
+    property string winMark: ""        // the window's white line mark (black from the glass)
     readonly property bool ownMark: sum.icon === "" && sum.disc === ""
     // `iconName` is declared on the FloatingWindow, which is a QObject and is
     // NOT in any item's `parent` chain — a walk looking for it finds nothing
@@ -124,6 +125,7 @@ Item {
         while (p) {
             if (p.appIconName !== undefined && String(p.appIconName) !== "") {
                 sum.winIcon = String(p.appIconName);
+                if (p.markOf !== undefined) sum.winMark = p.markOf[sum.winIcon] || "apps";
                 break;
             }
             p = p.parent;
@@ -156,7 +158,26 @@ Item {
             label: sum.label
         }
 
+        // 12-11 the Phone hub standard (black from the glass): the app opens on a hero, not on a row
+        Loader {
+            id: heroL
+            active: Theme.mxBleed
+            visible: active
+            Layout.fillWidth: true
+            sourceComponent: SwaHero {
+                readonly property bool amount: sum.ringValue !== "" || sum.pipRight !== ""
+                readonly property var bits: sum.ringUnit.match(/^(\/\S+)\s+(.*)$/)        // "/6 ok": the big reading carries its "of"
+                compact: sum.width < 600 || (sum.Window.window !== null && sum.Window.height < 800)      // a short window keeps its room for the content
+                mark: sum.icon !== "" ? sum.icon : sum.winMark !== "" ? sum.winMark : "apps"
+                title: sum.rowTitle; sub: sum.rowSub
+                chip: sum.status; level: sum.level
+                value: sum.ringValue !== "" ? sum.ringValue + (bits ? " " + bits[1].replace("/", "/ ") : "") : sum.pipRight
+                unit: sum.ringValue !== "" ? (bits ? bits[2] : sum.ringUnit) : ""
+                meter: sum.rowMeter
+            }
+        }
         SetRow {
+            visible: !Theme.mxBleed
             Layout.fillWidth: true
             // `icon` / `disc` are deliberately NOT forwarded: the leading mark
             // is drawn in the `lead` slot below, which is what suppresses
@@ -184,19 +205,28 @@ Item {
                         size: 32
                     }
                     // it named none: its own window mark, never a cog
-                    CrystalGem {
+                    // [iconchip-1206] the flat IconChip (decision #95)
+                    NyxIcon { anchors.centerIn: parent; visible: Theme.mxBleed && sum.ownMark && sum.winMark !== ""; name: sum.winMark !== "" ? sum.winMark : "apps"; size: 20; color: Theme.swaW }
+                    SetAppIcon {
                         anchors.centerIn: parent
-                        width: 28; height: 28
-                        visible: sum.ownMark && sum.winIcon !== ""
-                        iconName: sum.winIcon
-                        on: true
+                        visible: sum.ownMark && sum.winIcon !== "" && !(Theme.mxBleed && sum.winMark !== "")
+                        icon: sum.winIcon
+                        name: sum.winIcon
+                        size: 28
                     }
                 }
             ]
             Item {
-                id: actionSlot
+                id: rowActs
                 implicitWidth: childrenRect.width
                 implicitHeight: childrenRect.height
+            Item {
+                id: actionSlot
+                parent: Theme.mxBleed && heroL.item ? heroL.item.host : rowActs
+                implicitWidth: childrenRect.width
+                implicitHeight: childrenRect.height
+                width: implicitWidth; height: implicitHeight
+            }
             }
         }
 
@@ -233,12 +263,12 @@ Item {
             visible: body.children.length > 0 || bd.children.length > 0
             implicitHeight: Theme.up4(body.implicitHeight + sum.padTop + sum.pad)
 
-            StartSlab {
+            SwaSlab {
                 anchors.fill: parent
                 cornerRadius: Theme.r2
                 level: 1
                 floorOn: true
-                ground: Theme.elevated
+                ground: Theme.swaElevated
             }
             // SetInstrument:49-54 — fill, inset by one hairline, clipped.
             // Matched, including the fact that the clip is rectangular inside a

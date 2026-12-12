@@ -116,8 +116,8 @@
 // cost is per-surface). Bar: BQ, do not edit Bar.qml; same `focused:`
 // pattern if they take it.
 //
-//     Pane {
-//         GlassEdge { ... }
+//     SeptPane {
+//         SeptGlassEdge { ... }
 //         GlassMaterial {
 //             anchors.fill: parent
 //             focused: Bus.launcherOpen
@@ -610,7 +610,7 @@ Item {
                 return;
 
             // Clip to the pane so the outward half of the stroke cannot
-            // paint the bite outside a rounded corner.
+            // paint the bite outside a rounded corner (WIP-335).
             ctx.beginPath();
             mat._roundRect(ctx, 0, 0, W, H, rtl, rtr, rbr, rbl);
             ctx.clip();
@@ -663,7 +663,7 @@ Item {
             // quarter-circle sitting in the corner — thinning the pen
             // does not change the shape the owner named. Straights keep
             // the 2 px field-sampled hairline. The bend is already traced
-            // by the 1 px seam Rectangle below. No ctx.fill. Radii untouched.
+            // by the 1 px seam Rectangle below. No ctx.fill. Radii untouched (WIP-348).
             ctx.globalCompositeOperation = "source-over";
             ctx.globalAlpha = 1.0;
 
@@ -713,17 +713,15 @@ Item {
     // One frame for an unfocused surface, and then nothing. Also repaints when
     // the geometry or the colour moves, because the field is screen-space: a
     // surface that MOVES genuinely changes its patch of it.
-    // IDLE COST (shell-cpu-1204, port of shell-idle-cost 2026-12-01): a repaint is only asked for while the
-    // surface is on screen. `filamentColor` follows the shell-wide drift (Theme, 4 Hz while it moves) and both
-    // hosts (StartCard, start/StCard) live in the Launcher window, which never unmaps. With Start CLOSED every
-    // drift step still ran the hidden Canvas' whole onPaint (~400 fieldAt = ~32k `_hash` calls) and asked the
-    // 1 px launcher window for a frame: ~8 hidden paints a second, all day (fence qmlprofiler 12 s idle:
-    // GlassMaterial 5.07M JS calls, nyxus-launcher 8 commits/s). Nothing of it could be seen. The Canvas keeps
-    // its last image while hidden and repaints the moment the surface shows (`_shown` turns true in the same
-    // event that makes the card visible, so the paint lands in that first frame).
-    function _repaint() { if (mat._shown) band.requestPaint(); }
-    on_ShownChanged: if (mat._shown) band.requestPaint()
-    onFocusedChanged: mat._repaint()
+    // perf-diag 12-06: the passive repaints (colour drift, geometry) are skipped while this surface's WINDOW
+    // is collapsed. The Start menu's window is a 1x1 layer surface whenever Start is closed, but its Canvas
+    // stayed `visible`, so the shell-wide colour drift re-ran this ~11 ms JS field about 6x a second (about
+    // 7% of the UI thread) for a rim nobody could see. Opening Start flips `focused`, which still paints at
+    // once, and the window growing from 1x1 is its own trigger below.
+    readonly property bool _onScreen: mat._shown && mat.Window.window.width > 8 && mat.Window.window.height > 8
+    on_OnScreenChanged: if (mat._onScreen) band.requestPaint()
+    function _repaint() { if (mat._onScreen) band.requestPaint(); }
+    onFocusedChanged: band.requestPaint()
     onWidthChanged: mat._repaint()
     onHeightChanged: mat._repaint()
     onFilamentColorChanged: mat._repaint()
@@ -733,7 +731,7 @@ Item {
     onRadiusTRChanged: mat._repaint()
     onRadiusBRChanged: mat._repaint()
     onRadiusBLChanged: mat._repaint()
-    Component.onCompleted: mat._repaint()
+    Component.onCompleted: band.requestPaint()
 
     // ══ LAYER 2 · THE FOCUS SWEEP · on the seam, and only the seam ════════
     // The seam ring. This is also the FIX for the two `Theme.glassBorder` edges

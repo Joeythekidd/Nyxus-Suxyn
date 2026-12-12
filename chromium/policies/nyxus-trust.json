@@ -1,0 +1,10 @@
+{
+  "_comment": "TRK-3160. Chromium draws its own HTTP and certificate interstitials. These policies turn those on; they do not replace wget or curl. Firefox is not restored (TRK-1252). Bake ships this airootfs file (profile cp -a). Reference twin: artifacts/api-server/nyxus-scripts/chromium-policies/nyxus-trust.json.",
+  "HttpsOnlyMode": "force_enabled",
+  "HttpsUpgradesEnabled": true,
+  "SSLErrorOverrideAllowed": true,
+  "PromptForDownloadLocation": true,
+  "DownloadRestrictions": 0,
+  "SafeBrowsingEnabled": true,
+  "SafeBrowsingProtectionLevel": 1
+}

@@ -70,8 +70,7 @@ Item {
         Item {
             width: 348; height: m.height
             layer.enabled: true
-            layer.textureSize: Theme.texSize(width, height)
-            layer.smooth: true
+            layer.smooth: false
             FaceDisc {
                 cx: face.cx; cy: face.cy; radius: 110; mid: 0.6
                 c0: FaceKit.a(FaceKit.l0, 0.12); c1: FaceKit.a(FaceKit.l0, 0.036); c2: FaceKit.a(FaceKit.l0, 0)
@@ -139,7 +138,6 @@ Item {
             Item {
                 x: -66; y: -66; width: 132; height: 132
                 layer.enabled: true
-                layer.textureSize: Theme.texSize(width, height)
                 layer.smooth: true
                 FaceArc { cx: 66; cy: 66; r: 62; lw: 1; a0: 0; sweep: 360; n: 56; gapDeg: 4.6; frac: 1; on: FaceKit.a(FaceKit.l5, 0.3); off: "transparent" }
             }

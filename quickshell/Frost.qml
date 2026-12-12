@@ -197,7 +197,7 @@ PanelWindow {
     WlrLayershell.namespace: "nyxus-frost"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     color: "transparent"
-    visible: win.on && !Prefs.arcadeMode && !Prefs.tvScreen(win.screen)
+    visible: win.on && !Prefs.arcadeMode && !(win.screen && String(win.screen.name || "").indexOf("HDMI") === 0)
 
     // Never takes a pointer event — see the header. Without this the pane
     // would swallow the click that focuses the window it is sitting on.
@@ -319,7 +319,7 @@ PanelWindow {
             // Deep and cool rather than neutral grey — HORIZON §3.5: a dark in
             // this palette is a saturated colour, and there is no grey anywhere
             // in this build.
-            color: Qt.rgba(0.043, 0.075, 0.098, win.paneAlpha)
+            color: Theme.rose ? Qt.rgba(Theme.roseInk.r, Theme.roseInk.g, Theme.roseInk.b, win.paneAlpha) : Qt.rgba(0.043, 0.075, 0.098, win.paneAlpha)
 
             // Appears at the build's settle rate and leaves at its quickest.
             // The asymmetry is the brief: a pane must be GONE the instant a

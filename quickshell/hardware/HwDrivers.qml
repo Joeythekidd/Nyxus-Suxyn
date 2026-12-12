@@ -59,7 +59,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.preferredWidth: 420
             Layout.minimumWidth: 300
-            SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+            SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: Theme.s3
@@ -162,9 +162,10 @@ ColumnLayout {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: win.selMod ? win.selMod.name : qsTr("Pick a driver")
-                color: Theme.text
-                font.family: FaceKit.fTech
+                color: Theme.swaText
+                font.family: Theme.swaTech; font.features: Theme.swaTnum
                 font.pixelSize: Theme.instTTitle
                 font.weight: Font.Bold
                 elide: Text.ElideRight
@@ -219,6 +220,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             Layout.topMargin: Theme.s3
                             visible: !!(win.modInfo && win.modInfo.note && win.selMod && win.modInfo.name === win.selMod.name)
+                            textFormat: Text.PlainText
                             text: win.modInfo.note || ""
                             color: FaceKit.instMuted
                             font.family: Theme.fUi

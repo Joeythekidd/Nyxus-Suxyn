@@ -18,10 +18,10 @@ Item {
     }
     Layout.fillWidth: true
     implicitHeight: 12
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.5); SwaPool {}
         anchors.fill: parent
         radius: height / 2
-        color: Theme.soften(Theme.void_, 0.5)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.5)
     }
     Row {
         anchors.fill: parent
@@ -32,7 +32,7 @@ Item {
                 required property var modelData
                 required property int index
                 height: sb.height
-                width: Theme.px(sb.width * (Math.max(0, Number(seg.modelData.val) || 0) / sb.total))
+                width: sb.width * (Math.max(0, Number(seg.modelData.val) || 0) / sb.total)
                 Rectangle {
                     anchors.fill: parent
                     anchors.rightMargin: seg.index < sb.parts.length - 1 ? 1 : 0
@@ -46,6 +46,6 @@ Item {
         radius: height / 2
         color: "transparent"
         border.width: 1
-        border.color: Theme.soften(Theme.lookSeam, 0.4)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.4)
     }
 }

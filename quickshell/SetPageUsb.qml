@@ -32,6 +32,20 @@ SetPage {
     Component.onCompleted: UsbWatch.refresh()
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        readonly property int open_: UsbWatch.devices.filter(function (d) { return d.mount !== ""; }).length
+        art: "stick"; artState: ({ on: UsbWatch.devices.length > 0, n: UsbWatch.devices.length })
+        heroTitle: !UsbWatch.scanned ? qsTr("Looking at what is plugged in") : UsbWatch.devices.length === 0 ? qsTr("Nothing plugged in") : UsbWatch.devices.length === 1 ? String(UsbWatch.devices[0].name) : qsTr("%1 drives plugged in").arg(UsbWatch.devices.length)
+        heroSub: UsbWatch.devices.length === 0 ? qsTr("Plug in a stick, a card or a drive and it appears here by itself") : open_ > 0 ? qsTr("Eject before you pull it out, so nothing is lost") : qsTr("Open it to see its files")
+        problem: UsbWatch.lastError
+        heroReads: [
+            { label: qsTr("Drives"), value: UsbWatch.scanned ? String(UsbWatch.devices.length) : "", pips: Math.min(8, UsbWatch.devices.length), pipsOn: open_, note: UsbWatch.devices.length === 0 ? qsTr("none right now") : qsTr("%1 open").arg(open_) },
+            { label: qsTr("On plug-in"), value: UsbWatch.automount ? qsTr("Opens") : qsTr("Waits"), note: UsbWatch.automount ? qsTr("ready by itself") : qsTr("until you open it") },
+            { label: qsTr("Notice"), value: UsbWatch.notify ? qsTr("On") : qsTr("Off"), note: UsbWatch.notify ? qsTr("tells you what arrived") : qsTr("arrives silently") } ]
+        heroActions: Component { Flow { spacing: 8
+            SetButton { text: qsTr("Look again"); icon: "refresh"; onClicked: UsbWatch.refresh() }
+            SetButton { text: qsTr("All drives"); icon: "disk"; onClicked: Bus.openSettings("drives") }
+        } }
         label: qsTr("USB")
         // the plug (the "usb" disc is the removable-media drawing, which reads as a phone; see report)
         icon: "plug"
@@ -166,7 +180,7 @@ SetPage {
 
     }
 
-    // this page owns the three usb_* keys (the Notifications copy
+    // TRK-3423 — this page owns the three usb_* keys (the Notifications copy
     // of `usb_notify` became a link), and it was the one settings page with
     // writable keys and NO way to reset them.
     SetResetRow {

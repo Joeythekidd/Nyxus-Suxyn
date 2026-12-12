@@ -153,7 +153,7 @@ PanelWindow {
                             NumberAnimation { target: plate; property: "opacity"; to: 1; duration: Theme.durBase; easing.type: Easing.OutCubic }
                         }
 
-                        CutRect {
+                        SeptCutRect {
                             anchors.fill: parent
                             radius: Theme.r2
                             color: Theme.surface
@@ -174,20 +174,23 @@ PanelWindow {
                             property vector4d state: Qt.vector4d(Math.max(0.02, Theme.rimDisp0
                                 + Theme.rimDispGain * Math.max(0, Math.min(1, pane.focusLevel))),
                                 Theme.lookMagma ? 0.90 : 0, 0, 0)
-                            property vector4d sweep0: Theme.lookStop(0)
-                            property vector4d sweep1: Theme.lookStop(1)
-                            property vector4d sweep2: Theme.lookStop(2)
-                            property vector4d sweep3: Theme.lookStop(3)
-                            property vector4d sweep4: Theme.lookStop(4)
+                            // 12-11 (the owner: "my terminal seems to look teal ... and that bar that moves up there"):
+                            // the window frame's rim sweep ran teal -> copper. Under the black-from-the-glass look the
+                            // only light is white: the sweep is a white ramp fading to Onyx. Look off = unchanged.
+                            property vector4d sweep0: Theme.mxBleed ? Qt.vector4d(0.78, 0.76, 0.78, 1) : Theme.lookStop(0)
+                            property vector4d sweep1: Theme.mxBleed ? Qt.vector4d(0.46, 0.45, 0.46, 1) : Theme.lookStop(1)
+                            property vector4d sweep2: Theme.mxBleed ? Qt.vector4d(0.22, 0.21, 0.22, 1) : Theme.lookStop(2)
+                            property vector4d sweep3: Theme.mxBleed ? Qt.vector4d(0.09, 0.08, 0.09, 1) : Theme.lookStop(3)
+                            property vector4d sweep4: Theme.mxBleed ? Qt.vector4d(0.02, 0.016, 0.027, 1) : Theme.lookStop(4)
                         }
-                        CutRect {
+                        SeptCutRect {
                             anchors.fill: parent
                             radius: Theme.r2
                             gradTop: Theme.swellGroundTop
                             gradMid: Theme.swellGroundMid
                             gradFoot: Theme.swellGroundFoot
                         }
-                        GlassEdge {
+                        SeptGlassEdge {
                             anchors.fill: parent
                             radiusTL: Theme.r2; radiusTR: Theme.r2
                             radiusBR: Theme.r2; radiusBL: Theme.r2
@@ -197,11 +200,11 @@ PanelWindow {
                             edging: 1.0
                             bleed: 1.0
                         }
-                        CutRect {
+                        SeptCutRect {
                             anchors.fill: parent
                             radius: Theme.r2
                             borderWidth: 1
-                            borderColor: Theme.soften(Theme.lookSeam, slot.active ? Theme.aBorder : Theme.aHover)
+                            borderColor: Theme.swSoft(Theme.seamInk, slot.active ? Theme.aBorder : Theme.aHover)
                         }
                         // the window you are in: two short copper ends on the plate's foot
                         Repeater {
@@ -211,7 +214,7 @@ PanelWindow {
                                 width: 18; height: 1
                                 x: index === 0 ? Theme.r2 + 2 : plate.width - Theme.r2 - 2 - width
                                 y: plate.height - 1
-                                color: Theme.soften(Theme.copper, Theme.aFocus)
+                                color: Theme.swSoft(Theme.swWeave, Theme.aFocus)
                                 opacity: slot.active ? 1 : 0
                                 Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
                             }
@@ -277,6 +280,7 @@ PanelWindow {
                                     anchors.fill: parent
                                     visible: appIcon.src !== "" && !appIcon.broken
                                     source: appIcon.src
+                                    layer.enabled: Theme.whiteIcons && slot.live && String(slot.b.icon).indexOf("nyxus-") !== 0; layer.effect: IconWhiten {}
                                     sourceSize: Qt.size(36, 36)
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
@@ -296,6 +300,7 @@ PanelWindow {
                                 anchors.right: buttons.left
                                 anchors.rightMargin: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
+                                textFormat: Text.PlainText
                                 text: slot.live ? (slot.b.title.length ? slot.b.title : slot.b.app) : ""
                                 color: FaceKit.text
                                 // Inter at the body size: Inter Display is for titles of 20 px and up (Theme.fUiTitle)
@@ -316,7 +321,7 @@ PanelWindow {
                                 anchors.rightMargin: Theme.s3
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 6; height: 6; radius: 3
-                                color: Theme.copper
+                                color: Theme.swWeave
                             }
 
                             // ── minimise / maximise / close: the app windows' etched buttons, one size down ──
@@ -331,7 +336,7 @@ PanelWindow {
                                 Item {
                                     id: minBtn
                                     width: 28; height: 26
-                                    SetEtch {
+                                    SetEtch { mx: Theme.mx
                                         anchors.fill: parent
                                         cut: Theme.instChamferSm
                                         edge: minArea.containsMouse ? FaceKit.instLine : FaceKit.instLineSoft
@@ -349,13 +354,13 @@ PanelWindow {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: WinDeco.minimise(slot.modelData)
                                     }
-                                    KitTip { hovered: minArea.containsMouse && !minArea.pressed; text: qsTr("Minimise"); kbd: "Super+M"; alignEnd: true; side: slot.live && slot.b.y - root.oy < 60 ? "below" : "above" }
+                                    KitTip { mx: Theme.mx; hovered: minArea.containsMouse && !minArea.pressed; text: qsTr("Minimise"); kbd: "Super+M"; alignEnd: true; side: slot.live && slot.b.y - root.oy < 60 ? "below" : "above" }
                                 }
                                 Item {
                                     id: maxBtn
                                     width: 28; height: 26
                                     readonly property bool maxed: slot.live && slot.b.zone === "max"
-                                    SetEtch {
+                                    SetEtch { mx: Theme.mx
                                         anchors.fill: parent
                                         cut: Theme.instChamferSm
                                         edge: maxArea.containsMouse ? FaceKit.instLine : FaceKit.instLineSoft
@@ -405,16 +410,16 @@ PanelWindow {
                                         }
                                         onClicked: { layoutsHover.stop(); WinCtl.layoutsClose(); WinDeco.toggleMax(slot.modelData); }
                                     }
-                                    KitTip { hovered: maxArea.containsMouse && !maxArea.pressed; text: maxBtn.maxed ? qsTr("Restore") : qsTr("Maximise"); kbd: maxBtn.maxed ? "Super+Down" : "Super+Up"; alignEnd: true; side: slot.live && slot.b.y - root.oy < 60 ? "below" : "above" }
+                                    KitTip { mx: Theme.mx; hovered: maxArea.containsMouse && !maxArea.pressed; text: maxBtn.maxed ? qsTr("Restore") : qsTr("Maximise"); kbd: maxBtn.maxed ? "Super+Down" : "Super+Up"; alignEnd: true; side: slot.live && slot.b.y - root.oy < 60 ? "below" : "above" }
                                 }
                                 Item {
                                     id: closeBtn
                                     width: 28; height: 26
-                                    SetEtch {
+                                    SetEtch { mx: Theme.mx
                                         anchors.fill: parent
                                         cut: Theme.instChamferSm
-                                        edge: closeArea.containsMouse ? Theme.soften(Theme.danger, 0.56) : FaceKit.instLineSoft
-                                        fill: closeArea.pressed ? Theme.soften(Theme.danger, 0.30) : closeArea.containsMouse ? Theme.soften(Theme.danger, 0.18) : "transparent"
+                                        edge: closeArea.containsMouse ? Theme.swSoft(Theme.swDanger, 0.56) : FaceKit.instLineSoft
+                                        fill: closeArea.pressed ? Theme.swSoft(Theme.swDanger, 0.30) : closeArea.containsMouse ? Theme.swSoft(Theme.swDanger, 0.18) : "transparent"
                                     }
                                     NyxIcon {
                                         anchors.centerIn: parent
@@ -428,7 +433,7 @@ PanelWindow {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: WinDeco.close(slot.modelData)
                                     }
-                                    KitTip { hovered: closeArea.containsMouse && !closeArea.pressed; text: qsTr("Close"); kbd: "Alt+F4"; alignEnd: true; side: slot.live && slot.b.y - root.oy < 60 ? "below" : "above" }
+                                    KitTip { mx: Theme.mx; hovered: closeArea.containsMouse && !closeArea.pressed; text: qsTr("Close"); kbd: "Alt+F4"; alignEnd: true; side: slot.live && slot.b.y - root.oy < 60 ? "below" : "above" }
                                 }
                             }
                         }

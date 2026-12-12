@@ -289,108 +289,38 @@ PanelWindow {
     // a swell as a dark box; WIP-265 moved density under the paint.
     // Magma none here. No sweep0 `#0aa2d6` fill. `#891955` never a fill.
     readonly property color iceElevated: Theme.elevated                 // #071318 — retired fill
-    readonly property color iceSeam:     Theme.lookSeam
+    readonly property color iceSeam:     Theme.seamInk
     readonly property color icePeak:     Theme.lookPeak
-    readonly property color iceHover:    Theme.lookPale
-    readonly property color iceFocus:    Theme.lookHot
+    readonly property color iceHover:    Theme.paleInk
+    readonly property color iceFocus:    Theme.rose ? Theme.litState[0] : Theme.lookHot
 
-    Pane {
+    // one-glass-builder-1212: stands on the one shared slab (was its own pane, swell, edge, mirror and seam; same values).
+    // TRK-3082 still holds: the sky sits under the glass, in the slab's floor slot (behind the pane's own paint).
+    // one-surface-1212: the pop-up fades up and rises as it appears, the same motion as the menus and dialogs (OpenRise)
+    OpenRise { id: rise; open: root.visible }
+    StartSlab {
         id: pane
+        opacity: rise.t; transform: Translate { y: rise.lift }
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
-        elevation: 2
-        // TRK-3651 — no outer glow at rest; see Pane.qml. The bloomPad margin
-        // above stays: it only insets this pane inside its window, and moving
-        // it would move the popup.
-        bloomAtRest: false
-        fill: Theme.panelMid
-        radiusTL: Theme.r3
-        radiusTR: Theme.r3
-        // Lifted off the bar (owner 2026-08-19): bottom corners are free,
-        // so they take the same r3 as the top. Flush r0 was for sitting on
-        // the horizon.
-        radiusBL: Theme.r3
-        radiusBR: Theme.r3
-
-        // TRK-3082: chips sit on the sky; this popup sits on windows.
-        // Same glass as WidgetChip (panelMid + swell, body 0). The sky
-        // under the glass is what makes that recipe look solid and plum.
-        // z -1 puts it behind Pane's own fill shader.
-        SkyBehind {
-            z: -1
-            anchors.fill: parent
-            live: Bus.clockOpen
-            paneScreenX: root.winScreenX + pane.x
-            paneScreenY: root.winScreenY + pane.y
-            screenW: root.screen ? root.screen.width : 1920
-            screenH: root.screen ? root.screen.height : 1080
-            radius: Theme.r3
-        }
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
+        cornerRadius: Theme.r3; level: 2; seam: true
+        floorData: [
+            SkyBehind {
+                anchors.fill: parent
+                live: Bus.clockOpen
+                paneScreenX: root.winScreenX + pane.x
+                paneScreenY: root.winScreenY + pane.y
+                screenW: root.screen ? root.screen.width : 1920
+                screenH: root.screen ? root.screen.height : 1080
+                radius: Theme.r3
             }
-        }
-
-        // Gate 13pu caught this missing on the first cut of this file, which
-        // is exactly what it is for: the Crown/Lip/Sheen/Glaze stack is what
-        // makes a surface read as Nyxus Glass, and a new surface that skips it
-        // looks *nearly* right — which is how three surfaces once had it and
-        // three did not. Drawn with the shared component, never re-derived
-        // from the recipe.
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r3
-            radiusTR: Theme.r3
-            radiusBL: Theme.r3
-            radiusBR: Theme.r3
-            // Lock: body 0. WIP-259 / WIP-265 — body over a swell stacks
-            // into a dark box. Density is the swell Rectangle above, not
-            // this layer. Edging is WidgetChip's loud rung (TRK-3081);
-            // default 1.0 is the bar lip and reads shinier than the chips.
-            body: 0
-            wash: 0
-            edging: 0.85
-        }
-        // The living border (owner ruling 2026-08-09): load mood + music
-        // kick, same bands as the window borders. See ReactiveEdge.qml.
+        ]
         ReactiveEdge {
-            // TRK-3649 - no resting outer halo. This pane floats over the
-            // desktop, so the always-on 8 px band outside its edge read as a
-            // second edge - the widgets never drew it. The beat bloom stays.
             haloAtRest: false
             radiusTL: Theme.r3
             radiusTR: Theme.r3
             radiusBL: Theme.r3
             radiusBR: Theme.r3
-        }
-        // Mirror rim: WidgetChip default zRole 1 (TRK-3081). Was flyout
-        // 14/0.62; the chips beside this popup are 10/0.46.
-        MirrorEdge {
-            radiusTL: Theme.r3; radiusTR: Theme.r3
-            radiusBL: Theme.r3; radiusBR: Theme.r3
-            depth: 10
-            strength: 0.46
-        }
-
-        // ── 4 · THE SEAM (TRK-3372) ─────────────────────────────────
-        // 1 px, `iceSeam` = Theme.lookSeam. Declared at the top of this file
-        // since TRK-3056 and never drawn: the popup had the floor, the
-        // paint, the ramp and the edge, and stopped one layer short. The
-        // chips it sits beside carry it, so this is the cue that made a
-        // reference and a copy of the reference not quite match.
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(root.iceSeam, 0.45)
         }
 
         ColumnLayout {
@@ -402,11 +332,12 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s3
-                CrystalGem {
+                // [iconchip-1206] the widget's header mark is the flat IconChip (decision #95)
+                IconChip { mx: Theme.mx; matte: true;
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
-                    hot: false
-                    on: Bus.clockOpen
+                    size: 28
+                    glyph: "clock"
                 }
                 Text {
                     renderType: Theme.textCrisp
@@ -415,14 +346,14 @@ PanelWindow {
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     Layout.alignment: Qt.AlignVCenter
                 }
                 // copper weave: the live marker (the clock is running), a thin pip
                 Rectangle {
                     Layout.alignment: Qt.AlignVCenter
                     width: 5; height: 5; radius: 2.5
-                    color: Theme.copper
+                    color: Theme.weave
                     antialiasing: true
                 }
                 Item { Layout.fillWidth: true }
@@ -445,7 +376,7 @@ PanelWindow {
                 font.weight: Theme.wBody
                 font.letterSpacing: Theme.trackTech
                 font.features: ({ "tnum": 1 })
-                color: Theme.text
+                color: Theme.swText
             }
             Text {
                 renderType: Theme.textCrisp
@@ -453,7 +384,7 @@ PanelWindow {
                 text: Qt.formatDateTime(clock.date, "dddd d MMMM yyyy")
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
-                color: Theme.textMuted
+                color: Theme.swBody
             }
             Text {
                 renderType: Theme.textCrisp
@@ -463,7 +394,7 @@ PanelWindow {
                 text: root.tz && root.tz.length > 0 ? root.tz : qsTr("System time zone")
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
-                color: Theme.textDim
+                color: Theme.swLabel
             }
 
             Rail { Layout.fillWidth: true }
@@ -510,7 +441,7 @@ PanelWindow {
                 font.pixelSize: Theme.tMicro
                 font.weight: Font.Medium
                 font.letterSpacing: Theme.trackMicro
-                color: Theme.textDim
+                color: Theme.swLabel
             }
 
             // The join. These are the reminders the CALENDAR wrote — no copy,
@@ -519,7 +450,7 @@ PanelWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 text: qsTr("Nothing scheduled")
-                color: Theme.textDim
+                color: Theme.swLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 visible: root.upcoming.length === 0
@@ -546,23 +477,13 @@ PanelWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Snooze 5")
-                            color: snoozeHov.hovered ? root.iceHover : root.iceFocus
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            HoverHandler { id: snoozeHov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: Reminders.snooze(upWrap.modelData.id, 5) }
+                        RoseAct {
+                            text: qsTr("Snooze 5"); ink: root.iceFocus; inkHover: root.iceHover; family: Theme.fUi; px: Theme.tMicro
+                            onTapped: Reminders.snooze(upWrap.modelData.id, 5)
                         }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Snooze 10")
-                            color: snooze10Hov.hovered ? root.iceHover : root.iceFocus
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tMicro
-                            HoverHandler { id: snooze10Hov; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { onTapped: Reminders.snooze(upWrap.modelData.id, 10) }
+                        RoseAct {
+                            text: qsTr("Snooze 10"); ink: root.iceFocus; inkHover: root.iceHover; family: Theme.fUi; px: Theme.tMicro
+                            onTapped: Reminders.snooze(upWrap.modelData.id, 10)
                         }
                         Item { Layout.fillWidth: true }
                     }
@@ -572,8 +493,14 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s4
+                AppSeg {
+                    visible: Theme.rose; small: true; tight: true
+                    options: [{ value: "agenda", label: qsTr("Agenda") }, { value: "timer", label: qsTr("Timer") }, { value: "world", label: qsTr("World") }, { value: "alarm", label: qsTr("Alarm") }]
+                    value: root.clockPane
+                    onSelected: function (v) { root.clockPane = v; }
+                }
                 Repeater {
-                    model: [
+                    model: Theme.rose ? [] : [
                         { id: "agenda", label: qsTr("Agenda") },
                         { id: "timer", label: qsTr("Timer") },
                         { id: "world", label: qsTr("World") },
@@ -582,8 +509,9 @@ PanelWindow {
                     delegate: Text {
                         renderType: Theme.textCrisp
                         required property var modelData
+                        textFormat: Text.PlainText
                         text: modelData.label
-                        color: root.clockPane === modelData.id ? root.iceFocus : Theme.textDim
+                        color: root.clockPane === modelData.id ? root.iceFocus : Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
@@ -604,41 +532,25 @@ PanelWindow {
                     font.family: Theme.fTech
                     font.pixelSize: Theme.tHead
                     font.features: ({ "tnum": 1 })
-                    color: Theme.text
+                    color: Theme.swText
                 }
                 RowLayout {
                     spacing: Theme.s3
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: root.timerRun ? qsTr("Pause") : qsTr("Start")
-                        color: root.iceFocus
-                        font.pixelSize: Theme.tCaption
-                        TapHandler {
-                            onTapped: root.timerToggle()
-                        }
+                    RoseAct {
+                        text: root.timerRun ? qsTr("Pause") : qsTr("Start"); ink: root.iceFocus; hand: false; px: Theme.tCaption
+                        onTapped: root.timerToggle()
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("Reset")
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.tCaption
-                        TapHandler {
-                            onTapped: root.timerReset()
-                        }
+                    RoseAct {
+                        text: qsTr("Reset"); ink: Theme.swBody; hand: false; px: Theme.tCaption
+                        onTapped: root.timerReset()
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "+1"
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.tCaption
-                        TapHandler { onTapped: { root.timerSet += 60; if (!root.timerRun) root.timerRemain = root.timerSet; } }
+                    RoseAct {
+                        text: "+1"; ink: Theme.swBody; hand: false; px: Theme.tCaption
+                        onTapped: { root.timerSet += 60; if (!root.timerRun) root.timerRemain = root.timerSet; }
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "+5"
-                        color: Theme.textMuted
-                        font.pixelSize: Theme.tCaption
-                        TapHandler { onTapped: { root.timerSet += 300; if (!root.timerRun) root.timerRemain = root.timerSet; } }
+                    RoseAct {
+                        text: "+5"; ink: Theme.swBody; hand: false; px: Theme.tCaption
+                        onTapped: { root.timerSet += 300; if (!root.timerRun) root.timerRemain = root.timerSet; }
                     }
                 }
             }
@@ -654,7 +566,7 @@ PanelWindow {
                         required property var modelData
                         Layout.fillWidth: true
                         text: root.worldLine(modelData)
-                        color: Theme.textMuted
+                        color: Theme.swBody
                         font.family: Theme.fTech
                         font.pixelSize: Theme.tCaption
                         font.features: ({ "tnum": 1 })
@@ -673,75 +585,45 @@ PanelWindow {
                           .arg(root.alarmM < 10 ? "0" + root.alarmM : root.alarmM)
                           .arg(root.alarmRecur === "none" ? qsTr("once")
                              : (root.alarmRecur === "daily" ? qsTr("daily") : qsTr("weekly")))
-                    color: Theme.textMuted
+                    color: Theme.swBody
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     font.features: ({ "tnum": 1 })
                 }
                 RowLayout {
-                    spacing: Theme.s3
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "−h"
-                        color: root.iceFocus
-                        TapHandler { onTapped: root.alarmH = (root.alarmH + 23) % 24 }
+                    spacing: Theme.rose ? Theme.s2 : Theme.s3
+                    RoseAct {
+                        text: "−h"; ink: root.iceFocus; hand: false
+                        onTapped: root.alarmH = (root.alarmH + 23) % 24
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "+h"
-                        color: root.iceFocus
-                        TapHandler { onTapped: root.alarmH = (root.alarmH + 1) % 24 }
+                    RoseAct {
+                        text: "+h"; ink: root.iceFocus; hand: false
+                        onTapped: root.alarmH = (root.alarmH + 1) % 24
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "−m"
-                        color: root.iceFocus
-                        TapHandler { onTapped: root.alarmM = (root.alarmM + 55) % 60 }
+                    RoseAct {
+                        text: "−m"; ink: root.iceFocus; hand: false
+                        onTapped: root.alarmM = (root.alarmM + 55) % 60
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: "+m"
-                        color: root.iceFocus
-                        TapHandler { onTapped: root.alarmM = (root.alarmM + 5) % 60 }
+                    RoseAct {
+                        text: "+m"; ink: root.iceFocus; hand: false
+                        onTapped: root.alarmM = (root.alarmM + 5) % 60
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: root.alarmRecur === "none" ? qsTr("Once")
-                            : (root.alarmRecur === "daily" ? qsTr("Daily") : qsTr("Weekly"))
-                        color: root.iceHover
-                        TapHandler {
-                            onTapped: root.alarmRecur = root.alarmRecur === "none" ? "daily"
-                                      : (root.alarmRecur === "daily" ? "weekly" : "none")
-                        }
+                    RoseAct {
+                        text: root.alarmRecur === "none" ? qsTr("Once") : (root.alarmRecur === "daily" ? qsTr("Daily") : qsTr("Weekly")); ink: root.iceHover; hand: false
+                        onTapped: root.alarmRecur = root.alarmRecur === "none" ? "daily" : (root.alarmRecur === "daily" ? "weekly" : "none")
                     }
-                    Text {
-                        renderType: Theme.textCrisp
-                        text: qsTr("Set")
-                        color: root.iceFocus
-                        font.weight: Font.Medium
-                        TapHandler { onTapped: root.addAlarm() }
+                    RoseAct {
+                        text: qsTr("Set"); ink: root.iceFocus; hand: false; weight: Font.Medium
+                        onTapped: root.addAlarm()
                     }
                 }
             }
 
             Item { Layout.fillHeight: true }
 
-            Text {
-                renderType: Theme.textCrisp
-                text: qsTr("Time settings  ›")
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                color: settingsHov.hovered ? root.iceHover : root.iceFocus
-                HoverHandler { id: settingsHov; cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: {
-                        Bus.clockOpen = false;
-                        // QML Settings, never PATH `nyxus-settings` (that
-                        // name is NYXUS Panel on this host). datetime is
-                        // still a pending page in the catalog.
-                        Bus.openSettings("datetime");
-                    }
-                }
+            RoseAct {
+                text: qsTr("Time settings  ›"); ink: root.iceFocus; inkHover: root.iceHover; family: Theme.fUi; px: Theme.tCaption
+                onTapped: { Bus.clockOpen = false; Bus.openSettings("datetime"); }
             }
         }
     }

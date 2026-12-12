@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — removable drives from the bar.
+// Nyxus Suxyn — removable drives from the bar (TRK-3192).
 //
 // Same job as the Windows/macOS tray eject: name what you just plugged in,
 // Open it, Eject it. The list is UsbWatch.devices (lsblk + udev) — USB
@@ -63,56 +63,26 @@ PanelWindow {
     // whole stack passed the 10.6% backdrop `SetSlab.qml` measures. Under
     // the Pane, not inside it, so the Pane's dispersive rim and bloom are
     // still drawn against the wallpaper rather than over a hard edge.
+    // one-surface-1212: the pop-up fades up and rises as it appears, the same motion as the menus and dialogs (OpenRise)
+    OpenRise { id: rise; open: root.visible }
     Rectangle {
+        opacity: rise.t; transform: Translate { y: rise.lift }
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
         radius: Theme.r3
-        color: Theme.elevated
+        color: Theme.sheetInk
         antialiasing: true
     }
 
-    Pane {
+    // one-glass-builder-1212: stands on the one shared slab (was its own pane, swell, edge and seam)
+    StartSlab {
         id: pane
+        opacity: rise.t; transform: Translate { y: rise.lift }
         anchors.fill: parent
         anchors.margins: Theme.bloomPad
-        elevation: 2
-        fill: Theme.panelMid
-        radiusTL: Theme.r3
-        radiusTR: Theme.r3
-        radiusBL: Theme.r3
-        radiusBR: Theme.r3
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            gradient: Gradient {
-                GradientStop { position: 0.00; color: Theme.swellGroundTop }
-                GradientStop { position: 0.50; color: Theme.swellGroundMid }
-                GradientStop { position: 1.00; color: Theme.swellGroundFoot }
-            }
-        }
-        GlassEdge {
-            anchors.fill: parent
-            radiusTL: Theme.r3; radiusTR: Theme.r3
-            radiusBL: Theme.r3; radiusBR: Theme.r3
-            body: 0
-            wash: 0
-            edging: 0.85
-        }
-
-        // ── 4 · THE SEAM ────────────────────────────────────────────
-        // 1 px glacier[4], the rung whose own token says hairlines only.
-        // The dock had none: it was relying on the Pane's dispersive rim
-        // alone, which is elevation, not the seam. Same value and same
-        // alpha `SetSlab.qml` gives every other floating surface.
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.r3
-            color: "transparent"
-            antialiasing: true
-            border.width: 1
-            border.color: Theme.soften(Theme.lookSeam, 0.45)
-        }
+        cornerRadius: Theme.r3; level: 2; seam: !Theme.mxBleed
+        bloomAtRest: true
+        mirrorStrength: 0      // the dock never had the mirror edge
 
         ColumnLayout {
             id: dockCol
@@ -123,7 +93,7 @@ PanelWindow {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("Removable")
-                color: Theme.textMuted
+                color: Theme.swBody
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 font.letterSpacing: 1.2
@@ -135,7 +105,7 @@ PanelWindow {
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
                 text: qsTr("Nothing is plugged in. USB sticks and cards show here. A phone shows after it offers files.")
-                color: Theme.textMuted
+                color: Theme.swBody
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
             }
@@ -151,8 +121,9 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: row.modelData.name
-                        color: Theme.text
+                        color: Theme.swText
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         elide: Text.ElideRight
@@ -171,7 +142,7 @@ PanelWindow {
                                 bits.push(qsTr("Not opened yet"));
                             return bits.join(" · ");
                         }
-                        color: Theme.textMuted
+                        color: Theme.swBody
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
@@ -180,52 +151,25 @@ PanelWindow {
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: Theme.s3
-                        Text {
-                            renderType: Theme.textCrisp
+                        RoseAct {
                             text: row.modelData.mount !== "" ? qsTr("Open") : qsTr("Mount")
-                            color: Theme.paintLayers.glacier[0]
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                onTapped: {
-                                    if (row.modelData.mount !== "")
-                                        Quickshell.execDetached(NyxOpen.open(row.modelData.mount));
-                                    else
-                                        UsbWatch.mount(row.modelData.path);
-                                }
+                            ink: Theme.litLook[0]; family: Theme.fUi; px: Theme.tCaption
+                            onTapped: {
+                                if (row.modelData.mount !== "")
+                                    Quickshell.execDetached(NyxOpen.open(row.modelData.mount));
+                                else
+                                    UsbWatch.mount(row.modelData.path);
                             }
                         }
-                        Text {
-                            renderType: Theme.textCrisp
-                            text: qsTr("Eject")
-                            color: Theme.danger
-                            font.family: Theme.fUi
-                            font.pixelSize: Theme.tCaption
-                            HoverHandler { cursorShape: Qt.PointingHandCursor }
-                            TapHandler {
-                                onTapped: UsbWatch.eject(row.modelData.path)
-                            }
-                        }
+                        RoseAct { text: qsTr("Eject"); ink: Theme.swDanger; family: Theme.fUi; px: Theme.tCaption
+                            onTapped: UsbWatch.eject(row.modelData.path) }
                         Item { Layout.fillWidth: true }
                     }
                 }
             }
 
-            Text {
-                renderType: Theme.textCrisp
-                text: qsTr("USB settings")
-                color: Theme.paintLayers.glacier[0]
-                font.family: Theme.fUi
-                font.pixelSize: Theme.tCaption
-                HoverHandler { cursorShape: Qt.PointingHandCursor }
-                TapHandler {
-                    onTapped: {
-                        Bus.usbDockOpen = false;
-                        Bus.openSettings("usb");
-                    }
-                }
-            }
+            RoseAct { text: qsTr("USB settings"); ink: Theme.litLook[0]; family: Theme.fUi; px: Theme.tCaption
+                onTapped: { Bus.usbDockOpen = false; Bus.openSettings("usb"); } }
         }
     }
 }

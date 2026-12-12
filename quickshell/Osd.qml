@@ -123,7 +123,7 @@ PanelWindow {
     anchors.bottom: true
     margins.bottom: Theme.chromeH + Theme.s5
 
-    // the window is the card plus its bloom, not a second fixed box
+    // TRK-2912: the window is the card plus its bloom, not a second fixed box
     // that would keep the old frame around a smaller card. `card` is
     // `centerIn: parent` and never reads either of these back — see the note
     // on `card.width`/`card.height`.
@@ -141,9 +141,9 @@ PanelWindow {
     property bool _alive: true
     property bool _destroying: false
 
-    readonly property color markOn: Theme.stateLayer[5]
-    readonly property color markHot: Theme.danger
-    readonly property color iceSeam: Theme.lookSeam
+    readonly property color markOn: Theme.litState[5]
+    readonly property color markHot: Theme.dangerMi
+    readonly property color iceSeam: Theme.seamInk
 
     visible: root.shown || card.fading
     mask: Region {
@@ -168,6 +168,7 @@ PanelWindow {
         // bind calls this after Caps_Lock is pressed (see
         // handover/hypr-binds-proposed.conf). The keyboard's own LED is the
         // truth, and it settles a few ms after the key, hence the short wait.
+
         function capslock(): void {
             root.capsCheck();
         }
@@ -317,7 +318,7 @@ PanelWindow {
     Timer {
         id: dismiss
         interval: 1800
-        onTriggered: root.shown = false
+        onTriggered: { root.shown = false; }
     }
 
     // ── mic (live Pipewire source, same as Sys.volume for the sink) ──
@@ -335,7 +336,7 @@ PanelWindow {
     }
 
     // ── brightness (udev events → one nyxus-brightness read; no poll) ──
-    // `probe`/`get` come from the ONE helper so this
+    // TRK-1321: `probe`/`get` come from the ONE helper (TRK-980) so this
     // meter always names the same device the writer picks (the largest
     // -max backlight-class node), never brightnessctl's own first-found
     // pick via a bare `brightnessctl get`/`max`.
@@ -460,6 +461,7 @@ PanelWindow {
         value: root.meterValue
         readout: root.readoutText
         glyph: root.glyphName
+        device: root.kind === "brightness" ? qsTr("Built-in display") : root.kind === "mic" ? (root.mic && (root.mic.description || root.mic.nickname) ? String(root.mic.description || root.mic.nickname) : "") : Sys.sinkLabel(Sys.sink)
         message: root.msgText
         silenced: root.silenced
         shown: root.shown

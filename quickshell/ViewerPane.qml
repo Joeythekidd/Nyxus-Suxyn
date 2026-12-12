@@ -56,13 +56,14 @@ Item {
         flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, iy * ns + ny - cy));
     }
 
-    SmoothRect {
+    RoseFace {
+        asWell: true; roseRadius: Theme.rPlate; poolA: 0.15
         visible: pane.showWell
         anchors.fill: parent
         radius: Theme.r2
-        color: Theme.soften(Theme.void_, 0.55)
+        color: Theme.soften(Theme.swaVoid, 0.55)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.text, Theme.aWash)
+        border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
     }
     Flickable {
         id: flick
@@ -79,8 +80,8 @@ Item {
             id: holder
             width: pic.width
             height: pic.height
-            x: Theme.px(Math.max(0, (flick.width - width) / 2))
-            y: Theme.px(Math.max(0, (flick.height - height) / 2))
+            x: Math.max(0, (flick.width - width) / 2)
+            y: Math.max(0, (flick.height - height) / 2)
             Image {
                 id: pic
                 source: pane.source
@@ -120,21 +121,21 @@ Item {
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.WordWrap
         text: pane.error.length ? pane.error : (pane.busy ? qsTr("Converting…") : qsTr("Pick a second picture"))
-        color: Theme.textMuted
+        color: Theme.swaTextSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         renderType: Theme.textCrisp
     }
 
     // the label chip: which picture this is
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.78); SwaPool {}
         visible: pane.name.length > 0
         x: pane.chipRight ? pane.width - width - Theme.s4 : Theme.s4
         y: pane.chipY
         width: Math.min(pane.width - 2 * Theme.s4, chipRow.implicitWidth + 2 * Theme.s4)
         height: chipRow.implicitHeight + 2 * Theme.s2
         radius: Theme.r1
-        color: Theme.soften(Theme.void_, 0.78)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.78)
         Row {
             id: chipRow
             anchors.centerIn: parent
@@ -142,17 +143,18 @@ Item {
             spacing: Theme.s3
             Text {
                 text: pane.tag
-                color: Theme.accent
-                font.family: Theme.fNum
+                color: Theme.swaAccInk
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 font.weight: Font.DemiBold
                 renderType: Theme.textCrisp
             }
             Text {
+                textFormat: Text.PlainText
                 text: pane.name + (pane.sub.length ? "  ·  " + pane.sub : "")
                 width: Math.min(implicitWidth, pane.width - 100)
                 elide: Text.ElideMiddle
-                color: Theme.text
+                color: Theme.swaTextValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption + 1
                 renderType: Theme.textCrisp

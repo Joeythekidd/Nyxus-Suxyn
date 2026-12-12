@@ -44,12 +44,12 @@ Item {
     }
 
     // the well while the thumbnail is on its way (interface surface, not a picture)
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.05); SwaPool {}
         anchors.fill: parent
         anchors.margins: t.inset
         radius: t.radius
         visible: !t.ready
-        color: Theme.soften(Theme.text, 0.05)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.05)
     }
     Image {
         id: img
@@ -86,7 +86,7 @@ Item {
     // hover sheen: a neutral lift, never a hue on the picture
     Component {
         id: sheenC
-        SmoothRect { radius: t.radius; color: Theme.soften(Theme.text, 0.07) }
+        SmoothRect { property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.07); SwaPool {} radius: t.radius; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.07) }
     }
     // marks along the foot: video length, favourite
     Component {
@@ -94,36 +94,36 @@ Item {
         Item {
             Rectangle {
                 anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
-                height: Theme.px(Math.min(34, parent.height * 0.45))
+                height: Math.min(34, parent.height * 0.45)
                 radius: t.radius
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.62) }
+                    GradientStop { position: 1.0; color: Theme.soften(Theme.swaVoid, 0.62) }
                 }
             }
             Row {
                 visible: t.video
                 anchors.right: parent.right; anchors.bottom: parent.bottom
                 anchors.margins: Theme.s3
-                spacing: 3
-                SetGlyph { name: "play"; size: 12; color: Theme.text; anchors.verticalCenter: parent.verticalCenter }
+                spacing: Theme.s1
+                SetGlyph { mx: Theme.mx; name: "play"; size: 12; color: Theme.swaTextValue; anchors.verticalCenter: parent.verticalCenter }
                 Text {
                     visible: t.duration > 0
                     text: t.clock(t.duration)
-                    color: Theme.text
-                    font.family: Theme.fNum
+                    color: Theme.swaTextValue
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: Theme.tCaption
                     font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
                 }
             }
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 visible: t.fav
                 anchors.left: parent.left; anchors.bottom: parent.bottom
                 anchors.margins: Theme.s3
                 name: "heart"
                 size: 14
-                color: Theme.text
+                color: Theme.swaTextValue
             }
         }
     }
@@ -134,12 +134,12 @@ Item {
             Column {
                 anchors.centerIn: parent
                 spacing: Theme.s2
-                SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "warn"; size: Math.min(28, t.height * 0.3); color: Theme.textDim }
+                SetGlyph { mx: Theme.mx; anchors.horizontalCenter: parent.horizontalCenter; name: "warn"; size: Math.min(28, t.height * 0.3); color: Theme.swaTextLabel }
                 Text {
                     visible: t.width > 96 && t.height > 80
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: qsTr("No preview")
-                    color: Theme.textDim
+                    color: Theme.swaTextLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
                     renderType: Theme.textCrisp
@@ -157,15 +157,15 @@ Item {
                 radius: t.radius + 3
                 color: "transparent"
                 border.width: 2
-                border.color: Theme.accent
+                border.color: Theme.mxBleed ? Theme.swaRing(Theme.swaAccInk) : Theme.swaAccInk
             }
-            Rectangle {
+            Rectangle { property color swaInk: t.selected ? Theme.swaAccInk : Theme.swaFill(Theme.swaVoid, 0.35); SwaPool {}
                 x: parent.width - width - Theme.s3; y: Theme.s3
                 width: 20; height: 20; radius: 10
-                color: t.selected ? Theme.accent : Theme.soften(Theme.void_, 0.35)
-                border.width: Theme.strokeW(t.selected ? 0 : 1.5)
-                border.color: Theme.soften(Theme.text, 0.9)
-                SetGlyph { visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.void_ }
+                color: Theme.mxBleed ? "transparent" : t.selected ? Theme.swaAccInk : Theme.soften(Theme.swaVoid, 0.35)
+                border.width: t.selected ? 0 : 1.5
+                border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaTextValue, 0.9)
+                SetGlyph { mx: Theme.mx; visible: t.selected; anchors.centerIn: parent; name: "check"; size: 12; color: Theme.swaVoid }
             }
         }
     }
@@ -176,7 +176,7 @@ Item {
             radius: t.radius + 3
             color: "transparent"
             border.width: Theme.focusRingW
-            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+            border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaRingInk, Theme.aFocus)) : Theme.soften(Theme.swaRingInk, Theme.aFocus)
         }
     }
 }

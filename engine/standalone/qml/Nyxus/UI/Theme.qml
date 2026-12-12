@@ -30,17 +30,14 @@ QtObject {
     // MAGMA, plum under ICE. Under MAGMA the two are the same hex, so a magma
     // user sees no change at all.
     readonly property color magmaEmber: "#ff7847"
-    // Accent = burnt copper (owner decision 12-04: copper wherever it fits best). It colours highlights,
-    // active/selected/progress states ON TOP of the plum layered surfaces, which are separate
-    // literals and are not touched. The copper hex lives here and nowhere else.
-    readonly property color accent:     lookMagma ? "#ff7847" : "#D96B3C"
-    readonly property color accentGlow: lookMagma ? "#ffa07a" : "#E8956B"
+    readonly property color accent:     "#7FC4CC"   // Midnight Ink: one ice accent (was magma orange / rose magenta)
+    readonly property color accentGlow: "#BFEFF4"   // Midnight Ink ice high
     // Text on the dark surfaces, and the text-selection highlight (no toolkit navy).
     readonly property color white:      "#ffffff"
     readonly property color selectionColor: Qt.rgba(accent.r, accent.g, accent.b, 0.55)
     readonly property color selectedTextColor: white
-    readonly property color lookSeam:   lookMagma ? "#501f1a" : "#4f7fa6"
-    readonly property color elevated:   lookMagma ? "#261c1a" : "#071318"
+    readonly property color lookSeam:   "#5E9299"   // the window rim, matched to the shell
+    readonly property color elevated:   "#0E0E18"   // matteWell - the shell's own card ground
     readonly property int   r2:         14
     // Look-aware accent under the shell's name for it (MediaViz reads it).
     readonly property color plum:       accent

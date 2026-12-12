@@ -18,6 +18,8 @@ QtObject {
     property var underPools: []      // Bar: [[x, width, strength, tone]] of the open-menu Pools, for BarUnderlay
     property int hover: -1           // Bar `row.hoverIndex`
     property real sigilX: 20         // Start mark left edge
+    property real sigilW: 100        // Start button width
+    property int sigilH: 40          // Start button height (the app tiles' 40, or Theme.startTile for the drawn mark)
     property bool sigilLit: false
     property bool sigilEngaged: false
     // The widget column (Widgets.qml, Bottom layer under the seam), so the fog can stand back from its cards.

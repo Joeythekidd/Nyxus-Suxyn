@@ -44,7 +44,8 @@ Item {
                 contentHeight: Math.max(height, Math.ceil(edit.paintedHeight / face.pitch) * face.pitch)
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
-                TextEdit { renderType: Theme.textCrisp
+                TextEdit {
+                    renderType: Theme.textCrisp
                     id: edit
                     width: flick.width
                     wrapMode: TextEdit.Wrap
@@ -58,7 +59,8 @@ Item {
                     selectionColor: FaceKit.a(FaceKit.instAcc, 0.32)
                     Component.onCompleted: edit.text = face.host ? face.host.noteText : ""
                     onTextChanged: if (edit.activeFocus && face.host) face.host.noteEdited(edit.text)
-                    Text { renderType: Theme.textCrisp
+                    Text {
+                        renderType: Theme.textCrisp
                         anchors.fill: parent
                         enabled: false
                         visible: edit.text.length === 0 && !edit.activeFocus

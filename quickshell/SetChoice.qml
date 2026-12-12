@@ -38,16 +38,16 @@ Item {
                         ? SettingsStore.value(choice.key, choice.defaultValue)
                         : choice.defaultValue
 
-    readonly property color iceHairline: Theme.lookSeam
+    readonly property color iceHairline: Theme.seamInk
     // Typed wrappers — paintLayers rungs are hex strings; Theme.soften
     // reads .r/.g/.b. Passing a string is the PQ 08-21 NaN-black cut.
-    readonly property color markWash: Theme.paintLayers.glacier[3]
-    // 5 px sheen only: glacier peak toward swirl teal glow.
+    readonly property color markWash: Theme.litLook[3]
+    // TRK-3060 — 5 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
-    readonly property color swirlPeak: Theme.mix(Theme.tokenAccentPeak, Theme.tealGlow, 0.30)
+    readonly property color swirlPeak: Theme.mix(Theme.icePeak, Theme.tealInk, 0.30)
 
     property real tone: 0.35
-    readonly property color markFocus: Theme.stateLayer[0]
+    readonly property color markFocus: Theme.litState[0]
     // Kept so SetPage* callers (`tone: page.tone`) do not break. Paint is
     // StateEdge — never sweepAt(tone).
 
@@ -158,7 +158,7 @@ Item {
         e.accepted = true;
     }
     onActiveFocusChanged: if (!choice.activeFocus && menu.open && !menu.pointerInside) menu.close()
-    // ── THE SEGMENTED FORM COULD BE FOCUSED BUT NOT OPERATED ──
+    // ── TRK-3730 · THE SEGMENTED FORM COULD BE FOCUSED BUT NOT OPERATED ──
     // `activeFocusOnTab` is true for BOTH renderings, but only the dropdown
     // answered the keyboard (Space/Return open the menu). A segmented choice
     // took the Tab stop, showed no focus ring, and did nothing to any key —
@@ -192,7 +192,7 @@ Item {
     }
 
     // ── SEGMENTED ───────────────────────────────────────────────────────
-    // ── THE OUTER FRAME IS GONE ──────────────────────────────
+    // ── TRK-3645 · THE OUTER FRAME IS GONE ──────────────────────────────
     // It used to draw a hairline at `Theme.r1` = 8, offset -3, wrapping
     // chips that draw their own hairline at `Theme.r1 - 2` = 6.
     //
@@ -221,6 +221,15 @@ Item {
     // ── few options: the segmented chips (approved StSegment) ───────────────
     // A row of small pills; the chosen one takes the accent. It replaces the etched,
     // chamfered detent strip with its glow stack and three-pip foot.
+    // 12-11 CRYSTAL OVER (owner ref: the dark glass menu): the options sit in a recessed DEEP track, as AppSeg's do, so
+    // the chosen crystal pill reads as raised out of it
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): the options sit in a soft black track pool; the chosen one is the deepest
+    // pool (+ white text), hover deepens and spreads, focus = a 1.5 px white ring round the track. Value pill = a deep pool.
+    readonly property bool bleed: Theme.mxBleed
+    MbPool { visible: choice.bleed && choice.segmented; anchors { fill: segRow; margins: -3 } kind: "tile"; plain: false; radius: Theme.r1 + 3; wear: false
+        feather: Theme.mbRow; focused: choice.activeFocus }
+    MatteWell { mx: Theme.mx; visible: !choice.bleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && choice.segmented
+        anchors { fill: segRow; margins: -3 } radius: Theme.r1 + 3; grain: false }
     Row {
         id: segRow
         visible: choice.segmented
@@ -231,30 +240,49 @@ Item {
 
         Repeater {
             model: choice.segmented ? choice._opts : []
-            delegate: SmoothRect {
+            delegate: RoseFace {
                 id: seg
+                bare: choice.bleed
+                asRow: Theme.rose; rowMarker: false; roseRadius: Theme.r1
+                hot: seg.lit; pressed: segTap.pressed; small: true
                 required property var modelData
                 required property int index
-                readonly property bool on: modelData.value === choice.value
+                on: modelData.value === choice.value
                 readonly property bool lit: segHov.hovered || segTap.pressed
                 width: 2 * Math.ceil((segText.implicitWidth + (choice.small ? Theme.s5 : Theme.s6) * 2 - 4) / 2)
                 height: segRow.height
                 radius: Theme.r1
-                color: seg.on ? Theme.soften(Theme.accent, 0.30)
-                              : Theme.soften(Theme.textDim, seg.lit ? Theme.aRim : 0.08)
+                // 12-11 THREE BLACKS: the chosen segment is the RAISED black with the cream rim; the rest sit clear on the
+                // Deep track and take Raised under the pointer
+                color: Theme.threeBlacks ? (seg.on || seg.lit ? Theme.tbRaisedTop : "transparent")
+                     : seg.on ? Theme.soften(Theme.accFill, 0.30)
+                              : Theme.soften(Theme.swLabel, seg.lit ? Theme.aRim : 0.08)
                 border.width: 1
-                border.color: seg.on ? Theme.soften(Theme.copper, 0.8)     // copper weave
-                                     : Theme.soften(Theme.lookSeam, seg.lit ? Theme.aFocus : 0.6)
+                border.color: Theme.threeBlacks ? (seg.on ? Theme.tbOnFlat : seg.lit ? Theme.tbEdgeRaised : "transparent") : seg.on ? Theme.soften(Theme.weave, 0.8)     // copper weave
+                                     : Theme.soften(Theme.seamInk, seg.lit ? Theme.aFocus : 0.6)
+                MbPool { visible: choice.bleed; anchors.fill: parent; kind: seg.on ? "deep" : "none"; radius: Theme.r1; wear: false
+                    feather: seg.on ? Theme.mbRow : Theme.mbHover; hover: seg.lit && !seg.on; z: -1 }
+                // chosen = the deepest pool AND the white point (settings-hub-1211), as in the menu below
+                MbMark { visible: choice.bleed; on: seg.on; under: true; pointX: Math.max(3, Math.round(segText.x / 2) - 3) }
+                Rectangle { visible: !choice.bleed && Theme.rose && seg.on && !Theme.threeBlacks; x: 8; y: parent.height - 4; width: parent.width - 16; height: 2; radius: 1; color: Theme.accentIceDim }
                 Text {
                     renderType: Theme.textCrisp
                     id: segText
                     anchors.centerIn: parent
+                    textFormat: Text.PlainText
                     text: choice.shown(seg.modelData.label)
-                    color: Theme.text
-                    font.family: Theme.fNum
+                    // ROSE: the weight stays the same in every state, so nothing shifts when you pick
+                    color: choice.bleed ? (seg.on || seg.lit ? Theme.mbW : Theme.mbT2) : !Theme.rose ? Theme.textValue : seg.on ? Theme.roseWhite : seg.lit ? Theme.textValue : Theme.textSoft
+                    style: Theme.rose && seg.on ? Text.Raised : Text.Normal
+                    styleColor: Theme.roseShadowInk
+                    font.family: choice.bleed ? Theme.fUi : Theme.fNum
                     font.pixelSize: Theme.tLabel
-                    font.weight: seg.on ? Font.DemiBold : Font.Normal
+                    font.weight: Theme.rose ? Font.Medium : seg.on ? Font.DemiBold : Font.Normal
                 }
+                // 12-11 CRYSTAL OVER (owner ref: the dark glass menu): the chosen segment is a crystal pill - the Raised
+                // black under clear glass with the cream on-rim - in its Deep track
+                LitRim { mx: Theme.mx; visible: !choice.bleed && Theme.threeBlacks && Theme.litRims && seg.on && !(Theme.rose && Theme.crystalCover && Theme.crystalCoverSeg); anchors.fill: parent; radius: seg.radius; on: true }
+                CrystalCover { mx: Theme.mx; visible: !choice.bleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && seg.on; anchors.fill: parent; radius: seg.radius; on: true; sweepDepth: 0.25; sweepX: 0.06 }
                 HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: seg.modelData.label
@@ -266,28 +294,33 @@ Item {
         }
     }
     // keyboard focus on the segmented form
-    SmoothRect {
-        visible: choice.activeFocus && choice.segmented
+    RoseRing {
+        shown: choice.activeFocus && choice.segmented && !choice.bleed
         anchors.fill: segRow
-        anchors.margins: -3
-        radius: Theme.r1 + 3
-        color: "transparent"
-        border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
+        gap: 3; ringRadius: Theme.r1 + 3
+        today: Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 
     // ── MENU BUTTON ─────────────────────────────────────────────────────
-    // closed chip was the same empty plate SetButton was:
+    // TRK-3029 — closed chip was the same empty plate SetButton was:
     // void_@0.50, no seam, no thickness. Same cut-glass as TRK-3023:
     // 1 px glacier[4] hairline, 5 px peak sheen, 3 px glacier[0] lip,
     // hover glacier[3]@0.18. Height stays 26. Segmented SwirlChip /
-    // StateEdge, popover crown, delegates, createObject
+    // StateEdge, popover crown (TRK-3012), delegates, createObject
     // are not this block.
     // ── many options: the value pill with a chevron (approved StChoice) ─────
     // It replaces the 26 px glass capsule with its living-paint chip, sheen and lip.
-    SmoothRect {
-        Accessible.ignored: true
+    RoseRing {
+        shown: Theme.rose && choice.activeFocus && !choice.segmented && !choice.bleed     // off: the pill draws its own ring
+        anchors.fill: btn
+    }
+    RoseFace {
         id: btn
+        bare: choice.bleed
+        inkBody: choice._opts.length > 0
+        rimRest: choice._opts.length > 0 ? Theme.rimRest : 0
+        hot: btnHov.hovered || menu.open; pressed: btnTap.pressed; small: true
+        edgeInk: choice._opts.length === 0 ? "transparent" : choice.activeFocus ? Theme.ringInk : hot ? Theme.soften(Theme.weave, 0.5) : "transparent"; edgeInkW: choice.activeFocus ? Theme.focusW : 1
         visible: !choice.segmented
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
@@ -297,12 +330,14 @@ Item {
         height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
         radius: Theme.r1
         color: choice._opts.length === 0 ? "transparent"
-             : Theme.soften(Theme.textDim, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
+             : Theme.soften(Theme.swLabel, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
         border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? Theme.focusW : 1)
-        border.color: choice.activeFocus ? Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
-                    : (btnHov.hovered || menu.open) ? Theme.soften(Theme.copper, 0.5)
-                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
+        border.color: choice.activeFocus ? Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
+                    : (btnHov.hovered || menu.open) ? Theme.soften(Theme.weave, 0.5)
+                    : Theme.soften(Theme.seamInk, Theme.aStrong)
 
+        MbPool { visible: choice.bleed && choice._opts.length > 0; anchors.fill: parent; z: -1; kind: "deep"; radius: 10; wear: false; feather: [10, 4, 1]
+            hover: btnHov.hovered || menu.open || btnTap.pressed; focused: choice.activeFocus }
         Text {
             renderType: Theme.textCrisp
             id: btnText
@@ -312,8 +347,8 @@ Item {
             anchors.rightMargin: Theme.s2
             anchors.verticalCenter: parent.verticalCenter
             text: choice.shown(choice.currentLabel)
-            color: choice._opts.length === 0 ? Theme.textMuted : Theme.text
-            font.family: Theme.fNum
+            color: choice.bleed ? (choice._opts.length === 0 ? Theme.mbT3 : Theme.mbW) : choice._opts.length === 0 ? Theme.textSoft : Theme.textValue
+            font.family: choice.bleed ? Theme.fUi : Theme.fNum
             font.pixelSize: Theme.tBody
             elide: Text.ElideRight
         }
@@ -328,7 +363,7 @@ Item {
             visible: choice._opts.length > 0          // nothing to open: no chevron that promises a list
             font.family: Theme.fUi
             font.pixelSize: Theme.tHead
-            color: btnHov.hovered || menu.open || choice.activeFocus ? Theme.text : Theme.textMuted
+            color: choice.bleed ? (btnHov.hovered || menu.open || choice.activeFocus ? Theme.mbW : Theme.mbT2) : btnHov.hovered || menu.open || choice.activeFocus ? Theme.textValue : Theme.textSoft
         }
         HoverHandler {
             id: btnHov
@@ -414,7 +449,6 @@ Item {
             // list. Without it the only way to dismiss is to pick something,
             // which is not a choice, it is a demand.
             Item {
-                Accessible.ignored: true
                 parent: pop.parent
                 anchors.fill: parent
                 z: pop.z - 1
@@ -442,10 +476,6 @@ Item {
                 onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
                 HoverHandler { onHoveredChanged: menu.pointerInside = hovered }
                 delegate: Item {
-                    Accessible.role: Accessible.MenuItem
-                    Accessible.name: opt.modelData.label
-                    Accessible.focusable: true
-                    Accessible.onPressAction: choice.select(opt.modelData.value)
                     id: opt
                     required property var modelData
                     required property int index
@@ -459,7 +489,17 @@ Item {
                         radius: Theme.r1 - 2
                         color: "transparent"
 
+                        // ROSE: a quiet row (PORT.md 3.6); the chosen one is lit
+                        // Midnight Ink: a tile row; hover brightens it, the chosen option is the tile with the ice marker
+                        MbPool { visible: choice.bleed; anchors.fill: parent; kind: opt.on ? "deep" : "none"; radius: Theme.r1 - 2; wear: false
+                            feather: Theme.mbRow; hover: (optHov.hovered || opt.index === menu.hi) && !opt.on }
+                        MbMark { visible: choice.bleed; on: opt.on; pointX: parent.width - 14 }
+                        Rectangle { visible: Theme.rose && !choice.bleed; anchors.fill: parent; radius: Theme.r1 - 2; antialiasing: true; color: Theme.matteControlHover
+                            opacity: opt.on ? 1 : ((optHov.hovered || opt.index === menu.hi) ? 1 : 0)
+                            Behavior on opacity { NumberAnimation { duration: Theme.durHover } } }
+                        Rectangle { visible: Theme.rose && opt.on && !choice.bleed; x: 0; y: 6; width: 2; height: parent.height - 12; radius: 1; color: Theme.threeBlacks ? Theme.tbOnMark : Theme.accentIceDim }
                         StateEdge {
+                            visible: !Theme.rose && !choice.bleed
                             hovered: optHov.hovered || opt.index === menu.hi
                             focusRing: false
                             pressed: optTap.pressed
@@ -479,8 +519,9 @@ Item {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             Layout.alignment: Qt.AlignVCenter
+                            textFormat: Text.PlainText
                             text: choice.shown(opt.modelData.label)
-                            color: Theme.text
+                            color: choice.bleed ? Theme.mbW : Theme.textValue
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             font.weight: opt.on ? Font.DemiBold : Font.Normal
@@ -490,8 +531,9 @@ Item {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: opt.modelData.sub !== ""
+                            textFormat: Text.PlainText
                             text: opt.modelData.sub
-                            color: Theme.textDim
+                            color: choice.bleed ? Theme.mbT2 : Theme.rose && opt.on ? Theme.roseWhite : Theme.textLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight

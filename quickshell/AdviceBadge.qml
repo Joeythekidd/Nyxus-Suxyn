@@ -27,7 +27,7 @@ Rectangle {
     border.color: tone
 
     SequentialAnimation on opacity {
-        running: Bus.cardsOpen && action !== "hold"
+        running: !Prefs.reducedMotion && Bus.cardsOpen && action !== "hold"
         loops: Animation.Infinite
         NumberAnimation { from: 1; to: 0.62; duration: 800 }
         NumberAnimation { from: 0.62; to: 1; duration: 800 }
@@ -39,6 +39,7 @@ Rectangle {
         spacing: 2
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: badge.mark + "  " + (badge.compact ? badge.shortLabel : badge.label)
             color: badge.tone
             font.pixelSize: badge.compact ? 9 : 11

@@ -24,9 +24,10 @@ Item {
     signal menu()
     height: ll.head ? 30 : (ll.sub.length ? 40 : 28)
     HoverHandler { id: llHov }
-    TapHandler { onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
+    TapHandler { id: rfTap1; onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: ll.menu() }
-    Rectangle {
+    RoseFace {
+        plain: true; asRow: true; on: ll.selected; pressed: rfTap1.pressed; hot: llHov.hovered; rowLit: ll.ListView.view && ll.ListView.view.activeFocus ? 0.5 : 0.28
         anchors.fill: parent
         anchors.topMargin: 1
         anchors.bottomMargin: 1
@@ -58,8 +59,9 @@ Item {
             Text {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: ll.title
-                color: ll.head ? FaceKit.instDim : Theme.text
+                color: ll.head ? FaceKit.instDim : Theme.swaText
                 font.family: ll.head ? Theme.fUi : Theme.fUi
                 font.pixelSize: ll.head ? Theme.tCaption : Theme.tLabel
                 font.weight: ll.head ? Theme.wStrong : Font.Normal
@@ -70,6 +72,7 @@ Item {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: ll.sub.length > 0
+                textFormat: Text.PlainText
                 text: ll.sub
                 color: FaceKit.instMuted
                 font.family: Theme.fUi
@@ -91,7 +94,7 @@ Item {
             visible: ll.value.length > 0
             text: ll.value
             color: ll.warn ? win.heatGlow : FaceKit.instMuted
-            font.family: Theme.fNum
+            font.family: Theme.swaNum
             font.pixelSize: Theme.tCaption
             font.features: ({ "tnum": 1 })
         }

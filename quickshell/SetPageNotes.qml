@@ -48,6 +48,15 @@ SetPage {
     }
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "note"
+        heroTitle: !page.notesProbed ? qsTr("Reading your notes") : page.notesFailed ? qsTr("Notes cannot be read") : page.noteRows.length === 0 ? qsTr("No notes yet") : page.noteRows.length === 1 ? qsTr("1 note") : qsTr("%1 notes").arg(page.noteRows.length)
+        heroSub: page.notesFailed ? qsTr("These settings still apply") : qsTr("Kept as plain files on this computer")
+        heroReads: !page.notesProbed || page.notesFailed ? [] : [
+            { label: qsTr("Words"), value: Number(page.noteRows.reduce(function (t, r) { return t + Number(r.words || 0); }, 0)).toLocaleString(Qt.locale(), "f", 0), note: qsTr("written so far"), spark: page.editsPerDay },
+            { label: qsTr("Format"), value: String(SettingsStore.value("app_notes_format", "Markdown")), note: qsTr("for a new note") },
+            { label: qsTr("Saves"), value: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? qsTr("On close") : String(SettingsStore.value("app_notes_autosave_secs", 10)), unit: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? "" : "s", note: Number(SettingsStore.value("app_notes_autosave_secs", 10)) === 0 ? qsTr("when you close it") : qsTr("after you stop typing") } ]
+        heroActions: Component { Flow { spacing: 8; SetButton { text: qsTr("Open Notes"); icon: "note"; primary: true; onClicked: Bus.openNotes() } } }
         label: qsTr("Notebook")
         icon: "note"
         // a count, in a neutral chip (batch 5: the format "Markdown" sat in the green OK chip)

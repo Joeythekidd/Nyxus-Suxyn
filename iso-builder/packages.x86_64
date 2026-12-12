@@ -217,6 +217,10 @@ libpulse
 cava
 # audacious DROPPED 2026-08-20 (owner): leftover second player next to
 # nyxus-media (PKG-5 / TRK-931). Do not add strawberry/lollypop.
+# nyxus-media — the Media player itself (C++/Qt 6 engine, libmpv). Compiled
+# from engine/ by tools/build-nyxus-channel.sh into the local channel; without
+# it Media opened the old in-shell player on every install (ship audit M-16).
+nyxus-media
 
 # ── GTK4 + Python (for NYXUS apps) ────────────────────────────────
 gtk4
@@ -941,8 +945,16 @@ skopeo
 distrobox
 
 # ── Kernel policy (Suxyn v1) ──────────────────────────────────────
-# Stock Arch `linux` only. Custom kernels (Kage-Ryu / Aether) are not
-# this product. linux-lts / linux-zen / linux-hardened stay out.
+# Stock Arch `linux` is the kernel the system boots. Custom kernels
+# (Kage-Ryu / Aether) are not this product; linux-zen / linux-hardened stay
+# out. linux-lts is the FALLBACK kernel (decision #11): when a new `linux`
+# breaks a machine, the boot menu still has a second, older-generation
+# kernel to start from. grub-mkconfig lists it as "with Linux linux-lts";
+# GRUB_TOP_LEVEL in calamares grubcfg.conf keeps `linux` the default entry.
+# linux-lts-headers is there so nvidia-open-dkms (below) also builds its
+# module for the fallback kernel, otherwise a NVIDIA machine could not use it.
+linux-lts
+linux-lts-headers
 
 # ── NYXUS Gaming / Proton-GE (Tier B) ──────────────────────────────
 # steam REMOVED 2026-08-22 (TRK-1252 / CS-1153): a 32-bit runtime + launcher
@@ -1025,10 +1037,12 @@ keyd
 # networkmanager-openconnect / -vpnc: Cisco AnyConnect / IPsec VPNs from the
 #   network settings with no terminal (openvpn + strongswan already listed).
 # hunspell-en_us: spell checking for GTK/Qt apps and browsers.
-# cups-browsed: discovers network printers (cups is already listed).
+# cups-browsed: discovers network printers (cups is already listed). Installed,
+#   NOT enabled by default (m-22): enable it when you want network discovery.
 # ollama: the local model runtime the Brain launcher tile talks to
 #   (127.0.0.1:11434). Brain ships as a system app; without the runtime the
-#   tile opened onto "ollama is not running".
+#   tile opened onto "ollama is not running". Installed, NOT enabled by
+#   default (m-22); `systemctl enable --now ollama` turns it on.
 snap-pac
 plocate
 networkmanager-openconnect
@@ -1133,3 +1147,12 @@ grub-btrfs
 inotify-tools
 libreoffice-fresh
 zenity
+
+# ── Small tools the shipped scripts call (ship audit m-10) ──────────────
+# imagemagick: `magick`/`convert`, used by the wallpaper studio, backdrop, palette and glow tools.
+# usbutils: `lsusb`, used by nyxus-doctor and the USB-watch helper.
+imagemagick
+usbutils
+# tailscale: OWNER DECISION (ship audit m-10), deliberately not added. Several
+# scripts mention it, but it is a third-party network service and an account
+# sign-in; add it here (and enable tailscaled) only if the owner wants it.

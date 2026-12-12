@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# nyxus-look-guard — keeps Joseph's SIGNATURE LAYERED LOOK from changing by accident.
+# nyxus-look-guard — keeps the owner's SIGNATURE LAYERED LOOK from changing by accident.
 #   --check              compare live look files to the golden; exit 1 + diff on drift
 #   --restore            put the golden look files back (live files saved to <name>.guard-bak-<ts> first)
 #   --relock --confirm   re-capture golden from live (deliberate change only)

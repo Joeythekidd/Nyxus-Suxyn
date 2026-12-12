@@ -381,6 +381,14 @@ SetPage {
     }
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "cogs"; artState: ({ n: page.runningCount })
+        heroTitle: !page.probed ? qsTr("Reading the services") : page.scopeError !== "" ? qsTr("Services cannot be read") : page.failedCount > 0 ? (page.failedCount === 1 ? qsTr("1 service has failed") : qsTr("%1 services have failed").arg(page.failedCount)) : page.units.length === 0 ? qsTr("No services were listed") : qsTr("All services are well")
+        heroSub: page.scope === "user" ? qsTr("The programs that run in the background for you") : qsTr("The programs that run in the background for the whole computer")
+        problem: page.scopeError
+        heroReads: !page.probed || page.scopeError !== "" ? [] : [
+            { label: qsTr("Running"), value: String(page.runningCount), frac: page.units.length > 0 ? page.runningCount / page.units.length : -1, note: qsTr("of %1 listed").arg(page.units.length) },
+            { label: qsTr("Failed"), value: String(page.failedCount), hot: page.failedCount > 0, note: page.failedCount === 0 ? qsTr("nothing to fix") : qsTr("listed first below") } ]
         label: qsTr("Units")
         status: !page.probed ? qsTr("Reading…")
                 : page.scopeError !== "" ? qsTr("Unreadable")

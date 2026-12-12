@@ -56,7 +56,7 @@ SetPage {
         return null;
     }
 
-    // ── audit-0908 · read the printer, not the store ─────────
+    // ── audit-0908 · TRK-3975 · read the printer, not the store ─────────
     //
     // These three were `SettingsStore.stringValue("print_paper", …)` and so
     // on: ONE global value each, for a control whose write is per-printer
@@ -305,7 +305,7 @@ SetPage {
                 return;
             page.busyTag = "";
             page.gather();
-            // read the queue back after every action. `lpoptions`
+            // TRK-3975: read the queue back after every action. `lpoptions`
             // is what these controls write to, so it is what says whether the
             // write landed — the card must never show a value only because
             // this page believes it wrote it.
@@ -358,6 +358,14 @@ SetPage {
     // you picked or the default), and paper, both sides and quality are one row each with the
     // shared choice and switch. Empty states are rows that say what is going on.
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "printer"; artState: ({ on: page.cupsUp && page.printers.length > 0, n: page.jobs.length })
+        heroTitle: !page.gathered ? qsTr("Looking for printers") : !page.cupsUp ? qsTr("Printing is not running") : page.printers.length === 0 ? qsTr("No printer yet") : page.defaultPrinter !== "" ? page.defaultPrinter : qsTr("%1 printers").arg(page.printers.length)
+        heroSub: !page.gathered ? qsTr("Asking the printing service") : !page.cupsUp ? qsTr("The service that finds printers and holds the queue is not available") : page.printers.length === 0 ? qsTr("Printers on your network or on USB are listed under Add a printer") : qsTr("The printer apps use unless you pick another")
+        heroReads: !page.gathered || !page.cupsUp ? [] : [
+            { label: qsTr("Printers"), value: String(page.printers.length), note: page.candidates.length > 0 ? qsTr("%1 more found nearby").arg(page.candidates.length) : qsTr("set up here") },
+            { label: qsTr("Queue"), value: String(page.jobs.length), note: page.jobs.length === 0 ? qsTr("nothing waiting") : qsTr("waiting to print") },
+            { label: qsTr("Ink"), value: page.markers.length > 0 && page.markers[0].level >= 0 ? String(page.markers[0].level) : "", unit: "%", frac: page.markers.length > 0 && page.markers[0].level >= 0 ? page.markers[0].level / 100 : -1, hot: page.markers.length > 0 && page.markers[0].level >= 0 && page.markers[0].level <= 10, hotText: qsTr("LOW"), note: page.markers.length > 0 && page.markers[0].level >= 0 ? qsTr("the lowest one") : qsTr("not reported") } ]
         // "Printing", not "Printer": the PRINTERS section right under it read as the same heading
         label: qsTr("Printing")
         icon: "printer"
@@ -622,7 +630,7 @@ SetPage {
         visible: page.subject !== ""
         // The note names the printer these apply to AND says the values were
         // read off it, because the previous version of this card could show
-        // one printer's settings over another printer's name.
+        // one printer's settings over another printer's name (TRK-3975).
         note: page.subject === ""
               ? ""
               : (page.optionsRead
@@ -632,7 +640,7 @@ SetPage {
 
         // one row per setting, with the shared choice and switch (the three sizes and the three
         // qualities were faces side by side). Nothing is chosen until the read-back lands
-        // and the row says so.
+        // (TRK-3975), and the row says so.
         SetRow {
             icon: "doc"
             title: qsTr("Paper size")

@@ -1,0 +1,13 @@
+# Nyxus Suxyn - post-transaction notification hook.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Package
+Target = *
+
+[Action]
+Description = Notifying Nyxus about the pacman transaction...
+When = PostTransaction
+Exec = /usr/local/bin/nyxus-pacman-toast
+NeedsTargets

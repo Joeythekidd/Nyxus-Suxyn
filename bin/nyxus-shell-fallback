@@ -230,45 +230,62 @@ def sign_out():
 # ── tier 1/2: GTK3 (+ gtk-layer-shell) ──────────────────────────────────────
 
 CSS = b"""
+/* 12-09 (the owner): Velvet & Metal - the shell's own palette, not the GTK theme's */
+@define-color fb_velvet_top  rgba(22,17,27,0.97);
+@define-color fb_velvet_foot rgba(10,8,14,0.985);
+@define-color fb_pearl       #F4EEE6;
+@define-color fb_champagne   #E6C79C;
+@define-color fb_copper      #D96B3C;
+@define-color fb_copper_glow #F2955F;
+@define-color fb_bronze_top  #3A2216;
+@define-color fb_bronze_foot #180E09;
+@define-color fb_garnet      #E2525C;
 window.nyxus-fallback { background-color: transparent; }
 .fb-card {
-  background-color: alpha(@theme_bg_color, 0.97);
-  border: 1px solid alpha(@nyx_accent_hairline, 0.75);
+  background-color: @fb_velvet_foot;
+  background-image: linear-gradient(to bottom, @fb_velvet_top, @fb_velvet_foot);
+  border: 1px solid alpha(@fb_champagne, 0.22);
   border-radius: 18px;
   padding: 26px 30px 20px 30px;
-  box-shadow: 0 18px 46px @nyx_ambient_scrim;
+  box-shadow: inset 0 1px alpha(@fb_pearl, 0.09), 0 22px 54px rgba(0,0,0,0.62), 0 2px 6px rgba(0,0,0,0.45);
 }
 .fb-eyebrow { font-family: "Inter"; font-size: 11px; font-weight: 600; letter-spacing: 2px;
-  color: @nyx_accent_primary; }
-.fb-title { font-family: "Inter Display"; font-size: 23px; font-weight: 600; color: @theme_fg_color; }
-.fb-reason { font-family: "Inter"; font-size: 14px; color: @warning_color; }
-.fb-status { font-family: "Inter"; font-size: 13px; color: alpha(@theme_fg_color, 0.74); }
-.fb-hint { font-family: "Inter"; font-size: 12px; color: alpha(@theme_fg_color, 0.56); }
-.fb-error { font-family: "Inter"; font-size: 13px; color: @error_color; }
+  color: @fb_champagne; }
+.fb-title { font-family: "Inter Display"; font-size: 23px; font-weight: 600; color: @fb_pearl; }
+.fb-reason { font-family: "Inter"; font-size: 14px; color: @fb_copper_glow; }
+.fb-status { font-family: "Inter"; font-size: 13px; color: alpha(@fb_pearl, 0.72); }
+.fb-hint { font-family: "Inter"; font-size: 12px; color: alpha(@fb_pearl, 0.52); }
+.fb-error { font-family: "Inter"; font-size: 13px; color: @fb_garnet; }
 button.fb-btn {
   font-family: "Inter"; font-size: 14px; font-weight: 500;
   border-image: none;
-  outline-color: alpha(@nyx_accent_interactive, 0.6);
-  color: @theme_fg_color;
-  background-image: none;
-  background-color: alpha(@nyx_accent_primary, 0.07);
-  border: 1px solid alpha(@nyx_accent_hairline, 0.85);
+  outline-color: alpha(@fb_copper, 0.7);
+  color: @fb_pearl;
+  background-color: #15121A;
+  background-image: linear-gradient(to bottom, #1E1A24, #110E15);
+  border: 1px solid alpha(@fb_champagne, 0.24);
   border-radius: 10px;
   padding: 9px 18px;
-  box-shadow: none;
+  box-shadow: inset 0 1px alpha(@fb_pearl, 0.10), 0 1px 2px rgba(0,0,0,0.55);
   text-shadow: none;
 }
-button.fb-btn:hover { background-color: alpha(@nyx_accent_interactive, 0.16); border-color: @nyx_accent_interactive; }
-button.fb-btn:active { background-color: alpha(@nyx_accent_interactive, 0.26); }
-button.fb-btn:focus { border-color: @nyx_accent_interactive; }
-button.fb-btn:disabled { color: alpha(@theme_fg_color, 0.40); background-color: alpha(@nyx_accent_primary, 0.03); }
-button.fb-btn.fb-primary { border-color: @nyx_accent_interactive; background-color: alpha(@nyx_accent_interactive, 0.12); }
-button.fb-btn.fb-danger { border-color: alpha(@error_color, 0.85); color: @error_color; }
-button.fb-btn.fb-danger:hover { background-color: alpha(@error_color, 0.14); border-color: @error_color; }
-button.fb-btn.fb-link { font-size: 12px; color: alpha(@theme_fg_color, 0.70);
-  background-color: transparent; border-color: transparent; padding: 4px 10px; }
-button.fb-btn.fb-link:hover { color: @nyx_accent_interactive; background-color: alpha(@nyx_accent_interactive, 0.08);
-  border-color: alpha(@nyx_accent_hairline, 0.6); }
+button.fb-btn:hover { border-color: alpha(@fb_copper, 0.85);
+  box-shadow: inset 0 1px alpha(@fb_pearl, 0.12), inset 0 -10px 14px -10px alpha(@fb_copper_glow, 0.30), 0 1px 2px rgba(0,0,0,0.55); }
+button.fb-btn:active { background-image: linear-gradient(to bottom, #100D14, #1A1620); box-shadow: inset 0 2px 4px rgba(0,0,0,0.6); }
+button.fb-btn:focus { border-color: @fb_copper; }
+button.fb-btn:disabled { color: alpha(@fb_pearl, 0.40); background-image: none; background-color: alpha(@fb_pearl, 0.03); box-shadow: none; }
+button.fb-btn.fb-primary { color: #FBF6EF; border-color: alpha(@fb_champagne, 0.55);
+  background-color: @fb_bronze_foot;
+  background-image: linear-gradient(to bottom, @fb_bronze_top, @fb_bronze_foot);
+  box-shadow: inset 0 1px alpha(@fb_pearl, 0.20), inset 0 -12px 16px -10px alpha(@fb_copper_glow, 0.40), 0 1px 3px rgba(0,0,0,0.6); }
+button.fb-btn.fb-primary:hover { border-color: @fb_champagne;
+  box-shadow: inset 0 1px alpha(@fb_pearl, 0.26), inset 0 -14px 18px -10px alpha(@fb_copper_glow, 0.55), 0 1px 3px rgba(0,0,0,0.6); }
+button.fb-btn.fb-danger { border-color: alpha(@fb_garnet, 0.75); color: @fb_garnet; }
+button.fb-btn.fb-danger:hover { background-image: none; background-color: alpha(@fb_garnet, 0.14); border-color: @fb_garnet; }
+button.fb-btn.fb-link { font-size: 12px; color: alpha(@fb_pearl, 0.66);
+  background-image: none; background-color: transparent; border-color: transparent; box-shadow: none; padding: 4px 10px; }
+button.fb-btn.fb-link:hover { color: @fb_champagne; background-color: alpha(@fb_champagne, 0.07);
+  border-color: alpha(@fb_champagne, 0.30); }
 """
 
 

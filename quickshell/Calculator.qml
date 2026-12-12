@@ -892,6 +892,7 @@ AppWindow {
         else if (t === "\u221A") win.press("\u221A(");
         else if (t === "\u00B2" || t === "\u00B3") win.press(t);
         else if ("0123456789.+^()%!=E".indexOf(t) >= 0) win.press(t);
+        else if (t === "C" || (t === "c" && win.mode === "standard")) win.pressClear();   // C clears like the C key; Standard has no typed names, Sci keeps lowercase c for cos / cbrt / ceil
         else if (/[a-z]/.test(t)) { win.errText = ""; win.pushLiteral(t); }
         else return;
         e.accepted = true;
@@ -1140,24 +1141,26 @@ AppWindow {
         readonly property int rad: key.role === "chip" || key.role === "mem" ? Theme.r1
                                  : key.height <= 40 ? Theme.r1 : Theme.r2
 
-        SmoothRect {
+        RoseFace { bare: Theme.mxBleed; SwaPlate {}
+            on: key.prize || key.on; hot: keyHov.hovered && !key.dim; pressed: tap.pressed || key.lit; roseRadius: key.height <= 40 ? Theme.rIn : Theme.rPlate; small: key.height <= 40
             id: face
             anchors.fill: parent
             radius: key.rad
             visible: !key.flat
-            color: key.cu && key.on ? Theme.soften(Theme.copper, 0.14)
-                 : key.prize || key.on ? Theme.soften(Theme.accent, 0.30)
-                 : key.soft ? Theme.soften(Theme.text, Theme.aFaint)
-                 : key.role === "chip" ? Theme.soften(Theme.textDim, 0.08)
-                 : Theme.soften(Theme.textDim, Theme.aWash)
+            color: key.cu && key.on ? Theme.soften(Theme.swaWeave, 0.14)
+                 : key.prize || key.on ? Theme.soften(Theme.swaAccFill, 0.30)
+                 : key.soft ? Theme.soften(Theme.swaWashInk, Theme.aFaint)
+                 : key.role === "chip" ? Theme.soften(Theme.swaWashDim, 0.08)
+                 : Theme.soften(Theme.swaWashDim, Theme.aWash)
             border.width: key.bw
-            border.color: key.cu && key.on ? Theme.copper
-                        : key.prize || key.on ? Theme.soften(Theme.accent, 0.9)
-                        : key.soft ? Theme.soften(Theme.lookSeam, key.hot ? Theme.aFocus : Theme.aRule)
-                        : Theme.soften(Theme.lookSeam, key.hot ? Theme.aFocus : Theme.aStrong)
+            border.color: key.cu && key.on ? Theme.swaWeave
+                        : key.prize || key.on ? Theme.soften(Theme.swaAccFill, 0.9)
+                        : key.soft ? Theme.soften(Theme.swaSeamInk, key.hot ? Theme.aFocus : Theme.aRule)
+                        : Theme.soften(Theme.swaSeamInk, key.hot ? Theme.aFocus : Theme.aStrong)
             opacity: key.dim ? 0.4 : 1
         }
         HoverWash {
+            visible: !Theme.rose
             anchors.fill: parent
             radius: key.rad
             hovered: keyHov.hovered && !key.dim
@@ -1165,14 +1168,15 @@ AppWindow {
         }
         Text {
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: key.caption
-            color: key.cu && key.on ? Theme.copperGlow
-                 : key.role === "op" ? Theme.accent
-                 : key.flat ? (key.dim ? Theme.textDim : Theme.textMuted)
-                 : key.role === "aux" ? Theme.textMuted
-                 : Theme.text
-            opacity: key.dim ? 0.5 : 1
-            font.family: Theme.fNum
+            color: key.cu && key.on ? Theme.swaWeaveGlow
+                 : key.role === "op" ? Theme.swaAccInk
+                 : key.flat ? (key.dim ? Theme.swaTextLabel : Theme.swaTextSoft)
+                 : key.role === "aux" ? Theme.swaTextSoft
+                 : Theme.swaTextValue
+            opacity: key.dim ? (Theme.rose ? 0.74 : 0.5) : 1
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: key.flat || key.role === "chip" ? Theme.tLabel : key.fontPx
             font.weight: key.prize || key.on ? Font.DemiBold : Font.Medium
             renderType: Theme.textCrisp
@@ -1250,23 +1254,25 @@ AppWindow {
         readonly property real bw: 1                // the kit's control border (see CalcKey)
         implicitWidth: Theme.up4(label.implicitWidth + 2 * Theme.s4)
         implicitHeight: 22
-        SmoothRect {
+        RoseFace { bare: Theme.mxBleed; SwaPlate { point: false }
+            small: true; on: chip.on; hot: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed; visible: !Theme.rose || !chip.quiet || chip.on
             anchors.fill: parent
             radius: Theme.r1
-            color: chip.on ? Theme.soften(Theme.accent, 0.30) : chip.quiet ? "transparent" : Theme.soften(Theme.textDim, 0.08)
+            color: chip.on ? Theme.soften(Theme.swaAccFill, 0.30) : chip.quiet ? "transparent" : Theme.soften(Theme.swaWashDim, 0.08)
             border.width: chip.bw
-            border.color: chip.on ? Theme.soften(Theme.accent, 0.9)
-                        : chip.quiet ? "transparent" : Theme.soften(Theme.lookSeam, chipHov.hovered ? Theme.aFocus : 0.6)
+            border.color: chip.on ? Theme.soften(Theme.swaAccFill, 0.9)
+                        : chip.quiet ? "transparent" : Theme.soften(Theme.swaSeamInk, chipHov.hovered ? Theme.aFocus : 0.6)
         }
-        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed }
+        HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed }
         Text {
             id: label
             anchors.centerIn: parent
             width: Math.min(implicitWidth, chip.width - 2 * Theme.s4)
             elide: Text.ElideMiddle
+            textFormat: Text.PlainText
             text: chip.text
-            color: chip.on ? Theme.text : Theme.textMuted
-            font.family: Theme.fNum
+            color: chip.on ? Theme.swaTextValue : Theme.swaTextSoft
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tCaption + 1
             font.weight: chip.on ? Font.DemiBold : Font.Medium
             font.letterSpacing: Theme.trackLabel * 0.5
@@ -1331,14 +1337,6 @@ AppWindow {
                     value: win.mode
                     onSelected: function (v) { win.setMode(v); }
                 }
-                trailing: [
-                    AppGhost {
-                        icon: "history"
-                        on: win.panelOpen
-                        enabled: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph" && win.mode !== "graph"
-                        onTapped: win.togglePanel("history")
-                    }
-                ]
             }
 
             // ── display (standard / scientific) ─────────────────────────────
@@ -1348,13 +1346,7 @@ AppWindow {
                 Layout.preferredHeight: win.prog ? 92 : win.displayH
                 visible: win.mode !== "convert" && win.mode !== "date" && win.mode !== "graph"
 
-                StartSlab {
-                    anchors.fill: parent
-                    cornerRadius: Theme.r2
-                    level: 1
-                    floorOn: true
-                    ground: Theme.elevated
-                }
+                MatteWell { mx: Theme.mx; anchors.fill: parent; radius: Theme.r2 }      // Midnight Ink: the display is a well
 
                 RowLayout {
                     id: chipRow
@@ -1385,13 +1377,17 @@ AppWindow {
                     }
                     Item { Layout.fillWidth: true }
                     Text {
+                        textFormat: Text.PlainText
                         text: win.notice
                         visible: win.notice !== ""
-                        color: Theme.textMuted
-                        font.family: Theme.fNum
+                        color: Theme.swaTextSoft
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.tCaption + 1
                         renderType: Theme.textCrisp
                     }
+                    // the history tape: it lives with the display (it is only there in the modes that have a tape), not on
+                    // the six-mode row, where a button at the right end covered "Graph"
+                    DispChip { text: qsTr("HISTORY"); quiet: !win.panelOpen; on: win.panelOpen; onTapped: win.togglePanel("history") }
                     DispChip { text: qsTr("COPY"); quiet: true; onTapped: win.copyResult() }
                 }
 
@@ -1402,8 +1398,8 @@ AppWindow {
                     width: parent.width - 2 * Theme.s5
                     height: 22
                     text: win.exprText === "" ? " " : win.exprText
-                    color: (win.prog ? win.pgAwait : win.awaiting) ? Theme.textMuted : Theme.text
-                    font.family: Theme.fNum
+                    color: (win.prog ? win.pgAwait : win.awaiting) ? Theme.swaTextSoft : Theme.swaTextValue
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                     font.pixelSize: Theme.tHead
                     horizontalAlignment: Text.AlignRight
                     verticalAlignment: Text.AlignVCenter
@@ -1419,11 +1415,11 @@ AppWindow {
                     width: parent.width - 2 * Theme.s5
                     height: parent.height - y - Theme.s4
                     text: win.bigText
-                    color: win.errText !== "" ? Theme.danger : (win.prog ? (win.pgAwait || win.pgHasCur) : win.awaiting) ? Theme.text : Theme.textMuted
+                    color: win.errText !== "" ? Theme.swaDangerMi : (win.prog ? (win.pgAwait || win.pgHasCur) : win.awaiting) ? Theme.swaTextValue : Theme.swaTextSoft
                     elide: win.prog ? Text.ElideLeft : Text.ElideNone
-                    font.family: Theme.fNum
+                    font.family: Theme.swaNum
                     font.pixelSize: win.errText !== "" ? Theme.tTitle : Theme.typePx(win.prog ? 30 : 38)
-                    font.weight: Font.Medium
+                    font.weight: Theme.swaHeroW(Font.Medium)
                     font.features: ({ "tnum": 1 })
                     fontSizeMode: Text.Fit
                     minimumPixelSize: Theme.tBody
@@ -1462,28 +1458,30 @@ AppWindow {
                             readonly property bool picked: brow.modelData.b === win.pgBase
                             width: baseBlock.width
                             height: brow.modelData.b === 2 ? baseBlock.binH : baseBlock.rowH
-                            SmoothRect {
+                            RoseFace {
+                                asRow: true; on: brow.picked; rowLit: 0.35
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: brow.picked ? Theme.soften(Theme.copper, 0.10) : "transparent"
-                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
+                                color: brow.picked ? Theme.soften(Theme.swaWeave, 0.10) : "transparent"
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: browHov.hovered; pressed: browTap.pressed }
                             }
                             Rectangle {
-                                visible: brow.picked
+                                visible: !Theme.rose && (brow.picked)
                                 x: 0
                                 y: 4
                                 width: 3
                                 height: parent.height - 8
                                 radius: 1.5
-                                color: Theme.copper
+                                color: Theme.swaWeave
                             }
                             Text {
                                 x: Theme.s5
                                 y: 0
                                 height: parent.height
+                                textFormat: Text.PlainText
                                 text: brow.modelData.name
-                                color: brow.picked ? Theme.copperGlow : Theme.textMuted
-                                font.family: Theme.fNum
+                                color: brow.picked ? Theme.swaWeaveGlow : Theme.swaTextSoft
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                 font.pixelSize: Theme.tLabel
                                 font.weight: brow.picked ? Font.DemiBold : Font.Medium
                                 font.letterSpacing: Theme.trackLabel * 0.5
@@ -1495,9 +1493,10 @@ AppWindow {
                                 anchors.rightMargin: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 2 * Theme.s5 - 44
+                                textFormat: Text.PlainText
                                 text: brow.modelData.text
-                                color: brow.picked ? Theme.text : Theme.textMuted
-                                font.family: Theme.fNum
+                                color: brow.picked ? Theme.swaTextValue : Theme.swaTextSoft
+                                font.family: Theme.swaNum
                                 font.pixelSize: brow.modelData.b === 2 ? Theme.tCaption + 1 : Theme.tLabel + 1
                                 font.weight: brow.picked ? Font.DemiBold : Font.Normal
                                 font.features: ({ "tnum": 1 })
@@ -1756,9 +1755,9 @@ AppWindow {
                                     y: 0
                                     height: bitPad.labelH
                                     text: String(bcell.bitNo)
-                                    color: bcell.bitNo < win.pgWord ? Theme.textMuted : Theme.textDim
+                                    color: bcell.bitNo < win.pgWord ? Theme.swaTextSoft : Theme.swaTextLabel
                                     opacity: bcell.bitNo < win.pgWord ? 1 : 0.5
-                                    font.family: Theme.fNum
+                                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                                     font.pixelSize: Theme.tCaption
                                     verticalAlignment: Text.AlignVCenter
                                     renderType: Theme.textCrisp
@@ -1849,13 +1848,14 @@ AppWindow {
                             height: 56
                             readonly property string answerRaw: trow.modelData.raw || String(trow.modelData.result).replace(/,/g, "")
 
-                            SmoothRect {
+                            RoseFace {
+                                asWell: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: Theme.soften(Theme.text, Theme.aFaint)
+                                color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
                                 border.width: win.faceBorder
-                                border.color: Theme.soften(Theme.text, Theme.aWash)
-                                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: trowHov.hovered; pressed: trowTap.pressed }
+                                border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: trowHov.hovered; pressed: trowTap.pressed }
                             }
                             Text {
                                 x: Theme.s5
@@ -1863,8 +1863,8 @@ AppWindow {
                                 width: parent.width - 2 * Theme.s5 - editBtn.width - Theme.s4
                                 height: Theme.lhLabel
                                 text: (trow.modelData.pg ? trow.modelData.expr : Eng.pretty(trow.modelData.expr, win.group)) + " ="
-                                color: Theme.textMuted
-                                font.family: Theme.fNum
+                                color: Theme.swaTextSoft
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                 font.pixelSize: Theme.tLabel
                                 elide: Text.ElideLeft
                                 maximumLineCount: 1
@@ -1876,11 +1876,12 @@ AppWindow {
                                 y: parent.height - height - Theme.s4
                                 width: parent.width - 2 * Theme.s5 - editBtn.width - Theme.s4 - (trow.modelData.pg ? tagText.implicitWidth + Theme.s3 : 0)
                                 height: Theme.lhTitle - Theme.s2
+                                textFormat: Text.PlainText
                                 text: trow.modelData.result
-                                color: Theme.text
-                                font.family: Theme.fNum
+                                color: Theme.swaTextValue
+                                font.family: Theme.swaNum
                                 font.pixelSize: Theme.tTitle
-                                font.weight: Font.DemiBold
+                                font.weight: Theme.swaHeroW(Font.DemiBold)
                                 font.features: ({ "tnum": 1 })
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
@@ -1893,9 +1894,10 @@ AppWindow {
                                 anchors.right: editBtn.left
                                 anchors.rightMargin: Theme.s4
                                 y: parent.height - height - Theme.s4 - 2
+                                textFormat: Text.PlainText
                                 text: trow.modelData.pg ? Pg.baseName(trow.modelData.pg.base) + " \u00B7 " + Pg.wordName(trow.modelData.pg.word) : ""
-                                color: Theme.copper
-                                font.family: Theme.fNum
+                                color: Theme.swaWeave
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                 font.pixelSize: Theme.tCaption
                                 font.letterSpacing: Theme.trackLabel * 0.5
                                 renderType: Theme.textCrisp
@@ -1932,7 +1934,7 @@ AppWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("No calculations yet")
-                                color: Theme.text
+                                color: Theme.swaTextValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Medium
@@ -1941,7 +1943,7 @@ AppWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("Every answer lands here. Tap one to use it again.")
-                                color: Theme.textMuted
+                                color: Theme.swaTextSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 renderType: Theme.textCrisp
@@ -1962,20 +1964,21 @@ AppWindow {
                             required property int index
                             width: memList.width
                             height: 56
-                            SmoothRect {
+                            RoseFace {
+                                asWell: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: Theme.soften(Theme.text, Theme.aFaint)
+                                color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
                                 border.width: win.faceBorder
-                                border.color: Theme.soften(Theme.text, Theme.aWash)
-                                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: mrowHov.hovered; pressed: mrowTap.pressed }
+                                border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: mrowHov.hovered; pressed: mrowTap.pressed }
                             }
                             Text {
                                 x: Theme.s5
                                 y: Theme.s4
                                 text: mrow.index === 0 ? "M1  " + qsTr("TOP") : "M" + (mrow.index + 1)
-                                color: Theme.textMuted
-                                font.family: Theme.fNum
+                                color: Theme.swaTextSoft
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                 font.pixelSize: Theme.tLabel
                                 font.letterSpacing: Theme.trackLabel
                                 height: Theme.lhLabel
@@ -1987,10 +1990,10 @@ AppWindow {
                                 width: parent.width - 2 * Theme.s5 - memBtns.width - Theme.s4
                                 height: Theme.lhTitle - Theme.s2
                                 text: win.fmt(mrow.modelData)
-                                color: Theme.text
-                                font.family: Theme.fNum
+                                color: Theme.swaTextValue
+                                font.family: Theme.swaNum
                                 font.pixelSize: Theme.tTitle
-                                font.weight: Font.DemiBold
+                                font.weight: Theme.swaHeroW(Font.DemiBold)
                                 font.features: ({ "tnum": 1 })
                                 elide: Text.ElideRight
                                 maximumLineCount: 1
@@ -2020,7 +2023,7 @@ AppWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("Memory is empty")
-                                color: Theme.text
+                                color: Theme.swaTextValue
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.Medium
@@ -2029,7 +2032,7 @@ AppWindow {
                             Text {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("MS keeps the number on screen. M+ and M\u2212 add to the top one.")
-                                color: Theme.textMuted
+                                color: Theme.swaTextSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 renderType: Theme.textCrisp
@@ -2094,22 +2097,23 @@ AppWindow {
                                 width: cards.width
                                 height: conv.cardH
 
-                                SmoothRect {
+                                RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                                    roseRadius: Theme.rPlate; on: false; hot: cardHov.hovered || card.picked; pressed: cardTap.pressed
                                     anchors.fill: parent
                                     radius: Theme.r2
-                                    color: card.picked ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint)
+                                    color: card.picked ? Theme.soften(Theme.swaAccFill, Theme.aHover) : Theme.soften(Theme.swaWashInk, Theme.aFaint)
                                     border.width: win.faceBorder
-                                    border.color: card.picked ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
-                                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
+                                    border.color: card.picked ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
+                                    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
                                 }
                                 Rectangle {
-                                    visible: card.picked
+                                    visible: !Theme.rose && (card.picked)
                                     x: 0
                                     y: Theme.r2
                                     width: 4
                                     height: parent.height - 2 * Theme.r2
                                     radius: 2
-                                    color: Theme.accent
+                                    color: Theme.swaAccInk
                                 }
                                 AppCap {
                                     x: Theme.s6
@@ -2123,9 +2127,10 @@ AppWindow {
                                     anchors.rightMargin: Theme.s5
                                     y: Theme.s4
                                     height: Theme.lhLabel
+                                    textFormat: Text.PlainText
                                     text: Units.unit(win.cvCat, card.isFrom ? win.cvFrom : win.cvTo)
                                           ? Units.unit(win.cvCat, card.isFrom ? win.cvFrom : win.cvTo).name : ""
-                                    color: Theme.textMuted
+                                    color: Theme.swaTextSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     elide: Text.ElideLeft
@@ -2147,10 +2152,10 @@ AppWindow {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: card.isFrom ? win.cvPrettyInput()
                                               : (win.cvResult === null ? "\u2014" : win.fmt(win.cvResult))
-                                        color: Theme.text
-                                        font.family: Theme.fNum
+                                        color: Theme.swaTextValue
+                                        font.family: Theme.swaNum
                                         font.pixelSize: Theme.typePx(26)
-                                        font.weight: Font.Medium
+                                        font.weight: Theme.swaHeroW(Font.Medium)
                                         font.features: ({ "tnum": 1 })
                                         fontSizeMode: Text.HorizontalFit
                                         minimumPixelSize: Theme.tBody
@@ -2160,9 +2165,10 @@ AppWindow {
                                     Text {
                                         id: cardSym
                                         anchors.verticalCenter: parent.verticalCenter
+                                        textFormat: Text.PlainText
                                         text: win.unitName(card.isFrom ? win.cvFrom : win.cvTo)
-                                        color: Theme.accent
-                                        font.family: Theme.fNum
+                                        color: Theme.swaAccInk
+                                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                                         font.pixelSize: Theme.tBody
                                         font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp
@@ -2208,7 +2214,7 @@ AppWindow {
                             elide: Text.ElideRight
                             text: win.ratesState === "fetching" ? qsTr("Updating rates\u2026")
                                   : (win.ratesState.length ? qsTr("Offline: showing rates from %1").arg(win.ratesDate()) : win.ratesFrom() + "  \u00B7  " + (win.cvCat.source || qsTr("European Central Bank")))
-                            color: win.ratesState.length && win.ratesState !== "fetching" ? Theme.warn : Theme.textDim
+                            color: win.ratesState.length && win.ratesState !== "fetching" ? Theme.swaWarnMi : Theme.swaTextLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
@@ -2218,7 +2224,7 @@ AppWindow {
                             anchors.right: parent.right; anchors.rightMargin: Theme.s5
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTr("Refresh")
-                            color: rlHov.hovered ? Theme.text : Theme.accent
+                            color: rlHov.hovered ? Theme.swaTextValue : Theme.swaAccInk
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Font.DemiBold
@@ -2272,11 +2278,11 @@ AppWindow {
                             readonly property var amount: Units.convert(win.cvCat, win.cvFrom, urow.modelData.id, win.cvValue)
                             width: unitList.width
                             height: unitList.rowH
-                            SmoothRect {
+                            SmoothRect { property color swaInk: urow.isFrom || urow.isTo ? Theme.swaFill(Theme.swaAccFill, 0.14) : "transparent"; SwaPool {}
                                 anchors.fill: parent
                                 radius: Theme.r1
-                                color: urow.isFrom || urow.isTo ? Theme.soften(Theme.accent, 0.14) : "transparent"
-                                HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: urowHov.hovered; pressed: urowTap.pressed }
+                                color: Theme.mxBleed ? "transparent" : urow.isFrom || urow.isTo ? Theme.soften(Theme.swaAccFill, 0.14) : "transparent"
+                                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: urowHov.hovered; pressed: urowTap.pressed }
                             }
                             Rectangle {
                                 visible: urow.isFrom || urow.isTo
@@ -2285,14 +2291,15 @@ AppWindow {
                                 width: 3
                                 height: parent.height - 12
                                 radius: 1.5
-                                color: Theme.accent
+                                color: Theme.swaAccInk
                             }
                             Text {
                                 x: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.px(parent.width * 0.5)
+                                width: parent.width * 0.5
+                                textFormat: Text.PlainText
                                 text: urow.modelData.name
-                                color: urow.isFrom || urow.isTo ? Theme.text : Theme.textMuted
+                                color: urow.isFrom || urow.isTo ? Theme.swaTextValue : Theme.swaTextSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tLabel
                                 font.weight: urow.isFrom || urow.isTo ? Font.DemiBold : Font.Normal
@@ -2303,10 +2310,10 @@ AppWindow {
                                 anchors.right: parent.right
                                 anchors.rightMargin: Theme.s5
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Theme.px(parent.width * 0.5 - Theme.s5)
+                                width: parent.width * 0.5 - Theme.s5
                                 text: (urow.amount === null ? "\u2014" : win.fmt(urow.amount)) + "  " + urow.modelData.sym
-                                color: Theme.text
-                                font.family: Theme.fNum
+                                color: Theme.swaTextValue
+                                font.family: Theme.swaNum
                                 font.pixelSize: Theme.tLabel
                                 font.features: ({ "tnum": 1 })
                                 horizontalAlignment: Text.AlignRight
@@ -2357,12 +2364,13 @@ AppWindow {
                         Item {
                             width: parent.width
                             height: noFeedBody.implicitHeight + 2 * Theme.s5
-                            SmoothRect {
+                            RoseFace {
+                                asWell: true; roseRadius: Theme.rPlate
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: Theme.soften(Theme.text, Theme.aFaint)
+                                color: Theme.soften(Theme.swaWashInk, Theme.aFaint)
                                 border.width: win.faceBorder
-                                border.color: Theme.soften(Theme.text, Theme.aWash)
+                                border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                             }
                             Column {
                                 id: noFeedBody
@@ -2375,7 +2383,7 @@ AppWindow {
                                     text: win.ratesState === "fetching" ? qsTr("Getting today's exchange rates\u2026")
                                           : (win.ratesState.length ? qsTr("Could not get exchange rates") : qsTr("No exchange rates yet"))
                                     wrapMode: Text.WordWrap
-                                    color: Theme.text
+                                    color: Theme.swaTextValue
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.weight: Font.DemiBold
@@ -2387,7 +2395,7 @@ AppWindow {
                                     text: win.ratesState.length && win.ratesState !== "fetching"
                                           ? win.ratesState + " " + qsTr("The first time, rates need a connection; after that the last copy is used offline.")
                                           : qsTr("The European Central Bank publishes daily reference rates. They are fetched once, anonymously, and kept, so Currency also works offline. Every other tab needs nothing.")
-                                    color: Theme.textMuted
+                                    color: Theme.swaTextSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tLabel
                                     lineHeight: 1.3

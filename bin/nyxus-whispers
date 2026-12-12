@@ -8,7 +8,7 @@
 #  thinking out loud — now-playing, hostname, plus a bank of galaxy-flavoured
 #  words and hex. Each whisper fades in at a random spot, blooms in its own
 #  colour off the rose sweep, drifts, and fades out. Spawn rate + brightness
-#  scale with the nyxus-sense energy, so it breathes with the audio.
+#  scale with the audio energy (the retired nyxus-sense is in legacy/), so it breathes with the audio.
 #  Never steals focus, never blocks clicks (empty input region).
 #
 #      nyxus-whispers run | toggle | on | off | status

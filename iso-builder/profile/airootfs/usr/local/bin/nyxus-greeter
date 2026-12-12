@@ -80,7 +80,7 @@ export ADW_DISABLE_PORTAL=1
 # assumed. So the session publishes the look instead (nyxus-publish-look, on
 # every switch and at login) and this reads the published value:
 #
-#   /var/lib/nyxus/look   root:users 0664   (etc/tmpfiles.d/nyxus-look.conf)
+#   /var/lib/nyxus/look   root:root 0644, written only by the root helper (m-21; etc/tmpfiles.d/nyxus-look.conf)
 #
 # Validated, not trusted -- anything that is not exactly ice|magma is ignored
 # and we fall through to the stored greeter preference, so a corrupt or hostile

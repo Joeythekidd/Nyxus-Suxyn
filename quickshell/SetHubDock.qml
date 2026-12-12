@@ -12,7 +12,7 @@ pragma ComponentBehavior: Bound
 //   Security Quick-Dashboard           the real posture, computed on open
 //   Storage Hub (3 stacked drives)     the real block devices
 //
-// ══ IT IS A DRAWER, NOT A LAYER SURFACE ═════════════════════════
+// ══ IT IS A DRAWER, NOT A LAYER SURFACE (TRK-3224) ═════════════════════════
 // It shipped once as a `PanelWindow` on `WlrLayer.Overlay`, always mapped
 // whenever Settings was open. The owner, 2026-08-28, on TTY1: it sat on top
 // of every window he put near Settings, and he had no way to put it away.
@@ -37,7 +37,7 @@ pragma ComponentBehavior: Bound
 // every number on this dock is read from the machine when the dock opens, and
 // every cell that can be clicked does the thing it names. Where a field could
 // not be sourced for real it is ABSENT, not invented — the two places that
-// happened are recorded in `CHECKLIST.md` rather than
+// happened are recorded in `CHECKLIST.md` (TRK-3219, TRK-3220) rather than
 // filled with a plausible-looking value.
 //
 // ══ THE PALETTE SLOT ═══════════════════════════════════════════════════════
@@ -63,7 +63,7 @@ pragma ComponentBehavior: Bound
 // Every surface here is `SetSlab` — the one Settings material, OPAQUE, whose
 // header carries the measurements that put it on the same colour as his
 // desktop widgets. `glacier[4]` for a seam, `glacier[5]` / `glacier[0]` for
-// the marks, `Theme.text*` for type. No `tokenAccent*`, no invented tokens.
+// the marks, `Theme.textValue*` for type. No `tokenAccent*`, no invented tokens.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -311,10 +311,10 @@ Item {
     }
 
     // ══ the pane ═══════════════════════════════════════════════════════
-    // the one opaque Settings material. A drawer that slides over
+    // TRK-3223 — the one opaque Settings material. A drawer that slides over
     // the page has to hide it completely; the old `panelMid` + swell stack
     // showed 10.6% of whatever was beneath.
-    SetSlab {
+    SeptSlab {
         id: pane
         anchors.fill: parent
         cornerRadius: Theme.r2
@@ -339,7 +339,7 @@ Item {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     text: qsTr("UTILITY HUB")
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.DemiBold
@@ -348,19 +348,11 @@ Item {
                 }
 
                 Text {
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Close")
-                    Accessible.focusable: true
-                    Accessible.onPressAction: dock.closeRequested()
-                    Keys.onReturnPressed: function (e) { dock.closeRequested(); e.accepted = true; }
-                    Keys.onSpacePressed: function (e) { dock.closeRequested(); e.accepted = true; }
-                    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                     renderType: Theme.textCrisp
                     text: "\uf00d"
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.tCaption
-                    color: shutHov.hovered ? Theme.text : Theme.textDim
+                    color: shutHov.hovered ? Theme.swText : Theme.swLabel
                     HoverHandler { id: shutHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: dock.closeRequested() }
                 }
@@ -384,15 +376,16 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 17
-                            color: Theme.soften(Theme.paintLayers.glacier[0], 0.24)
+                            color: Theme.soften(Theme.litLook[0], 0.24)
 
                             Text {
                                 renderType: Theme.textCrisp
                                 anchors.centerIn: parent
                                 visible: !face.visible
+                                textFormat: Text.PlainText
                                 text: dock.initialsOf(dock.userName)
-                                color: Theme.text
-                                // fUi — Inter Display is
+                                color: Theme.swText
+                                // TRK-3431: fUi — Inter Display is
                                 // rationalised for 20px+, this is 10px.
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
@@ -416,7 +409,7 @@ Item {
                             radius: 17
                             color: "transparent"
                             border.width: 1
-                            border.color: Theme.lookSeam
+                            border.color: Theme.seamInk
                         }
                     }
 
@@ -427,8 +420,9 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: dock.userName !== "" ? dock.userName : qsTr("Reading…")
-                            color: Theme.text
+                            color: Theme.swText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Font.DemiBold
@@ -437,9 +431,10 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: dock.hostName
                             visible: dock.hostName !== ""
-                            color: Theme.textDim
+                            color: Theme.swLabel
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight
@@ -455,7 +450,7 @@ Item {
             Slab {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 116
-                // navigateOnTap stays off (a slab TapHandler fires
+                // TRK-3461: navigateOnTap stays off (a slab TapHandler fires
                 // in parallel with the stones' own taps — picking a swatch
                 // must not also navigate), but the old
                 // `onActivated: dock.goto("appearance")` beside it could
@@ -467,22 +462,14 @@ Item {
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: Theme.s3
-                    spacing: 3
+                    spacing: Theme.s1
 
                     Text {
-                        activeFocusOnTab: true
-                        Accessible.role: Accessible.Link
-                        Accessible.name: qsTr("Look, open Appearance settings")
-                        Accessible.focusable: true
-                        Accessible.onPressAction: dock.goto("appearance")
-                        Keys.onReturnPressed: function (e) { dock.goto("appearance"); e.accepted = true; }
-                        Keys.onSpacePressed: function (e) { dock.goto("appearance"); e.accepted = true; }
-                        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         Layout.leftMargin: 2
                         text: qsTr("LOOK")
-                        color: lookHdr.containsMouse ? Theme.text : Theme.textDim
+                        color: lookHdr.containsMouse ? Theme.swText : Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.DemiBold
@@ -502,7 +489,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 3
+                        spacing: Theme.s1
 
                         Stone {
                             Layout.fillWidth: true
@@ -557,7 +544,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 3
+                        spacing: Theme.s1
 
                         Stone {
                             Layout.fillWidth: true
@@ -593,7 +580,7 @@ Item {
                     RowLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        spacing: 3
+                        spacing: Theme.s1
 
                         Stone {
                             Layout.fillWidth: true
@@ -617,7 +604,7 @@ Item {
             Slab {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 96
-                // the dead `onActivated: dock.goto("apps")` is
+                // TRK-3461: the dead `onActivated: dock.goto("apps")` is
                 // deleted rather than "fixed" — with navigateOnTap off the
                 // signal could never fire, and this slab is ALL interactive
                 // cells: there is no safe tap zone that would not collide
@@ -636,37 +623,28 @@ Item {
                         model: dock.appCells
 
                         delegate: Rectangle {
-                            activeFocusOnTab: true
-                            Accessible.role: Accessible.Button
-                            Accessible.name: appCell.modelData.name
-                            Accessible.focusable: true
-                            Accessible.onPressAction: Tasks.activate(appCell.modelData)
-                            Keys.onReturnPressed: function (e) { Tasks.activate(appCell.modelData); e.accepted = true; }
-                            Keys.onSpacePressed: function (e) { Tasks.activate(appCell.modelData); e.accepted = true; }
-                            FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
                             id: appCell
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: Theme.r1
                             color: appCell.modelData.running
-                                   ? Theme.soften(Theme.paintLayers.glacier[0], 0.20)
+                                   ? Theme.soften(Theme.litLook[0], 0.20)
                                    : (appHov.hovered
-                                      ? Theme.soften(Theme.paintLayers.glacier[0], 0.12)
+                                      ? Theme.soften(Theme.litLook[0], 0.12)
                                       : "transparent")
                             border.width: 1
                             border.color: appCell.modelData.focused
-                                          ? Theme.paintLayers.glacier[5]
-                                          : Theme.soften(Theme.lookSeam,
+                                          ? Theme.litLook[5]
+                                          : Theme.soften(Theme.seamInk,
                                                          appHov.hovered ? 0.9 : 0.4)
 
-                            CrystalGem {
+                            // [iconchip-1206] the dock cell's app icon is the flat IconChip (decision #95)
+                            SetAppIcon {
                                 anchors.centerIn: parent
-                                width: 28
-                                height: 28
-                                hot: appHov.hovered
-                                on: appCell.modelData.running
-                                iconName: appCell.modelData.icon
+                                icon: String(appCell.modelData.icon || "")
+                                name: String(appCell.modelData.name || "")
+                                size: 28
                             }
 
                             // The running pip: a small filled mark at the
@@ -680,7 +658,7 @@ Item {
                                 height: 10
                                 radius: 2
                                 visible: appCell.modelData.running
-                                color: Theme.paintLayers.glacier[5]
+                                color: Theme.litLook[5]
                             }
 
                             HoverHandler {
@@ -720,7 +698,7 @@ Item {
                             text: dock.secureCount >= 3 ? "\uf023" : "\uf3ed"
                             font.family: Theme.fIcon
                             font.pixelSize: 22
-                            color: Theme.paintLayers.glacier[5]
+                            color: Theme.litLook[5]
                         }
 
                         ColumnLayout {
@@ -733,7 +711,7 @@ Item {
                                 text: !dock.postureKnown ? qsTr("Reading…")
                                       : dock.secureCount >= 3 ? qsTr("Secured")
                                       : dock.secureCount + qsTr(" of 3 on")
-                                color: Theme.text
+                                color: Theme.swText
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 font.weight: Font.DemiBold
@@ -743,7 +721,7 @@ Item {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: qsTr("Locked status")
-                                color: Theme.textDim
+                                color: Theme.swLabel
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 elide: Text.ElideRight
@@ -799,7 +777,7 @@ Item {
                         Layout.fillWidth: true
                         Layout.leftMargin: 2
                         text: qsTr("STORAGE")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.DemiBold
@@ -820,7 +798,7 @@ Item {
                                 text: "\uf0a0"
                                 font.family: Theme.fIcon
                                 font.pixelSize: Theme.tCaption
-                                color: Theme.paintLayers.glacier[5]
+                                color: Theme.litLook[5]
                             }
 
                             ColumnLayout {
@@ -830,10 +808,11 @@ Item {
                                 Text {
                                     renderType: Theme.textCrisp
                                     Layout.fillWidth: true
+                                    textFormat: Text.PlainText
                                     text: driveRow.modelData.name
                                           + (driveRow.modelData.size !== ""
                                              ? "  ·  " + driveRow.modelData.size : "")
-                                    color: Theme.text
+                                    color: Theme.swText
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro
                                     font.weight: Font.DemiBold
@@ -851,7 +830,7 @@ Item {
                                           : (driveRow.modelData.model !== ""
                                              ? driveRow.modelData.model
                                              : qsTr("not mounted"))
-                                    color: Theme.textDim
+                                    color: Theme.swLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tMicro
                                     elide: Text.ElideRight
@@ -865,7 +844,7 @@ Item {
                         renderType: Theme.textCrisp
                         visible: dock.drives.length === 0
                         text: qsTr("Reading disks…")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro
                     }
@@ -897,12 +876,12 @@ Item {
         }
         function release() { owner = ""; }
 
-        x: Theme.px(Math.max(Theme.s3, Math.min(dock.width - width - Theme.s3, anchorX - width / 2)))
+        x: Math.round(Math.max(Theme.s3, Math.min(dock.width - width - Theme.s3, anchorX - width / 2)))
         y: hubCap.baseY - hubCap.lift - height
         font.family: Theme.fUi
         font.pixelSize: Theme.tCaption
         font.weight: Font.DemiBold
-        color: Theme.text
+        color: Theme.swText
         opacity: 0
         visible: fly.running || opacity > 0.01
         elide: Text.ElideRight
@@ -949,23 +928,15 @@ Item {
     // face with a glacier[4] seam — so the dock reads as the same product as
     // the desktop widgets rather than as a second design.
     component Slab: Item {
-        activeFocusOnTab: slab.navigateOnTap
-        Accessible.role: Accessible.Button
-        Accessible.name: qsTr("Open")
-        Accessible.focusable: true
-        Accessible.onPressAction: slab.activated()
-        Keys.onReturnPressed: function (e) { slab.activated(); e.accepted = true; }
-        Keys.onSpacePressed: function (e) { slab.activated(); e.accepted = true; }
-        FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus }
         id: slab
         property bool navigateOnTap: true
         signal activated()
         default property alias content: inner.data
 
-        // the same opaque material every other Settings surface
+        // TRK-3223 — the same opaque material every other Settings surface
         // wears, so a dock card and a page card and one of his desktop
         // widgets are one object at three sizes.
-        SetSlab {
+        SeptSlab {
             anchors.fill: parent
             cornerRadius: Theme.r2
             level: 1
@@ -981,14 +952,6 @@ Item {
     // One picked-or-not cell. ON is a FILLED GROUND — the build's state
     // language — and never a second hue.
     component Stone: Rectangle {
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: stone.label
-        Accessible.focusable: true
-        Accessible.onPressAction: stone.picked()
-        Keys.onReturnPressed: function (e) { stone.picked(); e.accepted = true; }
-        Keys.onSpacePressed: function (e) { stone.picked(); e.accepted = true; }
-        FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
         id: stone
         property string label: ""
         property bool on: false
@@ -1017,8 +980,9 @@ Item {
             anchors.verticalCenterOffset: -2
             width: parent.width - 4
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: stone.label.toUpperCase()
-            color: stone.on ? FaceKit.instInk : Theme.textMuted
+            color: stone.on ? FaceKit.instInk : Theme.swBody
             font.family: FaceKit.fNum
             font.pixelSize: Theme.tMicro
             font.weight: Font.DemiBold
@@ -1058,7 +1022,7 @@ Item {
             Layout.preferredHeight: 3
             radius: 2
             visible: fact.good
-            color: Theme.paintLayers.glacier[5]
+            color: Theme.litLook[5]
         }
         Item {
             Layout.preferredWidth: 3
@@ -1068,8 +1032,9 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: fact.label
-            color: Theme.textDim
+            color: Theme.swLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight
@@ -1078,7 +1043,7 @@ Item {
         Text {
             renderType: Theme.textCrisp
             text: fact.value
-            color: fact.good ? Theme.text : Theme.textMuted
+            color: fact.good ? Theme.swText : Theme.swBody
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             elide: Text.ElideRight

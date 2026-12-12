@@ -11,29 +11,29 @@ Item {
     property int zRole: 0
     property bool quiet: false
 
-    Pane {
+    SeptPane {
         anchors.fill: parent
         elevation: g.zRole
         fill: Theme.panelMid
         radius: Theme.r2
         focusLevel: g.hovered ? 0.45 : 0
     }
-    CutRect {
+    SeptCutRect {
         anchors.fill: parent
         radius: Theme.r2
         gradTop:  Theme.swellGroundTop
         gradMid:  Theme.swellGroundMid
         gradFoot: Theme.swellGroundFoot
     }
-    GlassEdge {
+    SeptGlassEdge {
         anchors.fill: parent
         radiusTL: Theme.r2; radiusTR: Theme.r2
         radiusBR: Theme.r2; radiusBL: Theme.r2
         body: 0
         wash: 0
-        edging: Theme.edgeG(g.quiet ? 0.70 : g.zRole === 0 ? 0.70 : 0.85)
+        edging: g.quiet ? 0.70 : g.zRole === 0 ? 0.70 : 0.85
     }
-    MirrorEdge {
+    SeptMirrorEdge {
         radiusTL: Theme.r2; radiusTR: Theme.r2
         radiusBR: Theme.r2; radiusBL: Theme.r2
         depth: 10
@@ -41,13 +41,13 @@ Item {
                 : g.zRole === 0 ? 0.34
                 : g.zRole === 1 ? 0.46 : 0.58
     }
-    CutRect {
+    SeptCutRect {
         anchors.fill: parent
         radius: Theme.r2
         color: "transparent"
         borderWidth: Theme.lookOutlineW
-        borderColor: Theme.seamC(
-                                 g.hovered ? 0.85
+        borderColor: Theme.soften(Theme.lookSeam,
+                                  g.hovered ? 0.85
                                   : (Theme.lookMagma ? 0.62 : 0.45))
         Behavior on borderColor {
             ColorAnimation { duration: Theme.durQuick }

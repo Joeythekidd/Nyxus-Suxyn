@@ -33,12 +33,12 @@ Item {
                                        Math.max(leadRow.implicitHeight, tailRow.implicitHeight)
                                        + 2 * Theme.s4))
 
-    StartSlab {
+    SwaSlab { kind: "none"
         anchors.fill: parent
         cornerRadius: Theme.r2
         level: 1
         floorOn: true
-        ground: Theme.elevated
+        ground: Theme.swaElevated
     }
 
     RowLayout {

@@ -7,18 +7,30 @@ SmoothRect {
     id: c
     property string text: ""
     property string tone: "dim"
-    readonly property color tc: tone === "ok" ? Theme.ok : tone === "warn" ? Theme.warn
-                              : tone === "hot" ? Theme.danger : Theme.textMuted
+    readonly property color tc: tone === "ok" ? Theme.okMi : tone === "warn" ? Theme.swWarn
+                              : tone === "hot" ? Theme.dangerMi : Theme.textSoft
     height: 24
+    Accessible.role: Accessible.StaticText
+    Accessible.name: (tone === "ok" ? qsTr("OK: ") : tone === "warn" ? qsTr("Warning: ") : tone === "hot" ? qsTr("Problem: ") : "") + text
     width: 2 * Math.ceil((chipRow.implicitWidth + Theme.s4 * 2 + Theme.s2) / 2)
     radius: Theme.rFull
-    color: Theme.soften(tc, Theme.gVeil)
-    border.width: 1; border.color: Theme.soften(tc, Theme.aRule)
+    // ROSE: a badge is a dark pill with a lavender ring (PORT.md 3.1); the dot keeps the state's colour
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): a soft black pool, no colour. ok / warn = a solid white point, dim = a
+    // hollow point, hot = the solid-white HOT language (white pill, black words). Tone is told by the point and words.
+    readonly property bool bleed: Theme.mxBleed
+    readonly property bool _hotB: c.bleed && c.tone === "hot"
+    color: c.bleed ? "transparent" : Theme.rose ? Theme.roseBadgeInk : Theme.soften(tc, Theme.gVeil)
+    border.width: c.bleed ? 0 : 1
+    border.color: !Theme.rose ? Theme.soften(tc, Theme.aRule)
+                : c.tone === "dim" ? Theme.soften(Theme.roseLavender, 0.20) : Theme.soften(tc, 0.42)
+    MbPool { visible: c.bleed && !c._hotB; anchors.fill: parent; z: -1; kind: "soft"; radius: height / 2; wear: false; feather: [6, 2, 0.9] }
+    Rectangle { visible: c._hotB; anchors.fill: parent; z: -1; radius: height / 2; antialiasing: true; color: Theme.mbW }
     Row {
         id: chipRow
         anchors.centerIn: parent; spacing: Theme.s2 + 2
-        Rectangle { width: 6; height: 6; radius: 3; color: c.tc; anchors.verticalCenter: parent.verticalCenter }
-        Text { text: c.text; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+        Rectangle { visible: !c.bleed; width: 6; height: 6; radius: 3; color: c.tc; anchors.verticalCenter: parent.verticalCenter }
+        MbDot { visible: c.bleed && !c._hotB; hollow: c.tone === "dim"; anchors.verticalCenter: parent.verticalCenter }
+        Text { textFormat: Text.PlainText; text: c.text; color: c._hotB ? Theme.mbK0 : c.bleed ? Theme.mbT1 : Theme.textValue; font.features: c.bleed ? ({ "tnum": 1 }) : ({}); font.weight: c._hotB ? Font.DemiBold : Font.Normal; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter }
     }
 }

@@ -17,7 +17,8 @@ Item {
     HoverHandler { id: plHov }
     TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(pl.label, pl.value) }
     TapHandler { onDoubleTapped: win.copyText(pl.value) }
-    Rectangle {
+    RoseFace {
+        plain: true; asRow: true; hot: plHov.hovered
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2
@@ -30,7 +31,8 @@ Item {
         anchors.left: parent.left
         anchors.top: parent.top
         anchors.topMargin: 2
-        width: Theme.px(Math.min(150, parent.width * 0.36))
+        width: Math.min(150, parent.width * 0.36)
+        textFormat: Text.PlainText
         text: pl.label
         color: FaceKit.instDim
         font.family: Theme.fUi
@@ -46,8 +48,8 @@ Item {
         anchors.top: parent.top
         anchors.topMargin: 2
         text: win.n(pl.value)
-        color: pl.warn ? win.heatGlow : Theme.text
-        font.family: Theme.fNum
+        color: pl.warn ? win.heatGlow : Theme.swaText
+        font.family: Theme.swaNum; font.features: Theme.swaTnum
         font.pixelSize: Theme.tCaption
         wrapMode: Text.WrapAnywhere
     }

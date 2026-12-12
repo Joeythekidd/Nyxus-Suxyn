@@ -122,13 +122,13 @@ ColumnLayout {
                             radius: 8
                             color: FaceKit.a(FaceKit.l5, (lh.hovered || li.activeFocus) ? 0.09 : 0)
                             border.width: li.activeFocus ? 2 : 0
-                            border.color: Theme.tokenAccentInteractive
+                            border.color: Theme.iceInk
                         }
                         Rectangle {
                             id: dot
                             x: 6; anchors.verticalCenter: parent.verticalCenter
                             width: 7; height: 7; radius: 3.5
-                            color: !board.probed ? FaceKit.dim : li.modelData.on ? Theme.ok : FaceKit.warn
+                            color: !board.probed ? FaceKit.dim : li.modelData.on ? Theme.okMi : FaceKit.warn
                         }
                         Column {
                             anchors.left: dot.right; anchors.leftMargin: 10

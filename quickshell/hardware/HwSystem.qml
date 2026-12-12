@@ -18,7 +18,7 @@ ColumnLayout {
         Text {
             renderType: Theme.textCrisp
             text: qsTr("System")
-            color: Theme.text
+            color: Theme.swaText
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tDisplay
             font.weight: Font.DemiBold
@@ -63,14 +63,14 @@ ColumnLayout {
                         return qsTr("disabled");
                     return qsTr("unavailable");
                 }
-                tone: (win.inv.firmware && win.inv.firmware.secure_boot === true) ? Theme.ok : Theme.text
+                tone: (win.inv.firmware && win.inv.firmware.secure_boot === true) ? Theme.swaOkMi : Theme.swaText
             }
             HwStatLine { win: hw.win;
                 label: qsTr("TPM")
                 value: (win.inv.firmware && win.inv.firmware.tpm && win.inv.firmware.tpm.present)
                        ? (qsTr("present") + (win.inv.firmware.tpm.version ? (" · v" + win.inv.firmware.tpm.version) : ""))
                        : ((win.inv.firmware) ? qsTr("absent") : "—")
-                tone: (win.inv.firmware && win.inv.firmware.tpm && win.inv.firmware.tpm.present) ? Theme.ok : Theme.text
+                tone: (win.inv.firmware && win.inv.firmware.tpm && win.inv.firmware.tpm.present) ? Theme.swaOkMi : Theme.swaText
             }
             HwStatLine { win: hw.win; label: qsTr("Kernel"); value: (win.inv.firmware) ? win.n(win.inv.firmware.kernel) : "—" }
             HwStatLine { win: hw.win; label: qsTr("Architecture"); value: (win.inv.firmware) ? win.n(win.inv.firmware.arch) : "—" }
@@ -154,7 +154,7 @@ ColumnLayout {
                                 Layout.preferredWidth: 62
                                 text: pciRow.modelData.slot
                                 color: FaceKit.instDim
-                                font.family: Theme.fNum
+                                font.family: Theme.swaNum
                                 font.pixelSize: Theme.tMicro
                                 font.features: ({ "tnum": 1 })
                             }
@@ -162,7 +162,7 @@ ColumnLayout {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
                                 text: String(pciRow.modelData.device)
-                                color: Theme.text
+                                color: Theme.swaText
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tMicro
                                 elide: Text.ElideRight

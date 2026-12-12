@@ -33,7 +33,7 @@ Item {
     readonly property string timeText: {
         if (!pi.info.taken) return "";
         var d = new Date(pi.info.taken * 1000);
-        return (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+        return Qt.formatTime(d, Prefs.timeFmt);   // follows the 12/24-hour setting (m-43)
     }
 
     ColumnLayout {
@@ -52,8 +52,8 @@ Item {
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: pi.dayText
-                    color: Theme.text
-                    font.family: Theme.fUi
+                    color: Theme.swaTextValue
+                    font.family: Theme.fUiTitle
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
                     renderType: Theme.textCrisp
@@ -61,7 +61,7 @@ Item {
                 Text {
                     visible: text.length > 0
                     text: pi.timeText + (pi.info.cam ? "  ·  " + pi.info.cam : "")
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp
@@ -83,31 +83,31 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 118
             clip: true
-            SmoothRect {
+            RoseFace {
+                asWell: true; roseRadius: Theme.rPlate
                 anchors.fill: parent
                 radius: Theme.r2
-                color: Theme.soften(Theme.void_, 0.6)
+                color: Theme.soften(Theme.swaVoid, 0.6)
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                border.color: Theme.soften(Theme.swaSeamInk, Theme.aRule)
             }
             Item {
                 id: mini
                 readonly property real zm: 1.6
                 readonly property real px: (pi.info.lon + 180) * 10
                 readonly property real py: (90 - pi.info.lat) * 10
-                x: Theme.px(parent.width / 2 - mini.px * mini.zm)
-                y: Theme.px(parent.height / 2 - mini.py * mini.zm)
+                x: parent.width / 2 - mini.px * mini.zm
+                y: parent.height / 2 - mini.py * mini.zm
                 width: World.W; height: World.H
                 transformOrigin: Item.TopLeft
-                // pixel-lint: content — the small locator map is the world drawing shown at a fixed zoom (1.6); a drawing's zoom, not the state of an interface element
                 scale: mini.zm
                 Shape {
                     anchors.fill: parent
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
-                        fillColor: Theme.soften(Theme.accent, 0.18)
-                        strokeColor: Theme.soften(Theme.accent, 0.45)
-                        strokeWidth: 0.8   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                        fillColor: Theme.soften(Theme.swaAccFill, 0.18)
+                        strokeColor: Theme.soften(Theme.swaAccFill, 0.45)
+                        strokeWidth: 0.8
                         fillRule: ShapePath.WindingFill
                         PathSvg { path: World.LAND }
                     }
@@ -116,16 +116,16 @@ Item {
             Rectangle {
                 anchors.centerIn: parent
                 width: 14; height: 14; radius: 7
-                color: Theme.accent
+                color: Theme.swaAccInk
                 border.width: 2
-                border.color: Theme.text
+                border.color: Theme.mxBleed ? "transparent" : Theme.swaTextValue
             }
             Rectangle {
                 anchors.centerIn: parent
                 width: 34; height: 34; radius: 17
                 color: "transparent"
                 border.width: 1
-                border.color: Theme.soften(Theme.accent, 0.5)
+                border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaAccFill, 0.5)) : Theme.soften(Theme.swaAccFill, 0.5)
             }
             TapHandler { onTapped: pi.lib.open("place", { place: pi.info.place, country: pi.info.country }) }
             HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -136,7 +136,7 @@ Item {
             elide: Text.ElideRight
             text: (pi.info.place || "") + (pi.info.country ? ", " + pi.info.country : "")
                   + "   " + Number(pi.info.lat).toFixed(4) + ", " + Number(pi.info.lon).toFixed(4)
-            color: Theme.textMuted
+            color: Theme.swaTextSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp
@@ -159,39 +159,41 @@ Item {
             spacing: Theme.s2
             Repeater {
                 model: pi.info.albums || []
-                delegate: Rectangle {
+                delegate: RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    plain: true; roseRadius: height / 2; small: true; pressed: rfTap1.pressed; hot: chipH.hovered
                     id: chip
                     required property var modelData
                     width: chipRow.implicitWidth + 2 * Theme.s3
                     height: 26; radius: 13
-                    color: chipH.hovered ? Theme.soften(Theme.accent, 0.22) : Theme.soften(Theme.text, 0.07)
+                    color: chipH.hovered ? Theme.soften(Theme.swaAccFill, 0.22) : Theme.soften(Theme.swaWashInk, 0.07)
                     Row {
                         id: chipRow
                         anchors.centerIn: parent
                         spacing: Theme.s2
-                        SetGlyph { name: "layers"; size: 12; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
-                        Text { text: chip.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                        SetGlyph { mx: Theme.mx; name: "layers"; size: 12; color: Theme.swaTextSoft; anchors.verticalCenter: parent.verticalCenter }
+                        Text { textFormat: Text.PlainText; text: chip.modelData.name; color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                     }
                     HoverHandler { id: chipH; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: pi.openAlbum(chip.modelData.id, chip.modelData.name) }
+                    TapHandler { id: rfTap1; onTapped: pi.openAlbum(chip.modelData.id, chip.modelData.name) }
                 }
             }
-            Rectangle {
+            RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                plain: true; roseRadius: height / 2; small: true; pressed: rfTap2.pressed; hot: addH.hovered
                 id: addChip
                 width: addRow.implicitWidth + 2 * Theme.s3
                 height: 26; radius: 13
                 color: "transparent"
                 border.width: 1
-                border.color: Theme.soften(Theme.accent, addH.hovered ? 0.9 : 0.45)
+                border.color: Theme.soften(Theme.swaAccFill, addH.hovered ? 0.9 : 0.45)
                 Row {
                     id: addRow
                     anchors.centerIn: parent
                     spacing: Theme.s2
-                    SetGlyph { name: "plus"; size: 12; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
-                    Text { text: qsTr("Add to album"); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+                    SetGlyph { mx: Theme.mx; name: "plus"; size: 12; color: Theme.swaAccInk; anchors.verticalCenter: parent.verticalCenter }
+                    Text { text: qsTr("Add to album"); color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
                 }
                 HoverHandler { id: addH; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: pi.addToAlbum(addChip) }
+                TapHandler { id: rfTap2; onTapped: pi.addToAlbum(addChip) }
             }
         }
 
@@ -201,8 +203,8 @@ Item {
             Layout.fillWidth: true
             wrapMode: Text.WordWrap
             textFormat: Text.StyledText
-            text: qsTr("An edited copy of <b>%1</b>").arg(String(pi.info.orig || "").split("/").pop())
-            color: Theme.textMuted
+            text: qsTr("An edited copy of <b>%1</b>").arg(String(pi.info.orig || "").split("/").pop().replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"))   // plaintext-ok: the file name is escaped (Q-039f D1)
+            color: Theme.swaTextSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp
@@ -219,11 +221,11 @@ Item {
             wrapMode: Text.WordWrap
             text: (pi.info.copies || []).length === 1 ? qsTr("1 edited copy was made from this picture.")
                                                      : qsTr("%1 edited copies were made from this picture.").arg((pi.info.copies || []).length)
-            color: Theme.textMuted
+            color: Theme.swaTextSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp
         }
-        Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.s2; height: 1; color: Theme.soften(Theme.lookSeam, Theme.aRule) }
+        Rectangle { Layout.fillWidth: true; Layout.topMargin: Theme.s2; height: 1; color: Theme.swaSeam(Theme.aRule) }
     }
 }

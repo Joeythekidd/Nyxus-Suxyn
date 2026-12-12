@@ -34,8 +34,8 @@ ColumnLayout {
                 visible: !!win.bat
                 Text {
                     text: win.bat ? win.pctInt(win.bat.pct) : "—"
-                    color: win.bat && Number(win.bat.pct) <= win.battAlert && win.bat.status === "Discharging" ? win.cHot : Theme.text
-                    font.family: Theme.fNum; font.pixelSize: Theme.tDisplay + 6; font.weight: Font.DemiBold
+                    color: win.bat && Number(win.bat.pct) <= win.battAlert && win.bat.status === "Discharging" ? win.cHot : Theme.swaText
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tDisplay + 6; font.weight: Theme.swaHeroW(Font.DemiBold)
                     renderType: Theme.textCrisp
                 }
                 ColumnLayout {
@@ -63,7 +63,7 @@ ColumnLayout {
                 visible: !!win.bat
                 SmStatCell { label: qsTr("Rate"); value: win.hasNum(win.batWatts) ? win.batWatts.toFixed(1) + " W" : "—"; sub: win.bat && !win.hasNum(win.batWatts) ? (win.bat.wattsReason || "") : (win.bat && win.bat.status === "Charging" ? qsTr("charging") : qsTr("drawing")); valueColor: win.cWarmGlow }
                 SmStatCell { label: qsTr("Energy"); value: win.bat && win.hasNum(win.bat.energyWh) ? win.bat.energyWh + " Wh" : "—"; sub: win.bat && win.hasNum(win.bat.fullWh) ? qsTr("of %1 Wh").arg(win.bat.fullWh) : "" }
-                SmStatCell { label: qsTr("Health"); value: win.bat && win.hasNum(win.bat.healthPct) ? win.bat.healthPct + "%" : "—"; sub: win.bat && win.hasNum(win.bat.designWh) ? qsTr("design %1 Wh").arg(win.bat.designWh) : ""; valueColor: win.bat && Number(win.bat.healthPct) < 70 ? win.cWarmGlow : Theme.text }
+                SmStatCell { label: qsTr("Health"); value: win.bat && win.hasNum(win.bat.healthPct) ? win.bat.healthPct + "%" : "—"; sub: win.bat && win.hasNum(win.bat.designWh) ? qsTr("design %1 Wh").arg(win.bat.designWh) : ""; valueColor: win.bat && Number(win.bat.healthPct) < 70 ? win.cWarmGlow : Theme.swaText }
                 SmStatCell { label: qsTr("Cycles"); value: win.bat && win.hasNum(win.bat.cycles) && win.bat.cycles > 0 ? String(win.bat.cycles) : "—"; sub: win.bat && win.bat.tech ? win.bat.tech + (win.hasNum(win.bat.voltage) ? " · " + win.bat.voltage + " V" : "") : "" }
             }
         }

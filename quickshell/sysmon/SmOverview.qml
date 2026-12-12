@@ -105,13 +105,13 @@ ColumnLayout {
             title: qsTr("THROUGHPUT")
             trailing: [
                 SmLegend { win: smRoot.win; label: qsTr("Net"); value: win.netStr((win.netRx || 0) + (win.netTx || 0)); swatch: win.cTeal },
-                SmLegend { win: smRoot.win; label: qsTr("Disk"); value: win.rateStr((win.diskR || 0) + (win.diskW || 0), false); swatch: win.cWarmGlow }
+                SmLegend { win: smRoot.win; label: qsTr("Disk"); value: win.rateStr((win.diskR || 0) + (win.diskW || 0), false); swatch: win.cAltGlow }
             ]
             SmChart { win: smRoot.win;
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 series: [{ key: "rx", color: win.cTeal, label: qsTr("Down") }, { key: "tx", color: win.cIce, label: qsTr("Up"), fill: false },
-                         { key: "dr", color: win.cWarmGlow, label: qsTr("Disk read"), fill: false }, { key: "dw", color: win.cWarm, label: qsTr("Disk write"), fill: false }]
+                         { key: "dr", color: win.cAltGlow, label: qsTr("Disk read"), fill: false }, { key: "dw", color: win.cAlt, label: qsTr("Disk write"), fill: false }]
                 yMax: 0; floorMax: 131072
                 fmt: function (v) { return win.rateStr(v, false); }
             }
@@ -156,8 +156,10 @@ ColumnLayout {
                         Rectangle {
                             visible: win.topKind !== 2
                             Layout.preferredWidth: 90; Layout.preferredHeight: 4; radius: 2
-                            color: Theme.soften(Theme.text, 0.08)
-                            Rectangle { width: Theme.px(parent.width * Math.min(1, tr.metric / 100)); height: parent.height; radius: 2; color: win.topKind === 1 ? win.cPlum : win.topKind === 3 ? win.cLav : win.cTeal }
+                            // polish-1207 P3: the one track token, so the consumer bars read like every other
+                            // groove in the system instead of a flat line of their own
+                            color: Theme.swaMatteTrackOff
+                            Rectangle { width: parent.width * Math.min(1, tr.metric / 100); height: parent.height; radius: 2; color: win.topKind === 1 ? win.cPlum : win.topKind === 3 ? win.cLav : win.cTeal }
                         }
                         SmCellText {
                             Layout.preferredWidth: 92
@@ -216,9 +218,9 @@ ColumnLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 4
                         spacing: Theme.s3
-                        StatusPip { kind: al.modelData.sev === "hot" ? "magma" : al.modelData.sev === "ok" ? "ice" : "amber" }
+                        StatusPip { mx: Theme.mx; color: Theme.swaPipInk(kind); kind: al.modelData.sev === "hot" ? "magma" : al.modelData.sev === "ok" ? "ice" : "amber" }
                         SmCellText { Layout.preferredWidth: 54; text: win.clockText(al.modelData.t); dim: true; mono: true }
-                        SmCellText { Layout.fillWidth: true; text: al.modelData.label; color: al.modelData.kind === "clear" ? FaceKit.instMuted : Theme.text }
+                        SmCellText { Layout.fillWidth: true; text: al.modelData.label; color: al.modelData.kind === "clear" ? FaceKit.instMuted : Theme.swaText }
                     }
                     HoverHandler { id: alHov; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: win.tab = al.modelData.tab }

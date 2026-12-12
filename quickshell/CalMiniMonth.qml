@@ -76,30 +76,16 @@ Item {
             x: mm.weekW + 4
             anchors.verticalCenter: parent.verticalCenter
             renderType: Theme.textCrisp
-            // The title must stay clear of the arrows. In the calendar's 154 px side column "December  2026"
-            // ends 2.5 px short of the first arrow today, and with hinted text it is 4 px wider and met it;
-            // "September" never fitted. So, in order: the title as it is; the same with one space before the
-            // year; the month's first three letters. Never a smaller font, and no ellipsis in a title.
-            // `room` ends 2 px before the arrow's drawing (the arrow sits 5 px inside its 22 px box).
-            readonly property string yr: mm.titleBig ? "" : String(mm.viewYear)
-            readonly property real room: (nav.visible ? nav.x + 3 : head.width) - x
-            text: ttlWide.implicitWidth <= room ? ttlWide.text
-                : ttlTight.implicitWidth <= room ? ttlTight.text
-                : mm.names[mm.viewMonth].substring(0, 3) + (yr === "" ? "" : "  " + yr)
-            color: ttlHov.hovered ? Theme.accent : Theme.text
+            textFormat: Text.PlainText
+            text: mm.names[mm.viewMonth] + (mm.titleBig ? "" : "  " + mm.viewYear)
+            color: ttlHov.hovered ? Theme.swaAccInk : Theme.swaTextValue
             font.family: Theme.fUi
             font.pixelSize: mm.titleBig ? Theme.tBody + 1 : Theme.tLabel + 1
             font.weight: Font.DemiBold
             HoverHandler { id: ttlHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: mm.titleTapped() }
         }
-        // the two full-length candidates, measured with the title's own font and renderer (never shown)
-        Text { id: ttlWide; visible: false; renderType: ttl.renderType; font: ttl.font
-            text: mm.names[mm.viewMonth] + (ttl.yr === "" ? "" : "  " + ttl.yr) }
-        Text { id: ttlTight; visible: false; renderType: ttl.renderType; font: ttl.font
-            text: mm.names[mm.viewMonth] + (ttl.yr === "" ? "" : " " + ttl.yr) }
         Row {
-            id: nav
             visible: mm.showNav
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
@@ -110,18 +96,19 @@ Item {
                     id: arr
                     required property var modelData
                     width: 22; height: 22
-                    Rectangle {
+                    RoseFace {
+                        plain: true; asRow: true; pressed: rfTap1.pressed; hot: arrHov.hovered
                         anchors.fill: parent; radius: 6
-                        color: arrHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent"
+                        color: arrHov.hovered ? Theme.soften(Theme.swaWashInk, Theme.aWash) : "transparent"
                     }
-                    SetGlyph {
+                    SetGlyph { mx: Theme.mx
                         anchors.centerIn: parent
                         name: arr.modelData < 0 ? "prev" : "next"
                         size: 12
-                        color: arrHov.hovered ? Theme.text : Theme.textMuted
+                        color: arrHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft
                     }
                     HoverHandler { id: arrHov; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: mm.step(arr.modelData) }
+                    TapHandler { id: rfTap1; onTapped: mm.step(arr.modelData) }
                 }
             }
         }
@@ -137,12 +124,11 @@ Item {
                 width: mm.cellW; height: mm.dowH
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                // an odd gap between box and text would centre the text on a half pixel: one pixel of top padding makes it even
-                topPadding: Math.abs(Math.round(height - contentHeight)) % 2
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: ["S", "M", "T", "W", "T", "F", "S"][(index + mm.weekStart) % 7]
-                color: Theme.textDim
-                font.family: Theme.fNum
+                color: Theme.swaTextLabel
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tCaption
             }
         }
@@ -170,13 +156,12 @@ Item {
                 x: 0; y: index * mm.cellH; width: mm.weekW; height: mm.cellH
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
-                // an odd gap between box and text would centre the text on a half pixel: one pixel of top padding makes it even
-                topPadding: Math.abs(Math.round(height - contentHeight)) % 2
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: mm.isoWeek(new Date(mm.viewYear, mm.viewMonth, 1 - mm.off + index * 7 + (mm.weekStart === 0 ? 1 : 0)))
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 opacity: 0.7
-                font.family: Theme.fNum
+                font.family: Theme.swaNum
                 font.pixelSize: Theme.tCaption - 1
                 font.features: ({ "tnum": 1 })
             }
@@ -199,37 +184,40 @@ Item {
                 width: mm.cellW; height: mm.cellH
                 visible: c.inMonth || !mm.heat
                 // the week on screen: one band behind its days
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaAccFill, 0.12); SwaPool {}
                     visible: c.inRange
                     anchors.fill: parent
                     anchors.topMargin: 2; anchors.bottomMargin: 2
-                    color: Theme.soften(Theme.accent, 0.12)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.12)
                     radius: (c.iso === mm.rangeA || c.iso === mm.rangeB) ? 7 : 0
                 }
                 // the year view's heat
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Qt.tint(Theme.swaWeaveDeep, Theme.swaFill(Theme.swaWeaveGlow, t)), 0.30 + 0.45 * t); SwaPool {}
                     visible: c.h > 0
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) - 2; height: width; radius: 6
                     // how busy a day is = heat: the copper ramp (deep -> lit), never a cool tone
                     readonly property real t: Math.min(1, c.h / Math.max(1, mm.heatMax))
-                    color: Theme.soften(Qt.tint(Theme.copperDeep, Theme.soften(Theme.copperGlow, t)), 0.30 + 0.45 * t)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Qt.tint(Theme.swaWeaveDeep, Theme.soften(Theme.swaWeaveGlow, t)), 0.30 + 0.45 * t)
                 }
-                Rectangle {
+                RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    plain: true; small: true; roseRadius: width / 2; spillA: c.today ? 0.6 : 0; rimRest: 0
+                    inkBody: c.today || c.sel || cHov.hovered; on: c.today; pressed: rfTap2.pressed; hot: cHov.hovered || c.sel
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height) - 4; height: width; radius: width / 2
-                    color: c.today ? Theme.accent : (cHov.hovered ? Theme.soften(Theme.text, Theme.aWash) : "transparent")
+                    color: c.today ? Theme.swaAccInk : (cHov.hovered ? Theme.soften(Theme.swaWashInk, Theme.aWash) : "transparent")
                     border.width: c.sel && !c.today ? Theme.hair * 2 : 0
-                    border.color: Theme.soften(Theme.accent, Theme.aFocus)
+                    border.color: Theme.soften(Theme.swaAccFill, Theme.aFocus)
                 }
                 Text {
                     anchors.centerIn: parent
                     anchors.verticalCenterOffset: c.n > 0 && !mm.heat ? -2 : 0
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: c.dt.getDate()
-                    color: c.today ? Theme.void_ : (c.inMonth ? (c.sel ? Theme.text : Theme.textMuted) : Theme.textDim)
-                    opacity: c.inMonth ? 1 : 0.45
-                    font.family: Theme.fNum
+                    color: c.today ? (Theme.rose ? Theme.swaRoseWhite : Theme.swaVoid) : (c.inMonth ? (c.sel ? Theme.swaTextValue : Theme.swaTextSoft) : Theme.swaTextLabel)
+                    opacity: c.inMonth ? 1 : Theme.rose ? 0.74 : 0.45
+                    font.family: Theme.swaNum
                     font.pixelSize: Theme.tCaption + (mm.cellH >= 22 ? 1 : 0)
                     font.weight: c.today || c.sel ? Font.DemiBold : Font.Normal
                     font.features: ({ "tnum": 1 })
@@ -242,11 +230,12 @@ Item {
                     spacing: 2
                     Repeater {
                         model: Math.min(2, c.n)
-                        Rectangle { width: 3; height: 3; radius: 1.5; color: c.today ? Theme.void_ : Theme.tokenAccentPrimary }
+                        Rectangle { width: 3; height: 3; radius: 1.5; color: c.today ? (Theme.rose ? Theme.swaRoseWhite : Theme.swaVoid) : Theme.swaIcePrime }
                     }
                 }
                 HoverHandler { id: cHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler {
+                    id: rfTap2
                     onTapped: mm.picked(c.dt.getFullYear(), c.dt.getMonth(), c.dt.getDate())
                     onDoubleTapped: mm.doublePicked(c.dt.getFullYear(), c.dt.getMonth(), c.dt.getDate())
                 }

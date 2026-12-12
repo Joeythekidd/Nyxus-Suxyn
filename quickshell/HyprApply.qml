@@ -28,7 +28,6 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
-import "KbOptions.js" as KbOpts
 import QtQuick
 
 Singleton {
@@ -47,73 +46,16 @@ Singleton {
     readonly property bool tpTap:     SettingsStore.boolValue("touchpad_tap", true)
     readonly property bool tpDwt:     SettingsStore.boolValue("touchpad_dwt", true)
     readonly property real tpScroll:  SettingsStore.numberValue("touchpad_scroll_factor", 1.0)
-    // Q-023 inp-touchpad (additive keys): tap-and-drag, and two-finger click = right click
-    readonly property bool tpTapDrag: SettingsStore.boolValue("touchpad_tap_drag", true)
-    readonly property bool tpTwoFinger: SettingsStore.boolValue("touchpad_two_finger_click", false)
 
     // ── keyboard ────────────────────────────────────────────────────────
     readonly property string kbLayout:  SettingsStore.stringValue("kb_layout", "us")
     readonly property string kbVariant: SettingsStore.stringValue("kb_variant", "")
-    // Q-023: the key that cycles layouts, as an XKB `grp:` option ("" = none). Additive key `kb_switch`.
-    readonly property string kbSwitch:  SettingsStore.stringValue("kb_switch", "")
-    readonly property bool   kbSwitchSet: SettingsStore.value("kb_switch", null) !== null
-    property string _kbLive: ""        // the compositor's kb_options as last read (fresh before every kb_options send)
-    property bool   _kbRead: false
-    // the grp: toggle THIS shell put live ("" = none of ours). Reset (kb_switch removed) takes exactly
-    // that one back out and keeps everything else; a config reload puts hyprland.conf's own value back,
-    // so after a reload nothing of ours is live any more.
-    property string _kbApplied: ""
-    // set-coverage-1205: what the Caps Lock key and the Compose key do (Settings ▸ Keyboard). Additive keys
-    // `kb_caps` / `kb_compose`, an XKB `caps:` / `compose:` value ("" = no option of that family). Same rules as
-    // kb_switch: never set = nothing sent; set = that family merged into what is live; Reset = only ours taken out.
-    readonly property string kbCaps:    SettingsStore.stringValue("kb_caps", "")
-    readonly property bool   kbCapsSet: SettingsStore.value("kb_caps", null) !== null
-    readonly property string kbCompose:    SettingsStore.stringValue("kb_compose", "")
-    readonly property bool   kbComposeSet: SettingsStore.value("kb_compose", null) !== null
-    property string _kbCapsApplied: ""
-    property string _kbComposeApplied: ""
-    function _kbReread() { applier._kbRead = false; kbReader.running = false; kbReader.running = true; }
-    onKbSwitchChanged: if (applier.kbSwitchSet) applier._kbReread()
-    onKbSwitchSetChanged: if (applier.kbSwitchSet || applier._kbApplied !== "") applier._kbReread()
-    onKbCapsChanged: if (applier.kbCapsSet) applier._kbReread()
-    onKbCapsSetChanged: if (applier.kbCapsSet || applier._kbCapsApplied !== "") applier._kbReread()
-    onKbComposeChanged: if (applier.kbComposeSet) applier._kbReread()
-    onKbComposeSetChanged: if (applier.kbComposeSet || applier._kbComposeApplied !== "") applier._kbReread()
-    readonly property bool _kbOursAny: applier.kbSwitchSet || applier._kbApplied !== ""
-                                       || applier.kbCapsSet || applier._kbCapsApplied !== ""
-                                       || applier.kbComposeSet || applier._kbComposeApplied !== ""
-    // called once per batch built: a kb_options value is sent from ONE fresh read only, then the next
-    // change reads again (so an edit made meanwhile in hyprland.conf is never overwritten by a stale copy)
-    function _kbBook() {
-        if (!applier._kbRead) return;
-        if (applier.kbSwitchSet)
-            applier._kbApplied = KbOpts.isToggle(applier.kbSwitch) ? applier.kbSwitch : "";
-        else
-            applier._kbApplied = "";
-        applier._kbCapsApplied = applier.kbCapsSet && KbOpts.isFamilyValue("caps", applier.kbCaps) ? applier.kbCaps : "";
-        applier._kbComposeApplied = applier.kbComposeSet && KbOpts.isFamilyValue("compose", applier.kbCompose) ? applier.kbCompose : "";
-        applier._kbRead = false;
-    }
-    Process {
-        id: kbReader
-        running: false
-        command: ["hyprctl", "getoption", "input:kb_options", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var v = "";
-                try { v = String(JSON.parse(String(this.text)).str || ""); } catch (e) { v = ""; }
-                applier._kbLive = v;
-                applier._kbRead = true;
-                settle.restart();
-            }
-        }
-    }
     readonly property int    kbRate:    SettingsStore.numberValue("kb_repeat_rate", 25)
     readonly property int    kbDelay:   SettingsStore.numberValue("kb_repeat_delay", 600)
     readonly property bool   kbNumlock: SettingsStore.boolValue("kb_numlock", false)
 
     // ── display ─────────────────────────────────────────────────────────
-    // `display_vrr` was a write-only key — SetPageDisplay applied
+    // TRK-3455: `display_vrr` was a write-only key — SetPageDisplay applied
     // it with a one-shot hyprctl and NOTHING re-applied it at login, so after
     // a reboot the page showed the stored choice while the compositor sat on
     // its config default. It lives here now, like every other session-only
@@ -180,7 +122,6 @@ Singleton {
     Component.onCompleted: Qt.callLater(function () {
         applier.applyNight();
         applier.applyIcc();
-        if (applier.kbSwitchSet || applier.kbCapsSet || applier.kbComposeSet) kbReader.running = true;
         if (SettingsStore.loaded)
             applier.apply();
     })
@@ -324,7 +265,7 @@ Singleton {
     // Read from the same store as everything else here so the compositor half
     // and the shell half of the feature can never disagree about whether it
     // is on. Prefs.qml exposes the same key to the panes themselves.
-    readonly property bool frostOn: SettingsStore.boolValue("frost_enabled", false)
+    readonly property bool frostOn: SettingsStore.boolValue("frost_enabled", false) && !Prefs.reducedTransparency   // M-10: no blur pass when asked for opaque
 
     // 2026-11-20 · THE 0.57 "FROST" BLUR PRESET — a SETTING-GATED EXCEPTION to the
     // 2026-08-12 ruling, not a removal of it. The owner approved the Hyprland 0.57
@@ -335,7 +276,7 @@ Singleton {
     // `ignore_opacity` stays FALSE under the preset: only genuinely translucent glass
     // frosts and no opaque window ever reads blurred, which is the ruling's actual point.
     // The Frost panes (`frost_enabled`, Frost.qml) are untouched.
-    readonly property bool frostLuaPreset: SettingsStore.boolValue("frost_lua_preset", false) && HyprCompat.lua
+    readonly property bool frostLuaPreset: SettingsStore.boolValue("frost_lua_preset", false) && HyprCompat.lua && !Prefs.reducedTransparency
 
     // ── cursor ──────────────────────────────────────────────────────────
     // Empty theme means "whatever the system already has" — a fresh install
@@ -366,8 +307,6 @@ Singleton {
         k.push("keyword input:touchpad:tap-to-click " + applier._b(applier.tpTap));
         k.push("keyword input:touchpad:disable_while_typing " + applier._b(applier.tpDwt));
         k.push("keyword input:touchpad:scroll_factor " + applier.tpScroll.toFixed(2));
-        k.push("keyword input:touchpad:tap-and-drag " + applier._b(applier.tpTapDrag));
-        k.push("keyword input:touchpad:clickfinger_behavior " + applier._b(applier.tpTwoFinger));
 
         // A layout that does not exist leaves you unable to type, and you
         // cannot type your way out of it. Anything that is not a plain XKB
@@ -391,27 +330,6 @@ Singleton {
             console.warn("HyprApply: refusing kb_layout '" + applier.kbLayout
                          + "' — not an XKB layout name. Keeping the current layout.");
         k.push("keyword input:kb_variant " + applier.kbVariant);
-        // Q-023: kb_options is the compositor's, not ours. Never set (kb_switch absent) = send nothing at all;
-        // once the user has picked a shortcut (or None) the grp: toggle is merged into what is live now
-        // (read just before). After Reset, only the toggle we added is taken back out.
-        if (applier._kbRead && applier._kbOursAny) {
-            let kbo = applier._kbLive;
-            if (applier.kbSwitchSet || applier._kbApplied !== "")
-                kbo = applier.kbSwitchSet ? KbOpts.merge(kbo, applier.kbSwitch)
-                                          : KbOpts.without(kbo, applier._kbApplied);
-            // set-coverage-1205: then the Caps Lock and Compose families, each on what the step before left
-            if (kbo !== null && (applier.kbCapsSet || applier._kbCapsApplied !== ""))
-                kbo = applier.kbCapsSet ? KbOpts.mergeFamily(kbo, "caps", applier.kbCaps)
-                                        : KbOpts.withoutFamily(kbo, "caps", applier._kbCapsApplied);
-            if (kbo !== null && (applier.kbComposeSet || applier._kbComposeApplied !== ""))
-                kbo = applier.kbComposeSet ? KbOpts.mergeFamily(kbo, "compose", applier.kbCompose)
-                                           : KbOpts.withoutFamily(kbo, "compose", applier._kbComposeApplied);
-            if (kbo === null)
-                console.warn("HyprApply: kb_options from the compositor has characters an XKB option never has;"
-                             + " leaving it exactly as it is");
-            else
-                k.push("keyword input:kb_options " + kbo);
-        }
         k.push("keyword input:repeat_rate " + applier.kbRate);
         k.push("keyword input:repeat_delay " + applier.kbDelay);
         k.push("keyword input:numlock_by_default " + applier._b(applier.kbNumlock));
@@ -497,7 +415,6 @@ Singleton {
             // the memory (see onRawEvent below) so the keywords go back on.
             if (!batch.running) {
                 var b = applier._batch();
-                applier._kbBook();
                 if (b !== applier._lastBatch) {
                     applier._lastBatch = b;
                     batch.command = HyprCompat.batchCommand(b);   // 0.56 keywords or 0.57 Lua (HyprCompat.qml)
@@ -609,13 +526,6 @@ Singleton {
             if (event.name === "configreloaded") {
                 applier._lastBatch = "";
                 applier._lastCursor = "";
-                // Q-023 (Gate 2 D6): the reload put hyprland.conf's kb_options back. Never re-send a copy
-                // read before the reload (it would undo an edit just made in the file): read again first.
-                applier._kbApplied = "";
-                applier._kbCapsApplied = "";
-                applier._kbComposeApplied = "";
-                if (applier.kbSwitchSet || applier.kbCapsSet || applier.kbComposeSet)
-                    applier._kbReread();
                 applier.apply();
             }
         }

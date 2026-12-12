@@ -26,6 +26,7 @@ pragma ComponentBehavior: Bound
 // Disturb the struck bell, Mute the struck speaker) and its lit ground says on / off.
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import Quickshell
 
 Item {
@@ -51,6 +52,10 @@ Item {
     // ── what the host is asked, guarded so the card also draws with no host (the harness) ──
     function h(name, fallback) { return (fly.host && fly.host[name] !== undefined) ? fly.host[name] : fallback; }
     function collapse() { if (fly.host && fly.host.collapse) fly.host.collapse(); }
+    // ROSE: rows bleed past the column and their chips sit ON its edges, so the small print (sub-labels, links, notes) does
+    // too; today's rows keep their s4 inset
+    readonly property int inX: Theme.rose ? 0 : Theme.s4
+    readonly property int inSlot: Theme.rose ? 0 : Theme.s6      // a text action or a status chip in a row's slot
 
     // ── sections, in the approved order; the keys are the ones the shell already sends ──
     readonly property var sectionKeys: ["quick", "sound", "network", "bluetooth", "notifications", "clipboard", "capture", "system"]
@@ -177,7 +182,7 @@ Item {
         switch (k) {
         case "wifi": return !Sys.wifiOn ? qsTr("Off") : (NetWatch.portal ? qsTr("Sign in") : (Sys.wifiName ? Sys.wifiName : qsTr("Not connected")));
         case "bluetooth": return !Sys.btOn ? qsTr("Off") : (fly.btFirst ? Sys.btLabel(fly.btFirst) : qsTr("Nothing connected"));
-        case "dnd": return Sys.dnd ? (fly.notifCount > 0 ? qsTr("On · %1 held").arg(fly.notifCount) : qsTr("On · quiet")) : qsTr("Off");
+        case "dnd": return Sys.dnd ? (Sys.modeHold ? (fly.notifCount > 0 ? qsTr("%1 · %2 held").arg(Sys.modeShort).arg(fly.notifCount) : qsTr("%1 · quiet").arg(Sys.modeShort)) : (fly.notifCount > 0 ? qsTr("On · %1 held").arg(fly.notifCount) : qsTr("On · quiet"))) : qsTr("Off");
         case "mute": return Sys.muted ? qsTr("Muted") : qsTr("Sound on");
         }
         return fly.host ? fly.host.tileSub(k) : "";
@@ -201,8 +206,9 @@ Item {
 
     // text on the whole-pixel baseline grid (FxT)
     component T: Text {
+        textFormat: Text.PlainText
         property bool mono: false
-        color: Theme.text
+        color: Theme.swText
         font.family: mono ? Theme.fNum : Theme.fUi
         font.pixelSize: Theme.tBody
         lineHeightMode: Text.FixedHeight
@@ -219,20 +225,20 @@ Item {
         width: col.width; height: 16
         Accessible.role: Accessible.StaticText
         Accessible.name: lb.text
-        T { text: lb.text; color: Theme.textDim
+        T { text: lb.text; color: Theme.swLabel
             font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
             font.letterSpacing: 1.4; font.capitalization: Font.AllUppercase; lineHeight: 16 }
-        T { activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: lb.action; Accessible.focusable: true; Accessible.onPressAction: lb.actionTapped(); Keys.onReturnPressed: function (e) { lb.actionTapped(); e.accepted = true; }; Keys.onSpacePressed: function (e) { lb.actionTapped(); e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus } id: act; visible: lb.action !== ""; anchors.right: parent.right
-            text: lb.action; color: actHov.hovered ? Theme.text : Theme.textMuted
+        T { id: act; visible: lb.action !== ""; anchors.right: parent.right
+            text: lb.action; color: actHov.hovered ? Theme.swText : Theme.swBody
             font.pixelSize: Theme.tCaption; lineHeight: 16
             HoverHandler { id: actHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: lb.actionTapped() } }
     }
     // a system glyph from the house set (SetGlyph): ring-less at 20 px or less, the disc with the look's ring
-    // above. 16 px unless asked; ink Theme.textBase (the house ink) unless a call site asks for another token
+    // above. 16 px unless asked; ink Theme.swBase (the house ink) unless a call site asks for another token
     component Glyph: SetGlyph {
         size: 16
-        color: Theme.textBase
+        color: Theme.mxBleed ? Theme.mbT1 : Theme.swBase
     }
     // the switch (FxToggle)
     component Toggle: SmoothRect {
@@ -240,14 +246,31 @@ Item {
         property bool on: false
         signal toggled()
         width: 40; height: 24; radius: 12
-        color: t.on ? Theme.soften(Theme.accent, Theme.aBorder) : Theme.soften(Theme.text, Theme.aWash)
-        border.width: 1; border.color: t.on ? Theme.soften(Theme.copper, 0.85) : Theme.soften(Theme.text, Theme.aWash)
+        MbSwitch { visible: Theme.mxBleed; y: 1; on: t.on; hovered: tHov.hovered || t.rowHot; focused: t.activeFocus }
+        color: Theme.mxBleed ? "transparent" : Theme.rose ? "transparent" : (t.on ? Theme.soften(Theme.accent, Theme.aBorder) : Theme.soften(Theme.swText, Theme.aWash))
+        border.width: Theme.rose || Theme.mxBleed ? 0 : 1; border.color: t.on ? Theme.soften(Theme.weave, 0.85) : Theme.soften(Theme.swText, Theme.aWash)
         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
+        // ROSE (PORT.md 3.2): a well with the rim at .56 + .44 * rim; ON = the light rising + lip + a small spill.
+        // Hovering the switch OR its row wakes the rim (the row is the slot's parent's parent).
+        readonly property bool rowHot: !!(t.parent && t.parent.parent && t.parent.parent.hot === true)
+        RimLight { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: 12; well: true; small: true; rimFloor: 0.56; spill: 0.55
+            on: t.on; hot: tHov.hovered || t.rowHot
+            mxEdge: tHov.hovered || t.rowHot ? 0.24 : 0.13 }   // 2e: OFF reads as a track on the glass (as SetSwitch)
         SmoothRect {
+            visible: !Theme.mxBleed
             width: 16; height: 16; radius: 8; y: 4
             x: t.on ? parent.width - width - 4 : 4
-            color: t.on ? Theme.text : Theme.textMuted
+            color: Theme.rose ? "transparent" : (t.on ? Theme.swText : Theme.swBody)
             Behavior on x { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveSnap } }
+            // ROSE knob: off a cool pearl, on white -> lavender, lit from 30 % down, with a fine ink ring
+            // 12-11 CRYSTAL: the knob is the clear sapphire crystal (catches the cream light when ON)
+            CrystalCap { visible: Theme.rose && Theme.threeBlacks; anchors.fill: parent; radius: 8; on: t.on; hot: tHov.hovered || t.rowHot }
+            Rectangle { visible: Theme.rose && !Theme.threeBlacks; anchors.fill: parent; anchors.margins: -1; radius: 9; color: Theme.soften(Theme.roseInk, t.on ? 0.70 : 0.55) }
+            Rectangle { visible: Theme.rose && !Theme.threeBlacks; anchors.fill: parent; radius: 8; antialiasing: true
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: t.on ? Theme.roseWhite : Theme.roseKnobTop }
+                    GradientStop { position: 0.3; color: t.on ? Theme.roseWhite : Theme.roseKnobTop }
+                    GradientStop { position: 1.0; color: t.on ? Theme.rosePearl : Theme.roseKnobFoot } } }
         }
         activeFocusOnTab: true
         Accessible.role: Accessible.CheckBox
@@ -260,9 +283,9 @@ Item {
         Keys.onSpacePressed: t.toggled()
         Keys.onReturnPressed: t.toggled()
         Keys.onEnterPressed: t.toggled()
-        SmoothRect { anchors.fill: parent; anchors.margins: -3; radius: 15; visible: t.activeFocus; color: "transparent"
-            border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
-        HoverHandler { cursorShape: Qt.PointingHandCursor }
+        SmoothRect { anchors.fill: parent; anchors.margins: Theme.rose ? -2 - Theme.focusW : -3; radius: Theme.rose ? 12 + 2 + Theme.focusW : 15; visible: t.activeFocus && !Theme.mxBleed; color: "transparent"
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.weaveGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+        HoverHandler { id: tHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: t.toggled() }
     }
     // the slider bar (FxBar with its knob): drag, click, arrow keys (NOT wheel: the wheel scrolls the panel).
@@ -290,22 +313,35 @@ Item {
         Item {
             id: groove
             y: 4; width: parent.width; height: 8
-            SmoothRect { anchors.fill: parent; radius: 4; color: Theme.soften(Theme.void_, Theme.aFocus)
-                border.width: 1; border.color: Theme.soften(Theme.text, Theme.aFaint) }
+            SmoothRect { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: 4; color: Theme.soften(Theme.void_, Theme.aFocus)
+                border.width: 1; border.color: Theme.soften(Theme.swText, Theme.aFaint) }
             Rectangle {
+                visible: !Theme.rose && !Theme.mxBleed
                 x: 1; y: 1; antialiasing: true
                 width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * b.shown)); height: parent.height - 2; radius: height / 2
                 gradient: Gradient { orientation: Gradient.Horizontal
                     GradientStop { position: 0; color: Theme.lookLayer[3] }
-                    GradientStop { position: 1; color: Theme.copperGlow } }
+                    GradientStop { position: 1; color: Theme.weaveGlow } }
             }
+            // ROSE (PORT.md 3.3 slider): the carved groove, the ramp across the fill to the thumb, a lit tip
+            MbBar { visible: Theme.mxBleed; anchors.fill: parent; value: b.shown; knob: false }
+            RoseGroove { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; slider: true
+                fillW: Math.round(Math.min(b.width - 8, Math.max(0, b.width * b.shown - 8))) + 8 }
+            // THEME ROLLOUT 12-11: a warm hairline names the empty groove on the plum glass (the master well's shade line vanishes there)
+            Rectangle { visible: Theme.rose && Theme.mx && !Theme.mxBleed; anchors.fill: parent; radius: height / 2; antialiasing: true; color: "transparent"; border.width: 1
+                border.color: Theme.mxA(Theme.mxWarm, 0.12) }
         }
-        SmoothRect { width: 16; height: 16; radius: 8; y: 0
+        Item { visible: Theme.mxBleed; y: 0; width: 16; height: 16
             x: Math.round(Math.min(b.width - width, Math.max(0, b.width * b.shown - width / 2)))
-            color: Theme.text; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.copperGlow : Theme.copper
-            // keyboard focus: the shared lit ring, one gap outside the knob (it used to only shift the knob's
-            // edge between two near-identical coppers, which no one can see)
-            FocusRing { anchors.fill: parent; anchors.margins: -Theme.s1; radius: 9; active: b.activeFocus } }
+            Rectangle { anchors.centerIn: parent; width: (bHov.hovered || b.dragging ? 12 : 10) + 6; height: width; radius: width / 2; color: Theme.mbK0; antialiasing: true }
+            Rectangle { anchors.centerIn: parent; width: bHov.hovered || b.dragging ? 12 : 10; height: width; radius: width / 2; color: Theme.mbW; antialiasing: true }
+            Rectangle { visible: b.activeFocus; anchors.centerIn: parent; width: 24; height: 24; radius: 12; color: "transparent"; border.width: 1.5; border.color: Theme.mbW } }
+        SmoothRect { visible: !Theme.rose && !Theme.mxBleed; width: 16; height: 16; radius: 8; y: 0
+            x: Math.round(Math.min(b.width - width, Math.max(0, b.width * b.shown - width / 2)))
+            color: Theme.swText; border.width: 1; border.color: (bHov.hovered || b.dragging || b.activeFocus) ? Theme.weaveGlow : Theme.weave }
+        RosePearl { visible: Theme.rose && !Theme.mxBleed; y: 0
+            x: Math.round(Math.min(b.width - width, Math.max(0, b.width * b.shown - width / 2)))
+            hot: bHov.hovered || b.activeFocus; held: b.dragging }
         HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: function (pt) { b.moved(b.fromX(pt.position.x)); } }
         DragHandler { id: bDrag; target: null; yAxis.enabled: false
@@ -350,7 +386,7 @@ Item {
         signal moved(real v)
         signal iconTapped()
         width: col.width; height: 36
-        Glyph { activeFocusOnTab: sl.iconTaps; Accessible.role: Accessible.Button; Accessible.name: sl.label; Accessible.focusable: true; Accessible.onPressAction: sl.iconTapped(); Keys.onReturnPressed: function (e) { sl.iconTapped(); e.accepted = true; }; Keys.onSpacePressed: function (e) { sl.iconTapped(); e.accepted = true; }; FocusRing { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2; active: parent.activeFocus } y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.text : Theme.textMuted
+        Glyph { y: 10; name: sl.icon; color: slIc.hovered && sl.iconTaps ? Theme.swText : Theme.swBody
             HoverHandler { id: slIc; enabled: sl.iconTaps; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: sl.iconTaps; onTapped: sl.iconTapped() } }
         Bar { id: sbar; x: 32; y: 10; width: parent.width - 32 - 48; value: sl.value; onMoved: function (v) { sl.moved(v); } }
@@ -367,26 +403,36 @@ Item {
         property bool taps: true
         property bool current: false          // the chosen one of a list: accent tile
         property bool danger: false
+        property bool empty: false            // ROSE: an empty state ("No new notifications"): the icon chip drawn as a well
         property var menuRows: null           // function returning context-menu rows, or null
         property int rowH: sub !== "" ? 56 : 44
         // how far the control in the slot stands from the row's right edge: s4 for a switch (as
         // approved), s6 for a text action, so it ends where the trailing labels end
-        property int slotInset: Theme.s4
+        // (ROSE, PORT.md 3.6: the row bleeds 8 px past the column, so the chip, the labels and the switch sit ON
+        // the column's edges: inset 0)
+        property int slotInset: Theme.rose ? 0 : Theme.s4
         signal tapped()
         signal iconTapped()
         property bool iconTaps: false
         default property alias extra: slot.data
         width: col.width; height: rowH
         readonly property bool hot: r.taps && (rHov.hovered || r.activeFocus)
-        readonly property int lead: r.icon === "" ? Theme.s6 : Theme.s4 + 28 + Theme.s4
+        readonly property int lead: Theme.rose ? (r.icon === "" ? 0 : 28 + Theme.s4 + Theme.s1)
+                                               : (r.icon === "" ? Theme.s6 : Theme.s4 + 28 + Theme.s4)
+        readonly property int bleed: Theme.rose ? Theme.s4 : 0
+        MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "none"; radius: Theme.r2; hover: r.hot && !r.current; wear: false; feather: Theme.mbRow; focused: r.activeFocus; strength: rTap.pressed ? 1 : 0.9
+            MbPool { visible: r.current; anchors.fill: parent; kind: "deep"; radius: Theme.r2; wear: false; feather: Theme.mbRow; reading: false } }
         SmoothRect {
+            visible: !Theme.rose && !Theme.mxBleed
             anchors.fill: parent; radius: Theme.r2
-            color: r.hot ? Theme.soften(r.danger ? Theme.danger : Theme.accent, Theme.gVeil) : "transparent"
-            border.width: r.hot ? 1 : 0; border.color: Theme.soften(Theme.lookSeam, Theme.aBorder)
+            color: r.hot ? Theme.soften(r.danger ? Theme.dangerMi : Theme.accent, Theme.gVeil) : "transparent"
+            border.width: r.hot ? 1 : 0; border.color: Theme.soften(Theme.uiSeam, Theme.aBorder)
             Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
         }
         // the house hover (wash + 1 px sheen over Theme.durHover) and press dim, as every row and tile
-        HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: r.taps && rHov.hovered; pressed: r.taps && rTap.pressed }
+        HoverWash { visible: !Theme.mxBleed; anchors.fill: parent; anchors.leftMargin: -r.bleed; anchors.rightMargin: -r.bleed
+            radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
+            hovered: r.taps && (rHov.hovered || (Theme.rose && r.activeFocus)); pressed: r.taps && rTap.pressed }
         HoverHandler { id: rHov; cursorShape: r.taps ? Qt.PointingHandCursor : Qt.ArrowCursor }
         // a tap that lands on the row's own control (the switch in the slot) belongs to that control, not to the row:
         // both handlers fire for one click, so a switch row (Do Not Disturb) toggled twice and did nothing
@@ -415,42 +461,64 @@ Item {
         Keys.onSpacePressed:  function (e) { r.keyTap(e); }
         Keys.onMenuPressed: { var rows = r.menuRows ? r.menuRows() : []; if (rows && rows.length > 0) Menu.openAtPointer(rows, null, r.title, 0, 0); }
         Glyph {
-            activeFocusOnTab: r.iconTaps
-            Accessible.role: Accessible.Button
-            Accessible.name: r.title
-            Accessible.focusable: true
-            Accessible.onPressAction: r.iconTapped()
-            Keys.onReturnPressed: function (e) { r.iconTapped(); e.accepted = true; }
-            Keys.onSpacePressed: function (e) { r.iconTapped(); e.accepted = true; }
-            FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
-            visible: r.icon !== ""
+            visible: r.icon !== "" && !Theme.rose && !Theme.mxBleed
             name: r.icon; x: Theme.s4; y: Math.round((r.height - 28) / 2); size: 28
             HoverHandler { enabled: r.iconTaps; cursorShape: Qt.PointingHandCursor }
             TapHandler { enabled: r.iconTaps; onTapped: r.iconTapped() }
         }
+        // ROSE (PORT.md 3.6): the row's icon is THE icon chip (decision #95) in the rose tint; a blush ring on hover.
+        // An empty state's chip is a well with a dim glyph.
+        MbPool { visible: Theme.mxBleed && r.icon !== ""; x: 0; y: Math.round((r.height - 28) / 2); width: 28; height: 28; kind: "chip"; radius: 9; wear: false
+            Glyph { anchors.centerIn: parent; name: r.icon; size: 16; color: r.empty ? Theme.mbT3 : Theme.mbW }
+            HoverHandler { enabled: r.iconTaps; cursorShape: Qt.PointingHandCursor }
+            TapHandler { enabled: r.iconTaps; onTapped: r.iconTapped() } }
+        MbDot { visible: Theme.mxBleed && r.current; x: r.width - 5 - (slot.width > 0 ? slot.width + Theme.s6 : (trail.visible ? trail.width + Theme.s6 : Theme.s4)); y: Math.round((r.height - 5) / 2) }
+        IconChip { mx: Theme.mx; matte: true;
+            visible: r.icon !== "" && Theme.rose && !r.empty && !Theme.mxBleed
+            x: 0; y: Math.round((r.height - 28) / 2); size: 28; inset: 0
+            glyph: Theme.rose && !r.empty ? r.icon : ""
+            hot: r.hot || r.current; tone: r.current ? Theme.weaveGlow : Theme.roseBlush      // the one in use wears copper
+            HoverHandler { enabled: r.iconTaps; cursorShape: Qt.PointingHandCursor }
+            TapHandler { enabled: r.iconTaps; onTapped: r.iconTapped() }
+        }
+        Item {
+            visible: r.icon !== "" && Theme.rose && r.empty && !Theme.mxBleed
+            x: 0; y: Math.round((r.height - 28) / 2); width: 28; height: 28
+            CutRectFine { anchors.fill: parent; radius: Math.round(28 * Theme.chipRadiusK)
+                gradTop: Theme.wellTop; gradMid: Theme.wellTop; gradFoot: Theme.wellFoot
+                borderWidth: 1; borderColor: Theme.roseEdgeCool }
+            Glyph { anchors.centerIn: parent; name: r.icon; size: 16; color: Theme.swLabel }
+        }
         Column {
             x: r.lead; y: Math.round((r.height - height) / 2)
-            width: r.width - x - (slot.width > 0 ? slot.width + Theme.s6 : (trail.visible ? trail.width + Theme.s6 + Theme.s4 : Theme.s6))
+            width: r.width - x - (slot.width > 0 ? slot.width + Theme.s6 : (trail.visible ? trail.width + Theme.s6 + (Theme.rose ? 0 : Theme.s4) : (Theme.rose ? 0 : Theme.s6)))
             T { width: parent.width; text: r.title; elide: Text.ElideRight; lineHeight: 20
-                color: r.danger && r.hot ? Theme.danger : Theme.text }
-            T { visible: r.sub !== ""; width: parent.width; text: r.sub; elide: Text.ElideRight; color: Theme.textMuted
+                color: Theme.mxBleed ? (r.empty ? Theme.mbT3 : Theme.mbW) : r.danger && r.hot ? Theme.dangerMi : (Theme.rose && r.empty ? Theme.swLabel : Theme.swText) }
+            T { visible: r.sub !== ""; width: parent.width; text: r.sub; elide: Text.ElideRight; color: Theme.mxBleed ? Theme.mbT3 : Theme.swBody
                 font.pixelSize: Theme.tCaption; lineHeight: 14 }
         }
         T { id: trail; visible: r.trailing !== "" && slot.children.length === 0
-            x: r.width - width - Theme.s6; y: Math.round((r.height - height) / 2)
-            text: r.trailing; color: Theme.textMuted; font.pixelSize: Theme.tLabel; lineHeight: 16 }
+            x: r.width - width - (Theme.rose ? 0 : Theme.s6); y: Math.round((r.height - height) / 2)
+            text: r.trailing; color: Theme.mxBleed ? (r.hot ? Theme.mbW : Theme.mbT2) : Theme.rose && r.hot ? Theme.swText : Theme.swBody; font.pixelSize: Theme.tLabel; lineHeight: 16 }
         Item { id: slot; x: r.width - width - r.slotInset; y: Math.round((r.height - height) / 2)
             width: childrenRect.width; height: childrenRect.height }
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: r.activeFocus; color: "transparent"
-            border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+        SmoothRect { anchors.fill: parent; anchors.leftMargin: -r.bleed - (Theme.rose ? 2 + Theme.focusW : 0); anchors.rightMargin: anchors.leftMargin
+            anchors.topMargin: Theme.rose ? -2 - Theme.focusW : 0; anchors.bottomMargin: anchors.topMargin
+            radius: Theme.rose ? Theme.rPlate + 2 + Theme.focusW : Theme.r2; visible: r.activeFocus && !Theme.mxBleed; color: "transparent"
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.weaveGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
     }
     // a small text action inside a row or under a list ("Disconnect", "Rescan")
     component Link: T {
         id: lk
         property bool danger: false
         signal tapped()
-        color: lkHov.hovered ? (lk.danger ? Theme.danger : Theme.text) : Theme.textMuted
+        color: Theme.mxBleed ? (lkHov.hovered ? Theme.mbW : Theme.mbT2) : lkHov.hovered ? (lk.danger ? Theme.dangerMi : (Theme.rose ? Theme.roseWhite : Theme.swText)) : Theme.swBody
         font.pixelSize: Theme.tLabel; lineHeight: 20
+        // ROSE (PORT.md 3.6): a link is white on hover with a 1 px blush underline 3 px under the text
+        Rectangle { visible: Theme.rose && !lk.danger && !Theme.mxBleed; x: 0; width: Math.ceil(lk.contentWidth); height: 1
+            y: Math.round(lk.baselineOffset) + 3; color: Theme.soften(Theme.roseBlush, 0.75)
+            opacity: lkHov.hovered || lk.activeFocus ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
         HoverHandler { id: lkHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: lk.tapped() }
         activeFocusOnTab: true
@@ -460,11 +528,11 @@ Item {
         Keys.onReturnPressed: lk.tapped()
         Keys.onSpacePressed: lk.tapped()
         Rectangle { anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 1 } height: 1
-            visible: lk.activeFocus; color: Theme.accent }
+            visible: lk.activeFocus && !Theme.rose; color: Theme.accent }
     }
     // a sub-label inside an opened section ("Saved", "Nearby")
     component SubLabel: T {
-        color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 20; leftPadding: Theme.s4
+        color: Theme.swLabel; font.pixelSize: Theme.tCaption; lineHeight: 20; leftPadding: fly.inX
         font.letterSpacing: 1.0; font.capitalization: Font.AllUppercase
     }
     // four rising bars: how well the radio hears a nearby device (BtModel.signal), quiet when unknown
@@ -478,7 +546,7 @@ Item {
             Rectangle { required property int index
                 x: index * 5; width: 3; radius: 1
                 height: 4 + index * 3; y: sbars.height - height
-                color: index < sbars.bars ? Theme.text : Theme.soften(Theme.textDim, 0.35) } }
+                color: index < sbars.bars ? Theme.swText : Theme.soften(Theme.swLabel, 0.35) } }
     }
     // a quick tile (FxChip): tap toggles, right-click arranges
     component Chip: SmoothRect {
@@ -487,30 +555,44 @@ Item {
         property string icon: ""
         property string label: ""
         property string state: ""
+        property string stateFull: ""         // the unabbreviated state, for the accessible description
         property string badge: ""             // a live figure top right (signal %, battery, held count)
         property bool on: false
         signal tapped()
         signal contextRequested()
-        radius: Theme.r2
+        radius: Theme.rose ? Theme.rPlate : Theme.r2
+        MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: c.on ? "deep" : (Theme.glassRich ? "soft" : "tile"); plain: false; radius: Theme.r2; hover: cHov.hovered; focused: c.activeFocus; wear: false; strength: cTap.pressed ? 1 : 0.92
+            MbDot { visible: c.on; x: parent.width - 5 - Theme.s4; y: Theme.s4 + 8; z: 2 } }
         // the ground says the STATE (lit = the look's accent); hover and press are HoverWash's, the same on a
         // lit and an unlit tile: a wash and a 1 px sheen in over Theme.durHover, a dim while pressed
-        color: c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint)
-        border.width: 1; border.color: c.on ? Theme.soften(Theme.copper, 0.80) : Theme.soften(Theme.text, Theme.aWash)
+        // ROSE (#97, PORT.md 3.1): the plate is RimLight (rest = the rim, hover = the rim wakes, on = the light
+        // rises from the foot); press sinks the whole tile 1 px
+        color: Theme.mxBleed ? "transparent" : Theme.rose ? "transparent" : (c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.swText, Theme.aFaint))
+        border.width: Theme.rose || Theme.mxBleed ? 0 : 1; border.color: c.on ? Theme.soften(Theme.weave, 0.80) : Theme.soften(Theme.swText, Theme.aWash)
         Behavior on color { ColorAnimation { duration: Theme.durQuick; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
-        HoverWash { anchors.fill: parent; radius: c.radius; hovered: cHov.hovered; pressed: cTap.pressed }
-        Glyph { x: Theme.s4 + Theme.s2; y: Theme.s4 + Theme.s2; size: 20; name: c.icon }
-        SmoothRect { visible: c.badge !== ""; height: 18; width: bdg.implicitWidth + 12; radius: 9
+        readonly property bool roseLit: Theme.rose && (c.on || cHov.hovered)
+        transform: Translate { y: Theme.rose && cTap.pressed ? 1 : 0 }
+        RimLight { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.rPlate; on: c.on; hot: cHov.hovered; pressed: cTap.pressed }
+        HoverWash { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: c.radius; hovered: cHov.hovered; pressed: cTap.pressed }
+        Glyph { x: Theme.s4 + Theme.s2; y: Theme.s4 + Theme.s2; size: 20; name: c.icon
+            color: Theme.mxBleed ? Theme.mbW : Theme.rose ? (c.roseLit ? Theme.roseWhite : Theme.swBody) : Theme.swBase
+            Behavior on color { enabled: Theme.rose && !Theme.mxBleed; ColorAnimation { duration: Theme.durHover; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
+        SmoothRect { visible: c.badge !== "" && !Theme.mxBleed; height: 18; width: (Theme.rose ? Math.ceil(bdg.implicitWidth) : bdg.implicitWidth) + 12; radius: 9
             x: parent.width - width - Theme.s4; y: Theme.s4 + 1
-            color: c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.text, Theme.aFaint)
-            border.width: 1; border.color: Theme.soften(c.on ? Theme.lookSeam : Theme.text, c.on ? Theme.aFocus : Theme.aWash)
+            color: Theme.rose ? Theme.roseBadgeInk : (c.on ? Theme.soften(Theme.accent, Theme.aHover) : Theme.soften(Theme.swText, Theme.aFaint))
+            border.width: 1; border.color: Theme.rose ? (c.on ? Theme.soften(Theme.weaveGlow, 0.70) : Theme.soften(Theme.roseLavender, 0.20))
+                                                      : Theme.soften(c.on ? Theme.uiSeam : Theme.swText, c.on ? Theme.aFocus : Theme.aWash)
             T { id: bdg; anchors.centerIn: parent; text: c.badge; mono: true; lineHeight: 14
-                font.pixelSize: Theme.tCaption; color: c.on ? Theme.text : Theme.textMuted } }
-        // the label's allowance is half of the chip's 8 px padding: measured on the target laptop, "Night Light"
-        // (67 px hinted) stays on one line and "Keep Awake" (72 px) keeps its two lines, both as they are today
+                font.pixelSize: Theme.tCaption; color: c.on ? (Theme.rose ? Theme.roseWhite : Theme.swText) : Theme.swBody } }
+        MbT { visible: Theme.mxBleed && c.badge !== ""; anchors.right: parent.right; anchors.rightMargin: Theme.s4 + (c.on ? 11 : 0); y: Theme.s4 + 4; text: c.badge; px: 10; tone: 2 }
         Column { x: Theme.s4; y: parent.height - height - Theme.s4; width: parent.width - 2 * Theme.s4
-            T { width: Theme.textRoom(parent.width, Theme.s2); text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
-                font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15 }
-            T { width: parent.width; text: c.state; elide: Text.ElideRight; color: Theme.textMuted
+            T { width: parent.width; text: c.label; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                font.pixelSize: Theme.tLabel; font.weight: Font.Medium; lineHeight: 15
+                color: Theme.mxBleed ? Theme.mbW : Theme.rose && c.on ? Theme.roseWhite : Theme.swText
+                style: Theme.rose && c.on ? Text.Raised : Text.Normal; styleColor: Theme.roseShadowInk }
+            T { width: parent.width; text: c.state; elide: Text.ElideRight
+                color: Theme.mxBleed ? Theme.mbT3 : Theme.rose ? (c.on ? Theme.roseWhite : Theme.swLabel) : Theme.swBody
+                style: Theme.rose && c.on ? Text.Raised : Text.Normal; styleColor: Theme.roseShadowInk
                 font.pixelSize: Theme.tCaption; lineHeight: 13 } }
         HoverHandler { id: cHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: cTap; onTapped: c.tapped() }
@@ -518,7 +600,7 @@ Item {
         activeFocusOnTab: true
         Accessible.role: Accessible.Button
         Accessible.name: c.label
-        Accessible.description: c.badge !== "" ? c.state + ", " + c.badge : c.state
+        Accessible.description: { var st = c.stateFull !== "" ? c.stateFull : c.state; return c.badge !== "" ? st + ", " + c.badge : st; }
         Accessible.checkable: true
         Accessible.checked: c.on
         Accessible.focusable: true
@@ -527,8 +609,9 @@ Item {
         Keys.onEnterPressed: c.tapped()
         Keys.onSpacePressed: c.tapped()
         Keys.onMenuPressed: c.contextRequested()
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: c.activeFocus; color: "transparent"
-            border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+        SmoothRect { anchors.fill: parent; anchors.margins: Theme.rose ? -2 - Theme.focusW : 0; radius: Theme.rose ? Theme.rPlate + 2 + Theme.focusW : Theme.r2
+            visible: c.activeFocus && !Theme.mxBleed; color: "transparent"
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.weaveGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
     }
 
 
@@ -539,10 +622,20 @@ Item {
         property bool big: false
         property bool lit: true
         signal tapped()
-        width: big ? 44 : 36; height: big ? 44 : 36; radius: big ? width / 2 : Theme.r2
-        color: big ? Theme.soften(Theme.accent, tbHov.hovered ? Theme.gVeil : Theme.aHover) : "transparent"
-        border.width: big ? 1 : 0; border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+        width: big ? 44 : 36; height: big ? 44 : 36; radius: big ? width / 2 : (Theme.rose ? Theme.rPlate : Theme.r2)
+        color: Theme.mxBleed ? (big && tb.lit ? (tbTap.pressed ? Theme.mbT2 : tbHov.hovered ? Theme.mbT1 : Theme.mbW) : "transparent") : Theme.rose ? "transparent" : (big ? Theme.soften(Theme.accent, tbHov.hovered ? Theme.gVeil : Theme.aHover) : "transparent")
+        border.width: Theme.rose || Theme.mxBleed ? 0 : (big ? 1 : 0); border.color: Theme.soften(Theme.uiSeam, Theme.aFocus)
         opacity: tb.lit ? 1 : 0.35
+        // ROSE (PORT.md 3.1): the play key is a round plate, lit while it plays; prev / next are bare icons that get a
+        // 40 px r 10 plate on hover. Press sinks the key 1 px.
+        transform: Translate { y: Theme.rose && tbTap.pressed && tb.lit ? 1 : 0 }
+        MbPool { visible: Theme.mxBleed && !tb.big; anchors.centerIn: parent; width: 36; height: 36; kind: "none"; radius: 12; hover: tbHov.hovered && tb.lit; wear: false; feather: Theme.mbRow }
+        RimLight { mx: Theme.mx; visible: Theme.rose && tb.big && !Theme.mxBleed; anchors.fill: parent; radius: width / 2; playKey: true
+            on: MediaSource.playing; hot: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit }
+        RimLight { mx: Theme.mx; visible: Theme.rose && !tb.big && !Theme.mxBleed; anchors.centerIn: parent; width: 40; height: 40; radius: Theme.rPlate
+            hot: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit; spill: 0
+            opacity: tbHov.hovered && tb.lit ? 1 : 0
+            Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } } }
         Accessible.role: Accessible.Button
         Accessible.name: ({ "prev": qsTr("Previous track"), "next": qsTr("Next track"), "play": qsTr("Play"), "pause": qsTr("Pause") })[tb.icon] || tb.icon
         Accessible.focusable: tb.lit
@@ -550,10 +643,11 @@ Item {
         activeFocusOnTab: tb.lit
         Keys.onReturnPressed: if (tb.lit) tb.tapped()
         Keys.onSpacePressed: if (tb.lit) tb.tapped()
-        SmoothRect { anchors.fill: parent; anchors.margins: -2; radius: tb.radius + 2; visible: tb.activeFocus; color: "transparent"
-            border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
-        HoverWash { anchors.fill: parent; radius: tb.radius; hovered: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit }
-        Glyph { anchors.centerIn: parent; name: tb.icon; size: tb.big ? 20 : 18 }
+        SmoothRect { anchors.fill: parent; anchors.margins: Theme.rose ? -2 - Theme.focusW : -2; radius: tb.radius + (Theme.rose ? 2 + Theme.focusW : 2); visible: tb.activeFocus && !Theme.mxBleed; color: "transparent"
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.weaveGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) }
+        HoverWash { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: tb.radius; hovered: tbHov.hovered && tb.lit; pressed: tbTap.pressed && tb.lit }
+        Glyph { anchors.centerIn: parent; name: tb.icon; size: tb.big ? 20 : 18
+            color: Theme.mxBleed ? (tb.big ? Theme.mbK0 : Theme.mbW) : Theme.rose && (tb.big || (tbHov.hovered && tb.lit)) ? Theme.roseWhite : Theme.swBase }
         HoverHandler { id: tbHov; cursorShape: tb.lit ? Qt.PointingHandCursor : Qt.ArrowCursor }
         TapHandler { id: tbTap; enabled: tb.lit; onTapped: tb.tapped() }
     }
@@ -566,13 +660,17 @@ Item {
         property real pos: 0
         Timer { interval: 1000; repeat: true; triggeredOnStart: true; running: np.visible && MediaSource.hasPlayer
             onTriggered: if (fly.host && fly.host.mpPosNow) np.pos = fly.host.mpPosNow() }
-        SmoothRect { anchors.fill: parent; radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
-        Rectangle { anchors.fill: parent; radius: Theme.r2; color: "transparent"; antialiasing: true
+        MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "tile"; radius: Theme.r2; wear: false }
+        SmoothRect { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.r2
+            color: Theme.soften(Theme.swText, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.swText, Theme.aWash) }
+        Rectangle { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.r2; color: "transparent"; antialiasing: true
             gradient: Gradient { orientation: Gradient.Vertical
                 GradientStop { position: 0; color: Theme.soften(Theme.accent, Theme.aFaint) }
                 GradientStop { position: 1; color: "transparent" } } }
-        MediaArt { x: Theme.s5; y: Theme.s5; width: 76; height: 76; art: fly.h("mpArt", ""); seed: MediaSource.title + MediaSource.artist }
+        // ROSE (PORT.md 3.1): the Now Playing card is a still plate, its rim at .56
+        RimLight { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.rPlate; still: true; rimFloor: 0.56; spill: 0 }
+        MediaArt { x: Theme.s5; y: Theme.s5; width: 76; height: 76; art: fly.h("mpArt", ""); seed: MediaSource.title + MediaSource.artist
+            radius: Theme.rose ? Theme.rIn : Theme.r2 }
         Column { x: Theme.s5 + 76 + Theme.s5; y: Theme.s5; width: parent.width - x - Theme.s5; spacing: 1
             Row { spacing: Theme.s3; height: 16
                 // four bars that move with the song while it plays (the house "playing" mark)
@@ -581,31 +679,31 @@ Item {
                         delegate: Rectangle { required property int index
                             width: 2; radius: 1; anchors.bottom: parent.bottom
                             height: MediaSource.playing ? 4 + Math.round(8 * Math.abs(Math.sin(np.pos * (1.3 + index * 0.7) + index))) : 3
-                            color: MediaSource.playing ? Theme.accent : Theme.textDim } } }
+                            color: Theme.mxBleed ? (MediaSource.playing ? Theme.mbW : Theme.mbT3) : MediaSource.playing ? (Theme.rose ? Theme.roseAt(index / 3) : Theme.accent) : Theme.swLabel } } }
                 T { text: (fly.h("mpSource", "") || qsTr("Player")) + " · " + (MediaSource.playing ? qsTr("Playing") : qsTr("Paused"))
-                    color: Theme.textDim; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; font.letterSpacing: 1.0
+                    color: Theme.swLabel; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; font.letterSpacing: 1.0
                     font.capitalization: Font.AllUppercase; lineHeight: 16; elide: Text.ElideRight } }
             T { width: parent.width; text: MediaSource.displayTitle; elide: Text.ElideRight; font.weight: Font.Medium
                 font.pixelSize: Theme.tBody + 1; lineHeight: 22 }
-            T { width: parent.width; text: MediaSource.displaySubtitle; elide: Text.ElideRight; color: Theme.textMuted; lineHeight: 18 }
+            T { width: parent.width; text: MediaSource.displaySubtitle; elide: Text.ElideRight; color: Theme.swBody; lineHeight: 18 }
             T { visible: fly.h("mpAlbum", "") !== ""; width: parent.width; text: fly.h("mpAlbum", ""); elide: Text.ElideRight
-                color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 16 }
+                color: Theme.swLabel; font.pixelSize: Theme.tCaption; lineHeight: 16 }
         }
         Bar { id: scrub; x: Theme.s5; y: 94; width: parent.width - 2 * Theme.s5
             value: np.len > 0 ? Math.min(1, np.pos / np.len) : 0
             opacity: MediaSource.canSeek ? 1 : 0.4
             onMoved: function (v) { if (MediaSource.canSeek) { np.pos = v * np.len; MediaSource.seekFraction(v); } } }
         T { x: Theme.s5; y: 112; mono: true; text: fly.fmtTime(scrub.dragging ? scrub.shown * np.len : np.pos)
-            color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 14 }
+            color: Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 14 }
         T { x: parent.width - width - Theme.s5; y: 112; mono: true; text: np.len > 0 ? "-" + fly.fmtTime(np.len - np.pos) : "live"
-            color: Theme.textDim; font.pixelSize: Theme.tCaption; lineHeight: 14 }
+            color: Theme.swLabel; font.pixelSize: Theme.tCaption; lineHeight: 14 }
         Row { x: Math.round((parent.width - width) / 2); y: 130; spacing: Theme.s6
             TBtn { icon: "prev"; lit: MediaSource.canGoPrevious; onTapped: MediaSource.previous() }
             TBtn { big: true; icon: MediaSource.playing ? "pause" : "play"; lit: MediaSource.canTogglePlaying; onTapped: MediaSource.togglePlaying() }
             TBtn { icon: "next"; lit: MediaSource.canGoNext; onTapped: MediaSource.next() } }
         Link { x: Theme.s5; y: 144; text: qsTr("Open Media"); font.pixelSize: Theme.tCaption
             onTapped: { fly.collapse(); Bus.openMedia(); } }
-        T { x: parent.width - width - Theme.s5; y: 144; text: fly.h("outputName", "") || ""; color: Theme.textDim
+        T { x: parent.width - width - Theme.s5; y: 144; text: fly.h("outputName", "") || ""; color: Theme.swLabel
             font.pixelSize: Theme.tCaption; lineHeight: 28; visible: text !== "" }
         TapHandler { acceptedButtons: Qt.RightButton
             onTapped: Menu.openAtPointer([
@@ -617,19 +715,23 @@ Item {
         id: lc
         width: col.width; height: 84
         readonly property var hist: Sys.histNet || []
-        SmoothRect { anchors.fill: parent; radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
+        MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "tile"; radius: Theme.r2; wear: false }
+        SmoothRect { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.r2
+            color: Theme.soften(Theme.swText, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.swText, Theme.aWash) }
+        // ROSE (PORT.md 3.3): what holds data is a carved well
+        RoseWell { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.rPlate }
         Column { x: Theme.s5; y: Theme.s4; width: 120; spacing: 0
-            T { text: qsTr("Throughput"); color: Theme.textDim; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+            T { text: qsTr("Throughput"); color: Theme.swLabel; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                 font.letterSpacing: 1.0; font.capitalization: Font.AllUppercase; lineHeight: 16 }
             T { text: Sys.netText || "—"; mono: true; font.pixelSize: Theme.tBody + 3; lineHeight: 26 }
-            T { text: fly.wifiNow ? qsTr("Signal %1%").arg(Sys.wifiPct(fly.wifiNow)) : ""; color: Theme.textMuted
+            T { text: fly.wifiNow ? qsTr("Signal %1%").arg(Sys.wifiPct(fly.wifiNow)) : ""; color: Theme.swBody
                 font.pixelSize: Theme.tCaption; lineHeight: 16 } }
         SetSpark { x: 140; y: Theme.s4; width: parent.width - 140 - Theme.s5; height: parent.height - 2 * Theme.s4
             values: lc.hist; lo: 0; hi: 100 }
     }
 
     // ══ the card ════════════════════════════════════════════════════════════════════════════
+    DeepShadow { anchors.fill: parent; radius: Theme.r3 }
     StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; seam: true; floorOn: false }
     // a click on the card's own ground must not fall through to whatever dismisses the flyout
     MouseArea { anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }
@@ -639,25 +741,53 @@ Item {
         id: hdr
         x: 0; y: 0; width: parent.width; height: 72
         Item {
-            activeFocusOnTab: true
-            Accessible.role: Accessible.Button
-            Accessible.name: qsTr("Open account settings")
-            Accessible.focusable: true
-            Accessible.onPressAction: if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account")
-            Keys.onReturnPressed: function (e) { if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account"); e.accepted = true; }
-            Keys.onSpacePressed: function (e) { if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account"); e.accepted = true; }
-            FocusRing { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2; active: parent.activeFocus }
             id: who
             x: Theme.s8; y: 16; height: 40
-            width: Math.min(hdr.width - Theme.s8 - (hdr.width - (batt.visible ? batt.x : pw.x)) - Theme.s4, av.width + Theme.s4 + Math.max(whoName.implicitWidth, whoHost.implicitWidth) + Theme.s4)
+            width: Math.min(hdr.width - Theme.s8 - (hdr.width - (batt.visible ? batt.x : pw.x)) - Theme.s4, av.width + Theme.s4 + Math.max(whoName.implicitWidth, whoHost.implicitWidth))
             // it opens Account, so it answers the pointer like a row: the house wash + sheen and press dim,
             // s2 around the avatar and the name (it stays s2 clear of the battery chip: `width` keeps s4)
-            HoverWash { anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.r2
+            MbPool { visible: Theme.mxBleed; anchors.fill: parent; anchors.margins: -Theme.s2; kind: "none"; radius: Theme.r2; hover: whoHov.hovered || whoTap.pressed; wear: false; feather: Theme.mbRow }
+            HoverWash { visible: !Theme.mxBleed; anchors.fill: parent; anchors.margins: -Theme.s2; radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
+                radiusL: Theme.rose ? height / 2 : -1          // round on the avatar's side
                 hovered: whoHov.hovered; pressed: whoTap.pressed }
-            SmoothRect { id: av; width: 40; height: 40; radius: 20
-                color: Theme.soften(Theme.accent, Theme.aHover); border.width: 1; border.color: Theme.lookSeam
+            MbPool { visible: Theme.mxBleed; x: 0; y: 0; width: 40; height: 40; kind: "deep"; plain: true; radius: 20; wear: false; reading: false
+                // glass_tone (12-12, the owner: the avatar "still looks weird"): no feathered black hole. A crisp avatar disc: the
+                // glass's own plum lit from the upper left (as every glass body is), a fine white rim, the initial in white.
+                strength: Theme.glassTone ? 0 : 1
+                Rectangle { visible: Theme.glassTone; anchors.fill: parent; radius: width / 2; antialiasing: true
+                    gradient: Gradient {
+                        GradientStop { position: 0.0; color: "#3E1839" }
+                        GradientStop { position: 1.0; color: "#14061A" } }
+                    border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16) }
+                // richglass-1212: the initial (av is hidden in this look, and its letter went with it: an empty black circle)
+                T { visible: Theme.mxBleed && !(Sys.hasFace && face.status === Image.Ready); anchors.fill: parent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                    text: String(fly.h("userName", "") || "?").charAt(0).toUpperCase(); color: Theme.mbW; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold }
+                Image { visible: Theme.mxBleed && Sys.hasFace && status === Image.Ready; anchors.fill: parent; anchors.margins: 1; source: Theme.mxBleed ? face.source : ""; sourceSize: face.sourceSize; fillMode: Image.PreserveAspectCrop; cache: false
+                    layer.enabled: true; layer.effect: MultiEffect { maskEnabled: true; maskSource: faceMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 } } }
+            SmoothRect { id: av; width: 40; height: 40; radius: 20; opacity: Theme.mxBleed ? 0 : 1
+                color: Theme.rose ? Theme.roseInk : Theme.soften(Theme.accent, Theme.aHover); border.width: Theme.rose ? 0 : 1; border.color: Theme.uiSeam
+                // ROSE (PORT.md 3.6): a dark disc, cobalt leaning in from the lower left and rose from the upper right,
+                // the rim at full
+                Loader { active: Theme.rose; anchors.fill: parent
+                    sourceComponent: Item {
+                        Shape { anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
+                            ShapePath { strokeColor: "transparent"
+                                fillGradient: RadialGradient { centerX: 3; centerY: 37; focalX: 3; focalY: 37; centerRadius: 24
+                                    GradientStop { position: 0; color: Theme.soften(Theme.roseCobalt, 0.62) }
+                                    GradientStop { position: 1; color: Theme.soften(Theme.roseCobalt, 0) } }
+                                PathRectangle { x: 0; y: 0; width: 40; height: 40; radius: 20 } } }
+                        Shape { anchors.fill: parent; preferredRendererType: Shape.CurveRenderer
+                            ShapePath { strokeColor: "transparent"
+                                fillGradient: RadialGradient { centerX: 37; centerY: 3; focalX: 37; focalY: 3; centerRadius: 24
+                                    GradientStop { position: 0; color: Theme.soften(Theme.rosePink, 0.56) }
+                                    GradientStop { position: 1; color: Theme.soften(Theme.rosePink, 0) } }
+                                PathRectangle { x: 0; y: 0; width: 40; height: 40; radius: 20 } } }
+                        RimLight { mx: Theme.mx; anchors.fill: parent; radius: 20; body: false; still: true; rimRest: 1; spill: 0; ignite: false }
+                    } }
                 T { anchors.centerIn: parent; visible: !face.visible
                     text: String(fly.h("userName", "") || "?").charAt(0).toUpperCase()
+                    color: Theme.mxBleed ? Theme.mbW : Theme.rose ? Theme.roseWhite : Theme.swText
+                    style: Theme.rose && !Theme.mxBleed ? Text.Raised : Text.Normal; styleColor: Theme.roseShadowInk
                     font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; lineHeight: 20 }
                 Image { id: face; anchors.fill: parent; anchors.margins: 1
                     visible: Sys.hasFace && status === Image.Ready
@@ -665,42 +795,56 @@ Item {
                     sourceSize: Qt.size(Math.round(40 * fly.dpr), Math.round(40 * fly.dpr))
                     fillMode: Image.PreserveAspectCrop; cache: false
                     layer.enabled: true
-                    layer.textureSize: Theme.texSize(width, height)
                     layer.effect: MultiEffect { maskEnabled: true; maskSource: faceMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 } }
-                Item { id: faceMask; anchors.fill: face; layer.enabled: true; layer.textureSize: Theme.texSize(width, height); visible: false
+                Item { id: faceMask; anchors.fill: face; layer.enabled: true; visible: false
                     Rectangle { anchors.fill: parent; radius: width / 2 } }
             }
             Column { x: av.width + Theme.s4; y: 0; height: 40; width: parent.width - x
                 T { id: whoName; width: parent.width; elide: Text.ElideRight; text: fly.h("userName", "") || "…"
                     font.pixelSize: Theme.tHead; font.weight: Font.DemiBold; lineHeight: 22 }
                 T { id: whoHost; width: parent.width; elide: Text.ElideRight; text: fly.h("hostName", "")
-                    color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 16 } }
+                    color: Theme.mxBleed ? Theme.mbT3 : Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 16 } }
             HoverHandler { id: whoHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: whoTap; onTapped: if (fly.host && fly.host.openQmlSettings) fly.host.openQmlSettings("account") }
         }
-        SmoothRect { Accessible.role: Accessible.Button; Accessible.name: qsTr("Power menu"); Accessible.focusable: true; Accessible.onPressAction: { fly.collapse(); Bus.togglePower(); } FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus } id: pw; x: parent.width - Theme.s8 - width; y: 18; width: 36; height: 36; radius: Theme.r2
-            color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
-            HoverWash { anchors.fill: parent; radius: pw.radius; hovered: pwHov.hovered; pressed: pwTap.pressed }
+        SmoothRect { id: pw; x: parent.width - Theme.s8 - width; y: 18; width: 36; height: 36; radius: Theme.rose ? Theme.rPlate : Theme.r2
+            MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "soft"; radius: Theme.r2; hover: pwHov.hovered || pwTap.pressed; focused: pw.activeFocus; wear: false; feather: Theme.mbRow }
+            color: Theme.mxBleed || Theme.rose ? "transparent" : Theme.soften(Theme.swText, Theme.aFaint); border.width: Theme.rose || Theme.mxBleed ? 0 : 1; border.color: Theme.soften(Theme.swText, Theme.aWash)
+            transform: Translate { y: Theme.rose && pwTap.pressed ? 1 : 0 }
+            RimLight { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.rPlate; heat: true; hot: pwHov.hovered; pressed: pwTap.pressed }
+            HoverWash { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: pw.radius; hovered: pwHov.hovered; pressed: pwTap.pressed }
             // the one accented control of the card (owner's polish: "only power accented"): its glyph in the
             // look's accent token, Theme.tealGlow (#ffa500 on Magma, #5cc6ea on Glacier); every other glyph textBase
-            Glyph { anchors.centerIn: parent; name: "shutdown"; color: Theme.copperGlow }
+            Glyph { anchors.centerIn: parent; name: "shutdown"; color: Theme.mxBleed ? Theme.mbW : Theme.rose && pwHov.hovered ? Theme.roseHeatHot : Theme.weaveGlow }
             HoverHandler { id: pwHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { id: pwTap; onTapped: { fly.collapse(); Bus.togglePower(); } }
             activeFocusOnTab: true
             Keys.onReturnPressed: { fly.collapse(); Bus.togglePower(); }
             Keys.onSpacePressed: { fly.collapse(); Bus.togglePower(); }
-            SmoothRect { anchors.fill: parent; radius: Theme.r2; visible: pw.activeFocus; color: "transparent"
-                border.width: Theme.focusW; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) } }
+            SmoothRect { anchors.fill: parent; anchors.margins: Theme.rose ? -2 - Theme.focusW : 0; radius: Theme.rose ? Theme.rPlate + 2 + Theme.focusW : Theme.r2
+                visible: pw.activeFocus && !Theme.mxBleed; color: "transparent"
+                border.width: Theme.focusW; border.color: Theme.rose ? Theme.weaveGlow : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA) } }
         SmoothRect { id: batt; visible: Sys.hasBattery
             x: pw.x - Theme.s4 - width; y: 22; width: 66 + 8; height: 28; radius: 14
-            color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash)
+            MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "soft"; plain: true; radius: 14; wear: false; feather: Theme.mbRow }
+            color: Theme.mxBleed || Theme.rose ? "transparent" : Theme.soften(Theme.swText, Theme.aFaint); border.width: Theme.rose || Theme.mxBleed ? 0 : 1; border.color: Theme.soften(Theme.swText, Theme.aWash)
+            RimLight { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: 14; still: true; spill: 0 }
             Glyph { x: Theme.s4 + 2; y: 6; name: "battery"
-                color: (Sys.batteryPercent <= BatteryWatch.lowPercent && !Sys.batteryCharging) ? Theme.danger : Theme.ok }
+                color: Theme.mxBleed ? Theme.mbW : (Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? Theme.dangerMi : Theme.okMi }
             T { x: 30; y: 6; width: 36; text: Sys.batteryPercent + "%"; font.pixelSize: Theme.tLabel; lineHeight: 16 } }
-        Rectangle { x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.soften(Theme.lookSeam, 0.5) }
+        Rectangle { visible: !Theme.rose && !Theme.mxBleed; x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.soften(Theme.uiSeam, 0.5) }
             GradientStop { position: 0.6; color: Theme.soften(Theme.accent, 0.4) }
-            GradientStop { position: 1; color: Theme.soften(Theme.copper, 0.75) } } }
+            GradientStop { position: 1; color: Theme.soften(Theme.weave, 0.75) } } }
+        // ROSE (PORT.md 3.6 + decision #99): the header rule, cobalt .85 -> violet .50 -> copper .85 (it always ended copper)
+        Rectangle { visible: Theme.mxBleed; x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.mbA(0) }
+            GradientStop { position: 0.5; color: Theme.mbA(0.07) }
+            GradientStop { position: 1; color: Theme.mbA(0) } } }
+        Rectangle { visible: Theme.rose && !Theme.mxBleed; x: Theme.s8; y: 71; width: parent.width - 2 * Theme.s8; height: 1; gradient: Gradient { orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Theme.soften(Theme.roseCobalt, 0.85) }
+            GradientStop { position: 0.5; color: Theme.soften(Theme.roseViolet, 0.50) }
+            GradientStop { position: 1; color: Theme.soften(Theme.weave, 0.85) } } }
     }
 
     // ── the one scrolling column ──
@@ -732,6 +876,7 @@ Item {
                             // Wi-Fi says its STATE here, as approved ("Connected"); the network's name is
                             // one section down, where there is room for it
                             state: fly.tileState(qt.key)
+                            stateFull: qt.key === "dnd" && Sys.modeHold ? qsTr("%1 is on").arg(Sys.modeLabel) : ""
                             badge: fly.tileBadge(qt.key)
                             on: fly.host ? fly.host.tileActive(qt.key) : false
                             onTapped: if (fly.host && fly.host.tileEnabled(qt.key)) fly.host.tileTap(qt.key)
@@ -769,7 +914,7 @@ Item {
                                 readonly property bool cur: fly.isActiveSink(sk.modelData)
                                 icon: "speaker"; current: sk.cur; rowH: 44
                                 title: Sys.sinkLabel(sk.modelData)
-                                slotInset: Theme.s6
+                                slotInset: fly.inSlot
                                 onTapped: Sys.setSink(sk.modelData)
                                 menuRows: function () { return [{ label: qsTr("Copy name"), action: function () { Run.copy(Sys.sinkLabel(sk.modelData)); } }]; }
                                 // the output the sound goes to now: the house status chip, as the Network page's
@@ -784,7 +929,7 @@ Item {
                                                             && Sys.sinkLabel(Sys.sink) === Sys.btLabel(hp.modelData)
                                 icon: "headphones"; current: !!hp.modelData.connected
                                 title: Sys.btLabel(hp.modelData); sub: Sys.btState(hp.modelData)
-                                slotInset: Theme.s6
+                                slotInset: fly.inSlot
                                 onTapped: Sys.btActivate(hp.modelData)
                                 SetChip { visible: hp.cur; text: qsTr("Active"); tone: "ok" } } }
                         SubLabel { visible: Sys.appStreams.length > 0; text: qsTr("Playing now") }
@@ -792,16 +937,16 @@ Item {
                             delegate: Column { id: ap
                                 required property var modelData
                                 width: col.width; spacing: 0
-                                T { leftPadding: Theme.s4; width: parent.width; elide: Text.ElideRight
+                                T { leftPadding: fly.inX; width: parent.width; elide: Text.ElideRight
                                     text: Sys.streamLabel(ap.modelData) + (Sys.streamDetail(ap.modelData) !== "" ? "  ·  " + Sys.streamDetail(ap.modelData) : "")
-                                    color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 16 }
+                                    color: Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                                 SliderLine { iconTaps: true
                                     icon: (ap.modelData.audio && ap.modelData.audio.muted) ? "vol-muted" : "vol-mid"
                                     value: ap.modelData.audio ? Math.min(1, ap.modelData.audio.volume) : 0
                                     onMoved: function (v) { Sys.setStreamVolume(ap.modelData, v); }
                                     onIconTapped: Sys.toggleStreamMute(ap.modelData) } } }
                         Item { width: parent.width; height: 28
-                            Link { x: Theme.s4; text: qsTr("Sound settings") + "  ›"
+                            Link { x: fly.inX; text: qsTr("Sound settings") + "  ›"
                                 onTapped: if (fly.host) fly.host.openQmlSettings("sound") } }
                     }
                 }
@@ -820,58 +965,63 @@ Item {
                     Column { visible: fly.opened === "network" && Sys.wifiOn; width: parent.width; spacing: Theme.s2
                         // what is happening right now, and the way out of it
                         Item { visible: Sys.wifiBusy || Sys.wifiNote.length > 0; width: parent.width; height: 28
-                            T { x: Theme.s4; width: parent.width - x - cancelLk.width - Theme.s6; elide: Text.ElideRight
-                                color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 28
+                            T { x: fly.inX; width: parent.width - x - cancelLk.width - Theme.s6; elide: Text.ElideRight
+                                color: Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 28
                                 text: Sys.wifiBusy
                                       ? (Sys.wifiBusyKind === "disconnect" ? qsTr("Disconnecting from %1…").arg(Sys.wifiBusyName)
                                          : (Sys.wifiBusyKind === "forget" ? qsTr("Forgetting %1…").arg(Sys.wifiBusyName)
                                             : qsTr("Connecting to %1…").arg(Sys.wifiBusyName)))
                                       : Sys.wifiNote }
-                            Link { id: cancelLk; anchors.right: parent.right; anchors.rightMargin: Theme.s4; y: 4
+                            Link { id: cancelLk; anchors.right: parent.right; anchors.rightMargin: fly.inX; y: 4
                                 visible: Sys.wifiBusy && (Sys.wifiBusyKind === "switch" || Sys.wifiBusyKind === "join")
                                 text: qsTr("Cancel"); onTapped: Sys.wifiCancel() } }
-                        Item { activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: qsTr("Dismiss network error: %1").arg(Sys.wifiErr); Accessible.focusable: true; Accessible.onPressAction: Sys.wifiClearError(); Keys.onReturnPressed: function (e) { Sys.wifiClearError(); e.accepted = true; }; Keys.onSpacePressed: function (e) { Sys.wifiClearError(); e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus } visible: Sys.wifiErr.length > 0 && fly.h("wifiJoinSsid", "").length === 0; width: parent.width
+                        Item { visible: Sys.wifiErr.length > 0 && fly.h("wifiJoinSsid", "").length === 0; width: parent.width
                             height: errT.implicitHeight + Theme.s2
-                            T { id: errT; x: Theme.s4; width: parent.width - 2 * Theme.s4; wrapMode: Text.WordWrap
-                                text: Sys.wifiErr; color: Theme.danger; font.pixelSize: Theme.tCaption; lineHeight: 16 }
+                            T { id: errT; x: fly.inX; width: parent.width - 2 * fly.inX; wrapMode: Text.WordWrap
+                                text: Sys.wifiErr; color: Theme.dangerMi; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                             TapHandler { onTapped: Sys.wifiClearError() } }
                         Item { visible: Sys.wifiAutoPaused; width: parent.width; height: 28
-                            T { x: Theme.s4; text: qsTr("Auto-connect is paused on this adapter"); color: Theme.textMuted
+                            T { x: fly.inX; text: qsTr("Auto-connect is paused on this adapter"); color: Theme.swBody
                                 font.pixelSize: Theme.tCaption; lineHeight: 28 }
-                            Link { anchors.right: parent.right; anchors.rightMargin: Theme.s4; y: 4
+                            Link { anchors.right: parent.right; anchors.rightMargin: fly.inX; y: 4
                                 text: qsTr("Turn on"); onTapped: Sys.wifiResumeAuto() } }
                         // the password, when a network asks for one
                         Column { visible: fly.h("wifiJoinSsid", "").length > 0; width: parent.width; spacing: Theme.s2
-                            T { leftPadding: Theme.s4; text: qsTr("Password for %1").arg(fly.h("wifiJoinSsid", ""))
-                                color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20 }
-                            SmoothRect { width: parent.width; height: 36; radius: Theme.r2
-                                color: Theme.soften(Theme.void_, Theme.aFocus); border.width: 1
-                                border.color: Theme.soften(Theme.text, Theme.aWash)
+                            T { leftPadding: fly.inX; text: qsTr("Password for %1").arg(fly.h("wifiJoinSsid", ""))
+                                color: Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 20 }
+                            SmoothRect { width: parent.width; height: 36; radius: Theme.rose ? Theme.rPlate : Theme.r2
+                                color: Theme.rose ? "transparent" : Theme.soften(Theme.void_, Theme.aFocus); border.width: Theme.rose ? 0 : 1
+                                border.color: Theme.soften(Theme.swText, Theme.aWash)
+                                // ROSE: a box you type in is a carved well; its rim wakes under the pointer
+                                RimLight { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; well: true; small: true; spill: 0; litHover: 0
+                                    rimFloor: 0.56; hot: passHov.hovered; mxEdge: passHov.hovered ? 0.24 : 0.13 }
+                                HoverHandler { id: passHov; cursorShape: Qt.IBeamCursor }
                                 // focused: the house lit focus ring (FocusRing, as the Start search), on focus,
                                 // not on typing; it replaces the accent border the field drew itself
-                                FocusRing { anchors.fill: parent; radius: Theme.r2; active: passIn.activeFocus }
+                                FocusRing { anchors.fill: parent; radius: Theme.rose ? Theme.rPlate : Theme.r2; active: passIn.activeFocus }
                                 TextInput { renderType: Theme.textCrisp; id: passIn
                                     anchors { fill: parent; leftMargin: Theme.s5; rightMargin: Theme.s5 }
                                     verticalAlignment: TextInput.AlignVCenter; clip: true
-                                    color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody
-                                    selectionColor: Theme.soften(Theme.accent, Theme.aBorder); selectedTextColor: Theme.text
+                                    color: Theme.swText; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+                                    selectionColor: Theme.rose ? Theme.soften(Theme.roseViolet, 0.60) : Theme.soften(Theme.accent, Theme.aBorder); selectedTextColor: Theme.swText
                                     echoMode: fly.h("wifiShowPass", false) ? TextInput.Normal : TextInput.Password
                                     text: fly.h("wifiJoinPass", "")
                                     onTextEdited: if (fly.host) fly.host.wifiJoinPass = text
                                     onVisibleChanged: if (visible) forceActiveFocus()
                                     onAccepted: if (fly.host) fly.host.wifiJoin()
                                     Keys.onEscapePressed: { Sys.wifiJoinReq = ""; if (fly.host) fly.host.wifiJoinPass = ""; Sys.wifiClearError(); } } }
-                            T { visible: Sys.wifiErr.length > 0; leftPadding: Theme.s4; width: parent.width; wrapMode: Text.WordWrap
-                                text: Sys.wifiErr; color: Theme.danger; font.pixelSize: Theme.tCaption; lineHeight: 16 }
+                            T { visible: Sys.wifiErr.length > 0; leftPadding: fly.inX; width: parent.width; wrapMode: Text.WordWrap
+                                text: Sys.wifiErr; color: Theme.dangerMi; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                             Item { width: parent.width; height: 28
-                                Row { x: Theme.s4; spacing: Theme.s6
-                                    Link { text: qsTr("Join"); color: Theme.text; onTapped: if (fly.host) fly.host.wifiJoin() }
+                                Row { x: fly.inX; spacing: Theme.s6
+                                    Link { text: qsTr("Join"); color: Theme.swText; onTapped: if (fly.host) fly.host.wifiJoin() }
                                     Link { text: fly.h("wifiShowPass", false) ? qsTr("Hide") : qsTr("Show")
                                         onTapped: if (fly.host) fly.host.wifiShowPass = !fly.host.wifiShowPass }
                                     Link { text: qsTr("Cancel")
                                         onTapped: { Sys.wifiJoinReq = ""; if (fly.host) fly.host.wifiJoinPass = ""; Sys.wifiClearError(); } } } } }
-                        T { visible: Sys.wifiNetworks.length === 0; leftPadding: Theme.s4; text: qsTr("Looking for networks…")
-                            color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 28 }
+                        Row_ { visible: Theme.rose && Sys.wifiNetworks.length === 0; taps: false; empty: true; icon: "wifi-0"; title: qsTr("Looking for networks…") }
+                        T { visible: !Theme.rose && Sys.wifiNetworks.length === 0; leftPadding: fly.inX; text: qsTr("Looking for networks…")
+                            color: Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 28 }
                         Repeater {
                             model: fly.opened === "network" ? [ { key: "on", label: qsTr("Connected") }, { key: "saved", label: qsTr("Saved") }, { key: "other", label: qsTr("Other networks") } ] : []
                             delegate: Column { id: wg
@@ -906,8 +1056,8 @@ Item {
                                                 return rows;
                                             } }
                                         Item { visible: wn.on && Sys.wifiExpanded === wn.ssid; width: parent.width; height: 28
-                                            Row { x: Theme.s4 + 28 + Theme.s4; spacing: Theme.s6
-                                                T { visible: wn.asking; text: qsTr("Forget %1?").arg(wn.ssid); color: Theme.textMuted
+                                            Row { x: Theme.rose ? 28 + Theme.s4 + Theme.s1 : Theme.s4 + 28 + Theme.s4; spacing: Theme.s6
+                                                T { visible: wn.asking; text: qsTr("Forget %1?").arg(wn.ssid); color: Theme.swBody
                                                     font.pixelSize: Theme.tLabel; lineHeight: 20 }
                                                 Link { visible: !wn.asking; text: qsTr("Disconnect"); onTapped: Sys.wifiDisconnect(wn.ssid) }
                                                 Link { visible: !wn.asking; text: qsTr("Forget"); danger: true; onTapped: Sys.wifiForgetAsk = wn.ssid }
@@ -917,7 +1067,7 @@ Item {
                                     } }
                             } }
                         Item { width: parent.width; height: 28
-                            Row { x: Theme.s4; spacing: Theme.s6
+                            Row { x: fly.inX; spacing: Theme.s6
                                 Link { text: qsTr("Rescan"); onTapped: Sys.wifiScan() }
                                 Link { text: qsTr("Network settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("network") } } }
                     }
@@ -959,13 +1109,13 @@ Item {
                         SubLabel { text: qsTr("Nearby") }
                         // what the scan is doing, in words (there was no sign of a scan at all)
                         Item { width: parent.width; height: 24
-                            Rectangle { id: btPulse; x: Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
-                                width: 6; height: 6; radius: 3; color: Theme.accent; visible: Sys.btScanning
+                            Rectangle { id: btPulse; x: fly.inX + (Theme.rose ? 0 : 2); anchors.verticalCenter: parent.verticalCenter
+                                width: 6; height: 6; radius: 3; color: Theme.rose ? Theme.weaveGlow : Theme.accent; visible: Sys.btScanning
                                 SequentialAnimation on opacity { running: btPulse.visible && !Theme.stillMotion; loops: Animation.Infinite
                                     NumberAnimation { to: 0.25; duration: 700 } NumberAnimation { to: 1.0; duration: 700 } } }
-                            T { x: Sys.btScanning ? Theme.s4 + 16 : Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                            T { x: Sys.btScanning ? fly.inX + (Theme.rose ? 14 : 16) : fly.inX; anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - x - Theme.s4; elide: Text.ElideRight
-                                color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 20
+                                color: Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 20
                                 text: Sys.btScanning
                                       ? (Sys.btNearby.length > 0 ? qsTr("Searching · %1 found").arg(Sys.btNearby.length) : qsTr("Searching for devices nearby…"))
                                       : BtScan.why === "paused" ? qsTr("Search paused while a device connects")
@@ -988,7 +1138,7 @@ Item {
                         // weaker than -85 dBm = a neighbour's device through the walls: not shown as if it were
                         // his (Lamp_L705_0006 at -94 dBm), one line offers them
                         Item { visible: Sys.btDistant.length > 0; width: parent.width; height: 28
-                            Link { x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
+                            Link { x: fly.inX; anchors.verticalCenter: parent.verticalCenter
                                 text: fly.btShowDistant ? qsTr("Hide distant devices")
                                       : (Sys.btDistant.length === 1 ? qsTr("Show 1 distant device") : qsTr("Show %1 distant devices").arg(Sys.btDistant.length))
                                 onTapped: fly.btShowDistant = !fly.btShowDistant } }
@@ -1008,7 +1158,7 @@ Item {
                                 title: Sys.btLabel(sd.modelData)
                                 sub: sd.asking ? qsTr("Remove the pairing?") : Sys.btStateShort(sd.modelData)
                                 onTapped: { fly.btForgetAsk = ""; Sys.btActivate(sd.modelData); }
-                                slotInset: Theme.s6
+                                slotInset: fly.inSlot
                                 menuRows: function () {
                                     return [
                                         { label: qsTr("Connect"), action: function () { Sys.btActivate(sd.modelData); } },
@@ -1025,7 +1175,7 @@ Item {
                                         onTapped: { fly.btForgetAsk = ""; Sys.btForget(sd.modelData); } }
                                     Link { visible: sd.asking; text: qsTr("No"); onTapped: fly.btForgetAsk = "" } } } }
                         Item { width: parent.width; height: 28
-                            Row { x: Theme.s4; spacing: Theme.s6
+                            Row { x: fly.inX; spacing: Theme.s6
                                 Link { text: Sys.btScanning ? qsTr("Stop") : qsTr("Scan again")
                                     onTapped: if (Sys.btScanning) BtScan.stop(); else BtScan.rescan() }
                                 Link { text: qsTr("Bluetooth settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("bluetooth") } } }
@@ -1042,7 +1192,7 @@ Item {
                     onActionTapped: { if (fly.confirmStep("notif-clear-all")) Sys.clearNotifications(); } }
                 Column { width: parent.width; spacing: Theme.s4
                     Row_ { icon: "dnd"; title: qsTr("Do Not Disturb")
-                        sub: Sys.dnd ? (fly.notifCount > 0 ? qsTr("On · %1 waiting here").arg(fly.notifCount) : qsTr("On · they wait here")) : qsTr("Off · %1 in the list").arg(fly.notifCount)
+                        sub: Sys.dnd ? (Sys.modeHold ? qsTr("%1 is on · they wait here").arg(Sys.modeLabel) : (fly.notifCount > 0 ? qsTr("On · %1 waiting here").arg(fly.notifCount) : qsTr("On · they wait here"))) : qsTr("Off · %1 in the list").arg(fly.notifCount)
                         onTapped: Sys.dnd = !Sys.dnd
                         Toggle { on: Sys.dnd; onToggled: Sys.dnd = !Sys.dnd } }
                     // FOCUS TIMER: the Clock app's session (Bus.focusInfo / Bus.focusCommand). Tap starts, pauses or resumes;
@@ -1073,19 +1223,20 @@ Item {
                         Toggle { on: focusRow.fi.active && !focusRow.fi.paused; onToggled: Bus.focusCommand("toggle") } }
                     Timer { interval: 1000; repeat: true; running: focusRow.fi.active && !focusRow.fi.paused && fly.visible
                         onTriggered: focusRow.tick = Date.now() }
-                    Row_ { visible: fly.notifCount === 0; taps: false; title: qsTr("No new notifications") }
+                    Row_ { visible: fly.notifCount === 0; taps: false; title: qsTr("No new notifications")
+                        empty: Theme.rose; icon: Theme.rose ? "bell" : "" }
                     Repeater { model: fly.h("notifGroups", [])
                         delegate: Column { id: ng
                             required property var modelData
                             readonly property string gid: "notif-clear:" + String(modelData.app)
                             width: col.width; spacing: Theme.s2
                             Item { width: parent.width; height: 20
-                                SubLabel { text: String(ng.modelData.app) }
-                                Link { anchors.right: parent.right; anchors.rightMargin: Theme.s4; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
+                                SubLabel { text: String(ng.modelData.app); width: Math.max(0, parent.width - ngClear.width - Theme.s4 * 2); elide: Text.ElideRight }
+                                Link { id: ngClear; anchors.right: parent.right; anchors.rightMargin: fly.inX; text: fly.armedPower === ng.gid ? qsTr("Clear? Again") : qsTr("Clear")
                                     font.pixelSize: Theme.tCaption
                                     onTapped: { if (fly.confirmStep(ng.gid) && fly.host) fly.host.notifClearGroup(ng.modelData.items); } } }
                             Repeater { model: ng.modelData.items
-                                delegate: Item { activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: nc.modelData.summary; Accessible.focusable: true; Accessible.onPressAction: { if (Date.now() - nc.ctlStamp < 400) return; var a = nc.modelData.actions || []; for (var i = 0; i < a.length; i++) if (String(a[i].identifier) === "default") { try { a[i].invoke(); } catch (e) { } break; } } Keys.onReturnPressed: function (e) { { if (Date.now() - nc.ctlStamp < 400) return; var a = nc.modelData.actions || []; for (var i = 0; i < a.length; i++) if (String(a[i].identifier) === "default") { try { a[i].invoke(); } catch (e) { } break; } }; e.accepted = true; }; Keys.onSpacePressed: function (e) { { if (Date.now() - nc.ctlStamp < 400) return; var a = nc.modelData.actions || []; for (var i = 0; i < a.length; i++) if (String(a[i].identifier) === "default") { try { a[i].invoke(); } catch (e) { } break; } }; e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r2; active: parent.activeFocus } id: nc
+                                delegate: Item { id: nc
                                     required property var modelData
                                     property real ctlStamp: 0
                                     readonly property var acts: {
@@ -1095,14 +1246,21 @@ Item {
                                         return out;
                                     }
                                     width: col.width; height: ncCol.height + 2 * Theme.s4
-                                    SmoothRect { anchors.fill: parent; radius: Theme.r2
-                                        color: Theme.soften(Theme.text, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.text, Theme.aWash) }
-                                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: ncHov.hovered; pressed: ncTap.pressed }
+                                    MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "tile"; radius: Theme.r2; hover: ncHov.hovered; wear: false; strength: ncTap.pressed ? 1 : 0.92 }
+                                    SmoothRect { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.r2
+                                        color: Theme.soften(Theme.swText, Theme.aFaint); border.width: 1; border.color: Theme.soften(Theme.swText, Theme.aWash) }
+                                    HoverWash { visible: !Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.r2; hovered: ncHov.hovered; pressed: ncTap.pressed }
+                                    // ROSE: a notification is a plate (the rim wakes on hover; press sinks it)
+                                    RimLight { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; radius: Theme.rPlate; spill: 0; ignite: false
+                                        hot: ncHov.hovered; pressed: ncTap.pressed }
                                     HoverHandler { id: ncHov }
-                                    SmoothRect { x: 0; y: Theme.s4; width: 3; height: Math.min(parent.height - 2 * Theme.s4, 56); radius: 1.5
-                                        color: Theme.soften(Theme.accent, Theme.aFocus) }
-                                    SmoothRect { id: ncDisc; x: Theme.s5; y: Theme.s4; width: 28; height: 28; radius: 14
-                                        color: Theme.soften(Theme.accent, Theme.aHover); border.width: 1; border.color: Theme.soften(Theme.lookSeam, Theme.aFocus)
+                                    SmoothRect { visible: !Theme.mxBleed; x: 0; y: Theme.s4; width: 3; height: Math.min(parent.height - 2 * Theme.s4, 56); radius: 1.5
+                                        color: Theme.rose ? Theme.soften(Theme.roseViolet, Theme.aFocus) : Theme.soften(Theme.accent, Theme.aFocus) }
+                                    MbPool { visible: Theme.mxBleed; x: Theme.s5; y: Theme.s4; width: 28; height: 28; kind: "deep"; plain: true; radius: 14; wear: false; reading: false
+                                        MbT { anchors.centerIn: parent; text: String(nc.modelData.appName || ng.modelData.app || "?").charAt(0).toUpperCase(); px: 11; tone: 0; font.weight: Font.DemiBold } }
+                                    SmoothRect { id: ncDisc; visible: !Theme.mxBleed; x: Theme.s5; y: Theme.s4; width: 28; height: 28; radius: 14
+                                        color: Theme.rose ? Theme.swInkTop : Theme.soften(Theme.accent, Theme.aHover); border.width: 1
+                                        border.color: Theme.rose ? Theme.soften(Theme.roseViolet, Theme.aFocus) : Theme.soften(Theme.uiSeam, Theme.aFocus)
                                         T { anchors.centerIn: parent; lineHeight: 16; font.weight: Font.DemiBold; font.pixelSize: Theme.tLabel
                                             text: String(nc.modelData.appName || ng.modelData.app || "?").charAt(0).toUpperCase() } }
                                     Column { id: ncCol; x: Theme.s5 + 28 + Theme.s4; y: Theme.s4; width: parent.width - x - Theme.s5; spacing: 2
@@ -1112,20 +1270,23 @@ Item {
                                                 text: nc.modelData.summary || nc.modelData.appName || qsTr("Notification") }
                                             T { id: whenT; anchors.right: ncX.left; anchors.rightMargin: Theme.s3; lineHeight: 20
                                                 text: fly.host ? fly.host.notifWhen(nc.modelData) : ""
-                                                color: Theme.textDim; mono: true; font.pixelSize: Theme.tCaption }
-                                            Item { activeFocusOnTab: true; Accessible.role: Accessible.Button; Accessible.name: qsTr("Dismiss notification"); Accessible.focusable: true; Accessible.onPressAction: { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); } Keys.onReturnPressed: function (e) { { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); }; e.accepted = true; }; Keys.onSpacePressed: function (e) { { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); }; e.accepted = true; }; FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus } id: ncX; anchors.right: parent.right; width: 20; height: 20
+                                                color: Theme.swLabel; mono: true; font.pixelSize: Theme.tCaption }
+                                            Item { id: ncX; anchors.right: parent.right; width: 20; height: 20
                                                 Glyph { anchors.centerIn: parent; name: "close"; size: 12
-                                                    color: xHov.hovered ? Theme.text : Theme.textDim }
+                                                    color: xHov.hovered ? Theme.swText : Theme.swLabel }
                                                 HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
                                                 TapHandler { onTapped: { nc.ctlStamp = Date.now(); nc.modelData.dismiss(); } } } }
-                                        T { visible: !!nc.modelData.body; width: parent.width; wrapMode: Text.WordWrap
+                                        T { visible: !!nc.modelData.body; width: parent.width; wrapMode: Text.Wrap   // breaks a body with no spaces (D1-g)
                                             maximumLineCount: 4; elide: Text.ElideRight; textFormat: Text.PlainText
-                                            text: nc.modelData.body || ""; color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 16 }
+                                            text: nc.modelData.body || ""; color: Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 16 }
                                         Row { visible: nc.acts.length > 0; spacing: Theme.s6; topPadding: 2
                                             Repeater { model: nc.acts
                                                 delegate: Link { id: na
                                                     required property var modelData
-                                                    text: String(na.modelData.text); color: Theme.text
+                                                    text: String(na.modelData.text); color: Theme.swText
+                                                    // Q-039f defect 2: a sender-supplied label never runs past the card
+                                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                                    width: Math.min(implicitWidth, Math.max(48, (ncCol.width - Theme.s6 * Math.max(0, nc.acts.length - 1)) / Math.max(1, nc.acts.length)))
                                                     onTapped: { nc.ctlStamp = Date.now(); try { na.modelData.invoke(); } catch (e) { } } } } }
                                     }
                                     // what the sender asks for on a click is its "default" action
@@ -1173,8 +1334,9 @@ Item {
                         trailing: fly.opened === "clipboard" ? qsTr("Close") : qsTr("Open")
                         onTapped: fly.opened = (fly.opened === "clipboard" ? "" : "clipboard") }
                     Column { visible: fly.opened === "clipboard"; width: parent.width; spacing: Theme.s2
-                        T { visible: fly.clipEntries.length === 0; leftPadding: Theme.s4; text: qsTr("Nothing copied yet")
-                            color: Theme.textMuted; font.pixelSize: Theme.tCaption; lineHeight: 28 }
+                        Row_ { visible: Theme.rose && fly.clipEntries.length === 0; taps: false; empty: true; icon: "paste"; title: qsTr("Nothing copied yet") }
+                        T { visible: !Theme.rose && fly.clipEntries.length === 0; leftPadding: fly.inX; text: qsTr("Nothing copied yet")
+                            color: Theme.swBody; font.pixelSize: Theme.tCaption; lineHeight: 28 }
                         Repeater { model: fly.opened === "clipboard" ? fly.clipEntries : []
                             delegate: Row_ { id: ce
                                 required property var modelData
@@ -1183,7 +1345,7 @@ Item {
                                 icon: ce.isPicture ? "image" : "paste"; rowH: 44
                                 title: ce.shown
                                 function put() {
-                                    Run.cmd(["sh", "-c", "printf '%s' " + JSON.stringify(String(ce.modelData.id)) + " | cliphist decode | wl-copy"], null,
+                                    Run.cmd(["sh", "-c", "printf '%s' \"$1\" | cliphist decode | wl-copy", "sh", String(ce.modelData.id)], null,
                                             function (why) { console.warn("[FlyCard] clipboard copy failed: " + why); });
                                 }
                                 onTapped: { ce.put(); fly.collapse(); }
@@ -1192,7 +1354,7 @@ Item {
                                         { label: qsTr("Copy again"), action: function () { ce.put(); } },
                                         { label: qsTr("Delete from history"), danger: true, action: function () {
                                             var reload = function () { if (fly.host && fly.host.clipReload) fly.host.clipReload(); };
-                                            Run.cmd(["sh", "-c", "printf '%s' " + JSON.stringify(String(ce.modelData.id)) + " | cliphist delete"], reload,
+                                            Run.cmd(["sh", "-c", "printf '%s' \"$1\" | cliphist delete", "sh", String(ce.modelData.id)], reload,
                                                     function (why) { console.warn("[FlyCard] clipboard delete failed: " + why); reload(); }); } }
                                     ];
                                 }
@@ -1268,7 +1430,7 @@ Item {
                         delegate: Row_ { id: dk
                             required property var modelData
                             icon: "drive"; title: String(dk.modelData.label); sub: String(dk.modelData.mount)
-                            slotInset: Theme.s6
+                            slotInset: fly.inSlot
                             onTapped: { fly.collapse(); Quickshell.execDetached(["xdg-open", dk.modelData.mount]); }
                             menuRows: function () {
                                 return [
@@ -1278,20 +1440,51 @@ Item {
                             }
                             Link { text: qsTr("Eject"); onTapped: if (fly.host) fly.host.ejectDisk(dk.modelData.dev) } } }
                     Item { width: parent.width; height: 28
-                        Link { x: Theme.s4; text: qsTr("All settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("") } }
+                        Link { x: fly.inX; text: qsTr("All settings") + "  ›"; onTapped: if (fly.host) fly.host.openQmlSettings("") } }
                 }
             }
         }
     }
     // the scroll position, as a thin thumb on the right edge of the column
     SmoothRect {
-        visible: fl.contentHeight > fl.height + 1
+        visible: fl.contentHeight > fl.height + 1 && !Theme.rose
         opacity: (fl.moving || scrollAnim.running) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
         x: fly.width - Theme.s2 - 1; width: 3; radius: 2
-        y: Theme.px(fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height)))
-        height: Theme.px(Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight)))
-        color: Theme.soften(Theme.text, Theme.aHover)
+        y: fl.y + Theme.s2 + (fl.height - 2 * Theme.s2 - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height))
+        height: Math.max(24, (fl.height - 2 * Theme.s2) * fl.height / Math.max(1, fl.contentHeight))
+        color: Theme.soften(Theme.swText, Theme.aHover)
+    }
+    // ROSE (PORT.md 3.2): the scroll thumb is 4 px, r 2, lavender .32 on a .06 track while there is more to see; it
+    // takes the ramp (cobalt at the foot, rose at the top) while hovered, dragged or scrolling. Drag it to scroll.
+    Item {
+        id: roseThumb
+        visible: Theme.rose && fl.contentHeight > fl.height + 1
+        x: fly.width - Theme.s3 - 4; y: fl.y + Theme.s4; width: 4; height: fl.height - 2 * Theme.s4
+        readonly property bool live: fl.moving || scrollAnim.running || thHov.hovered || thDrag.active
+        SmoothRect { anchors.fill: parent; radius: 2; color: Theme.mxBleed ? Theme.mbA(0.06) : Theme.soften(Theme.roseLavender, 0.06) }
+        Item {
+            id: thumbBox
+            width: 4
+            height: Math.round(Math.max(24, roseThumb.height * fl.height / Math.max(1, fl.contentHeight)))
+            y: Math.round((roseThumb.height - height) * (fl.contentY / Math.max(1, fl.contentHeight - fl.height)))
+            SmoothRect { anchors.fill: parent; radius: 2; color: Theme.mxBleed ? Theme.mbA(0.32) : Theme.soften(Theme.roseLilac, 0.32) }
+            Rectangle { anchors.fill: parent; radius: 2; antialiasing: true
+                opacity: roseThumb.live ? 1 : 0
+                Behavior on opacity { NumberAnimation { duration: Theme.durHover; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
+                gradient: Gradient {
+                    GradientStop { position: 0.0; color: Theme.mxBleed ? Theme.mbW : Theme.rosePink }
+                    GradientStop { position: 0.5; color: Theme.mxBleed ? Theme.mbW : Theme.roseViolet }
+                    GradientStop { position: 1.0; color: Theme.mxBleed ? Theme.mbT1 : Theme.roseCobalt } } }
+        }
+        // a kinder target than 4 px
+        Item { x: -6; y: thumbBox.y - 4; width: 16; height: thumbBox.height + 8
+            HoverHandler { id: thHov; cursorShape: Qt.PointingHandCursor }
+            DragHandler { id: thDrag; target: null; xAxis.enabled: false
+                property real y0: 0
+                onActiveChanged: if (active) y0 = fl.contentY
+                onTranslationChanged: if (active) fl.contentY = Math.max(0, Math.min(fl.contentHeight - fl.height,
+                    y0 + translation.y * (fl.contentHeight - fl.height) / Math.max(1, roseThumb.height - thumbBox.height))) } }
     }
 
     // ── state the rows share ──

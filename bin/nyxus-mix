@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Nyxus Mix — Mixxx on the house library (NYXUS Keeps + crates).
+# Recordings land in NYXUS Mixes.
+set -euo pipefail
+ROOT="${HOME}/Music"
+for d in "NYXUS Mixes" "NYXUS Beats" "NYXUS Hooks"; do
+    mkdir -p "${ROOT}/${d}"
+done
+mkdir -p "${HOME}/.mixxx"
+CFG="${HOME}/.mixxx/mixxx.cfg"
+if [[ ! -f ${CFG} ]]; then
+    cat > "${CFG}" <<EOF
+[Library]
+Directory=${ROOT}
+RescanOnStartup=yes
+[Recording]
+Path=${ROOT}/NYXUS Mixes
+Encoding=wav
+EOF
+fi
+# Mixxx 2.5 reads library folders from mixxxdb.sqlite `directories`,
+# not from mixxx.cfg. Seed that table so the first open already has
+# ~/Music (NYXUS Keeps, Mixes, Beats, Hooks).
+python3 - <<'PY'
+import os, sqlite3
+root = os.path.expanduser("~/Music")
+db = os.path.expanduser("~/.mixxx/mixxxdb.sqlite")
+if os.path.exists(db):
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE IF NOT EXISTS directories (directory TEXT UNIQUE)")
+    c.execute("INSERT OR IGNORE INTO directories(directory) VALUES (?)", (root,))
+    c.commit()
+    c.close()
+PY
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-xcb}"
+exec mixxx "$@"

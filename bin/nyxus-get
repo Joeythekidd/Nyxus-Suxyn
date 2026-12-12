@@ -81,7 +81,7 @@ case "${1:-}" in
 esac
 
 _here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." 2>/dev/null && pwd || true)"
-if [[ -n "${_here}" && -f "${_here}/iso-builder/build-iso.sh" && -f "${_here}/AGENTS.md" ]]; then
+if [[ -n "${_here}" && -f "${_here}/iso-builder/build-iso.sh" ]]; then
   printf 'This directory is a Nyxus Suxyn checkout.\n'
   printf 'Remote: %s\n' "${REMOTE}"
   printf '\nNext:\n'

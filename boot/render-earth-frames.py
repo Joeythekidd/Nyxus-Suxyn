@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 ap=argparse.ArgumentParser()
 ap.add_argument('--look',default='colour',choices=['colour','bw'])
 ap.add_argument('--out',default=None)
-ap.add_argument('--prev',default='preview')
+ap.add_argument('--prev',default=os.path.expanduser('~/.nyxus/agent-state/scratch/boot-earth-1202'))
 ap.add_argument('--preview-only',action='store_true')
 a=ap.parse_args()
 HERE=os.path.dirname(os.path.abspath(__file__))

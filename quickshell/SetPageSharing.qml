@@ -39,6 +39,7 @@ SetPage {
     ListModel { id: devModel }
     function devRole(d) {
         return { fp: String(d.fingerprint), name: String(d.alias), sub: L.deviceTrustSub(d, NearbyShare.trustCtx),
+                 word: (L.trustKind(d, NearbyShare.trustCtx) !== "" || L.deviceMark(d) !== "") ? L.menuHint(d, NearbyShare.trustCtx) : "", tone: L.trustTone(d, NearbyShare.trustCtx),
                  kind: String(d.type || ""), http: String(d.protocol) === "http", marked: NearbyShare.isTrusted(String(d.fingerprint)) };
     }
     function syncDevices() {
@@ -175,7 +176,7 @@ SetPage {
                     page.shareTools = j.tools || ({});
                     page.sharePackages = j.packaged || ({});
                     page.servingPossible = !!j.servingPossible;
-                    page.servingActive = !!j.servingActive;
+                    page.servingActive = !!j.servingActive && !!j.servingPossible;      // a server that is not installed cannot be on
                     page.shares = j.shares || [];
                     page.shareNote = j.note || "";
                 } catch (e) {
@@ -210,6 +211,14 @@ SetPage {
     // buttons under the cards. The serving rows appear only once Samba is there to serve with; a
     // button appears only when its action can run, and its row says what is still missing.
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "share"; artState: ({ on: page.servingActive || NearbyShare.devices.length > 0 })
+        heroTitle: page.servingActive ? (page.shares.length === 1 ? qsTr("Sharing 1 folder") : qsTr("Sharing %1 folders").arg(page.shares.length)) : qsTr("Nothing is shared")
+        heroSub: page.servingActive ? qsTr("People on your network with the password can open it") : page.servingPossible ? qsTr("This computer is private. Share a folder below when you want to.") : qsTr("Nearby Share works now; sharing folders needs the file server installed")
+        heroReads: [
+            { label: qsTr("Folders"), value: String(page.shares.length), note: page.servingActive ? qsTr("open to your network") : qsTr("nobody can open them") },
+            { label: qsTr("Nearby"), value: NearbyShare.ready ? String(NearbyShare.devices.length) : "", note: !NearbyShare.ready ? qsTr("Nearby Share is off") : NearbyShare.devices.length === 0 ? qsTr("no device in sight") : qsTr("devices you can send to") },
+            { label: qsTr("Server"), value: page.servingActive ? qsTr("On") : page.servingPossible ? qsTr("Off") : qsTr("Missing"), note: page.servingPossible ? qsTr("for shared folders") : qsTr("not installed") } ]
         // "File sharing", not "Sharing": the section label, this row and the service row below
         // all read "Sharing" three times over
         label: qsTr("File sharing")
@@ -334,6 +343,8 @@ SetPage {
                 required property string fp
                 required property string name
                 required property string sub
+                required property string word
+                required property string tone
                 required property string kind
                 required property bool http
                 required property bool marked
@@ -343,6 +354,8 @@ SetPage {
                     icon: drow.kind === "mobile" ? "phone" : "screen"
                     title: drow.name
                     sub: drow.sub
+                    chip: drow.word
+                    chipTone: drow.tone
                     navigates: true
                     chevron: false
                     onActivated: page.openDev = page.openDev === drow.fp ? "" : drow.fp

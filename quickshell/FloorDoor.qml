@@ -62,6 +62,7 @@ Pane {
         Text {
             renderType: Theme.textCrisp
             width: parent.width
+            textFormat: Text.PlainText
             text: door.title
             color: door.accent
             font.family: Theme.fUiTitle
@@ -75,7 +76,7 @@ Pane {
             visible: door.liveLine.length > 0
             text: door.liveLine
             color: Theme.textMuted
-            font.family: Theme.fUiTitle
+            font.family: Theme.fUi
             font.pixelSize: Theme.tTitle
             elide: Text.ElideRight
         }

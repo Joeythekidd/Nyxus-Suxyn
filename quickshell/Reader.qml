@@ -329,7 +329,16 @@ AppWindow {
         id: pickProc
         stdout: StdioCollector {
             onStreamFinished: {
-                try { var j = JSON.parse(String(this.text)); if (j.ok && j.path) win.openPath(j.path); } catch (e) { }
+                var j = {};
+                try { j = JSON.parse(String(this.text)); } catch (e) { return; }
+                if (!j.ok) { if (j.error) win.say(j.error); return; }
+                // several files chosen in the Nyxus Open dialog: all go on the shelf, the first one opens
+                var more = (j.paths || []).slice(1);
+                if (more.length) {
+                    Quickshell.execDetached(["python3", win.io(), "add"].concat(more));
+                    win.say(more.length === 1 ? qsTr("1 more document added to the library") : qsTr("%1 more documents added to the library").arg(more.length));
+                }
+                if (j.path) win.openPath(j.path);
             }
         }
     }
@@ -724,7 +733,7 @@ AppWindow {
                 var j = {};
                 try { j = JSON.parse(String(this.text)); } catch (e) { j = { ok: false }; }
                 if (exportProc.stage === "pick") {
-                    if (!j.ok || !j.path) return;
+                    if (!j.ok || !j.path) { if (j.error) win.say(j.error); return; }
                     exportProc.stage = "write";
                     exportProc.command = ["python3", win.io(), "export", win.docPath, j.path];
                     exportAgain.restart();
@@ -797,6 +806,8 @@ AppWindow {
         stdout: StdioCollector {
             onStreamFinished: {
                 win.findBusy = false;
+                // a search stopped on purpose (find bar closed, a newer query) ends with no output: say nothing
+                if (!win.findOn || !String(this.text).trim().length) return;
                 var j = {};
                 try { j = JSON.parse(String(this.text)); } catch (e) { j = { ok: false, hits: [] }; }
                 win.findHits = j.hits || [];
@@ -965,7 +976,7 @@ AppWindow {
             onStreamFinished: {
                 var j = {};
                 try { j = JSON.parse(String(this.text)); } catch (e) { return; }
-                if (folderProc.stage === "pick") { if (j.ok && j.path) Qt.callLater(function () { win.addFolderPath(j.path); }); return; }
+                if (folderProc.stage === "pick") { if (j.ok && j.path) Qt.callLater(function () { win.addFolderPath(j.path); }); else if (j.error) win.say(j.error); return; }
                 if (j.ok) { win.say(qsTr("Folder added to the library")); win.loadShelf(); }
                 else win.say(j.error || qsTr("That folder could not be added."));
             }
@@ -1305,18 +1316,6 @@ AppWindow {
     onProgressChanged: win.syncGoto()
     onDocKindChanged: Qt.callLater(win.syncGoto)
 
-
-    // Q-035 crash restore: where this window is (SessionRestore keeps it in session.json), so after a
-    // shell crash it reopens HERE and not on its first page.
-    readonly property string restoreWhere: win.mode === "read" ? String(win.docPath || "") : ""
-    onRestoreWhereChanged: SessionRestore.note("reader", win.restoreWhere)
-    Connections {
-        target: SessionRestore
-        function onReopenAt(app: string, where: string) {
-            if (app !== "reader" || where === "") return;
-            Bus.readerOpen = true; win.openPath(where);
-        }
-    }
     IpcHandler {
         target: "reader"
         function ready(): string { return "ready"; }
@@ -1366,12 +1365,12 @@ AppWindow {
         property string keys: ""
         compact: true
         HoverHandler { id: toolHov }
-        SetTooltip {
+        SetTooltip { mx: Theme.mx
             visible: toolHov.hovered && tool.tip.length > 0 && tipDelay.done
             side: "below"
             text: tool.tip
             kbd: tool.keys
-            x: Theme.px(Math.min(0, tool.width / 2 - 16))
+            x: Math.min(0, tool.width / 2 - 16)
             y: tool.height + 6
             z: 100
         }
@@ -1442,8 +1441,8 @@ AppWindow {
             Text {
                 visible: win.isPdf
                 text: "/ " + win.pages
-                color: Theme.textMuted
-                font.family: Theme.fNum
+                color: Theme.swaTextSoft
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
@@ -1458,8 +1457,8 @@ AppWindow {
                 Layout.preferredWidth: 30
                 horizontalAlignment: Text.AlignHCenter
                 text: String(win.prefs.size || 19)
-                color: Theme.text
-                font.family: Theme.fNum
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
@@ -1471,8 +1470,8 @@ AppWindow {
                 Layout.preferredWidth: 44
                 horizontalAlignment: Text.AlignHCenter
                 text: Math.round(win.zoomPct) + "%"
-                color: Theme.text
-                font.family: Theme.fNum
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
                 TapHandler { onTapped: win.setZoom(win.zoom === "width" ? "page" : "width") }
@@ -1513,8 +1512,8 @@ AppWindow {
                 Layout.preferredWidth: 72
                 horizontalAlignment: Text.AlignHCenter
                 text: win.findCount
-                color: win.findHits.length || !win.lastQuery.length ? Theme.textMuted : Theme.warn
-                font.family: Theme.fNum
+                color: win.findHits.length || !win.lastQuery.length ? Theme.swaTextSoft : Theme.swaWarnMi
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
@@ -1587,7 +1586,7 @@ AppWindow {
                 visible: side.visible
                 Layout.preferredWidth: 1
                 Layout.fillHeight: true
-                color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                color: Theme.swaSeam(Theme.aRule)
             }
 
             Item {
@@ -1635,11 +1634,11 @@ AppWindow {
                 }
 
                 // the reading desk
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.6); SwaPool {}
                     visible: win.mode === "read" && win.isPdf
                     anchors.fill: parent
                     radius: win.fullscreen ? 0 : Theme.r2
-                    color: Theme.soften(Theme.void_, 0.6)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.6)
                 }
                 ReaderPdf {
                     id: pdfView
@@ -1715,7 +1714,7 @@ AppWindow {
                     z: 21
                     width: formRow.implicitWidth + 2 * Theme.s4
                     height: 40
-                    x: Theme.px(Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2)))
+                    x: Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2))
                     y: Theme.s4
                     StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; floorOn: true; floorAlpha: Theme.floorAlpha; seam: true }
                     RowLayout {
@@ -1724,7 +1723,7 @@ AppWindow {
                         spacing: Theme.s3
                         Text {
                             text: win.formEdits ? qsTr("Filling the form  ·  %1 changed").arg(win.formEdits) : qsTr("Filling the form: click a field and type")
-                            color: Theme.textMuted
+                            color: Theme.swaTextSoft
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             renderType: Theme.textCrisp
                         }
@@ -1740,7 +1739,7 @@ AppWindow {
                     z: 20
                     width: selRow.implicitWidth + 2 * Theme.s4
                     height: 40
-                    x: Theme.px(Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2)))
+                    x: Math.max(Theme.s3, Math.min(stage.width - width - Theme.s3, (stage.width - width) / 2))
                     y: stage.height - height - Theme.s6
                     StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; floorOn: true; floorAlpha: Theme.floorAlpha; seam: true }
                     RowLayout {
@@ -1757,7 +1756,7 @@ AppWindow {
                                 width: 22; height: 22; radius: 11
                                 color: Pal.marks[dot.modelData].fill
                                 border.width: dotHov.hovered || win.lastColor === dot.modelData ? 2 : 0
-                                border.color: Theme.text
+                                border.color: Theme.mxBleed ? "transparent" : Theme.swaTextValue
                                 HoverHandler { id: dotHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler { onTapped: win.addHighlight(dot.modelData) }
                             }
@@ -1795,8 +1794,8 @@ AppWindow {
                         Tool { icon: "prev"; tip: qsTr("Previous page"); onTapped: win.pageStep(-1) }
                         Text {
                             text: win.whereText + "  ·  " + Math.round(win.progress * 100) + "%"
-                            color: Theme.text
-                            font.family: Theme.fNum
+                            color: Theme.swaTextValue
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tLabel
                             renderType: Theme.textCrisp
                         }
@@ -1825,19 +1824,19 @@ AppWindow {
                         if (win.dropped(drop.urls || [])) drop.accept(Qt.CopyAction);
                     }
                 }
-                Rectangle {
+                Rectangle { property color swaInk: Theme.swaFill(Theme.swaIcePrime, 0.10); SwaPool {}
                     id: dropVeil
                     visible: false
                     anchors.fill: parent
                     z: 40
                     radius: Theme.r2
-                    color: Theme.soften(Theme.tokenAccentPrimary, 0.10)
+                    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaIcePrime, 0.10)
                     border.width: 2
-                    border.color: Theme.tokenAccentPrimary
+                    border.color: Theme.mxBleed ? "transparent" : Theme.swaIcePrime
                     Text {
                         anchors.centerIn: parent
                         text: qsTr("Drop to open")
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tHead
                         renderType: Theme.textCrisp
@@ -1855,7 +1854,7 @@ AppWindow {
             Text {
                 Layout.fillWidth: true
                 text: win.statusText
-                color: Theme.textMuted
+                color: Theme.swaTextSoft
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -1863,7 +1862,7 @@ AppWindow {
             }
             SetSlider {
                 visible: win.mode === "read" && win.hasDoc
-                Layout.preferredWidth: Theme.px(Math.min(360, keyHost.width * 0.34))
+                Layout.preferredWidth: Math.min(360, keyHost.width * 0.34)
                 live: false
                 from: 0
                 to: 1
@@ -1877,8 +1876,8 @@ AppWindow {
             Text {
                 visible: win.mode === "read" && win.hasDoc
                 text: Math.round(win.progress * 100) + "%" + (win.timeLeft.length && win.progress < 0.999 ? "  ·  " + qsTr("%1 left").arg(win.timeLeft) : "")
-                color: Theme.text
-                font.family: Theme.fNum
+                color: Theme.swaTextValue
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tLabel
                 renderType: Theme.textCrisp
             }
@@ -1928,7 +1927,7 @@ AppWindow {
             win.takeKeys();
         }
         Keys.onEscapePressed: function (ev) { win.sheet = ""; win.takeKeys(); ev.accepted = true; }
-        Rectangle { anchors.fill: parent; color: Theme.soften(Theme.void_, 0.55) }
+        Rectangle { anchors.fill: parent; color: Theme.soften(Theme.swaVoid, 0.55) }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: { win.sheet = ""; win.takeKeys(); } }
         Item {
             anchors.centerIn: parent
@@ -1944,7 +1943,7 @@ AppWindow {
                 Text {
                     Layout.fillWidth: true
                     text: win.sheet === "note" ? qsTr("Note") : qsTr("Rename bookmark")
-                    color: Theme.text
+                    color: Theme.swaTextValue
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tHead
                     font.weight: Font.DemiBold
@@ -1954,8 +1953,9 @@ AppWindow {
                     renderType: Theme.textCrisp
                     visible: win.sheet === "note"
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: win.noting ? "“" + String(win.noting.text || "").replace(/\s+/g, " ") + "”" : ""
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Pal.fonts.serif.family
                     font.pixelSize: Theme.tBody
                     font.italic: true
@@ -1967,7 +1967,7 @@ AppWindow {
                     visible: win.sheet === "note"
                     Layout.fillWidth: true
                     Layout.preferredHeight: 132
-                    SetEtch { anchors.fill: parent; cut: Theme.instChamferSm; fill: Theme.soften(Theme.void_, 0.5); edge: noteEdit.activeFocus ? Theme.tokenAccentPrimary : Theme.soften(Theme.lookSeam, 0.8) }
+                    SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamferSm; fill: Theme.soften(Theme.swaVoid, 0.5); edge: noteEdit.activeFocus ? Theme.swaIcePrime : Theme.soften(Theme.swaSeamInk, 0.8) }
                     Flickable {
                         id: noteFlick
                         anchors.fill: parent
@@ -1980,8 +1980,8 @@ AppWindow {
                             width: noteFlick.width
                             text: win.sheetText
                             wrapMode: TextEdit.Wrap
-                            color: Theme.text
-                            selectionColor: Theme.soften(Theme.tokenAccentPrimary, 0.4)
+                            color: Theme.swaTextValue
+                            selectionColor: Theme.soften(Theme.swaIcePrime, 0.4)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tBody
                             onCursorRectangleChanged: if (cursorRectangle.y + cursorRectangle.height > noteFlick.contentY + noteFlick.height) noteFlick.contentY = cursorRectangle.y + cursorRectangle.height - noteFlick.height
@@ -1993,7 +1993,7 @@ AppWindow {
                                 renderType: Theme.textCrisp
                                 visible: !noteEdit.text.length
                                 text: qsTr("Write a note… (Ctrl+Enter saves)")
-                                color: Theme.textDim
+                                color: Theme.swaTextLabel
                                 font: noteEdit.font
                             }
                         }
@@ -2040,7 +2040,7 @@ AppWindow {
                 { k: qsTr("Title"), v: b.title }, { k: qsTr("Author"), v: b.author || "—" }, { k: qsTr("Format"), v: win.kindName(b.kind) },
                 { k: qsTr("Pages"), v: b.pages ? String(b.pages) : "—" }, { k: qsTr("Progress"), v: b.finished ? qsTr("Finished") : Math.round(b.progress * 100) + "%" },
                 { k: qsTr("Bookmarks"), v: String(b.marks || 0) }, { k: qsTr("Highlights"), v: String(b.notes || 0) },
-                { k: qsTr("Last read"), v: b.seen ? Qt.formatDateTime(new Date(b.seen * 1000), "d MMM yyyy, hh:mm") : qsTr("Never") },
+                { k: qsTr("Last read"), v: b.seen ? Qt.formatDateTime(new Date(b.seen * 1000), ("d MMM yyyy, " + Prefs.timeFmt)) : qsTr("Never") },
                 { k: qsTr("File size"), v: b.sizeText || "" }, { k: qsTr("File"), v: b.path }
             ];
             var r = [{ k: qsTr("Format"), v: win.kindName(win.docKind) }];
@@ -2055,7 +2055,7 @@ AppWindow {
             r.push({ k: qsTr("Highlights"), v: String(win.highlights.length) });
             return r.concat(win.meta);
         }
-        Rectangle { anchors.fill: parent; color: Theme.soften(Theme.void_, 0.55) }
+        Rectangle { anchors.fill: parent; color: Theme.soften(Theme.swaVoid, 0.55) }
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: { win.sheet = ""; win.takeKeys(); } }
         Item {
             anchors.centerIn: parent
@@ -2071,8 +2071,9 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: infoSheet.b ? infoSheet.b.title : win.docTitle
-                    color: Theme.text
+                    color: Theme.swaTextValue
                     font.family: Pal.fonts.serif.family
                     font.pixelSize: 22
                     elide: Text.ElideRight
@@ -2081,7 +2082,7 @@ AppWindow {
                     visible: text.length > 0
                     Layout.fillWidth: true
                     text: infoSheet.b ? (infoSheet.b.author || "") : win.docAuthor
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tBody
                     renderType: Theme.textCrisp
@@ -2110,7 +2111,7 @@ AppWindow {
                                 Layout.preferredWidth: isKey ? 110 : -1
                                 Layout.alignment: Qt.AlignTop
                                 text: isKey ? row.k : String(row.v)
-                                color: isKey ? Theme.textMuted : Theme.text
+                                color: isKey ? Theme.swaTextSoft : Theme.swaTextValue
                                 font.family: isKey ? Theme.fUi : Theme.fUi
                                 font.pixelSize: Theme.tCaption
                                 wrapMode: isKey ? Text.NoWrap : Text.WrapAnywhere

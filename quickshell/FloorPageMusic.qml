@@ -264,6 +264,7 @@ Item {
                         Text {
                             renderType: Theme.textCrisp
                             required property var modelData
+                            textFormat: Text.PlainText
                             text: modelData.label
                             color: page.tab === modelData.id ? Theme.magmaGold : Theme.icePlumGlow
                             opacity: page.tab === modelData.id ? 1 : 0.7
@@ -329,7 +330,6 @@ Item {
                             readonly property var modelData: (page.albums && page.albums[index]) ? page.albums[index] : ({})
                             width: page.coverPx
                             height: page.coverPx + 72
-                            // pixel-lint: content — cover-flow depth: the centre cover rests at exactly 1, the side covers are the same cover shown smaller (0.58) along the path. Listed for the owner (PIXEL-PERFECT-LOG, section 22): the Floor cannot be captured in the fence, so it is not rebuilt unseen
                             scale: PathView.itemScale
                             z: PathView.itemZ
                             readonly property string cover: page.artUrl(modelData.art || "")
@@ -349,11 +349,12 @@ Item {
                                     Rectangle {
                                         anchors.fill: parent
                                         radius: Theme.r2
-                                        color: Theme.elevated
+                                        color: Theme.sheetInk
                                         visible: cover.length === 0 || parent.children[0].status !== Image.Ready
                                         Text {
                                             renderType: Theme.textCrisp
                                             anchors.centerIn: parent
+                                            textFormat: Text.PlainText
                                             text: page.initial(modelData.title)
                                             color: Theme.icePlumGlow
                                             font.family: Theme.fUiTitle
@@ -374,6 +375,7 @@ Item {
                                     width: page.coverPx
                                     horizontalAlignment: Text.AlignHCenter
                                     visible: PathView.isCurrentItem
+                                    textFormat: Text.PlainText
                                     text: String(modelData.title || "")
                                     color: Theme.magmaGold
                                     font.family: Theme.fUiTitle
@@ -386,9 +388,10 @@ Item {
                                     width: page.coverPx
                                     horizontalAlignment: Text.AlignHCenter
                                     visible: PathView.isCurrentItem
+                                    textFormat: Text.PlainText
                                     text: String(modelData.artist || "")
                                     color: Theme.icePlumGlow
-                                    font.family: Theme.fUiTitle
+                                    font.family: Theme.fUi
                                     font.pixelSize: Theme.tTitle
                                     elide: Text.ElideRight
                                 }
@@ -450,14 +453,16 @@ Item {
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.fillWidth: true
+                                textFormat: Text.PlainText
                                 text: String(modelData.title || "")
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
-                                font.family: Theme.fUiTitle
+                                font.family: Theme.fUi
                                 font.pixelSize: Theme.tTitle
                                 elide: Text.ElideRight
                             }
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: String(modelData.artist || "")
                                 color: Theme.icePlumGlow
                                 font.family: Theme.fUi
@@ -500,7 +505,7 @@ Item {
                                 width: 160
                                 height: 160
                                 radius: Theme.r2
-                                color: Theme.elevated
+                                color: Theme.sheetInk
                                 Text {
                                     renderType: Theme.textCrisp
                                     anchors.centerIn: parent
@@ -514,9 +519,10 @@ Item {
                                 renderType: Theme.textCrisp
                                 width: 160
                                 horizontalAlignment: Text.AlignHCenter
+                                textFormat: Text.PlainText
                                 text: String(modelData.name || modelData.title || qsTr("Mix"))
                                 color: page.pick === index ? Theme.magmaGold : Theme.text
-                                font.family: Theme.fUiTitle
+                                font.family: Theme.fUi
                                 font.pixelSize: Theme.tTitle
                                 elide: Text.ElideRight
                             }
@@ -578,7 +584,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         visible: MediaSource.artUrl.length === 0
-                        color: Theme.elevated
+                        color: Theme.sheetInk
                         radius: Theme.r1
                     }
                 }
@@ -672,7 +678,7 @@ Item {
                         enabled: MediaSource.canGoPrevious
                         opacity: enabled ? 1 : 0.35
                         HoverHandler { id: tipH_MediaSourceprevious; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: tipH_MediaSourceprevious.hovered; text: qsTr("Previous") }
+                        KitTip { mx: Theme.mx; hovered: tipH_MediaSourceprevious.hovered; text: qsTr("Previous") }
                         TapHandler { onTapped: MediaSource.previous() }
                         MediaGlyph {
                             anchors.centerIn: parent
@@ -686,7 +692,7 @@ Item {
                         height: 40
                         enabled: MediaSource.canTogglePlaying
                         HoverHandler { id: tipH_MediaSourcetogglePlaying; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: tipH_MediaSourcetogglePlaying.hovered; text: qsTr("Play / Pause") }
+                        KitTip { mx: Theme.mx; hovered: tipH_MediaSourcetogglePlaying.hovered; text: qsTr("Play / Pause") }
                         TapHandler { onTapped: MediaSource.togglePlaying() }
                         CutRect {
                             anchors.fill: parent
@@ -708,7 +714,7 @@ Item {
                         enabled: MediaSource.canGoNext
                         opacity: enabled ? 1 : 0.35
                         HoverHandler { id: tipH_MediaSourcenext; cursorShape: Qt.PointingHandCursor }
-                        KitTip { hovered: tipH_MediaSourcenext.hovered; text: qsTr("Next") }
+                        KitTip { mx: Theme.mx; hovered: tipH_MediaSourcenext.hovered; text: qsTr("Next") }
                         TapHandler { onTapped: MediaSource.next() }
                         MediaGlyph {
                             anchors.centerIn: parent
@@ -729,7 +735,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: 2
-                            color: Theme.elevated
+                            color: Theme.sheetInk
                             Rectangle {
                                 width: Math.round(parent.width * page.progress)
                                 height: parent.height

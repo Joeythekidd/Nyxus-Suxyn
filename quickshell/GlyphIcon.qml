@@ -7,14 +7,14 @@ import "SetIcons.js" as SetIcons
 //     name   a NyxIcons glyph (Icons.names(); unknown -> "gear"). Outline only, zero fills.
 //     size   px. <= 20: the RING-LESS glyph alone (crisp, pixel-hinted by NyxIcon).
 //            >  20: the full DISC: dark ground + ring + the same glyph.
-//     color  ink; default follows the look (Theme.tealGlow: copper in magma, glacier in ice).
+//     color  ink; default follows the look (Theme.swaTealGlow: copper in magma, glacier in ice).
 //     ring   false to force the ring-less glyph at any size.
 // Wraps NyxIcon (the one stroke set); there is no second set.
 Item {
     id: gi
     property string name: "gear"
     property real size: 16
-    property color color: Theme.tealGlow
+    property color color: Theme.swaTealGlow
     property bool ring: size > 20
     readonly property bool disc: gi.ring && gi.size > 20
 
@@ -23,11 +23,11 @@ Item {
 
     readonly property int gpx: gi.disc ? Math.max(12, 2 * Math.round(gi.size * 0.5 / 2)) : Math.round(gi.size)
 
-    SmoothRect {
+    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaVoidBase, Theme.aStrong); SwaPool {}
         visible: gi.disc
         anchors.fill: parent
         radius: gi.size / 2
-        color: Theme.soften(Theme.voidBase, Theme.aStrong)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoidBase, Theme.aStrong)
     }
     // ring: the look's own ramp, drawn at device resolution. Stop POSITIONS from SetIcons.ringStops, the same
     // list the Settings / widget discs use (Glacier: a visible cyan arc at the top left; Magma: unchanged)
@@ -43,11 +43,11 @@ Item {
             var d = Theme.dpr, S = gi.size * d, w = Math.max(2, Math.round(1.5 * d));
             ctx.scale(1 / d, 1 / d);
             var g = ctx.createLinearGradient(0, 0, S, S), rs = SetIcons.ringStops(Theme.lookMagma);
-            g.addColorStop(rs[0], Theme.tealGlow);
-            g.addColorStop(rs[1], Theme.indigoGlow);
-            g.addColorStop(rs[2], Theme.violetGlow);
-            g.addColorStop(rs[3], Theme.plumGlow);
-            g.addColorStop(rs[4], Theme.plum);
+            g.addColorStop(rs[0], Theme.swaTealGlow);
+            g.addColorStop(rs[1], Theme.swaIndigoLit);
+            g.addColorStop(rs[2], Theme.swaVioletLit);
+            g.addColorStop(rs[3], Theme.swaPlumLit);
+            g.addColorStop(rs[4], Theme.swaPlumFill);
             ctx.strokeStyle = g;
             ctx.lineWidth = w;
             ctx.beginPath();
@@ -61,7 +61,7 @@ Item {
     NyxIcon {
         name: Icons.has(gi.name) ? gi.name : "gear"
         size: gi.gpx
-        color: gi.disc ? Theme.textBase : gi.color
+        color: gi.disc ? Theme.swaTextBase : gi.color
         x: Math.round((gi.size - gi.gpx) / 2)
         y: Math.round((gi.size - gi.gpx) / 2)
     }

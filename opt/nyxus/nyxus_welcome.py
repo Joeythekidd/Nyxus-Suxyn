@@ -973,7 +973,7 @@ def nmcli_terse_fields(line: str) -> list[str]:
     return fields
 
 
-def helper_call(action: str, *args) -> tuple[int, str]:
+def helper_call(action: str, *args, stdin: str | None = None) -> tuple[int, str]:
     """Run the privileged helper with passwordless sudo only. Never pkexec.
 
     WIP-113. This used pkexec unconditionally, and the Region step calls it
@@ -1011,7 +1011,9 @@ def helper_call(action: str, *args) -> tuple[int, str]:
         return 0, "(helper missing — choices saved to user config only)"
 
     # Non-interactive by construction: -n makes sudo fail rather than prompt.
-    rc, out, err = run(["sudo", "-n", HELPER, action, *args])
+    # stdin: secrets (set-password) go here, never in the argument list (M-13 HF5)
+    extra = {"input": stdin} if stdin is not None else {}
+    rc, out, err = run(["sudo", "-n", HELPER, action, *args], **extra)
     if rc == 0:
         return rc, (out or err)
     return rc, (err or out or "not privileged — saved to your config")
@@ -1834,7 +1836,7 @@ class AccountStep(Step):
         if disp: helper_call("set-gecos", self.user, disp)
         p1 = self.pw1.get_text()
         if p1 and self._validate():
-            helper_call("set-password", self.user, p1)
+            helper_call("set-password", self.user, stdin=p1 + "\n")
 
 
 # ── Step 5 · Rooms ────────────────────────────────────────────────────

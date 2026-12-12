@@ -23,6 +23,7 @@ RowLayout {
     }
     Text {
         renderType: Theme.textCrisp
+        textFormat: Text.PlainText
         text: lg.label
         color: FaceKit.instMuted
         font.family: Theme.fUi
@@ -32,8 +33,8 @@ RowLayout {
         renderType: Theme.textCrisp
         visible: lg.value.length > 0
         text: lg.value
-        color: Theme.text
-        font.family: Theme.fNum
+        color: Theme.swaText
+        font.family: Theme.swaNum
         font.pixelSize: Theme.tCaption
         font.features: ({ "tnum": 1 })
     }

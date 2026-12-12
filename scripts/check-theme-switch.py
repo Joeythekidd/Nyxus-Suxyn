@@ -461,10 +461,18 @@ def check_greeter(report: Report) -> None:
     tmpfiles = REPO / "iso-builder/profile/airootfs/etc/tmpfiles.d/nyxus-look.conf"
     rule = require_file(report, area, tmpfiles)
     if rule:
-        if re.search(r"^f\s+/var/lib/nyxus/look\s+0664\s+root\s+users", rule, re.M):
-            report.ok(area, "tmpfiles publishes /var/lib/nyxus/look root:users 0664")
+        if re.search(r"^f\s+/var/lib/nyxus/look\s+0644\s+root\s+root\s", rule, re.M):
+            # m-21: root:root 0644, written only by libexec/nyxus-look-helper behind nyxus-look.socket
+            report.ok(area, "tmpfiles publishes /var/lib/nyxus/look as root:root 0644 (m-21 hardened form)")
         else:
-            report.fail(area, f"{rel(tmpfiles)} does not create the look file as root:users 0664")
+            report.fail(area, f"{rel(tmpfiles)} does not create the look file as root:root 0644 (m-21)")
+        # the socket that the hardened file depends on must be enabled on the image
+        link = REPO / "iso-builder/profile/airootfs/etc/systemd/system/sockets.target.wants/nyxus-look.socket"
+        unit = REPO / "systemd/system/nyxus-look.socket"
+        if link.is_symlink() and os.readlink(link).endswith("nyxus-look.socket") and unit.is_file():
+            report.ok(area, "nyxus-look.socket is enabled on the image (sockets.target.wants link)")
+        else:
+            report.fail(area, "nyxus-look.socket is not enabled on the image: sockets.target.wants/nyxus-look.socket missing")
 
     # The publisher and the greeter's resolver, actually executed against each
     # other. A source grep would have passed on the broken build too.
@@ -541,8 +549,9 @@ def check_greeter(report: Report) -> None:
         else:
             report.ok(area, f"both greeter wall pairs ship ({', '.join(names)})")
 
-    # The publish only works if the account doing it can write the file, and
-    # /var/lib/nyxus/look is root:users 0664. Two different files grant that
+    # The publish only works if the account doing it can reach the root helper
+    # socket (m-21: /run/nyxus-look.sock is group `users`, the file itself is
+    # root:root 0644). Two different files grant that
     # membership -- sysusers for the live user, Calamares for an installed one
     # -- and missing either leaves that kind of machine stuck on ICE with no
     # error anyone will see, because the publisher is deliberately non-fatal.

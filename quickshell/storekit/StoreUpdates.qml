@@ -96,7 +96,7 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true
         Layout.preferredHeight: auCol.implicitHeight + 2 * Theme.s5
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash) }
+        RoseFace { asWell: true; roseRadius: Theme.rPlate; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.swaVoid, 0.34); border.width: Theme.hair; border.color: Theme.soften(Theme.swaWashInk, Theme.aWash) }
         RowLayout {
             id: auCol
             anchors.fill: parent
@@ -107,7 +107,7 @@ ColumnLayout {
                 spacing: Theme.s2
                 RowLayout {
                     spacing: Theme.s3
-                    SetGlyph { name: "clock"; size: 14; color: up.au && up.au.enabled === "enabled" ? Theme.accent : Theme.textDim }
+                    SetGlyph { mx: Theme.mx; name: "clock"; size: 14; color: up.au && up.au.enabled === "enabled" ? Theme.swaAccInk : Theme.swaTextDim }
                     Text {
                         renderType: Theme.textCrisp
                         text: up.au && up.au.unknown ? qsTr("Could not read the automatic-update timer (systemctl gave no answer).")
@@ -116,9 +116,9 @@ ColumnLayout {
                               : up.au.enabled === "enabled"
                                 ? qsTr("Automatic updates every day at %1 · next run %2").arg(up.s.calTime(up.au)).arg(up.au.next ? up.s.fmtIn(up.au.next) : "")
                                 : qsTr("Automatic updates are switched off.")
-                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                        color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                     }
-                    StoreChip { visible: up.au && up.au.running === true; text: qsTr("Running now"); tone: Theme.copper; strong: true }
+                    StoreChip { visible: up.au && up.au.running === true; text: qsTr("Running now"); tone: Theme.swaWeave; strong: true }
                 }
                 Repeater {
                     model: up.runs.slice(0, 3)
@@ -127,11 +127,11 @@ ColumnLayout {
                         spacing: Theme.s4
                         Layout.fillWidth: true
                         Text { renderType: Theme.textCrisp; Layout.preferredWidth: 120; text: up.s.fmtWhen(modelData.ts)
-                               color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                               color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption }
                         Text {
                             renderType: Theme.textCrisp; Layout.fillWidth: true
                             text: up.runLine(modelData)
-                            color: modelData.selfcheck === "failed" || modelData.kind === "FAIL" ? Theme.warn : Theme.textMuted
+                            color: modelData.selfcheck === "failed" || modelData.kind === "FAIL" ? Theme.swaWarnMi : Theme.swaTextMuted
                             font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
                         }
                     }
@@ -141,7 +141,7 @@ ColumnLayout {
                     visible: up.runs.length > 0 && up.runs[0].selfcheck === "failed"
                     Layout.fillWidth: true
                     text: qsTr("The self-check after the last automatic update reported a problem. Its full report is in %1.").arg(up.au.log || "/var/log/nyxus-autoupdate.log")
-                    color: Theme.warn; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
+                    color: Theme.swaWarnMi; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                 }
             }
             ColumnLayout {
@@ -173,8 +173,8 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: up.lu && up.lu.ok !== undefined
         Layout.preferredHeight: luCol.implicitHeight + 2 * Theme.s5
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.void_, 0.34); border.width: Theme.hair
-                     border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.warn, 0.5) : Theme.soften(Theme.text, Theme.aWash) }
+        RoseFace { asWell: true; roseRadius: Theme.rPlate; edgeInk: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.swaWarnMi, 0.5) : "transparent"; anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.swaVoid, 0.34); border.width: Theme.hair
+                     border.color: up.lu.found && up.lu.status !== "completed" ? Theme.soften(Theme.swaWarnMi, 0.5) : Theme.soften(Theme.swaWashInk, Theme.aWash) }
         ColumnLayout {
             id: luCol
             anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
@@ -183,7 +183,7 @@ ColumnLayout {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Theme.s5
-                SetGlyph { name: "refresh"; size: 14; color: up.lu.found ? Theme.copper : Theme.textDim; Layout.alignment: Qt.AlignTop }
+                SetGlyph { mx: Theme.mx; name: "refresh"; size: 14; color: up.lu.found ? Theme.swaWeave : Theme.swaTextDim; Layout.alignment: Qt.AlignTop }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s1
@@ -193,7 +193,7 @@ ColumnLayout {
                         text: up.lu.ok === false ? qsTr("Could not read the update history")
                             : !up.lu.found ? qsTr("No system update in the history yet")
                             : qsTr("Last update · %1").arg(up.s.fmtWhen(up.lu.ts))
-                        color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
+                        color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
                     Text {
@@ -205,7 +205,7 @@ ColumnLayout {
                                up.lu.pair ? qsTr("snapshots %1 → %2").arg(up.lu.pre).arg(up.lu.post) : qsTr("no snapshot pair recorded"),
                                up.lu.kernel ? qsTr("kernel or driver included") : "",
                                up.lu.status !== "completed" ? qsTr("did not finish") : ""].filter(function (x) { return x.length; }).join("  ·  ")
-                        color: up.lu.found && up.lu.status !== "completed" ? Theme.warn : Theme.textMuted
+                        color: up.lu.found && up.lu.status !== "completed" ? Theme.swaWarnMi : Theme.swaTextMuted
                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
                     }
                 }
@@ -225,7 +225,7 @@ ColumnLayout {
                 Layout.leftMargin: 14 + Theme.s5
                 visible: !!up.lu.found && !!up.lu.undo && up.lu.undo !== "ok"
                 text: visible && up.s ? up.s.noUndoReason(up.lu) : ""
-                color: Theme.textMuted
+                color: Theme.swaTextMuted
                 font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap
             }
             Flow {
@@ -240,7 +240,7 @@ ColumnLayout {
                         renderType: Theme.textCrisp
                         width: Math.min(implicitWidth, Math.floor(luCol.width / 2) - Theme.s6)
                         text: modelData
-                        color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         elide: Text.ElideRight
                         rightPadding: Theme.s6
                     }
@@ -256,13 +256,13 @@ ColumnLayout {
             required property var modelData
             Layout.fillWidth: true
             Layout.preferredHeight: 44
-            SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Theme.warn, 0.10); border.width: Theme.hair; border.color: Theme.soften(Theme.warn, 0.5) }
+            SmoothRect { property color swaInk: Theme.swaFill(Theme.swaWarnMi, 0.10); SwaPool {} anchors.fill: parent; radius: Theme.r2; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWarnMi, 0.10); border.width: Theme.hair; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWarnMi, 0.5) }
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                 spacing: Theme.s4
-                SetGlyph { name: "warn"; size: 14; color: Theme.warn }
-                Text { renderType: Theme.textCrisp; text: qsTr("Arch news since your last update:"); color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
-                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: modelData.title; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
+                SetGlyph { mx: Theme.mx; name: "warn"; size: 14; color: Theme.swaWarnMi }
+                Text { renderType: Theme.textCrisp; text: qsTr("Arch news since your last update:"); color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption }
+                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: modelData.title; color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold; elide: Text.ElideRight }
                 SetButton { small: true; ghost: true; text: qsTr("Read"); onClicked: up.s.openUrl(modelData.link) }
             }
         }
@@ -310,10 +310,10 @@ ColumnLayout {
                     RowLayout {
                         spacing: Theme.s3
                         AppCap { label: row.isG ? row.modelData.g.label : "" }
-                        Text { renderType: Theme.textCrisp; text: row.isG ? String(row.modelData.g.rows.length) : ""; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption }
+                        Text { renderType: Theme.textCrisp; text: row.isG ? String(row.modelData.g.rows.length) : ""; color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption }
                     }
-                    Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: row.isG ? row.modelData.g.note : ""
-                           color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                    Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: row.isG ? row.modelData.g.note : ""
+                           color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                 }
                 SetButton {
                     visible: row.isG && up.groups.length > 1
@@ -325,26 +325,23 @@ ColumnLayout {
 
             // one update
             Item {
-                Accessible.role: Accessible.ListItem
-                Accessible.name: String(row.u ? (row.u.name || row.u.id) : "")
-                Accessible.focusable: true
-                Accessible.onPressAction: { lv.forceActiveFocus(); lv.currentIndex = row.index; up.toggle(row.u); }
                 visible: !row.isG
                 anchors.fill: parent
-                SmoothRect {
+                RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: rh.hovered || row.cur || row.open_; litHover: row.cur ? 0.4 : 0.18; rimRest: 0.28
                     anchors.fill: parent; radius: Theme.r2
-                    color: row.cur ? Theme.soften(Theme.accent, 0.14) : Theme.soften(Theme.void_, rh.hovered || row.open_ ? 0.44 : 0.24)
+                    color: row.cur ? Theme.soften(Theme.swaAccFill, 0.14) : Theme.soften(Theme.swaVoid, rh.hovered || row.open_ ? 0.44 : 0.24)
                     border.width: Theme.hair
-                    border.color: row.cur || row.open_ ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.text, Theme.aWash)
+                    border.color: row.cur || row.open_ ? Theme.soften(Theme.swaSeamInk, 0.8) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                 }
-                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
+                HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
                 RowLayout {
                     id: head
                     anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                     height: 50
                     anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5
                     spacing: Theme.s5
-                    SetGlyph { name: row.open_ ? "chevd" : "chev"; size: 12; color: Theme.textDim }
+                    SetGlyph { mx: Theme.mx; name: row.open_ ? "chevd" : "chev"; size: 12; color: Theme.swaTextDim }
                     StoreIcon { size: 30; path: row.isG ? "" : (row.u.icon || up.s.iconOf(row.u)); glyph: row.isG ? "box" : (row.u.source === "flatpak" ? "layers" : "box") }
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -353,33 +350,34 @@ ColumnLayout {
                         spacing: 0
                         RowLayout {
                             spacing: Theme.s3
-                            Text { renderType: Theme.textCrisp; text: row.isG ? "" : (row.u.label || row.u.name)
-                                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 240 }
-                            Text { renderType: Theme.textCrisp; visible: !row.isG && !!row.u.label && row.u.label !== row.u.name; text: row.isG ? "" : row.u.name
-                                   color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.maximumWidth: 200 }
-                            StoreChip { visible: !row.isG && row.u.restart === true; text: qsTr("Restart"); tone: Theme.copper }
-                            StoreChip { visible: !row.isG && row.u.nyxus === true; text: qsTr("Nyxus"); tone: Theme.plum }
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: row.isG ? "" : (row.u.label || row.u.name)
+                                   color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 240 }
+                            Text { renderType: Theme.textCrisp; visible: !row.isG && !!row.u.label && row.u.label !== row.u.name; textFormat: Text.PlainText; text: row.isG ? "" : row.u.name
+                                   color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.maximumWidth: 200 }
+                            StoreChip { visible: !row.isG && row.u.restart === true; text: qsTr("Restart"); tone: Theme.swaWeave }
+                            StoreChip { visible: !row.isG && row.u.nyxus === true; text: qsTr("Nyxus"); tone: Theme.swaPlum }
                         }
                         Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: row.isG ? "" : (row.u.desc || "")
-                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                               color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                     }
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: row.isG ? "" : ((row.u.from || "?") + "  →  " + (row.u.to || "?"))
-                        color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                         Layout.preferredWidth: 230; horizontalAlignment: Text.AlignRight; elide: Text.ElideMiddle
                     }
                     Text {
                         renderType: Theme.textCrisp
                         Layout.preferredWidth: 60; horizontalAlignment: Text.AlignRight
                         text: row.isG ? "" : up.s.fmtBytes(row.u.dlSize)
-                        color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        color: Theme.swaText; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                     }
                     Item {
                         Layout.preferredWidth: 96
                         Layout.preferredHeight: 20
                         StoreChip { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                                    text: row.isG ? "" : up.s.srcLabel(row.u); tone: row.isG ? Theme.accent : up.s.srcColor(row.u) }
+                                    text: row.isG ? "" : up.s.srcLabel(row.u); tone: row.isG ? Theme.swaAccInk : up.s.srcColor(row.u) }
                     }
                     SetButton {
                         visible: !row.isG && up.s.jobState(row.u) === ""
@@ -403,13 +401,13 @@ ColumnLayout {
                         text: row.isG ? "" : [row.u.instSize ? qsTr("%1 on disk after the update").arg(up.s.fmtBytes(row.u.instSize)) : "",
                                               row.u.oldSize ? qsTr("(%1 now)").arg(up.s.fmtBytes(row.u.oldSize)) : "",
                                               row.u.repo ? qsTr("from %1").arg(row.u.repo) : ""].filter(function (x) { return x; }).join("  ")
-                        color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                     }
                     Text {
                         renderType: Theme.textCrisp; Layout.fillWidth: true
                         visible: row.nt === null
                         text: qsTr("Reading release notes…")
-                        color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                     }
                     Repeater {
                         model: row.nt && row.nt.releases ? row.nt.releases.slice(0, 2) : []
@@ -417,7 +415,7 @@ ColumnLayout {
                             required property var modelData
                             renderType: Theme.textCrisp; Layout.fillWidth: true
                             text: qsTr("Version %1").arg(modelData.version) + (modelData.notes.length ? ":  " + modelData.notes.slice(0, 4).join("  ") : "")
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
+                            color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
                         }
                     }
                     Repeater {
@@ -425,8 +423,9 @@ ColumnLayout {
                         delegate: Text {
                             required property var modelData
                             renderType: Theme.textCrisp; Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: String(modelData.date || "").substring(0, 10) + "  " + (modelData.subject || "")
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
+                            color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight
                         }
                     }
                     Flow {
@@ -443,7 +442,7 @@ ColumnLayout {
                     }
                 }
                 HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; up.toggle(row.u); } }
+                TapHandler { id: rfTap1; onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; up.toggle(row.u); } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { lv.currentIndex = row.index; up.s.appMenu(row.u, "updates"); } }
             }
         }
@@ -453,20 +452,20 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: up.flat.length === 0
             spacing: Theme.s4
-            SetGlyph { Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : (up.s && up.s.updError ? "warn" : "check"); size: 32; color: up.s && up.s.updChecking ? Theme.accent : (up.s && up.s.updError ? Theme.warn : Theme.ok) }
+            SetGlyph { plain: Theme.mxBleed; mx: Theme.mx; Layout.alignment: Qt.AlignHCenter; name: up.s && up.s.updChecking ? "refresh" : (up.s && up.s.updError ? "warn" : "check"); size: 32; color: up.s && up.s.updChecking ? Theme.swaAccInk : (up.s && up.s.updError ? Theme.swaWarnMi : Theme.swaOkMi) }
             Text {
                 renderType: Theme.textCrisp
                 Layout.alignment: Qt.AlignHCenter
                 text: up.s && up.s.updChecking ? qsTr("Checking every source for updates…")
                       : up.s && up.s.updError ? qsTr("Couldn't check for updates — %1").arg(up.s.updError) : qsTr("Everything is up to date")
                 wrapMode: Text.WordWrap; Layout.maximumWidth: 520; horizontalAlignment: Text.AlignHCenter
-                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
             }
             Text {
                 renderType: Theme.textCrisp
                 Layout.alignment: Qt.AlignHCenter
                 text: up.s ? (up.s.updError ? qsTr("Press Check again to retry. Last good check: %1").arg(up.s.updChecked ? up.s.fmtAgo(up.s.updChecked) : qsTr("never")) : qsTr("Checked %1").arg(up.s.fmtAgo(up.s.updChecked))) : ""
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
         }
     }

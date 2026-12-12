@@ -4,7 +4,7 @@
 // the bar stays indeterminate — it never animates a made-up number. The live
 // log opens with Details; Cancel stops what can still be stopped; when an
 // install finishes, Open starts the new app.
-// Copper (Theme.copper / copperGlow / copperDeep) is the ACTIVE colour: it is only lit while a job runs.
+// Copper (Theme.swaCopper / copperGlow / copperDeep) is the ACTIVE colour: it is only lit while a job runs.
 import ".."
 import "../appkit"
 import QtQuick
@@ -29,18 +29,18 @@ Item {
         if (tx.pr.pct !== undefined && tx.pr.pct !== null) return Math.max(0, Math.min(1, tx.pr.pct / 100));
         return -1;
     }
-    readonly property color tone: tx.running ? Theme.copper
-                                : (tx.s && tx.s.txState === "failed") ? Theme.danger
-                                : (tx.s && tx.s.txState === "done") ? Theme.ok : Theme.textMuted
+    readonly property color tone: tx.running ? Theme.swaWeave
+                                : (tx.s && tx.s.txState === "failed") ? Theme.swaDangerMi
+                                : (tx.s && tx.s.txState === "done") ? Theme.swaOkMi : Theme.swaTextMuted
     implicitHeight: head.implicitHeight + 2 * Theme.s5 + (tx.expanded ? logBox.height + Theme.s4 : 0)
     Behavior on implicitHeight { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
-    SmoothRect {
+    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaElevated, 0.92); SwaPool {}
         anchors.fill: parent
         radius: Theme.r2
-        color: Theme.soften(Theme.elevated, 0.92)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaElevated, 0.92)
         border.width: Theme.hair
-        border.color: Theme.soften(tx.tone, tx.running ? 0.70 : 0.40)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(tx.tone, tx.running ? 0.70 : 0.40)
     }
     // the copper glow along the top edge while a job runs
     Rectangle {
@@ -51,7 +51,7 @@ Item {
         gradient: Gradient {
             orientation: Gradient.Horizontal
             GradientStop { position: 0.0; color: "transparent" }
-            GradientStop { position: 0.5; color: Theme.soften(Theme.copperGlow, 0.9) }
+            GradientStop { position: 0.5; color: Theme.soften(Theme.swaWeaveGlow, 0.9) }
             GradientStop { position: 1.0; color: "transparent" }
         }
     }
@@ -80,7 +80,7 @@ Item {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: tx.s ? tx.s.txMsg : ""
-                        color: Theme.text
+                        color: Theme.swaText
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tBody
                         font.weight: Font.DemiBold
@@ -93,7 +93,7 @@ Item {
                         renderType: Theme.textCrisp
                         visible: tx.running && tx.frac >= 0
                         text: Math.round(tx.frac * 100) + "%"
-                        color: Theme.copperGlow
+                        color: Theme.swaWeaveGlow
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
                         font.features: ({ "tnum": 1 })
@@ -102,7 +102,7 @@ Item {
                         renderType: Theme.textCrisp
                         visible: tx.s && tx.s.txQueue.length > 0
                         text: tx.s ? qsTr("+%1 waiting").arg(tx.s.txQueue.length) : ""
-                        color: Theme.textMuted
+                        color: Theme.swaTextMuted
                         font.family: Theme.fNum
                         font.pixelSize: Theme.tLabel
                     }
@@ -113,25 +113,25 @@ Item {
                     Layout.preferredHeight: 4
                     visible: tx.running
                     clip: true
-                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.textDim, 0.18) }
+                    Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.swaWashDim, 0.18) }
                     Rectangle {
                         visible: tx.frac >= 0
                         height: parent.height; radius: 2
-                        width: Theme.px(parent.width * Math.max(0.02, tx.frac))
+                        width: parent.width * Math.max(0.02, tx.frac)
                         gradient: Gradient {
                             orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: Theme.copperDeep }
-                            GradientStop { position: 0.8; color: Theme.copper }
-                            GradientStop { position: 1.0; color: Theme.copperGlow }
+                            GradientStop { position: 0.0; color: Theme.swaWeaveDeep }
+                            GradientStop { position: 0.8; color: Theme.swaWeave }
+                            GradientStop { position: 1.0; color: Theme.swaWeaveGlow }
                         }
-                        Behavior on width { NumberAnimation { duration: 260 } }
+                        Behavior on width { NumberAnimation { duration: Theme.durBase } }
                     }
                     Rectangle {
                         id: sheen
                         visible: tx.frac < 0
                         height: parent.height; radius: 2
-                        width: Theme.px(parent.width * 0.28)
-                        color: Theme.soften(Theme.copper, 0.85)
+                        width: parent.width * 0.28
+                        color: Theme.soften(Theme.swaWeave, 0.85)
                         NumberAnimation on x {
                             running: sheen.visible && tx.visible
                             from: -sheen.width; to: sheen.parent.width
@@ -143,10 +143,11 @@ Item {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: text.length > 0
+                    textFormat: Text.PlainText
                     text: tx.running ? (tx.pr && tx.pr.label ? tx.pr.label : qsTr("Waiting for the package manager…"))
                                      : tx.failed && tx.s.txDetail.length ? tx.s.txDetail
                                      : (tx.s && tx.s.txLog.count ? tx.s.txLog.get(tx.s.txLog.count - 1).line : "")
-                    color: tx.failed && tx.s.txDetail.length ? Theme.soften(Theme.danger, 0.85) : Theme.textMuted
+                    color: tx.failed && tx.s.txDetail.length ? Theme.soften(Theme.swaDangerMi, 0.85) : Theme.swaTextMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     elide: Text.ElideRight
@@ -206,28 +207,24 @@ Item {
                     required property var modelData
                     width: qrow.implicitWidth + Theme.s5 * 2
                     height: 26
-                    SmoothRect {
+                    SmoothRect { property color swaInk: Theme.swaFill(Theme.swaWashDim, 0.10); SwaPool {}
                         anchors.fill: parent; radius: Theme.rFull
-                        color: Theme.soften(Theme.textDim, 0.10)
-                        border.width: Theme.hair; border.color: Theme.soften(Theme.lookSeam, 0.6)
+                        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashDim, 0.10)
+                        border.width: Theme.hair; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.6)
                     }
                     Row {
                         id: qrow
                         anchors.centerIn: parent
                         spacing: Theme.s3
-                        SetGlyph { name: "clock"; size: 12; color: Theme.textMuted; anchors.verticalCenter: parent.verticalCenter }
+                        SetGlyph { mx: Theme.mx; name: "clock"; size: 12; color: Theme.swaTextMuted; anchors.verticalCenter: parent.verticalCenter }
                         Text {
                             renderType: Theme.textCrisp
                             text: tx.s.verbing(qi.modelData)
-                            color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             anchors.verticalCenter: parent.verticalCenter
                         }
-                        SetGlyph {
-                            Accessible.role: Accessible.Button
-                            Accessible.name: qsTr("Remove from queue")
-                            Accessible.focusable: true
-                            Accessible.onPressAction: tx.s.unqueue(qi.modelData.id)
-                            name: "x"; size: 12; color: xh.hovered ? Theme.text : Theme.textDim
+                        SetGlyph { mx: Theme.mx
+                            name: "x"; size: 12; color: xh.hovered ? Theme.swaText : Theme.swaTextDim
                             anchors.verticalCenter: parent.verticalCenter
                             HoverHandler { id: xh; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: tx.s.unqueue(qi.modelData.id) }
@@ -243,10 +240,11 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 170
             visible: tx.expanded
-            SmoothRect {
+            RoseFace {
+                asWell: true
                 anchors.fill: parent; radius: Theme.r1
-                color: Theme.soften(Theme.void_, 0.55)
-                border.width: Theme.hair; border.color: Theme.soften(Theme.text, Theme.aWash)
+                color: Theme.soften(Theme.swaVoid, 0.55)
+                border.width: Theme.hair; border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
             }
             ListView {
                 id: lv
@@ -261,9 +259,10 @@ Item {
                     required property string line
                     width: lv.width - Theme.s5
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: line
-                    color: line.indexOf("error") >= 0 || line.indexOf("failed") >= 0 ? Theme.danger
-                         : line.indexOf("warning") >= 0 ? Theme.warn : Theme.textMuted
+                    color: line.indexOf("error") >= 0 || line.indexOf("failed") >= 0 ? Theme.swaDangerMi
+                         : line.indexOf("warning") >= 0 ? Theme.swaWarnMi : Theme.swaTextMuted
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
                     wrapMode: Text.WrapAnywhere

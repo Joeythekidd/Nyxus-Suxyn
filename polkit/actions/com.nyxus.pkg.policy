@@ -6,7 +6,12 @@
      Lets Settings and the Store install/update/remove packages through
      nyxus-pkg-helper so the user never needs a terminal. exec.path is the
      fixed helper binary (which only runs `pacman -S`, `pacman -R` or
-     `pacman -Syu` on validated names), NOT a generic interpreter. -->
+     `pacman -Syu` on validated names), NOT a generic interpreter.
+     rev 2026-12-11 r2 (ship audit M-13 / N1): allow_active is auth_admin, not
+     auth_admin_keep. The helper's install-file verb runs `pacman -U` on any file
+     the caller can read, so one cached password would have let any process of
+     that user install a package (root scriptlets) for five minutes. One password
+     per Store action is the price. -->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
   <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
@@ -18,7 +23,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-pkg-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>

@@ -11,7 +11,6 @@
 //
 // Every number that is absent stays absent (a missing row is left out, never drawn as a 0).
 .pragma library
-.import "BatteryLogic.js" as BL
 
 var CAP_SYS = 36;    // Sys.histCap
 var CAP_SNAP = 24;   // 24 x 3 s = 72 s, the span of Sys.histCap x 2 s
@@ -63,7 +62,7 @@ function maxOf(a) { var m = 0; for (var i = 0; i < a.length; i++) if (a[i] > m) 
 function scaled(a, top) { var o = []; for (var i = 0; i < a.length; i++) o.push(clamp01(a[i] / top)); return o; }
 function last(a) { return a.length ? a[a.length - 1] : 0; }
 
-// 0 rest, 1 near the limit, 2 at it. The thresholds are the ones the Alienware widgets (the owner approved) and the Start
+// 0 rest, 1 near the limit, 2 at it. The thresholds are the ones the first desktop widgets (the owner approved) and the Start
 // rail already use for the same reading: load 75 / 90, temperature 75 / 85 (Sys.tempNear / tempLimit), case 65 / 75.
 function band(v, near, limit) { return v >= limit ? 2 : (v >= near ? 1 : 0); }
 function tempBand(c) { return band(c, 75, 85); }
@@ -192,12 +191,12 @@ function build(s) {
     if (sys.cpuFanRpm > 0) rows.push({ label: "CPU fan", val: sys.cpuFanRpm + " rpm", v: sys.cpuFanBar, band: sys.cpuFanBand || 0, warm: true });
     if (sys.gpuFanRpm > 0) rows.push({ label: "GPU fan", val: sys.gpuFanRpm + " rpm", v: sys.gpuFanBar, band: sys.gpuFanBand || 0, warm: true });
     if (sys.hasBattery) rows.push({ label: sys.batteryCharging ? "Charging" : "Battery", val: (sys.batteryText || (sys.batteryPercent + "%")).replace(" remaining", ""), v: clamp01(sys.batteryPercent / 100),
-        band: sys.batteryCharging ? 0 : band(-sys.batteryPercent, -BL.LOW, -BL.CRITICAL) });
+        band: sys.batteryCharging ? 0 : band(-sys.batteryPercent, -20, -10) });
 
     // ── the state light: green while nothing measured is hot (the Alienware card's rule, to the number) ──
     var inBand = (sys.cpuPercent || 0) < 90 && (sys.memPercent || 0) < 90 && (sys.diskPercent || 0) < 90
         && !(sys.hasGpu && sys.gpuPercent >= 90) && !(sys.hasTemp && sys.tempC >= 85)
-        && !(sys.hasBattery && !sys.batteryCharging && sys.batteryPercent <= BL.LOW);
+        && !(sys.hasBattery && !sys.batteryCharging && sys.batteryPercent <= 15);
 
     // ── the small facts ──
     var stats = [];

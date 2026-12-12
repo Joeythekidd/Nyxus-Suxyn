@@ -434,8 +434,8 @@ def _apply(item: dict, fields: dict) -> None:
             item[k] = v
 
 
-def save_event(p: dict) -> dict:
-    """Create or edit one event (upsert by `id`). -> result dict.
+def _save_event(p: dict) -> dict:
+    """Create or edit one event (upsert by `id`) in the CURRENT store (see _in_store). -> result dict.
 
     payload: {id?, title, date: YYYY-MM-DD, endDate?: YYYY-MM-DD, allDay,
     start: HH:MM, end?: HH:MM, category, calendar, repeat, interval, weekdays,
@@ -449,10 +449,6 @@ def save_event(p: dict) -> dict:
     series the day before and starts a new one there; "all" edits the series,
     and a date moved by N days moves the whole series by N days.
     The reply carries `undo`: {put: [items as they were], drop: [ids made]}."""
-    if str(p.get("id") or "").startswith("sub:"):
-        return {"ok": False, "error": "That event is on a subscribed calendar. Subscribed calendars are read-only."}
-    if p.get("calendar") and (cl.by_id(cl.load()).get(str(p["calendar"])) or {}).get("sub"):
-        return {"ok": False, "error": "A subscribed calendar is read-only. Pick another calendar for this event."}
     items = load_agenda()
     old = None
     if p.get("id"):
@@ -531,7 +527,7 @@ def save_event(p: dict) -> dict:
     cals = cl.by_id(cl.load())
     cal_id = str(p.get("calendar") or (old or {}).get("calendar") or "")
     if cal_id and cal_id not in cals:
-        cal_id = cl.DEFAULT_ID
+        cal_id = cl.DEFAULT_ID if not _STORE else _STORE
     scope = str(p.get("scope") or "all")
     occ = str(p.get("occ") or "")
     old_rep = bool(old) and (old.get("repeat") or "none") != "none"
@@ -576,7 +572,7 @@ def save_event(p: dict) -> dict:
         for k in RULE_KEYS + ("exdates", "uid"):
             new.pop(k, None)
         _apply(new, fields)
-        new.update(id=uuid.uuid4().hex, repeat="none", seriesId=old["id"], created=now)
+        new.update(id=_new_id(), repeat="none", seriesId=old["id"], occOf=occ, created=now)
         for k in RULE_KEYS:
             new.pop(k, None)
         ex = list(old.get("exdates") or [])
@@ -591,7 +587,7 @@ def save_event(p: dict) -> dict:
         new = copy.deepcopy(old)
         new.pop("uid", None)
         _apply(new, fields)
-        new.update(id=uuid.uuid4().hex, created=now)
+        new.update(id=_new_id(), created=now)
         oc = old.get("count")
         if oc:
             before = count_before(old, occd)
@@ -621,7 +617,7 @@ def save_event(p: dict) -> dict:
             old.pop("exdates", None)
         eid = old["id"]
     else:
-        eid = uuid.uuid4().hex
+        eid = _new_id()
         it = {"id": eid, "kind": "event", "notes": "", "location": "", "done": False, "created": now}
         _apply(it, fields)
         items.append(it)
@@ -630,11 +626,232 @@ def save_event(p: dict) -> dict:
     err = save_agenda(items)
     if err:
         return {"ok": False, "error": err}
+    eid = _REMAP.get(eid, eid)
+    made = [_REMAP.get(x, x) for x in made]
     saved = next(i for i in items if i.get("id") == eid)
     return {"ok": True, "id": eid, "due": saved["due"], "allDay": all_day, "remind": saved.get("remind", -1),
             "alerts": cl.alerts_of(saved), "repeat": saved.get("repeat", "none"), "title": title,
             "calendar": cal_id or cl.DEFAULT_ID, "scope": scope if old_rep else "all",
             "undo": {"put": undo_put, "drop": made}}
+
+
+# ── WHERE AN EVENT LIVES ──────────────────────────────────────────────────
+# An event is in agenda.json (store "") or, for a two-way CalDAV calendar, in that calendar's cached copy
+# (store = the calendar id), whose every change is first written to the server (_remote_save). All the event
+# logic above (scoped series edits, detaching a day, "this and following", undo) runs unchanged on either:
+# _in_store points load_agenda / save_agenda (here AND in nyxus_agenda) at the right store for one call.
+_STORE = ""
+_REMAP: dict = {}
+
+
+def _store_of_id(eid: str) -> str:
+    eid = str(eid or "")
+    return eid.split(":")[1] if eid.startswith("sub:") and eid.count(":") >= 2 else ""
+
+
+def _store_of_cal(cid: str, cals: dict) -> str:
+    c = cals.get(str(cid or ""))
+    return c["id"] if c and c.get("sub") else ""
+
+
+def _new_id() -> str:
+    return ("sub:%s:new-%s" % (_STORE, uuid.uuid4().hex)) if _STORE else uuid.uuid4().hex
+
+
+def _remote_load(cid: str) -> list[dict]:
+    try:
+        data = json.loads(_sub_path(cid).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [i for i in data.get("items", []) if isinstance(i, dict)]
+
+
+def _strip(it: dict) -> dict:
+    return {k: v for k, v in it.items() if k not in ("etag", "readonly", "notified")}
+
+
+def _remote_save(cid: str, items: list[dict]) -> str:
+    """Write a two-way calendar: every server resource whose events changed is PUT (If-Match its ETag, or
+    If-None-Match * when new) or DELETEd, THEN the cached copy is replaced (atomic). A failure stops before
+    the cache changes, so what is shown is never something the server does not have."""
+    import nyxus_accounts as acc
+    c = cl.by_id(cl.load()).get(cid)
+    if not _writable(c):
+        return "That calendar is read-only."
+    aid, coll = c["sub"]["account"], c["sub"]["url"]
+    coll = coll if coll.endswith("/") else coll + "/"
+    before = _remote_load(cid)
+    ids = {i["id"]: i for i in items}
+    fresh = lambda i: str(i.get("id", "")).startswith("sub:%s:new-" % cid)       # noqa: E731  made by this change
+    safe = lambda u: coll + re.sub(r"[^A-Za-z0-9@._-]", "_", u) + ".ics"         # noqa: E731
+    # every event belongs to a server resource (href): its own, or, for an override of one day, its series'
+    for it in items:
+        if fresh(it):
+            for k in ("href", "etag", "uid"):
+                it.pop(k, None)
+    for it in items:
+        if it.get("occOf") and ids.get(it.get("seriesId") or "") is not None:
+            continue
+        if not it.get("uid"):
+            it["uid"] = uuid.uuid4().hex + "@nyxus"
+        if not it.get("href"):
+            it["href"] = safe(it["uid"])
+    for it in items:
+        m = ids.get(it.get("seriesId") or "")
+        if it.get("occOf") and m is not None:
+            it["uid"], it["href"] = m["uid"], m["href"]
+    def groups(lst):
+        g = {}
+        for i in lst:
+            if i.get("href"):
+                g.setdefault(i["href"], []).append(i)
+        return g
+    gb, ga = groups(before), groups(items)
+    cals = cl.by_id(cl.load())
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    for href in sorted(set(gb) | set(ga)):
+        b, a = gb.get(href, []), ga.get(href, [])
+        canon = lambda lst: json.dumps(sorted((_strip(i) for i in lst), key=lambda i: str(i.get("id"))), sort_keys=True)
+        if canon(b) == canon(a):
+            continue
+        etag = next((i.get("etag") for i in b if i.get("etag")), "")
+        if not a:
+            r = acc.delete_resource(aid, href, etag)
+        else:
+            body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nyxus//Calendar//EN"] + cl.vtimezones(a)
+            for ev in cl.vevents(a, cals, stamp):
+                body += [ln for ln in ev if not ln.startswith("X-NYXUS-CALENDAR:")]
+            body.append("END:VCALENDAR")
+            text = "\r\n".join(x for ln in body for x in cl._fold(ln)) + "\r\n"
+            r = acc.put_resource(aid, href, text, etag if b else "")
+            if r.get("ok"):
+                for i in a:
+                    i["etag"] = r.get("etag", "")
+        if not r.get("ok"):
+            if r.get("status") in (403, 405):
+                cl.set_sub(cid, {"writable": False})
+            if r.get("status") == 412:
+                _refresh_one(cl.by_id(cl.load())[cid])
+            return r.get("error") or "The server did not take the change."
+    # ids follow the server's identity (UID + the day an override replaces), the same as a refresh gives them
+    for n, it in enumerate(items):
+        want = _sub_id(cid, {"uid": it.get("uid"), "rid": it.get("occOf") if it.get("seriesId") else ""}, n)
+        if it["id"] != want:
+            _REMAP[it["id"]] = want
+    for it in items:
+        it["id"] = _REMAP.get(it["id"], it["id"])
+        if it.get("seriesId"):
+            it["seriesId"] = _REMAP.get(it["seriesId"], it["seriesId"])
+        it["calendar"] = cid
+        it.pop("readonly", None)
+    import nyxus_safe as _safe
+    return _safe.write_json(_sub_path(cid), {"version": 1, "fetched": datetime.now().isoformat(timespec="seconds"),
+                                             "items": items}, keep_bak=False) or ""
+
+
+class _in_store:
+    """with _in_store(cid): load_agenda / save_agenda work on that store (cid "" = agenda.json)."""
+    def __init__(self, cid: str):
+        self.cid = cid
+
+    def __enter__(self):
+        global _STORE
+        import nyxus_agenda as ag
+        self.saved = (_STORE, globals()["load_agenda"], globals()["save_agenda"], ag.load_agenda, ag.save_agenda)
+        _STORE = self.cid
+        if self.cid:
+            def lf():
+                return _remote_load(self.cid)
+
+            def sf(items):
+                e = _remote_save(self.cid, items)
+                ag.LAST_SAVE_ERROR = e
+                return e
+            globals()["load_agenda"] = lf
+            globals()["save_agenda"] = sf
+            ag.load_agenda, ag.save_agenda = lf, sf
+        return self
+
+    def __exit__(self, *exc):
+        global _STORE
+        import nyxus_agenda as ag
+        _STORE, globals()["load_agenda"], globals()["save_agenda"], ag.load_agenda, ag.save_agenda = self.saved
+        return False
+
+
+def _store_check(cid: str, cals: dict) -> str:
+    c = cals.get(cid)
+    if cid and not _writable(c):
+        return "That event is on a subscribed calendar. Subscribed calendars are read-only."
+    return ""
+
+
+def save_event(p: dict) -> dict:
+    """Create or edit one event in whichever store holds it (agenda.json or a two-way CalDAV calendar).
+    Moving an event to a calendar in ANOTHER store carries the whole event (and the days detached from it)
+    over: it is written to the new place first, then removed from the old one."""
+    _REMAP.clear()
+    cals = cl.by_id(cl.load())
+    want = str(p.get("calendar") or "")
+    if want and want in cals and cals[want].get("sub") and not _writable(cals[want]):
+        return {"ok": False, "error": "A subscribed calendar is read-only. Pick another calendar for this event."}
+    src = _store_of_id(p.get("id")) if p.get("id") else _store_of_cal(want, cals)
+    e = _store_check(src, cals)
+    if e:
+        return {"ok": False, "error": e}
+    tgt = _store_of_cal(want, cals) if want in cals else src
+    if tgt == src:
+        with _in_store(src):
+            return _save_event(p)
+    # ── across stores: do the edit on a copy, then carry the event over
+    with _in_store(src):
+        items = load_agenda()
+    mem = {"items": copy.deepcopy(items)}
+    import nyxus_agenda as ag
+    keep = (globals()["load_agenda"], globals()["save_agenda"], ag.load_agenda, ag.save_agenda)
+    lf = lambda: copy.deepcopy(mem["items"])          # noqa: E731
+
+    def sf(lst):
+        mem["items"] = lst
+        return ""
+    globals()["load_agenda"], globals()["save_agenda"], ag.load_agenda, ag.save_agenda = lf, sf, lf, sf
+    try:
+        p2 = dict(p, scope="all")
+        p2.pop("occ", None)
+        r = _save_event(p2)
+    finally:
+        globals()["load_agenda"], globals()["save_agenda"], ag.load_agenda, ag.save_agenda = keep
+    if not r.get("ok"):
+        return r
+    eid = r["id"]
+    moving = [i for i in mem["items"] if i.get("id") == eid or i.get("seriesId") == eid]
+    stay = [i for i in mem["items"] if i not in moving]
+    before = [copy.deepcopy(i) for i in items if i.get("id") == eid or i.get("seriesId") == eid]
+    newid = {}
+    with _in_store(tgt):
+        for i in moving:
+            newid[i["id"]] = _new_id()
+        carried = []
+        for i in moving:
+            j = {k: v for k, v in i.items() if k not in ("href", "etag", "readonly")}
+            if tgt or src:
+                j.pop("uid", None)                        # a new resource on the other side
+            j["id"] = newid[i["id"]]
+            if j.get("seriesId"):
+                j["seriesId"] = newid.get(j["seriesId"], j["seriesId"])
+            j["calendar"] = want
+            carried.append(j)
+        _REMAP.clear()
+        err = save_agenda(load_agenda() + carried)
+        if err:
+            return {"ok": False, "error": err}
+        made = [_REMAP.get(newid[i["id"]], newid[i["id"]]) for i in moving]
+    with _in_store(src):
+        err = save_agenda(stay)
+    if err:
+        return {"ok": False, "error": "It was copied to the new calendar, but could not be removed from the old one: " + err}
+    out = dict(r, id=made[0] if made else eid, calendar=want, undo={"put": before, "drop": made}, moved=True)
+    return out
 
 
 def cmd_save(payload: str) -> None:
@@ -650,9 +867,17 @@ def cmd_delete(eid: str, mode: str = "all", day: str = "") -> None:
     delete ID one DAY       -> only that day's occurrence of a repeating event
     delete ID following DAY -> that day and every later one
     The reply carries `undo` ({put, drop}) and `removed_ids`."""
-    from nyxus_agenda import delete_from, delete_occurrence
-    if str(eid).startswith("sub:"):
-        return _out({"ok": False, "error": "That event is on a subscribed calendar. Subscribed calendars are read-only."})
+    st = _store_of_id(eid)
+    e = _store_check(st, cl.by_id(cl.load()))
+    if e:
+        return _out({"ok": False, "error": e})
+    with _in_store(st):
+        _delete(eid, mode, day)
+
+
+def _delete(eid: str, mode: str, day: str) -> None:
+    import nyxus_agenda as ag
+    delete_from, delete_occurrence = ag.delete_from, ag.delete_occurrence
     items = load_agenda()
     before = [copy.deepcopy(i) for i in items if i.get("id") == eid]
     if not before:
@@ -682,15 +907,27 @@ def cmd_restore(payload: str) -> None:
         return _out({"ok": False, "error": "bad payload"})
     put = [i for i in (p.get("put") or []) if isinstance(i, dict) and i.get("id")]
     drop = {str(x) for x in (p.get("drop") or [])}
-    items = [i for i in load_agenda() if i.get("id") not in drop]
-    pos = {i.get("id"): n for n, i in enumerate(items)}
-    for it in put:
-        if it["id"] in pos:
-            items[pos[it["id"]]] = it
-        else:
-            items.append(it)
-    err = save_agenda(items)
-    _out({"ok": False, "error": err} if err else {"ok": True, "ids": [i["id"] for i in put] + sorted(drop)})
+    stores = sorted({_store_of_id(i["id"]) for i in put} | {_store_of_id(x) for x in drop}, key=lambda x: (x == "", x))
+    cals = cl.by_id(cl.load())
+    for st in stores:                                    # a two-way calendar first: the server may say no
+        if _store_check(st, cals):
+            return _out({"ok": False, "error": _store_check(st, cals)})
+    _REMAP.clear()
+    for st in stores:
+        with _in_store(st):
+            items = [i for i in load_agenda() if not (i.get("id") in drop and _store_of_id(i.get("id")) == st)]
+            pos = {i.get("id"): n for n, i in enumerate(items)}
+            for it in put:
+                if _store_of_id(it["id"]) != st:
+                    continue
+                if it["id"] in pos:
+                    items[pos[it["id"]]] = it
+                else:
+                    items.append(it)
+            err = save_agenda(items)
+        if err:
+            return _out({"ok": False, "error": err})
+    _out({"ok": True, "ids": [_REMAP.get(i["id"], i["id"]) for i in put] + sorted(drop)})
 
 
 # ── alerts ───────────────────────────────────────────────────────────────
@@ -719,6 +956,7 @@ def alert_plan(now: datetime | None = None) -> dict:
     _ag.LAST_NOTE = ""
     items = load_agenda()
     complete = not _ag.LAST_NOTE
+    items = items + [i for i in sub_items() if not i.get("readonly")]     # two-way CalDAV events alert too
     cals = cl.by_id(cl.load())
     now = now or datetime.now()
     grace = timedelta(minutes=10)
@@ -1174,6 +1412,34 @@ def _ics_dates(v: str, params: str) -> list:
     return out
 
 
+# Windows time-zone names (Outlook, Exchange, Teams invites) -> IANA, for the common ones (CLDR windowsZones).
+_WIN_TZ = {k.lower(): v for k, v in {
+    "Dateline Standard Time": "Etc/GMT+12", "Hawaiian Standard Time": "Pacific/Honolulu",
+    "Alaskan Standard Time": "America/Anchorage", "Pacific Standard Time": "America/Los_Angeles",
+    "US Mountain Standard Time": "America/Phoenix", "Mountain Standard Time": "America/Denver",
+    "Central Standard Time": "America/Chicago", "Canada Central Standard Time": "America/Regina",
+    "Central America Standard Time": "America/Guatemala", "Eastern Standard Time": "America/New_York",
+    "US Eastern Standard Time": "America/Indiana/Indianapolis", "Atlantic Standard Time": "America/Halifax",
+    "Newfoundland Standard Time": "America/St_Johns", "SA Eastern Standard Time": "America/Cayenne",
+    "E. South America Standard Time": "America/Sao_Paulo", "Argentina Standard Time": "America/Buenos_Aires",
+    "Mexico Standard Time": "America/Mexico_City", "Central Standard Time (Mexico)": "America/Mexico_City",
+    "UTC": "UTC", "Coordinated Universal Time": "UTC", "GMT Standard Time": "Europe/London",
+    "Greenwich Standard Time": "Atlantic/Reykjavik", "W. Europe Standard Time": "Europe/Berlin",
+    "Central Europe Standard Time": "Europe/Budapest", "Central European Standard Time": "Europe/Warsaw",
+    "Romance Standard Time": "Europe/Paris", "E. Europe Standard Time": "Europe/Chisinau",
+    "FLE Standard Time": "Europe/Kiev", "GTB Standard Time": "Europe/Bucharest", "Turkey Standard Time": "Europe/Istanbul",
+    "Israel Standard Time": "Asia/Jerusalem", "South Africa Standard Time": "Africa/Johannesburg",
+    "Russian Standard Time": "Europe/Moscow", "Arabian Standard Time": "Asia/Dubai", "Arab Standard Time": "Asia/Riyadh",
+    "Iran Standard Time": "Asia/Tehran", "Pakistan Standard Time": "Asia/Karachi", "India Standard Time": "Asia/Kolkata",
+    "Nepal Standard Time": "Asia/Kathmandu", "Bangladesh Standard Time": "Asia/Dhaka", "SE Asia Standard Time": "Asia/Bangkok",
+    "China Standard Time": "Asia/Shanghai", "Singapore Standard Time": "Asia/Singapore", "Taipei Standard Time": "Asia/Taipei",
+    "Tokyo Standard Time": "Asia/Tokyo", "Korea Standard Time": "Asia/Seoul", "W. Australia Standard Time": "Australia/Perth",
+    "Cen. Australia Standard Time": "Australia/Adelaide", "AUS Central Standard Time": "Australia/Darwin",
+    "E. Australia Standard Time": "Australia/Brisbane", "AUS Eastern Standard Time": "Australia/Sydney",
+    "Tasmania Standard Time": "Australia/Hobart", "New Zealand Standard Time": "Pacific/Auckland",
+}.items()}
+
+
 def parse_ics(text: str) -> list[dict]:
     """VEVENTs of an .ics text. Properties of a nested component (a VALARM) are
     kept apart from the event's own, so an alarm's DESCRIPTION can no longer
@@ -1222,7 +1488,8 @@ def parse_ics(text: str) -> list[dict]:
         tzm = re.search(r"TZID=\"?([^;:\"]+)", e["DTSTART"][1] or "", re.I)
         tz = tzm.group(1).strip() if (tzm and not all_day and not e["DTSTART"][0].strip().endswith("Z")) else ""
         if tz and not cl.valid_tz(tz):
-            tz = ""
+            tz = _WIN_TZ.get(tz.strip().lower(), "")           # Outlook / Exchange write Windows zone names
+            tz = tz if (tz and cl.valid_tz(tz)) else ""
         en = None
         if "DTEND" in e:
             try:
@@ -1275,8 +1542,17 @@ def parse_ics(text: str) -> list[dict]:
                     break
             if cat != "General":
                 break
+        rid = ""
+        if "RECURRENCE-ID" in e:
+            try:
+                rid = _ics_dt(*e["RECURRENCE-ID"])[0].date().isoformat()   # the day of the occurrence it replaces
+            except ValueError:
+                rid = ""
         out.append({
-            "uid": e.get("UID", ("", ""))[0] or "",
+            "uid": e.get("UID", ("", ""))[0].strip() or "",
+            "rid": rid,
+            "href": e.get("X-NYXUS-HREF", ("", ""))[0].strip(),
+            "etag": e.get("X-NYXUS-ETAG", ("", ""))[0].strip(),
             "title": _ics_unescape(e.get("SUMMARY", ("(no title)", ""))[0]).strip() or "(no title)",
             "start": st, "end": en if (en and not all_day and en > st) else None, "allDay": all_day,
             "span": span,
@@ -1290,7 +1566,25 @@ def parse_ics(text: str) -> list[dict]:
             "notes": _ics_unescape(e.get("DESCRIPTION", ("", ""))[0]),
             "calname": calname,
         })
-    return out
+    return _link_overrides(out)
+
+
+def _link_overrides(evs: list[dict]) -> list[dict]:
+    """RFC 5545 §3.8.4.4: a VEVENT with the series' UID and a RECURRENCE-ID REPLACES one occurrence of the
+    series (a meeting moved this week only). The series then skips that day (as if it were an EXDATE here)
+    and the override is its own event, linked back by `series` (the UID). An override whose series is not in
+    the file stays a plain event. A RECURRENCE-ID with RANGE=THISANDFUTURE is read the same way (that day)."""
+    masters = {e["uid"]: e for e in evs if e["uid"] and not e["rid"] and e["repeat"] != "none"}
+    for e in evs:
+        if not e["rid"]:
+            continue
+        m = masters.get(e["uid"])
+        if m is None:
+            continue
+        e["series"] = e["uid"]
+        if e["rid"] not in m["exdates"]:
+            m["exdates"].append(e["rid"])
+    return evs
 
 
 def _read_ics(path: str):
@@ -1355,6 +1649,11 @@ def _ev_item(ev: dict, cal_id: str, item_id: str | None = None) -> dict:
             it["count"] = ev["count"]
         if ev["monthNth"]:
             it["monthNth"] = ev["monthNth"]
+    if ev.get("rid"):
+        it["occOf"] = ev["rid"]                                    # the occurrence of its series it replaces
+    for k in ("href", "etag"):                                     # a CalDAV resource (nyxus_accounts.fetch_caldav)
+        if ev.get(k):
+            it[k] = ev[k]
     if item_id:
         it["id"] = item_id
     return it
@@ -1386,19 +1685,34 @@ def cmd_import_ics(path: str, target: str = "") -> None:
     elif target in cals:
         cal_id = target
     items = load_agenda()
-    seen = {i.get("uid") for i in items if i.get("uid")}
+
+    def key(uid, rid):                                    # an override is "the series' UID on that day"
+        return uid + ("@" + rid if rid else "")
+    seen = {key(i.get("uid"), i.get("occOf") if i.get("seriesId") else "") for i in items if i.get("uid")}
+    series = {i["uid"]: i["id"] for i in items if i.get("uid") and not i.get("seriesId") and (i.get("repeat") or "none") != "none"}
     added = skipped = 0
+    links = []
     for ev in evs:
-        uid = ev["uid"]
-        if uid and (uid in seen or uid + "#0" in seen):       # "#0": how a multi-day event used to be split
+        uid, rid = ev["uid"], ev.get("rid", "")
+        if uid and (key(uid, rid) in seen or (not rid and uid + "#0" in seen)):   # "#0": how a multi-day event used to be split
             skipped += 1
             continue
         it = _ev_item(ev, cal_id)
         if uid:
             it["uid"] = uid
-            seen.add(uid)
+            seen.add(key(uid, rid))
+            if not rid and ev["repeat"] != "none":
+                series[uid] = it["id"]
+        if rid and ev.get("series"):
+            links.append((it, uid))
         items.append(it)
         added += 1
+    for it, uid in links:                                 # the override belongs to its series (deleting the series removes it)
+        if uid in series:
+            it["seriesId"] = series[uid]
+            for m in items:                               # a series imported earlier: it now skips the replaced day
+                if m.get("id") == series[uid] and it["occOf"] not in (m.get("exdates") or []):
+                    m["exdates"] = list(m.get("exdates") or []) + [it["occOf"]]
     if added:
         from nyxus_agenda import STORE as AGENDA
         rs.backup_once(AGENDA)
@@ -1434,10 +1748,18 @@ def sub_items() -> list[dict]:
             data = json.loads(_sub_path(c["id"]).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        ro = not _writable(c)
         for it in data.get("items", []):
             if isinstance(it, dict):
+                it["readonly"] = ro                     # a CalDAV calendar the server lets us write is editable here
                 out.append(it)
     return out
+
+
+def _writable(c: dict | None) -> bool:
+    """A subscribed calendar that is a CalDAV account's calendar the server lets us write (two-way)."""
+    sub = (c or {}).get("sub") or {}
+    return bool(sub.get("account")) and bool(sub.get("writable"))
 
 
 def all_items() -> list[dict]:
@@ -1454,34 +1776,45 @@ def _norm_url(url: str) -> str:
     return u
 
 
-def _auth_header(account: str) -> str | None:
-    """Basic auth for an account (nyxus_accounts keeps the password in the secret service)."""
-    if not account:
-        return None
-    try:
-        import nyxus_accounts as acc
-        return acc.basic_header(account)
-    except Exception:
-        return None
+def _https_only_opener():
+    """A urllib opener for feeds: a redirect is followed only to another https:// address (never down to
+    http://, file:// or anything else), at most 5 times."""
+    import urllib.request
+
+    class HttpsOnly(urllib.request.HTTPRedirectHandler):
+        max_redirections = 5
+
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            if not re.match(r"^https://[^/\s]+", newurl or "", re.I):
+                raise _NotHttpsFeed(newurl)
+            return super().redirect_request(req, fp, code, msg, headers, newurl)
+    return urllib.request.build_opener(HttpsOnly)
+
+
+class _NotHttpsFeed(OSError):
+    """A feed address (or a redirect of one) that is not https://."""
 
 
 def _fetch_ics(url: str, account: str = "") -> tuple[str | None, str]:
-    """(text, "") or (None, a sentence for the person)."""
+    """(text, "") or (None, a sentence for the person). A feed is https:// only (webcal:// is read as https://),
+    and so is every redirect it takes. Its text comes back with every X-NYXUS-* property removed: those are this
+    computer's own bookkeeping and a feed must never set them (nyxus_accounts.strip_private)."""
     import urllib.error
     import urllib.request
+    import nyxus_accounts as acc
     u = _norm_url(url)
+    if re.search(r"[\x00-\x1f\x7f]", u or ""):          # calendar r2 HF2: CR/LF or hidden characters
+        return None, "That web address has a line break or a hidden character in it. Paste it again on one line."
     if account:                                         # a CalDAV account's calendar (nyxus_accounts)
-        import nyxus_accounts as acc
         return acc.fetch_caldav(account, u)
-    if not re.match(r"^(https?|file)://", u, re.I):
+    if not re.match(r"^https://[^/\s]+", u, re.I):
         return None, "Use a web address that starts with https:// or webcal://."
     headers = {"User-Agent": "Nyxus-Calendar", "Accept": "text/calendar, text/plain, */*"}
-    ah = _auth_header(account)
-    if ah:
-        headers["Authorization"] = ah
     try:
-        with urllib.request.urlopen(urllib.request.Request(u, headers=headers), timeout=20) as r:
+        with _https_only_opener().open(urllib.request.Request(u, headers=headers), timeout=20) as r:
             raw = r.read(SUB_MAX + 1)
+    except _NotHttpsFeed:
+        return None, "The address sent the calendar on to an insecure (non-https) address, so it was not fetched."
     except urllib.error.HTTPError as e:
         return None, ("The address asked for a sign-in." if e.code in (401, 403)
                       else "The server answered %d %s." % (e.code, e.reason))
@@ -1497,20 +1830,41 @@ def _fetch_ics(url: str, account: str = "") -> tuple[str | None, str]:
     text = raw.decode("utf-8", errors="replace")
     if "BEGIN:VCALENDAR" not in text[:4000].upper():
         return None, "That address did not give a calendar (.ics) file."
-    return text, ""
+    return acc.strip_private(text), ""
 
 
-def _sub_store(cid: str, evs: list[dict]) -> str:
-    items = []
+def _sub_id(cid: str, ev: dict, n: int) -> str:
+    """A STABLE id for a subscribed event: the same event keeps its id across refreshes (an open editor,
+    an undo or a selection still points at it). From its UID (+ the day it replaces), else its position."""
+    import hashlib
+    key = (ev.get("uid") or "") + ("@" + ev["rid"] if ev.get("rid") else "")
+    if not ev.get("uid"):
+        key = "#%d|%s|%s" % (n, ev.get("title", ""), ev.get("start"))
+    return "sub:%s:%s" % (cid, hashlib.sha1(key.encode("utf-8")).hexdigest()[:16])
+
+
+def _sub_store(cid: str, evs: list[dict], keep_alerts: bool = False) -> str:
+    items, seen, series = [], set(), {}
     for n, ev in enumerate(evs):
         try:
-            it = _ev_item(ev, cid, "sub:%s:%d" % (cid, n))
+            it = _ev_item(ev, cid, _sub_id(cid, ev, n))
         except Exception:
             continue                                    # one odd event must not drop the calendar
+        if it["id"] in seen:                            # the same UID twice in one feed: keep the first
+            continue
+        seen.add(it["id"])
+        if ev.get("uid"):
+            it["uid"] = ev["uid"]
+            if not ev.get("rid"):
+                series[ev["uid"]] = it["id"]
         it["readonly"] = True
-        it["remind"] = -1
-        it.pop("alerts", None)
+        if not keep_alerts:                             # a read-only feed never alerts (its alarms are the publisher's)
+            it["remind"] = -1
+            it.pop("alerts", None)
         items.append(it)
+    for it in items:
+        if it.get("occOf") and it.get("uid") in series and series[it["uid"]] != it["id"]:
+            it["seriesId"] = series[it["uid"]]
     import nyxus_safe as _safe
     SUBS_DIR.mkdir(parents=True, exist_ok=True)
     err = _safe.write_json(_sub_path(cid), {"version": 1, "fetched": datetime.now().isoformat(timespec="seconds"),
@@ -1526,7 +1880,7 @@ def _refresh_one(c: dict) -> dict:
         cl.set_sub(c["id"], {"tried": now, "error": err})
         return {"id": c["id"], "name": c["name"], "ok": False, "error": err, "kept": _sub_path(c["id"]).exists()}
     evs = parse_ics(text)
-    e2 = _sub_store(c["id"], evs)
+    e2 = _sub_store(c["id"], evs, keep_alerts=_writable(c))
     if e2:
         cl.set_sub(c["id"], {"tried": now, "error": e2})
         return {"id": c["id"], "name": c["name"], "ok": False, "error": e2, "kept": _sub_path(c["id"]).exists()}
@@ -1559,11 +1913,12 @@ def cmd_sub_add(payload: str) -> None:
     now = datetime.now().isoformat(timespec="seconds")
     r = cl.upsert({"name": name, "colour": p.get("colour"),
                    "sub": {"url": url, "interval": p.get("interval") or 1440, "last": now, "tried": now,
-                           "count": len(evs), "account": str(p.get("account") or "")}})
+                           "count": len(evs), "account": str(p.get("account") or ""),
+                           "writable": bool(p.get("writable")) and bool(p.get("account"))}})
     if not r.get("ok"):
         return _out(r)
     cid = r["calendar"]["id"]
-    e2 = _sub_store(cid, evs)
+    e2 = _sub_store(cid, evs, keep_alerts=_writable(r["calendar"]))
     if e2:
         cl.forget(cid)
         return _out({"ok": False, "error": e2})
@@ -1628,6 +1983,16 @@ def cmd_sub_remove(cid: str) -> None:
     err = cl.forget(cid)
     if err:
         return _out({"ok": False, "error": err})
+    if c["sub"].get("account"):                         # the account no longer lists it (Settings › Online accounts)
+        try:
+            import nyxus_accounts as acc
+            accts = acc.load()
+            for a in accts:
+                if a["id"] == c["sub"]["account"]:
+                    a["calendars"] = [x for x in a.get("calendars", []) if x.get("id") != cid]
+            acc.save(accts)
+        except Exception:
+            pass
     try:
         _sub_path(cid).unlink()
     except OSError:
@@ -1696,13 +2061,8 @@ def cmd_set_calendar(eid: str, cid: str) -> None:
     cals = cl.by_id(cl.load())
     if cid not in cals:
         return _out({"ok": False, "error": "That calendar no longer exists."})
-    items = load_agenda()
-    for it in items:
-        if it.get("id") == eid:
-            it["calendar"] = cid
-            err = save_agenda(items)
-            return _out({"ok": False, "error": err} if err else {"ok": True, "calendar": cid})
-    _out({"ok": False, "error": "That event no longer exists."})
+    r = save_event({"id": eid, "calendar": cid})
+    _out({"ok": True, "calendar": cid, "id": r.get("id"), "undo": r.get("undo")} if r.get("ok") else r)
 
 
 def cmd_export(path: str, payload: str = "{}") -> None:
@@ -1710,7 +2070,7 @@ def cmd_export(path: str, payload: str = "{}") -> None:
         opts = json.loads(payload or "{}")
     except (ValueError, TypeError):
         return _out({"ok": False, "error": "bad payload"})
-    _out(cl.export(path, opts if isinstance(opts, dict) else {}, overwrite=bool(opts.get("overwrite"))))
+    _out(cl.export(path, opts if isinstance(opts, dict) else {}, overwrite=bool(opts.get("overwrite")), extra=sub_items()))
 
 
 def cmd_export_preview(payload: str = "{}") -> None:
@@ -1719,7 +2079,7 @@ def cmd_export_preview(payload: str = "{}") -> None:
         opts = json.loads(payload or "{}")
     except (ValueError, TypeError):
         return _out({"ok": False, "error": "bad payload"})
-    items, _cals, used, skipped = cl.pick_items(opts if isinstance(opts, dict) else {})
+    items, _cals, used, skipped = cl.pick_items(opts if isinstance(opts, dict) else {}, sub_items())
     _out({"ok": True, "count": len(items), "calendars": [c["name"] for c in used], "skipped": len(skipped)})
 
 

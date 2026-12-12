@@ -32,7 +32,7 @@ Item {
         Shape {
             preferredRendererType: Shape.CurveRenderer
             ShapePath {
-                strokeColor: FaceKit.a(FaceKit.l5, 0.18); strokeWidth: 0.8; fillColor: "transparent"   // pixel-lint: vector — curved or diagonal stroke: the width is a weight, not a grid edge
+                strokeColor: FaceKit.a(FaceKit.l5, 0.18); strokeWidth: 0.8; fillColor: "transparent"
                 PathPolyline { path: [Qt.point(236, 70), Qt.point(262, 96), Qt.point(300, 88), Qt.point(312, 130), Qt.point(276, 150), Qt.point(262, 96)] }
             }
         }
@@ -83,7 +83,8 @@ Item {
                     Rectangle { x: 0; y: parent.by - 3; width: 5; height: 1; color: FaceKit.l5 }
                 }
             }
-            TextEdit { renderType: Theme.textCrisp
+            TextEdit {
+                renderType: Theme.textCrisp
                 id: edit
                 x: 14; y: 4
                 width: flick.width - 14
@@ -96,7 +97,8 @@ Item {
                 selectionColor: FaceKit.a(FaceKit.l0, 0.28)
                 Component.onCompleted: edit.text = face.host ? face.host.noteText : ""
                 onTextChanged: if (edit.activeFocus && face.host) face.host.noteEdited(edit.text)
-                Text { renderType: Theme.textCrisp
+                Text {
+                    renderType: Theme.textCrisp
                     anchors.fill: parent
                     enabled: false
                     visible: edit.text.length === 0 && !edit.activeFocus

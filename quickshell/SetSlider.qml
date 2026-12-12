@@ -64,6 +64,9 @@ Item {
     signal moved(real value)
     signal released(real value)
 
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): a 2 px black track, white fading up to the value, a white knob ringed
+    // in black (MbBar). The readout is white, light weight, tabular. Hover/drag grow the knob; focus = a white ring.
+    readonly property bool bleed: Theme.mxBleed
     implicitWidth: 200
     implicitHeight: 32
     opacity: sld.enabled ? 1.0 : 0.4
@@ -78,7 +81,7 @@ Item {
         return Math.max(sld.from, Math.min(sld.to, c));
     }
 
-    // `_commit` used to do `sld.value = q`, and a JS assignment
+    // TRK-3462: `_commit` used to do `sld.value = q`, and a JS assignment
     // DESTROYS the `value:` binding — the default store binding in key-bound
     // mode, the host's own (`value: Sys.volume`) in driven mode. After the
     // first touch the slider stopped following anything: a Reset of the page,
@@ -125,41 +128,22 @@ Item {
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         text: sld.format(sld._shown) + sld.suffix
-        color: drag.active || hov.hovered || sld.activeFocus ? Theme.text : Theme.textMuted
-        font.family: Theme.fNum
-        font.pixelSize: Theme.tLabel
+        color: sld.bleed ? (drag.active || hov.hovered || sld.activeFocus ? Theme.mbW : Theme.mbT1)
+             : drag.active || hov.hovered || sld.activeFocus ? Theme.textValue : Theme.textSoft
+        font.family: sld.bleed ? Theme.fUi : Theme.fNum
+        font.features: sld.bleed ? ({ "tnum": 1 }) : ({})
+        font.weight: sld.bleed ? Font.Light : Font.Normal
+        font.pixelSize: sld.bleed ? Theme.typePx(13) : Theme.tLabel
         horizontalAlignment: Text.AlignRight
-        // Wide enough for the widest label the slider can show: either end AND the default, which
-        // may be a word ("Default", "Par défaut") wider than any number (Q-023: it ran into the track).
-        // Each is measured as a hidden Text in the readout's own renderer (Q-042: TextMetrics measures the
-        // unhinted outline, 1 to 3 px short of the hinted line, so the value spilled past its box).
-        width: Math.max(34, Math.ceil(widest.implicitWidth), Math.ceil(widestFrom.implicitWidth),
-                        Math.ceil(widestDef.implicitWidth), Math.ceil(implicitWidth))
-        Text {
-            id: widest
-            visible: false
-            renderType: readout.renderType
+        width: Math.max(34, metrics.width)
+        TextMetrics {
+            id: metrics
             font: readout.font
             text: sld.format(sld.to) + sld.suffix
-        }
-        Text {
-            id: widestFrom
-            visible: false
-            renderType: readout.renderType
-            font: readout.font
-            text: sld.format(sld.from) + sld.suffix
-        }
-        Text {
-            id: widestDef
-            visible: false
-            renderType: readout.renderType
-            font: readout.font
-            text: sld.format(sld.defaultValue) + sld.suffix
         }
     }
 
     Item {
-        Accessible.ignored: true
         id: trackArea
         anchors.left: parent.left
         anchors.right: readout.left
@@ -167,13 +151,33 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         height: parent.height
 
+        MbBar {
+            id: bbar
+            visible: sld.bleed
+            x: 8; width: parent.width - 16; y: Math.round((parent.height - 14) / 2); height: 14
+            value: sld._frac; knob: true; knobD: drag.active ? 16 : (hov.hovered || sld.activeFocus ? 15 : 14)
+            marks: (sld.snap > 0 && sld._span / sld.snap <= 12) ? (function () { var n = Math.round(sld._span / sld.snap), a = []; for (var i = 0; i <= n; i++) a.push(i / n); return a; })() : []
+            Behavior on knobD { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutQuad } }
+        }
+        // keyboard focus: a 1.5 px white ring round the knob
+        Rectangle { visible: sld.bleed && sld.activeFocus && sld.enabled; width: 26; height: 26; radius: 13; antialiasing: true
+            color: "transparent"; border.width: 1.5; border.color: Theme.mbW
+            x: bbar.x + bbar.width * sld._frac - 13; y: Math.round((parent.height - 26) / 2) }
         SmoothRect {
             id: rail
+            visible: !sld.bleed
             anchors.verticalCenter: parent.verticalCenter
             x: 8; width: parent.width - 16; height: 8; radius: 4
-            color: Theme.soften(Theme.void_, 0.9)
-            border.width: 1; border.color: Theme.soften(Theme.text, Theme.aFaint)
+            color: Theme.rose ? "transparent" : Theme.soften(Theme.void_, 0.9)
+            border.width: Theme.rose ? 0 : 1; border.color: Theme.soften(Theme.swText, Theme.aFaint)
+            // ROSE (PORT.md 3.3): the carved groove, the ramp across the fill up to the pearl
+            RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; slider: true
+                fillW: sld._frac > 0.001 ? Math.round(Math.max(8, thumb.x - rail.x + 8)) : 0 }
+            // THEME ROLLOUT 12-11: a warm hairline names the empty groove on the plum glass (the master well's shade line vanishes there)
+            Rectangle { visible: Theme.rose && Theme.mx; anchors.fill: parent; radius: height / 2; antialiasing: true; color: "transparent"; border.width: 1
+                border.color: Theme.mxA(Theme.mxWarm, 0.12) }
             Rectangle {
+                visible: !Theme.rose
                 x: 1; y: 1; antialiasing: true
                 width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)); height: parent.height - 2
                 radius: height / 2
@@ -185,12 +189,12 @@ Item {
             }
             // copper weave: the lit end of the filled track (a thin warm tip, never a fill)
             Rectangle {
-                visible: sld._frac > 0.001
+                visible: !Theme.rose && sld._frac > 0.001
                 antialiasing: true
                 width: 3; height: parent.height - 2; y: 1
                 radius: 1.5
                 x: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)) + 1 - width
-                color: Theme.copperGlow
+                color: Theme.weaveGlow
                 opacity: drag.active || hov.hovered || sld.activeFocus ? 1.0 : 0.8
             }
             // detents, when there are few enough to mean something
@@ -200,23 +204,24 @@ Item {
                 delegate: Rectangle {
                     required property int index
                     width: 2; height: 2; radius: 1
-                    color: Theme.soften(Theme.lookSeam, Theme.aStrong)
-                    x: Theme.px((rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap))))
+                    color: Theme.rose ? Theme.soften(Theme.roseLavender, 0.45) : Theme.soften(Theme.uiSeam, Theme.aStrong)
+                    x: (rail.width - 2) * (index / Math.max(1, Math.round(sld._span / sld.snap)))
                     y: 12
                 }
             }
         }
         SmoothRect {
             id: thumb
-            // dragging grows sharp: the thumb's real size in whole pixels
-            property real hv: drag.active ? 1.12 : 1.0
-            Behavior on hv { NumberAnimation { duration: Theme.durInstant } }
-            width: Theme.grow(16, hv); height: Theme.grow(16, hv); radius: width / 2
+            visible: !sld.bleed
+            width: 16; height: 16; radius: 8
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
-            color: Theme.text
-            border.width: 1
-            border.color: drag.active || hov.hovered ? Theme.copper : Theme.lookSeam
+            color: Theme.rose ? "transparent" : Theme.swText
+            border.width: Theme.rose ? 0 : 1
+            border.color: drag.active || hov.hovered ? Theme.weave : Theme.uiSeam
+            scale: !Theme.rose && drag.active ? 1.12 : 1.0
+            Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
+            RosePearl { visible: Theme.rose; hot: hov.hovered || sld.activeFocus; held: drag.active }
         }
 
         HoverHandler { id: hov; enabled: sld.enabled; cursorShape: Qt.PointingHandCursor }
@@ -276,13 +281,9 @@ Item {
         else if (e.key === Qt.Key_PageDown) { sld._commit(sld._shown - page, true); e.accepted = true; }
     }
 
-    SmoothRect {
-        anchors.fill: parent
-        anchors.margins: -2
-        radius: Theme.r1
-        color: "transparent"
-        visible: sld.activeFocus && sld.enabled
-        border.width: Theme.focusW
-        border.color: Theme.soften(Theme.copper, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
+    RoseRing {
+        shown: sld.activeFocus && sld.enabled && !sld.bleed
+        gap: 2; ringRadius: Theme.r1
+        today: Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave: keyboard ring
     }
 }

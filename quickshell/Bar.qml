@@ -56,6 +56,7 @@ import Quickshell.Services.SystemTray
 import Quickshell.Io
 import QtQuick
 import QtQuick.Effects
+import "SetIcons.js" as SetIcons
 
 PanelWindow {
     id: bar
@@ -84,9 +85,8 @@ PanelWindow {
         return usable ? raw : "image://icon/application-x-executable";
     }
 
-    // The ten-foot screen is the arcade glass: no taskbar there. Every other screen has one
-    // (Q-010: an HDMI monitor is an ordinary desktop unless Ten-Foot Mode is on; Prefs.tvScreen).
-    readonly property bool onTv: Prefs.tvScreen(bar.screen)
+    // HDMI TV is the arcade glass. Nyxus chrome stays on the laptop.
+    readonly property bool onTv: bar.screen && String(bar.screen.name || "").indexOf("HDMI") === 0
     visible: !bar.onTv && !Prefs.arcadeMode
 
     // ── icon size, bar-local ────────────────────────────────────────────────
@@ -136,9 +136,10 @@ PanelWindow {
     // Owner 2026-12-02: the launcher tiles sat 13 px above the Start sigil / clock / tray centre line. The tile row
     // (BarInlay tileCy, this slot's icon, the caption anchor) drops by this much onto the sigil's centre.
     readonly property int dockDrop: 13
+    readonly property int inlayTile: 40     // InlayTile's size: launcher tiles and the Start button share it
     // Same air between every icon and its fall. s4 (8px) is the gap the
     // ICE bar shipped with — s5 butted the fall into the stone.
-    // s4 (8) -> 6. The bar bottom is the screen bottom, so every
+    // TRK-4125 — s4 (8) -> 6. The bar bottom is the screen bottom, so every
     // pixel between an object's base and the edge is fall the reflection can
     // actually use. Two of them back is two more of the mirror.
     readonly property int reflectGap: 6
@@ -248,7 +249,7 @@ PanelWindow {
     readonly property int zPaint: 1
     readonly property int zChrome: 2
 
-    // ══ THE FLIP ═════════════════════════════════════════════
+    // ══ THE FLIP · TRK-3698 ═════════════════════════════════════════════
     // Owner 2026-09-01: "the bar flip to the other said showing the graphgs
     // when music is playing then when it stops it flip back to the normal
     // side."
@@ -276,14 +277,14 @@ PanelWindow {
     // without measured level. `spectrum.length` is the second half: the
     // engine sends an EMPTY array when there is nothing to draw, so the bar
     // cannot turn over to show a flat line.
-    // and `Prefs.barSpectrum` is FIRST in the AND on purpose:
+    // TRK-3711 — and `Prefs.barSpectrum` is FIRST in the AND on purpose:
     // with the visualiser switched off, this whole expression short-circuits
     // before it reads `Beat` at all, so nothing here can hold a binding on
     // the engine's output for a surface that is never going to turn over.
     readonly property bool _musicRaw: Prefs.barSpectrum
                                       && Beat.hot && Beat.spectrum.length > 0
 
-    // ══ THE HYSTERESIS ═══════════════════════════════════════
+    // ══ THE HYSTERESIS · TRK-3714 ═══════════════════════════════════════
     // Owner 2026-09-01, having lived with round 1: "the bar was doing some
     // weird stuff trying to flip on its own or something too".
     //
@@ -371,7 +372,7 @@ PanelWindow {
         }
     }
 
-    // Owner 00:39: move on. Opaque Line + black wash was a
+    // TRK-3085 · Owner 00:39: move on. Opaque Line + black wash was a
     // SOLID bar — no stars through it. Additive again so the Headliner
     // shows through the Shelf. Paint ground off. wash 0.
     readonly property color barBlack: Qt.rgba(0, 0, 0, 1)
@@ -399,7 +400,7 @@ PanelWindow {
         height: 6
         z: 999
         visible: !bar.seamOwnsBody
-        color: Theme.lookMagma ? Theme.barFloorMagma : Theme.barFloorIce
+        color: Theme.lookMagma ? "#0a0404" : "#0d060d"
     }
 
     // ── THE TOP DISSOLVES ───────────────────────────────────────────────
@@ -461,7 +462,7 @@ PanelWindow {
         }
     }
 
-    // ── the paint's ground ─────────────────────────────────
+    // ── the paint's ground (WIP-265) ─────────────────────────────────
     // Sits between the Shelf and the Line, so the living paint has a dark
     // to be bright against again now that `LiveWall` puts a lit galaxy
     // behind the clear glass. Full reasoning at Theme § THE PAINT GROUND.
@@ -470,7 +471,7 @@ PanelWindow {
     Rectangle {
         visible: false
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-        height: Theme.px(Theme.paintH / 2)
+        height: Theme.paintH / 2
         gradient: Gradient {
             GradientStop { position: 0.00; color: Theme.paintGroundTop }
             GradientStop { position: 0.55; color: Theme.paintGroundMid }
@@ -489,7 +490,7 @@ PanelWindow {
         // TRK-960 11:44 — dye was running UNDER the fills. Implicit z 0
         // put GlassEdge, the type scrim, the Hazes, the resting hairlines
         // and the open-menu Pools (0.85) on top of the Line. Chrome stays
-        // z 2 so icons still take the click. Not a veil.
+        // z 2 so icons still take the click. Not a veil (WIP-783).
         // 13:35 z=3 + opaque:true covered the chrome — reverted 13:36.
         // 14:57: owner still sees no filaments. Additive (opaque false) is
         // invisible on this compositor; the navy plate at z=3 ate the icons.
@@ -498,7 +499,7 @@ PanelWindow {
         z: bar.zPaint
         opaque: bar.paintOpaque
         clip: false
-        // ⚠ THE PAINT IS NOT SUPPRESSED HERE, AND THE REASON IS
+        // ⚠ TRK-3814 — THE PAINT IS NOT SUPPRESSED HERE, AND THE REASON IS
         // THE FINDING. A `visible: bar.flipAngle < 90` was added to this
         // Swirl to stand the living paint down behind the analyser, and it
         // was wrong twice over. It duplicated the `visible: false` fifteen
@@ -509,7 +510,7 @@ PanelWindow {
         // a warning class this project's gate does not count).
         //
         // And it was aimed at the wrong object anyway. THIS Swirl has been
-        // `visible: false` since the comment below says it — the
+        // `visible: false` since TRK-3085: the comment below says it — the
         // paint the owner actually sees is drawn on **BarSeam**, its own
         // layer-shell surface under this glass, because additive blending
         // in THIS window is discarded by the compositor. Gating an item
@@ -535,13 +536,13 @@ PanelWindow {
         // both grids, the splat scale and the corner-bleed band are
         // bit-identical to what shipped. A filament crossing the old edge
         // is one filament because it is one texture read from one solver.
-        anchors.bottomMargin: Theme.px(-(Theme.paintH / 2 - bar.dissolveH))
+        anchors.bottomMargin: -(Theme.paintH / 2 - bar.dissolveH)
         height: Theme.paintH
         // The display pass ramps the top `dissolveH` px of THIS ITEM out to
         // nothing. Its top now sits exactly at the window's top, so the
         // band and the reach are the same band.
         dissolveH: bar.dissolveH
-        // Owner 00:44: paint draws on BarSeam (under this glass).
+        // TRK-3085 · Owner 00:44: paint draws on BarSeam (under this glass).
         // Additive in THIS window is discarded; a second solver here is
         // cost for nothing. Wake/Tell still call feedAt/dropAt + Bus.paint;
         // the seam answers Bus.paint.
@@ -549,14 +550,14 @@ PanelWindow {
         intensity: Prefs.swirlIntensity
         cornerRadius: Theme.r0
         interactive: false          // the whole chrome zone feeds it — see Wake
-        // THE HORIZON NEVER SLEEPS. With `interactive: false` the
+        // THE HORIZON NEVER SLEEPS (WIP-265). With `interactive: false` the
         // Swirl's `_stimulus` can never go true, so `running` was held up
         // only by the 12 s linger — the seam painted for twelve seconds
         // after login and then stopped for good. This is the one surface in
         // the build that sets this, and Bar.qml's own note above says why:
         // it is the one lit thing on a resting desktop.
         alwaysAlive: true
-        // Owner F1 23:16: bar swirls aren't there. Look-seat
+        // TRK-3086 · Owner F1 23:16: bar swirls aren't there. Look-seat
         // sysfs is "Not charging". Default batterySaver then ignores
         // alwaysAlive, and interactive is false, so `_stimulus` never
         // fires and the seam dies after the 12 s linger (WIP-265 class).
@@ -564,7 +565,7 @@ PanelWindow {
         // the last frame if the solver still stops (chips already do).
         batterySaver: false
         restOpacity: 1.0
-        ramp: PaintMood.ramp
+        ramp: Theme.mxBleed ? Theme.sbMono(PaintMood.ramp) : PaintMood.ramp
         sweepLo: 0
         sweepHi: 1.0
         sweepGamma: 1.0
@@ -708,7 +709,7 @@ PanelWindow {
         // permanently false and only the ambient stirrers hold the field up
         // between Wake strokes. At the ported default of 0.42, with smaller
         // splats laying down less dye each, they could not.
-        // 0.90 -> 1.20: the bar is `interactive: false`, so its
+        // 0.90 -> 1.20 (WIP-265): the bar is `interactive: false`, so its
         // `_stimulus` is permanently false and the ambient stirrers are the
         // ONLY thing holding the field up once the intro has decayed.
         // 1.20 -> 0.55 (fill): the stirrers were smearing dye over the
@@ -736,10 +737,10 @@ PanelWindow {
         // whole sweep — and every one of those is already Swirl.qml's ported
         // default. The 0.30 / 0.88 / 0.58 that used to sit here were tuned
         // against the analytic-noise version that had no solver in it.
-        audioBass: Beat.bass
-        audioMid: Beat.mid
-        audioHigh: Beat.high
-        audioPulse: Beat.pulse
+        audioBass: line.visible ? Beat.bass : 0   // perf2 12-06: `line` is never visible; do not track the beat for it
+        audioMid: line.visible ? Beat.mid : 0   // perf2 12-06: `line` is never visible; do not track the beat for it
+        audioHigh: line.visible ? Beat.high : 0   // perf2 12-06: `line` is never visible; do not track the beat for it
+        audioPulse: line.visible ? Beat.pulse : 0   // perf2 12-06: `line` is never visible; do not track the beat for it
         musicActive: Beat.hot
     }
 
@@ -758,6 +759,8 @@ PanelWindow {
     // Line they were also being washed out by it at exactly the alpha where
     // the top edge is doing all the work.
     GlassEdge {
+        // bar_five_layer on: the real stack (BarFiveLayer, in the seam window) owns the edge; this one stands down
+        visible: SettingsStore.stringValue("bar_five_layer", "on") !== "on"
         // Pinned to the chrome, not filling the window. The Lip and Sheen
         // positions inside GlassEdge are pixel distances expressed as
         // fractions of the HOST's height, so letting this grow with the
@@ -810,7 +813,7 @@ PanelWindow {
     // turned away there is no type to shade, so they turn away with it —
     // otherwise the back face would carry five soft dark patches marking
     // where widgets are not.
-    // stays flat, because the CHROME stays flat. Its own comment
+    // TRK-3813 — stays flat, because the CHROME stays flat. Its own comment
     // above is still the argument: it turns with the type it exists to make
     // legible. The type no longer turns, so neither does this. And over a
     // lit LED field it is doing MORE work than it was over the swirl, not
@@ -951,9 +954,9 @@ PanelWindow {
     // unmistakably this build.
     Repeater {
         model: [
-            { h: Theme.seamH, a: 0.72 },
-            { h: 7,           a: 0.15 },
-            { h: 20,          a: 0.055 }
+            { h: Theme.seamH, a: 0.30 }   /* 12-10: darker (was .72) - the owner: bar edges match the card edges */,
+            { h: 7,           a: 0.07 },
+            { h: 20,          a: 0.03 }
         ]
         delegate: Rectangle {
             id: hairline
@@ -1031,7 +1034,7 @@ PanelWindow {
     // Light under Start and under the Gauge. It belongs to the front face
     // for an obvious reason: a pool still lit under a Sigil that has
     // turned away is a glow with nothing above it.
-    // stays flat for the reason its own comment gives: a pool is
+    // TRK-3813 — stays flat for the reason its own comment gives: a pool is
     // "a glow with nothing above it" when the Sigil has turned away. The
     // Sigil no longer turns away, so the pool belongs under it again.
     FlipPlate {
@@ -1237,7 +1240,7 @@ PanelWindow {
                 bar.tell(desks.x + desks.width / 2);
         }
     }
-    // ══ FRONT FACE · plate 3 of 3 — THE CHROME ═══════════
+    // ══ FRONT FACE · plate 3 of 3 — THE CHROME (TRK-3698) ═══════════
     // Sigil, Row, Desks, Tray, Gauge, Meridian. `z: bar.zChrome` and
     // declared after `zone`, exactly where the chrome already sat, so the
     // stacking this bar has been tuned to is byte-for-byte unchanged when
@@ -1245,7 +1248,7 @@ PanelWindow {
     // of the file (QML ids are component-scoped, not parent-scoped), and
     // every anchor still measures the same rectangle, because the plate
     // fills the window the chrome was anchored to.
-    // ══ THE CHROME DOES NOT TURN AWAY ANY MORE ══════════════
+    // ══ TRK-3813 · THE CHROME DOES NOT TURN AWAY ANY MORE ══════════════
     // ⚠ THIS IS A REGRESSION FIX AND THE REGRESSION WAS THIS LANE'S.
     // Owner, 2026-09-06, while music was playing:
     //
@@ -1318,13 +1321,25 @@ PanelWindow {
             // image drawn at x = 317.4 is resampled across the pixel grid, which
             // smears every vertical edge in it. That is the other half of "the
             // pixels in them look messed up".
-            width: Math.ceil(mark.width + Theme.s5 + wordmark.width)
+            // start-button-1212: the mark sits in a square tile, the same size as the app tiles beside it; the word
+            // (the look until 12-12, setting bar_start = "word") keeps its wide tile
+            readonly property bool markMode: Prefs.barStart === "mark"
+            // 12-12 5:09 AM, the owner on the first live build: "it looks like a regular icon itself, hard to tell apart from the
+            // other icons. Maybe make it a bit bigger and push the other icons over a little further". So in mark mode the
+            // Start tile is the bar's own height less a hair (Theme.startTile, against the app tiles' 40) and stands off
+            // from the first app by Theme.startGap on each side of the rail.
+            readonly property int tile: sigil.markMode ? Theme.startTile : bar.inlayTile
+            readonly property int standOff: sigil.markMode ? Theme.startGap : 0
+            width: sigil.markMode ? sigil.tile : Math.ceil(wordmark.width) + Theme.s6 * 2   // [barrefl2-1206] the button: wordmark + padding
             // 34 px was the drawn row; the TapHandler lived on it, so the
             // Start hit target was shorter than Theme.barHeight (52). The
             // disc stays 28. Extra height is empty hit pad, not a bigger mark.
             height: Theme.barHeight
 
             readonly property bool lit: sigilHover.hovered || Bus.launcherOpen
+            // how far round the light has come: a third at rest, further under the pointer, all the way while Start is open
+            property real markP: Bus.launcherOpen ? 1 : sigilHover.hovered ? Theme.startArcHover : Theme.startArcRest
+            Behavior on markP { NumberAnimation { duration: Theme.durRise; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveRise } }
 
             transform: Translate {
                 y: sigil.lit ? -2 : 0
@@ -1338,24 +1353,16 @@ PanelWindow {
             }
 
             Binding { target: BarGeo; property: "sigilX"; value: sigil.x }
+            Binding { target: BarGeo; property: "sigilW"; value: sigil.width }
+            Binding { target: BarGeo; property: "sigilH"; value: sigil.tile }
             Binding { target: BarGeo; property: "sigilLit"; value: sigil.lit }
             Binding { target: BarGeo; property: "sigilEngaged"; value: Bus.launcherOpen }
-            Sigil {
-                id: mark
-                visible: !bar.inlayOn
-                anchors.verticalCenter: parent.verticalCenter
-                lit: sigil.lit
-                engaged: Bus.launcherOpen
-            }
-
             Text {
                 renderType: Theme.textCrisp
                 id: wordmark
-                anchors {
-                    left: mark.right
-                    leftMargin: Theme.s5
-                    bottom: mark.bottom
-                }
+                visible: !sigil.markMode
+                // centred in the button, on the row's centre line (= the tile centre, tileCy)
+                anchors.centerIn: parent
                 text: "NYXUS"
                 // The product signature, and the one place `fMark` belongs.
                 // Two things had to change with the face: a marker's letters
@@ -1365,83 +1372,59 @@ PanelWindow {
                 // ink than a fitted one at the same size, so it steps up one
                 // rung of the ladder to hold the same visual weight beside the
                 // sigil.
-                font.family: Theme.fMark
-                font.pixelSize: Theme.tTitle
-                font.weight: Theme.wBody
-                font.letterSpacing: Theme.trackMark
-                color: sigil.lit ? Theme.text : Theme.textMuted
+                font.family: "Michroma"   // 12-10 the owner: match the clock mark (was the brush script fMark)
+                font.pixelSize: 14
+                font.weight: Font.Normal
+                font.letterSpacing: 2.6
+                color: sigil.lit ? Theme.swKeep : Theme.swMuted
                 Behavior on color { ColorAnimation { duration: Theme.durQuick } }
             }
 
-            // ── Start's reflection ─────────────────────────── TRK-3826 ──
-            // Owner, 2026-09-07: "the sigil and nyxys ... dont have the
-            // mirrored imaige underneath it". They were the two loudest
-            // things on the bar standing on nothing.
-            //
-            // ⚠ ONE MIRROR LINE FOR THE PAIR, NOT ONE EACH, and that is the
-            // difference between a reflection and two decorations. The disc
-            // and the wordmark are centred on the same line and have
-            // different heights, so mirroring each about its OWN bottom
-            // would put their reflections at two different depths — which
-            // no surface does. The box is the DISC's height with its top at
-            // the disc's base, so both are flipped about one plane. The
-            // copies keep their original vertical centring inside it, which
-            // (box height = disc height, both centred) lands each element's
-            // mirror exactly as far below the line as the element is above.
-            //
-            // ⚠ A COPY, NOT A LIVE MIRROR OF THE SIBLINGS. Reflection.qml's
-            // header carries the reason: a ShaderEffectSource of an item the
-            // component does not own is the segfault class WIP-245 records.
-            // A second Sigil is cheap — no timers, no shaders, four
-            // Behaviors — and it is BOUND to the same `lit`, so the
-            // reflection lights up with the real one instead of drifting.
-            Reflection {
-                visible: bar.barMirrors
-                x: mark.x
-                anchors.top: mark.bottom
-                anchors.topMargin: bar.reflectGap
-                width: sigil.width
-                height: mark.height
-                gain: 1.35
-                Sigil {
-                    id: markMirror
-                    visible: !bar.inlayOn
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    lit: sigil.lit
-                    engaged: Bus.launcherOpen
-                }
-                Text {
-                    renderType: Theme.textCrisp
-                    anchors {
-                        left: markMirror.right
-                        leftMargin: Theme.s5
-                        bottom: markMirror.bottom
-                    }
-                    // Bound to the wordmark, never retyped: the product
-                    // signature exists once in this file.
-                    text: wordmark.text
-                    font: wordmark.font
-                    color: wordmark.color
-                }
+            // ── Start's reflection · [barrefl2-1206] the button's fall is the tiles' fall, same TileFall
+            // (one constant strength). The old standalone wordmark reflection is gone.
+            TileFall {
+                visible: bar.barMirrors && bar.inlayOn
+                x: 0
+                y: (sigil.height + sigil.tile) / 2 + bar.reflectGap
+                tileW: sigil.width
+                tileH: sigil.tile
+                hot: false
+                lift: sigil.lit ? 2 : 0
+                label: sigil.markMode ? "" : wordmark.text
+                labelFont: wordmark.font
+                labelColor: wordmark.color
+                mark: sigil.markMode ? sigil.markP : -1
             }
 
             HoverHandler { id: sigilHover; cursorShape: Qt.PointingHandCursor
                 onHoveredChanged: if (hovered) bar.tip(qsTr("Start"), sigil) }
-            TapHandler { onTapped: Bus.toggleLauncher() }
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Start")
+            Accessible.focusable: true
+            Accessible.onPressAction: Bus.toggleLauncher()
+            TapHandler { id: sigilTap; onTapped: Bus.toggleLauncher() }
+            StartMark {
+                visible: sigil.markMode
+                anchors.centerIn: parent
+                width: sigil.tile; height: sigil.tile
+                p: sigil.markP
+                // pressed: the mark gives a little, like a key
+                scale: sigilTap.pressed ? 0.92 : 1
+                Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
+            }
         }
 
         Rail {
             id: sigilRail
             z: bar.zChrome
             vertical: true
-            // s7 -> s9. The left half of the bar was looser than the right:
+            // TRK-3557 — s7 -> s9. The left half of the bar was looser than the right:
             // measured separation-to-ink 1.82 on the left against 2.4-2.7 on the
             // right, so the eye read the launch group as one undifferentiated run.
             // Widening the two sigil rails and tightening dockSlot (Theme.qml) puts
             // the left half at 3.11 without touching an icon, the magnification or
             // the mirrored Reflection.
-            anchors { left: sigil.right; leftMargin: Theme.s9; bottom: parent.bottom; bottomMargin: 24 }
+            anchors { left: sigil.right; leftMargin: Math.floor(((Theme.dockSlot - bar.inlayTile) + Theme.s1) / 2) + sigil.standOff; bottom: parent.bottom; bottomMargin: 24 }  // [barrefl2-1206] rail mid-gap; gap button->first tile = gap between tiles
             height: 26
             opacity: bar.reveal
             tone: 0.05
@@ -1466,7 +1449,8 @@ PanelWindow {
             z: bar.zChrome
             anchors {
                 left: sigilRail.right
-                leftMargin: Theme.s9
+                // [barrefl2-1206] first tile sits one tile-gap (dockSlot-tile + s1) from the button
+                leftMargin: (Theme.dockSlot - bar.inlayTile) / 2 + Theme.s1 - Math.floor(((Theme.dockSlot - bar.inlayTile) + Theme.s1) / 2) - 1 + sigil.standOff
                 bottom: parent.bottom
             }
             height: Theme.chromeH + bar.captionAir
@@ -1500,7 +1484,7 @@ PanelWindow {
 
                     // Where a slot sits across the screen decides its colour — the
                     // same rule the paint under it obeys.
-                    // still that rule, still horizontal position; only
+                    // TRK-4215 — still that rule, still horizontal position; only
                     // the RUN it is normalised over changes, and only under MAGMA.
                     // The dock is the left fifth of the screen, so the screen-wide
                     // sweep handed these five pins 2.07 degrees of hue and told
@@ -1575,7 +1559,7 @@ PanelWindow {
                         id: icon
                         clip: false
                         anchors.horizontalCenter: parent.horizontalCenter
-                        // ── ONE CONTACT LINE FOR THE WHOLE BAR ──
+                        // ── TRK-4125 · ONE CONTACT LINE FOR THE WHOLE BAR ──
                         // Owner, 2026-09-14: "either the icons are too high
                         // up or the sigil is too low but they all need to
                         // sit the right height".
@@ -1595,21 +1579,46 @@ PanelWindow {
                         y: slot.height - (28 - bar.dockDrop) - height - (slot.hovered ? Theme.dockLift : 0)
                         width: bar.barIconPx + 12
                         height: bar.barIconPx + 12
-                        CrystalGem {
+                        // [iconchip-1206] the legacy (inlay off) tile is the same flat IconChip
+                        IconChip {
                             visible: !bar.inlayOn
                             anchors.fill: parent
+                            size: bar.barIconPx + 12
+                            inset: 0
                             hot: slot.hovered
-                            on: slot.modelData.focused || slot.modelData.running
-                            tint: slot.tone
-                            lookX: slot.lookX
-                            lookY: slot.lookY
-                            iconName: slot.modelData.icon
-                            iconPx: Math.round(bar.barIconPx * 0.62)
+                            glyph: SetIcons.dockGlyph(slot.modelData)
+                            name: String(slot.modelData.name || "")
                             // § THE QUIET BAR. On the stone, not on `icon`:
                             // `icon.opacity` has its own Behavior (the idle
                             // dim), and an animated value chasing an animated
                             // value is what leaves a tail on the fade.
                             opacity: slot.rv
+                        }
+                        // Q-039a2: Mail's unread count, top-right of its gem (Mail ▸ Preferences ▸ Unread count)
+                        Rectangle {
+                            readonly property bool isMail: slot.modelData.icon === "nyxus-mail" || slot.modelData.exec === "@mail"
+                            visible: isMail && Bus.mailUnread > 0
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.rightMargin: -2
+                            anchors.topMargin: -2
+                            height: 16
+                            width: Math.max(16, mailBadgeText.implicitWidth + 8)
+                            radius: 8
+                            color: Theme.copper
+                            border.width: 1
+                            border.color: Theme.keepVoid_
+                            opacity: slot.rv
+                            Text {
+                                id: mailBadgeText
+                                anchors.centerIn: parent
+                                text: Bus.mailUnread > 99 ? "99+" : String(Bus.mailUnread)
+                                color: Theme.keepVoid_
+                                font.family: Theme.fNum
+                                font.pixelSize: Theme.tCaption
+                                font.weight: Font.DemiBold
+                                renderType: Theme.textCrisp
+                            }
                         }
                         visible: slot.rv > 0.004
                         opacity: (slot.modelData.running || slot.hovered) ? 1.0 : Theme.dockIdle
@@ -1617,9 +1626,7 @@ PanelWindow {
                             Scale {
                                 origin.x: icon.width / 2
                                 origin.y: icon.height
-                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 xScale: slot.mag
-                                // pixel-lint: locked — the dock stone's magnification (the bar without the inlay); a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                                 yScale: slot.mag
                             },
                             // The rise: 8 px, in whole pixels, so the last
@@ -1672,8 +1679,28 @@ PanelWindow {
                     // MultiEffect now sits on the Reflection, which is the same
                     // node in the same place. Proof it is unchanged:
                     // `docs/proof/bar-mirror-0907/`.
+                    // [barrefl-1206] With the inlay on the real tile lives in the seam window, so
+                    // `icon` (the old gem) is hidden and had nothing to mirror. The fall is now the
+                    // same Reflection.qml recipe as the wordmark's (gain 1.35, reflectGap, squash,
+                    // reflectAlpha), poured from a COPY of the tile (glass body + glyph; a shader
+                    // cannot draw inside the hidden capture, so the glyph is the plain etch image).
+                    // This also replaces the old "root" pip line. One constant strength for every tile (the owner 12-06: everything matches).
+                    TileFall {
+                        visible: bar.barMirrors && bar.inlayOn
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        // contact line = the tile's bottom edge (BarInlay tileCy + size / 2)
+                        y: slot.height - (16 + Theme.barHeight / 2 - bar.inlayTile / 2) - lift + bar.reflectGap
+                        tileW: bar.inlayTile
+                        tileH: bar.inlayTile
+                        hot: slot.hovered
+                        icon: String(slot.modelData.icon || "")
+                        name: String(slot.modelData.name || "")
+                        strength: slot.rv            // the reveal only; no running/focused/hover steps
+                        glyphUrl: SetIcons.glyphEtchUrl(SetIcons.dockGlyph(slot.modelData), String(Theme.chipInk), 1)
+                    }
+                    // The legacy (inlay off) fall: the gem itself, as before.
                     Reflection {
-                        visible: true
+                        visible: bar.barMirrors && !bar.inlayOn
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: icon.y + icon.height + bar.reflectGap
                         width: icon.width
@@ -1682,84 +1709,11 @@ PanelWindow {
                         transform: Scale {
                             origin.x: icon.width / 2
                             origin.y: 0
-                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             xScale: slot.mag
-                            // pixel-lint: locked — the mirror image of a magnified dock stone; a golden line of the look-locked bar, listed for the owner (PIXEL-PERFECT-LOG, section 22)
                             yScale: slot.mag
                         }
-                        // ── the fall is the STONE, not the file ──
-                        // This mirrored `Quickshell.iconPath(...)` — the raw
-                        // theme PNG — because a ShaderEffect draws nothing
-                        // inside a Reflection's hidden capture. It rendered,
-                        // and it was invisible: the shipped app marks are
-                        // dark maroon, colorisation keeps luminance, and the
-                        // band measured 71/255 against a 66/255 seam. The
-                        // owner read that as "the reflections are gone", and
-                        // for every purpose that matters they were.
-                        //
-                        // `mirrorOf` captures the gem that is actually on
-                        // screen, so the fall carries the ember etch, the
-                        // rim and the hover lift — and needs no tint, because
-                        // it is already the right colour by construction.
-                        // Under ICE it is the ice gem, for the same reason.
                         mirrorOf: icon
-
-                        // ⚠ THE FALL MUST DIE BEFORE THE SCREEN DOES.
-                        // This is the other half of why the dock looked as
-                        // though it had no reflection at all. The bar window
-                        // is 106 px and its bottom edge IS the bottom edge of
-                        // the monitor — there is no floor below it to fall
-                        // onto. A 54 px box starting at the contact line runs
-                        // to y=138, so thirty-odd pixels of the fall were
-                        // being asked for in a place that cannot be drawn.
-                        //
-                        // `depth` is a fraction of the box, and the box has
-                        // to stay 54 so the mirrored gem keeps the gem's
-                        // proportions. 0.40 x 54 = 21.6 px, and there are 22
-                        // between the contact line and the screen edge: the
-                        // fall reaches nothing exactly where the world ends,
-                        // so nothing is cut — it is finished. In absolute
-                        // pixels that is the same ~20 px fall the sigil's
-                        // reflection makes (0.667 x 28 = 18.7), which is what
-                        // "part of the same build" means on a bar where the
-                        // two objects are different sizes.
                         depth: 0.40
-                    }
-
-                    // ── the Root · state in the seam ─────────────────────
-                    // A second tick appears when the app owns more than one
-                    // window, which is the one piece of information a taskbar can
-                    // give you for free and both Windows and macOS throw away.
-                    Row {
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        y: slot.height - 9
-                        spacing: 3
-                        Repeater {
-                            model: (slot.modelData.windows && slot.modelData.windows.length > 1) ? 2 : 1
-                            delegate: Rectangle {
-                                id: rootMark
-                                required property int index
-                                height: 2
-                                radius: 1
-                                width: {
-                                    var multi = slot.modelData.windows
-                                                && slot.modelData.windows.length > 1;
-                                    if (slot.modelData.focused) return multi ? 13 : 28;
-                                    if (slot.modelData.running) return multi ? 7 : 14;
-                                    return slot.hovered ? 8 : 0;
-                                }
-                                color: slot.tone
-                                opacity: slot.modelData.focused ? 1.0 : 0.62
-                                Behavior on width {
-                                    NumberAnimation {
-                                        duration: Theme.durBase
-                                        easing.type: Easing.Bezier
-                                        easing.bezierCurve: Theme.curveMove
-                                    }
-                                }
-                                Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-                            }
-                        }
                     }
 
                     HoverHandler {
@@ -1786,6 +1740,10 @@ PanelWindow {
                             }
                         }
                     }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: slot.modelData.name
+                    Accessible.focusable: true
+                    Accessible.onPressAction: Tasks.activate(slot.modelData)
                     TapHandler {
                         onTapped: {
                             bar.tell(row.x + slot.x + slot.width / 2);
@@ -1840,19 +1798,19 @@ PanelWindow {
                 owner = "";
             }
 
-            x: Theme.px(Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2)))
+            x: Math.round(Math.max(Theme.s7, Math.min(bar.width - width - Theme.s7, anchorX - width / 2)))
             y: caption.baseY - caption.lift - height
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             font.weight: Font.DemiBold
             font.letterSpacing: Theme.trackMicro * 0.5
-            color: Theme.text
+            color: Theme.swKeep
             opacity: 0
             visible: fly.running || opacity > 0.01
             elide: Text.ElideRight
             width: Math.min(implicitWidth, 280)
             style: Text.Outline
-            styleColor: Theme.soften(Theme.void_, 0.78)
+            styleColor: Theme.soften(Theme.keepVoid_, 0.78)
 
             SequentialAnimation {
                 id: fly
@@ -1982,7 +1940,7 @@ PanelWindow {
                             width: parent.width
                             height: 3
                             radius: 1.5
-                            color: desk.here ? Theme.sweep2 : Theme.textMuted
+                            color: desk.here ? (Theme.rose ? Theme.swKeepIce : Theme.sweep2) : Theme.swMuted   // 12-09: copper, not indigo
                             opacity: desk.here ? 1.0 : (deskHov.hovered ? 0.8 : 0.34)
                             Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
@@ -2017,6 +1975,10 @@ PanelWindow {
                         }
                         HoverHandler { id: deskHov; cursorShape: Qt.PointingHandCursor
                             onHoveredChanged: if (hovered) bar.tip(qsTr("Desktop %1").arg(desk.modelData.id), desk) }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Desktop %1").arg(desk.modelData.id)
+                        Accessible.focusable: true
+                        Accessible.onPressAction: HyprCompat.dispatch("workspace " + desk.modelData.id)
                         TapHandler {
                             onTapped: {
                                 bar.tell(desks.x + desk.x + desk.width / 2);
@@ -2058,7 +2020,7 @@ PanelWindow {
                     readonly property int paneGap: 3
                     readonly property int inkH: paneH * 2 + paneGap
                     readonly property color paneTone: taskBtn.lit ? Theme.sweep3
-                                                                  : Theme.textMuted
+                                                                  : Theme.swMuted
                     readonly property real paneFade: taskBtn.lit ? 1.0 : 0.42
 
                     // A 2×2 of panes — the universal "show me everything" glyph,
@@ -2110,6 +2072,10 @@ PanelWindow {
                     }
                     HoverHandler { id: tvHov; cursorShape: Qt.PointingHandCursor
                         onHoveredChanged: if (hovered) bar.tip(qsTr("Task view"), taskBtn) }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Task view")
+                    Accessible.focusable: true
+                    Accessible.onPressAction: Bus.toggleTaskView()
                     TapHandler { onTapped: Bus.toggleTaskView() }
                 }
             }
@@ -2152,15 +2118,6 @@ PanelWindow {
             spacing: Theme.s4
             visible: width > 0
 
-            // Q-023 inp-layouts: the layout being typed with, shown only while 2+ layouts are set
-            BarKbLayout {
-                id: kbChip
-                onHoverChanged: function (on) {
-                    if (on) caption.hold(kbChip.caption, tray.x + kbChip.x + kbChip.width / 2, "kbchip");
-                    else if (caption.owner === "kbchip") caption.release();
-                }
-            }
-
             Item {
                 id: usbChip
                 visible: UsbWatch.devices.length > 0
@@ -2184,7 +2141,7 @@ PanelWindow {
                     text: "\uf0a0"
                     font.family: Theme.fIcon
                     font.pixelSize: Theme.typePx(13)
-                    color: Theme.text
+                    color: Theme.swKeep
                     opacity: usbHov.hovered || Bus.usbDockOpen ? 1.0 : 0.78
                     Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
                 }
@@ -2205,6 +2162,10 @@ PanelWindow {
                         }
                     }
                 }
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("USB devices")
+                Accessible.focusable: true
+                Accessible.onPressAction: Bus.toggleUsbDock()
                 TapHandler {
                     onTapped: {
                         bar.tell(tray.x + usbChip.x + usbChip.width / 2);
@@ -2255,7 +2216,7 @@ PanelWindow {
                         // dark glyph would otherwise stay dark.
                         brightness: 1.0
                         colorization: 1.0
-                        colorizationColor: Theme.text
+                        colorizationColor: Theme.swKeep
                         opacity: trayIcon.opacity
                     }
                     // The dock icons' mirrored fall, on the tray too — these
@@ -2286,7 +2247,7 @@ PanelWindow {
                             visible: trayIcon.mono
                             brightness: 1.0
                             colorization: 1.0
-                            colorizationColor: Theme.text
+                            colorizationColor: Theme.swKeep
                         }
                     }
                     HoverHandler {
@@ -2312,6 +2273,10 @@ PanelWindow {
                         var p = trayItem.mapToItem(bar.contentItem, trayItem.width / 2, 0);
                         bar.openTrayMenu(trayItem.modelData, p.x, p.y);
                     }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: (trayItem.modelData.tooltipTitle || trayItem.modelData.title || qsTr("Tray item"))
+                    Accessible.focusable: true
+                    Accessible.onPressAction: trayItem.modelData.activate()
                     TapHandler {
                         onTapped: {
                             bar.tell(tray.x + trayItem.x + trayItem.width / 2);
@@ -2393,9 +2358,11 @@ PanelWindow {
 
                     property string noticeSummary: ""
                     property string noticeApp: ""
+                    // Q-039f D1: a summary/app name comes from any app or mail server. Both Texts below are
+                    // PlainText; here it is also flattened to one plain line (no newlines/tabs, bounded).
                     function announce(summary, appName) {
-                        noticeSummary = summary;
-                        noticeApp = appName;
+                        noticeSummary = String(summary || "").replace(/\s+/g, " ").trim().substring(0, 300);
+                        noticeApp = String(appName || "").replace(/\s+/g, " ").trim().substring(0, 60);
                         noticeLife.restart();
                     }
                     Timer {
@@ -2409,7 +2376,7 @@ PanelWindow {
 
                     // Priority, highest first. Exactly one of these is on screen.
                     readonly property int mode:
-                          (Sys.hasBattery && Sys.batteryPercent <= BatteryWatch.lowPercent && !Sys.batteryCharging) ? 1
+                          (Sys.hasBattery && Sys.batteryPercent <= 15 && !Sys.batteryCharging) ? 1
                         : bar.netLost ? 4      // § THE QUIET BAR: Wi-Fi was up and is not now
                         : (noticeSummary.length > 0) ? 2
                         : 0
@@ -2447,6 +2414,7 @@ PanelWindow {
 
                         Text {
                             renderType: Theme.textCrisp
+                            textFormat: Text.PlainText
                             text: crest.mode === 1 ? qsTr("BATTERY LOW")
                                 : crest.mode === 2 ? (crest.noticeApp || "NOTICE").toUpperCase()
                                 : crest.mode === 4 ? qsTr("NO NETWORK")
@@ -2455,13 +2423,14 @@ PanelWindow {
                             font.pixelSize: Theme.tMicro
                             font.weight: Font.Medium
                             font.letterSpacing: Theme.trackMicro
-                            color: crest.mode === 1 ? Theme.danger
-                                 : crest.mode === 4 ? Theme.amberGlow : Theme.textDim
+                            color: crest.mode === 1 ? Theme.swKeepDanger
+                                 : crest.mode === 4 ? Theme.swAmber : Theme.swKeepDim
                         }
                         Text {
                             renderType: Theme.textCrisp
                             id: crestText
                             width: Math.min(implicitWidth, 260)
+                            textFormat: Text.PlainText
                             text: crest.mode === 1 ? Sys.batteryPercent + "% remaining"
                                 : crest.mode === 2 ? crest.noticeSummary
                                 : crest.mode === 4 ? qsTr("Wi-Fi is on, not connected")
@@ -2470,7 +2439,7 @@ PanelWindow {
                                 : ""
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
-                            color: Theme.text
+                            color: Theme.swKeep
                             elide: Text.ElideRight
                         }
                     }
@@ -2487,7 +2456,7 @@ PanelWindow {
                     Vitals {
                         id: vitalsRow
                         anchors.verticalCenter: parent.verticalCenter
-                        tone: gauge.lit ? Theme.text : Theme.textMuted
+                        tone: gauge.lit ? Theme.swKeep : Theme.swMuted
                         onHint: (text, item) => bar.tip(text, item)
                     }
 
@@ -2502,7 +2471,7 @@ PanelWindow {
                             width: vitalsRow.width
                             anchors.left: parent.left
                             anchors.bottom: parent.bottom
-                            tone: gauge.lit ? Theme.text : Theme.textMuted
+                            tone: gauge.lit ? Theme.swKeep : Theme.swMuted
                         }
                     }
                 }
@@ -2537,6 +2506,10 @@ PanelWindow {
             HoverHandler { id: gaugeHover; cursorShape: Qt.PointingHandCursor }
             // gaugeTapped, not toggleFlyout: a glyph tap reaches this handler
             // too and must not shut the section it just opened (QA 2026-11-20).
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Quick settings and status")
+            Accessible.focusable: true
+            Accessible.onPressAction: Bus.gaugeTapped()
             TapHandler { onTapped: Bus.gaugeTapped() }
         }
 
@@ -2663,7 +2636,7 @@ PanelWindow {
                     font.weight: Theme.wLabel
                     font.letterSpacing: Theme.trackTech
                     font.features: ({ "tnum": 1 })
-                    color: Theme.text
+                    color: Theme.swKeep
                 }
                 Text {
                     renderType: Theme.textCrisp
@@ -2674,7 +2647,7 @@ PanelWindow {
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
                     font.letterSpacing: Theme.trackMicro
-                    color: midClockHover.hovered ? Theme.textMuted : Theme.textDim
+                    color: midClockHover.hovered ? Theme.swMuted : Theme.swKeepDim
                     Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                 }
             }
@@ -2712,6 +2685,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: midClockTime.text
                         font: midClockTime.font
                         color: midClockTime.color
@@ -2719,6 +2693,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: midClockDate.text
                         font: midClockDate.font
                         color: midClockDate.color
@@ -2747,17 +2722,18 @@ PanelWindow {
                     font.pixelSize: Theme.tMicro
                     font.weight: Font.Medium
                     font.letterSpacing: Theme.trackMicro
-                    color: Theme.textDim
+                    color: Theme.swKeepDim
                 }
                 Text {
                     renderType: Theme.textCrisp
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: Math.min(implicitWidth, 260)
+                    textFormat: Text.PlainText
                     text: (Sys.playerTitle || qsTr("Unknown track"))
                           + (Sys.playerArtist ? "  ·  " + Sys.playerArtist : "")
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption
-                    color: Theme.text
+                    color: Theme.swKeep
                     id: midNoticeLine
                     elide: Text.ElideRight
                     horizontalAlignment: Text.AlignHCenter
@@ -2783,6 +2759,7 @@ PanelWindow {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
                         text: midNoticeLabel.text
                         font: midNoticeLabel.font
                         color: midNoticeLabel.color
@@ -2791,6 +2768,7 @@ PanelWindow {
                         renderType: Theme.textCrisp
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: midNoticeLine.width
+                        textFormat: Text.PlainText
                         text: midNoticeLine.text
                         font: midNoticeLine.font
                         color: midNoticeLine.color
@@ -2801,7 +2779,7 @@ PanelWindow {
             }
 
             // ── the music dial ────────────────────────────────────────────
-            // the dial plate wears the widgets' CURRENT stack
+            // TRK-3370 — the dial plate wears the widgets' CURRENT stack
             // (SetSlab: floor + panelMid + swellGround + glacier[4] seam). The
             // surfaceTop/Mid/Deep + glassBorder gradient it carried was the
             // pre-slab material and no longer matched the widgets beside it.
@@ -2828,11 +2806,15 @@ PanelWindow {
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tBody
                         color: Sys.playerCanGoPrevious
-                            ? (prevHover.hovered ? Theme.text : Theme.textMuted)
-                            : Theme.textDim
+                            ? (prevHover.hovered ? Theme.swKeep : Theme.swMuted)
+                            : Theme.swKeepDim
                         opacity: Sys.playerCanGoPrevious ? 1.0 : 0.4
                         HoverHandler { id: prevHover; cursorShape: Qt.PointingHandCursor
                             onHoveredChanged: if (hovered) bar.tip(qsTr("Previous track"), parent) }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Previous track")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: Sys.playerPrevious()
                         TapHandler { onTapped: Sys.playerPrevious() }
                     }
 
@@ -2847,22 +2829,24 @@ PanelWindow {
                             // here could never render, and reading it invited the
                             // WIP-640(b) mistake back in. Gone; the title is the
                             // title.
+                            textFormat: Text.PlainText
                             text: Sys.playerTitle
                             elide: Text.ElideRight
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: Font.Medium
-                            color: Theme.text
+                            color: Theme.swKeep
                         }
                         Text {
                             renderType: Theme.textCrisp
                             width: 108
+                            textFormat: Text.PlainText
                             text: Sys.playerArtist
                             elide: Text.ElideRight
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tMicro
                             font.letterSpacing: Theme.trackMicro
-                            color: Theme.textDim
+                            color: Theme.swKeepDim
                         }
                     }
 
@@ -2900,16 +2884,21 @@ PanelWindow {
                     }
 
                     // play / pause — glacier[0] ice, same as Widgets now-playing
-                    // sweep0 `#0aa2d6` is leftover teal, not a button.
+                    // (TRK-968). sweep0 `#0aa2d6` is leftover teal, not a button.
                     Text {
                         renderType: Theme.textCrisp
                         anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: Sys.playerPlaying ? "" : ""
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tHead
-                        color: Theme.lookHot
+                        color: Theme.keepLookHot
                         HoverHandler { cursorShape: Qt.PointingHandCursor
                             onHoveredChanged: if (hovered) bar.tip(Sys.playerPlaying ? qsTr("Pause") : qsTr("Play"), parent) }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: Sys.playerPlaying ? qsTr("Pause") : qsTr("Play")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: Sys.playerTogglePlaying()
                         TapHandler { onTapped: Sys.playerTogglePlaying() }
                     }
 
@@ -2921,11 +2910,15 @@ PanelWindow {
                         font.family: Theme.fIcon
                         font.pixelSize: Theme.tBody
                         color: Sys.playerCanGoNext
-                            ? (nextHover.hovered ? Theme.text : Theme.textMuted)
-                            : Theme.textDim
+                            ? (nextHover.hovered ? Theme.swKeep : Theme.swMuted)
+                            : Theme.swKeepDim
                         opacity: Sys.playerCanGoNext ? 1.0 : 0.4
                         HoverHandler { id: nextHover; cursorShape: Qt.PointingHandCursor
                             onHoveredChanged: if (hovered) bar.tip(qsTr("Next track"), parent) }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Next track")
+                        Accessible.focusable: true
+                        Accessible.onPressAction: Sys.playerNext()
                         TapHandler { onTapped: Sys.playerNext() }
                     }
                 }
@@ -2966,7 +2959,7 @@ PanelWindow {
                 // Only while the opt-in clock dial is showing. Beat.qml's
                 // cava is a different process (living paint).
                 running: Sys.playerHasTrack && midClock.showDial
-                command: ["setpriv", "--pdeathsig", "TERM", "cava", "-p", midClock.cavaConfPath]
+                command: ["cava", "-p", midClock.cavaConfPath]
                 stdout: SplitParser {
                     onRead: data => midClock._onCavaFrame(data)
                 }
@@ -2980,6 +2973,9 @@ PanelWindow {
             }
 
             HoverHandler { id: midClockHover; cursorShape: Qt.PointingHandCursor }
+            Accessible.role: Accessible.Button
+            Accessible.name: qsTr("Clock and calendar")
+            Accessible.focusable: true
             TapHandler {
                 onTapped: {
                     if (midClock.showNotice) {
@@ -3001,7 +2997,7 @@ PanelWindow {
     // half the front face's widgets would be a mode, not a side. That part
     // is unchanged.
     //
-    // ══ THE z IS BACK AT zChrome, AND WHY IT SHOULD BE ═══════
+    // ══ TRK-3778 · THE z IS BACK AT zChrome, AND WHY IT SHOULD BE ═══════
     // ⚠ THIS BLOCK REPLACES A COMMENT THAT WAS CONFIDENTLY WRONG. The
     // superseded text is not preserved verbatim — a wrong explanation left
     // in a file is a wrong explanation that gets believed — but the MISTAKE
@@ -3034,7 +3030,7 @@ PanelWindow {
     // is `visible: false` past 90° and so is this one below it — FlipPlate's
     // own `_cos >= 0` — so at rest this is an invisible item, not a
     // transparent one.
-    // ⚠ AND NOW IT IS zPaint AFTER ALL — FOR A THIRD REASON ══
+    // ⚠ TRK-3813 · AND NOW IT IS zPaint AFTER ALL — FOR A THIRD REASON ══
     // Read the block above before this one: it argues the z back UP to
     // zChrome, and it was right about the defect and wrong about the
     // mechanism, which is why this is the third time this one number has
@@ -3099,7 +3095,7 @@ PanelWindow {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    //  RIGHT-CLICK
+    //  RIGHT-CLICK · WIP-126
     //
     //  Kept as ONE contiguous block at the end of the file on purpose: a
     //  second session is working through this shell adding glass, and a
@@ -3206,7 +3202,7 @@ PanelWindow {
         return p.x >= 0 && p.y >= 0 && p.x <= it.width && p.y <= it.height;
     }
 
-    // shipped-first PATH through `env`, so argv never crosses a
+    // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
     // shell. Same form as MediaSource.qml's lyric fetch and SetPage*'s
     // `execPath`; HardwareCaps.qml carries the ruling.
     readonly property string shippedPath: "PATH="
@@ -3312,7 +3308,7 @@ PanelWindow {
         let entries = [];
 
         if (bar.inZone(midClock, x, y) && midClock.showNotice) {
-            // ── THE TAPE ─────────────────────────────
+            // ── TRK-3817 · THE TAPE ─────────────────────────────
             // The arm control lives HERE, in the menu the Meridian already
             // answers while a track is showing, and it costs the bar ZERO
             // pixels. That is not a stylistic preference: the bar's chrome was
@@ -3456,7 +3452,7 @@ PanelWindow {
         // to offer -- so y came back as the offset inside the 46px bar, the
         // menu surface (which spans the whole output) clamped that to its
         // top edge, and the shelf menu opened at the top of the screen
-        // The bar is anchored left+right+bottom with no margins,
+        // (WIP-135). The bar is anchored left+right+bottom with no margins,
         // so bar-local x IS screen x, and screen y is the click's offset up
         // from the bottom edge.
         Menu.openAt(x, bar.screen.height - bar.height + y, entries, bar.screen, title);

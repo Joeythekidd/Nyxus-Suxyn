@@ -59,13 +59,13 @@ DRY_RUN = os.environ.get("NYXUS_DRY_RUN") == "1"
 # READ that file, do not edit it. These rungs live in theme/accent.json
 # `_paint_layers.glacier`, so 13q11 accepts them. Hover glacier[5],
 # focus glacier[0]. Magma is reserved for Log out / Restart / Shut down.
-ICE_FOCUS = "#7fe8ff"     # glacier[0]
-ICE_NAV = "#123a5e"       # glacier[1]
-ICE_DEEP = "#274b7a"      # glacier[3]
-ICE_SEAM = "#4f7fa6"      # glacier[4]
-ICE_HOVER = "#b7e6f2"     # glacier[5]
-ICE_PEAK = "#eefcff"      # glacier[6]
-ICE_ELEVATED = "#071318"  # accent.json elevated — plate body, not a fill veil
+ICE_FOCUS = "#cba0ff"     # glacier[0]
+ICE_NAV = "#1f1258"       # glacier[1]
+ICE_DEEP = "#3a268a"      # glacier[3]
+ICE_SEAM = "#7c70e0"      # glacier[4]
+ICE_HOVER = "#d9d5ff"     # glacier[5]
+ICE_PEAK = "#fbf4ff"      # glacier[6]
+ICE_ELEVATED = "#100b26"  # ROSE ink ground (Theme chipGroundTop) — plate body, not a fill veil; was #071318
 ICE_SWEEP = (ICE_FOCUS, ICE_SEAM, ICE_HOVER, ICE_PEAK)
 MAGMA_HOT = "#ff7847"     # magma[5] — Log out / Restart / Shut down only
 
@@ -146,7 +146,7 @@ def _ice_roundrect(cr, x: float, y: float, w: float, h: float, r: float) -> None
 
 # Class-only selectors (and descendant selectors with a space) on purpose.
 # Item 22 ratchets NEW type+class APPLICATION rules against gtk.css —
-# Media learned this on TRK-937. Do not paint the window widget:
+# Media learned this on TRK-937. Do not paint the window widget (WIP-470):
 # chrome's ramp is the fallback; the glacier wall rides a Gtk.Picture overlay.
 # `.pm-tile` is layout only — Cairo paints the plate; a CSS fill here would
 # be a second rectangle under the object.

@@ -164,7 +164,7 @@ Item {
                             property real sh: 0
                             fragmentShader: Qt.resolvedUrl("shaders/viewer_adjust.frag.qsb")
                         }
-                        ShaderEffectSource {   // pixel-lint: soft — filter swatch preview of a photo: content, drawn by the adjust shader
+                        ShaderEffectSource {
                             id: swSrc
                             visible: false
                             sourceItem: swFilt
@@ -185,13 +185,14 @@ Item {
                             radius: Theme.r2
                             color: "transparent"
                             border.width: sw.on ? 2 : 1
-                            border.color: sw.on ? Theme.accent : Theme.soften(Theme.text, Theme.aWash)
+                            border.color: sw.on ? Theme.swaAccInk : Theme.soften(Theme.swaWashInk, Theme.aWash)
                         }
                         Text {
                             anchors.bottom: parent.bottom
                             anchors.horizontalCenter: parent.horizontalCenter
+                            textFormat: Text.PlainText
                             text: sw.modelData.label
-                            color: sw.on ? Theme.text : Theme.textMuted
+                            color: sw.on ? Theme.swaTextValue : Theme.swaTextSoft
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             font.weight: sw.on ? Font.DemiBold : Font.Normal
@@ -207,7 +208,7 @@ Item {
                 Layout.topMargin: Theme.s2
                 wrapMode: Text.WordWrap
                 text: qsTr("Hold \\ (or the eye on the bar) to see the original. Double-click a slider's name to reset it.")
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp

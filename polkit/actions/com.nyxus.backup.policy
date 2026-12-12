@@ -3,6 +3,8 @@
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
 <!-- NYXUS Backup & Snapshots polkit policy   rev 2026-05-13 r1 -->
+<!-- M-13 HF5 (2026-12-11): allow_active auth_admin, not _keep. The helper's restore/snapper-rollback and
+     delete verbs roll back or delete system snapshots: one cached password must not allow that for five minutes. -->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
   <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
@@ -13,7 +15,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-backup-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>

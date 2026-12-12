@@ -69,7 +69,27 @@ SetPage {
     // also called Hyprland, with the version and the blur state again; the running state is now the
     // section's chip and every figure is on its own row. The version row wears the window glyph (the
     // info glyph drew in amber ink, off the family).
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "windows"
+            title: page.versionShort !== "—" ? qsTr("Hyprland %1").arg(page.versionShort) : qsTr("Hyprland")
+            status: page.version !== "" ? qsTr("Running") : page.versionFailed ? qsTr("Not reporting") : qsTr("Reading"); statusTone: page.version !== "" ? "ok" : "dim"
+            sub: page.versionFailed && page.version === "" ? qsTr("The window manager is not answering; its settings still save") : qsTr("It places your windows. Tiling is a keyboard shortcut, not the default.")
+            note: page.lastNote
+            reads: [
+                { label: qsTr("Snapping"), value: SettingsStore.boolValue("win_snap_drag", true) ? qsTr("On") : qsTr("Off"), note: SettingsStore.boolValue("win_snap_drag", true) ? qsTr("drag to an edge") : qsTr("windows go anywhere") },
+                { label: qsTr("Title bars"), value: String(page.barApps ? page.barApps.length : 0), unit: qsTr("apps"), note: qsTr("wear the desktop's own") },
+                { label: qsTr("Frost"), value: page.frostOn ? String(Math.round(page.frostStrength * 100)) : qsTr("Off"), unit: page.frostOn ? "%" : "", frac: page.frostOn ? page.frostStrength : -1, note: page.frostOn ? qsTr("behind unfocused windows") : qsTr("every window stays clear") } ]
+            SetButton { text: qsTr("Reload"); icon: "refresh"; busy: reload.running; onClicked: reload.running = true }
+            SetButton { text: qsTr("Rooms"); icon: "grid"; onClicked: Bus.openSettings("station") }
+            SetButton { text: qsTr("Display"); icon: "display"; onClicked: Bus.openSettings("display") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Hyprland")
         summary: page.version !== "" ? qsTr("Running") : (page.versionFailed ? qsTr("Not reporting") : "")
         summaryTone: page.version !== "" ? "ok" : "dim"
@@ -294,7 +314,7 @@ SetPage {
         }
     }
 
-    // the page's Reset button clears exactly the keys it owns, and
+    // TRK-1261 — the page's Reset button clears exactly the keys it owns, and
     // a key missing from this list is a key Reset silently leaves behind.
     // This page had no reset row until the frost gave it its first two
     // persisted settings.

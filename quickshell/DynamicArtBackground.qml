@@ -33,7 +33,7 @@ Item {
     }
 
     SequentialAnimation on artScale {
-        running: Bus.cardsOpen && root.pulse && root.source.toString().length > 0
+        running: !Prefs.reducedMotion && Bus.cardsOpen && root.pulse && root.source.toString().length > 0
         loops: Animation.Infinite
         NumberAnimation { to: 1.06; duration: 2400; easing.type: Easing.InOutSine }
         NumberAnimation { to: 1.0; duration: 2400; easing.type: Easing.InOutSine }
@@ -54,7 +54,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: Theme.px(parent.height * 0.28)
+        height: parent.height * 0.28
         gradient: Gradient {
             GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.7) }
             GradientStop { position: 1.0; color: "transparent" }
@@ -66,7 +66,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        height: Theme.px(parent.height * 0.32)
+        height: parent.height * 0.32
         gradient: Gradient {
             GradientStop { position: 0.0; color: "transparent" }
             GradientStop { position: 1.0; color: Qt.rgba(0, 0, 0, 0.78) }

@@ -108,14 +108,14 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.preferredHeight: 40
         visible: sp.fresh && sp.r.flathubCatalog === false
-        SmoothRect { anchors.fill: parent; radius: Theme.r2; color: Theme.soften(Qt.color(Theme.iceLayer[5]), 0.08); border.width: Theme.hair; border.color: Theme.soften(Qt.color(Theme.iceLayer[5]), 0.45) }
+        SmoothRect { property color swaInk: Theme.swaFill(Qt.color(Theme.swaLitIce[5]), 0.08); SwaPool {} anchors.fill: parent; radius: Theme.r2; color: Theme.mxBleed ? "transparent" : Theme.soften(Qt.color(Theme.swaLitIce[5]), 0.08); border.width: Theme.hair; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Qt.color(Theme.swaLitIce[5]), 0.45) }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s4
             spacing: Theme.s4
-            SetGlyph { name: "layers"; size: 14; color: Qt.color(Theme.iceLayer[5]) }
+            SetGlyph { mx: Theme.mx; name: "layers"; size: 14; color: Qt.color(Theme.swaLitIce[5]) }
             Text { renderType: Theme.textCrisp; Layout.fillWidth: true
                    text: qsTr("Flathub results show package names only until Flathub's app catalog is downloaded.")
-                   color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
+                   color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight }
             SetButton { small: true; icon: "dl"; text: qsTr("Download catalog"); onClicked: sp.s.askFlathubCatalog() }
         }
     }
@@ -125,7 +125,7 @@ ColumnLayout {
             required property string modelData
             renderType: Theme.textCrisp
             text: qsTr("Not searched: %1").arg(modelData)
-            color: Theme.warn; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+            color: Theme.swaWarnMi; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
         }
     }
 
@@ -166,25 +166,22 @@ ColumnLayout {
                 Text {
                     renderType: Theme.textCrisp
                     text: row.isCap ? (row.modelData.total > row.modelData.n ? qsTr("showing %1 of %2 — type more to narrow it").arg(row.modelData.n).arg(row.modelData.total) : String(row.modelData.n)) : ""
-                    color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                    color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                 }
             }
 
             Item {
-                Accessible.role: Accessible.ListItem
-                Accessible.name: row.a ? String(row.a.name) : ""
-                Accessible.focusable: true
-                Accessible.onPressAction: { lv.forceActiveFocus(); lv.currentIndex = row.index; sp.s.openDetail(row.a); }
                 visible: !row.isCap
                 anchors.fill: parent
-                SmoothRect {
+                RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                    roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: rh.hovered || row.cur; litHover: row.cur ? 0.45 : 0.18; rimRest: 0.28
                     anchors.fill: parent; radius: Theme.r2
-                    color: row.cur ? Theme.soften(Theme.accent, 0.16) : Theme.soften(Theme.void_, rh.hovered ? 0.46 : 0.26)
+                    color: row.cur ? Theme.soften(Theme.swaAccFill, 0.16) : Theme.soften(Theme.swaVoid, rh.hovered ? 0.46 : 0.26)
                     border.width: Theme.hair
-                    border.color: row.cur ? Theme.soften(Theme.lookSeam, 0.8) : Theme.soften(Theme.text, Theme.aWash)
+                    border.color: row.cur ? Theme.soften(Theme.swaSeamInk, 0.8) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                 }
-                Rectangle { visible: row.cur; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.accent }
-                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
+                Rectangle { visible: row.cur; anchors.verticalCenter: parent.verticalCenter; width: 4; height: 20; radius: 2; color: Theme.swaAccInk }
+                HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered && !row.cur }
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: Theme.s5
@@ -200,8 +197,9 @@ ColumnLayout {
                             spacing: Theme.s3
                             Text {
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: row.isCap ? "" : (row.a.name || row.a.id)
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
+                                color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                                 elide: Text.ElideRight
                                 Layout.maximumWidth: 260
                             }
@@ -209,22 +207,23 @@ ColumnLayout {
                                 renderType: Theme.textCrisp
                                 visible: !row.isCap && row.a.id !== row.a.name && row.modelData.gid !== "catalog"
                                 text: row.isCap ? "" : row.a.id
-                                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                                color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                                 elide: Text.ElideRight
                                 Layout.maximumWidth: 220
                             }
                             Text {
                                 renderType: Theme.textCrisp
                                 text: row.isCap ? "" : (row.a.version || row.a.availVersion || "")
-                                color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                                color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                             }
-                            StoreChip { visible: !row.isCap && row.a.outOfDate === true; text: qsTr("Out of date"); tone: Theme.warn }
+                            StoreChip { visible: !row.isCap && row.a.outOfDate === true; text: qsTr("Out of date"); tone: Theme.swaWarnMi }
                         }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: row.isCap ? "" : (row.a.summary || "")
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
+                            color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                             elide: Text.ElideRight
                         }
                     }
@@ -232,9 +231,9 @@ ColumnLayout {
                         renderType: Theme.textCrisp
                         visible: !row.isCap && (row.a.votes || 0) > 0
                         text: row.isCap ? "" : qsTr("%1 votes").arg(row.a.votes)
-                        color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption
+                        color: Theme.swaTextDim; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption
                     }
-                    StoreChip { text: row.isCap || !row.st ? "" : row.st.srcLabel(row.a); tone: row.isCap || !row.st ? Theme.accent : row.st.srcColor(row.a) }
+                    StoreChip { text: row.isCap || !row.st ? "" : row.st.srcLabel(row.a); tone: row.isCap || !row.st ? Theme.swaAccInk : row.st.srcColor(row.a) }
                     StoreAction {
                         store: row.st
                         app: row.isCap ? null : row.a
@@ -243,7 +242,7 @@ ColumnLayout {
                     }
                 }
                 HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; sp.s.openDetail(row.a); } }
+                TapHandler { id: rfTap1; onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; sp.s.openDetail(row.a); } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { lv.forceActiveFocus(); lv.currentIndex = row.index; sp.s.appMenu(row.a, "search"); } }
             }
         }
@@ -253,7 +252,7 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: sp.flat.length === 0
             text: sp.s && sp.s.searching ? qsTr("Searching…") : qsTr("Nothing found. Try another word, or fewer words.")
-            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }
     }
 }

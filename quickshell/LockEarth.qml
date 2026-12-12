@@ -63,7 +63,8 @@ Item {
     property real centreY:  0.50
     property bool lightning: true
     property real exposure: 1.04
-    property real markerStrength: 0.55
+    // (The location ring that used to be set here is gone, owner 2026-12-12: "theres a circle ... to show you
+    //  your location i dont like the look of that".)
 
     // ── motion ───────────────────────────────────────────────────────────
     // See the header. False is the shipped value and the owner's ruling.
@@ -157,11 +158,13 @@ Item {
         id: dayImg
         source: Qt.resolvedUrl("textures/earth-day.jpg")
         visible: false; asynchronous: true; cache: true
+        mipmap: true            // toward the limb one screen pixel covers many of the map's: without this it sparkles
     }
     Image {
         id: nightImg
         source: Qt.resolvedUrl("textures/earth-night.jpg")
         visible: false; asynchronous: true; cache: true
+        mipmap: true
     }
     // ⛔ A SAMPLER MUST NEVER BE LEFT POINTING AT A FILE THAT ISN'T THERE.
     //
@@ -210,22 +213,29 @@ Item {
         visible: false
         asynchronous: true
         cache: false            // the file changes under us; never re-use
+        mipmap: true            // see dayImg; the shader also reads the infrared one level down on purpose
     }
 
     readonly property url geoUrl:
         "file://" + Quickshell.env("HOME") + "/.cache/nyxus/lockearth/geo.jpg"
     readonly property url irUrl:
         "file://" + Quickshell.env("HOME") + "/.cache/nyxus/lockearth/ir.jpg"
+    // The US radar composite, already boiled down by the fetcher to a small grey picture (see `haveRad`).
+    readonly property url radUrl:
+        "file://" + Quickshell.env("HOME") + "/.cache/nyxus/lockearth/rad.png"
     readonly property url standIn: Qt.resolvedUrl("textures/earth-night.jpg")
 
     // Which half of each pair the shader is currently reading.
     property bool geoUseA: true
     property bool irUseA: true
+    property bool radUseA: true
 
     readonly property SatFrame geoImg:  earth.geoUseA ? geoA : geoB
     readonly property SatFrame geoSpare: earth.geoUseA ? geoB : geoA
     readonly property SatFrame irImg:   earth.irUseA ? irA : irB
     readonly property SatFrame irSpare:  earth.irUseA ? irB : irA
+    readonly property SatFrame radImg:  earth.radUseA ? radA : radB
+    readonly property SatFrame radSpare: earth.radUseA ? radB : radA
 
     // GOES-East GeoColor over the Americas: the only source that reliably sees
     // LOW cloud. On 2026-08-23 it was the one that agreed with the owner that
@@ -280,6 +290,25 @@ Item {
         }
     }
 
+    // WHAT IS FALLING, FIVE MINUTES AGO: the weather-radar composite of the United States. Same pair-and-swap as
+    // the two above, for the same reason. Outside its box, or when it is missing or old, the shader is told there
+    // is none (`haveRad`) and the weather is drawn from the satellites alone, as before.
+    SatFrame {
+        id: radA
+        source: earth.radUrl
+        onStatusChanged: {
+            if (status === Image.Error && onCache) { onCache = false; source = earth.standIn; }
+            else if (status === Image.Ready && onCache && !earth.radUseA) earth.radUseA = true;
+        }
+    }
+    SatFrame {
+        id: radB
+        onStatusChanged: {
+            if (status === Image.Error && onCache) { onCache = false; source = earth.standIn; }
+            else if (status === Image.Ready && onCache && earth.radUseA) earth.radUseA = false;
+        }
+    }
+
     // Load the newest cache file into whichever half of each pair the shader is
     // NOT reading. Clearing the source first is what forces Qt to go back to
     // disk: the path has not changed, only the bytes behind it, and without the
@@ -296,11 +325,27 @@ Item {
         irSpare.onCache = true;
         irSpare.source = "";
         irSpare.source = earth.irUrl;
+        radSpare.onCache = true;
+        radSpare.source = "";
+        radSpare.source = earth.radUrl;
     }
 
     // "have" means the CACHE loaded, not merely that the sampler is backed.
     readonly property real haveGeo: earth.geoImg.live ? 1.0 : 0.0
     readonly property real haveIr:  earth.irImg.live ? 1.0 : 0.0
+    // Radar is a statement about NOW. A cloud picture from an hour ago is still roughly the sky; a radar picture
+    // from an hour ago is rain that has moved on. So it only counts while its file is younger than 45 minutes
+    // (`radStamp` is the file's own time, read with his coordinates below).
+    property real radStamp: 0
+    readonly property real haveRad:
+        earth.radImg.live && earth.radStamp > 0 && (earth.tSec - earth.radStamp) < 2700 ? 1.0 : 0.0
+
+    // WHICH PICTURE THE GEO FRAME IS. The fetcher's first choice is the satellite's own full-disc picture, which
+    // is SQUARE; its fallback is the older lat/lon box from NASA, which is not. The shader is told which
+    // projection to read it in from the picture's own shape, so the two files can never be read the wrong way.
+    readonly property bool geoDisc: earth.geoImg.live
+        && earth.geoImg.sourceSize.width > 0
+        && earth.geoImg.sourceSize.width === earth.geoImg.sourceSize.height
 
     // The bounding box the geo frame was fetched over, and the satellite's
     // station. Both are baked by the fetcher; if they ever change, they change
@@ -319,7 +364,8 @@ Item {
         id: readGeo
         command: ["sh", "-c",
             "d=$HOME/.cache/nyxus/lockweather; " +
-            "for f in lat lon; do cat \"$d/$f\" 2>/dev/null; printf '\\n'; done"]
+            "for f in lat lon; do cat \"$d/$f\" 2>/dev/null; printf '\\n'; done; " +
+            "stat -c %Y \"$HOME/.cache/nyxus/lockearth/rad.png\" 2>/dev/null; printf '\\n'"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = text.split("\n");
@@ -327,13 +373,43 @@ Item {
                 const lo = parseFloat((p[1] || "").trim());
                 if (!isNaN(la) && la >= -90  && la <= 90)  earth.lat = la;
                 if (!isNaN(lo) && lo >= -180 && lo <= 180) earth.lon = lo;
+                const rs = parseFloat((p[2] || "").trim());
+                earth.radStamp = isNaN(rs) ? 0 : rs;
             }
         }
     }
 
     // The fetch lives in the script that owns the network. Detached, and this
     // file does not read its output or wait on it — it cannot delay a lock.
-    Process { id: kick; command: ["nyxus-lock-weather", "earth"] }
+    //
+    // 12-12: when the fetch ENDS, the new frames are loaded straight away (into the spare half of each pair, as
+    // always). Before, they waited for the next ten-minute tick, so the weather on the globe was a fetch plus ten
+    // minutes old, and a lock shorter than ten minutes never saw the fetch it had asked for. This is a signal
+    // arriving, not a wait: nothing here blocks on the fetch, and a fetch that never ends changes nothing.
+    //
+    // And the fetch is in two parts, so that what is about NOW is not held up by what is slow: `earth-now` brings
+    // his weather, the newest satellite picture and the radar (a few seconds), and only when it has ended is the
+    // global infrared asked for (`earth-ir`, up to a couple of minutes). Exit code 2 is an older fetcher that
+    // does not know `earth-now`; it is asked for everything the old way instead, so the two can land in any order.
+    Process {
+        id: kick
+        command: ["nyxus-lock-weather", "earth-now"]
+        onExited: (code, status) => {
+            if (code === 2) { kickAll.running = true; return; }
+            earth.refreshFrames(); readGeo.running = true;
+            kickIr.running = true;
+        }
+    }
+    Process {
+        id: kickIr
+        command: ["nyxus-lock-weather", "earth-ir"]
+        onExited: (code, status) => earth.refreshFrames()
+    }
+    Process {
+        id: kickAll
+        command: ["nyxus-lock-weather", "earth"]
+        onExited: (code, status) => { earth.refreshFrames(); readGeo.running = true; }
+    }
 
     // ── the clock ────────────────────────────────────────────────────────
     Timer {
@@ -350,13 +426,9 @@ Item {
         interval: 600000; repeat: true; triggeredOnStart: true
         onTriggered: {
             readGeo.running = true;
-            // Pick up whatever the LAST kick fetched, then kick again. The
-            // fetch is detached and this file never waits on it, so the frame
-            // that lands on screen is one cycle behind the network — ten
-            // minutes, against satellite imagery that is itself published
-            // around forty minutes late. Waiting on the fetch to shorten that
-            // would put network latency on the lock surface, which is the one
-            // thing this file is not allowed to do.
+            // Show whatever is in the cache now, then fetch. The frames the
+            // fetch brings are loaded when it ends (see `kick`), never waited
+            // for: network latency does not reach the lock surface.
             earth.refreshFrames();
             kick.running = true;
         }
@@ -390,6 +462,7 @@ Item {
         property variant nightTex: nightImg
         property variant geoTex:   geoImg
         property variant irTex:    irImg
+        property variant radTex:   radImg
 
         readonly property real radius: Math.min(width, height) * earth.sizeFrac * 0.5
 
@@ -402,12 +475,16 @@ Item {
                                               earth.lon * Math.PI / 180,
                                               earth.lat * Math.PI / 180,
                                               earth.lon * Math.PI / 180)
-        property vector4d uBox:   Qt.vector4d(earth.geoLonMin * Math.PI / 180,
-                                              earth.geoLonMax * Math.PI / 180,
-                                              earth.geoLatMin * Math.PI / 180,
-                                              earth.geoLatMax * Math.PI / 180)
+        // x = 9 tells the shader the geo frame is the satellite's full-disc picture (y = how much of the
+        // photograph the daylight cloud wears); otherwise the four are the lat/lon box of the older frame.
+        property vector4d uBox:   earth.geoDisc
+            ? Qt.vector4d(9.0, 1.0, 0.0, 0.0)
+            : Qt.vector4d(earth.geoLonMin * Math.PI / 180,
+                          earth.geoLonMax * Math.PI / 180,
+                          earth.geoLatMin * Math.PI / 180,
+                          earth.geoLatMax * Math.PI / 180)
         property vector4d uOpt:   Qt.vector4d(earth.geoSubLon * Math.PI / 180,
-                                              earth.markerStrength,
+                                              earth.haveRad,
                                               earth.haveGeo, earth.haveIr)
     }
 }

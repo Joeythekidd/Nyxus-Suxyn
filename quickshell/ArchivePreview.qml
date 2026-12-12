@@ -22,12 +22,13 @@ Item {
     readonly property bool locked: !!pv.entry && pv.entry.e === 1 && pv.host && pv.host.pw.length === 0
 
     // the window floor this pane sits on: one hairline frame, like the list beside it
-    SmoothRect {
+    RoseFace {
+        asWell: true; roseRadius: Theme.rPlate
         anchors.fill: parent
         radius: Theme.r2
-        color: Theme.soften(Theme.void_, 0.34)
+        color: Theme.soften(Theme.swaVoid, 0.34)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.text, Theme.aWash)
+        border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
     }
 
     ColumnLayout {
@@ -41,7 +42,7 @@ Item {
             spacing: Theme.s4
             Item {
                 Layout.preferredWidth: 36; Layout.preferredHeight: 36
-                SetEtch { anchors.fill: parent; cut: Theme.instChamferSm; edge: FaceKit.instLine; fill: FaceKit.instWashHot }
+                SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamferSm; edge: FaceKit.instLine; fill: FaceKit.instWashHot }
                 NyxIcon { anchors.centerIn: parent; name: pv.entry && pv.host ? pv.host.iconFor(pv.entry) : "note"; size: 18; color: FaceKit.instLit }
             }
             ColumnLayout {
@@ -75,10 +76,11 @@ Item {
             Layout.fillHeight: true
             Layout.minimumHeight: 80
             clip: true
-            SmoothRect {
+            RoseFace {
+                asWell: true
                 anchors.fill: parent
                 radius: Theme.r1
-                color: Theme.soften(Theme.void_, 0.42)
+                color: Theme.soften(Theme.swaVoid, 0.42)
                 border.width: Theme.hair
                 border.color: FaceKit.instLineSoft
             }
@@ -102,8 +104,8 @@ Item {
                     wrapMode: TextEdit.WrapAnywhere
                     text: pv.kind === "text" ? String(pv.peek.text || "") + (pv.peek.truncated ? "\n…" : "") : ""
                     color: FaceKit.text
-                    selectionColor: Theme.soften(Theme.accent, 0.45)
-                    selectedTextColor: Theme.text
+                    selectionColor: Theme.soften(Theme.swaAccFill, 0.45)
+                    selectedTextColor: Theme.swaTextValue
                     font.family: FaceKit.fNum
                     font.pixelSize: Theme.instTCap
                 }
@@ -143,6 +145,7 @@ Item {
                     wrapMode: Text.Wrap
                     color: FaceKit.instDim
                     font.family: Theme.fUi; font.pixelSize: Theme.instTCap
+                    textFormat: Text.PlainText
                     text: pv.loading ? qsTr("Looking inside…")
                           : pv.locked ? qsTr("This file is locked. Type the archive's password to look inside it.")
                           : pv.isDir ? (pv.host ? pv.host.folderLine(pv.entry) : "")
@@ -190,6 +193,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
                         text: fact.modelData.label
                         color: FaceKit.instDim
                         font.family: Theme.fUi; font.pixelSize: Theme.instTCap
@@ -197,7 +201,7 @@ Item {
                     Text {
                         renderType: Theme.textCrisp
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.px(parent.width * 0.62)
+                        width: parent.width * 0.62
                         horizontalAlignment: Text.AlignRight
                         text: fact.modelData.value
                         color: fact.modelData.warm ? pv.host.warm : FaceKit.text

@@ -90,19 +90,24 @@ SetRow {
     // plain status rows to mean "this is on"; those are not choices and get no mark (it drew a
     // glowing outline round half the rows of some pages). `attention` drew a pulsing dot in the
     // corner; the approved rows have none.
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): the chosen one = the deepest pool + a white point
+    MbPool { parent: face; z: 5; anchors.fill: parent; visible: Theme.mxBleed && face.selected && face.interactive; kind: "deep"; radius: Theme.r2; wear: false; feather: Theme.mbRow }
+    MbDot { parent: face; z: 6; visible: Theme.mxBleed && face.selected && face.interactive; anchors.verticalCenter: parent.verticalCenter; x: parent.width - Theme.s6 - 5 }
     SmoothRect {
         parent: face
         anchors.fill: parent
         z: 5
-        visible: face.selected && face.interactive
+        visible: face.selected && face.interactive && !Theme.mxBleed
         radius: Theme.r2
-        color: Theme.soften(Theme.accent, 0.10)
+        color: Theme.rose ? "transparent" : Theme.soften(Theme.accent, 0.10)
+        // ROSE: the chosen one is lit from below (light only: the row's glass stays its body)
+        RimLight { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; radius: Theme.r2; body: false; on: parent.visible; spill: 0; ignite: false; opacity: 0.55 }
     }
     Rectangle {
         parent: face
         z: 6
-        visible: face.selected && face.interactive
+        visible: face.selected && face.interactive && !Theme.rose && !Theme.mxBleed
         x: 0; y: Theme.s5; width: 3; height: parent.height - 2 * Theme.s5; radius: 1.5
-        color: Theme.accent
+        color: Theme.accInk
     }
 }

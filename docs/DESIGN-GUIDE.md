@@ -3,7 +3,7 @@
 This is the short guide. It says what the Nyxus look is and where to find each value.
 The long rulebook, with behaviour rules for keyboard, right-click, drag, undo and copy, is
 [`design/NYXUS-DESIGN-GUIDE.md`](design/NYXUS-DESIGN-GUIDE.md). The pixel work and its
-rejected ideas are in [`../quickshell/docs/PIXEL-PERFECT-LOG.md`](../quickshell/docs/PIXEL-PERFECT-LOG.md).
+rejected ideas are in [`../archive/retired-1212/quickshell/docs/PIXEL-PERFECT-LOG.md`](../archive/retired-1212/quickshell/docs/PIXEL-PERFECT-LOG.md).
 
 **Rule for this page:** every value here comes from `quickshell/Theme.qml`, the token module.
 In your own code, never type a colour or a size. Read it from `Theme`.
@@ -163,7 +163,7 @@ One system. Exits are faster than entrances, on purpose.
 ## 10. Known gaps in this tree
 
 - `tools/pixel-lint.sh`, the check that rejects fractional geometry and stray colour
-  literals, is described in `quickshell/docs/PIXEL-PERFECT-LOG.md` but is **not in the
+  literals, is described in `archive/retired-1212/quickshell/docs/PIXEL-PERFECT-LOG.md` but is **not in the
   build source yet**. It exists in the live shell tree. Until it lands here,
   `scripts/check-all.sh` does not run it.
 - `Theme.qml` is a locked file (see its header). Change it only with the owner's approval.

@@ -20,7 +20,7 @@
 #   4. makepkg    --sign with the Nyxus packaging key
 #   5. repo-add   --sign --include-sigs into DIR/x86_64/nyxus.db
 #   6. changelog  DIR/x86_64/nyxus.changelog.json + detached .sig
-#   7. --publish  rsync DIR to the repo host (default msi:nyxus-repo/), never
+#   7. --publish  rsync DIR to the repo host (NYXUS_REPO_HOST=host:path, required), never
 #                 with --delete. The host serves it over Tailscale only.
 #
 # Old package files are kept in the repo directory (pacman can downgrade
@@ -36,12 +36,12 @@ REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 PKGROOT="${REPO_ROOT}/packaging"
 SIGN_HOME="${NYXUS_SIGNING_HOME:-$HOME/.nyxus-signing}"
 REPO_DIR="${NYXUS_REPO_DIR:-$HOME/nyxus-repo}"
-PUBLISH_TO="${NYXUS_REPO_HOST:-msi:nyxus-repo/}"
+PUBLISH_TO="${NYXUS_REPO_HOST:-}"
 DB=nyxus
 ONLY=()
 FORCE=0; ALLOW_DIRTY=0; PUBLISH=0; DRY=0
 
-ALL_PKGS=(nyxus-keyring nyxus-tools nyxus-settings-defaults nyxus-apps nyxus-shell nyxus-hyprland056)
+ALL_PKGS=(nyxus-keyring nyxus-tools nyxus-settings-defaults nyxus-apps nyxus-shell nyxus-hyprland056 nyxus-media)
 declare -A PATHS=(
   [nyxus-keyring]="packaging/keys packaging/nyxus-keyring"
   [nyxus-tools]="bin libexec polkit/actions packaging/nyxus-tools"
@@ -49,6 +49,7 @@ declare -A PATHS=(
   [nyxus-apps]="opt/nyxus packaging/nyxus-apps"
   [nyxus-shell]="quickshell packaging/nyxus-shell"
   [nyxus-hyprland056]="opt/hyprland-0.56.2 packaging/nyxus-hyprland056"
+  [nyxus-media]="engine packaging/nyxus-media"
 )
 COMMON_PATHS="packaging/common.sh LICENSE"
 
@@ -245,6 +246,7 @@ else
 fi
 
 if (( PUBLISH )); then
+  [[ -n "${PUBLISH_TO}" ]] || { echo "nyxus-release: --publish needs NYXUS_REPO_HOST=host:path" >&2; exit 2; }
   log "publishing ${REPO_DIR}/ → ${PUBLISH_TO} (no --delete)"
   rsync -a "${REPO_DIR}/" "${PUBLISH_TO}"
 fi

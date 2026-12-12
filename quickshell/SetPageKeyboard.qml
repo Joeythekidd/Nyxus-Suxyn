@@ -12,7 +12,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
-import "KbOptions.js" as KbOpts
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -109,9 +109,21 @@ SetPage {
         onExited: layoutList.running = true
     }
 
-    Component.onCompleted: { layoutNamesProc.running = true; kbOptsRead.running = true; }
+    Component.onCompleted: layoutNamesProc.running = true
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        readonly property var codes: page.currentLayout.split(",").map(function (c) { return c.trim(); }).filter(function (c) { return c !== ""; })
+        heroTitle: codes.length > 0 ? page.layoutName(codes[0]) : qsTr("Keyboard")
+        heroSub: codes.length > 1 ? qsTr("And %1 · switch with the language key").arg(codes.slice(1).map(function (c) { return page.layoutName(c); }).join(", ")) : qsTr("The one layout you type with")
+        heroReads: [
+            { label: qsTr("Repeat after"), value: String(SettingsStore.numberValue("kb_repeat_delay", 600)), unit: "ms", frac: Math.min(1, SettingsStore.numberValue("kb_repeat_delay", 600) / 1000), note: qsTr("holding a key down") },
+            { label: qsTr("Then"), value: String(SettingsStore.numberValue("kb_repeat_rate", 25)), unit: qsTr("a second"), frac: Math.min(1, SettingsStore.numberValue("kb_repeat_rate", 25) / 60), note: qsTr("letters while held") },
+            { label: qsTr("Layouts"), value: String(codes.length), pips: 4, pipsOn: Math.min(4, codes.length), note: qsTr("up to four") } ]
+        heroActions: Component { Flow { spacing: 8
+            SetButton { text: qsTr("Shortcuts"); icon: "kb"; onClicked: Bus.openSettings("shortcuts") }
+            SetButton { text: qsTr("Language & region"); icon: "globe"; onClicked: Bus.openSettings("language") }
+        } }
         label: qsTr("Layout")
         icon: "kb"
         status: qsTr("Active")
@@ -136,7 +148,7 @@ SetPage {
             icon: "kb"
             title: qsTr("Layout")
             sub: qsTr("The layout every app uses")
-            // Language & region can hold several layouts in this
+            // TRK-4300: Language & region can hold several layouts in this
             // same key ("us,de"). A single-layout menu here would silently
             // replace that list with one entry, so it steps aside instead.
             available: SettingsStore.stringValue("kb_layout", "us").indexOf(",") === -1
@@ -212,7 +224,8 @@ SetPage {
             title: qsTr("Try it")
             sub: qsTr("Hold a key down to test the settings above")
 
-            Pane {
+            SeptPane {
+                visible: !Theme.mxBleed
                 implicitWidth: 200
                 implicitHeight: 28
                 elevation: 1
@@ -224,10 +237,10 @@ SetPage {
                     anchors.fill: parent
                     radius: Theme.r1
                     color: "transparent"
-                    border.width: Theme.hair
-                    border.color: tester.activeFocus
-                                  ? Theme.paintLayers.glacier[0]
-                                  : Theme.soften(Theme.text, Theme.gVeil)
+                    border.width: Theme.mxBleed ? (tester.activeFocus ? 1.5 : 0) : Theme.hair
+                    border.color: Theme.mxBleed ? Theme.mbW : tester.activeFocus
+                                  ? (Theme.rose ? Theme.ringInk : Theme.litLook[0])
+                                  : Theme.soften(Theme.washInk, Theme.gVeil)
                     Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
                 }
 
@@ -238,7 +251,7 @@ SetPage {
                     anchors.leftMargin: Theme.s4
                     anchors.rightMargin: Theme.s4
                     verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
+                    color: Theme.swText
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tLabel
                     selectByMouse: true
@@ -249,79 +262,13 @@ SetPage {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: tester.text === "" && !tester.activeFocus
                         text: qsTr("Hold a key…")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                     }
                 }
             }
-        }
-    }
-
-    // ══ SPECIAL KEYS (set-coverage-1205) ═══════════════════════════════
-    // What Caps Lock does and which key starts a Compose sequence: macOS Keyboard ▸ Modifier Keys, GNOME's
-    // Special Character Entry. Stored as `kb_caps` / `kb_compose`; HyprApply merges each into the compositor's
-    // kb_options and keeps every other option. Until one is picked here, nothing is sent, so the choice shows
-    // what the compositor already has (read once, never written by this read).
-    property string liveKbOptions: ""
-    Process {
-        id: kbOptsRead
-        running: false
-        command: ["hyprctl", "getoption", "input:kb_options", "-j"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try { page.liveKbOptions = String(JSON.parse(String(this.text)).str || ""); }
-                catch (e) { page.liveKbOptions = ""; }
-            }
-        }
-    }
-    function famShown(key, fam) {
-        var v = SettingsStore.value(key, null);
-        return v !== null ? String(v) : KbOpts.familyValue(page.liveKbOptions, fam);
-    }
-    SetCard {
-        heading: qsTr("Special keys")
-        tone: page.tone
-        note: qsTr("Both change straight away and keep every other keyboard option you have.")
-
-        SetRow {
-            icon: "kb"
-            title: qsTr("Caps Lock key")
-            sub: page.famShown("kb_caps", "caps") === "" ? qsTr("Works as Caps Lock")
-                 : qsTr("Caps Lock now acts as another key · Shift+Caps Lock keeps capitals where the choice allows")
-            SetChoice {
-                tone: page.tone
-                key: "kb_caps"
-                defaultValue: KbOpts.familyValue(page.liveKbOptions, "caps")
-                options: [
-                    { value: "",              label: qsTr("Caps Lock") },
-                    { value: "escape",        label: qsTr("Escape") },
-                    { value: "ctrl_modifier", label: qsTr("Control") },
-                    { value: "backspace",     label: qsTr("Backspace") },
-                    { value: "swapescape",    label: qsTr("Swap with Escape") },
-                    { value: "none",          label: qsTr("Does nothing") }
-                ]
-            }
-        }
-        SetRow {
-            icon: "type"
-            title: qsTr("Compose key")
-            sub: page.famShown("kb_compose", "compose") === "" ? qsTr("Off · pick a key to type é, ñ, ü, € and more in two presses")
-                 : qsTr("Press it, then two keys: ' then e is é, o then c is ©")
-            SetChoice {
-                tone: page.tone
-                key: "kb_compose"
-                defaultValue: KbOpts.familyValue(page.liveKbOptions, "compose")
-                options: [
-                    { value: "",     label: qsTr("None") },
-                    { value: "ralt", label: qsTr("Right Alt") },
-                    { value: "rwin", label: qsTr("Right Super") },
-                    { value: "menu", label: qsTr("Menu") },
-                    { value: "caps", label: qsTr("Caps Lock") },
-                    { value: "sclk", label: qsTr("Scroll Lock") },
-                    { value: "prsc", label: qsTr("Print Screen") }
-                ]
-            }
+            Loader { active: Theme.mxBleed; visible: active; sourceComponent: SetField { implicitWidth: 200; placeholder: qsTr("Hold a key…") } }
         }
     }
 
@@ -355,7 +302,6 @@ SetPage {
 
     SetResetRow {
         what: qsTr("Keyboard")
-        keys: ["kb_layout", "kb_variant", "kb_switch", "kb_repeat_delay", "kb_repeat_rate", "kb_numlock", "emoji_insert",
-               "kb_caps", "kb_compose"]
+        keys: ["kb_layout", "kb_variant", "kb_repeat_delay", "kb_repeat_rate", "kb_numlock", "emoji_insert"]
     }
 }

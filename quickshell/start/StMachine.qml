@@ -10,10 +10,10 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 
 // ── right: the machine, at a glance ──────────────────────
-// side column card onto the widgets' stack.
-// was `visible: !Theme.lookMagma` here too. Same
+// TRK-3370 — side column card onto the widgets' stack.
+// TRK-4145 — was `visible: !Theme.lookMagma` here too. Same
 // lift as Daily's; see the long note at that site.
-SetSlab {
+SeptSlab {
     id: stRoot
     required property var root
     required property var clock
@@ -48,7 +48,7 @@ SetSlab {
                 // branching on the pref, so a stSearch.search for the
                 // branch did not find it.
                 text: Qt.formatDateTime(clock.date, Prefs.timeFmt)
-                color: Theme.text
+                color: Theme.swTx
                 // The build's one time face — same change and
                 // same reasoning as the Daily masthead clock.
                 font.family: Theme.fTech
@@ -60,7 +60,7 @@ SetSlab {
             Text {
                 renderType: Theme.textCrisp
                 text: Qt.formatDateTime(clock.date, "dddd d MMMM").toUpperCase()
-                color: Theme.textDim
+                color: Theme.swDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.weight: Font.Medium
@@ -73,7 +73,7 @@ SetSlab {
         Text {
             renderType: Theme.textCrisp
             text: qsTr("THIS MACHINE")
-            color: Theme.textDim
+            color: Theme.swDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -87,7 +87,7 @@ SetSlab {
         Text {
             renderType: Theme.textCrisp
             text: qsTr("QUICK")
-            color: Theme.textDim
+            color: Theme.swDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -104,7 +104,7 @@ SetSlab {
             renderType: Theme.textCrisp
             text: qsTr("PLACES")
             visible: root.places.length > 0
-            color: Theme.textDim
+            color: Theme.swDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: Font.Medium
@@ -119,11 +119,8 @@ SetSlab {
 
             Repeater {
                 model: root.places
-                delegate: Rectangle {
-                    Accessible.role: Accessible.Button
-                    Accessible.name: place.modelData.name
-                    Accessible.focusable: true
-                    Accessible.onPressAction: root.openPath(place.modelData.path)
+                delegate: RoseFace {
+                    plain: true; asRow: true; pressed: rfTap1.pressed; hot: placeHover.hovered
                     id: place
                     required property var modelData
                     Layout.fillWidth: true
@@ -142,14 +139,15 @@ SetSlab {
                             Layout.preferredWidth: 16; Layout.preferredHeight: 16
                             name: root.placeGlyph(place.modelData.name)
                             size: 16
-                            color: placeHover.hovered ? Theme.text : Theme.textMuted
+                            color: placeHover.hovered ? Theme.swTx : Theme.swMuted
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
                         }
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: place.modelData.name
-                            color: placeHover.hovered ? Theme.text : Theme.textMuted
+                            color: placeHover.hovered ? Theme.swTx : Theme.swMuted
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption
                             elide: Text.ElideRight
@@ -157,7 +155,11 @@ SetSlab {
                         }
                     }
                     HoverHandler { id: placeHover; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: root.openPath(place.modelData.path) }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: place.modelData.name || place.modelData.path
+                    Accessible.focusable: true
+                    Accessible.onPressAction: root.openPath(place.modelData.path)
+                    TapHandler { id: rfTap1; onTapped: root.openPath(place.modelData.path) }
                 }
             }
         }
@@ -178,7 +180,7 @@ SetSlab {
             Text {
                 renderType: Theme.textCrisp
                 text: qsTr("RECENT")
-                color: Theme.textDim
+                color: Theme.swDim
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tMicro
                 font.weight: Font.Medium
@@ -186,13 +188,13 @@ SetSlab {
             }
             Item { Layout.fillWidth: true }
             Text {
-                Accessible.role: Accessible.Link
-                Accessible.name: qsTr("More recent files")
-                Accessible.focusable: true
-                Accessible.onPressAction: root.launch("nyxus-files")
                 renderType: Theme.textCrisp
                 visible: root.recentFiles.length > 0
                 text: qsTr("More  ›")
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("More files")
+                Accessible.focusable: true
+                Accessible.onPressAction: root.launch("nyxus-files")
                 color: root.iceInteractive
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
@@ -208,17 +210,14 @@ SetSlab {
             visible: root.recentFiles.length === 0
             wrapMode: Text.WordWrap
             text: qsTr("Nothing opened yet. Files you work on will show up here.")
-            color: Theme.textDim
+            color: Theme.swDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
         }
         Repeater {
             model: root.recentFiles
-            delegate: Rectangle {
-                Accessible.role: Accessible.Button
-                Accessible.name: rec.modelData.name
-                Accessible.focusable: true
-                Accessible.onPressAction: root.openPath(rec.modelData.path)
+            delegate: RoseFace {
+                plain: true; asRow: true; pressed: rfTap2.pressed; hot: recHover.hovered
                 id: rec
                 required property var modelData
                 Layout.fillWidth: true
@@ -242,20 +241,26 @@ SetSlab {
                         spacing: 0
                         Text {
                             renderType: Theme.textCrisp
-                            text: rec.modelData.name; color: Theme.text
+                            textFormat: Text.PlainText
+                            text: rec.modelData.name; color: Theme.swTx
                             font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight; clip: true; Layout.fillWidth: true
                         }
                         Text {
                             renderType: Theme.textCrisp
-                            text: rec.modelData.sub; color: Theme.textDim
+                            textFormat: Text.PlainText
+                            text: rec.modelData.sub; color: Theme.swDim
                             font.family: Theme.fUi; font.pixelSize: Theme.tMicro
                             elide: Text.ElideRight; clip: true; Layout.fillWidth: true
                         }
                     }
                 }
                 HoverHandler { id: recHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: root.openPath(rec.modelData.path) }
+                Accessible.role: Accessible.Button
+                Accessible.name: rec.modelData.name || rec.modelData.path
+                Accessible.focusable: true
+                Accessible.onPressAction: root.openPath(rec.modelData.path)
+                TapHandler { id: rfTap2; onTapped: root.openPath(rec.modelData.path) }
             }
         }
 
@@ -268,7 +273,7 @@ SetSlab {
         Text {
             renderType: Theme.textCrisp
             text: qsTr("NYXUS  ·  SUXYN EDITION")
-            color: Theme.textDim
+            color: Theme.swDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.letterSpacing: Theme.trackMicro

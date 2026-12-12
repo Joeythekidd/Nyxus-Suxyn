@@ -25,7 +25,7 @@ SetPage {
     property bool refused: false      // snapper answered "No permissions."
 
     function reload() { listProc.running = true; }
-    // the readable /.snapshots list first; snapper is the fallback
+    // TRK-4300: the readable /.snapshots list first; snapper is the fallback
     // (diskProc calls reload() itself when /.snapshots cannot be read).
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
@@ -33,11 +33,12 @@ SetPage {
         diskProc.running = true;
         undoCheckProc.running = true;
         bkProbe.running = true;
+        page.rbReload();
     }
 
-    Component.onCompleted: { diskProc.running = true; undoCheckProc.running = true; bkProbe.running = true; }
+    Component.onCompleted: { diskProc.running = true; undoCheckProc.running = true; bkProbe.running = true; page.rbReload(); }
 
-    // ── one parser, two callers ──────────────────────────────
+    // ── TRK-3745 · one parser, two callers ──────────────────────────────
     // The bare list below and the elevated one further down produce exactly
     // the same text, so they must not read it two different ways.
     //
@@ -54,7 +55,7 @@ SetPage {
         return s.indexOf("No permissions") >= 0 || s.indexOf("no permissions") >= 0;
     }
 
-    // ── audit-0908 · CLI text is not UI copy ─────────────────
+    // ── audit-0908 · TRK-3963 · CLI text is not UI copy ─────────────────
     //
     // Seven places on this page assigned `String(v.error)` straight into the
     // note under a control. `nyxus-backup`'s messages are written for a
@@ -182,7 +183,7 @@ SetPage {
     Process {
         id: takeProc
         running: false
-        // bounded like HardwareCaps — a dismissed prompt no longer
+        // TRK-4300: bounded like HardwareCaps — a dismissed prompt no longer
         // leaves the button busy forever. 124 = timed out, 126/127 = cancelled.
         command: ["env", page.rootPath, "timeout", "-k", "5", "60",
                   "/usr/bin/pkexec", "snapper", "-c", "root", "create", "--description", "Settings"]
@@ -199,7 +200,7 @@ SetPage {
         }
     }
 
-    // ══ RESTORE FROM A SNAPSHOT, WITHOUT A TERMINAL ═══════════
+    // ══ TRK-4300 · RESTORE FROM A SNAPSHOT, WITHOUT A TERMINAL ═══════════
     //
     // The list. snapper will not `list` for this account (ALLOW_USERS is
     // empty), but on this layout /.snapshots/N/info.xml is world-readable, so
@@ -393,7 +394,7 @@ SetPage {
 
     function planLine(p) {
         var d = new Date(String(p.when).replace(" ", "T") + "Z");
-        var when = isNaN(d.getTime()) ? String(p.when) : Qt.formatDateTime(d, "ddd d MMM yyyy, HH:mm");
+        var when = isNaN(d.getTime()) ? String(p.when) : Qt.formatDateTime(d, ("ddd d MMM yyyy, " + Prefs.timeFmt));
         return qsTr("%1 · snapshots #%2 → #%3 · %4 · %5 would change back")
             .arg(when).arg(p.pre).arg(p.post)
             .arg(page.plural(p.package_count, qsTr("1 package"), qsTr("%1 packages")))
@@ -485,6 +486,24 @@ SetPage {
             { label: qsTr("Kept"), value: page.bkKept > 0 ? String(page.bkKept) : "—" },
             { label: qsTr("Restore points"), value: page.readable || page.diskRead ? String(page._snapCount) : "—" }
         ]
+        readonly property bool never: page.bkProbed && page.bkLastAge < 0
+        artState: ({ on: page.bkTargets.length > 0, n: page._driveReady, v: page.bkTargets.length > 0 ? page._driveReady / page.bkTargets.length : 0 })
+        heroTitle: !page.bkProbed ? qsTr("Reading your backups") : !page.bkPresent ? qsTr("Backups on this disk only") : page.bkTargets.length === 0 ? qsTr("No backup yet") : never ? qsTr("Not backed up yet") : qsTr("Backed up %1 %2").arg(page.bkAgeValue()).arg(page.bkAgeUnit())
+        heroSub: !page.bkProbed ? "" : page.bkTargets.length === 0 ? qsTr("Choose a place off this computer. Restore points below protect the system, not your files if the drive fails.")
+                 : page.bkScheduled ? (page.bkNext !== "" && page.bkNext !== "n/a" ? qsTr("Every day by itself · next run %1").arg(page.bkNext) : qsTr("Every day by itself")) : qsTr("Only when you start it")
+        problem: page.bkLastRun && page.bkLastRun.ok === false ? qsTr("The last backup did not finish. Nothing already saved was lost.") : ""
+        busy: bkRunProc.running && !page.bkRunDry
+        busyTitle: qsTr("Backing up"); busySub: qsTr("Your files, your desktop settings and the list of packages you chose")
+        heroReads: [
+            { label: qsTr("Last backup"), value: page.bkAgeValue() === "—" ? "" : page.bkAgeValue(), unit: page.bkAgeUnit(), hot: page.bkLastRun !== null && page.bkLastRun !== undefined && page.bkLastRun.ok === false, note: page.bkLastRun ? (page.bkLastRun.ok === false ? qsTr("did not finish") : qsTr("%1 %2 checked").arg(page.bkBytes(page.bkLastRun.bytes)[0]).arg(page.bkBytes(page.bkLastRun.bytes)[1])) : page.bkProbed ? qsTr("none yet") : qsTr("Reading…"), spark: page.bkRuns.length >= 2 ? page.bkRuns.slice(-12).map(function (r) { return Number(r.bytes) || 0; }) : [] },
+            { label: qsTr("Places"), value: page.bkProbed ? String(page.bkTargets.length) : "", pips: Math.min(8, page.bkTargets.length), pipsOn: page._driveReady, note: !page.bkProbed ? qsTr("Reading…") : page.bkTargets.length === 0 ? qsTr("none chosen") : page._driveReady === page.bkTargets.length ? qsTr("all in reach") : qsTr("%1 in reach now").arg(page._driveReady) },
+            { label: qsTr("Versions"), value: page.bkKept > 0 ? String(page.bkKept) : "", note: !page.bkProbed ? qsTr("Reading…") : page.bkKept > 0 ? qsTr("go back to any of them") : qsTr("none yet") },
+            { label: qsTr("Points"), value: page.readable || page.diskRead ? String(page._snapCount) : "", note: page.readable || page.diskRead ? qsTr("restore points, on this disk") : qsTr("not readable") } ]
+        heroActions: Component { Flow { spacing: 8
+            SetButton { visible: page.bkTargets.length > 0; primary: page.bkLastAge < 0; text: qsTr("Back up now"); icon: "refresh"; busy: bkRunProc.running && !page.bkRunDry; busyText: qsTr("Backing up…"); onClicked: page.bkRun(false) }
+            SetButton { text: qsTr("Recovery"); icon: "history"; onClicked: Bus.openSettings("recovery") }
+            SetButton { text: qsTr("Storage"); icon: "disk"; onClicked: Bus.openSettings("storage") }
+        } }
     }
 
     SetCard {
@@ -744,7 +763,330 @@ SetPage {
         }
     }
 
-    // ══ TRK-1353 / the OFF-DISK half ═══════════════════════════
+    // ══ bak-user 12-05 · ENCRYPTED BACKUP (restic) ══════════════════════
+    //
+    // `nyxus-restic-backup` keeps an encrypted, versioned copy of the home
+    // folder on a backup drive — local, or on another machine over ssh. Every
+    // control below runs one verb of that tool as argv (never `sh -c`: the
+    // backup place and the restore folder are text a person typed) and every
+    // reading is that verb's own `--json`. The password goes to the tool on
+    // stdin, once, and from there only into the desktop keyring; this page
+    // never stores it and clears both fields as soon as it is sent.
+
+    property bool rbProbed: false
+    // M-19: the encrypted-backup tool is optional and not part of every build. Everything under
+    // "Encrypted backup" stays hidden until the first status probe proves the command exists
+    // (exit 127 = not installed), so a stranger never sees a feature that cannot work.
+    property bool rbHave: false
+    property var rbStatus: null
+    readonly property bool rbConfigured: !!(page.rbStatus && page.rbStatus.configured)
+    readonly property bool rbKeyOk: !!(page.rbStatus && page.rbStatus.keyring === "ok")
+    readonly property var rbLast: page.rbStatus ? page.rbStatus.last_success : null
+    readonly property var rbReach: page.rbStatus ? page.rbStatus.reach : null
+    property string rbNote: ""          // the last action's answer
+    property string rbNoteAt: ""        // "setup" | "run" | "check" | "verify" | "restore" | "what"
+    property bool rbNoteOk: true
+    property var rbExcludes: []
+    property bool rbShowExcludes: false
+    property var rbSnaps: []
+    property string rbSnap: ""
+    property string rbPath: ""          // folder being browsed inside the chosen backup
+    property var rbEntries: []
+    property string rbBrowseNote: ""
+    property string rbRestoreTo: Quickshell.env("HOME") || ""
+    // setup form
+    property string rbRepo: ""
+    property string rbMount: ""
+    property string rbPw1: ""
+    property string rbPw2: ""
+    property string rbPwSend: ""        // held only between start and stdin write
+    property string rbNoteFile: ""
+
+    function rbReload() {
+        if (!rbStatusProc.running)
+            rbStatusProc.running = true;
+        if (!rbExclProc.running)
+            rbExclProc.running = true;
+    }
+    function rbJson(text) {
+        var lines = String(text || "").trim().split("\n");
+        try {
+            return JSON.parse(lines[lines.length - 1]);
+        } catch (e) {
+            return null;
+        }
+    }
+    function rbSay(where, v, fallback) {
+        page.rbNoteAt = where;
+        page.rbNoteOk = !!(v && v.ok);
+        page.rbNote = v && v.message ? String(v.message) : fallback;
+    }
+    function rbWhen(s) {
+        // "2026-12-05T21:41:50" -> "Dec 5, 9:41 PM"; empty when unknown
+        var t = Date.parse(String(s || ""));
+        if (isNaN(t))
+            return "";
+        return Qt.formatDateTime(new Date(t), ("MMM d, " + Prefs.timeFmt));
+    }
+    function rbAge(s) {
+        var t = Date.parse(String(s || ""));
+        if (isNaN(t))
+            return "";
+        var m = Math.max(0, Math.round((Date.now() - t) / 60000));
+        if (m < 90) return qsTr("%1 min ago").arg(m);
+        if (m < 2880) return qsTr("%1 h ago").arg(Math.round(m / 60));
+        return qsTr("%1 days ago").arg(Math.round(m / 1440));
+    }
+    function rbBytesText(b) {
+        var n = Number(b);
+        if (n >= 0 && n < 1048576)   // small files: KB, never "0 MB"
+            return n < 1024 ? qsTr("%1 bytes").arg(Math.round(n)) : qsTr("%1 KB").arg(Math.round(n / 1024));
+        var p = page.bkBytes(b);
+        return p[1] === "" ? p[0] : p[0] + " " + p[1];
+    }
+    // the backup place in words: "folder /mnt/x/y on nas" rather than restic's URL
+    function rbPlace(repo) {
+        var r = String(repo || "");
+        var m = /^sftp:([^:]+):(.*)$/.exec(r);
+        if (m)
+            return qsTr("%1 on %2").arg(m[2]).arg(m[1]);
+        return r.replace(/^local:/, "");
+    }
+    readonly property string rbPwProblem: {
+        if (page.rbPw1 === "" && page.rbPw2 === "")
+            return "";
+        if (page.rbPw1.length < 8)
+            return qsTr("At least 8 characters");
+        if (page.rbPw2 !== page.rbPw1)
+            return qsTr("The two passwords do not match yet");
+        return "";
+    }
+    function rbStartSetup() {
+        if (rbSetupProc.running || page.rbPwProblem !== "" || page.rbPw1 === "")
+            return;
+        var repo = page.rbConfigured && page.rbRepo === "" ? String(page.rbStatus.repo) : page.rbRepo.trim();
+        if (repo === "") {
+            rbSay("setup", null, qsTr("Type where the backup should live first."));
+            return;
+        }
+        var cmd = ["env", page.execPath, "nyxus-restic-backup", "setup", "--repo", repo, "--json"];
+        var m = /^sftp:([^:]+):/.exec(repo);
+        var mount = page.rbMount.trim() || ((page.rbStatus && page.rbStatus.reach_target && page.rbStatus.reach_target.mount) || "");
+        if (m)
+            cmd.push("--reach-ssh", m[1]);
+        if (mount !== "")
+            cmd.push("--reach-mount", String(mount));
+        page.rbPwSend = page.rbPw1;
+        page.rbPw1 = "";
+        page.rbPw2 = "";
+        rbPw1Field.text = "";
+        rbPw2Field.text = "";
+        page.rbNoteAt = "setup";
+        page.rbNoteOk = true;
+        page.rbNote = qsTr("Setting up · creating the encrypted backup…");
+        rbSetupProc.command = cmd;
+        rbSetupProc.running = true;
+    }
+    function rbRun() {
+        if (rbRunProc.running)
+            return;
+        page.rbNoteAt = "run";
+        page.rbNoteOk = true;
+        page.rbNote = qsTr("Backing up · this runs at low priority, you can keep working");
+        rbRunProc.running = true;
+    }
+    function rbOpen(path) {
+        if (rbLsProc.running || page.rbSnap === "")
+            return;
+        page.rbPath = path;
+        page.rbBrowseNote = qsTr("Reading the backup…");
+        rbLsProc.command = ["env", page.execPath, "nyxus-restic-backup", "ls", page.rbSnap, path, "--json"];
+        rbLsProc.running = true;
+    }
+    function rbUp() {
+        var home = Quickshell.env("HOME") || "/";
+        if (page.rbPath === home || page.rbPath === "/")
+            return;
+        var i = page.rbPath.lastIndexOf("/");
+        page.rbOpen(i <= 0 ? "/" : page.rbPath.substring(0, i));
+    }
+    function rbRestore(path) {
+        if (rbRestoreProc.running || page.rbSnap === "")
+            return;
+        page.rbNoteAt = "restore";
+        page.rbNoteOk = true;
+        page.rbNote = qsTr("Restoring %1…").arg(path);
+        rbRestoreProc.command = ["env", page.execPath, "nyxus-restic-backup", "restore", page.rbSnap, path,
+                                 "--to", page.rbRestoreTo, "--json"];
+        rbRestoreProc.running = true;
+    }
+    function rbSet(key, on) {
+        if (rbSetProc.running)
+            return;
+        rbSetProc.command = ["env", page.execPath, "nyxus-restic-backup", "set", key, on ? "on" : "off", "--json"];
+        rbSetProc.running = true;
+    }
+
+    Process {
+        id: rbStatusProc
+        running: false
+        command: ["env", page.execPath, "nyxus-restic-backup", "status", "--probe", "--json"]
+        onExited: function (code, status) { page.rbHave = (code !== 127 && code !== 126); }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                page.rbProbed = true;
+                var v = page.rbJson(this.text);
+                page.rbStatus = v;
+                if (v && v.configured && page.rbSnaps.length === 0 && v.keyring === "ok" && !rbSnapsProc.running)
+                    rbSnapsProc.running = true;
+            }
+        }
+    }
+    Process {
+        id: rbExclProc
+        running: false
+        command: ["env", page.execPath, "nyxus-restic-backup", "excludes", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = page.rbJson(this.text);
+                page.rbExcludes = v && v.excludes ? v.excludes : [];
+            }
+        }
+    }
+    Process {
+        id: rbSetupProc
+        running: false
+        stdinEnabled: true
+        onStarted: {
+            rbSetupProc.write(page.rbPwSend + "\n");
+            page.rbPwSend = "";
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = page.rbJson(this.text);
+                page.rbPwSend = "";
+                page.rbSay("setup", v, qsTr("Setting up the backup did not finish."));
+                if (v && v.ok) {
+                    page.rbNoteFile = String(v.note_file || "");
+                    page.rbRepo = "";
+                    page.rbMount = "";
+                }
+                page.rbSnaps = [];
+                page.rbReload();
+            }
+        }
+    }
+    Process {
+        id: rbRunProc
+        running: false
+        command: ["env", page.execPath, "nyxus-restic-backup", "run", "--quiet", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                page.rbSay("run", page.rbJson(this.text), qsTr("The backup stopped without saying why."));
+                page.rbSnaps = [];
+                page.rbReload();
+            }
+        }
+    }
+    Process {
+        id: rbCheckProc
+        running: false
+        command: ["env", page.execPath, "nyxus-restic-backup", "check", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                page.rbSay("check", page.rbJson(this.text), qsTr("The health check stopped without saying why."));
+                page.rbReload();
+            }
+        }
+    }
+    Process {
+        id: rbVerifyProc
+        running: false
+        command: ["env", page.execPath, "nyxus-restic-backup", "verify", "--sample", "40", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                page.rbSay("verify", page.rbJson(this.text), qsTr("The restore test stopped without saying why."));
+                page.rbReload();
+            }
+        }
+    }
+    Process {
+        id: rbSnapsProc
+        running: false
+        command: ["env", page.execPath, "nyxus-restic-backup", "snapshots", "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = page.rbJson(this.text);
+                if (!v || !v.ok) {
+                    page.rbSnaps = [];
+                    page.rbBrowseNote = v && v.message ? String(v.message) : qsTr("The list of backups could not be read.");
+                    return;
+                }
+                var opts = [];
+                for (var i = 0; i < v.snapshots.length && i < 12; ++i) {
+                    var s = v.snapshots[i];
+                    opts.push({ value: String(s.id), label: page.rbWhen(s.time) || String(s.id) });
+                }
+                page.rbSnaps = opts;
+                if (opts.length > 0 && (page.rbSnap === "" || !opts.some(function (o) { return o.value === page.rbSnap; }))) {
+                    page.rbSnap = opts[0].value;
+                    page.rbOpen(Quickshell.env("HOME") || "/");
+                }
+            }
+        }
+    }
+    Process {
+        id: rbLsProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = page.rbJson(this.text);
+                if (!v || !v.ok) {
+                    page.rbEntries = [];
+                    page.rbBrowseNote = v && v.message ? String(v.message) : qsTr("That folder could not be read.");
+                    return;
+                }
+                page.rbEntries = v.entries || [];
+                page.rbBrowseNote = page.rbEntries.length === 0 ? qsTr("This folder is empty in that backup.") : "";
+            }
+        }
+    }
+    Process {
+        id: rbRestoreProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = page.rbJson(this.text);
+                page.rbSay("restore", v, qsTr("The restore stopped without saying why."));
+                if (v && v.ok && v.to)   // the tool's sentence carries the full path; say it short
+                    page.rbNote = qsTr("Restored into %1 · nothing was overwritten")
+                                      .arg(String(v.to).replace(Quickshell.env("HOME") || "\u0000", "~"));
+            }
+        }
+    }
+    Process {
+        id: rbSetProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                page.rbReload();
+            }
+        }
+    }
+    Process {
+        id: rbSchedProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var v = page.rbJson(this.text);
+                if (v && !v.ok)
+                    page.rbSay("run", v, qsTr("The schedule could not be changed."));
+                page.rbReload();
+            }
+        }
+    }
+
+    // ══ TRK-1353 / TRK-1601 · the OFF-DISK half ═══════════════════════════
     //
     // Snapper (above) keeps snapshots ON this disk; they die with the drive.
     // `nyxus-backup` writes to a place that is NOT this disk and reads it back
@@ -826,7 +1168,7 @@ SetPage {
             bkListProc.running = true;
     }
 
-    // ── SHIPPED-FIRST RESOLUTION, the whole batch ─────────────
+    // ── TRK-3435 · SHIPPED-FIRST RESOLUTION, the whole batch ─────────────
     // Every `nyxus-*` shell-out on this page (and its nine sibling pages)
     // used to exec by BARE NAME through qs's PATH, which starts with
     // `~/.local/bin` — the TRK-3367 trap: a stale preview copy, or a
@@ -873,7 +1215,7 @@ SetPage {
         }
     }
 
-    // "Choose the backup drive" — labelled filesystems that are
+    // TRK-4300 · "Choose the backup drive" — labelled filesystems that are
     // not on the disk this system runs from (settings-io.py drives-list).
     Process {
         id: bkDrivesProc
@@ -1013,7 +1355,7 @@ SetPage {
             page.bkNote = qsTr("Give the destination a name and a place.");
             return;
         }
-        bkAddProc.command = ["env", page.execPath,   // argv, no shell
+        bkAddProc.command = ["env", page.execPath,   // TRK-3435 — argv, no shell
                              "nyxus-backup", "target", "add", name,
                              page.bkNewIsLabel ? "--label" : "--path", where,
                              "--json"];
@@ -1221,6 +1563,427 @@ SetPage {
             title: qsTr("Off-disk backup")
             sub: qsTr("The backup tool is not installed, so nothing can be copied off this disk")
             valueText: qsTr("Not installed")
+        }
+    }
+
+    // ── bak-user: the encrypted backup, status first ────────────────────
+    SetCard {
+        heading: qsTr("Encrypted backup")
+        tone: page.tone
+        // shown while the first status read is still out (an ssh backup place can take seconds to answer)
+        visible: page.rbHave && (!page.rbProbed || page.rbStatus !== null)
+        note: qsTr("A locked, versioned copy of your home folder on your backup drive. Only your password opens it. Old copies are kept 7 days, 4 weeks and 12 months, then tidied automatically.")
+
+        SetRow {
+            visible: !page.rbProbed
+            icon: "clock"
+            title: qsTr("Looking at your backup…")
+            sub: qsTr("Checking the backup drive and your keyring")
+        }
+
+        SetRow {
+            visible: page.rbProbed && !page.rbConfigured
+            icon: "lock"
+            title: qsTr("Not set up yet")
+            sub: qsTr("Choose where the backup lives and set its password below")
+        }
+
+        SetRow {
+            visible: page.rbConfigured
+            icon: page.rbStatus && page.rbStatus.overdue ? "warn" : "shieldok"
+            title: page.rbLast ? qsTr("Last backup %1").arg(page.rbAge(page.rbLast.when)) : qsTr("No backup yet")
+            sub: page.rbLast
+                 ? qsTr("%1 · %2 files · %3 · backup size %4")
+                       .arg(page.rbWhen(page.rbLast.when))
+                       .arg(String(page.rbLast.total_files || 0))
+                       .arg(page.rbBytesText(page.rbLast.total_bytes))
+                       .arg(page.rbStatus.repo_size ? page.rbBytesText(page.rbStatus.repo_size.bytes) : "—")
+                 : qsTr("Your files have not been backed up to this place yet")
+            chip: page.rbStatus && page.rbStatus.overdue && page.rbLast ? qsTr("Over a week old") : ""
+            chipTone: "warn"
+        }
+
+        SetRow {
+            visible: page.rbConfigured && !!page.rbStatus && String(page.rbStatus.problem || "") !== ""
+            icon: "warn"
+            title: qsTr("Needs attention")
+            sub: page.rbStatus ? String(page.rbStatus.problem || "") : ""
+        }
+
+        SetRow {
+            visible: page.rbConfigured
+            icon: "disk"
+            title: qsTr("Backup drive")
+            sub: !page.rbReach ? page.rbPlace(page.rbStatus ? page.rbStatus.repo : "")
+                 : (page.rbReach.ok
+                    ? (page.rbReach.free_bytes !== null && page.rbReach.free_bytes !== undefined
+                       ? qsTr("Ready · %1 free · %2").arg(page.rbBytesText(page.rbReach.free_bytes)).arg(page.rbPlace(page.rbStatus.repo))
+                       : qsTr("Ready · %1").arg(page.rbPlace(page.rbStatus.repo)))
+                    : String(page.rbReach.why || ""))
+
+            SetButton {
+                text: qsTr("Look again")
+                tone: page.tone
+                busy: rbStatusProc.running
+                busyText: qsTr("Looking…")
+                onClicked: page.rbReload()
+            }
+        }
+
+        SetRow {
+            visible: page.rbConfigured
+            icon: "clock"
+            title: qsTr("Back up automatically")
+            sub: !(page.rbStatus && page.rbStatus.schedule && page.rbStatus.schedule.enabled)
+                 ? qsTr("Off · backups run only when you press Back up now")
+                 : qsTr("On · once a day, as soon as the backup drive is reachable")
+
+            SetSwitch {
+                tone: page.tone
+                checked: !!(page.rbStatus && page.rbStatus.schedule && page.rbStatus.schedule.enabled)
+                pending: rbSchedProc.running
+                onToggled: function (v) {
+                    if (rbSchedProc.running)
+                        return;
+                    rbSchedProc.command = ["env", page.execPath, "nyxus-restic-backup", "schedule", v ? "on" : "off", "--json"];
+                    rbSchedProc.running = true;
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.rbConfigured
+            icon: "cloud"
+            title: qsTr("Back up now")
+            sub: page.rbNoteAt === "run" && page.rbNote !== "" ? page.rbNote
+                 : qsTr("Copies only what changed since the last backup")
+
+            SetButton {
+                text: qsTr("Back up")
+                tone: page.tone
+                enabled: page.rbKeyOk
+                busy: rbRunProc.running
+                busyText: qsTr("Backing up…")
+                onClicked: page.rbRun()
+            }
+        }
+
+        SetRow {
+            visible: page.rbConfigured
+            icon: "shield"
+            title: qsTr("Check the backup's health")
+            sub: page.rbNoteAt === "check" && page.rbNote !== "" ? page.rbNote
+                 : (page.rbStatus && page.rbStatus.last_check
+                    ? qsTr("Last checked %1 · %2").arg(page.rbWhen(page.rbStatus.last_check.when))
+                          .arg(page.rbStatus.last_check.ok ? qsTr("healthy") : String(page.rbStatus.last_check.error || qsTr("problem found")))
+                    : qsTr("Reads part of the backup back to prove it is intact"))
+
+            SetButton {
+                text: qsTr("Check")
+                tone: page.tone
+                enabled: page.rbKeyOk && !rbRunProc.running
+                busy: rbCheckProc.running
+                busyText: qsTr("Checking…")
+                onClicked: { page.rbNoteAt = "check"; page.rbNote = qsTr("Checking…"); rbCheckProc.running = true; }
+            }
+        }
+
+        SetRow {
+            visible: page.rbConfigured
+            icon: "check"
+            title: qsTr("Test a restore")
+            sub: page.rbNoteAt === "verify" && page.rbNote !== "" ? page.rbNote
+                 : (page.rbStatus && page.rbStatus.last_verify
+                    ? (page.rbStatus.last_verify.ok
+                       ? qsTr("Last test %1 · passed · %2 of %3 files identical%4")
+                             .arg(page.rbWhen(page.rbStatus.last_verify.when))
+                             .arg(String(page.rbStatus.last_verify.match)).arg(String(page.rbStatus.last_verify.sampled))
+                             .arg(Number(page.rbStatus.last_verify.changed_since || 0) + Number(page.rbStatus.last_verify.gone_since || 0) > 0
+                                  ? qsTr(" · the rest changed since the backup")
+                                  : "")
+                       : qsTr("Last test %1 · FAILED · %2 files did not come back identical")
+                             .arg(page.rbWhen(page.rbStatus.last_verify.when))
+                             .arg(String((page.rbStatus.last_verify.mismatch || []).length)))
+                    : qsTr("Brings 40 random files back into a scratch folder and compares them byte for byte"))
+
+            SetButton {
+                text: qsTr("Test")
+                tone: page.tone
+                enabled: page.rbKeyOk && !rbRunProc.running
+                busy: rbVerifyProc.running
+                busyText: qsTr("Testing…")
+                onClicked: { page.rbNoteAt = "verify"; page.rbNote = qsTr("Restoring 40 files and comparing…"); rbVerifyProc.running = true; }
+            }
+        }
+    }
+
+    // ── bak-user: first-time setup, or the password again ────────────────
+    SetCard {
+        heading: page.rbConfigured ? qsTr("Backup password") : qsTr("Set up encrypted backup")
+        tone: page.tone
+        visible: page.rbProbed && page.rbStatus !== null && (!page.rbConfigured || !page.rbKeyOk || page.rbNoteAt === "setup")
+        note: qsTr("The password locks the backup. It is kept in your keyring on this computer and nowhere else. If you lose it, nobody can open the backup, not even you, so write it on the recovery note and keep that note away from this computer.")
+
+        SetRow {
+            visible: !page.rbConfigured
+            icon: "disk"
+            title: qsTr("Where the backup lives")
+            sub: qsTr("A folder on a drive here, or sftp:machine:/folder on another computer you can reach with ssh")
+
+            SetField {
+                Layout.fillWidth: false
+                Layout.preferredWidth: 300
+                text: page.rbRepo
+                placeholder: qsTr("sftp:backup-pc:/mnt/drive/backup")
+                onTextChanged: page.rbRepo = text
+            }
+        }
+
+        SetRow {
+            visible: !page.rbConfigured
+            icon: "usb"
+            title: qsTr("Drive mount point (optional)")
+            sub: qsTr("Where the drive is mounted on that computer · backups wait until it is mounted")
+
+            SetField {
+                Layout.fillWidth: false
+                Layout.preferredWidth: 300
+                text: page.rbMount
+                placeholder: qsTr("/mnt/drive")
+                onTextChanged: page.rbMount = text
+            }
+        }
+
+        SetRow {
+            icon: "key"
+            title: page.rbConfigured ? qsTr("Enter the backup password") : qsTr("New password")
+            sub: page.rbConfigured ? (page.rbStatus ? String(page.rbStatus.keyring_why || qsTr("Saved in your keyring")) : "")
+                                   : qsTr("At least 8 characters · a short sentence is easy to remember")
+
+            SetField {
+                id: rbPw1Field
+                Layout.fillWidth: false
+                Layout.preferredWidth: 240
+                placeholder: qsTr("Password")
+                Component.onCompleted: rbPw1Field.inputItem.echoMode = TextInput.Password
+                onTextChanged: page.rbPw1 = text
+            }
+        }
+
+        SetRow {
+            icon: "key"
+            title: qsTr("Type it again")
+            sub: page.rbPwProblem !== "" ? page.rbPwProblem : qsTr("So a typing slip cannot lock you out")
+
+            SetField {
+                id: rbPw2Field
+                Layout.fillWidth: false
+                Layout.preferredWidth: 240
+                placeholder: qsTr("Password again")
+                invalid: page.rbPwProblem !== "" && page.rbPw2 !== ""
+                Component.onCompleted: rbPw2Field.inputItem.echoMode = TextInput.Password
+                onTextChanged: page.rbPw2 = text
+            }
+        }
+
+        SetRow {
+            icon: "lock"
+            title: page.rbConfigured ? qsTr("Save password") : qsTr("Create the backup")
+            sub: page.rbNoteAt === "setup" && page.rbNote !== "" ? page.rbNote
+                 : qsTr("Nothing is copied yet · the first backup starts when you press Back up now or the schedule runs")
+
+            SetButton {
+                text: page.rbConfigured ? qsTr("Save") : qsTr("Create")
+                tone: page.tone
+                enabled: page.rbPw1 !== "" && page.rbPwProblem === "" && (page.rbConfigured || page.rbRepo.trim() !== "")
+                busy: rbSetupProc.running
+                busyText: qsTr("Setting up…")
+                onClicked: page.rbStartSetup()
+            }
+        }
+
+        SetRow {
+            visible: page.rbNoteFile !== ""
+            icon: "note"
+            title: qsTr("Recovery note saved")
+            sub: qsTr("%1 · print it or copy it off this computer, and write your password on it").arg(page.rbNoteFile)
+        }
+    }
+
+    // ── bak-user: what goes in ───────────────────────────────────────────
+    SetCard {
+        heading: qsTr("What the encrypted backup includes")
+        tone: page.tone
+        visible: page.rbProbed && page.rbStatus !== null
+        note: qsTr("Your whole home folder, except the things below that rebuild themselves or can be downloaded again.")
+
+        SetRow {
+            icon: "music"
+            title: qsTr("Include Music")
+            sub: page.rbStatus && page.rbStatus.include_music
+                 ? qsTr("On · your Music folder is backed up")
+                 : qsTr("Off · your Music folder is left out (it may not fit on the backup drive)")
+
+            SetSwitch {
+                tone: page.tone
+                checked: !!(page.rbStatus && page.rbStatus.include_music)
+                pending: rbSetProc.running
+                onToggled: function (v) { page.rbSet("include-music", v); }
+            }
+        }
+
+        SetRow {
+            icon: "key"
+            title: qsTr("Include the release signing key")
+            sub: page.rbStatus && page.rbStatus.include_signing_key
+                 ? qsTr("On · ~/.nyxus-signing is in the backup · keep the backup password as safe as the key")
+                 : qsTr("Off · the private signing key stays only on this computer")
+
+            SetSwitch {
+                tone: page.tone
+                checked: !!(page.rbStatus && page.rbStatus.include_signing_key)
+                pending: rbSetProc.running
+                onToggled: function (v) { page.rbSet("include-signing-key", v); }
+            }
+        }
+
+        SetRow {
+            icon: "shield"
+            title: qsTr("Cloud account keys are never included")
+            sub: qsTr("~/.aws/credentials can spend money on your accounts, so it never leaves this computer in a backup")
+        }
+
+        SetRow {
+            icon: "filter"
+            title: qsTr("Left out")
+            sub: qsTr("%1 rules · caches, build folders, downloaded models, games, virtual machine disks").arg(page.rbExcludes.length)
+
+            SetButton {
+                text: page.rbShowExcludes ? qsTr("Hide") : qsTr("Show")
+                tone: page.tone
+                onClicked: page.rbShowExcludes = !page.rbShowExcludes
+            }
+        }
+
+        Repeater {
+            model: page.rbShowExcludes ? page.rbExcludes : []
+            delegate: SetRow {
+                id: exRow
+                required property var modelData
+                icon: exRow.modelData.group === "secret" ? "lock" : (exRow.modelData.group === "space" ? "music" : "minus")
+                title: String(exRow.modelData.pattern).replace("$HOME", "~")
+                sub: String(exRow.modelData.why)
+            }
+        }
+    }
+
+    // ── bak-user: browse a backup, bring things back ─────────────────────
+    SetCard {
+        heading: qsTr("Restore from the encrypted backup")
+        tone: page.tone
+        visible: page.rbConfigured && page.rbKeyOk
+        note: qsTr("Pick a backup, open folders, and restore any file or folder. Restored files go into a new folder inside the one you choose, so nothing on this computer is ever overwritten.")
+
+        SetRow {
+            visible: page.rbSnaps.length === 0
+            icon: "clock"
+            title: rbSnapsProc.running ? qsTr("Reading the list of backups…") : qsTr("No backups to restore from yet")
+            sub: page.rbBrowseNote
+
+            SetButton {
+                text: qsTr("Look again")
+                tone: page.tone
+                busy: rbSnapsProc.running
+                busyText: qsTr("Looking…")
+                onClicked: rbSnapsProc.running = true
+            }
+        }
+
+        SetRow {
+            visible: page.rbSnaps.length > 0
+            icon: "clock"
+            title: qsTr("Backup from")
+            sub: qsTr("Newest first")
+
+            SetChoice {
+                tone: page.tone
+                segmentLimit: 0
+                value: page.rbSnap
+                options: page.rbSnaps
+                onChosen: function (v) {
+                    page.rbSnap = String(v);
+                    page.rbOpen(page.rbPath || Quickshell.env("HOME") || "/");
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.rbSnaps.length > 0
+            icon: "folder"
+            title: qsTr("Restore into")
+            sub: qsTr("A new \"Restored …\" folder is made inside this folder")
+
+            SetField {
+                Layout.fillWidth: false
+                Layout.preferredWidth: 300
+                text: page.rbRestoreTo
+                placeholder: qsTr("Folder, for example ~/Restored")
+                onTextChanged: page.rbRestoreTo = text
+            }
+        }
+
+        SetRow {
+            visible: page.rbSnaps.length > 0 && page.rbPath !== ""
+            icon: "folder"
+            title: page.rbPath.replace(Quickshell.env("HOME") || "\u0000", "~")
+            sub: page.rbNoteAt === "restore" && page.rbNote !== "" ? page.rbNote
+                 : (page.rbBrowseNote !== "" ? page.rbBrowseNote : qsTr("%1 items").arg(page.rbEntries.length))
+
+            Row {
+                spacing: 6
+                SetButton {
+                    visible: page.rbPath !== (Quickshell.env("HOME") || "/") && page.rbPath !== "/"
+                    text: qsTr("Up")
+                    tone: page.tone
+                    onClicked: page.rbUp()
+                }
+                SetButton {
+                    text: qsTr("Restore folder")
+                    tone: page.tone
+                    busy: rbRestoreProc.running
+                    busyText: qsTr("Restoring…")
+                    onClicked: page.rbRestore(page.rbPath)
+                }
+            }
+        }
+
+        Repeater {
+            model: page.rbSnaps.length > 0 ? page.rbEntries.slice(0, 200) : []
+            delegate: SetRow {
+                id: enRow
+                required property var modelData
+                readonly property bool isDir: enRow.modelData.type === "dir"
+                icon: enRow.isDir ? "folder" : "note"
+                title: String(enRow.modelData.name)
+                sub: enRow.isDir ? qsTr("Folder · open to look inside")
+                                 : qsTr("%1 · changed %2").arg(page.rbBytesText(enRow.modelData.size)).arg(page.rbWhen(enRow.modelData.mtime))
+                navigates: enRow.isDir
+                onActivated: if (enRow.isDir) page.rbOpen(String(enRow.modelData.path))
+
+                SetButton {
+                    text: qsTr("Restore")
+                    tone: page.tone
+                    enabled: !rbRestoreProc.running
+                    onClicked: page.rbRestore(String(enRow.modelData.path))
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.rbEntries.length > 200
+            icon: "more"
+            title: qsTr("Showing the first 200 of %1 items").arg(page.rbEntries.length)
+            sub: qsTr("Restore the whole folder to get everything")
         }
     }
 
@@ -1463,7 +2226,7 @@ SetPage {
         visible: page.bkPresent
         // Owner ruling 2026-08-22, "split the console, keep the config":
         // starting a backup is an ACTION and stays; the run history and the
-        // last result CHANGE WITHOUT YOU and are Condition's.
+        // last result CHANGE WITHOUT YOU and are Condition's (TRK-1609).
         // `status --json` still feeds this page — for the targets and the
         // schedule, which are configuration — and its `last_run` / `summary`
         // are deliberately not read here.
@@ -1477,7 +2240,7 @@ SetPage {
             sub: qsTr("Add a backup place above first")
         }
 
-        // the schedule is a real switch now, and its sub line is the
+        // TRK-4300: the schedule is a real switch now, and its sub line is the
         // timer's own state (`systemctl --user is-enabled / is-active
         // nyxus-backup.timer`, quoted by `nyxus-backup status --json`), not
         // the click.

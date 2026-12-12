@@ -260,7 +260,18 @@ function build(fx, o) {
     v.daylight = null;
     if (sr0 >= 0 && ss0 > sr0)
         v.daylight = { rise: sub(T("Sunrise %1"), hhmm(sr0, h24)), set: sub(T("Sunset %1"), hhmm(ss0, h24)),
-                       frac: Math.max(0, Math.min(1, (nowMin - sr0) / (ss0 - sr0))) };
+                       frac: Math.max(0, Math.min(1, (nowMin - sr0) / (ss0 - sr0))),
+                       // ROSE (decision #97): the clock's horizon draws the sun's path on the 24 hours
+                       riseMin: sr0, setMin: ss0, nowMin: nowMin };
+    // ROSE: the weather hero's floor is today's range, low to high, with the temperature now on it
+    v.range = null;
+    var rLo = dn ? num(dn.lo) : null, rHi = dn ? num(dn.hi) : null, rNow = num(now.temp);
+    if (rLo !== null && rHi !== null && rNow !== null) {
+        var lo2 = Math.min(rLo, rNow), hi2 = Math.max(rHi, rNow);
+        v.range = { lo: deg(lo2), hi: deg(hi2), frac: hi2 > lo2 ? (rNow - lo2) / (hi2 - lo2) : 0.5 };
+    }
+    // ROSE: the wind now, for the hero's one line ("10 mph ESE")
+    v.windNow = num(now.wind) === null ? "" : Math.round(now.wind) + " " + wu + (now.dir ? " " + now.dir : "");
 
     // ── the details: right now, or the day you picked ─────────────────────────────────────────────
     var tiles = [], title, subtitle = "";

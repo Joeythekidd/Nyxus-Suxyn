@@ -18,7 +18,7 @@ ColumnLayout {
         Text {
             renderType: Theme.textCrisp
             text: qsTr("CPU")
-            color: Theme.text
+            color: Theme.swaText
             font.family: Theme.fUiTitle
             font.pixelSize: Theme.tDisplay
             font.weight: Font.DemiBold

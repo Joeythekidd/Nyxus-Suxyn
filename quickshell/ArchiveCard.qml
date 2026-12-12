@@ -41,7 +41,7 @@ FocusScope {
     Rectangle {
         anchors.fill: parent
         opacity: card._p
-        color: Theme.soften(Theme.void_, 0.72)
+        color: Theme.soften(Theme.swaVoid, 0.72)
         MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onClicked: card.cancelled() }
     }
     Item {
@@ -70,8 +70,9 @@ FocusScope {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: card.title
-                    color: Theme.text
+                    color: Theme.swaTextValue
                     font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                     elide: Text.ElideRight
                 }
@@ -79,8 +80,9 @@ FocusScope {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: card.subtitle.length > 0
+                    textFormat: Text.PlainText
                     text: card.subtitle
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi; font.pixelSize: Theme.tBody
                     wrapMode: Text.Wrap
                     maximumLineCount: 3

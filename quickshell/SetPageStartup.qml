@@ -172,6 +172,14 @@ SetPage {
     }
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "rocket"
+        heroTitle: !page.probed ? qsTr("Reading what starts by itself") : page.failed ? qsTr("Startup apps cannot be read") : page.enabledCount === 0 ? qsTr("Nothing starts by itself") : page.enabledCount === 1 ? qsTr("1 app starts with you") : qsTr("%1 apps start with you").arg(page.enabledCount)
+        heroSub: page.probed && !page.failed && !page.dex ? qsTr("The helper that starts them is missing, so they only start by hand") : qsTr("They open when you sign in. Fewer of them means a quicker start.")
+        heroReads: !page.probed || page.failed ? [] : [
+            { label: qsTr("On"), value: String(page.enabledCount), pips: Math.min(10, page.entries.length), pipsOn: Math.min(10, Math.round(page.enabledCount * Math.min(10, page.entries.length) / Math.max(1, page.entries.length))), note: qsTr("of %1 listed").arg(page.entries.length) },
+            { label: qsTr("The desktop"), value: String(page.hypr.length), note: qsTr("parts of Nyxus itself") },
+            { label: qsTr("Helper"), value: page.dex ? qsTr("Ready") : qsTr("Missing"), hot: !page.dex, note: page.dex ? qsTr("starts them in order") : qsTr("install the dex package") } ]
         label: qsTr("Startup")
         icon: "rocket"
         status: !page.probed ? qsTr("Reading") : (page.failed ? qsTr("Unreadable") : (page.dex ? qsTr("%1 autostart").arg(page.enabledCount) : qsTr("Start-up tool missing")))

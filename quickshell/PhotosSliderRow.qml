@@ -15,9 +15,10 @@ RowLayout {
     spacing: Theme.s3
     Text {
         Layout.preferredWidth: 80
+        textFormat: Text.PlainText
         text: row.label
         elide: Text.ElideRight
-        color: row.cur !== 0 ? Theme.text : Theme.textMuted
+        color: row.cur !== 0 ? Theme.swaTextValue : Theme.swaTextSoft
         font.family: Theme.fUi
         font.pixelSize: Theme.tBody
         font.weight: row.cur !== 0 ? Font.DemiBold : Font.Normal

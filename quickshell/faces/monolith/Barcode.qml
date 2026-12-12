@@ -14,7 +14,7 @@ Canvas {
         ctx.reset();
         var s = bc.seed >>> 0;
         function r() { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }
-        var c = FaceKit.l5;
+        var c = FaceKit.keepL5;
         ctx.fillStyle = Qt.rgba(c.r, c.g, c.b, 0.35);
         for (var x = 0; x < bc.span; x += 2) {
             if (r() > 0.45)

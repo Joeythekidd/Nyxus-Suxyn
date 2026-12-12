@@ -2,7 +2,7 @@ import QtQuick
 
 // Photos' short message (copied, moved to Recently Deleted …), on the picture and over the library alike.
 // With `canUndo` it carries an Undo button; hovering it keeps it up (the window's timer restarts).
-Rectangle {
+Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.8); SwaPool {}
     id: nt
     property string text: ""
     property bool canUndo: false
@@ -14,7 +14,7 @@ Rectangle {
     width: row.implicitWidth + 2 * Theme.s5
     height: Math.max(label.implicitHeight + 2 * Theme.s3, nt.canUndo ? 44 : 0)
     radius: Theme.r1
-    color: Theme.soften(Theme.void_, 0.8)
+    color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.8)
     HoverHandler { onHoveredChanged: if (hovered) nt.held() }
     Row {
         id: row
@@ -24,8 +24,9 @@ Rectangle {
             id: label
             renderType: Theme.textCrisp
             anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
             text: nt.text
-            color: Theme.text
+            color: Theme.swaTextValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
         }

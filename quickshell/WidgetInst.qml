@@ -31,7 +31,7 @@ Item {
 
     readonly property color levelColor: level === 2 ? FaceKit.instHot
                                        : level === 1 ? FaceKit.instWarn
-                                       : level < 0 ? FaceKit.instDim : Theme.ok
+                                       : level < 0 ? FaceKit.instDim : Theme.okMi
 
     // chip bracket: the same lit 2-device-pixel L as the instruments (cut 16),
     // fading over 40 px, on TL and BR

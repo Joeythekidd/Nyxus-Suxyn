@@ -3,7 +3,7 @@
 
 the owner 2026-12-03: "will the app update with new songs as they come in". The C++ Media engine
 (~/Nyxus-Suxyn/engine) only scans ~/Music while the desktop Media app is open, so songs the Tape
-keeps never reached the phone app (Nyxus Music / Helm Media read library.db) until Media was opened.
+keeps never reached the phone app (Nyxus Music / the phone remote read library.db) until Media was opened.
 
 This ONLY ADDS rows for audio files that are not in `tracks` yet. It never updates or deletes rows
 (the engine owns that). Rows are written with mtime=0 on purpose: the engine's next scan sees the

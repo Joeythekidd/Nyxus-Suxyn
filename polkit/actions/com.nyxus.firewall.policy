@@ -2,20 +2,80 @@
 <!DOCTYPE policyconfig PUBLIC
  "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
-<!-- NYXUS Firewall polkit policy   rev 2026-05-13 r1 -->
+<!-- NYXUS Firewall polkit policy   rev 2026-12-11 r2 (ship audit M-13)
+
+     Every action here names ONE program, the fixed-verb root helper
+     /usr/local/libexec/nyxus-firewall-helper, and ONE verb of it
+     (org.freedesktop.policykit.exec.argv1): allow or remove one service or one
+     port in one zone, then reload. Each is auth_admin: one password is good for
+     one change, never kept for five minutes.
+
+     Before M-13 the single action com.nyxus.firewall.helper annotated
+     /usr/bin/firewall-cmd at auth_admin_keep: one password was every firewall
+     change there is (direct rules, masquerade, forwarding, any zone, reading
+     any file as root through the from-file options), kept for five minutes.
+     Do not go back to a generic program here; add a verb to the helper instead.
+
+     Element order is the DTD's: description, message, icon_name, defaults,
+     annotate. (No double hyphen anywhere in this comment: XML forbids it.)
+-->
 <policyconfig>
   <vendor>Nyxus Suxyn</vendor>
   <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
-  <icon_name>network-firewall</icon_name>
-  <action id="com.nyxus.firewall.helper">
-    <description>Firewall privileged action</description>
-    <message>Firewall needs administrator access to change zone rules.</message>
+
+  <action id="com.nyxus.firewall.add-service">
+    <description>Allow a service through the firewall</description>
+    <message>Authentication is required to let a service through the firewall</message>
+    <icon_name>network-firewall</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
-    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/firewall-cmd</annotate>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-firewall-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">add-service</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.firewall.remove-service">
+    <description>Stop allowing a service through the firewall</description>
+    <message>Authentication is required to stop letting a service through the firewall</message>
+    <icon_name>network-firewall</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-firewall-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-service</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.firewall.add-port">
+    <description>Open a port in the firewall</description>
+    <message>Authentication is required to open a port in the firewall</message>
+    <icon_name>network-firewall</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-firewall-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">add-port</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.firewall.remove-port">
+    <description>Close a port in the firewall</description>
+    <message>Authentication is required to close a port in the firewall</message>
+    <icon_name>network-firewall</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-firewall-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-port</annotate>
     <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
   </action>
 </policyconfig>

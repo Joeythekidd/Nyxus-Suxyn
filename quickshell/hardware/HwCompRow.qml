@@ -16,7 +16,7 @@ Item {
     implicitHeight: 26
     visible: cr.n > 0
     HoverHandler { id: crHov; cursorShape: Qt.PointingHandCursor }
-    TapHandler { onTapped: win.showDevices(cr.cat.id) }
+    TapHandler { id: rfTap1; onTapped: win.showDevices(cr.cat.id) }
     TapHandler {
         acceptedButtons: Qt.RightButton
         onTapped: Menu.openAtPointer([
@@ -28,7 +28,8 @@ Item {
             } }
         ], null, cr.cat.label, 0, 0)
     }
-    Rectangle {
+    RoseFace {
+        plain: true; asRow: true; pressed: rfTap1.pressed; hot: crHov.hovered
         anchors.fill: parent
         anchors.leftMargin: -Theme.s2
         anchors.rightMargin: -Theme.s2
@@ -46,8 +47,9 @@ Item {
         Text {
             renderType: Theme.textCrisp
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: cr.cat.label || ""
-            color: Theme.text
+            color: Theme.swaText
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption
             elide: Text.ElideRight
@@ -66,7 +68,7 @@ Item {
             horizontalAlignment: Text.AlignRight
             text: String(cr.n)
             color: FaceKit.instMuted
-            font.family: Theme.fNum
+            font.family: Theme.swaNum
             font.pixelSize: Theme.tCaption
             font.features: ({ "tnum": 1 })
         }

@@ -29,10 +29,10 @@ Item {
     }
 
     readonly property color iceElevated: Theme.elevated
-    readonly property color iceSeam:     Theme.lookSeam
-    readonly property color icePeak: Theme.stateLayer[6]
-    readonly property color iceHover: Theme.stateLayer[5]
-    readonly property color iceFocus: Theme.stateLayer[0]
+    readonly property color iceSeam:     Theme.seamInk
+    readonly property color icePeak: Theme.swLit6
+    readonly property color iceHover: Theme.swLit5
+    readonly property color iceFocus: Theme.swLit0
 
     readonly property bool lit: face.selected || face.activeFocus
     property bool hovered: false
@@ -48,12 +48,18 @@ Item {
         ctx.closePath();
     }
 
-    // the ground is the widgets' own stack (SetSlab: floor +
+    // TRK-3370 — the ground is the widgets' own stack (SetSlab: floor +
     // panelMid paint + swellGround ramp), not a flat iceElevated fill. The
     // Canvas keeps only STATE. seam false: the Canvas draws its own ladder.
-    SetSlab {
+    // ROSE: a desktop is a plate: lit when it is the one you are on
+    // 12-11 black from the glass: the desktop you are on is the deepest pool + a white point, no rim light
+    MbPool { visible: Theme.mxBleed; anchors.fill: parent; anchors.margins: 1; z: 1; kind: face.lit ? "deep" : "tile"; plain: false; radius: 16; hover: face.hovered && !face.lit; feather: Theme.mbRow; wear: false }
+    MbDot { visible: Theme.mxBleed && face.lit; z: 2; x: parent.width - 14; y: 8 }
+    RimLight { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; anchors.margins: 1; radius: 16; z: 1; body: false; on: face.lit; hot: face.hovered; ignite: false; spill: 0.6 }
+    SeptSlab {
+        visible: !Theme.mxBleed
         anchors.fill: parent
-        anchors.margins: Theme.px(1.5)
+        anchors.margins: 1.5
         cornerRadius: 16
         lifted: face.hovered
         seam: false
@@ -61,7 +67,9 @@ Item {
 
     Canvas {
         id: plate
+        visible: !Theme.rose
         anchors.fill: parent
+        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
         onPaint: {
             var ctx = getContext("2d");
             var w = plate.width, h = plate.height;
@@ -88,6 +96,7 @@ Item {
     }
 
     ColumnLayout {
+        z: Theme.mx ? 2 : 0     // THEME ROLLOUT 12-11: above the lit plate (z 1) - the desktop you are on hid its own number (theme_master off = as before)
         anchors.fill: parent
         anchors.leftMargin: Theme.s4
         anchors.rightMargin: Theme.s4
@@ -109,9 +118,9 @@ Item {
                 implicitHeight: Math.max(36, lensTxt.implicitHeight + 12)
                 implicitWidth: Math.max(implicitHeight, lensTxt.implicitWidth + 24)
                 radius: height / 2
-                color: Theme.soften(face.iceFocus, face.lit ? 0.22 : 0.14)
-                border.width: Theme.strokeW(1.6)
-                border.color: face.iceFocus
+                color: Theme.rose ? Theme.roseBadgeInk : Theme.soften(face.iceFocus, face.lit ? 0.22 : 0.14)
+                border.width: Theme.rose ? 1 : 1.6
+                border.color: Theme.rose ? (face.lit ? Theme.soften(Theme.roseBlush, 0.55) : Theme.soften(Theme.roseLavender, 0.20)) : face.iceFocus
 
                 Text {
                     renderType: Theme.textCrisp
@@ -131,8 +140,9 @@ Item {
             visible: face.caption !== ""
             Layout.fillWidth: true
             Layout.alignment: Qt.AlignHCenter
+            textFormat: Text.PlainText
             text: face.caption
-            color: face.lit ? Theme.text : Theme.textMuted
+            color: face.lit ? Theme.swText : Theme.swBody
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             horizontalAlignment: Text.AlignHCenter

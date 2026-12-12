@@ -25,7 +25,7 @@
 #
 # LIVE may be ~/path, /abs/path, a glob (copied into REPO as a directory), a
 # directory ending in /, or HOST:path for a file on another machine over SSH
-# (explicit files only, e.g. msi:/etc/systemd/system/nyxus-power-cap.service).
+# (explicit files only, e.g. host:/etc/systemd/system/some.service).
 #
 # FILTERS strip the user's home so no username lands in the repo:
 #   raw   byte copy
@@ -39,7 +39,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 LIST="${NYXUS_HARVEST_LIST:-$ROOT/tools/harvest.list}"
 EXCL="${NYXUS_HARVEST_EXCLUDE:-$ROOT/tools/harvest.exclude}"
-HOMES_RE='/home/(gowski|cosmic|nyx)/'
+# Optional second lists from the personal overlay (not part of the product): see personal/README.md.
+LIST_EXTRA="${NYXUS_HARVEST_LIST_EXTRA:-$ROOT/personal/tools/harvest-extra.list}"
+EXCL_EXTRA="${NYXUS_HARVEST_EXCLUDE_EXTRA:-$ROOT/personal/tools/harvest-extra.exclude}"
+HOMES_RE='/home/[A-Za-z0-9._-]+/'
 
 APPLY=0 COPY_NEW=0 VERBOSE=0
 ONLY=() SKIP=()
@@ -57,7 +60,7 @@ while (($#)); do
 done
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-mapfile -t EXCLUDES < <(grep -vE '^[[:space:]]*(#|$)' "$EXCL" | sed 's/[[:space:]]*$//')
+mapfile -t EXCLUDES < <(cat "$EXCL" ${EXCL_EXTRA:+"$( [[ -r $EXCL_EXTRA ]] && echo "$EXCL_EXTRA" || echo /dev/null )"} | grep -vE '^[[:space:]]*(#|$)' | sed 's/[[:space:]]*$//')
 
 n_same=0 n_upd=0 n_conf=0 n_new=0 n_newskip=0 n_err=0
 CONFLICTS=() NEWSKIPPED=()
@@ -216,7 +219,7 @@ printf 'nyxus-harvest · %s · %s\n' "$( ((APPLY)) && echo APPLY || echo dry-run
 while read -r filter live repo flags _; do
   [[ -z ${filter:-} || $filter == \#* ]] && continue
   process_entry "$filter" "$live" "$repo" "${flags:-}"
-done <"$LIST"
+done < <(cat "$LIST" "$( [[ -r $LIST_EXTRA ]] && echo "$LIST_EXTRA" || echo /dev/null )")
 
 if ((${#CONFLICTS[@]})); then
   printf '\nCONFLICTS — differ, but the repo copy is newer; NOT copied (merge by hand):\n'

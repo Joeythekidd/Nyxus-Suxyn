@@ -392,7 +392,7 @@ Scope {
             anchors.fill: parent
             color: Theme.soften(Theme.void_, 0.46)
             opacity: root.reveal ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+            Behavior on opacity { NumberAnimation { duration: Theme.openMs(root.reveal); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.reveal) } }
         }
         MouseArea {
             anchors.fill: parent
@@ -407,41 +407,17 @@ Scope {
             width: Math.max(360, root.lay.w + 2 * root.pad)
             height: root.lay.h + 2 * root.pad + footer.height + Theme.s5
             opacity: root.reveal ? 1 : 0
-            scale: root.reveal ? 1 : 0.97   // pixel-lint: motion — the open/close move only: it is 0.97 while the panel is fully transparent and settles on exactly 1 when shown
-            Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-            Behavior on scale { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
+            scale: root.reveal ? 1 : 0.97
+            Behavior on opacity { NumberAnimation { duration: Theme.openMs(root.reveal); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.reveal) } }
+            Behavior on scale { NumberAnimation { duration: Theme.openMs(root.reveal); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.reveal) } }
 
             // swallow clicks on the panel itself so they do not cancel
             MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: false; onClicked: {} }
 
             // the same stack an app window stands on: opaque floor, glass, swell, edge, seam
-            CutRect { anchors.fill: parent; radius: Theme.r3; color: Theme.surface }
-            Rectangle { anchors.fill: parent; radius: Theme.r3; color: Theme.panelMid }
-            CutRect {
-                anchors.fill: parent
-                radius: Theme.r3
-                gradTop: Theme.swellGroundTop
-                gradMid: Theme.swellGroundMid
-                gradFoot: Theme.swellGroundFoot
-            }
-            GlassEdge {
-                anchors.fill: parent
-                radiusTL: Theme.r3; radiusTR: Theme.r3
-                radiusBR: Theme.r3; radiusBL: Theme.r3
-                body: 0
-                wash: 0
-                glaze: 1.0
-                edging: 0.85
-                bleed: 1.0
-            }
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.r3
-                color: "transparent"
-                antialiasing: true
-                border.width: 1
-                border.color: Theme.soften(Theme.lookSeam, 0.45)
-            }
+            // one-glass-builder-1212: stands on the one shared slab (was its own copy of the floor, paint, swell, edge and seam)
+            // No seam under the look (the old seam was Theme.swSoft: no line there) and no mirror edge (it never had one).
+            StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 2; seam: !Theme.mxBleed; mirrorStrength: 0; floorOn: true; floorAlpha: Theme.floorAlpha }
             // copper weave: one thin hairline under the top edge, fading out at both ends
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -450,9 +426,9 @@ Scope {
                 height: 1
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: Theme.soften(Theme.copper, 0.0) }
-                    GradientStop { position: 0.5; color: Theme.soften(Theme.copper, 0.75) }
-                    GradientStop { position: 1.0; color: Theme.soften(Theme.copper, 0.0) }
+                    GradientStop { position: 0.0; color: Theme.swSoft(Theme.swWeave, 0.0) }
+                    GradientStop { position: 0.5; color: Theme.swSoft(Theme.swWeave, 0.75) }
+                    GradientStop { position: 1.0; color: Theme.swSoft(Theme.swWeave, 0.0) }
                 }
             }
 
@@ -476,7 +452,9 @@ Scope {
                         width: cardSlot.cell.w
                         height: cardSlot.cell.h
 
-                        Rectangle {
+                        RoseFace {
+                            plain: true; bleedPool: true; roseRadius: Theme.rPlate; on: false; pressed: rfTap1.pressed; hot: cardHov.hovered || cardSlot.picked; litHover: cardSlot.picked ? 0.55 : 0.18
+                            edgeInk: cardSlot.picked ? Theme.swSoft(Theme.swWeave, 0.92) : "transparent"; edgeInkW: 2
                             id: card
                             anchors.fill: parent
                             Accessible.role: Accessible.Button
@@ -485,10 +463,10 @@ Scope {
                                 : (cardSlot.modelData.onCur ? cardSlot.modelData.app : qsTr("Desktop %1").arg(cardSlot.modelData.wsId))
                             radius: Theme.r2
                             antialiasing: true
-                            color: Theme.soften(Theme.stateLayer[5], cardSlot.picked ? 0.16 : (cardHov.hovered ? 0.11 : 0.06))
+                            color: Theme.swSoft(Theme.swLit5, cardSlot.picked ? 0.16 : (cardHov.hovered ? 0.11 : 0.06))
                             border.width: cardSlot.picked ? 2 : 1
-                            border.color: cardSlot.picked ? Theme.soften(Theme.copper, 0.92)      // copper weave: the selected window
-                                                          : Theme.soften(Theme.lookSeam, 0.7)
+                            border.color: cardSlot.picked ? Theme.swSoft(Theme.swWeave, 0.92)      // copper weave: the selected window
+                                                          : Theme.swSoft(Theme.seamInk, 0.7)
                             Behavior on color { ColorAnimation { duration: Theme.durQuick } }
 
                             // header: icon, title, close
@@ -501,9 +479,10 @@ Scope {
                                     id: headIcon
                                     width: 18; height: 18
                                     anchors.verticalCenter: parent.verticalCenter
-                                    sourceSize: Theme.iconTex(18)   // decoded at exactly the size shown, never a scaled bitmap
+                                    sourceSize.width: 36; sourceSize.height: 36
                                     source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
                                     fillMode: Image.PreserveAspectFit
+                                    layer.enabled: Theme.whiteIcons && String(cardSlot.modelData.icon).indexOf("nyxus-") !== 0; layer.effect: IconWhiten {}
                                 }
                                 Text {
                                     anchors.left: headIcon.right
@@ -512,8 +491,9 @@ Scope {
                                     anchors.rightMargin: Theme.s3
                                     anchors.verticalCenter: parent.verticalCenter
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: cardSlot.modelData.title
-                                    color: cardSlot.picked ? Theme.text : Theme.textMuted
+                                    color: cardSlot.picked ? Theme.swText : Theme.swBody
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                     font.weight: cardSlot.picked ? Font.DemiBold : Font.Normal
@@ -526,11 +506,15 @@ Scope {
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: 20; height: 20; radius: 10
                                     visible: cardHov.hovered || cardSlot.picked
-                                    color: closeHov.hovered ? Theme.soften(Theme.danger, 0.55) : Theme.soften(Theme.void_, 0.55)
-                                    NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.text }
+                                    color: Theme.rose && closeHov.hovered ? Theme.swSoft(Theme.swDanger, closeTap.pressed ? 0.30 : 0.18)
+                                         : closeHov.hovered ? Theme.swSoft(Theme.swDanger, 0.55) : Theme.soften(Theme.void_, 0.55)
+                                    border.width: Theme.rose && closeHov.hovered ? 1 : 0
+                                    border.color: Theme.swSoft(Theme.swDanger, 0.56)
+                                    NyxIcon { anchors.centerIn: parent; name: "x"; size: 11; color: Theme.swText }
                                     HoverHandler { id: closeHov; cursorShape: Qt.PointingHandCursor }
-                                    KitTip { hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
+                                    KitTip { mx: Theme.mx; hovered: closeHov.hovered; text: qsTr("Close window"); alignEnd: true }
                                     TapHandler {
+                                        id: closeTap
                                         onTapped: { root.sel = cardSlot.index; root.closeSel(); }
                                     }
                                 }
@@ -547,20 +531,21 @@ Scope {
                                 readonly property var htop: (root.thumbsOn && root.open) ? WinCtl.topFor(cardSlot.modelData.address) : null
                                 readonly property var src: thumb.htop ? thumb.htop.wayland : null
                                 property bool has: false
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; bleedPool: true; asWell: true
                                     anchors.fill: parent
                                     radius: 8
                                     color: Theme.soften(Theme.void_, 0.45)
                                     border.width: 1
-                                    border.color: Theme.soften(Theme.lookSeam, 0.35)
+                                    border.color: Theme.swSoft(Theme.seamInk, 0.35)
                                 }
-                                Image {
+                                // [iconchip-1206] the no-thumbnail app icon is the flat IconChip (decision #95)
+                                SetAppIcon {
                                     anchors.centerIn: parent
                                     visible: !thumb.has
-                                    width: Theme.px(Math.min(56, thumb.height * 0.5)); height: width
-                                    sourceSize: Theme.iconTex(width)
-                                    source: Quickshell.iconPath(cardSlot.modelData.icon, "application-x-executable")
-                                    fillMode: Image.PreserveAspectFit
+                                    size: Math.round(Math.min(56, thumb.height * 0.5))
+                                    icon: String(cardSlot.modelData.icon || "")
+                                    name: String(cardSlot.modelData.title || cardSlot.modelData.icon || "")
                                     opacity: 0.9
                                 }
                                 Loader {
@@ -577,7 +562,8 @@ Scope {
                                     }
                                 }
                                 // where it is, when it is not on this desktop
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; bleedPool: true; small: true; still: true; roseRadius: 9; spillA: 0; edgeInk: Theme.swSoft(Theme.swWeave, 0.5)
                                     visible: !cardSlot.modelData.onCur
                                     anchors.left: parent.left
                                     anchors.bottom: parent.bottom
@@ -587,13 +573,13 @@ Scope {
                                     radius: 9
                                     color: Theme.soften(Theme.void_, 0.72)
                                     border.width: 1
-                                    border.color: Theme.soften(Theme.copper, 0.5)
+                                    border.color: Theme.swSoft(Theme.swWeave, 0.5)
                                     Text {
                                         id: where
                                         anchors.centerIn: parent
                                         renderType: Theme.textCrisp
                                         text: cardSlot.modelData.mini ? qsTr("Minimised") : qsTr("Desktop %1").arg(cardSlot.modelData.wsId)
-                                        color: Theme.text
+                                        color: Theme.swText
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tMicro
                                     }
@@ -607,6 +593,7 @@ Scope {
                                 onPointChanged: if (hovered && root.ptrArmed && root.sel !== cardSlot.index) root.sel = cardSlot.index
                             }
                             TapHandler {
+                                id: rfTap1
                                 acceptedButtons: Qt.LeftButton
                                 onTapped: { root.sel = cardSlot.index; root.commit("click"); }
                             }
@@ -631,8 +618,9 @@ Scope {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     renderType: Theme.textCrisp
+                    textFormat: Text.PlainText
                     text: root.cur ? (root.cur.app && root.cur.app !== root.cur.title ? root.cur.app + "  ·  " + root.cur.title : root.cur.title) : ""
-                    color: Theme.text
+                    color: Theme.swText
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 2
                     font.weight: Font.DemiBold
@@ -648,7 +636,7 @@ Scope {
                           : (root.appFilter !== ""
                              ? qsTr("` next window of this app · Shift back · let go of Alt to switch · Esc to cancel")
                              : qsTr("Tab next · Shift+Tab back · let go of Alt to switch · Del closes the window · Esc to cancel"))
-                    color: Theme.textDim
+                    color: Theme.swLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tMicro
                     elide: Text.ElideRight

@@ -6,7 +6,7 @@ pragma ComponentBehavior: Bound
 // `Toasts.qml` as its surface. There is no dunst here and no second daemon to
 // configure: the thing being configured is this shell.
 //
-// Quiet persists as `notify_dnd` through Sys.dnd (flyout, Start,
+// TRK-3180: Quiet persists as `notify_dnd` through Sys.dnd (flyout, Start,
 // and this page share that one bool). In-shell nags go through Sys.announce
 // so DND actually silences them. Quiet hours are the existing
 // notifications.quiet_* block (nyxus-quiet-hours), not a second scheduler.
@@ -33,13 +33,13 @@ SetPage {
 
     readonly property int toastSecs: Math.round(SettingsStore.numberValue("toast_seconds", 6))
     readonly property string corner: SettingsStore.stringValue("toast_corner", "bottom-right")
-    // where the volume/brightness OSD pins. See Prefs.osdPosition.
+    // TRK-4133 — where the volume/brightness OSD pins. See Prefs.osdPosition.
     readonly property string osdPlace: SettingsStore.stringValue("osd_position", "left")
     readonly property bool soundOn: Prefs.uiSoundNotify
     readonly property bool usbOn: SettingsStore.boolValue("usb_notify", true)
     readonly property bool battOn: SettingsStore.boolValue("notify_battery", true)
 
-    // the redesigned toast's own dials. Clamped the same way
+    // TRK-3664 — the redesigned toast's own dials. Clamped the same way
     // Toasts.qml clamps them, so the page and the surface cannot disagree
     // about what a hand-edited settings.json means.
     readonly property int toastStack: Math.max(1, Math.min(5,
@@ -48,7 +48,7 @@ SetPage {
     readonly property bool dwellOn: SettingsStore.boolValue("toast_dwell", true)
     readonly property bool stillOn: Prefs.reducedMotion
 
-    // ── quiet hours ─────────────────────────────────────────
+    // ── TRK-4300 · quiet hours ─────────────────────────────────────────
     // The readers existed before any control did: Sys.qml quietHoursActive()
     // (toasts + in-shell announcements, checked at the moment each arrives)
     // and ~/.local/bin/nyxus-quiet-hours (mako / dunst / swaync). This page
@@ -147,6 +147,25 @@ SetPage {
     // interrupt you", beside "Interruptions").
 
     // ══ INTERRUPTIONS ══════════════════════════════════════════════════
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            readonly property bool held: Sys.dnd || page.quietNow || Sys.autoDnd === true
+            art: "bell"; artState: ({ on: !held, n: page.liveCount })
+            title: Sys.dnd ? qsTr("Do Not Disturb is on") : page.quietNow ? qsTr("Quiet hours") : Sys.autoDnd === true ? qsTr("Waiting for fullscreen to end") : page.liveCount === 0 ? qsTr("Nothing is waiting") : page.liveCount === 1 ? qsTr("1 notification is waiting") : qsTr("%1 notifications are waiting").arg(page.liveCount)
+            status: held ? qsTr("Holding") : qsTr("Letting through"); statusTone: held ? "dim" : "ok"
+            sub: Sys.dnd ? qsTr("Everything waits in the list until you turn it off") : page.quietNow ? qsTr("Everything waits until %1").arg(page._timeLabel(page.quietTo)) : page.quietOn ? qsTr("Quiet from %1 to %2 every day").arg(page._timeLabel(page.quietFrom)).arg(page._timeLabel(page.quietTo)) : qsTr("They appear as they arrive")
+            reads: [
+                { label: qsTr("Waiting"), value: String(page.liveCount), note: page.liveCount === 0 ? qsTr("all seen") : qsTr("open the list"), go: function () { Bus.openSettings("@notify"); } },
+                { label: qsTr("On screen"), value: String(page.toastSecs), unit: "s", note: qsTr("up to %1 at once").arg(page.toastStack) },
+                { label: qsTr("Sound"), value: page.soundOn ? qsTr("On") : qsTr("Off"), note: page.soundOn ? qsTr("a soft knock") : qsTr("they arrive silently") },
+                { label: qsTr("Urgent"), value: page.urgentThrough ? qsTr("Always") : qsTr("Waits too"), note: qsTr("alarms, battery, security") } ]
+            SetButton { text: Sys.dnd ? qsTr("Let them through") : qsTr("Do Not Disturb"); icon: Sys.dnd ? "bell" : "moon"; onClicked: Sys.dnd = !Sys.dnd }
+            SetButton { text: qsTr("Recent notifications"); icon: "list"; onClicked: Bus.openSettings("@notify") }
+        }
+    }
     SetCard {
         heading: qsTr("Interruptions")
         summary: Sys.dnd ? qsTr("Do Not Disturb") : (page.quietNow ? qsTr("Quiet hours") : "")
@@ -314,6 +333,7 @@ SetPage {
                     SetButton {
                         visible: Sys.hasAppNotifyRule(ar.modelData)
                         text: qsTr("Reset")
+                        second: true
                         small: true
                         ghost: true
                         onClicked: { Sys.clearAppNotifyRule(ar.modelData); page._rulesTick++; }
@@ -322,7 +342,7 @@ SetPage {
                         anchors.verticalCenter: parent.verticalCenter
                         renderType: Theme.textCrisp
                         text: qsTr("Sound")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.instTCap
                     }
@@ -336,7 +356,7 @@ SetPage {
                         anchors.verticalCenter: parent.verticalCenter
                         renderType: Theme.textCrisp
                         text: qsTr("Allow")
-                        color: Theme.textDim
+                        color: Theme.swLabel
                         font.family: Theme.fUi
                         font.pixelSize: Theme.instTCap
                     }
@@ -410,7 +430,7 @@ SetPage {
         heading: qsTr("How they appear")
         tone: page.tone
 
-        // ── where the volume/brightness card lands ───────────
+        // ── TRK-4133 · where the volume/brightness card lands ───────────
         // Owner, 2026-09-14: "instead of that popping up dead center could
         // we make it show at one of the far edges to the left or right on
         // the screen so its not dead center and so its not like any other
@@ -446,7 +466,7 @@ SetPage {
         SetRow {
             icon: "clock"
             title: qsTr("How long they stay")
-            // the card now SHOWS this. A hairline along its bottom
+            // TRK-3664: the card now SHOWS this. A hairline along its bottom
             // edge drains over exactly this many seconds, and it stops while
             // the pointer is anywhere over the stack — so the number below is
             // a floor on reading time, not a race against it.
@@ -460,7 +480,7 @@ SetPage {
             }
         }
 
-        // ── the stack cap ────────────────────────────────────
+        // ── TRK-3664 · the stack cap ────────────────────────────────────
         // The surface caps itself so a burst cannot become a wall. The oldest
         // card closes, never the newest arrival, and the ones that went are
         // counted on a pill at the far end of the stack. Nothing is lost
@@ -501,7 +521,7 @@ SetPage {
             SetSwitch {
                 tone: page.tone
                 checked: page.soundOn
-                // this used to also write `notify_sound` — a key with
+                // TRK-3423: this used to also write `notify_sound` — a key with
                 // ZERO readers anywhere in the tree, a second spelling of this
                 // one fact (the WIP-108 shape). One key now.
                 onToggled: function (v) { SettingsStore.setValue("ui_sound_notify", v); }
@@ -510,7 +530,7 @@ SetPage {
     }
 
     // ══ WHAT IS ON THE CARD ════════════════════════════════════════════
-    // these three describe the card itself. They are here rather
+    // TRK-3664 — these three describe the card itself. They are here rather
     // than under "How they appear" because that card is about WHERE and FOR
     // HOW LONG; this one is about what the thing actually shows you.
     SetCard {
@@ -545,7 +565,7 @@ SetPage {
             }
         }
 
-        // The toast honours `reduced_motion`: no slide-in, no
+        // The toast honours `reduced_motion` (TRK-3664): no slide-in, no
         // grow-and-collapse, and no draining hairline — the dwell TIMING is
         // unchanged, only the animation of it. The switch lives on
         // Accessibility and this is the pointer to it, not a second copy.
@@ -566,7 +586,7 @@ SetPage {
         tone: page.tone
         note: qsTr("These are the desktop's own announcements. Apps send their own notifications, and those follow Do Not Disturb.")
 
-        // `usb_notify` is OWNED by the USB page now — it has the
+        // TRK-3423: `usb_notify` is OWNED by the USB page now — it has the
         // switch, the automount pair it belongs beside, and the reset row.
         // Two pages writing one key meant this page's Reset silently reset
         // a USB setting, and USB had no reset at all.
@@ -591,7 +611,7 @@ SetPage {
             }
         }
 
-        // ── the wire ────────────────────────────────────────
+        // ── TRK-4135 · the wire ────────────────────────────────────────
         // Owner, 2026-09-14: "... or lose network or it comes back".
         //
         // Wi-Fi had a card for joining, leaving and failing. Ethernet had
@@ -679,19 +699,19 @@ SetPage {
         }
     }
 
-    // keys this page WRITES. notify_dnd is written
+    // TRK-1261 / TRK-3135 — keys this page WRITES. notify_dnd is written
     // by Sys.qml (one bool, many toggles), not here — 13r81 would fail if
-    // it sat on this Reset row. usb_notify stays on the USB page.
+    // it sat on this Reset row. usb_notify stays on the USB page (TRK-3423).
     // notify_updates is not a key: nyxus-update-check already toasts.
     SetResetRow {
         what: qsTr("Notifications")
-        // `notify_sound` (reader-less twin, no longer written) and
+        // TRK-3423: `notify_sound` (reader-less twin, no longer written) and
         // `usb_notify` (USB page owns it now) are off this list with their
         // writes — 13r81 holds the two sides equal.
         // TRK-3664 adds the three the redesigned card brought with it.
         keys: ["notify_auto_dnd", "toast_seconds", "toast_stack", "toast_corner", "toast_actions",
                "toast_dwell", "ui_sound_notify", "notify_battery",
                "notify_wifi", "notify_bluetooth", "notify_wired", "disk_warn", "notify_update_report", "notify_restart_prompt",
-               "osd_position", "notifications"]   // quiet-hours block
+               "osd_position", "notifications"]   // TRK-4300: quiet-hours block
     }
 }

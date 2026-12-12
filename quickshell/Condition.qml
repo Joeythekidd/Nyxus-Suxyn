@@ -67,12 +67,12 @@ AppWindow {
     implicitHeight: 720
     minimumSize: Qt.size(720, 560)
 
-    readonly property color iceInteractive: Theme.lookHot
-    readonly property color icePrimary: Theme.lookPale
-    readonly property color iceHairline: Theme.lookSeam
-    readonly property color iceFocus: Theme.tokenAccentInteractive
-    readonly property color heat: Theme.copper
-    readonly property color heatGlow: Theme.copperGlow
+    readonly property color iceInteractive: Theme.rose ? Theme.swaLitState[0] : Theme.swaLookHot
+    readonly property color icePrimary: Theme.swaPaleInk
+    readonly property color iceHairline: Theme.swaSeamInk
+    readonly property color iceFocus: Theme.swaRingInk
+    readonly property color heat: Theme.swaWeave
+    readonly property color heatGlow: Theme.swaWeaveGlow
 
     property string tab: "Overview"
     property string note: ""
@@ -87,7 +87,7 @@ AppWindow {
         if (isNaN(d.getTime()))
             return String(t);
         var now = new Date(), diff = (now - d) / 1000;
-        var hm = Qt.formatTime(d, "HH:mm");
+        var hm = Qt.formatTime(d, Prefs.timeFmt);
         if (diff < 60) return qsTr("just now");
         if (diff < 3600) return qsTr("%1 min ago").arg(Math.round(diff / 60));
         if (d.toDateString() === now.toDateString()) return qsTr("today %1").arg(hm);
@@ -366,11 +366,11 @@ AppWindow {
         clip: true
         readonly property bool hot: panelHov.hovered
         HoverHandler { id: panelHov }
-        SetEtch {
+        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
             anchors.fill: parent
             cut: Theme.instChamfer
             edge: panel.hot ? FaceKit.instLine : FaceKit.instLineSoft
-            fill: FaceKit.a(Theme.void_, 0.34)
+            fill: FaceKit.a(Theme.swaVoid, 0.34)
         }
         ColumnLayout {
             anchors.fill: parent
@@ -380,7 +380,9 @@ AppWindow {
                 Layout.fillWidth: true
                 visible: panel.kicker.length > 0
                 spacing: Theme.s3
-                StatusPip {
+                StatusPip { mx: Theme.mx
+                    tip: true
+                    color: Theme.swaPipInk(kind)
                     visible: panel.pipKind.length > 0
                     kind: panel.pipKind
                     pulse: panel.live
@@ -403,7 +405,7 @@ AppWindow {
                     visible: panel.trailing.length > 0
                     text: panel.trailing
                     color: FaceKit.instMuted
-                    font.family: Theme.fNum
+                    font.family: Theme.swaNum
                     font.pixelSize: Theme.tMicro
                     font.features: ({ "tnum": 1 })
                     elide: Text.ElideRight
@@ -427,7 +429,7 @@ AppWindow {
         id: statLine
         property string label: ""
         property string value: ""
-        property color tone: Theme.text
+        property color tone: Theme.swaTextValue
         property bool strong: false
         Layout.fillWidth: true
         spacing: Theme.s4
@@ -435,6 +437,7 @@ AppWindow {
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(statLine.label, win.n(statLine.value)) }
         Text {
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: statLine.label
             color: FaceKit.instDim
             font.family: Theme.fUi
@@ -447,7 +450,7 @@ AppWindow {
             renderType: Theme.textCrisp
             text: win.n(statLine.value)
             color: statLine.tone
-            font.family: Theme.fNum
+            font.family: Theme.swaNum
             font.pixelSize: Theme.tCaption
             font.weight: statLine.strong ? Theme.wStrong : Font.Normal
             font.features: ({ "tnum": 1 })
@@ -463,7 +466,7 @@ AppWindow {
 
     // Label · bar · value. The bar track is the accent at low alpha so an
     // empty run reads as the channel the fill runs in, not a scuff — the same
-    // reasoning AppCard's meter carries.
+    // reasoning AppCard's meter carries (TRK-4149).
 
     component ChipTag: Item {
         property string text: ""
@@ -471,7 +474,7 @@ AppWindow {
         property bool accent: false
         implicitHeight: 20
         implicitWidth: Theme.up4(ctLab.implicitWidth + 2 * Theme.s4)
-        SetEtch {
+        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
             anchors.fill: parent
             cut: 4
             fill: parent.on ? (parent.accent ? FaceKit.instWashHot : FaceKit.instWash) : "transparent"
@@ -481,8 +484,9 @@ AppWindow {
             renderType: Theme.textCrisp
             id: ctLab
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: parent.text
-            color: parent.on ? Theme.text : FaceKit.instDim
+            color: parent.on ? Theme.swaTextValue : FaceKit.instDim
             font.family: Theme.fUi
             font.pixelSize: Theme.tMicro
             font.weight: parent.on ? Theme.wStrong : Font.Normal
@@ -510,9 +514,10 @@ AppWindow {
         signal menu()
         height: ll.head ? 30 : (ll.sub.length ? 40 : 28)
         HoverHandler { id: llHov }
-        TapHandler { onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
+        TapHandler { id: rfTap1; onTapped: ll.clicked(point.modifiers); onDoubleTapped: ll.doubleClicked() }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: ll.menu() }
-        Rectangle {
+        RoseFace {
+            plain: true; asRow: true; on: ll.selected; pressed: rfTap1.pressed; hot: llHov.hovered; rowLit: ll.ListView.view && ll.ListView.view.activeFocus ? 0.5 : 0.28
             anchors.fill: parent
             anchors.topMargin: 1
             anchors.bottomMargin: 1
@@ -544,8 +549,9 @@ AppWindow {
                 Text {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: ll.title
-                    color: ll.head ? FaceKit.instDim : Theme.text
+                    color: ll.head ? FaceKit.instDim : Theme.swaTextValue
                     font.family: ll.head ? Theme.fUi : Theme.fUi
                     font.pixelSize: ll.head ? Theme.tCaption : Theme.tLabel
                     font.weight: ll.head ? Theme.wStrong : Font.Normal
@@ -556,6 +562,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: ll.sub.length > 0
+                    textFormat: Text.PlainText
                     text: ll.sub
                     color: FaceKit.instMuted
                     font.family: Theme.fUi
@@ -577,7 +584,7 @@ AppWindow {
                 visible: ll.value.length > 0
                 text: ll.value
                 color: ll.warn ? win.heatGlow : FaceKit.instMuted
-                font.family: Theme.fNum
+                font.family: Theme.swaNum
                 font.pixelSize: Theme.tCaption
                 font.features: ({ "tnum": 1 })
             }
@@ -596,7 +603,8 @@ AppWindow {
         HoverHandler { id: plHov }
         TapHandler { acceptedButtons: Qt.RightButton; onTapped: win.copyMenu(pl.label, pl.value) }
         TapHandler { onDoubleTapped: win.copyText(pl.value) }
-        Rectangle {
+        RoseFace {
+            plain: true; asRow: true; hot: plHov.hovered
             anchors.fill: parent
             anchors.leftMargin: -Theme.s2
             anchors.rightMargin: -Theme.s2
@@ -609,7 +617,8 @@ AppWindow {
             anchors.left: parent.left
             anchors.top: parent.top
             anchors.topMargin: 2
-            width: Theme.px(Math.min(150, parent.width * 0.36))
+            width: Math.min(150, parent.width * 0.36)
+            textFormat: Text.PlainText
             text: pl.label
             color: FaceKit.instDim
             font.family: Theme.fUi
@@ -625,8 +634,8 @@ AppWindow {
             anchors.top: parent.top
             anchors.topMargin: 2
             text: win.n(pl.value)
-            color: pl.warn ? win.heatGlow : Theme.text
-            font.family: Theme.fNum
+            color: pl.warn ? win.heatGlow : Theme.swaTextValue
+            font.family: Theme.swaNum; font.features: Theme.swaTnum
             font.pixelSize: Theme.tCaption
             wrapMode: Text.WrapAnywhere
         }
@@ -646,8 +655,9 @@ AppWindow {
             Layout.fillWidth: true
             Text {
                 renderType: Theme.textCrisp
+                textFormat: Text.PlainText
                 text: ph.title
-                color: Theme.text
+                color: Theme.swaTextValue
                 font.family: Theme.fUiTitle
                 font.pixelSize: Theme.tDisplay
                 font.weight: Font.DemiBold
@@ -656,6 +666,7 @@ AppWindow {
                 renderType: Theme.textCrisp
                 Layout.fillWidth: true
                 visible: ph.line.length > 0
+                textFormat: Text.PlainText
                 text: ph.line
                 color: FaceKit.instMuted
                 font.family: Theme.fUi
@@ -738,7 +749,7 @@ AppWindow {
     Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && win.tab === "Updates"; onActivated: updField.focusField() }
     Shortcut { sequences: ["Ctrl+Shift+C"]; enabled: win.visible; onActivated: win.copySummary() }
     function copySummary() {
-        var t = [qsTr("Condition — %1").arg(Qt.formatDateTime(new Date(), "yyyy-MM-dd HH:mm"))];
+        var t = [qsTr("Condition — %1").arg(Qt.formatDateTime(new Date(), ("yyyy-MM-dd " + Prefs.timeFmt)))];
         for (var i = 0; i < win.boards.length; i++)
             t.push(win.boards[i].head + ": " + win.boards[i].reading + (win.boards[i].detail ? " — " + win.boards[i].detail : ""));
         if (win.needs.length) {
@@ -777,7 +788,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         text: qsTr("CONDITION")
                         color: FaceKit.instDim
-                        font.family: FaceKit.fNum
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.instTLabel
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.16 * Theme.instTLabel
@@ -818,6 +829,7 @@ AppWindow {
                     renderType: Theme.textCrisp
                     Layout.fillWidth: true
                     visible: win.note.length > 0
+                    textFormat: Text.PlainText
                     text: win.note
                     color: FaceKit.instMuted
                     font.family: Theme.fUi
@@ -860,7 +872,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         text: qsTr("NEEDS YOU")
                         color: FaceKit.instDim
-                        font.family: FaceKit.fNum
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.instTLabel
                         font.weight: Font.DemiBold
                         font.letterSpacing: 0.16 * Theme.instTLabel
@@ -869,7 +881,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         text: String(win.needs.length)
                         color: FaceKit.instDim
-                        font.family: FaceKit.fNum
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                         font.pixelSize: Theme.instTLabel
                     }
                     Item { Layout.fillWidth: true }
@@ -885,7 +897,7 @@ AppWindow {
                 Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: win.needs.length === 0 ? 44 : Math.min(needList.contentHeight + Theme.s3 * 2, 184)
-                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                    SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
                     Text {
                         renderType: Theme.textCrisp
                         anchors.fill: parent
@@ -956,7 +968,7 @@ AppWindow {
                                     Menu.openAtPointer(rows, null, board.modelData.head, 0, 0);
                                 }
                             }
-                            SetEtch {
+                            SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
                                 anchors.fill: parent
                                 cut: Theme.instChamferTile
                                 edge: bHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
@@ -972,7 +984,7 @@ AppWindow {
                                         renderType: Theme.textCrisp
                                         text: board.modelData.head
                                         color: FaceKit.instDim
-                                        font.family: FaceKit.fNum
+                                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                                         font.pixelSize: Theme.instTLabel
                                         font.weight: Font.DemiBold
                                         font.letterSpacing: 0.16 * Theme.instTLabel
@@ -985,9 +997,9 @@ AppWindow {
                                     Layout.fillWidth: true
                                     text: board.modelData.reading
                                     color: FaceKit.text
-                                    font.family: FaceKit.fTech
+                                    font.family: Theme.swaTech; font.features: Theme.swaTnum
                                     font.pixelSize: Theme.instTRead
-                                    font.weight: Font.Bold
+                                    font.weight: Theme.swaHeroW(Font.Bold)
                                     fontSizeMode: Text.HorizontalFit
                                     minimumPixelSize: Theme.instTTitle
                                 }
@@ -1050,7 +1062,7 @@ AppWindow {
                     Layout.fillWidth: true
                     visible: UpdateReport.cardShown
                     implicitHeight: visible ? wcCol.implicitHeight + 2 * Theme.s4 : 0
-                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLine; fill: FaceKit.a(Theme.void_, 0.34) }
+                    SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLine; fill: FaceKit.a(Theme.swaVoid, 0.34) }
                     ColumnLayout {
                         id: wcCol
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s4 }
@@ -1058,10 +1070,11 @@ AppWindow {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: Theme.s3
-                            Text { renderType: Theme.textCrisp; text: qsTr("WHAT CHANGED"); color: Theme.copperGlow; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: 1.2 }
+                            Text { renderType: Theme.textCrisp; text: qsTr("WHAT CHANGED"); color: Theme.swaWeaveGlow; font.family: Theme.fUi; font.pixelSize: Theme.tMicro; font.weight: Theme.wStrong; font.letterSpacing: 1.2 }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
+                                textFormat: Text.PlainText
                                 text: UpdateReport.has ? UpdateReport.title(UpdateReport.report) + " · " + win.when(UpdateReport.report.when) : ""
-                                color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
+                                color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
                             IceBtn { text: qsTr("Copy"); onTapped: win.copyText((UpdateReport.has ? UpdateReport.title(UpdateReport.report) + "\n" : "") + (UpdateReport.has ? UpdateReport.report.packages.map(function (p) { return p.name + " " + p.from + " -> " + p.to; }).join("\n") : "")) }
                             IceBtn { text: qsTr("Dismiss"); onTapped: UpdateReport.dismiss() }
                         }
@@ -1098,7 +1111,7 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 5
-                        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
                         ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.s3
@@ -1188,9 +1201,9 @@ AppWindow {
                                     width: histList.width - Theme.s3
                                     height: hrCol.implicitHeight + Theme.s2
                                     HoverHandler { id: hrHov }
-                                    TapHandler { onTapped: histList.open = hr.expanded ? "" : hr.modelData.when }
+                                    TapHandler { id: rfTap2; onTapped: histList.open = hr.expanded ? "" : hr.modelData.when }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([{ label: qsTr("Copy this change"), icon: "clip", action: function () { win.copyText(win.txText(hr.modelData)); } }], null, win.when(hr.modelData.when), 0, 0) }
-                                    Rectangle { anchors.fill: parent; radius: 5; color: hr.expanded ? FaceKit.instWashHot : (hrHov.hovered ? FaceKit.instWash : "transparent") }
+                                    RoseFace { plain: true; asRow: true; on: hr.expanded; pressed: rfTap2.pressed; hot: hrHov.hovered; rowLit: 0.2; anchors.fill: parent; radius: 5; color: hr.expanded ? FaceKit.instWashHot : (hrHov.hovered ? FaceKit.instWash : "transparent") }
                                     ColumnLayout {
                                         id: hrCol
                                         anchors.left: parent.left
@@ -1205,7 +1218,7 @@ AppWindow {
                                                 renderType: Theme.textCrisp
                                                 Layout.fillWidth: true
                                                 text: win.when(hr.modelData.when)
-                                                color: Theme.text
+                                                color: Theme.swaTextValue
                                                 font.family: Theme.fUi
                                                 font.pixelSize: Theme.tLabel
                                             }
@@ -1213,7 +1226,7 @@ AppWindow {
                                                 renderType: Theme.textCrisp
                                                 text: win.txSummary(hr.modelData)
                                                 color: hr.modelData.ok === false ? win.heatGlow : FaceKit.instMuted
-                                                font.family: Theme.fNum
+                                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                                 font.pixelSize: Theme.tMicro
                                             }
                                         }
@@ -1222,7 +1235,7 @@ AppWindow {
                                             Layout.fillWidth: true
                                             text: hr.expanded ? win.txText(hr.modelData).split("\n").slice(1).join("\n") : win.txNames(hr.modelData)
                                             color: FaceKit.instDim
-                                            font.family: hr.expanded ? Theme.fNum : Theme.fUi
+                                            font.family: hr.expanded ? Theme.swaNum : Theme.fUi; font.features: Theme.swaTnum
                                             font.pixelSize: Theme.tMicro
                                             wrapMode: Text.WordWrap
                                             maximumLineCount: hr.expanded ? 400 : 1
@@ -1258,7 +1271,7 @@ AppWindow {
                 Item {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                    SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
                     ListView {
                         id: healthList
                         anchors.fill: parent
@@ -1289,9 +1302,10 @@ AppWindow {
                             width: healthList.width - Theme.s3
                             height: hcCol.implicitHeight + Theme.s4
                             HoverHandler { id: hcHov }
-                            TapHandler { onTapped: { healthList.forceActiveFocus(); healthList.sel = hcr.index; } }
+                            TapHandler { id: rfTap3; onTapped: { healthList.forceActiveFocus(); healthList.sel = hcr.index; } }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: { healthList.sel = hcr.index; win.checkMenu(hcr.modelData); } }
-                            Rectangle {
+                            RoseFace {
+                                plain: true; asRow: true; on: healthList.sel === hcr.index; pressed: rfTap3.pressed; hot: hcHov.hovered; rowLit: healthList.activeFocus ? 0.5 : 0.28
                                 anchors.fill: parent
                                 anchors.topMargin: 1
                                 anchors.bottomMargin: 1
@@ -1306,7 +1320,7 @@ AppWindow {
                                 y: Theme.s3
                                 size: 14
                                 name: hcr.lv === "ok" || hcr.lv === "pass" ? "check" : (hcr.lv === "fail" ? "warn" : "info")
-                                color: hcr.lv === "fail" ? Theme.danger : (hcr.lv === "warn" ? win.heat : Theme.ok)
+                                color: hcr.lv === "fail" ? Theme.swaDangerMi : (hcr.lv === "warn" ? win.heat : Theme.swaOkMi)
                             }
                             ColumnLayout {
                                 id: hcCol
@@ -1321,8 +1335,9 @@ AppWindow {
                                     Layout.fillWidth: true
                                     Text {
                                         renderType: Theme.textCrisp
+                                        textFormat: Text.PlainText
                                         text: String(hcr.modelData.name || "")
-                                        color: Theme.text
+                                        color: Theme.swaTextValue
                                         font.family: Theme.fUi
                                         font.pixelSize: Theme.tLabel
                                         font.weight: hcr.lv === "ok" || hcr.lv === "pass" ? Font.Normal : Theme.wStrong
@@ -1417,22 +1432,22 @@ AppWindow {
                             readonly property real peak: Math.max(1, Math.max.apply(null, win.bkRuns.map(function (r) { return Number(r.bytes) || 0; }).concat([1])))
                             Row {
                                 anchors.fill: parent
-                                spacing: 3
+                                spacing: Theme.s1
                                 Repeater {
                                     model: win.bkRuns.slice(-24)
                                     Item {
                                         id: bar
                                         required property var modelData
-                                        width: Theme.pxDown(Math.max(6, (parent.width - 3 * 23) / Math.max(1, Math.min(24, win.bkRuns.length))))
+                                        width: Math.max(6, (parent.width - 3 * 23) / Math.max(1, Math.min(24, win.bkRuns.length)))
                                         height: parent.height
                                         HoverHandler { id: barHov }
-                                        SetTooltip { visible: barHov.hovered; side: "above"; text: win.when(bar.modelData.when) + " · " + win.bytes(bar.modelData.bytes) + (bar.modelData.ok ? "" : qsTr(" · failed")); y: -height - 6; z: 100 }
-                                        Rectangle {
+                                        SetTooltip { mx: Theme.mx; visible: barHov.hovered; side: "above"; text: win.when(bar.modelData.when) + " · " + win.bytes(bar.modelData.bytes) + (bar.modelData.ok ? "" : qsTr(" · failed")); y: -height - 6; z: 100 }
+                                        Rectangle { property color swaInk: bar.modelData.ok ? (barHov.hovered ? win.iceInteractive : Theme.swaFill(win.iceInteractive, 0.6)) : win.heat; SwaPool {}
                                             anchors.bottom: parent.bottom
                                             width: parent.width
-                                            height: Theme.px(Math.max(3, parent.height * (Number(bar.modelData.bytes) || 0) / bar.parent.parent.peak))
+                                            height: Math.max(3, parent.height * (Number(bar.modelData.bytes) || 0) / bar.parent.parent.peak)
                                             radius: 2
-                                            color: bar.modelData.ok ? (barHov.hovered ? win.iceInteractive : Theme.soften(win.iceInteractive, 0.6)) : win.heat
+                                            color: Theme.mxBleed ? "transparent" : bar.modelData.ok ? (barHov.hovered ? win.iceInteractive : Theme.soften(win.iceInteractive, 0.6)) : win.heat
                                         }
                                     }
                                 }
@@ -1452,7 +1467,7 @@ AppWindow {
                                     width: runList.width - Theme.s3
                                     label: win.when(modelData.when)
                                     value: (modelData.ok ? "" : qsTr("FAILED · ")) + win.bytes(modelData.bytes) + " · " + Number(modelData.files || 0).toLocaleString(Qt.locale(), "f", 0) + qsTr(" files · ") + (modelData.sets || []).join("+")
-                                    tone: modelData.ok ? Theme.text : win.heatGlow
+                                    tone: modelData.ok ? Theme.swaTextValue : win.heatGlow
                                 }
                             }
                             ScrollRail { flick: runList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
@@ -1513,7 +1528,7 @@ AppWindow {
                                 selectByMouse: true
                                 text: (win.bk.log_tail || []).join("\n") || qsTr("The log is empty.")
                                 color: FaceKit.instMuted
-                                font.family: Theme.fNum
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                 font.pixelSize: Theme.tMicro
                                 wrapMode: TextEdit.WrapAnywhere
                                 FieldMenu { target: logText }
@@ -1548,7 +1563,7 @@ AppWindow {
                         kicker: qsTr("DEFINITIONS")
                         trailing: !win.protLoaded ? "…" : (win.defs.present ? qsTr("installed") : qsTr("missing"))
                         pipKind: win.defs.present ? ((win.defs.days || 0) > 7 ? "amber" : "ice") : "off"
-                        StatLine { label: qsTr("Age"); value: win.defs.present ? win.defAge : "—"; tone: (win.defs.days || 0) > 7 ? win.heatGlow : Theme.text }
+                        StatLine { label: qsTr("Age"); value: win.defs.present ? win.defAge : "—"; tone: (win.defs.days || 0) > 7 ? win.heatGlow : Theme.swaTextValue }
                         StatLine { label: qsTr("Newest"); value: win.defs.newest ? win.when(win.defs.newest) : "—" }
                         StatLine { label: qsTr("Signature files"); value: String(win.n(win.defs.files)) }
                     }
@@ -1573,7 +1588,7 @@ AppWindow {
                                 Layout.fillWidth: true
                                 Layout.preferredWidth: 1
                                 spacing: Theme.s2
-                                StatLine { label: qsTr("Found"); value: win.lastScan ? win.num(win.lastScan.findings) : "—"; tone: win.lastScan && win.lastScan.findings > 0 ? win.heatGlow : Theme.text; strong: !!(win.lastScan && win.lastScan.findings > 0) }
+                                StatLine { label: qsTr("Found"); value: win.lastScan ? win.num(win.lastScan.findings) : "—"; tone: win.lastScan && win.lastScan.findings > 0 ? win.heatGlow : Theme.swaTextValue; strong: !!(win.lastScan && win.lastScan.findings > 0) }
                                 StatLine { label: qsTr("Isolated"); value: win.lastScan ? win.num(win.lastScan.isolated) : "—" }
                                 StatLine { label: qsTr("Could not read"); value: win.lastScan ? win.num(win.lastScan.unreadable) : "—" }
                             }
@@ -1589,7 +1604,7 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
-                        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
                         ColumnLayout {
                             anchors.fill: parent
                             anchors.margins: Theme.s3
@@ -1609,7 +1624,7 @@ AppWindow {
                                     renderType: Theme.textCrisp
                                     text: win.vaultQuery.length ? qsTr("%1 of %2").arg(win.vaultRows.length).arg(win.vault.length) : win.pl(win.vault.length, qsTr("file"), qsTr("files"))
                                     color: FaceKit.instMuted
-                                    font.family: Theme.fNum
+                                    font.family: Theme.swaNum; font.features: Theme.swaTnum
                                     font.pixelSize: Theme.tMicro
                                 }
                             }
@@ -1767,33 +1782,33 @@ AppWindow {
                                 Item {
                                     id: dayCol
                                     required property var modelData
-                                    required property int index
                                     readonly property bool picked: win.relDay === dayCol.modelData.day
                                     readonly property bool bad: dayCol.modelData.crashes > 0 || dayCol.modelData.kernel > 0
-                                    width: Math.max(18, Theme.pxCell(index, chart.days.length, chart.width, 4))
+                                    width: Math.max(18, (chart.width - 4 * (chart.days.length - 1)) / Math.max(1, chart.days.length))
                                     height: chart.height
                                     HoverHandler { id: dayHov }
-                                    TapHandler { onTapped: { win.relDay = dayCol.picked ? "" : dayCol.modelData.day; evList.forceActiveFocus(); } }
+                                    TapHandler { id: rfTap4; onTapped: { win.relDay = dayCol.picked ? "" : dayCol.modelData.day; evList.forceActiveFocus(); } }
                                     TapHandler { acceptedButtons: Qt.RightButton; onTapped: Menu.openAtPointer([
                                         { label: qsTr("Show only this day"), icon: "log", action: function () { win.relDay = dayCol.modelData.day; } },
                                         { label: qsTr("Error log for this day"), icon: "info", action: function () { win.showJournal(dayCol.modelData.day); } },
                                         { label: qsTr("Copy this day"), icon: "clip", action: function () { win.copyText(win.dayText(dayCol.modelData)); } }
                                     ], null, dayCol.modelData.day, 0, 0) }
-                                    SetTooltip { visible: dayHov.hovered; side: "above"; text: win.dayText(dayCol.modelData); y: -height - 6; z: 100 }
-                                    Rectangle {
+                                    SetTooltip { mx: Theme.mx; visible: dayHov.hovered; side: "above"; text: win.dayText(dayCol.modelData); y: -height - 6; z: 100 }
+                                    RoseFace {
+                                        plain: true; asRow: true; on: dayCol.picked; pressed: rfTap4.pressed; hot: dayHov.hovered; rowLit: 0.25
                                         anchors.fill: parent
                                         radius: 4
                                         color: dayCol.picked ? FaceKit.instWashHot : (dayHov.hovered ? FaceKit.instWash : "transparent")
                                     }
                                     // the score bar (0–10)
-                                    Rectangle {
+                                    Rectangle { property color swaInk: dayCol.bad ? win.heat : Theme.swaFill(win.iceInteractive, dayCol.picked || dayHov.hovered ? 0.95 : (dayCol.modelData.errors > 0 ? 0.42 : 0.62)); SwaPool {}
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         anchors.bottom: dayLab.top
                                         anchors.bottomMargin: 3
                                         width: Math.min(22, parent.width - 6)
-                                        height: Theme.px(Math.max(3, (parent.height - 22) * Math.max(0, Math.min(10, Number(dayCol.modelData.score) || 0)) / 10))
+                                        height: Math.max(3, (parent.height - 22) * Math.max(0, Math.min(10, Number(dayCol.modelData.score) || 0)) / 10)
                                         radius: 2
-                                        color: dayCol.bad ? win.heat : Theme.soften(win.iceInteractive, dayCol.picked || dayHov.hovered ? 0.95 : (dayCol.modelData.errors > 0 ? 0.42 : 0.62))
+                                        color: Theme.mxBleed ? "transparent" : dayCol.bad ? win.heat : Theme.soften(win.iceInteractive, dayCol.picked || dayHov.hovered ? 0.95 : (dayCol.modelData.errors > 0 ? 0.42 : 0.62))
                                     }
                                     // a mark for an update that day
                                     Rectangle {
@@ -1809,8 +1824,8 @@ AppWindow {
                                         anchors.bottom: parent.bottom
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: Qt.formatDate(new Date(dayCol.modelData.day + "T12:00:00"), "d")
-                                        color: dayCol.picked ? Theme.text : FaceKit.instDim
-                                        font.family: Theme.fNum
+                                        color: dayCol.picked ? Theme.swaTextValue : FaceKit.instDim
+                                        font.family: Theme.swaNum; font.features: Theme.swaTnum
                                         font.pixelSize: Theme.tMicro
                                     }
                                 }
@@ -1826,7 +1841,7 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
-                        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
                         ListView {
                             id: evList
                             anchors.fill: parent
@@ -1887,8 +1902,8 @@ AppWindow {
                         Layout.preferredWidth: 2
                         kicker: win.relDay.length ? qsTr("THAT DAY") : qsTr("14 DAYS")
                         pipKind: win.relLoaded ? "ice" : "off"
-                        StatLine { label: qsTr("Programs that stopped"); value: String(win.relSum.crashes); tone: win.relSum.crashes > 0 ? win.heatGlow : Theme.text; strong: win.relSum.crashes > 0 }
-                        StatLine { label: qsTr("Kernel criticals"); value: String(win.relSum.kernel); tone: win.relSum.kernel > 0 ? win.heatGlow : Theme.text }
+                        StatLine { label: qsTr("Programs that stopped"); value: String(win.relSum.crashes); tone: win.relSum.crashes > 0 ? win.heatGlow : Theme.swaTextValue; strong: win.relSum.crashes > 0 }
+                        StatLine { label: qsTr("Kernel criticals"); value: String(win.relSum.kernel); tone: win.relSum.kernel > 0 ? win.heatGlow : Theme.swaTextValue }
                         StatLine { label: qsTr("Error messages"); value: win.num(win.relSum.errors) }
                         StatLine { label: qsTr("Days with updates"); value: String(win.relSum.updates) }
                         StatLine { label: qsTr("Restarts kept in the log"); value: String(win.n(win.rel.boots_kept)) }
@@ -1898,7 +1913,7 @@ AppWindow {
                             Layout.topMargin: Theme.s2
                             text: qsTr("SERVICES THAT FAILED")
                             color: FaceKit.instDim
-                            font.family: FaceKit.fNum
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.instTLabel
                             font.letterSpacing: 0.12 * Theme.instTLabel
                         }
@@ -1948,7 +1963,7 @@ AppWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredWidth: 3
-                        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+                        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
                         ListView {
                             id: secList
                             anchors.fill: parent
@@ -1979,9 +1994,10 @@ AppWindow {
                                 width: secList.width - Theme.s3
                                 height: srCol.implicitHeight + Theme.s4
                                 HoverHandler { id: srHov }
-                                TapHandler { onTapped: { secList.forceActiveFocus(); secList.sel = srow.index; } onDoubleTapped: if (srow.modelData.settings) win.settings(srow.modelData.settings) }
+                                TapHandler { id: rfTap5; onTapped: { secList.forceActiveFocus(); secList.sel = srow.index; } onDoubleTapped: if (srow.modelData.settings) win.settings(srow.modelData.settings) }
                                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { secList.sel = srow.index; win.secMenu(srow.modelData); } }
-                                Rectangle {
+                                RoseFace {
+                                    plain: true; asRow: true; on: secList.sel === srow.index; pressed: rfTap5.pressed; hot: srHov.hovered; rowLit: secList.activeFocus ? 0.5 : 0.28
                                     anchors.fill: parent
                                     anchors.topMargin: 1
                                     anchors.bottomMargin: 1
@@ -1996,7 +2012,7 @@ AppWindow {
                                     y: Theme.s3
                                     size: 14
                                     name: srow.modelData.level === 0 ? "check" : (srow.modelData.level >= 1 ? "warn" : "info")
-                                    color: srow.modelData.level === 0 ? Theme.ok : (srow.modelData.level >= 1 ? win.heat : FaceKit.instMuted)
+                                    color: srow.modelData.level === 0 ? Theme.swaOkMi : (srow.modelData.level >= 1 ? win.heat : FaceKit.instMuted)
                                 }
                                 ColumnLayout {
                                     id: srCol
@@ -2012,8 +2028,9 @@ AppWindow {
                                         spacing: Theme.s3
                                         Text {
                                             renderType: Theme.textCrisp
+                                            textFormat: Text.PlainText
                                             text: String(srow.modelData.label || "")
-                                            color: Theme.text
+                                            color: Theme.swaTextValue
                                             font.family: Theme.fUi
                                             font.pixelSize: Theme.tLabel
                                             font.weight: srow.modelData.level >= 1 ? Theme.wStrong : Font.Normal
@@ -2022,8 +2039,8 @@ AppWindow {
                                         Text {
                                             renderType: Theme.textCrisp
                                             text: String(srow.modelData.state || "")
-                                            color: srow.modelData.level >= 1 ? win.heatGlow : (srow.modelData.level === 0 ? Theme.text : FaceKit.instMuted)
-                                            font.family: Theme.fNum
+                                            color: srow.modelData.level >= 1 ? win.heatGlow : (srow.modelData.level === 0 ? Theme.swaTextValue : FaceKit.instMuted)
+                                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                                             font.pixelSize: Theme.tCaption
                                         }
                                         Text {
@@ -2112,14 +2129,14 @@ AppWindow {
         anchors.fill: parent
         z: 80
         visible: win.sheetOpen
-        Rectangle { anchors.fill: parent; color: FaceKit.a(Theme.void_, 0.62) }
+        Rectangle { anchors.fill: parent; color: FaceKit.a(Theme.swaVoid, 0.62) }
         TapHandler { onTapped: win.sheetOpen = false }
         Item {
             anchors.centerIn: parent
             width: Math.min(parent.width - Theme.s8 * 2, 760)
             height: Math.min(parent.height - Theme.s8 * 2, 520)
             TapHandler { }                                   // taps inside do not close it
-            SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLine; fill: FaceKit.a(Theme.void_, 0.96) }
+            SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLine; fill: FaceKit.a(Theme.swaVoid, 0.96) }
             ColumnLayout {
                 anchors.fill: parent
                 anchors.margins: Theme.s5
@@ -2131,7 +2148,7 @@ AppWindow {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
                         text: win.sheetTitle
-                        color: Theme.text
+                        color: Theme.swaTextValue
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
                         font.weight: Theme.wStrong
@@ -2158,7 +2175,7 @@ AppWindow {
                             selectByMouse: true
                             text: win.sheetLines.join("\n")
                             color: FaceKit.instMuted
-                            font.family: Theme.fNum
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tMicro
                             wrapMode: TextEdit.WrapAnywhere
                             FieldMenu { target: sheetText }

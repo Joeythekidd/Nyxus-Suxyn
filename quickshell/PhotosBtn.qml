@@ -3,14 +3,6 @@ import QtQuick
 // A round glass button for Photos' floating capsules: a glyph (or a short mark), lit when `on`, the shared
 // hover wash, and a tooltip that names it after a short hover.
 Item {
-    activeFocusOnTab: true
-    Accessible.role: Accessible.Button
-    Accessible.name: b.tip.length > 0 ? b.tip : b.icon
-    Accessible.focusable: true
-    Accessible.onPressAction: b.tapped()
-    Keys.onReturnPressed: function (e) { b.tapped(); e.accepted = true; }
-    Keys.onSpacePressed: function (e) { b.tapped(); e.accepted = true; }
-    FocusRing { anchors.fill: parent; radius: Theme.r1; active: parent.activeFocus }
     id: b
     property string icon: ""
     property string mark: ""
@@ -27,14 +19,17 @@ Item {
     implicitHeight: b.size
     width: implicitWidth
     height: implicitHeight
-    readonly property color ink: b.primary ? Theme.void_ : (b.on ? (b.warm ? Theme.copperGlow : Theme.accent) : Theme.text)
+    readonly property color ink: Theme.mxBleed ? (b.primary ? Theme.swaOnyx : Theme.swaW) : Theme.rose ? (b.primary || b.on ? Theme.swaRoseWhite : Theme.swaTextValue) : b.primary ? Theme.swaVoid : (b.on ? (b.warm ? Theme.swaWeaveGlow : Theme.swaAccInk) : Theme.swaTextValue)
 
-    SmoothRect {
+    RoseFace { bare: Theme.mxBleed; SwaPlate { solid: b.primary }
+        visible: !Theme.rose || b.primary || b.on
+        small: true; roseRadius: height / 2; on: b.primary || b.on; hot: hh.hovered; pressed: tap.pressed; spillA: 0.6
         anchors.fill: parent
         radius: height / 2
-        color: b.primary ? Theme.accent : (b.on ? Theme.soften(b.warm ? Theme.copper : Theme.accent, 0.2) : "transparent")
+        color: b.primary ? Theme.swaAccInk : (b.on ? Theme.soften(b.warm ? Theme.swaWeave : Theme.swaAccInk, 0.2) : "transparent")
     }
     HoverWash {
+        rose: Theme.rose
         anchors.fill: parent
         radius: height / 2
         hovered: hh.hovered
@@ -44,7 +39,7 @@ Item {
         id: face
         anchors.centerIn: parent
         spacing: Theme.s2
-        SetGlyph {
+        SetGlyph { mx: Theme.mx
             visible: b.icon.length > 0
             anchors.verticalCenter: parent.verticalCenter
             name: b.icon.length ? b.icon : "gear"
@@ -62,6 +57,12 @@ Item {
             renderType: Theme.textCrisp
         }
     }
+    // keyboard (M-40): reachable with Tab, Space / Enter press it, a ring shows where it is
+    activeFocusOnTab: b.enabled
+    Keys.onSpacePressed: b.tapped()
+    Keys.onReturnPressed: b.tapped()
+    Keys.onEnterPressed: b.tapped()
+    FocusRing { anchors.fill: parent; radius: height / 2; active: b.activeFocus }
     HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }
     TapHandler {
         id: tap
@@ -69,7 +70,7 @@ Item {
         onPressedChanged: b.pressedChanged2(tap.pressed)
     }
     // the name, above the button after a short hover
-    Rectangle {
+    Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.92); SwaPool {}
         id: tipBox
         visible: b.tip.length > 0 && tipTimer.shown
         anchors.horizontalCenter: parent.horizontalCenter
@@ -79,14 +80,15 @@ Item {
         height: tipLabel.implicitHeight + 2 * Theme.s2
         radius: Theme.r1
         z: 50
-        color: Theme.soften(Theme.void_, 0.92)
+        color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.92)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.lookSeam, 0.7)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.7)
         Text {
             id: tipLabel
             anchors.centerIn: parent
+            textFormat: Text.PlainText
             text: b.tip
-            color: Theme.text
+            color: Theme.swaTextValue
             font.family: Theme.fUi
             font.pixelSize: Theme.tCaption + 1
             renderType: Theme.textCrisp

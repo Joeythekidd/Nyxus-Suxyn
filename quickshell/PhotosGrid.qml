@@ -412,18 +412,19 @@ Item {
                             anchors.bottomMargin: Theme.s3 + 2
                             spacing: Theme.s4
                             Text {
+                                textFormat: Text.PlainText
                                 text: rowItem.modelData.title || ""
-                                color: Theme.text
-                                readonly property int titlePx: rowItem.modelData.big ? Theme.tDisplay : (g.mode === "all" ? Theme.tHead : Theme.tTitle)
-                                font.family: Theme.uiFont(titlePx)
-                                font.pixelSize: titlePx
+                                color: Theme.swaTextValue
+                                font.family: Theme.fUiTitle
+                                font.pixelSize: rowItem.modelData.big ? Theme.tDisplay : (g.mode === "all" ? Theme.tHead : Theme.tTitle)
                                 font.weight: Font.DemiBold
                                 renderType: Theme.textCrisp
                             }
                             Text {
                                 anchors.baseline: parent.children[0].baseline
+                                textFormat: Text.PlainText
                                 text: rowItem.modelData.sub || ""
-                                color: Theme.textMuted
+                                color: Theme.swaTextSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 renderType: Theme.textCrisp
@@ -436,8 +437,8 @@ Item {
                             spacing: Theme.s4
                             Text {
                                 text: rowItem.modelData.count || ""
-                                color: Theme.textDim
-                                font.family: Theme.fNum
+                                color: Theme.swaTextLabel
+                                font.family: Theme.swaNum; font.features: Theme.swaTnum
                                 font.pixelSize: Theme.tLabel
                                 renderType: Theme.textCrisp
                             }
@@ -450,7 +451,7 @@ Item {
                                     return true;
                                 }
                                 text: all ? qsTr("Deselect") : qsTr("Select")
-                                color: Theme.accent
+                                color: Theme.swaAccInk
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tBody
                                 font.weight: Font.DemiBold
@@ -486,7 +487,7 @@ Item {
                                     radius: Theme.r3
                                     gradient: Gradient {
                                         GradientStop { position: 0.45; color: "transparent" }
-                                        GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.82) }
+                                        GradientStop { position: 1.0; color: Theme.soften(Theme.swaVoid, 0.82) }
                                     }
                                 }
                                 Column {
@@ -494,20 +495,20 @@ Item {
                                     spacing: 2
                                     Text {
                                         text: qsTr("ON THIS DAY")
-                                        color: Theme.soften(Theme.text, 0.8)
+                                        color: Theme.soften(Theme.swaTextValue, 0.8)
                                         font.family: Theme.fUi; font.pixelSize: Theme.tMicro + 1; font.weight: Font.DemiBold
                                         font.letterSpacing: 1.4
                                         renderType: Theme.textCrisp
                                     }
                                     Text {
                                         text: memo.modelData.ago === 1 ? qsTr("1 year ago") : qsTr("%1 years ago").arg(memo.modelData.ago)
-                                        color: Theme.text
-                                        font.family: Theme.fUi; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
+                                        color: Theme.swaTextValue
+                                        font.family: Theme.fUiTitle; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
                                         renderType: Theme.textCrisp
                                     }
                                     Text {
                                         text: g.dayTitle(memo.cover[1]) + "  ·  " + g.countText(memo.modelData.items.length, 0)
-                                        color: Theme.soften(Theme.text, 0.82)
+                                        color: Theme.soften(Theme.swaTextValue, 0.82)
                                         font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1
                                         renderType: Theme.textCrisp
                                     }
@@ -583,7 +584,7 @@ Item {
                                 radius: Theme.r3
                                 gradient: Gradient {
                                     GradientStop { position: 0.4; color: "transparent" }
-                                    GradientStop { position: 1.0; color: Theme.soften(Theme.void_, 0.85) }
+                                    GradientStop { position: 1.0; color: Theme.soften(Theme.swaVoid, 0.85) }
                                 }
                             }
                             Column {
@@ -592,8 +593,8 @@ Item {
                                 spacing: 2
                                 Text {
                                     text: card.isYear ? card.obj.y : g.ymTitle(card.obj.ym)
-                                    color: Theme.text
-                                    font.family: Theme.uiFont(card.isYear ? Theme.tJumbo : Theme.tHead)
+                                    color: Theme.swaTextValue
+                                    font.family: Theme.fUiTitle
                                     font.pixelSize: card.isYear ? Theme.tJumbo : Theme.tHead
                                     font.weight: Font.Bold
                                     renderType: Theme.textCrisp
@@ -603,7 +604,7 @@ Item {
                                     elide: Text.ElideRight
                                     text: (card.obj.places && card.obj.places.length ? card.obj.places.join(" · ") + "   " : "")
                                           + g.countText(card.obj.n - (card.obj.videos || 0), card.obj.videos || 0)
-                                    color: Theme.soften(Theme.text, 0.82)
+                                    color: Theme.soften(Theme.swaTextValue, 0.82)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                     renderType: Theme.textCrisp
@@ -792,9 +793,9 @@ Item {
         y: Math.min(g.bandY0, g.bandY1) - list.contentY
         width: Math.abs(g.bandX1 - g.bandX0)
         height: Math.abs(g.bandY1 - g.bandY0)
-        color: Theme.soften(Theme.accent, 0.14)
+        color: Theme.soften(Theme.swaAccFill, 0.14)
         border.width: 1
-        border.color: Theme.soften(Theme.accent, 0.8)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.8)
         radius: 2
     }
 
@@ -813,7 +814,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top; anchors.bottom: parent.bottom
             width: 1
-            color: Theme.soften(Theme.lookSeam, Theme.aRule)
+            color: Theme.swaSeam(Theme.aRule)
         }
         Repeater {
             model: scrub.marks
@@ -824,35 +825,37 @@ Item {
                 visible: index === 0 || (modelData.f - scrub.marks[index - 1].f) * scrub.height > 16
                 anchors.horizontalCenter: parent.horizontalCenter
                 y: Math.min(scrub.height - height, modelData.f * scrub.height)
+                textFormat: Text.PlainText
                 text: modelData.label
-                color: Theme.textMuted
-                font.family: Theme.fNum
+                color: Theme.swaTextSoft
+                font.family: Theme.swaNum; font.features: Theme.swaTnum
                 font.pixelSize: Theme.tMicro + 1
                 renderType: Theme.textCrisp
-                Rectangle { anchors.fill: parent; anchors.margins: -2; z: -1; radius: 3; color: Theme.soften(Theme.void_, 0.5) }
+                Rectangle { anchors.fill: parent; anchors.margins: -2; z: -1; radius: 3; color: Theme.soften(Theme.swaVoid, 0.5) }
             }
         }
         SmoothRect {
-            x: Theme.px((scrub.width - width) / 2)
+            x: (scrub.width - width) / 2
             y: scrub.thumbF * scrub.height
             width: 6; height: scrub.thumbH
             radius: 3
-            color: Theme.soften(Theme.accent, scrubMa.containsMouse || scrubMa.pressed ? 0.85 : 0.45)
+            color: Theme.soften(Theme.swaAccFill, scrubMa.containsMouse || scrubMa.pressed ? 0.85 : 0.45)
         }
         // the month under the pointer, while hovering or dragging
-        Rectangle {
+        Rectangle { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.88); SwaPool {}
             visible: scrubMa.containsMouse || scrubMa.pressed
             x: -width - Theme.s2
-            y: Theme.px(Math.max(0, Math.min(scrub.height - height, scrubMa.mouseY - height / 2)))
+            y: Math.max(0, Math.min(scrub.height - height, scrubMa.mouseY - height / 2))
             width: tipText.implicitWidth + 2 * Theme.s4
             height: tipText.implicitHeight + 2 * Theme.s2
             radius: Theme.r1
-            color: Theme.soften(Theme.void_, 0.88)
+            color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaVoid, 0.88)
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.lookSeam, 0.7)
+            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, 0.7)
             Text {
                 id: tipText
                 anchors.centerIn: parent
+                textFormat: Text.PlainText
                 text: {
                     var cy = scrubMa.mouseY / Math.max(1, scrub.height) * g.totalH, ri = g.rowAtY(cy);
                     for (var i = ri; i >= 0; i--) {
@@ -862,7 +865,7 @@ Item {
                     }
                     return "";
                 }
-                color: Theme.text
+                color: Theme.swaTextValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption + 1
                 renderType: Theme.textCrisp

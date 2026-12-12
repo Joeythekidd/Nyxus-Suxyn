@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-# nyxus-kde-look ice|magma
+# nyxus-kde-look ice|magma|rose
 #
 # Writes ~/.config/kdeglobals so KDE Frameworks / Kirigami / QtQuick-Controls
 # apps (EasyEffects, KDE Connect app, any org.kde.desktop QML app) wear the
@@ -29,8 +29,10 @@ if look in ("", "ice", "glacier"):
     look, name, qfile, label = "ice", "nyxus-galaxy", "nyxus-galaxy.conf", "Nyxus Glacier"
 elif look == "magma":
     name, qfile, label = "nyxus-magma", "nyxus-magma.conf", "Nyxus Magma"
+elif look == "rose":   # rose-outside-1206 (decision #97)
+    name, qfile, label = "nyxus-rose", "nyxus-rose.conf", "Nyxus Rose"
 else:
-    sys.exit("usage: nyxus-kde-look ice|magma")
+    sys.exit("usage: nyxus-kde-look ice|magma|rose")
 
 home = os.environ.get("HOME") or os.path.expanduser("~")
 cfg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(home, ".config")

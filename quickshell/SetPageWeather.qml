@@ -93,6 +93,14 @@ SetPage {
     }
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "weather"
+        heroTitle: !page.probedUnits ? qsTr("Reading the weather settings") : page.failedUnits ? qsTr("Weather settings cannot be read") : page.hereOn && page.hereInfo.name ? String(page.hereInfo.name) : qsTr("Weather")
+        heroSub: page.failedUnits ? qsTr("The choices below still work; what is saved now could not be read") : page.hereOn ? qsTr("Follows where this computer is") : qsTr("Shows the places you add; it does not look for where you are")
+        heroReads: !page.probedUnits || page.failedUnits ? [] : [
+            { label: qsTr("Units"), value: page.units === "imperial" ? "°F" : "°C", note: page.units === "imperial" ? qsTr("wind in mph") : qsTr("wind in km/h") },
+            { label: qsTr("Looks again"), value: String(SettingsStore.value("app_weather_refresh_mins", 60)), unit: "min", note: qsTr("then it rests") },
+            { label: qsTr("Sky picture"), value: SettingsStore.value("app_weather_live_sky", true) ? qsTr("On") : qsTr("Off"), note: SettingsStore.value("app_weather_live_sky", true) ? qsTr("changes with the weather") : qsTr("a plain background") } ]
         label: qsTr("Weather")
         icon: "cloud"
         status: !page.probedUnits ? qsTr("Reading") : page.failedUnits ? qsTr("Unreadable") : (page.pendingUnits ? qsTr("Updating") : qsTr("Ready"))

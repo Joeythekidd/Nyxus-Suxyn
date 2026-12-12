@@ -1,5 +1,5 @@
 #!/bin/sh
-# nyxus-qt-look ice|magma — point qt5ct/qt6ct at the matching colour scheme and
+# nyxus-qt-look ice|magma|rose — point qt5ct/qt6ct at the matching colour scheme and
 # stylesheet so Qt apps follow the ICE/MAGMA look switch like GTK does.
 # 2026-11-27 · also runs nyxus-kde-look, which writes ~/.config/kdeglobals from the
 # same colour file so KDE/Kirigami apps (EasyEffects, KDE Connect) follow too.
@@ -10,8 +10,9 @@
 # the change up when qt6ct notices the file; new apps always do.
 case "$1" in
     magma) name=nyxus-magma ;;
+    rose) name=nyxus-rose ;;   # rose-outside-1206 (decision #97)
     ice|"") name=nyxus-galaxy ;;
-    *) echo "usage: nyxus-qt-look ice|magma" >&2; exit 2 ;;
+    *) echo "usage: nyxus-qt-look ice|magma|rose" >&2; exit 2 ;;
 esac
 for kit in qt5ct qt6ct; do
     dir="$HOME/.config/$kit"; conf="$dir/$kit.conf"

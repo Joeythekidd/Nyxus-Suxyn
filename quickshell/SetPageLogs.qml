@@ -99,7 +99,7 @@ SetPage {
         var n = Number(us);
         if (!isFinite(n) || n <= 0)
             return "";
-        return Qt.formatDateTime(new Date(n / 1000), "MMM dd HH:mm:ss");
+        return Qt.formatDateTime(new Date(n / 1000), ("MMM dd " + Prefs.timeFmtSeconds));
     }
 
     readonly property var prioLetter: ["EMERG", "ALERT", "CRIT", "ERR", "WARN", "NOTE", "INFO", "DEBUG"]
@@ -267,6 +267,14 @@ SetPage {
     }
 
     SetInstGeneric {
+        // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
+        art: "log"; artState: ({ n: Math.max(0, page.errorsSinceBoot) })
+        heroTitle: !page.hasJournal ? qsTr("No journal here") : !page.loaded ? qsTr("Reading the journal") : page.errorsSinceBoot > 0 ? (page.errorsSinceBoot === 1 ? qsTr("1 error since you started") : qsTr("%1 errors since you started").arg(page.errorsSinceBoot)) : page.errorsSinceBoot === 0 ? qsTr("No errors since you started") : qsTr("Journal")
+        heroSub: page.thisBoot ? qsTr("What this computer wrote down since it started") : qsTr("Everything this computer still remembers")
+        heroReads: !page.hasJournal || !page.loaded ? [] : [
+            { label: qsTr("Lines"), value: String(page.shown.length), spark: page.rateSpark, note: qsTr("shown below") },
+            { label: qsTr("Warnings"), value: String(page.warnCount), note: page.warnCount === 0 ? qsTr("none in this view") : qsTr("worth a look") },
+            { label: qsTr("Errors"), value: page.errorsSinceBoot < 0 ? "" : String(page.errorsSinceBoot), hot: page.errorsSinceBoot > 0, note: page.errorsSinceBoot < 0 ? qsTr("not counted") : qsTr("since start-up") } ]
         label: qsTr("Journal")
         // the chip says what the log holds, never a bare "Read" (batch 5: it was a green "Read")
         status: !page.hasJournal ? qsTr("No journal")
@@ -474,9 +482,10 @@ SetPage {
                     elide: Text.ElideRight
                     font.family: Theme.fNum
                     font.pixelSize: Theme.tCaption
-                    color: line.modelData.p <= 3 ? Theme.danger
-                         : line.modelData.p === 4 ? Theme.warn
-                         : Theme.textMuted
+                    color: Theme.mxBleed ? (line.modelData.p <= 4 ? Theme.mbW : Theme.mbT3)
+                         : line.modelData.p <= 3 ? Theme.dangerMi
+                         : line.modelData.p === 4 ? Theme.warnMi
+                         : Theme.swBody
                     text: line.modelData.t + "  " + page.prioLetter[line.modelData.p].padEnd(5)
                           + "  " + line.modelData.ident + ": " + line.modelData.msg
                 }

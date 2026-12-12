@@ -1,7 +1,7 @@
 pragma Singleton
 // Nyxus Suxyn — the arcade library, read once and shared.
 //
-// Pulled out of ArcadeWheel.qml when the rack layout arrived. Two
+// Pulled out of ArcadeWheel.qml when the rack layout arrived (TRK-4219). Two
 // surfaces now draw the same machines -- the wheel and ArcadeRack -- and a
 // scan is not cheap: it walks an sshfs mount and MAME alone is ~7,000
 // directory entries. Two copies of this would mean two scans, two answers,
@@ -35,21 +35,21 @@ QtObject {
     // Both are lightened along the same hue until they carry. Every other
     // value is the brief's.
     readonly property var neon: ({
-        "nes":          ContentPalette.redNeon4,
-        "snes":         ContentPalette.indigo,
-        "genesis":      ContentPalette.blueNeon1,
-        "n64":          ContentPalette.tealDeep,
-        "gb":           ContentPalette.limeDusty,
-        "gbc":          ContentPalette.violetLight2,
-        "gba":          ContentPalette.blueLight,
-        "mastersystem": ContentPalette.redNeon1,
-        "gamegear":     ContentPalette.cyanNeon2,
-        "ps1":          ContentPalette.blue2,
-        "ps2":          ContentPalette.blue1,
-        "arcade":       ContentPalette.yellowNeon2,
-        "atari2600":    ContentPalette.orangeNeon2,
-        "tg16":         ContentPalette.amberNeon2,
-        "32x":          ContentPalette.redNeon3
+        "nes":          "#e60012",
+        "snes":         "#7b68ee",
+        "genesis":      "#2b8cff",
+        "n64":          "#00c46f",
+        "gb":           "#a7b46d",
+        "gbc":          "#b06cff",
+        "gba":          "#7d8cf0",
+        "mastersystem": "#ff5a4a",
+        "gamegear":     "#00c8d7",
+        "ps1":          "#3d7fd6",
+        "ps2":          "#4a86e8",
+        "arcade":       "#ffd700",
+        "atari2600":    "#ff6b35",
+        "tg16":         "#ff8a00",
+        "32x":          "#ff3b3b"
     })
 
     // A second, darker tone per machine so a sign can be a lit panel with a
@@ -60,19 +60,19 @@ QtObject {
         return Qt.darker(c, 2.4)
     }
 
-    // the per-machine neon above stays the owner's Blast brief, but
+    // TRK-4218: the per-machine neon above stays the owner's Blast brief, but
     // the room chrome was a fixed ICE/violet shell around it. ICE keeps the
     // exact shipped sweep; MAGMA borrows only ruled Theme stops, including
     // magmaEmber unchanged, so the arcade becomes ember without inventing a
     // third palette.
-    readonly property color bgBase: Theme.lookMagma ? Theme.void_ : ContentPalette.violetNight16
-    readonly property color fallbackInk: Theme.lookMagma ? Theme.magmaEmber : ContentPalette.magentaNeon2
+    readonly property color bgBase: Theme.lookMagma ? Theme.void_ : "#0a0018"
+    readonly property color fallbackInk: Theme.lookMagma ? Theme.magmaEmber : "#ff2bd6"
     readonly property var titleSweep: Theme.lookMagma ? [
-        Theme.magmaEmber, Theme.magmaGold, Theme.goldGlow,
+        Theme.magmaEmber, Theme.magmaGold, Theme.swGoldGlow,
         Theme.paintLayers.magma[0], Theme.paintLayers.magma[5],
         Theme.skyFilament
     ] : [
-        ContentPalette.pinkNeon, ContentPalette.violetNeon4, ContentPalette.blueNeon2, ContentPalette.greenNeon, ContentPalette.yellowNeon1, ContentPalette.red
+        "#ff1493", "#9d00ff", "#0066ff", "#39ff14", "#ffea00", "#e52521"
     ]
 
     readonly property int totalGames: {

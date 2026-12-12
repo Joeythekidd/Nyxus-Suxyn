@@ -324,7 +324,7 @@ Item {
         lib._watching = key;
         if (watcher.running) watcher.running = false;
         if (!lib.watchRoots.length) return;
-        watcher.command = ["setpriv", "--pdeathsig", "TERM", "nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
+        watcher.command = ["nice", "-n", "19", "inotifywait", "-m", "-r", "-q", "-e", "create,close_write,moved_to,moved_from,delete",
                            "--format", "%e|%w%f"].concat(lib.watchRoots);
         watcher.running = true;
     }
@@ -335,22 +335,8 @@ Item {
     }
     Timer { id: watchDebounce; interval: 2500; onTriggered: if (lib.dirty && !lib.paused) lib.scan(false) }
     Timer {
-        id: periodicT; interval: 600000; repeat: true; running: lib.watchOn && !AwayWatch.away
+        id: periodicT; interval: 600000; repeat: true; running: lib.watchOn
         onTriggered: { if (lib.paused) lib.dirty = true; else if (!lib.scanning) lib.scan(false); }
-    }
-    // Q-002c: the 10-minute safety-net rescan does not run while away (a library scan is the biggest
-    // periodic job the shell owns); if the user was gone longer than one period, one scan runs on return.
-    property double _awayAt: 0
-    Connections {
-        target: AwayWatch
-        function onAwayChanged() {
-            if (AwayWatch.away) { lib._awayAt = Date.now(); return; }
-            var gone = lib._awayAt > 0 ? Date.now() - lib._awayAt : 0;
-            lib._awayAt = 0;
-            if (lib.watchOn && gone >= periodicT.interval) {
-                if (lib.paused) lib.dirty = true; else if (!lib.scanning) lib.scan(false);
-            }
-        }
     }
     Process {
         id: watcher

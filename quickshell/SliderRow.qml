@@ -22,14 +22,14 @@ RowLayout {
     // Off by default so the two existing call sites keep their exact shape;
     // the flyout turns it on for the hero pair at the top of the panel.
     property bool showReadout: false
-    readonly property color markOn: Theme.stateLayer[5]
-    readonly property color markFocus: Theme.stateLayer[0]
-    readonly property color markPeak: Theme.stateLayer[6]
+    readonly property color markOn: Theme.litState[5]
+    readonly property color markFocus: Theme.litState[0]
+    readonly property color markPeak: Theme.litState[6]
     signal moved(real v)
 
     spacing: Theme.s5
 
-    // the mockup's `.srow .ic` is a fixed 20 px column that never
+    // TRK-2407 — the mockup's `.srow .ic` is a fixed 20 px column that never
     // shrinks (`width:20; flex:0 0 20px`). This was a bare `Text` carrying
     // only `Layout.preferredWidth`, which is a REQUEST: a row whose minimum
     // exceeds what it is given shrinks a preferred-width item, and a centred
@@ -43,7 +43,7 @@ RowLayout {
         font.family: Theme.fIcon
         font.weight: Font.Black
         font.pixelSize: Theme.tBody
-        color: lane.pressing ? Theme.text : Theme.textMuted
+        color: lane.pressing ? Theme.swText : Theme.swBody
         horizontalAlignment: Text.AlignHCenter
         Behavior on color { ColorAnimation { duration: Theme.durQuick } }
     }
@@ -69,6 +69,7 @@ RowLayout {
 
         Rectangle {
             id: track
+            opacity: Theme.rose ? 0 : 1
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width
             height: 14
@@ -81,6 +82,7 @@ RowLayout {
             color: Theme.shelfDeep
 
             SwirlChip {
+                visible: !Theme.rose
                 anchors.fill: parent
                 z: 0
                 bare: true
@@ -92,7 +94,9 @@ RowLayout {
             // Quiet edge only. A 14 px groove is the thin pane, not a slab, so
             // the Glaze is off -- it already has a body of its own, which is
             // the condition GlassEdge documents for glaze 0.
-            GlassEdge {
+            SeptGlassEdge {
+                rich: false   // richglass-1212: this host paints its own state or art under the edge
+                visible: !Theme.rose
                 anchors.fill: parent
                 radiusTL: track.radius
                 radiusTR: track.radius
@@ -173,6 +177,12 @@ RowLayout {
             }
         }
 
+        // ROSE: the one groove and the pearl
+        RoseGroove { mx: Theme.mx; visible: Theme.rose; slider: true; anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 6
+            fillW: Math.round(Math.max(0, Math.min(1, row.value)) * width) }
+        RosePearl { visible: Theme.rose; anchors.verticalCenter: parent.verticalCenter
+            x: Math.round(Math.max(0, Math.min(1, row.value)) * (lane.width - 16)); hot: laneHov.hovered; held: lane.pressing }
+
         MouseArea {
             anchors.fill: parent
             hoverEnabled: true
@@ -192,12 +202,6 @@ RowLayout {
             }
         }
         activeFocusOnTab: row.enabled
-        Accessible.role: Accessible.Slider
-        Accessible.name: row.label.length > 0 ? row.label : Theme.a11yLabel(row)
-        Accessible.description: Math.round(Math.max(0, Math.min(1, row.value)) * 100) + "%"
-        Accessible.focusable: true
-        Accessible.onIncreaseAction: lane.nudge(0.05)
-        Accessible.onDecreaseAction: lane.nudge(-0.05)
         Keys.onPressed: (event) => {
             var big = (event.modifiers & Qt.ShiftModifier) ? 0.01 : 0.05;
             if (event.key === Qt.Key_Left || event.key === Qt.Key_Down)
@@ -222,7 +226,7 @@ RowLayout {
             radius: height / 2
             color: "transparent"
             border.width: 2
-            border.color: row.markFocus
+            border.color: Theme.rose ? Theme.ringInk : row.markFocus
             visible: lane.activeFocus
         }
     }
@@ -233,7 +237,7 @@ RowLayout {
         Layout.preferredWidth: row.showReadout ? 38 : 0
         horizontalAlignment: Text.AlignRight
         text: Math.round(Math.max(0, Math.min(1, row.value)) * 100) + "%"
-        color: lane.pressing ? row.markFocus : Theme.textMuted
+        color: lane.pressing ? row.markFocus : Theme.swBody
         font.family: Theme.fNum
         font.pixelSize: Theme.tMicro
     }

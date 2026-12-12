@@ -30,7 +30,7 @@ Notes
   notes <path>                      bookmarks + highlights + notes as Markdown text
   export <path> <dest|->            write that Markdown to a file (default ~/Documents/Reader notes/)
 Pickers
-  pick | pickdir | picksave <name>  zenity dialogs
+  pick | pickdir | picksave <name>  the Nyxus Open / Folder / Save dialog (Files pickx; zenity only without the shell)
 """
 from __future__ import annotations
 
@@ -49,6 +49,9 @@ import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
 import xml.etree.ElementTree as ET
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import nyxus_pick  # noqa: E402  (the Nyxus Open / Save dialog)
 
 STORE = Path.home() / ".config/nyxus/reader.json"
 CACHE = Path(os.environ.get("XDG_CACHE_HOME") or (Path.home() / ".cache")) / "nyxus" / "reader"
@@ -1654,31 +1657,32 @@ def cmd_print(path: str) -> None:
     out({"ok": rc == 0, "error": msg})
 
 
-def _zenity(args: list[str]) -> str:
-    if not shutil.which("zenity"):
-        return ""
-    _rc, o, _e = _run(["zenity"] + args, timeout=600)
-    return (o or "").strip()
-
-
 def cmd_pick() -> None:
-    path = _zenity(["--file-selection", "--title=Open a document",
-                    "--file-filter=Documents and books | *.pdf *.PDF *.epub *.EPUB *.txt *.TXT *.md *.markdown",
-                    "--file-filter=PDF | *.pdf *.PDF", "--file-filter=EPUB books | *.epub *.EPUB",
-                    "--file-filter=Text and Markdown | *.txt *.md *.markdown", "--file-filter=All files | *"])
-    out({"ok": bool(path) and Path(path).is_file(), "path": path})
+    # the Nyxus Open dialog (Files pickx, Q-001), several files at once like any reader
+    r = nyxus_pick.pick("open", title="Open a document", accept="Open", multiple=True,
+                        directory=str(Path.home() / "Documents"),
+                        filters=[("Documents and books", ["*.pdf", "*.epub", "*.txt", "*.text", "*.md", "*.markdown"]),
+                                 ("PDF", ["*.pdf"]), ("EPUB books", ["*.epub"]),
+                                 ("Text and Markdown", ["*.txt", "*.text", "*.md", "*.markdown"]), ("All files", ["*"])])
+    paths = [p for p in r.get("paths", []) if Path(p).is_file()]
+    out({"ok": bool(paths), "path": paths[0] if paths else "", "paths": paths,
+         "cancelled": r.get("cancelled", False), "error": r.get("error", "")})
 
 
 def cmd_pickdir() -> None:
-    path = _zenity(["--file-selection", "--directory", "--title=Add a folder to the library"])
-    out({"ok": bool(path) and Path(path).is_dir(), "path": path})
+    r = nyxus_pick.pick("folder", title="Add a folder to the library", accept="Add folder")
+    path = r.get("path", "")
+    out({"ok": bool(path) and Path(path).is_dir(), "path": path, "cancelled": r.get("cancelled", False),
+         "error": r.get("error", "")})
 
 
 def cmd_picksave(name: str) -> None:
-    start = str(Path.home() / "Documents" / (name or "notes.md"))
-    path = _zenity(["--file-selection", "--save", "--confirm-overwrite", "--title=Save notes as",
-                    "--filename=" + start, "--file-filter=Markdown | *.md"])
-    out({"ok": bool(path), "path": path})
+    r = nyxus_pick.pick("save", title="Save notes as", accept="Save", name=name or "notes.md",
+                        directory=str(Path.home() / "Documents"), filters=[("Markdown", ["*.md"])])
+    path = r.get("path", "")
+    if path and not path.lower().endswith((".md", ".markdown")):
+        path += ".md"
+    out({"ok": bool(path), "path": path, "cancelled": r.get("cancelled", False), "error": r.get("error", "")})
 
 
 if __name__ == "__main__":

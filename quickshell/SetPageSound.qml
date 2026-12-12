@@ -28,6 +28,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -53,7 +54,7 @@ SetPage {
         text: page.problems.join(" · ")
     }
 
-    // shipped-first PATH through `env`, so argv never crosses a
+    // TRK-3435 — shipped-first PATH through `env`, so argv never crosses a
     // shell. Same form as Bar.qml's zone menu; HardwareCaps.qml carries the
     // ruling.
     readonly property string execPath: "PATH="
@@ -92,7 +93,7 @@ SetPage {
             var n = page._all[i];
             if (!n || !n.audio)
                 continue;
-            if (page._class(n) === cls)
+            if (page._class(n) === cls && String(n.name || "") !== "quickshell-peak-monitor")      // (the meters on this page are not an app listening)
                 out.push(n);
         }
         return out;
@@ -113,7 +114,7 @@ SetPage {
     }
     function _muted(n) { return !!(n && n.audio && n.audio.muted); }
 
-    // ── PARTY SPEAKERS (the owner 2026-12-02) ── the "Party (JBL + HomePod)" output (pipewire.conf.d/60-nyxus-party.conf)
+    // ── PARTY SPEAKERS (optional extra) ── the "Party (JBL + HomePod)" output (pipewire.conf.d/60-nyxus-party.conf)
     // plays to every Bluetooth + AirPlay speaker at once; each member keeps its own level here so they can be balanced.
     readonly property var partyMembers: {
         var out = [], party = false;
@@ -133,7 +134,6 @@ SetPage {
     readonly property bool hasOutput: page.outputs.length > 0 && Sys.playbackSink !== null
                                       && Sys.playbackSink !== undefined
     readonly property string outputName: Sys.sink ? Sys.sinkLabel(Sys.sink) : ""
-    function _outputNames() { return page._outputOptions(); }
     function _outputOptions() {
         var out = [];
         for (let i = 0; i < page.outputs.length; ++i) {
@@ -174,6 +174,55 @@ SetPage {
     LiveMark { id: muteMark; visible: false; actual: Sys.muted }
     LiveMark { id: tapeMark; visible: false; actual: TapeState.armed }
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass): the speaker, its level and what is coming out of it ══
+    // The volume and mute live here, so the Output section below keeps only what is not already up here.
+    property bool micTest: false
+    Timer { interval: 15000; running: page.micTest; onTriggered: page.micTest = false }
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "speaker"; artState: ({ v: Math.round(Sys.volume * 100) / 100, on: page.hasOutput && !Sys.muted })
+            title: page.hasOutput ? Sys.sinkLabel(Sys.playbackSink) : qsTr("No output device")
+            status: !page.hasOutput ? qsTr("Silent") : Sys.muted ? qsTr("Muted") : (Sys.appStreams || []).length > 0 ? qsTr("Playing") : qsTr("Ready")
+            statusTone: !page.hasOutput || Sys.muted ? "dim" : "ok"
+            sub: !page.hasOutput ? qsTr("The sound service reports no speakers or headphones")
+                 : (Sys.appStreams || []).length > 0 ? qsTr("From %1").arg((Sys.appStreams || []).map(function (n) { return Sys.streamLabel(n); }).filter(function (x, i, a) { return a.indexOf(x) === i; }).slice(0, 3).join(", "))
+                 : page.outputs.length > 1 ? qsTr("%1 places sound can go · nothing is playing").arg(page.outputs.length) : qsTr("Nothing is playing")
+            reads: [
+                { label: qsTr("Output"), value: page.hasOutput ? String(Math.round(Sys.volume * 100)) : "", unit: "%", frac: page.hasOutput ? Sys.volume : 0, note: !page.hasOutput ? qsTr("no device") : Sys.muted ? qsTr("Muted, nothing plays") : Sys.volume >= 0.85 ? qsTr("Loud") : Sys.volume < 0.15 ? qsTr("Very quiet") : "" },
+                { label: qsTr("Microphone"), value: page.defaultSource && page.defaultSource.audio && page.sources.length > 0 ? (page._muted(page.defaultSource) ? qsTr("Muted") : String(page._pctN(page.defaultSource))) : qsTr("None"),
+                  unit: page.defaultSource && page.sources.length > 0 && !page._muted(page.defaultSource) ? "%" : "", frac: page.defaultSource && page.sources.length > 0 && !page._muted(page.defaultSource) ? Math.min(1, page._pctN(page.defaultSource) / 100) : -1,
+                  note: page.recording.length > 0 ? qsTr("%1 listening").arg(page._apps(page.recording.length)) : page.sources.length > 0 ? qsTr("Nobody is listening") : qsTr("No microphone connected"), hot: page.recording.length > 0, hotText: qsTr("IN USE") },
+                { label: qsTr("Playing"), value: String((Sys.appStreams || []).length), unit: (Sys.appStreams || []).length === 1 ? qsTr("app") : qsTr("apps"), note: (Sys.appStreams || []).length > 0 ? Sys.streamLabel(Sys.appStreams[0]) : qsTr("Nothing is playing") }
+            ]
+            live: ColumnLayout {
+                visible: page.hasOutput
+                Layout.fillWidth: true
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true; spacing: Theme.s4
+                    SetButton { icon: Sys.muted ? "sound-off" : page._volumeGlyph(Sys.volume, false); tip: Sys.muted ? qsTr("Unmute") : qsTr("Mute"); onClicked: { muteMark.request(!Sys.muted); Sys.toggleMute(); } }
+                    SetSlider { Layout.fillWidth: true; Layout.preferredWidth: 200; tone: page.tone; logAs: "sound_output_volume"; from: 0; to: 1; snap: 0.01; value: Sys.volume
+                        format: function (v) { return Math.round(v * 100) + "%"; } onMoved: function (v) { Sys.setVolume(v); } }
+                }
+                SetMeter { Layout.fillWidth: true; node: Sys.playbackSink; live: page.hasOutput && !Sys.muted && (Sys.appStreams || []).length > 0 }
+            }
+            SetButton { visible: page.sources.length > 0; text: page.micTest ? qsTr("Stop the test") : qsTr("Test the microphone"); icon: "mic"; onClicked: page.micTest = !page.micTest }
+            SetButton { text: qsTr("Bluetooth speakers"); icon: "bt"; onClicked: Bus.openSettings("bluetooth") }
+        }
+    }
+    // the microphone test: it listens for 15 seconds, only when asked, and shows what it hears
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed && page.micTest; visible: active
+        sourceComponent: SetCard {
+            heading: qsTr("Microphone test")
+            SetRow { icon: "mic"; title: qsTr("Say something"); sub: qsTr("The bar moves when %1 hears you. Nothing is recorded; the test ends by itself.").arg(page._label(page.defaultSource))
+                SetMeter { width: 200; bars: 28; node: page.defaultSource; live: page.micTest } }
+        }
+    }
+
     // ══ OUTPUT ═══════════════════════════════════════════════════════════
     SetCard {
         heading: qsTr("Output")
@@ -185,7 +234,7 @@ SetPage {
               : qsTr("No sound outputs were found at all. That is a problem with the sound service rather than a setting.")
 
         SetRow {
-            visible: !page.hasOutput
+            visible: !page.hasOutput && !Theme.mxBleed
             icon: "sound-off"
             title: qsTr("No output device found")
             sub: qsTr("The sound service reports no speakers or headphones")
@@ -214,7 +263,7 @@ SetPage {
         }
 
         SetRow {
-            visible: page.hasOutput
+            visible: page.hasOutput && !Theme.mxBleed
             icon: page._volumeGlyph(Sys.volume, Sys.muted)
             title: qsTr("Volume")
             sub: Sys.muted ? qsTr("Muted · the level comes back when you unmute")
@@ -232,7 +281,7 @@ SetPage {
         }
 
         SetRow {
-            visible: page.hasOutput
+            visible: page.hasOutput && !Theme.mxBleed
             icon: Sys.muted ? "sound-off" : "sound-high"
             title: qsTr("Mute")
             sub: Sys.muted ? qsTr("On · nothing plays") : qsTr("Off · sound plays")
@@ -281,10 +330,12 @@ SetPage {
     }
 
     // ══ HOMEPOD VOICE ════════════════════════════════════════════════════
-    // nyxus-homepod-voice (systemd --user): desktop alerts spoken on the AirPlay HomePod (the owner 2026-12-02).
+    // nyxus-homepod-voice (systemd --user): desktop alerts spoken on the AirPlay HomePod (optional extra).
     SetCard {
         heading: qsTr("HomePod voice")
         tone: page.tone
+        // m-24: an optional add-on. The card shows only where `nyxus-homepod-voice` is installed.
+        visible: page.hpVoiceHave
         note: qsTr("Your alerts are read out on the HomePod by the Nyxus voice, made on this laptop. Music on the HomePod dips while it talks.")
 
         SetRow {
@@ -542,46 +593,21 @@ SetPage {
                 id: appRow
                 required property var modelData
                 readonly property bool muted: !!(appRow.modelData.audio && appRow.modelData.audio.muted)
-                readonly property string saved: Sys.appRouteFor(appRow.modelData)
-                readonly property var savedSink: appRow.saved !== "" ? Sys.sinkByName(appRow.saved) : null
                 icon: appRow.muted ? "sound-off" : "media"
                 title: Sys.streamLabel(appRow.modelData)
                 sub: appRow.muted ? qsTr("Muted · right-click to unmute")
-                     : (appRow.saved !== "" && !appRow.savedSink ? qsTr("Remembered output is not connected · using the default")
-                        : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
-                                                                      : qsTr("Playing")))
+                     : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
+                                                                  : qsTr("Playing"))
                 menuRows: [{ label: appRow.muted ? qsTr("Unmute") : qsTr("Mute"),
                              action: function () { Sys.toggleStreamMute(appRow.modelData); } }]
 
-                Row {
-                    spacing: Theme.s4
-                    // Q-023 aud-devices: which output this app plays on, remembered by app name.
-                    SetChoice {
-                        visible: page.outputs.length > 1
-                        anchors.verticalCenter: parent.verticalCenter
-                        tone: page.tone
-                        segmentLimit: 0
-                        options: [{ value: "", label: qsTr("System default") }].concat(page._outputNames())
-                        value: appRow.savedSink ? Sys.sinkLabel(appRow.savedSink) : ""
-                        onChosen: function (v) {
-                            if (String(v) === "") { Sys.routeStream(appRow.modelData, null); return; }
-                            for (let i = 0; i < page.outputs.length; ++i)
-                                if (Sys.sinkLabel(page.outputs[i]) === String(v)) {
-                                    Sys.routeStream(appRow.modelData, page.outputs[i]);
-                                    DiagnosticBus.append("pw: " + Sys.streamLabel(appRow.modelData) + " -> " + String(v));
-                                    return;
-                                }
-                        }
-                    }
-                    SetSlider {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 200
-                        tone: page.tone
-                        from: 0; to: 1; snap: 0.01
-                        value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
-                        format: function (v) { return Math.round(v * 100) + "%"; }
-                        onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
-                    }
+                SetSlider {
+                    width: 220
+                    tone: page.tone
+                    from: 0; to: 1; snap: 0.01
+                    value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
+                    format: function (v) { return Math.round(v * 100) + "%"; }
+                    onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
                 }
             }
         }
@@ -684,7 +710,7 @@ SetPage {
         }
     }
 
-    // ══ THE TAPE ═══════════════════════════════════════════════
+    // ══ TRK-3821 · THE TAPE ═══════════════════════════════════════════════
     // The bar's now-playing zone menu arms it too; this is the SAME state and
     // the SAME command, not a second copy of it. Both surfaces READ
     // ~/.config/nyxus/tape.json (TapeState.qml) and both surfaces WRITE by
@@ -850,7 +876,7 @@ SetPage {
         }
     }
 
-    // ══ the tape's plumbing ════════════════════════════════════
+    // ══ TRK-3821 · the tape's plumbing ════════════════════════════════════
     // ⚠ NOT A DEAD ROW. `tapeOk` is probed from the tool itself rather than
     // assumed, so if an image ever ships without parec/playerctl/ffmpeg the
     // switch's row is hidden instead of silently doing nothing.
@@ -896,6 +922,16 @@ SetPage {
         // this is the one line that changes.
         command: ["env", page.execPath, "nyxus-media"]   // TRK-3435
         onExited: function (code) { page.problem(code, qsTr("Could not open the media keeps.")); }
+    }
+
+    property bool hpVoiceHave: false
+    Process {
+        id: hpVoiceProbe
+        running: true
+        command: ["env", page.execPath, "sh", "-c", "command -v nyxus-homepod-voice"]
+        stdout: StdioCollector {
+            onStreamFinished: page.hpVoiceHave = String(this.text).trim() !== ""
+        }
     }
 
     Process {
@@ -949,7 +985,7 @@ SetPage {
           + 'done']
     }
 
-    // ── audit-0908 ───────────────────────────────────────────
+    // ── audit-0908 · TRK-3968 ───────────────────────────────────────────
     // Nine keys written here and no way back short of the whole-file reset,
     // which also takes the GTK control center's settings with it. `keys` is
     // exactly what this page writes; gate 13r81 checks both directions.
@@ -965,6 +1001,6 @@ SetPage {
         what: qsTr("Sound")
         keys: ["ui_sounds", "ui_sound_volume", "ui_sound_press",
                "ui_sound_notify", "ui_sound_knock", "ui_sound_lock",
-               "tape_source", "tape_format", "tape_min_seconds", "audio_app_routes"]
+               "tape_source", "tape_format", "tape_min_seconds"]
     }
 }

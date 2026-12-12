@@ -23,6 +23,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -135,7 +136,23 @@ SetPage {
     // Redesign 2026-11-28 (audit L): the summary row was titled "Mouse pointer" (the page's own
     // name) with a "System default" chip that repeated the theme menu below. It now names the theme
     // and the size, and carries no chip.
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "pointer"
+            title: page.theme !== "" ? page.theme.replace(/[-_]/g, " ") : qsTr("The system's own pointer")
+            status: page.probed ? qsTr("In use") : qsTr("Reading"); statusTone: page.probed ? "ok" : "dim"
+            sub: qsTr("On the desktop, in every window and over the bar")
+            reads: [
+                { label: qsTr("Size"), value: String(page.cursorSize), unit: "px", frac: Math.min(1, page.cursorSize / 64), note: page.cursorSize === 24 ? qsTr("the standard size") : page.cursorSize > 24 ? qsTr("larger than standard") : qsTr("smaller than standard") },
+                { label: qsTr("Themes"), value: page.probed ? String(page.themes.length) : "", note: qsTr("to choose from") } ]
+            SetButton { text: qsTr("Mouse & touchpad"); icon: "mouse"; onClicked: Bus.openSettings("mouse") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Pointer")
         tone: page.tone
 
@@ -212,8 +229,8 @@ SetPage {
                     g.beginPath();
                     for (var i = 0; i < p.length; i++) { if (i === 0) g.moveTo(p[i][0] * k, p[i][1] * k); else g.lineTo(p[i][0] * k, p[i][1] * k); }
                     g.closePath();
-                    g.fillStyle = Theme.text; g.fill();
-                    g.lineJoin = "round"; g.lineWidth = Math.max(1, k / 20); g.strokeStyle = Qt.rgba(0, 0, 0, 0.85); g.stroke();   // pixel-lint: vector — canvas curve stroke: the width is a weight, not a grid edge
+                    g.fillStyle = Theme.swText; g.fill();
+                    g.lineJoin = "round"; g.lineWidth = Math.max(1, k / 20); g.strokeStyle = Qt.rgba(0, 0, 0, 0.85); g.stroke();
                 }
             }
         }

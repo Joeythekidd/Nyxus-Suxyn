@@ -229,7 +229,7 @@ _CMDS = [  # (regex on the command line, words, group)
     (r"nyxus-games-tv", "TV: games", "TV and house"), (r"nyxus-neon-tv", "TV: neon visualizer", "TV and house"),
     (r"nyxus-pi-input", "TV: switch to the Pi", "TV and house"), (r"nyxus-tv-board", "TV: board", "TV and house"),
     (r"nyxus-tv-input", "TV: switch input", "TV and house"),
-    (r"recording_hotkey", "Helm: record", "Apps"), (r"mimir-toggle", "Librarian (Mimir) on / off", "Apps"),
+    (r"recording_hotkey", "Remote: record", "Apps"), (r"mimir-toggle", "Librarian (Mimir) on / off", "Apps"),
     (r"wpctl set-mute @DEFAULT_AUDIO_SOURCE@", "Mute the microphone", "Sound and screen"),
     (r"loginctl lock-session|hyprlock|nyxus-lock\b", "Lock the screen", "System"),
     (r"nyxus-clipboard", "Clipboard history", "Apps"),

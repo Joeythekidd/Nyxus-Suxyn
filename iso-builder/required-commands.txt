@@ -31,6 +31,7 @@ gio                 glib2                   hard      Open-in-file-manager, tras
 gdbus               glib2                   hard      Files: asks the session bus (FileManager1/portals) to reveal and open items.
 cava                cava                    hard      The spectrum analyser behind the bar visualiser and the media app.
 cliphist            cliphist                hard      Clipboard history panel. Without it the panel opens empty forever.
+xdg-mime            xdg-utils               hard      Mail: reads which app handles mailto: links (Use Nyxus Mail for email links).
 notify-send         libnotify               hard      Every toast the shell raises about its own actions.
 pkexec              polkit                  hard      The privileged half of Settings (firmware, disks, snapshots).
 powerprofilesctl    power-profiles-daemon   hard      Power profile switching in Settings and the battery menu.

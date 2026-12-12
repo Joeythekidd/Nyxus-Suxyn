@@ -1,0 +1,95 @@
+# lint baseline for gate "py": existing findings tolerated; only NEW ones fail (scripts/lint_gates.py).
+# format: count<TAB>file<TAB>kind. Regenerate with: scripts/lint_gates.py --update-baseline --only py
+1	bin/compose-boot-art.py	undefined name 'NoReturn'
+1	boot/render-earth-frames.py	'PIL.ImageFilter' imported but unused
+1	boot/render-earth-frames.py	'math' imported but unused
+1	ledger-src/build-ledger.py	'csv' imported but unused
+1	ledger-src/build-ledger.py	'sys' imported but unused
+1	opt/nyxus/nyxus_account.py	'nyxus_chrome' imported but unused
+1	opt/nyxus/nyxus_appkit.py	local variable 'cur' is assigned to but never used
+1	opt/nyxus/nyxus_backup.py	'nyxus_chrome' imported but unused
+1	opt/nyxus/nyxus_battery.py	'nyxus_appkit.face_round_rect' imported but unused
+1	opt/nyxus/nyxus_battery.py	'nyxus_palette.SURFACE' imported but unused
+1	opt/nyxus/nyxus_bench.py	'cairo' imported but unused
+1	opt/nyxus/nyxus_chrome.py	'subprocess' imported but unused
+1	opt/nyxus/nyxus_chrome.py	'threading' imported but unused
+1	opt/nyxus/nyxus_clipboard.py	'nyxus_palette.ELEVATED as ICE_ELEVATED' imported but unused
+1	opt/nyxus/nyxus_clipboard.py	'nyxus_palette.GLACIER_DEEP as ICE_DEEP' imported but unused
+1	opt/nyxus/nyxus_clipboard.py	'nyxus_palette.SURFACE as ICE_SURFACE' imported but unused
+1	opt/nyxus/nyxus_doctor.py	f-string is missing placeholders
+1	opt/nyxus/nyxus_doctor_settings.py	f-string is missing placeholders
+1	opt/nyxus/nyxus_drop.py	'gi.repository.Gio' imported but unused
+1	opt/nyxus/nyxus_drop.py	'nyxus_chrome' imported but unused
+1	opt/nyxus/nyxus_error.py	'signal' imported but unused
+1	opt/nyxus/nyxus_error.py	'threading' imported but unused
+1	opt/nyxus/nyxus_error.py	local variable 'phase' is assigned to but never used
+1	opt/nyxus/nyxus_launcher.py	'time' imported but unused
+1	opt/nyxus/nyxus_netusage.py	'nyxus_palette.SURFACE' imported but unused
+1	opt/nyxus/nyxus_netusage.py	local variable 'half' is assigned to but never used
+1	opt/nyxus/nyxus_notepad.py	'datetime.datetime' imported but unused
+1	opt/nyxus/nyxus_parental.py	'gi.repository.Gio' imported but unused
+1	opt/nyxus/nyxus_parental.py	'nyxus_chrome' imported but unused
+1	opt/nyxus/nyxus_parental.py	'shutil' imported but unused
+3	opt/nyxus/nyxus_parental.py	undefined name 'log'
+1	opt/nyxus/nyxus_powermenu.py	'pathlib.Path' imported but unused
+1	opt/nyxus/nyxus_settings_kit.py	'nyxus_palette.EDGE_IDLE' imported but unused
+1	opt/nyxus/nyxus_stickies.py	'typing.Optional' imported but unused
+1	opt/nyxus/nyxus_stickies.py	local variable 'gold' is assigned to but never used
+1	opt/nyxus/nyxus_sysmon_gtk.py	'nyxus_cells.cell_bar' imported but unused
+1	opt/nyxus/nyxus_sysmon_gtk.py	'nyxus_cells.cell_column' imported but unused
+1	opt/nyxus/nyxus_sysmon_gtk.py	'nyxus_cells.cell_field' imported but unused
+1	opt/nyxus/nyxus_sysmon_gtk.py	'nyxus_palette.GREEN_OK' imported but unused
+1	opt/nyxus/nyxus_sysmon_gtk.py	'nyxus_palette.SURFACE' imported but unused
+1	opt/nyxus/nyxus_sysmon_gtk.py	'nyxus_palette.load_band' imported but unused
+1	opt/nyxus/nyxus_toast.py	'gi.repository.Gtk' imported but unused
+1	opt/nyxus/nyxus_updater.py	'gi.repository.Gio' imported but unused
+1	opt/nyxus/nyxus_updater.py	'nyxus_chrome' imported but unused
+1	opt/nyxus/nyxus_wallpaper_studio.py	'gi.repository.GLib' imported but unused
+1	opt/nyxus/nyxus_wallpaper_studio.py	'nyxus_chrome' imported but unused
+1	opt/nyxus/nyxus_wallpaper_studio.py	'random' imported but unused
+1	opt/nyxus/nyxus_wallpaper_studio.py	'sys' imported but unused
+1	opt/nyxus/nyxus_wallpaper_studio.py	'tempfile' imported but unused
+1	opt/nyxus/nyxus_welcome.py	'gi.repository.GObject' imported but unused
+1	quickshell/archive-io.py	'stat' imported but unused
+1	quickshell/calendar-io.py	'nyxus_agenda.add_item' imported but unused
+1	quickshell/calendar-io.py	'nyxus_agenda.delete_item' imported but unused
+1	quickshell/calendar-io.py	'nyxus_agenda.items_between' imported but unused
+1	quickshell/hardware-io.py	local variable 'base' is assigned to but never used
+1	quickshell/hardware-io.py	local variable 'm' is assigned to but never used
+1	quickshell/mail-io.py	local variable 'base' is assigned to but never used
+1	quickshell/mail-io.py	redefinition of unused '_uidvalidity' from line N
+1	quickshell/nearby-io.py	'queue' imported but unused
+1	quickshell/nyxus_agenda.py	'json' imported but unused
+1	quickshell/print-io.py	local variable 'W' is assigned to but never used
+1	quickshell/store-io.py	import 'datetime' from line N shadowed by loop variable
+1	quickshell/tests/test_apps_b.py	'time' imported but unused
+1	quickshell/tests/test_bt_scan.py	'queue' imported but unused
+1	quickshell/tests/test_calendar_security.py	'base64' imported but unused
+1	quickshell/tests/test_calendars.py	'datetime.date' imported but unused
+1	quickshell/tests/test_mail_io.py	'socket' imported but unused
+1	quickshell/tests/test_mail_io2.py	'zlib as _z' imported but unused
+1	quickshell/tests/test_net_io.py	'sys' imported but unused
+1	quickshell/tests/test_pick_close_q001f.py	'sys' imported but unused
+1	quickshell/tests/test_privacy_gates.py	'stat' imported but unused
+1	quickshell/tests/test_privacy_watch.py	'time' imported but unused
+1	quickshell/tests/test_sec_minors_1211.py	'stat' imported but unused
+1	quickshell/tests/test_snapshots_io.py	'time' imported but unused
+1	quickshell/tests/test_store_downgrade.py	'os' imported but unused
+1	quickshell/tests/test_store_downgrade.py	'sys' imported but unused
+1	quickshell/tools/gate_menu_confirm.py	local variable 'entries' is assigned to but never used
+1	quickshell/viewer-io.py	'PIL.Image' imported but unused
+1	quickshell/winbar-probe.py	local variable 'err' is assigned to but never used
+1	scripts/check-display-features.py	'sys' imported but unused
+1	scripts/check-part6-features.py	'sys' imported but unused
+1	scripts/check-ship-drift.py	local variable 'starts' is assigned to but never used
+1	tests/test_nyxus_backup.py	'stat' imported but unused
+1	tests/test_nyxus_backup.py	local variable 'r2' is assigned to but never used
+1	tests/test_q006_helpers.py	local variable 'evil' is assigned to but never used
+1	tests/test_q022_chromium_wrapper.py	'stat' imported but unused
+1	tests/test_q023_hwcaps_fn_lock.py	'os' imported but unused
+1	tests/test_q023_hwcaps_fn_lock.py	'stat' imported but unused
+1	tests/test_q031_igpu_env.py	'time' imported but unused
+1	tools/gen-system-stingers.py	'struct' imported but unused
+1	tools/wallgen/lavaworld.py	local variable 'bump' is assigned to but never used
+1	tools/wallgen/recipes.py	`global OUT` is unused: name is never assigned in scope
+1	tools/wallgen/subjects.py	'spherepress.sphere' imported but unused

@@ -238,6 +238,31 @@ SetPage {
             { label: qsTr("Visible"), value: page.on ? (page.adapter.discoverable === true ? qsTr("On") : qsTr("Off")) : "—" },
             { label: qsTr("Nearby"), value: page.on ? String(page.nearby.length) : "—" }
         ]
+        // ── settings-hub-1211: the hero's own words and readings ──
+        readonly property var links: page.paired.filter(function (d) { return d.connected; })
+        readonly property var lowest: {
+            var b = null;
+            for (var i = 0; i < links.length; i++) if (page.batteryText(links[i]) !== "" && (b === null || parseInt(page.batteryText(links[i]), 10) < parseInt(page.batteryText(b), 10))) b = links[i];
+            return b;
+        }
+        artState: ({ on: page.on, n: links.length })
+        heroTitle: !page.hasAdapter ? qsTr("Bluetooth") : !page.on ? qsTr("Bluetooth is off") : links.length === 0 ? qsTr("Ready to connect") : links.length === 1 ? Sys.btLabel(links[0]) : qsTr("%1 devices connected").arg(links.length)
+        heroSub: !page.hasAdapter ? qsTr("No Bluetooth adapter was found on this computer. A USB one works as soon as it is plugged in.")
+                 : !page.on ? qsTr("Turn it on to use your headphones, mouse and keyboard")
+                 : [page.adapter.name ? qsTr("This computer shows up as %1").arg(page.adapter.name) : "", page.scanning ? qsTr("looking for devices") : ""].filter(function (x) { return x !== ""; }).join(" · ")
+        heroReads: !page.hasAdapter ? [] : [
+            { label: qsTr("Connected"), value: page.on ? String(links.length) : "", pips: Math.min(8, page.paired.length + page.saved.length), pipsOn: links.length, note: page.on ? qsTr("of %1 paired").arg(page.paired.length + page.saved.length) : qsTr("Bluetooth is off") },
+            { label: qsTr("Battery"), value: lowest ? String(parseInt(page.batteryText(lowest), 10)) : "", unit: "%", frac: lowest ? parseInt(page.batteryText(lowest), 10) / 100 : 0, hot: lowest !== null && parseInt(page.batteryText(lowest), 10) <= 15, hotText: qsTr("LOW"),
+              note: lowest ? qsTr("lowest: %1").arg(Sys.btLabel(lowest)) : qsTr("No device reports one") },
+            { label: qsTr("Nearby"), value: page.on ? String(page.nearby.length) : "", corner: page.scanning ? qsTr("looking") : "", note: page.on ? (page.nearby.length > 0 ? qsTr("not paired yet") : page.scanning ? qsTr("Still looking…") : qsTr("Nothing new in range")) : qsTr("Bluetooth is off") },
+            { label: qsTr("Visible"), value: page.on ? (page.adapter.discoverable === true ? qsTr("Yes") : qsTr("No")) : "", note: page.on && page.adapter.discoverable === true ? qsTr("Others can find you") : qsTr("Hidden from others") }
+        ]
+        heroActions: Component { Flow {
+            spacing: 8
+            SetButton { visible: page.hasAdapter && !page.on; text: qsTr("Turn Bluetooth on"); icon: "bt"; primary: true; onClicked: { radioMark.request(true); page.adapter.enabled = true; } }
+            SetButton { visible: page.on; text: page.scanning ? qsTr("Stop looking") : qsTr("Look for devices"); icon: "refresh"; onClicked: page.setScanning(!page.scanning) }
+            SetButton { visible: page.on; text: qsTr("Sound settings"); icon: "sound-high"; onClicked: Bus.openSettings("sound") }
+        } }
     }
 
     SetCard {
@@ -288,21 +313,25 @@ SetPage {
         }
     }
 
-    SetCard {
-        heading: qsTr("Pairing")
-        tone: page.tone
-        SetRow {
-            title: qsTr("Show pairing codes and PIN prompts")
-            sub: qsTr("Nyxus asks you here: does the code match, type the PIN, allow this device · off = Bluetooth has no pairing prompt")
-            available: page.on
-            unavailableReason: qsTr("Bluetooth is off")
-            SetSwitch {
-                tone: page.tone
-                checked: SettingsStore.boolValue("bt_pair_agent", false)
-                onToggled: function (v) { SettingsStore.setValue("bt_pair_agent", v); }
+    // (black from the glass: your devices come first, this sits below what is nearby)
+    Component { id: pairingCard
+        SetCard {
+            heading: qsTr("Pairing")
+            tone: page.tone
+            SetRow {
+                title: qsTr("Show pairing codes and PIN prompts")
+                sub: Theme.mxBleed ? (SettingsStore.boolValue("bt_pair_agent", false) ? qsTr("Asks you here to match the code, type the PIN or allow the device") : qsTr("Off · Bluetooth has no pairing prompt")) : qsTr("Nyxus asks you here: does the code match, type the PIN, allow this device · off = Bluetooth has no pairing prompt")
+                available: page.on
+                unavailableReason: qsTr("Bluetooth is off")
+                SetSwitch {
+                    tone: page.tone
+                    checked: SettingsStore.boolValue("bt_pair_agent", false)
+                    onToggled: function (v) { SettingsStore.setValue("bt_pair_agent", v); }
+                }
             }
         }
     }
+    Loader { Layout.fillWidth: true; active: !Theme.mxBleed; visible: active; sourceComponent: pairingCard }
 
     SetCard {
         heading: qsTr("Your devices")
@@ -321,7 +350,37 @@ SetPage {
                  : qsTr("Bluetooth is off")
         }
 
-        Repeater { model: page.paired; delegate: page.pairedRow }
+        // settings-hub-1211: each device is a card with its drawing and its charge; a click opens its own settings below
+        Loader { Layout.fillWidth: true; active: Theme.mxBleed && page.devCards.length > 0; visible: active; sourceComponent: GridLayout {
+            id: devGrid
+            columns: Theme.typeScale >= 1.5 ? 1 : devGrid.width >= 960 && page.devCards.length !== 4 && page.devCards.length > 2 ? 3 : 2; columnSpacing: Theme.s5; rowSpacing: Theme.s5
+            Repeater {
+                model: page.devCards
+                delegate: SetDeviceTile {
+                    id: dt
+                    required property var modelData
+                    readonly property string bat: page.batteryText(dt.modelData)
+                    readonly property bool acting: page.actDev === dt.modelData && btActMark.pending
+                    art: ({ headphones: "headphones", speaker: "speaker", mouse: "mouse", kb: "keyboard", display: "laptop" })[page.devIcon(dt.modelData)] || "bluetooth"
+                    artState: ({ on: !!dt.modelData.connected, v: dt.modelData.connected ? 0.7 : 0 })
+                    title: Sys.btLabel(dt.modelData)
+                    on: !!dt.modelData.connected
+                    failed: page.actDev === dt.modelData && btActMark.failed
+                    state_: dt.acting ? (dt.modelData.connected ? qsTr("Disconnecting…") : qsTr("Connecting…")) : dt.failed ? qsTr("Did not answer · is it on and near?") : Sys.btState(dt.modelData)
+                    charge: dt.bat !== "" ? parseInt(dt.bat, 10) / 100 : -1
+                    detail: dt.modelData.connected && page.devIcon(dt.modelData).match(/head|speak/) ? page.activeCodecText(dt.modelData) : String(dt.modelData.address || "")
+                    opened: page.openDev === page.devKey(dt.modelData)
+                    onActivated: page.openDev = dt.opened ? "" : page.devKey(dt.modelData)
+                    SetButton {
+                        text: dt.modelData.connected ? qsTr("Disconnect") : qsTr("Connect")
+                        danger: !!dt.modelData.connected; busy: dt.acting; busyText: dt.modelData.connected ? qsTr("Disconnecting…") : qsTr("Connecting…")
+                        confirmText: qsTr("Disconnect?")
+                        onClicked: { page.actDev = dt.modelData; btActMark.request(!dt.modelData.connected); Sys.btActivate(dt.modelData); profileRefresh.restart(); }
+                    }
+                }
+            }
+        } }
+        Repeater { model: Theme.mxBleed ? [] : page.paired; delegate: page.pairedRow }
 
         // the saved (paired, not here) devices: one line, opened on request
         SetRow {
@@ -335,8 +394,15 @@ SetPage {
             onActivated: page.savedOpen = !page.savedOpen
         }
 
-        Repeater { model: page.savedOpen ? page.saved : []; delegate: page.pairedRow }
+        Repeater { model: page.savedOpen && !Theme.mxBleed ? page.saved : []; delegate: page.pairedRow }
     }
+    // the opened device's own settings (its audio mode, Forget), in a section of their own under the cards
+    readonly property var devCards: page.savedOpen ? page.paired.concat(page.saved) : page.paired
+    readonly property var openedDev: { for (var i = 0; i < page.devCards.length; i++) if (page.devKey(page.devCards[i]) === page.openDev) return page.devCards[i]; return null; }
+    Loader { Layout.fillWidth: true; active: Theme.mxBleed && page.openedDev !== null; visible: active; sourceComponent: SetCard {
+        heading: page.openedDev ? Sys.btLabel(page.openedDev) : ""
+        Repeater { model: page.openedDev ? [page.openedDev] : []; delegate: page.pairedRow }
+    } }
 
     // one paired device's rows (the device, its Forget, its audio profile): My devices and the opened
     // Saved devices list draw the same thing
@@ -353,6 +419,7 @@ SetPage {
                 // ONE trailing control (Connect / Disconnect). A tap opens the device's own rows under it:
                 // Forget and the audio profile (Forget stood beside Connect, two buttons on one row).
                 SetRow {
+                    visible: !Theme.mxBleed           // (its card above is this row)
                     icon: page.devIcon(pd.modelData)
                     title: Sys.btLabel(pd.modelData)
                     sub: {
@@ -371,7 +438,10 @@ SetPage {
                     RowLayout {
                         spacing: Theme.s4
 
-                        StatusPip {
+                        StatusPip { mx: Theme.mx
+
+                            tip: true
+                            color: Theme.pipInk(kind)
                             Layout.alignment: Qt.AlignVCenter
                             kind: page.actDev === pd.modelData
                                   ? (btActMark.failed ? "amber" : (btActMark.pending ? "ice" : "off"))
@@ -379,7 +449,7 @@ SetPage {
                             pulse: page.actDev === pd.modelData && (btActMark.pending || btActMark.failed)
                         }
 
-                        // ── DISCONNECT IS A DANGER CASE ──────────
+                        // ── TRK-2935 · DISCONNECT IS A DANGER CASE ──────────
                         // `SetButton.qml`'s own header defines `danger` as "the
                         // action destroys something OR INTERRUPTS THE SESSION",
                         // and cutting a live Bluetooth link is the second one
@@ -516,6 +586,7 @@ SetPage {
         }
     }
 
+    Loader { Layout.fillWidth: true; active: Theme.mxBleed; visible: active; sourceComponent: pairingCard }
     // the cross-link block, by the one name the other pages give it (it was "Devices", right under
     // "Your devices", and read as a second device list)
     SetCard {

@@ -10,6 +10,7 @@
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QRandomGenerator>
+#include <utility>
 #include <QDate>
 #include <QDebug>
 #include <QFile>
@@ -300,7 +301,36 @@ MediaEngine::MediaEngine(QObject *parent) : QObject(parent), m_lib(sharedLibrary
 
 MediaEngine::~MediaEngine()
 {
-    if (m_thread) { m_thread->quit(); m_thread->wait(3000); }
+    stopScan();
+}
+
+// Called on the way out. This used to be quit() + wait(3000) and nothing else:
+// quit() cannot interrupt ScanWorker::run(), so a scan still busy after 3 s
+// (12-09: blocked on the library's write lock held by a second copy of the
+// player) left a running QThread as this object's child, ~QObject deleted it,
+// and Qt aborted the whole process with a core dump. Now the worker is told to
+// stop (it checks between files and inside SQLite's busy wait), and a thread
+// that still has not finished is never handed to ~QObject.
+void MediaEngine::stopScan()
+{
+    if (!m_thread) return;
+    QThread *t = m_thread;
+    ScanWorker *w = m_worker;
+    m_thread = nullptr; m_worker = nullptr; m_scanAgain = false;
+    m_retryTimer.stop();
+    if (w) w->requestCancel();
+    t->quit();
+    if (t->wait(kScanStopMs)) {
+        delete w;        // its thread has finished; nothing else will touch it
+        delete t;
+        return;
+    }
+    // Only a filesystem that stopped answering mid-read gets here. Leave the
+    // thread to end with the process rather than abort it: detach it so no
+    // parent deletes it while it runs. Its signals went with this object.
+    qWarning("MediaEngine: library scan did not stop within %d ms; leaving it to finish with the process",
+             kScanStopMs);
+    t->setParent(nullptr);
 }
 
 void MediaEngine::refreshStats()
@@ -339,6 +369,10 @@ QString MediaEngine::crateDir(const QString &name) const
 void MediaEngine::scan(const QStringList &folders)
 {
     if (m_scanning) return;
+    // The previous scan has reported but its thread is still winding down.
+    // Run this one as soon as it has ended, so there is never more than one
+    // scan thread (and never a second one overwriting m_thread).
+    if (m_thread) { m_scanAgain = true; m_scanAgainFolders = folders; return; }
     QStringList roots = folders;
     if (roots.isEmpty()) roots << QDir::homePath() + "/Music";
     const QString artDir = QDir::homePath() + "/.cache/nyxus/media-art";
@@ -347,26 +381,64 @@ void MediaEngine::scan(const QStringList &folders)
     m_scanning = true; m_done = 0; m_total = 0;
     emit scanningChanged(); emit scanProgress();
 
-    m_thread = new QThread(this);
+    // Every handler below names ITS thread and worker (t, w), never the
+    // members, so a late signal from one scan cannot act on another.
+    auto *t = new QThread(this);
     auto *w = new ScanWorker(roots, keeps, m_lib.dbPath(), artDir);
-    w->moveToThread(m_thread);
-    connect(m_thread, &QThread::started, w, &ScanWorker::run);
-    connect(w, &ScanWorker::progress, this, [this](int d, int t){
-        m_done = d; m_total = t; emit scanProgress();
+    w->moveToThread(t);
+    m_thread = t; m_worker = w;
+    connect(t, &QThread::started, w, &ScanWorker::run);
+    connect(w, &ScanWorker::progress, this, [this](int d, int total){
+        m_done = d; m_total = total; emit scanProgress();
     });
-    connect(w, &ScanWorker::finished, this, [this, w](int changed){
+    connect(w, &ScanWorker::finished, this, [this, t](int changed){
         m_scanning = false;
         emit scanningChanged();
         refreshStats();
         emit m_lib.changed();
+        m_scanRetries = 0;
         emit scanFinished(changed);
-        m_thread->quit();
-        w->deleteLater();
+        t->quit();
     });
-    connect(m_thread, &QThread::finished, this, [this]{
-        m_thread->deleteLater(); m_thread = nullptr;
+    connect(w, &ScanWorker::failed, this, [this, t, roots](const QString &why){
+        m_scanning = false;
+        emit scanningChanged();
+        refreshStats();
+        emit m_lib.changed();
+        const bool again = m_scanRetries < kScanRetryMax;
+        qWarning("MediaEngine: library scan failed (%s); %s", qPrintable(why),
+                 again ? "will retry" : "giving up until the next scan request");
+        if (again) {
+            ++m_scanRetries;
+            m_retryFolders = roots;
+            m_scanAgain = true;
+            m_scanAgainFolders = roots;
+        } else {
+            m_scanRetries = 0;
+        }
+        emit scanFailed(why, again);
+        t->quit();
     });
-    m_thread->start();
+    connect(t, &QThread::finished, this, [this, t, w]{
+        if (m_thread == t) { m_thread = nullptr; m_worker = nullptr; }
+        delete w;            // t has finished, so w is idle; deleted here, not on t
+        t->deleteLater();
+        if (m_scanAgain) {
+            m_scanAgain = false;
+            const QStringList f = std::exchange(m_scanAgainFolders, {});
+            if (m_scanRetries > 0) {
+                // A retry after a failed scan: back off (2, 4, 8, 16 s) so a lock held by
+                // another writer is given time to clear.
+                m_retryTimer.setSingleShot(true);
+                m_retryTimer.disconnect(this);
+                connect(&m_retryTimer, &QTimer::timeout, this, [this, f]{ scan(f); });
+                m_retryTimer.start(kScanRetryBaseMs << (m_scanRetries - 1));
+            } else {
+                scan(f);
+            }
+        }
+    });
+    t->start();
 }
 
 QVariantList MediaEngine::albums(const QString &sortKey, int limit)

@@ -26,7 +26,7 @@ Item {
         property string note: ""
         default property alias body: cardCol.data
         implicitHeight: cardCol.implicitHeight + 2 * Theme.s5
-        StartSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 1; floorOn: true; ground: Theme.elevated }
+        SwaSlab { anchors.fill: parent; cornerRadius: Theme.r3; level: 1; floorOn: true; ground: Theme.swaElevated }
         ColumnLayout {
             id: cardCol
             x: Theme.s5; y: Theme.s5
@@ -38,7 +38,7 @@ Item {
                 visible: card.title.length > 0
                 AppCap { label: card.title }
                 Item { Layout.fillWidth: true }
-                Text { visible: card.note.length > 0; text: card.note; color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                Text { visible: card.note.length > 0; textFormat: Text.PlainText; text: card.note; color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
             }
         }
     }
@@ -46,8 +46,8 @@ Item {
         property string title: ""
         property string sub: ""
         spacing: 2
-        Text { text: parent.title; color: Theme.text; font.family: Theme.uiFont(Math.round(Theme.tDisplay * src.a.ui)); font.pixelSize: Math.round(Theme.tDisplay * src.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
-        Text { text: parent.sub; color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+        Text { textFormat: Text.PlainText; text: parent.title; color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: Math.round(Theme.tDisplay * src.a.ui); font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+        Text { textFormat: Text.PlainText; text: parent.sub; color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
     }
 
     // ══ RADIO ═══════════════════════════════════════════════════════════════
@@ -76,21 +76,21 @@ Item {
                 width: stations.width
                 height: 60
                 readonly property bool on: src.a.curPath === st.modelData.url
-                StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; ground: Theme.elevated }
-                HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: stHov.hovered }
-                Rectangle {
+                SwaSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; ground: Theme.swaElevated }
+                HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: stHov.hovered }
+                Rectangle { property color swaInk: st.on ? Theme.swaFill(Theme.swaWeave, 0.35) : Theme.swaFill(Theme.swaIcePrime, 0.18); SwaPool {}
                     x: Theme.s4; anchors.verticalCenter: parent.verticalCenter
                     width: 40; height: 40; radius: 20
-                    color: st.on ? Theme.soften(Theme.copper, 0.35) : Theme.soften(Theme.tokenAccentPrimary, 0.18)
-                    SetGlyph { anchors.centerIn: parent; name: "broadcast"; size: 18; color: st.on ? Theme.copperGlow : Theme.tealGlow }
+                    color: Theme.mxBleed ? "transparent" : st.on ? Theme.soften(Theme.swaWeave, 0.35) : Theme.soften(Theme.swaIcePrime, 0.18)
+                    SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "broadcast"; size: 18; color: st.on ? Theme.swaWeaveGlow : Theme.swaTealInk }
                 }
                 Column {
                     x: Theme.s4 + 40 + Theme.s4
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - x - 200
-                    Text { width: parent.width; text: st.modelData.name; color: st.on ? Theme.tealGlow : Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                    Text { width: parent.width; text: (st.modelData.genre ? st.modelData.genre + "  ·  " : "") + st.modelData.url + (st.on && src.a.ipc.title ? "  ·  ♪ " + src.a.ipc.title : "")
-                           color: Theme.textMuted; font.family: Theme.fNum; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                    Text { width: parent.width; textFormat: Text.PlainText; text: st.modelData.name; color: st.on ? Theme.swaTealInk : Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody + 1; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                    Text { width: parent.width; textFormat: Text.PlainText; text: (st.modelData.genre ? st.modelData.genre + "  ·  " : "") + st.modelData.url + (st.on && src.a.ipc.title ? "  ·  ♪ " + src.a.ipc.title : "")
+                           color: Theme.swaTextSoft; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                 }
                 Row {
                     anchors.right: parent.right; anchors.rightMargin: Theme.s4
@@ -121,12 +121,12 @@ Item {
                 anchors.centerIn: parent
                 width: Math.min(parent.width, 460)
                 spacing: Theme.s4
-                SetGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "broadcast"; size: 40; color: Theme.soften(Theme.tokenAccentPrimary, 0.7) }
-                Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: qsTr("No stations yet"); color: Theme.text; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                SetGlyph { plain: Theme.mxBleed; mx: Theme.mx; anchors.horizontalCenter: parent.horizontalCenter; name: "broadcast"; size: 40; color: Theme.soften(Theme.swaIcePrime, 0.7) }
+                Text { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: qsTr("No stations yet"); color: Theme.swaTextValue; font.family: Theme.fUiTitle; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
                 Text {
                     width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     text: qsTr("Add any internet radio stream by its address (http:// or https://, .pls and .m3u links work too). Media only connects when you press play.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
+                    color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                 }
             }
         }
@@ -145,7 +145,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("Media builds the library from these folders and their subfolders. Removing a folder only stops Media listing it; no file is touched.")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
             }
             Repeater {
                 model: src.a.lib.folderCfg || []
@@ -160,14 +160,14 @@ Item {
                         return n;
                     }
                     readonly property bool exists: (src.a.lib.folders || []).indexOf(fo.modelData) >= 0
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: foHov.hovered }
-                    SetGlyph { x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; name: "folder"; size: 18; color: fo.exists ? Theme.tealGlow : Theme.danger }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: foHov.hovered }
+                    SetGlyph { mx: Theme.mx; x: Theme.s3; anchors.verticalCenter: parent.verticalCenter; name: "folder"; size: 18; color: fo.exists ? Theme.swaTealInk : Theme.swaDangerMi }
                     Column {
                         x: Theme.s3 + 30
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x - 180
-                        Text { width: parent.width; text: fo.modelData; color: Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tBody; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
-                        Text { text: fo.exists ? qsTr("%1 songs").arg(fo.songs) : qsTr("Not found — unplugged drive or moved folder"); color: fo.exists ? Theme.textMuted : Theme.danger; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
+                        Text { width: parent.width; text: fo.modelData; color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
+                        Text { text: fo.exists ? qsTr("%1 songs").arg(fo.songs) : qsTr("Not found — unplugged drive or moved folder"); color: fo.exists ? Theme.swaTextSoft : Theme.swaDangerMi; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp }
                     }
                     Row {
                         anchors.right: parent.right; anchors.rightMargin: Theme.s3
@@ -190,11 +190,11 @@ Item {
             RowLayout {
                 Layout.fillWidth: true
                 visible: typeof TapeState !== "undefined"
-                SetGlyph { name: "record"; size: 16; color: TapeState.armed ? Theme.copperGlow : Theme.textDim }
+                SetGlyph { mx: Theme.mx; name: "record"; size: 16; color: TapeState.armed ? Theme.swaWeaveGlow : Theme.swaTextLabel }
                 Text {
                     Layout.fillWidth: true
                     text: TapeState.armed ? qsTr("Tape is on — it keeps the next song into “NYXUS Keeps”") : qsTr("Tape is off. Songs it keeps land in Kept from Tape.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                    color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
                 }
             }
         }
@@ -206,7 +206,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: qsTr("Anything that plays audio and speaks MPRIS: browsers, Spotify, VLC… The bar, the lock screen and the deck below control whichever is playing.")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
+                color: Theme.swaTextLabel; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; wrapMode: Text.WordWrap; renderType: Theme.textCrisp
             }
             ListView {
                 Layout.fillWidth: true
@@ -221,24 +221,24 @@ Item {
                     height: 64
                     readonly property var p: pl.modelData
                     readonly property bool ours: pl.p && pl.p.identity === "Media"
-                    HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered }
+                    HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: plHov.hovered }
                     Image {
                         id: plArt
                         x: Theme.s2; anchors.verticalCenter: parent.verticalCenter
                         width: 44; height: 44
                         source: pl.p && pl.p.trackArtUrl ? pl.p.trackArtUrl : ""
                         fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize: Qt.size(88, 88)
-                        Rectangle { anchors.fill: parent; visible: plArt.status !== Image.Ready; radius: Theme.r1; color: Theme.soften(Theme.tokenAccentPrimary, 0.15)
-                                    SetGlyph { anchors.centerIn: parent; name: "music"; size: 18; color: Theme.textMuted } }
+                        Rectangle { property color swaInk: Theme.swaFill(Theme.swaIcePrime, 0.15); SwaPool {} anchors.fill: parent; visible: plArt.status !== Image.Ready; radius: Theme.r1; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaIcePrime, 0.15)
+                                    SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "music"; size: 18; color: Theme.swaTextSoft } }
                     }
                     Column {
                         x: Theme.s2 + 44 + Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - x - 120
-                        Text { width: parent.width; text: (pl.p ? (pl.p.identity || pl.p.dbusName) : "") + (pl.ours ? qsTr(" (this app)") : ""); color: pl.p && pl.p.isPlaying ? Theme.tealGlow : Theme.text
+                        Text { width: parent.width; textFormat: Text.PlainText; text: (pl.p ? (pl.p.identity || pl.p.dbusName) : "") + (pl.ours ? qsTr(" (this app)") : ""); color: pl.p && pl.p.isPlaying ? Theme.swaTealInk : Theme.swaTextValue
                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                        Text { width: parent.width; text: pl.p ? ([pl.p.trackTitle, pl.p.trackArtist].filter(function (x) { return !!x; }).join(" — ") || qsTr("No track details")) : ""
-                               color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                        Text { width: parent.width; textFormat: Text.PlainText; text: pl.p ? ([pl.p.trackTitle, pl.p.trackArtist].filter(function (x) { return !!x; }).join(" — ") || qsTr("No track details")) : ""
+                               color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                     Row {
                         anchors.right: parent.right; anchors.rightMargin: Theme.s2
@@ -250,7 +250,7 @@ Item {
                                 id: pb
                                 required property string modelData
                                 width: 34; height: 34
-                                MediaGlyph { anchors.centerIn: parent; name: pb.modelData; size: 15; color: pbHov.hovered ? Theme.text : Theme.textMuted }
+                                MediaGlyph { anchors.centerIn: parent; name: pb.modelData; size: 15; color: pbHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft }
                                 HoverHandler { id: pbHov; cursorShape: Qt.PointingHandCursor }
                                 TapHandler {
                                     onTapped: {
@@ -276,7 +276,7 @@ Item {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
                     text: qsTr("No other player is running right now.")
-                    color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
+                    color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                 }
             }
         }
@@ -314,12 +314,12 @@ Item {
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredHeight: 64
-                    StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; ground: Theme.elevated }
+                    SwaSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 1; ground: Theme.swaElevated }
                     Column {
                         anchors.left: parent.left; anchors.leftMargin: Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
-                        Text { text: tile.modelData.k; color: Theme.textDim; font.family: Theme.fNum; font.pixelSize: Theme.tCaption; font.capitalization: Font.AllUppercase; font.letterSpacing: 1; renderType: Theme.textCrisp }
-                        Text { text: tile.modelData.v; color: tile.modelData.warn ? Theme.copperGlow : Theme.text; font.family: Theme.fNum; font.pixelSize: Theme.tTitle; font.weight: Font.DemiBold; renderType: Theme.textCrisp }
+                        Text { text: tile.modelData.k; color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; font.capitalization: Font.AllUppercase; font.letterSpacing: 1; renderType: Theme.textCrisp }
+                        Text { text: tile.modelData.v; color: tile.modelData.warn ? Theme.swaWeaveGlow : Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tTitle; font.weight: Theme.swaHeroW(Font.DemiBold); renderType: Theme.textCrisp }
                     }
                 }
             }
@@ -340,8 +340,8 @@ Item {
                         required property string modelData
                         required property int index
                         height: 10
-                        width: Theme.px(fmBar.width * (parent.parent.fm[modelData] || 0) / parent.parent.total)
-                        color: [Theme.tealGlow, Theme.plum, Theme.copper, Theme.tokenAccentPrimary, Theme.textMuted][index % 5]
+                        width: fmBar.width * (parent.parent.fm[modelData] || 0) / parent.parent.total
+                        color: [Theme.swaTealInk, Theme.swaPlumFill, Theme.swaWeave, Theme.swaIcePrime, Theme.swaTextSoft][index % 5]
                     }
                 }
             }
@@ -354,8 +354,8 @@ Item {
                         required property string modelData
                         required property int index
                         text: "■ " + String(modelData).toUpperCase() + "  " + (parent.parent.fm[modelData] || 0)
-                        color: [Theme.tealGlow, Theme.plum, Theme.copper, Theme.tokenAccentPrimary, Theme.textMuted][index % 5]
-                        font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                        color: [Theme.swaTealInk, Theme.swaPlumFill, Theme.swaWeave, Theme.swaIcePrime, Theme.swaTextSoft][index % 5]
+                        font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                     }
                 }
             }
@@ -392,12 +392,12 @@ Item {
                             width: ListView.view.width
                             height: 40
                             readonly property bool dup: col.modelData.kind === "dups"
-                            HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: crHov.hovered }
+                            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: crHov.hovered }
                             Column {
                                 x: Theme.s3; anchors.verticalCenter: parent.verticalCenter
                                 width: parent.width - 2 * Theme.s3
-                                Text { width: parent.width; text: cr.modelData.title + (cr.dup ? "  ×" + cr.modelData.n : ""); color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                                Text { width: parent.width; text: cr.dup ? (cr.modelData.artist || "") : (cr.modelData.path || ""); color: Theme.textDim; font.family: cr.dup ? Theme.fUi : Theme.fNum; font.pixelSize: Theme.tCaption; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
+                                Text { width: parent.width; textFormat: Text.PlainText; text: cr.modelData.title + (cr.dup ? "  ×" + cr.modelData.n : ""); color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; elide: Text.ElideRight; renderType: Theme.textCrisp }
+                                Text { width: parent.width; textFormat: Text.PlainText; text: cr.dup ? (cr.modelData.artist || "") : (cr.modelData.path || ""); color: Theme.swaTextLabel; font.family: cr.dup ? Theme.fUi : Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; elide: Text.ElideMiddle; renderType: Theme.textCrisp }
                             }
                             HoverHandler { id: crHov; cursorShape: Qt.PointingHandCursor }
                             TapHandler {
@@ -408,7 +408,7 @@ Item {
                             visible: col.rows.length === 0
                             anchors.centerIn: parent
                             text: col.modelData.none
-                            color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
+                            color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp
                         }
                     }
                 }

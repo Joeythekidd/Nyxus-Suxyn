@@ -108,7 +108,7 @@ ColumnLayout {
                       : br.s.browseKind === "source" && br.s.browseId === "flatpak" ? qsTr("Sandboxed apps from Flathub. They bring their own libraries and update on their own schedule. Search finds all %1 Flathub apps.").arg((br.s.sources.flatpakRemotes && br.s.sources.flatpakRemotes.length) ? br.s.sources.flatpakRemotes[0].apps : "")
                       : br.s.browseKind === "source" ? qsTr("Packaged and signed by Arch Linux, and updated together with the system. Search finds every package in the repositories.")
                       : ""
-                color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                 wrapMode: Text.WordWrap
             }
         }
@@ -150,7 +150,7 @@ ColumnLayout {
             visible: br.shown.length === 0
             anchors.centerIn: parent
             text: br.filter === "installed" ? qsTr("Nothing here is installed yet.") : br.filter === "available" ? qsTr("Everything here is installed.") : qsTr("Nothing in this shelf.")
-            color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
+            color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }
         footer: ColumnLayout {
             width: grid.width - Theme.s5
@@ -168,7 +168,7 @@ ColumnLayout {
                 renderType: Theme.textCrisp
                 visible: br.moreLoading
                 text: qsTr("Searching the package lists…")
-                color: Theme.textDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
             GridLayout {
                 Layout.fillWidth: true
@@ -178,20 +178,17 @@ ColumnLayout {
                 Repeater {
                     model: br.more
                     delegate: Item {
-                        Accessible.role: Accessible.Button
-                        Accessible.name: String(mr.modelData.name)
-                        Accessible.focusable: true
-                        Accessible.onPressAction: br.s.openDetail(mr.modelData)
                         id: mr
                         required property var modelData
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.preferredHeight: 52
-                        SmoothRect {
+                        RoseFace { bare: Theme.mxBleed; SwaPlate {}
+                            roseRadius: Theme.rPlate; pressed: rfTap1.pressed; hot: mh.hovered
                             anchors.fill: parent; radius: Theme.r2
-                            color: Theme.soften(Theme.void_, mh.hovered ? 0.44 : 0.24)
+                            color: Theme.soften(Theme.swaVoid, mh.hovered ? 0.44 : 0.24)
                             border.width: Theme.hair
-                            border.color: mh.hovered ? Theme.soften(Theme.lookSeam, Theme.aFocus) : Theme.soften(Theme.text, Theme.aWash)
+                            border.color: mh.hovered ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                         }
                         RowLayout {
                             anchors.fill: parent
@@ -203,17 +200,17 @@ ColumnLayout {
                                 spacing: 0
                                 RowLayout {
                                     spacing: Theme.s3
-                                    Text { renderType: Theme.textCrisp; text: mr.modelData.name; color: Theme.text; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+                                    Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: mr.modelData.name; color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
                                            font.weight: Font.DemiBold; elide: Text.ElideRight; Layout.maximumWidth: 190 }
                                     StoreChip { text: br.s.srcLabel(mr.modelData); tone: br.s.srcColor(mr.modelData) }
                                 }
-                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; text: mr.modelData.summary || ""
-                                       color: Theme.textMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
+                                Text { renderType: Theme.textCrisp; Layout.fillWidth: true; textFormat: Text.PlainText; text: mr.modelData.summary || ""
+                                       color: Theme.swaTextMuted; font.family: Theme.fUi; font.pixelSize: Theme.tCaption; elide: Text.ElideRight }
                             }
                             StoreAction { store: br.s; app: mr.modelData; useOverride: true; installedOverride: mr.modelData.installed === true }
                         }
                         HoverHandler { id: mh; cursorShape: Qt.PointingHandCursor }
-                        TapHandler { onTapped: br.s.openDetail(mr.modelData) }
+                        TapHandler { id: rfTap1; onTapped: br.s.openDetail(mr.modelData) }
                         TapHandler { acceptedButtons: Qt.RightButton; onTapped: br.s.appMenu(mr.modelData, "browse") }
                     }
                 }
@@ -237,7 +234,7 @@ ColumnLayout {
                     anchors.fill: parent; anchors.margins: -2; radius: Theme.r2 + 2
                     color: "transparent"
                     visible: grid.activeFocus && grid.currentIndex === cell.index
-                    border.width: 2; border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                    border.width: 2; border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaRingInk, Theme.aFocus)) : Theme.soften(Theme.swaRingInk, Theme.aFocus)
                 }
             }
         }

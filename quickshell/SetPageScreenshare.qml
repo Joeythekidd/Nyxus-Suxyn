@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// Nyxus Suxyn — Settings ▸ Privacy ▸ Screen Sharing.
+// Nyxus Suxyn — Settings ▸ Privacy ▸ Screen Sharing (TRK-4243).
 //
 // xdg-desktop-portal-hyprland already ships the chooser this stack should use:
 // hyprland-share-picker. Building a second picker in Quickshell would not be
@@ -9,6 +9,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -32,9 +33,9 @@ SetPage {
 
     Component.onCompleted: check.running = true
 
-    // the absolute /usr/local/bin path failed outright on a machine
+    // TRK-4300: the absolute /usr/local/bin path failed outright on a machine
     // whose nyxus tools live in ~/.local/bin ("Process failed to start").
-    // Same PATH-with-preference idiom as SetPageDisplay: the
+    // Same PATH-with-preference idiom as SetPageDisplay (TRK-3435): the
     // shipped dir wins, the session PATH is the fallback.
     readonly property string execPath: "PATH="
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
@@ -93,7 +94,24 @@ SetPage {
     function base(p) { var t = String(p || ""); return t.substring(t.lastIndexOf("/") + 1); }
     readonly property bool hasCast: page.interfaces.indexOf("ScreenCast") >= 0
 
+    // ══ settings-hub-1211 · THE HERO (black from the glass) ══
+    Loader {
+        Layout.fillWidth: true
+        active: Theme.mxBleed; visible: active
+        sourceComponent: SetHero {
+            art: "cast"; artState: ({ on: page.checked && page.ok })
+            title: !page.checked ? qsTr("Checking screen sharing") : page.ok ? qsTr("Ready to share") : qsTr("Sharing will not work yet")
+            status: !page.checked ? qsTr("Checking") : page.ok ? qsTr("Ready") : qsTr("Needs a part"); statusTone: !page.checked ? "dim" : page.ok ? "ok" : "hot"
+            sub: page.ok ? qsTr("A call or a recorder asks, and you choose the screen or the window") : page.message !== "" ? page.message : qsTr("Looking for the chooser and the capture service")
+            reads: !page.checked ? [] : [
+                { label: qsTr("Chooser"), value: page.picker !== "" ? qsTr("Here") : qsTr("Missing"), hot: page.picker === "", note: page.picker !== "" ? page.base(page.picker) : qsTr("asks what to share") },
+                { label: qsTr("Capture"), value: page.hasCast ? qsTr("Here") : qsTr("Missing"), hot: !page.hasCast, note: page.portal !== "" ? page.base(page.portal) : qsTr("hands the picture over") } ]
+            SetButton { text: qsTr("Check again"); icon: "refresh"; onClicked: page.refresh() }
+            SetButton { text: qsTr("App permissions"); icon: "shield"; onClicked: Bus.openSettings("permissions") }
+        }
+    }
     SetCard {
+        visible: !Theme.mxBleed
         heading: qsTr("Screen sharing")
         tone: page.tone
         note: qsTr("There is no always-open chooser here. It only appears when an app asks to share a screen or window.")

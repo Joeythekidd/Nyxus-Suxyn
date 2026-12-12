@@ -78,7 +78,8 @@ Item {
                     Rectangle { x: 22; y: parent.ry - 12; width: 1; height: 18; color: FaceKit.a(FaceKit.seam, 0.25) }
                 }
             }
-            TextEdit { renderType: Theme.textCrisp
+            TextEdit {
+                renderType: Theme.textCrisp
                 id: edit
                 x: 30
                 // first baseline on row 1 (flick y 16). TextEdit has no

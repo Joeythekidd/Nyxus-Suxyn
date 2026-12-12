@@ -1,0 +1,13 @@
+// 49-nyxus-no-keep-python.rules  (ship audit M-13 / N2, 2026-12-11)
+//
+// com.mesonbuild.install.run comes from the Arch "meson" package: exec.path
+// /usr/bin/python3 (a generic interpreter), allow_active auth_admin_keep. With the
+// keep, ONE password lets the same process run ANY root python command for five
+// minutes. A rule outranks the action default, so this forces a fresh password
+// (AUTH_ADMIN, never the _KEEP form) every time, for a local active session only;
+// everyone else falls through to the package default ("no"). It grants nothing.
+polkit.addRule(function(action, subject) {
+    if (action.id == "com.mesonbuild.install.run" && subject.local && subject.active) {
+        return polkit.Result.AUTH_ADMIN;
+    }
+});

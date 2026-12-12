@@ -21,13 +21,15 @@ Item {
     property var events: []
     property string todayIso: ""
     property bool ap: false
-    property var colourOf: function (ev) { return Theme.accent }
+    property var colourOf: function (ev) { return Theme.swaAccInk }
     property string emptyTitle: qsTr("Nothing here.")
     property string emptyHint: ""
     property string tomorrowIso: ""
     property string dimBefore: ""           // rows on days before this are dimmed (search shows the past too)
 
-    signal eventTapped(var ev)
+    signal eventTapped(var ev)               // one click: choose it
+    signal eventOpened(var ev)               // double click: open it
+    property string chosenKey: ""
     signal eventMenu(var ev)
     signal dayTapped(string iso)
 
@@ -90,12 +92,12 @@ Item {
                             spacing: Theme.s4
                             AppCap {
                                 label: Qt.formatDate(grp.modelData.date, "dddd d MMMM")
-                                color: grp.today ? Theme.text : Theme.textMuted
+                                color: grp.today ? Theme.swaTextValue : Theme.swaTextSoft
                             }
                             AppCap {
                                 visible: grp.today || grp.modelData.iso === ag.tomorrowIso
                                 label: grp.today ? qsTr("Today") : qsTr("Tomorrow")
-                                color: Theme.accent
+                                color: Theme.swaAccInk
                             }
                         }
                         Text {
@@ -105,9 +107,10 @@ Item {
                             anchors.bottomMargin: Theme.s2
                             renderType: Theme.textCrisp
                             readonly property int n: grp.modelData.rows.filter(function (r) { return r.source !== "holiday"; }).length
+                            textFormat: Text.PlainText
                             text: n === 0 ? "" : n === 1 ? qsTr("1 event") : qsTr("%1 events").arg(n)
-                            color: Theme.textDim
-                            font.family: Theme.fNum
+                            color: Theme.swaTextLabel
+                            font.family: Theme.swaNum; font.features: Theme.swaTnum
                             font.pixelSize: Theme.tLabel
                         }
                         HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -124,16 +127,16 @@ Item {
                             readonly property bool note: row.modelData.source === "holiday"
                             width: grp.width
                             height: row.note ? 32 : Theme.gramRowBase
-                            opacity: grp.past ? 0.55 : 1
+                            opacity: grp.past ? (Theme.rose ? 0.74 : 0.55) : 1
 
-                            SmoothRect {
+                            SmoothRect { property color swaInk: row.note ? "transparent" : Theme.swaFill(Theme.swaWashInk, Theme.aFaint); SwaPool {}
                                 anchors.fill: parent
                                 radius: Theme.r2
-                                color: row.note ? "transparent" : Theme.soften(Theme.text, Theme.aFaint)
+                                color: Theme.mxBleed ? "transparent" : row.note ? "transparent" : Theme.soften(Theme.swaWashInk, Theme.aFaint)
                                 border.width: Theme.hair
-                                border.color: row.note ? Theme.soften(Theme.tokenAccentPrimary, 0.30) : Theme.soften(Theme.text, Theme.aWash)
+                                border.color: Theme.mxBleed ? "transparent" : row.note ? Theme.soften(Theme.swaIcePrime, 0.30) : Theme.soften(Theme.swaWashInk, Theme.aWash)
                             }
-                            HoverWash { anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered; pressed: rt.pressed }
+                            HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: rh.hovered; pressed: rt.pressed }
                             Rectangle {
                                 x: Theme.s4; width: 4; height: parent.height - 2 * Theme.s4
                                 anchors.verticalCenter: parent.verticalCenter
@@ -146,9 +149,10 @@ Item {
                                 width: 132
                                 anchors.verticalCenter: parent.verticalCenter
                                 renderType: Theme.textCrisp
+                                textFormat: Text.PlainText
                                 text: ag.timeText(row.modelData)
-                                color: Theme.textMuted
-                                font.family: Theme.fNum
+                                color: Theme.swaTextSoft
+                                font.family: Theme.swaNum
                                 font.pixelSize: Theme.tLabel
                                 font.features: ({ "tnum": 1 })
                                 elide: Text.ElideRight
@@ -161,8 +165,9 @@ Item {
                                 Text {
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: (row.note ? "★  " : (row.modelData.source === "reminders" ? "⏰  " : "")) + row.modelData.title
-                                    color: row.note ? Theme.tokenAccentPrimary : (row.done ? Theme.textDim : Theme.text)
+                                    color: row.note ? Theme.swaIcePrime : (row.done ? Theme.swaTextLabel : Theme.swaTextValue)
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tBody
                                     font.strikeout: row.done
@@ -172,6 +177,7 @@ Item {
                                     visible: text.length > 0
                                     width: parent.width
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: {
                                         var bits = [];
                                         if (row.modelData.location) bits.push(row.modelData.location);
@@ -183,7 +189,7 @@ Item {
                                         if (row.modelData.tz) bits.push(row.modelData.baseStart + " " + (row.modelData.tzAbbr || row.modelData.tz));
                                         return bits.join("  ·  ");
                                     }
-                                    color: Theme.textDim
+                                    color: Theme.swaTextLabel
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                     elide: Text.ElideRight
@@ -204,14 +210,18 @@ Item {
                                 Text {
                                     anchors.verticalCenter: parent.verticalCenter
                                     renderType: Theme.textCrisp
+                                    textFormat: Text.PlainText
                                     text: row.modelData.calName || ""
-                                    color: Theme.textMuted
+                                    color: Theme.swaTextSoft
                                     font.family: Theme.fUi
                                     font.pixelSize: Theme.tCaption + 1
                                 }
                             }
                             HoverHandler { id: rh; cursorShape: Qt.PointingHandCursor }
-                            TapHandler { id: rt; onTapped: row.note ? ag.dayTapped(row.modelData.iso) : ag.eventTapped(row.modelData) }
+                            TapHandler { id: rt; onTapped: row.note ? ag.dayTapped(row.modelData.iso) : ag.eventTapped(row.modelData)
+                                         onDoubleTapped: if (!row.note) ag.eventOpened(row.modelData) }
+                            Rectangle { anchors.fill: parent; radius: 8; color: "transparent"; visible: !row.note && ag.chosenKey === row.modelData.id + "|" + (row.modelData.occ || row.modelData.iso)
+                                        border.width: 2; border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaRingInk, Theme.aFocus)) : Theme.soften(Theme.swaRingInk, Theme.aFocus) }
                             TapHandler { acceptedButtons: Qt.RightButton; onTapped: if (!row.note) ag.eventMenu(row.modelData) }
                         }
                     }
@@ -225,15 +235,16 @@ Item {
         visible: ag.groups.length === 0
         anchors.centerIn: parent
         spacing: Theme.s4
-        SetGlyph {
+        SetGlyph { mx: Theme.mx
             anchors.horizontalCenter: parent.horizontalCenter
-            name: "cal"; size: 32; color: Theme.textDim
+            name: "cal"; size: 32; color: Theme.swaTextLabel
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: ag.emptyTitle
-            color: Theme.textMuted
+            color: Theme.swaTextSoft
             font.family: Theme.fUi
             font.pixelSize: Theme.tHead
             font.weight: Font.DemiBold
@@ -242,8 +253,9 @@ Item {
             visible: ag.emptyHint.length > 0
             anchors.horizontalCenter: parent.horizontalCenter
             renderType: Theme.textCrisp
+            textFormat: Text.PlainText
             text: ag.emptyHint
-            color: Theme.textDim
+            color: Theme.swaTextLabel
             font.family: Theme.fUi
             font.pixelSize: Theme.tBody
         }

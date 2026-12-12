@@ -122,12 +122,13 @@ Item {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 84
-                SmoothRect {
+                RoseFace {
+                    asWell: true
                     anchors.fill: parent
                     radius: Theme.r1
-                    color: Theme.soften(Theme.void_, 0.55)
+                    color: Theme.soften(Theme.swaVoid, 0.55)
                     border.width: Theme.hair
-                    border.color: Theme.soften(Theme.text, Theme.aWash)
+                    border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
                 }
                 Canvas {
                     id: cv
@@ -165,6 +166,7 @@ Item {
                         ctx.lineWidth = 1;
                         ctx.stroke();
                     }
+                    property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
                     onPaint: {
                         var ctx = getContext("2d");
                         ctx.reset();
@@ -173,16 +175,16 @@ Item {
                         if (!h || !h.r) return;
                         var m = cv.peak(h);
                         // the three channels, each a translucent fill so where they overlap it reads as a mix
-                        cv.draw(ctx, h.r, m, Theme.soften(Theme.danger, 0.30), Theme.soften(Theme.danger, 0.75));
-                        cv.draw(ctx, h.g, m, Theme.soften(Theme.ok, 0.30), Theme.soften(Theme.ok, 0.75));
-                        cv.draw(ctx, h.b, m, Theme.soften(Theme.tealGlow, 0.30), Theme.soften(Theme.tealGlow, 0.75));
+                        cv.draw(ctx, h.r, m, Theme.soften(Theme.swaDangerMi, 0.30), Theme.soften(Theme.swaDangerMi, 0.75));
+                        cv.draw(ctx, h.g, m, Theme.soften(Theme.swaOkMi, 0.30), Theme.soften(Theme.swaOkMi, 0.75));
+                        cv.draw(ctx, h.b, m, Theme.soften(Theme.swaTealInk, 0.30), Theme.soften(Theme.swaTealInk, 0.75));
                     }
                 }
                 Text {
                     visible: !info.hist || !info.hist.r
                     anchors.centerIn: parent
                     text: qsTr("Reading…")
-                    color: Theme.textDim
+                    color: Theme.swaTextLabel
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp
@@ -194,21 +196,21 @@ Item {
                 spacing: Theme.s4
                 Text {
                     text: qsTr("Mean %1%").arg(info.hist ? Math.round(info.hist.mean * 100) : 0)
-                    color: Theme.textMuted
-                    font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                    color: Theme.swaTextSoft
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 }
                 Item { Layout.fillWidth: true }
                 Text {
                     readonly property real lo: info.hist ? info.hist.clipLow : 0
                     text: qsTr("Shadows %1%").arg((lo * 100).toFixed(lo > 0 && lo < 0.001 ? 2 : 1))
-                    color: lo > 0.02 ? Theme.warn : Theme.textMuted
-                    font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                    color: lo > 0.02 ? Theme.swaWarnMi : Theme.swaTextSoft
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 }
                 Text {
                     readonly property real hi: info.hist ? info.hist.clipHigh : 0
                     text: qsTr("Lights %1%").arg((hi * 100).toFixed(hi > 0 && hi < 0.001 ? 2 : 1))
-                    color: hi > 0.02 ? Theme.warn : Theme.textMuted
-                    font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
+                    color: hi > 0.02 ? Theme.swaWarnMi : Theme.swaTextSoft
+                    font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
                 }
             }
 
@@ -232,7 +234,7 @@ Item {
                                 Layout.preferredWidth: 92
                                 Layout.alignment: Qt.AlignTop
                                 text: kv.modelData[0]
-                                color: Theme.textMuted
+                                color: Theme.swaTextSoft
                                 font.family: Theme.fUi
                                 font.pixelSize: Theme.tCaption + 1
                                 elide: Text.ElideRight
@@ -241,8 +243,8 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 text: kv.modelData[1]
-                                color: Theme.text
-                                font.family: Theme.fNum
+                                color: Theme.swaTextValue
+                                font.family: Theme.swaNum
                                 font.pixelSize: Theme.tLabel
                                 font.features: ({ "tnum": 1 })
                                 wrapMode: Text.WrapAnywhere

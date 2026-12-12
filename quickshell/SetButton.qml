@@ -7,7 +7,7 @@
 //
 //   `danger`    the action destroys something or interrupts the session.
 //               Owner 2026-08-19 palette roles: MAGMA, not ice and not
-//               Theme.danger (errors). magma[5] `#ff7847` is the armed
+//               Theme.dangerMi (errors). magma[5] `#ff7847` is the armed
 //               fill; magma[0] `#f7a83b` is the armed label. REQUIRES A
 //               SECOND CLICK, in place, with the label changed to say
 //               what will happen. Not a modal dialogue: a dialogue is a
@@ -40,7 +40,7 @@ Item {
     property string text: ""
     property string glyph: ""
     property bool danger: false
-    // ── THE PAGE NEEDS A PRIMARY ─────────────────────────────
+    // ── TRK-3645 · THE PAGE NEEDS A PRIMARY ─────────────────────────────
     // Owner ruling 2026-09-01. A Settings page had no way to say which
     // control is the one you came for: "Save changes" (which COMMITS the
     // page) and "Reload shell" (disabled) drew identically at rest, both a
@@ -57,6 +57,8 @@ Item {
     // accented"; decided for the owner and logged): `primary` no longer paints anything. It is kept
     // so the pages that set it do not break, and the face it used to get is the face every button has.
     property bool primary: false
+    // Midnight Ink .btn.second: a matte tile with a hairline, no ice fill (Reset / Discard / Reset to defaults)
+    property bool second: false
     // 2026-11-25 instrument family: quiet variant (hairline, no ground) and
     // the compact size. Both default off, so every existing call is unchanged.
     // ROUND 2: `ghost` and `small` no longer change the button either (same face, edge, height,
@@ -125,7 +127,7 @@ Item {
     // (glacier[6] × tealGlow 0.30); lip stays glacier[0]. Magma numbers
     // do not move.
     property real tone: 0.35
-    // 5 px sheen only: glacier peak toward swirl teal glow.
+    // TRK-3060 — 5 px sheen only: glacier peak toward swirl teal glow.
     // Mix at the call site. Both args are already `property color`.
     readonly property color markDanger: Theme.paintLayers.magma[5]
     readonly property color markDangerCap: Theme.paintLayers.magma[0]
@@ -139,7 +141,7 @@ Item {
     // ruling is about: it is what the user sees BEFORE the first tap.
     readonly property bool _dangerRest: btn.danger && !btn._armed
 
-    // primary paints only when nothing louder is happening.
+    // TRK-3645 — primary paints only when nothing louder is happening.
     // `danger` and `_armed` both outrank it, so a destructive button never
     // acquires an inviting glacier ground by a caller setting both flags.
     readonly property bool _primaryRest: btn.primary && !btn.danger && !btn._armed
@@ -257,9 +259,9 @@ Item {
     //   primary              lit accent ground, ink label
     //   ghost                no ground, hairline edge
     //   danger               ember family; arms on the first press (unchanged)
-    // ROUND 2 · ONE STYLE (2026-11-28): every variant now has the SAME face (Theme.textDim at aWash),
-    // the same edge (Theme.lookSeam at aStrong), the same 32 px height and the same padding, glyph and
-    // type, and differs only in INK: neutral Theme.text for default / primary / ghost, the danger ink
+    // ROUND 2 · ONE STYLE (2026-11-28): every variant now has the SAME face (Theme.textLabel at aWash),
+    // the same edge (Theme.uiSeam at aStrong), the same 32 px height and the same padding, glyph and
+    // type, and differs only in INK: neutral Theme.textValue for default / primary / ghost, the danger ink
     // for danger. The states keep their own paint: armed (the ember fill and edge, DemiBold, the
     // confirm label), focus (the 2 px ring), busy (the dots), done, disabled (face at 0.4).
     // Press / busy / armed / done logic above is untouched; only paint moved.
@@ -270,38 +272,97 @@ Item {
     readonly property bool _lit: hov.hovered
     readonly property bool _down: tap.pressed
     readonly property bool _off: !btn.enabled
-    readonly property color _dangerInk: Theme.danger
+    readonly property color _dangerInk: Theme.dangerMi
+    // ROSE (#97): the button is a plate (rim at rest, the rim wakes on hover, ON = the light from below). A dangerous
+    // button is the copper plate (destructive keys are warm all over); ARMED lights it.
+    // THEME ROLLOUT: a dangerous key is EMBER at rest (gold means on; a destructive key must never read as on)
+    readonly property color _roseInk: btn.danger && !btn._done ? (btn._armed || btn._lit ? Theme.roseHeatHot : (Theme.mx ? Theme.mxEmber : Theme.weaveGlow))
+                                    : (btn._on || btn._lit ? Theme.roseWhite : Theme.swText)
 
-    SmoothRect {
+    // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): secondary = a black pool (hover deepens + spreads, press settles 1 px,
+    // focus = a 1.5 px white ring); PRIMARY = the one solid-white object with black text; armed = solid white too (the
+    // second click); danger is told by its words and a HOT tag, never a colour; selected = the deepest pool.
+    readonly property bool bleed: Theme.mxBleed
+    readonly property bool _bSolid: (btn._primaryRest && !btn._off) || btn._armed     // disabled = never the solid white: the normal pool with lower white text
+
+    RoseFace {
         id: face
+        bare: btn.bleed
+        on: btn._on || btn._armed
+        hot: btn._lit || (Theme.mx && btn._primaryRest)     // THEME ROLLOUT: the primary key rests one step up (its lip brighter)
+        // THEME ROLLOUT: under the pointer the key's own lip brightens (MxRaised hot) - the light means ON, never hover
+        edgeInk: btn._lit && !btn.danger && !btn._on && !btn._off && !Theme.mx ? Theme.soften(Theme.weave, 0.5) : "transparent"      // copper weave: hover edge
+        pressed: btn._down
+        heat: btn.danger
+        small: true
+        raised: true                                    // 12-11 three blacks: a button is the RAISED black
         anchors.fill: parent
         radius: Theme.r1
-        opacity: btn._off ? 0.4 : 1
+        opacity: btn._off && !btn.bleed ? 0.4 : 1
         color: btn._armed ? Theme.soften(btn._dangerInk, 0.34)
              : btn._on ? Theme.soften(Theme.accent, Theme.aRim)
-             : Theme.soften(Theme.textDim, Theme.aWash)
+             : Theme.soften(Theme.swLabel, Theme.aWash)
         border.width: btn.activeFocus && !btn._off ? Theme.focusW : 1
         // FOCUS is one ring for every button, danger too (round 2, KIT.md): focus is not danger.
         border.color: btn.activeFocus && !btn._off
-                      ? (btn.danger ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : Theme.soften(Theme.copper, 0.9))     // copper weave: keyboard ring (danger stays as it was)
+                      ? (btn.danger ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus) : Theme.threeBlacks ? Theme.tbFocusRim : Theme.soften(Theme.weave, 0.9))     // keyboard ring: cream (12-11), danger as it was
                     : btn._armed ? Theme.soften(btn._dangerInk, 0.95)
                     : btn._on ? Theme.soften(Theme.accent, Theme.aFocus)
-                    : (btn._lit && !btn.danger) ? Theme.soften(Theme.copper, 0.5)     // copper weave: hover edge
-                    : Theme.soften(Theme.lookSeam, Theme.aStrong)
+                    : (btn._lit && !btn.danger) ? (Theme.mx ? Theme.mxA(Theme.mxWarm, 0.30) : Theme.soften(Theme.weave, 0.5))     // copper weave: hover edge (master: the warm white)
+                    : Theme.soften(Theme.uiSeam, Theme.aStrong)
 
+        // (bleed pools)
+        Item {
+            id: bface
+            visible: btn.bleed
+            z: -1
+            anchors.fill: parent
+            transform: Translate { y: btn._down && !btn._bSolid ? 1 : 0 }
+            MbPool { anchors.fill: parent; visible: !btn._bSolid; kind: btn._on ? "deep" : (Theme.glassRich ? "soft" : "tile"); plain: false; radius: Theme.r1; wear: false
+                feather: Theme.mbRow; hover: btn._lit || btn._down; focused: btn.activeFocus && !btn._off }
+            Rectangle { anchors.fill: parent; visible: btn._bSolid; radius: Theme.r1; antialiasing: true
+                color: btn._lit && !btn._down ? Theme.mbT1 : Theme.mbW
+                Behavior on color { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } } }
+            Rectangle { visible: btn._bSolid && btn.activeFocus && !btn._off; anchors.fill: parent; anchors.margins: -4.5; radius: Theme.r1 + 4.5; antialiasing: true
+                color: "transparent"; border.width: 1.5; border.color: Theme.mbW }
+            MbDot { visible: btn._on && !btn._bSolid; x: parent.width - 11; y: 5 }
+        }
         HoverWash {
+            visible: !Theme.rose && !btn.bleed
             anchors.fill: parent
             radius: face.radius
             hovered: btn._lit
             pressed: btn._down
         }
 
+        // .btn.second = control fill + the top sheen + the CONTROL hairline (polish-1207 P1: it was wearing the
+        // big-well .07 line and had no sheen, so a Reset / Discard button read as a flat patch)
+        SmoothRect { visible: !btn.bleed && Theme.rose && btn.second && !btn.primary && !btn.danger && !Theme.threeBlacks; anchors.fill: parent; radius: face.radius
+            color: Theme.threeBlacks ? (btn._lit ? Theme.tbRaisedHotTop : Theme.tbRaisedTop) : btn._lit ? Theme.matteControlHover : Theme.matteControl; border.width: 1
+            border.color: Theme.threeBlacks ? (btn._lit ? Theme.tbEdgeHot : Theme.tbEdgeRaised) : btn._lit ? Qt.rgba(200/255, 220/255, 255/255, 0.20) : Theme.matteHairStrong
+            opacity: btn._off ? 0.4 : 1
+            Rectangle { x: face.radius; y: 1; width: Math.max(0, parent.width - 2 * face.radius); height: 1
+                color: btn._lit ? Theme.matteSheenHi : Theme.matteSheen } }
+        // 12-11 CRYSTAL (owner ~2:05 AM): a Raised button wears the sapphire crystal over its Raised black base (the label
+        // keeps its contrast on the black): the bevelled pearl rim, one specular line, the faint foot; ON = cream light.
+        CrystalCap {
+            visible: !btn.bleed && Theme.threeBlacks && Theme.rose && !btn.danger && !Theme.mx     // THEME ROLLOUT: the master's Raised key is a plain lit-lip black (MxRaised via the face), no crystal rim
+            anchors.fill: parent; radius: face.radius
+            on: btn._on; hot: btn._lit; pressed: btn._down; solid: false
+            opacity: btn._off ? 0.4 : 1
+        }
+        // Midnight Ink: the primary button carries the top highlight (a lit 1 px line) and an ice-dim edge
+        Rectangle { visible: !btn.bleed && Theme.rose && btn.primary && !btn._off && !btn.danger && !Theme.threeBlacks; x: Theme.r1; y: 1; width: parent.width - 2 * Theme.r1; height: 1
+            color: Qt.rgba(1, 1, 1, 0.30) }
+        SmoothRect { visible: !btn.bleed && Theme.rose && btn.primary && !btn._off && !btn.danger && !Theme.threeBlacks; anchors.fill: parent; radius: face.radius; color: "transparent"
+            border.width: 1; border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.55) }
+
         Row {
             anchors.centerIn: parent
             spacing: btn._gap
             // the shared glyph (SetGlyph: the same drawing, weight and ink as the menus and the rows;
             // it was NyxIcon's pixel-snapped painter, a second rendering of the same glyphs)
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 visible: btn.icon !== "" && !btn.busy
                 anchors.verticalCenter: parent.verticalCenter
                 name: btn.icon !== "" ? btn.icon : "gear"
@@ -309,7 +370,7 @@ Item {
                 color: label.color
             }
             // a legacy Font Awesome glyph is drawn as its house-glyph twin, never as the font
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 visible: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 name: SetIcons.faGlyph(btn.glyph) || "gear"
@@ -320,7 +381,7 @@ Item {
                 id: spinner
                 anchors.verticalCenter: parent.verticalCenter
                 visible: btn.busy
-                spacing: 3
+                spacing: Theme.s1
                 property int step: 0
                 Timer {
                     interval: 160; repeat: true
@@ -332,7 +393,7 @@ Item {
                     Rectangle {
                         required property int index
                         width: 4; height: 4; radius: 2
-                        color: index === spinner.step ? Theme.text : Theme.soften(Theme.textDim, Theme.aRule)
+                        color: btn.bleed ? (index === spinner.step ? (btn._bSolid ? Theme.mbK0 : Theme.mbW) : Theme.mbT3) : index === spinner.step ? (Theme.rose ? Theme.roseBlush : Theme.textValue) : Theme.soften(Theme.washDim, Theme.aRule)
                     }
                 }
             }
@@ -342,8 +403,12 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: btn._label
                 // focus does not hide danger (round 2): only the armed state (its ember fill) turns the label to text
-                color: btn.danger && !btn._done ? (btn._armed ? Theme.text : btn._dangerInk)
-                                                : Theme.text
+                color: btn.bleed ? (btn._bSolid ? Theme.mbK0 : btn._off ? Theme.mbT3 : Theme.mbW)
+                     : Theme.rose ? btn._roseInk
+                     : btn.danger && !btn._done ? (btn._armed ? Theme.textValue : btn._dangerInk)
+                                                : Theme.swText
+                style: Theme.rose && face.on ? Text.Raised : Text.Normal
+                styleColor: Theme.roseShadowInk
                 font.family: Theme.fUi
                 font.pixelSize: btn._compact ? Theme.tLabel : Theme.tBody
                 font.weight: btn._armed ? Font.DemiBold : Font.Medium
@@ -351,6 +416,7 @@ Item {
         }
     }
 
+    RoseRing { shown: Theme.rose && btn.activeFocus && !btn._off && !btn.bleed }     // off: the face draws its own ring
     HoverHandler {
         id: hov
         enabled: btn.enabled && !btn.busy
@@ -364,7 +430,7 @@ Item {
         }
     }
 
-    KitTip { hovered: hov.hovered; text: btn._tipText; kbd: btn.keys }
+    KitTip { mx: Theme.mx; hovered: hov.hovered; text: btn._tipText; kbd: btn.keys }
 
     activeFocusOnTab: btn.enabled
     // B7: the visible label, else (icon-only) the title of the row it sits in

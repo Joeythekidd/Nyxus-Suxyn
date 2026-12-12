@@ -34,7 +34,7 @@ ColumnLayout {
     Item {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        SetEtch { anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.void_, 0.34) }
+        SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLineSoft; fill: FaceKit.a(Theme.swaVoid, 0.34) }
         // column header
         RowLayout {
             id: sensHead
@@ -98,9 +98,10 @@ ColumnLayout {
                 width: sensList.width - Theme.s4
                 height: modelData.head ? 32 : ((modelData.ch && (modelData.ch.note || (modelData.ch.raw && modelData.ch.raw !== modelData.ch.label))) ? 36 : 28)
                 HoverHandler { id: srHov }
-                TapHandler { onTapped: { sensList.forceActiveFocus(); win.sensSel = sr.modelData.key; } }
+                TapHandler { id: rfTap1; onTapped: { sensList.forceActiveFocus(); win.sensSel = sr.modelData.key; } }
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { win.sensSel = sr.modelData.key; win.sensMenu(sr.modelData); } }
-                Rectangle {
+                RoseFace {
+                    plain: true; asRow: true; on: win.sensSel === sr.modelData.key; pressed: rfTap1.pressed; hot: srHov.hovered; rowLit: sensList.activeFocus ? 0.5 : 0.28
                     anchors.fill: parent
                     anchors.topMargin: 1
                     anchors.bottomMargin: 1
@@ -119,6 +120,7 @@ ColumnLayout {
                     spacing: Theme.s3
                     Text {
                         renderType: Theme.textCrisp
+                        textFormat: Text.PlainText
                         text: sr.modelData.head ? String(sr.modelData.label).toUpperCase() : ""
                         color: FaceKit.instAcc
                         font.family: Theme.fUi
@@ -129,6 +131,7 @@ ColumnLayout {
                     Text {
                         renderType: Theme.textCrisp
                         Layout.fillWidth: true
+                        textFormat: Text.PlainText
                         text: sr.modelData.head ? sr.modelData.sub : ""
                         color: FaceKit.instDim
                         font.family: Theme.fUi
@@ -149,8 +152,9 @@ ColumnLayout {
                         Text {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
+                            textFormat: Text.PlainText
                             text: sr.ch ? sr.ch.label : ""
-                            color: Theme.text
+                            color: Theme.swaText
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tLabel
                             elide: Text.ElideRight
@@ -159,6 +163,7 @@ ColumnLayout {
                             renderType: Theme.textCrisp
                             Layout.fillWidth: true
                             visible: !!(sr.ch && (sr.ch.note || (sr.ch.raw && sr.ch.raw !== sr.ch.label)))
+                            textFormat: Text.PlainText
                             text: sr.ch ? (sr.ch.note ? sr.ch.note : (sr.ch.raw && sr.ch.raw !== sr.ch.label ? sr.ch.raw : "")) : ""
                             color: FaceKit.instDim
                             font.family: Theme.fUi
@@ -194,8 +199,8 @@ ColumnLayout {
                         Layout.preferredWidth: 92
                         horizontalAlignment: Text.AlignRight
                         text: !sr.ch ? "" : (sr.ch.kind === "cool" ? (sr.ch.value + " / " + sr.ch.max) : win.fmtSens(sr.ch.kind, sr.ch.value))
-                        color: sr.hot ? win.heatGlow : Theme.text
-                        font.family: Theme.fNum
+                        color: sr.hot ? win.heatGlow : Theme.swaText
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tLabel
                         font.weight: Theme.wStrong
                         font.features: ({ "tnum": 1 })
@@ -206,7 +211,7 @@ ColumnLayout {
                         horizontalAlignment: Text.AlignRight
                         text: sr.ch && sr.ch.kind !== "cool" && win.sensLo[sr.ch.id] !== undefined ? win.fmtSens(sr.ch.kind, win.sensLo[sr.ch.id]) : "—"
                         color: FaceKit.instMuted
-                        font.family: Theme.fNum
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tCaption
                         font.features: ({ "tnum": 1 })
                     }
@@ -216,7 +221,7 @@ ColumnLayout {
                         horizontalAlignment: Text.AlignRight
                         text: sr.ch && sr.ch.kind !== "cool" && win.sensHi[sr.ch.id] !== undefined ? win.fmtSens(sr.ch.kind, win.sensHi[sr.ch.id]) : "—"
                         color: FaceKit.instMuted
-                        font.family: Theme.fNum
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tCaption
                         font.features: ({ "tnum": 1 })
                     }
@@ -234,7 +239,7 @@ ColumnLayout {
                             return "—";
                         }
                         color: FaceKit.instDim
-                        font.family: Theme.fNum
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tMicro
                         font.features: ({ "tnum": 1 })
                         elide: Text.ElideRight

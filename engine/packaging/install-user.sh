@@ -34,7 +34,9 @@ BUILD_DIR="${BUILD_DIR:-${HOME}/.cache/nyxus-media-build/${ID}}"
 echo "== build ${ID} in ${BUILD_DIR}"
 cmake -S "$ENGINE" -B "$BUILD_DIR" -G Ninja -DCMAKE_BUILD_TYPE=Release \
       -DNYXUS_MEDIA_BUILD="$ID" -DCMAKE_INSTALL_PREFIX="$PREFIX" >/dev/null
-nice -n 10 cmake --build "$BUILD_DIR" -j"$(( $(nproc) > 2 ? $(nproc) - 2 : 1 ))"
+# NYXUS_MEDIA_JOBS / NYXUS_MEDIA_NICE: keep a desktop responsive while it builds (e.g. 4 / 19).
+JOBS="${NYXUS_MEDIA_JOBS:-$(( $(nproc) > 2 ? $(nproc) - 2 : 1 ))}"
+nice -n "${NYXUS_MEDIA_NICE:-10}" cmake --build "$BUILD_DIR" -j"$JOBS"
 got="$("$BUILD_DIR/nyxus-media-app" --version)"
 [[ "$got" == "nyxus-media-app ${ID}" ]] || { echo "build id mismatch: $got" >&2; exit 1; }
 echo "== install to ${PREFIX}"

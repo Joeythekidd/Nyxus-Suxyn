@@ -210,7 +210,7 @@ AppWindow {
         var it = ed.items[i];
         if (!it) return null;
         var b = Doc.bbox(it);
-        return { type: it.type, x: b.x, y: b.y, w: b.w, h: b.h, amount: it.amount || 0, color: it.color || ContentPalette.white1,
+        return { type: it.type, x: b.x, y: b.y, w: b.w, h: b.h, amount: it.amount || 0, color: it.color || "#fff",
                  text: it.text || "", size: it.size || 0, bg: it.bg === true };
     }
 
@@ -313,7 +313,7 @@ AppWindow {
     }
     property real editSize: 24
     property bool editBg: false
-    property color editColor: ContentPalette.white2
+    property color editColor: "#ffffff"
     function finishText() {
         if (!ed.textEditing) return;
         ed.textEditing = false;
@@ -332,10 +332,10 @@ AppWindow {
         keys.forceActiveFocus();
     }
     function cancelText() { ed.textEditing = false; keys.forceActiveFocus(); }
-    Text {   // pixel-lint: type — measuring text for screenshot annotations: must match the canvas painter (ShotDoc.paintAll), content not interface
+    Text {
         id: meas
         visible: false
-        font.family: Theme.fUi   // pixel-lint: type — screenshot annotation text is content: measured, edited and painted (ShotDoc.paintAll) in ONE family at any size
+        font.family: Theme.fUi
         font.weight: Font.Medium
         renderType: Text.QtRendering
     }
@@ -694,12 +694,13 @@ AppWindow {
     // ══════════════════════════════════════════════════════════════
     // LAYOUT
     // ══════════════════════════════════════════════════════════════
-    component ToolBtn: SmoothRect {
+    component ToolBtn: RoseFace { bare: Theme.mxBleed; SwaPlate {}
+        small: true; hot: tbHov.hovered; pressed: tbTap.pressed; rimRest: 0
         id: tb
         property string glyph: ""
         property string tip: ""
         property string tool: ""
-        property bool on: false
+        
         property bool off: false
         signal tapped()
         implicitWidth: 34
@@ -708,15 +709,15 @@ AppWindow {
         height: implicitHeight
         radius: Theme.r1
         opacity: tb.off ? 0.4 : 1
-        color: tb.on ? Theme.soften(Theme.accent, 0.30)
-             : Theme.soften(Theme.textDim, tbTap.pressed ? Theme.aFocus : tbHov.hovered ? Theme.aRim : 0)
+        color: tb.on ? Theme.soften(Theme.swaAccFill, 0.30)
+             : Theme.soften(Theme.swaTextLabel, tbTap.pressed ? Theme.aFocus : tbHov.hovered ? Theme.aRim : 0)
         border.width: Theme.hair
-        border.color: tb.on ? Theme.soften(Theme.accent, 0.9) : "transparent"
-        SetGlyph {
+        border.color: tb.on ? Theme.soften(Theme.swaAccFill, 0.9) : "transparent"
+        SetGlyph { mx: Theme.mx
             anchors.centerIn: parent
             name: tb.glyph
             size: 16
-            color: tb.on || tbHov.hovered ? Theme.text : Theme.textMuted
+            color: tb.on || tbHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft
         }
         HoverHandler {
             id: tbHov
@@ -729,7 +730,7 @@ AppWindow {
 
     component Swatch: Item {
         id: sw
-        property string value: ContentPalette.white2
+        property string value: "#ffffff"
         property bool on: false
         signal picked()
         implicitWidth: 24
@@ -741,7 +742,7 @@ AppWindow {
             width: 16; height: 16; radius: 8
             color: sw.value
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.text, 0.35)
+            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaTextValue, 0.35)
         }
         Rectangle {
             anchors.centerIn: parent
@@ -749,7 +750,7 @@ AppWindow {
             width: 22; height: 22; radius: 11
             color: "transparent"
             border.width: sw.on ? 2 : Theme.hair
-            border.color: sw.on ? Theme.accent : Theme.soften(Theme.text, 0.5)
+            border.color: sw.on ? Theme.swaAccInk : Theme.soften(Theme.swaTextValue, 0.5)
         }
         HoverHandler { id: swHov; cursorShape: Qt.PointingHandCursor }
         TapHandler { onTapped: sw.picked() }
@@ -795,7 +796,7 @@ AppWindow {
                     mipmap: true
                 }
             }
-            ShaderEffectSource {   // pixel-lint: soft — the screenshot editor's blur tool: the texture is reduced on purpose, that is the blur
+            ShaderEffectSource {
                 id: shrunk
                 visible: false
                 width: bh.width
@@ -814,7 +815,7 @@ AppWindow {
                 autoPaddingEnabled: false
             }
         }
-        ShaderEffectSource {   // pixel-lint: soft — the screenshot editor's pixelate tool: the texture is reduced on purpose, that is the effect
+        ShaderEffectSource {
             visible: !rd.isBlur
             anchors.fill: parent
             sourceItem: rd.baseItem
@@ -841,11 +842,12 @@ AppWindow {
             radius: tm.g ? tm.g.size * 0.28 : 0
             color: tm.g ? tm.g.color : "transparent"
         }
-        Text {   // pixel-lint: type — screenshot annotation text: content, matched to the canvas painter
+        Text {
             x: tm.padX
             y: tm.padY
+            textFormat: Text.PlainText
             text: tm.g ? tm.g.text : ""
-            font.family: Theme.fUi   // pixel-lint: type — screenshot annotation text is content: measured, edited and painted (ShotDoc.paintAll) in ONE family at any size
+            font.family: Theme.fUi
             font.weight: Font.Medium
             font.pixelSize: tm.g ? tm.g.size : 12
             color: tm.g ? (tm.g.bg ? Doc.contrast(tm.g.color) : tm.g.color) : "transparent"
@@ -991,7 +993,7 @@ AppWindow {
                 Text {
                     visible: ed.optTool === "blur" || ed.optTool === "pixel"
                     text: qsTr("Redactions use the picture's own pixels, so they cannot be peeled off.")
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     renderType: Theme.textCrisp
@@ -1001,8 +1003,8 @@ AppWindow {
                     spacing: Theme.s4
                     Text {
                         text: ed.cropDraft ? qsTr("%1 × %2 px").arg(Math.round(ed.cropDraft.w)).arg(Math.round(ed.cropDraft.h)) : ""
-                        color: Theme.text
-                        font.family: Theme.fNum
+                        color: Theme.swaTextValue
+                        font.family: Theme.swaNum
                         font.pixelSize: Theme.tLabel
                         font.features: ({ "tnum": 1 })
                         renderType: Theme.textCrisp
@@ -1021,14 +1023,15 @@ AppWindow {
             }
 
             // ── the well ────────────────────────────────────────────────
-            SmoothRect {
+            RoseFace {
+                asWell: true; roseRadius: Theme.rPlate; poolA: 0.22
                 id: well
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 radius: Theme.r2
-                color: Theme.void_
+                color: Theme.swaVoid
                 border.width: Theme.hair
-                border.color: Theme.soften(Theme.lookSeam, Theme.aRule)
+                border.color: Theme.soften(Theme.swaSeamInk, Theme.aRule)
                 clip: true
 
                 Flickable {
@@ -1056,7 +1059,7 @@ AppWindow {
                                 anchors.margins: -Theme.hair
                                 color: "transparent"
                                 border.width: Theme.hair
-                                border.color: Theme.soften(Theme.text, 0.18)
+                                border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.18)
                             }
 
                             Item {
@@ -1105,6 +1108,7 @@ AppWindow {
                                             anchors.fill: parent
                                             canvasSize: Qt.size(Math.max(1, ed.iw), Math.max(1, ed.ih))
                                             renderTarget: Canvas.Image
+                                            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
                                             onPaint: {
                                                 var ctx = getContext("2d");
                                                 var list = [];
@@ -1152,7 +1156,7 @@ AppWindow {
                                             anchors.margins: -2 * ed.px1
                                             color: "transparent"
                                             border.width: ed.px1
-                                            border.color: Theme.accent
+                                            border.color: Theme.mxBleed ? Theme.swaRing(Theme.swaAccInk) : Theme.swaAccInk
                                         }
                                     }
                                     Repeater {
@@ -1161,11 +1165,11 @@ AppWindow {
                                             required property var modelData
                                             width: 9 * ed.px1
                                             height: 9 * ed.px1
-                                            x: Theme.px(modelData.x - width / 2)
-                                            y: Theme.px(modelData.y - height / 2)
-                                            color: Theme.text
+                                            x: modelData.x - width / 2
+                                            y: modelData.y - height / 2
+                                            color: Theme.swaTextValue
                                             border.width: ed.px1
-                                            border.color: Theme.accent
+                                            border.color: Theme.mxBleed ? "transparent" : Theme.swaAccInk
                                         }
                                     }
 
@@ -1175,15 +1179,15 @@ AppWindow {
                                         visible: ed.tool === "crop" && ed.cropDraft !== null
                                         anchors.fill: parent
                                         readonly property var d: ed.cropDraft ? ed.cropDraft : ({ x: 0, y: 0, w: 0, h: 0 })
-                                        Rectangle { x: 0; y: 0; width: parent.width; height: cropUi.d.y; color: Theme.soften(Theme.void_, 0.62) }
-                                        Rectangle { x: 0; y: cropUi.d.y + cropUi.d.h; width: parent.width; height: Math.max(0, parent.height - y); color: Theme.soften(Theme.void_, 0.62) }
-                                        Rectangle { x: 0; y: cropUi.d.y; width: cropUi.d.x; height: cropUi.d.h; color: Theme.soften(Theme.void_, 0.62) }
-                                        Rectangle { x: cropUi.d.x + cropUi.d.w; y: cropUi.d.y; width: Math.max(0, parent.width - x); height: cropUi.d.h; color: Theme.soften(Theme.void_, 0.62) }
+                                        Rectangle { x: 0; y: 0; width: parent.width; height: cropUi.d.y; color: Theme.soften(Theme.swaVoid, 0.62) }
+                                        Rectangle { x: 0; y: cropUi.d.y + cropUi.d.h; width: parent.width; height: Math.max(0, parent.height - y); color: Theme.soften(Theme.swaVoid, 0.62) }
+                                        Rectangle { x: 0; y: cropUi.d.y; width: cropUi.d.x; height: cropUi.d.h; color: Theme.soften(Theme.swaVoid, 0.62) }
+                                        Rectangle { x: cropUi.d.x + cropUi.d.w; y: cropUi.d.y; width: Math.max(0, parent.width - x); height: cropUi.d.h; color: Theme.soften(Theme.swaVoid, 0.62) }
                                         Rectangle {
                                             x: cropUi.d.x; y: cropUi.d.y; width: cropUi.d.w; height: cropUi.d.h
                                             color: "transparent"
                                             border.width: ed.px1
-                                            border.color: Theme.text
+                                            border.color: Theme.mxBleed ? Theme.swaRing(Theme.swaTextValue) : Theme.swaTextValue
                                         }
                                         // rule of thirds
                                         Repeater {
@@ -1191,11 +1195,11 @@ AppWindow {
                                             delegate: Rectangle {
                                                 required property int index
                                                 readonly property bool vert: index < 2
-                                                x: Theme.px(vert ? cropUi.d.x + cropUi.d.w * (index + 1) / 3 : cropUi.d.x)
-                                                y: Theme.px(vert ? cropUi.d.y : cropUi.d.y + cropUi.d.h * (index - 1) / 3)
+                                                x: vert ? cropUi.d.x + cropUi.d.w * (index + 1) / 3 : cropUi.d.x
+                                                y: vert ? cropUi.d.y : cropUi.d.y + cropUi.d.h * (index - 1) / 3
                                                 width: vert ? ed.px1 : cropUi.d.w
                                                 height: vert ? cropUi.d.h : ed.px1
-                                                color: Theme.soften(Theme.text, 0.35)
+                                                color: Theme.soften(Theme.swaTextValue, 0.35)
                                             }
                                         }
                                         Repeater {
@@ -1204,11 +1208,11 @@ AppWindow {
                                                 required property var modelData
                                                 width: 10 * ed.px1
                                                 height: 10 * ed.px1
-                                                x: Theme.px(cropUi.d.x + cropUi.d.w * modelData[0] - width / 2)
-                                                y: Theme.px(cropUi.d.y + cropUi.d.h * modelData[1] - height / 2)
-                                                color: Theme.text
+                                                x: cropUi.d.x + cropUi.d.w * modelData[0] - width / 2
+                                                y: cropUi.d.y + cropUi.d.h * modelData[1] - height / 2
+                                                color: Theme.swaTextValue
                                                 border.width: ed.px1
-                                                border.color: Theme.accent
+                                                border.color: Theme.mxBleed ? "transparent" : Theme.swaAccInk
                                             }
                                         }
                                     }
@@ -1218,9 +1222,9 @@ AppWindow {
                                         visible: ed.ocrDraft !== null
                                         x: ed.ocrDraft ? ed.ocrDraft.x : 0; y: ed.ocrDraft ? ed.ocrDraft.y : 0
                                         width: ed.ocrDraft ? ed.ocrDraft.w : 0; height: ed.ocrDraft ? ed.ocrDraft.h : 0
-                                        color: Theme.soften(Theme.copper, 0.14)
+                                        color: Theme.soften(Theme.swaWeave, 0.14)
                                         border.width: 2 * ed.px1
-                                        border.color: Theme.copper
+                                        border.color: Theme.mxBleed ? "transparent" : Theme.swaWeave
                                     }
 
                                     // caret box + editor
@@ -1230,22 +1234,22 @@ AppWindow {
                                         y: ed.editY
                                         width: Math.max(tedit.contentWidth, ed.editSize * 2) + 2 * tpadX
                                         height: tedit.contentHeight + 2 * tpadY
-                                        readonly property real tpadX: ed.editBg ? Theme.px(ed.editSize * 0.45) : 0
-                                        readonly property real tpadY: ed.editBg ? Theme.px(ed.editSize * 0.25) : 0
+                                        readonly property real tpadX: ed.editBg ? ed.editSize * 0.45 : 0
+                                        readonly property real tpadY: ed.editBg ? ed.editSize * 0.25 : 0
                                         radius: ed.editBg ? ed.editSize * 0.28 : 0
                                         color: ed.editBg ? ed.editColor : "transparent"
                                         border.width: ed.px1
-                                        border.color: Theme.accent
-                                        TextEdit {   // pixel-lint: type — screenshot annotation editor: content, matched to the canvas painter
+                                        border.color: Theme.mxBleed ? "transparent" : Theme.swaAccInk
+                                        TextEdit {
                                             id: tedit
                                             x: parent.tpadX
                                             y: parent.tpadY
                                             width: Math.max(contentWidth + 4, ed.editSize * 2)
-                                            font.family: Theme.fUi   // pixel-lint: type — screenshot annotation text is content: measured, edited and painted (ShotDoc.paintAll) in ONE family at any size
+                                            font.family: Theme.fUi
                                             font.weight: Font.Medium
                                             font.pixelSize: ed.editSize
                                             color: ed.editBg ? Doc.contrast(ed.editColor) : ed.editColor
-                                            selectionColor: Theme.accent
+                                            selectionColor: Theme.swaAccInk
                                             renderType: Text.QtRendering
                                             wrapMode: TextEdit.NoWrap
                                             Keys.onPressed: function (ev) {
@@ -1327,8 +1331,9 @@ AppWindow {
                 spacing: Theme.s5
                 Text {
                     Layout.fillWidth: true
+                    textFormat: Text.PlainText
                     text: ed.note !== "" && ed.hint === "" ? ed.note : (ed.hint !== "" ? ed.hint : (ed.toolHints[ed.tool] || ""))
-                    color: Theme.textMuted
+                    color: Theme.swaTextSoft
                     font.family: Theme.fUi
                     font.pixelSize: Theme.tCaption + 1
                     elide: Text.ElideRight
@@ -1337,8 +1342,8 @@ AppWindow {
                 Text {
                     text: (ed.crop ? qsTr("Crop %1 × %2").arg(ed.crop.w).arg(ed.crop.h) + "   ·   " : "")
                           + (ed.items.length === 1 ? qsTr("1 mark") : qsTr("%1 marks").arg(ed.items.length)) + "   ·   " + Math.round(ed.zoom * 100) + "%"
-                    color: Theme.textDim
-                    font.family: Theme.fNum
+                    color: Theme.swaTextLabel
+                    font.family: Theme.swaNum
                     font.pixelSize: Theme.tLabel
                     font.features: ({ "tnum": 1 })
                     renderType: Theme.textCrisp

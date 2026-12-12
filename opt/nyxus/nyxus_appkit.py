@@ -67,8 +67,8 @@ sys.path.insert(0, os.environ.get("NYXUS_APP_DIR") or "/opt/nyxus")
 # files, and this one already has a home.
 _OS_RELEASE = Path("/etc/os-release")
 PROJECT = "Nyxus Suxyn"
-WEBSITE = "https://github.com/Joeythekidd/Nyxus-Suxyn"
-COPYRIGHT = "© 2026 Joseph A. Sierengowski"
+WEBSITE = "https://github.com/sierengowskisierengowski-cpu/Nyxus-Suxyn"
+COPYRIGHT = "© 2026 the owner A. Sierengowski"
 LICENSE_HINT = "NYX-J5W-2026-SIERENGOWSKI-LOCKED"
 
 STATE = Path(os.path.expanduser("~/.config/nyxus/window-state.json"))
@@ -278,7 +278,7 @@ def show_about(win, app_name: str, comments: str = "") -> None:
             if cls is None:
                 continue
             dlg = cls(application_name=title, version=ver,
-                      developer_name="Joseph A. Sierengowski",
+                      developer_name="the owner A. Sierengowski",
                       copyright=COPYRIGHT, website=WEBSITE,
                       comments=comments or f"Part of {PROJECT}.")
             try:
@@ -839,12 +839,12 @@ except Exception as _e:                                  # pragma: no cover
     # with no depth still runs, which is the whole house rule of this module.
     log.warning("nyxus_palette unavailable (%s); depth seam disabled", _e)
     _PALETTE_OK = False
-    GLACIER = ("#7fe8ff",) * 7
-    SURFACE = ELEVATED = VOID = "#020506"
+    GLACIER = ("#cba0ff",) * 7
+    SURFACE = ELEVATED = VOID = "#05030f"
     WHITE_OFF = GREY_LIGHT = GREY_TERTIARY = "#edf1ff"
-    GOLD_GLOW = "#d8a464"; TEAL_GLOW = "#5cc6ea"
-    GLACIER_PRIMARY = "#b7e6f2"
-    SHELF_DEEP = "rgba(3, 8, 10, 0.34)"
+    GOLD_GLOW = "#d8a464"; TEAL_GLOW = "#6f8bff"
+    GLACIER_PRIMARY = "#d9d5ff"
+    SHELF_DEEP = "rgba(7, 5, 17, 0.34)"
     FONT_UI = "Inter"; FONT_MONO = "JetBrains Mono"
 
     def hex_to_rgba_tuple(h, a=1.0):
@@ -861,12 +861,12 @@ except Exception as _e:                                  # pragma: no cover
 # Same names eighteen app files declare as literals, so migrating one is an
 # import line and a deletion. The values are `nyxus_palette`'s, which are
 # `theme/accent.json`'s: a rung cannot move here and be left behind there.
-ICE_FOCUS = GLACIER[0]      # #7fe8ff  glacier[0]  focus ring, interactive
-ICE_NAV = GLACIER[1]        # #123a5e  glacier[1]  a quiet filled ground
-ICE_DEEP = GLACIER[3]       # #274b7a  glacier[3]
-ICE_SEAM = GLACIER[4]       # #4f7fa6  glacier[4]  THE SEAM
-ICE_HOVER = GLACIER[5]      # #b7e6f2  glacier[5]  hover, meter fill
-ICE_PEAK = GLACIER[6]       # #eefcff  glacier[6]  the top-edge catch-light
+ICE_FOCUS = GLACIER[0]      # #cba0ff  glacier[0]  focus ring, interactive
+ICE_NAV = GLACIER[1]        # #1f1258  glacier[1]  a quiet filled ground
+ICE_DEEP = GLACIER[3]       # #3a268a  glacier[3]
+ICE_SEAM = GLACIER[4]       # #7c70e0  glacier[4]  THE SEAM
+ICE_HOVER = GLACIER[5]      # #d9d5ff  glacier[5]  hover, meter fill
+ICE_PEAK = GLACIER[6]       # #fbf4ff  glacier[6]  the top-edge catch-light
 
 #: Rule 1 of the depth ruling, as data. "A card must never be the same value
 #: as what it sits on", so a surface names the rung it stands ON and the rung
@@ -1269,7 +1269,7 @@ def install_depth(widget) -> bool:
 #     calculator 25.54%   notes 21.29%   stickies 13.12%
 #
 # ⚠ AND THE ANSWER WAS ALREADY IN THIS BUILD, WHICH IS WHY THIS IS NOT A
-# NEW INVENTION. `nyxus_media.py`'s `WallBackdrop` draws a
+# NEW INVENTION. `nyxus_media.py`'s `WallBackdrop` (TRK-3823) draws a
 # weathered wall in Cairo in the app's own render pass, cached on an
 # ImageSurface keyed to widget size, and Media scores 0.0% near-void as a
 # result. This is that technique, generalised: the same value-noise

@@ -20,7 +20,7 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         width: Theme.hair
         height: parent.height - 12
-        color: Theme.soften(Theme.lookSeam, gripMouse.containsMouse || gripMouse.pressed ? 0.9 : Theme.aRule)
+        color: Theme.swaSeam(gripMouse.containsMouse || gripMouse.pressed ? 0.9 : Theme.aRule)
     }
     MouseArea {
         id: gripMouse

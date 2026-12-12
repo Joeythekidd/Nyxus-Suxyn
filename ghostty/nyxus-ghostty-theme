@@ -97,7 +97,16 @@ def main() -> int:
     cfg_home = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home() / ".config"))
     out_dir = cfg_home / "ghostty"
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "nyxus-look.conf").write_text(MAGMA if look == "magma" else ICE, encoding="utf-8")
+    target = out_dir / "nyxus-look.conf"
+    body = MAGMA if look == "magma" else ICE
+    try:
+        if target.read_text(encoding="utf-8") == body:
+            return 0          # already says this: leave the file (and Ghostty's reload watch) alone
+    except OSError:
+        pass
+    tmp = out_dir / f".nyxus-look.conf.{os.getpid()}.tmp"
+    tmp.write_text(body, encoding="utf-8")
+    os.replace(tmp, target)   # a terminal reading it mid-write never sees half a file
     return 0
 
 

@@ -1,4 +1,4 @@
-/* NYXUS GLASS — what a rofi theme can and cannot wear (2026-08-05, WIP-57/58)
+/* NYXUS GLASS — what a rofi theme can and cannot wear (2026-08-05/58)
  *
  * The body and every ground in this file moved onto the material's green-teal
  * axis with the rest of the build. The RIM is now the Crown's own colour
@@ -17,18 +17,18 @@
  * Palette: teal #0aa2d6 · indigo #1e03ad · violet #521e72 · gold #9b621b */
 
 * {
-    bg:         #020506;
-    bar-bg:     rgba(2, 5, 6, 0.90);
-    widget-bg:  rgba(4, 11, 14, 0.85);
-    active:     #0aa2d6;
+    bg:         #05030f;
+    bar-bg:     rgba(5, 3, 15, 0.90);
+    widget-bg:  rgba(10, 7, 21, 0.85);
+    active:     #3d6bff;
     inactive:   rgba(237, 241, 255, 0.35);
-    highlight:  #521e72;
-    violet:     #521e72;
+    highlight:  #3a1f8a;
+    violet:     #3a1f8a;
     gold:       #9b621b;
     text:       #edf1ff;
-    sep:        rgba(79, 127, 166, 0.35);   /* glacier border, matches bar */
-    selected-bg:rgba(183, 230, 242, 0.18);  /* ice accent, matches widgets */
-    glass-line: rgba(79, 127, 166, 0.45);   /* glacier border, matches bar */
+    sep:        rgba(124, 112, 224, 0.35);   /* glacier border, matches bar */
+    selected-bg:rgba(217, 213, 255, 0.18);  /* ice accent, matches widgets */
+    glass-line: rgba(124, 112, 224, 0.45);   /* glacier border, matches bar */
 
     font:                   "JetBrainsMono Nerd Font 12";
     background-color:       transparent;

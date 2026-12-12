@@ -1,0 +1,30 @@
+#!/bin/bash
+# nyxus-screen-reader — one key to turn the screen reader (Orca + the shell's AT-SPI tree) on or off (audit M-41).
+#
+#   nyxus-screen-reader toggle|on|off|status
+#
+# Same three steps Settings > Accessibility > Screen reader does (SetPageAccess.setOrca), so the key and the switch
+# always agree: the gsettings flag that raises org.a11y.Status.IsEnabled, the flag file the shell supervisor reads at
+# its next start (QT_LINUX_ACCESSIBILITY_ALWAYS_ON), and Orca itself. Speaks a short confirmation through Orca's own
+# speech-dispatcher when turning on; otherwise says nothing and never opens a window.
+# Bind (proposed, see M-41 patch): bind = SUPER ALT, S, exec, ~/.config/quickshell/scripts/nyxus-screen-reader toggle
+set -u
+FLAG="${XDG_CONFIG_HOME:-$HOME/.config}/nyxus/screen-reader-on"
+is_on() { [ -e "$FLAG" ] || pgrep -x orca >/dev/null 2>&1; }
+turn_on() {
+    mkdir -p "$(dirname "$FLAG")" && : > "$FLAG" || echo "Could not record the screen-reader setting" >&2
+    command -v gsettings >/dev/null 2>&1 && { gsettings set org.gnome.desktop.interface toolkit-accessibility true || echo "gsettings did not accept the change" >&2; }
+    pgrep -x orca >/dev/null 2>&1 || setsid -f orca --replace >/dev/null 2>&1 </dev/null
+}
+turn_off() {
+    pkill -x orca 2>/dev/null || true
+    rm -f "$FLAG"
+    command -v gsettings >/dev/null 2>&1 && { gsettings set org.gnome.desktop.interface toolkit-accessibility false || echo "gsettings did not accept the change" >&2; }
+}
+case "${1:-toggle}" in
+    on)     turn_on ;;
+    off)    turn_off ;;
+    toggle) if is_on; then turn_off; echo off; else turn_on; echo on; fi ;;
+    status) if is_on; then echo on; else echo off; fi ;;
+    *) echo "usage: nyxus-screen-reader toggle|on|off|status" >&2; exit 2 ;;
+esac

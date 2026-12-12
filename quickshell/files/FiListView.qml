@@ -55,6 +55,7 @@ ListView {
         property bool banding: false
         property var base: ({})
         onPressed: function (mouse) {
+            pn.endEdit();
             win.focusPane(pn);
             body.forceActiveFocus();
             if (mouse.button === Qt.BackButton) { pn.back(); return; }
@@ -86,9 +87,9 @@ ListView {
         y: Math.min(listBg.ay, listBg.by)
         width: Math.abs(listBg.bx - listBg.ax)
         height: Math.abs(listBg.by - listBg.ay)
-        color: Theme.soften(Theme.accent, 0.16)
+        color: Theme.soften(Theme.swaAccFill, 0.16)
         border.width: Theme.hair
-        border.color: Theme.soften(Theme.accent, 0.85)
+        border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaAccFill, 0.85)
     }
 
     delegate: Item {
@@ -101,31 +102,34 @@ ListView {
         readonly property string thumbSrc: win.thumbFor(rowItem.modelData)
         readonly property bool compact: pn.viewMode === "columns"
         opacity: win.isCut(rowItem.modelData.path) ? 0.5 : 1
+        z: pn.editPath === rowItem.modelData.path ? 5 : 0          // the name box and its "why not" line sit above the next rows
         Accessible.role: Accessible.ListItem
         Accessible.name: rowItem.modelData.name + ((rowItem.modelData.dir) ? ", " + qsTr("folder") : "")
         Accessible.selectable: true
         Accessible.selected: rowItem.chosen
         Accessible.focusable: true
-        SmoothRect {
+        RoseFace {
+            asRow: true; on: rowItem.chosen || rowDrop.containsDrag; rowLit: pn.isActive ? 0.5 : 0.25
             anchors.fill: parent
             anchors.topMargin: 1
             anchors.bottomMargin: 1
             radius: Theme.r1
-            color: rowItem.chosen || rowDrop.containsDrag ? Theme.soften(Theme.accent, pn.isActive ? 0.22 : 0.12) : "transparent"
+            color: rowItem.chosen || rowDrop.containsDrag ? Theme.soften(Theme.swaAccFill, pn.isActive ? 0.22 : 0.12) : "transparent"
             border.width: rowItem.chosen || rowDrop.containsDrag ? Theme.hair : 0
-            border.color: Theme.soften(rowDrop.containsDrag ? Theme.accent : Theme.lookSeam, 0.8)
+            border.color: Theme.soften(rowDrop.containsDrag ? Theme.swaAccInk : Theme.swaSeamInk, 0.8)
         }
         SmoothRect {
             visible: pn.isActive && rowItem.index === pn.cursorIdx && !rowItem.chosen && body.activeFocus
             anchors.fill: parent
             anchors.topMargin: 1
             anchors.bottomMargin: 1
-            radius: Theme.r1
+            radius: Theme.rose ? Theme.rIn : Theme.r1
             color: "transparent"
             border.width: Theme.hair
-            border.color: Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+            border.color: Theme.mxBleed ? Theme.swaRing(Theme.soften(Theme.swaRingInk, Theme.aFocus)) : Theme.soften(Theme.swaRingInk, Theme.aFocus)
         }
-        HoverWash { anchors.fill: parent; radius: Theme.r1; hovered: rowHov.hovered && !rowItem.chosen }
+        HoverWash { rose: Theme.rose; anchors.fill: parent; radius: Theme.rose ? Theme.rIn : Theme.r1; hovered: rowHov.hovered && !rowItem.chosen }
+        SwaMark { on: rowItem.chosen; hover: rowHov.hovered; inset: 3 }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s4
@@ -134,12 +138,14 @@ ListView {
             Item {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: Math.min(28, pn.rowH - 6)
-                SetGlyph {
+                Loader { active: Theme.mxBleed && !rowThumb.visible; anchors.centerIn: parent; width: Math.min(28, parent.height); height: width
+                    sourceComponent: MbPool { kind: "soft"; plain: true; radius: 8; wear: false; reading: false; feather: [0, 0, 0] } }
+                SetGlyph { mx: Theme.mx
                     anchors.centerIn: parent
                     visible: !rowThumb.visible
                     name: win.glyphName(rowItem.modelData)
                     size: pn.rowH >= 44 ? 20 : 16
-                    color: rowItem.modelData.dir ? Theme.accent : (rowItem.modelData.hidden ? Theme.textDim : Theme.textMuted)
+                    color: rowItem.modelData.dir ? Theme.swaAccInk : (rowItem.modelData.hidden ? Theme.swaTextLabel : Theme.swaTextSoft)
                 }
                 Image {
                     id: rowThumb
@@ -156,30 +162,39 @@ ListView {
             Text {
                 Layout.fillWidth: true
                 Layout.minimumWidth: 96
+                textFormat: Text.PlainText
                 text: rowItem.modelData.name
-                color: rowItem.modelData.hidden ? Theme.textMuted : Theme.text
+                color: rowItem.modelData.hidden ? Theme.swaTextSoft : Theme.swaTextValue
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tBody
                 font.weight: rowItem.chosen ? Font.Medium : Font.Normal
                 elide: Text.ElideMiddle
                 renderType: Theme.textCrisp
+                FiNameEdit {
+                    win: listView.win
+                    pn: listView.pn
+                    path: rowItem.modelData.path
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: -Theme.s2
+                    width: parent.width + Theme.s2
+                }
             }
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 visible: !!rowItem.modelData.starred
                 name: "star"
                 size: 12
-                color: Theme.accent
+                color: Theme.swaAccInk
             }
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 visible: !!rowItem.modelData.link && !rowItem.compact
                 name: "share"
                 size: 12
-                color: Theme.textDim
+                color: Theme.swaTextLabel
             }
             Text {
                 visible: rowItem.modelData.via === "contents" && !rowItem.compact
                 text: qsTr("text match")
-                color: Theme.accent
+                color: Theme.swaAccInk
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 renderType: Theme.textCrisp
@@ -187,8 +202,9 @@ ListView {
             Text {
                 visible: pn.showWhere && !rowItem.compact
                 Layout.preferredWidth: 190
+                textFormat: Text.PlainText
                 text: pn.inTrash ? win.tildify(rowItem.modelData.orig || "") : (rowItem.modelData.where || "")
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideMiddle
@@ -196,21 +212,21 @@ ListView {
             }
             Text {
                 visible: !rowItem.compact && pn.showSize
-                Layout.preferredWidth: 84
+                Layout.preferredWidth: win.colW.size
                 horizontalAlignment: Text.AlignRight
                 text: rowItem.modelData.sizeText || ""
-                color: Theme.textDim
-                font.family: Theme.fNum
+                color: Theme.swaTextLabel
+                font.family: Theme.swaNum
                 font.pixelSize: Theme.tCaption
                 font.features: ({ "tnum": 1 })
                 renderType: Theme.textCrisp
             }
             Text {
-                visible: pn.wide && !rowItem.compact
-                Layout.preferredWidth: 112
+                visible: pn.showKind && !rowItem.compact
+                Layout.preferredWidth: win.colW.kind
                 Layout.leftMargin: Theme.s5
                 text: win.kindText(rowItem.modelData)
-                color: Theme.textDim
+                color: Theme.swaTextLabel
                 font.family: Theme.fUi
                 font.pixelSize: Theme.tCaption
                 elide: Text.ElideRight
@@ -218,20 +234,20 @@ ListView {
             }
             Text {
                 visible: !rowItem.compact && pn.showDate
-                Layout.preferredWidth: 128
+                Layout.preferredWidth: win.colW.date
                 horizontalAlignment: Text.AlignRight
                 text: rowItem.modelData.mtimeText || ""
-                color: Theme.textDim
-                font.family: Theme.fNum
+                color: Theme.swaTextLabel
+                font.family: Theme.swaNum
                 font.pixelSize: Theme.tCaption
                 font.features: ({ "tnum": 1 })
                 renderType: Theme.textCrisp
             }
-            SetGlyph {
+            SetGlyph { mx: Theme.mx
                 visible: rowItem.compact && rowItem.modelData.dir
                 name: "chev"
                 size: 12
-                color: Theme.textDim
+                color: Theme.swaTextLabel
             }
         }
         HoverHandler { id: rowHov; cursorShape: Qt.PointingHandCursor }
@@ -239,6 +255,7 @@ ListView {
         MouseArea {
             id: rowMouse
             anchors.fill: parent
+            enabled: pn.editPath !== rowItem.modelData.path
             acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton | Qt.BackButton | Qt.ForwardButton
             drag.target: pn.inTrash ? null : paneDrag
             drag.threshold: 10
@@ -247,6 +264,7 @@ ListView {
                 rowItem.thumbSrc.length ? "file://" + rowItem.thumbSrc
                     : Quickshell.iconPath(rowItem.modelData.dir ? "folder" : "text-x-generic", true))
             onPressed: function (mouse) {
+                pn.endEdit();
                 win.focusPane(pn);
                 body.forceActiveFocus();
                 if (mouse.button === Qt.BackButton) { pn.back(); return; }
