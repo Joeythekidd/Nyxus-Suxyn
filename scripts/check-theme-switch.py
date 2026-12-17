@@ -298,6 +298,7 @@ def check_runtime_flip(report: Report, prefs: str) -> None:
             env = os.environ.copy()
             env.update({
                 "HOME": str(home),
+                "XDG_CONFIG_HOME": str(home / ".config"),
                 "NYXUS_THEME_CHECK_LOG": str(log),
                 "PATH": str(stubbin) + os.pathsep + env.get("PATH", ""),
             })
@@ -500,7 +501,11 @@ def check_greeter(report: Report) -> None:
         for look in ("magma", "ice"):
             pub = subprocess.run(
                 [str(publisher), look],
-                env={**os.environ, "NYXUS_LOOK_FILE": str(state)},
+                env={
+                    **os.environ,
+                    "NYXUS_LOOK_FILE": str(state),
+                    "NYXUS_LOOK_SOCK": str(sandbox / "no-look-sock"),
+                },
                 capture_output=True, text=True,
             )
             if pub.returncode != 0 or state.read_text().strip() != look:

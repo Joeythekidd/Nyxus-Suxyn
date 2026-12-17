@@ -121,8 +121,30 @@ RUN="$(mktemp -d "$TROOT/XXXXXX")" || exit 2
 BASE="$RUN/scratch"
 mkdir -p "$BASE/logs" "$BASE/trip"
 SB="$(dirname "$BASE")"
-if [ "$KEEP" = 1 ]; then trap '[ -z "$BIG" ] || rmdir "$BIG" 2>/dev/null' EXIT   # --keep keeps data, but never an empty big dir
-else trap 'rm -rf "$SB" ${BIG:+"$BIG"}; [ "$ROOT_DEFAULT" = 1 ] && rmdir "$TROOT" 2>/dev/null' EXIT; fi
+declare -A PRE_PYC=() PRE_PYCACHE=()
+while IFS= read -r -d '' p; do PRE_PYC["$p"]=1; done < <(find "$ROOT" -name .git -prune -o -type f -name '*.pyc' -print0)
+while IFS= read -r -d '' p; do PRE_PYCACHE["$p"]=1; done < <(find "$ROOT" -name .git -prune -o -type d -name '__pycache__' -print0)
+cleanup_new_bytecode() {
+  [ -d "$ROOT" ] || return 0
+  local p
+  while IFS= read -r -d '' p; do
+    [[ -n "${PRE_PYC[$p]:-}" ]] || rm -f -- "$p"
+  done < <(find "$ROOT" -name .git -prune -o -type f -name '*.pyc' -print0 2>/dev/null)
+  while IFS= read -r -d '' p; do
+    [[ -n "${PRE_PYCACHE[$p]:-}" ]] || rm -rf -- "$p"
+  done < <(find "$ROOT" -name .git -prune -o -type d -name '__pycache__' -print0 2>/dev/null)
+}
+on_exit() {
+  cleanup_new_bytecode
+  if [ "$KEEP" = 1 ]; then
+    if [ -n "$BIG" ]; then rmdir "$BIG" 2>/dev/null || true; fi   # --keep keeps data, but never an empty big dir
+  else
+    rm -rf "$SB"
+    if [ -n "$BIG" ]; then rm -rf "$BIG"; fi
+    if [ "$ROOT_DEFAULT" = 1 ]; then rmdir "$TROOT" 2>/dev/null || true; fi
+  fi
+}
+trap on_exit EXIT
 # tripwire stand-ins: any test reaching a real root/system tool through PATH fails loudly
 for t in sudo pkexec run0 doas paccache firewall-cmd rfkill nmcli bluetoothctl systemctl busctl gdbus loginctl hyprctl qs ydotool dbus-send notify-send; do
   printf '#!/bin/sh\necho "TRIPWIRE: test reached real %s ($*)" >&2\nexit 97\n' "$t" > "$BASE/trip/$t"; chmod +x "$BASE/trip/$t"
@@ -141,7 +163,7 @@ run_one() {   # run_one KIND FILE  -> writes $BASE/logs/<n>.{log,rc}; prints res
                  NYX_TEST_TMP="$tdir" NYXUS_REPO="$ROOT" PATH="$BASE/trip:$PATH" LC_ALL=C.UTF-8 )
   local -a cmd; local dir="$ROOT"
   case "$kind" in
-    py)  cmd=(python3 -I "$ROOT/$f")
+    py)  cmd=(python3 -I -B "$ROOT/$f")
          case "$f" in
            *test_calendar_security.py|*test_calendar_sync.py)
              mkcerts; [ -n "$CERTS" ] || { echo "SKIP  $f  (could not make test certs: openssl missing?)"; echo SKIP >"$log.rc"; return; }
@@ -149,12 +171,12 @@ run_one() {   # run_one KIND FILE  -> writes $BASE/logs/<n>.{log,rc}; prints res
              local sealed="$home/bin"; mkdir -p "$sealed"; cp -a "$ROOT/$QS/tests/stubs/." "$sealed/"
              ln -sf "$(command -v python3)" "$sealed/python3"
              env=( "${env[@]/PATH=*/PATH=$sealed}" ); env+=( SSL_CERT_FILE="$CERTS/ca.pem" )
-             cmd=("$sealed/python3" -I "$ROOT/$f" "$ROOT/$QS" "$CERTS");;
+             cmd=("$sealed/python3" -I -B "$ROOT/$f" "$ROOT/$QS" "$CERTS");;
            quickshell/tests/*) # a test whose first line of real work is `WT = sys.argv[1]` is given the shell tree; the unittest.main()
              # ones would read an extra argument as a test name, so they get none
              grep -qE '^[A-Za-z_]+ = (os\.path\.abspath\()?sys\.argv\[1\]\)? *$' "$ROOT/$f" && cmd+=("$ROOT/$QS");;
            opt/*/*/tests/*|personal/*/tests/*) dir="$(cd "$(dirname "$ROOT/$f")/.." && pwd)"   # package tests import their package: put its parent on the path
-             env+=( PYTHONPATH="$dir" ); cmd=(python3 -s "$ROOT/$f");;
+             env+=( PYTHONPATH="$dir" ); cmd=(python3 -s -B "$ROOT/$f");;
          esac;;
     js)  cmd=(node "$ROOT/$f");;
     sh)  cmd=(bash "$ROOT/$f")
@@ -179,11 +201,24 @@ export -f run_one mkcerts; export RUN BASE BIG ROOT QS TMO CERTS
 echo "== sandbox root: $TROOT (per test: HOME ${BASE}/hNNNNN, TMPDIR ${RUN}/tNNNNN, XDG_RUNTIME_DIR ${RUN}/xNNNNN; caller TMPDIR not used)"
 
 echo "== run-tests: ${#TESTS[@]} tests under $ROOT (jobs=$JOBS, timeout=${TMO}s)"
-if [ "$JOBS" -gt 1 ]; then   # calendar tests need certs first; make them before forking
-  mkcerts
-  printf '%s\n' "${TESTS[@]}" | xargs -P "$JOBS" -L1 bash -c 'run_one "$0" "$1"'
-else
-  for t in "${TESTS[@]}"; do read -r k f <<<"$t"; run_one "$k" "$f"; done
+PRE_TESTS=(); POST_TESTS=()
+for t in "${TESTS[@]}"; do
+  read -r k f <<<"$t"
+  case "$f" in
+    quickshell/tests/test_repo_clean.py|tests/test_repo_clean.py) PRE_TESTS+=("$t");;
+    *) POST_TESTS+=("$t");;
+  esac
+done
+if [ "${#PRE_TESTS[@]}" -gt 0 ]; then
+  for t in "${PRE_TESTS[@]}"; do read -r k f <<<"$t"; run_one "$k" "$f"; done
+fi
+if [ "${#POST_TESTS[@]}" -gt 0 ]; then
+  if [ "$JOBS" -gt 1 ]; then   # calendar tests need certs first; make them before forking
+    mkcerts
+    printf '%s\n' "${POST_TESTS[@]}" | xargs -P "$JOBS" -L1 bash -c 'run_one "$0" "$1"'
+  else
+    for t in "${POST_TESTS[@]}"; do read -r k f <<<"$t"; run_one "$k" "$f"; done
+  fi
 fi
 [ "$QML" = 0 ] && echo "SKIP  tests/qs-loadtest.sh  (qml cold-load of the whole shell is opt-in: --qml)"
 

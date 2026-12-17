@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """check-fields.py must FAIL on a text field with no rest rim and PASS on a clean tree (not vacuous) - field-rest-edge-1212.
 A synthetic tree: clean passes; a raw TextInput with no rim fails and is named; a bare `field-rest-ok:` (no reason) still fails;
-a TextInput with a FieldRim / a reason passes; losing the rim from SetField / RoseFace, or a too-faint rest alpha, fails;
+a TextInput with a FieldRim / a reason passes; a raw TextInput inside greeter/Greeter.qml is skipped (lock-screen rule) while a normal QML file still fails; losing the rim from SetField / RoseFace, or a too-faint rest alpha, fails;
 and the REAL tree passes."""
 import os, shutil, subprocess, sys, tempfile
 
@@ -12,7 +12,7 @@ fails = 0
 
 
 def run(root):
-    return subprocess.run([sys.executable, "-I", CHECK, root], capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-I", "-B", CHECK, root], capture_output=True, text=True)
 
 
 def expect(root, code, what, needle=None):
@@ -57,6 +57,13 @@ with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as d:
     expect(d, 1, "a planted TextField fails too", "raw TextField")
     open(page, "w").write(PAGE.replace("TextInput { id: bare }", "RoseFace { asField: true; TextInput { id: bare } }"))
     expect(d, 0, "a field in a RoseFace asField box passes")
+    greeter_dir = os.path.join(d, "greeter")
+    os.makedirs(greeter_dir, exist_ok=True)
+    open(os.path.join(greeter_dir, "Greeter.qml"), "w").write(PAGE)
+    expect(d, 0, "a raw TextInput inside greeter/Greeter.qml is skipped (lock-screen rule)")
+    open(page, "w").write(PAGE)
+    expect(d, 1, "a raw TextInput in a normal QML file still fails with greeter/ present (not vacuous)", "Page.qml:4: raw TextInput")
+    shutil.rmtree(greeter_dir)
     os.remove(page)
     open(d + "/SetField.qml", "w").write("import QtQuick\nItem { TextInput { id: input } }\n")
     expect(d, 1, "SetField losing its rim fails", "SetField.qml: no longer draws")

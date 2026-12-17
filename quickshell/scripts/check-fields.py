@@ -13,15 +13,16 @@ A gate for scripts/check-all.sh. Fails when:
      `// field-rest-ok: <reason>` (a read-only readout, a field printed on a card that draws its own rim, an inline editor that
      already shows its ring...). The reason is mandatory: a bare marker fails.
 
-TextEdit (a document / message body / log) is not a field and is not judged. Not judged: lanes/, tests/, backups, faces/, archive/, and WidgetColumn.qml / StickyNote.qml (the widget column is another job's file; its inline editors are listed in that job's report).
+TextEdit (a document / message body / log) is not a field and is not judged. Not judged: greeter/ (lock-screen rule — builders must not edit greeter/Greeter.qml, which draws its own root.rimRest/root.rimHover rest rim), lanes/, tests/, backups, faces/, archive/, and WidgetColumn.qml / StickyNote.qml (the widget column is another job's file; its inline editors are listed in that job's report).
 Exit 0 = clean, 1 = a hole, 2 = usage.
 """
 import os
 import re
 import sys
 
+# greeter/: lock-screen/greeter rule (Rule 0 — builders must not edit greeter/Greeter.qml; it draws its own root.rimRest/root.rimHover rest rim)
 # WidgetColumn.qml / StickyNote.qml: the widget column is owned by another job (field-rest-edge-1212 is told not to touch it)
-SKIP = ("WidgetColumn.qml", "StickyNote.qml", "lanes/", "tests/", ".setpage-bak", ".tape-bak", ".git/", ".claude/", "faces/", "archive/", "node_modules/", "fixtures/")
+SKIP = ("WidgetColumn.qml", "StickyNote.qml", "greeter/", "lanes/", "tests/", ".setpage-bak", ".tape-bak", ".git/", ".claude/", "faces/", "archive/", "node_modules/", "fixtures/")
 RAW = re.compile(r"(?<![\w.])(TextInput|TextField)\s*\{")
 OK = re.compile(r"field-rest-ok:\s*(\S.*)")
 NEAR = re.compile(r"FieldRim|fieldRim|asField:\s*true|\bSetField\b|\bAppField\b")
