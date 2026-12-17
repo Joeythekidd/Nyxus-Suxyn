@@ -31,7 +31,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-plymouth-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">set-theme</annotate>
@@ -44,7 +44,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-plymouth-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">regen</annotate>
@@ -57,7 +57,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-plymouth-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">hook</annotate>
@@ -70,7 +70,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-plymouth-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">reset</annotate>
@@ -83,7 +83,7 @@
     <defaults>
       <allow_any>auth_admin</allow_any>
       <allow_inactive>auth_admin</allow_inactive>
-      <allow_active>auth_admin_keep</allow_active>
+      <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-plymouth-helper</annotate>
     <annotate key="org.freedesktop.policykit.exec.argv1">test</annotate>

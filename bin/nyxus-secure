@@ -16,6 +16,9 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 #   nyxus-secure enable|disable <feature>
 #   nyxus-secure --lsm-edit FILE              drive the kernel-cmdline editor
 #                                             against FILE (gate 13t20; no grub)
+#                                             root: ONLY /etc/default/grub;
+#                                             non-root: only a file you own;
+#                                             never through pkexec (P0-5b)
 #
 # Features:
 #   firewall   firewalld — blocks unsolicited inbound, quiet outbound
@@ -40,8 +43,13 @@ need_root() { [[ $EUID -eq 0 ]] || { echo "nyxus-secure: root required" >&2; exi
 # --now needs a live manager. Detect once, degrade quietly.
 SYS_LIVE=0
 [[ -d /run/systemd/system ]] && SYS_LIVE=1
-sysctl_on()  { systemctl enable "$1" >/dev/null 2>&1; (( SYS_LIVE )) && systemctl start "$1" >/dev/null 2>&1; }
-sysctl_off() { systemctl disable "$1" >/dev/null 2>&1; (( SYS_LIVE )) && systemctl stop "$1" >/dev/null 2>&1; }
+# P0-5b: return 0 on success in a chroot too. The old `(( SYS_LIVE )) && ...`
+# tail returned 1 whenever SYS_LIVE=0, which made `enable firewall` in a chroot
+# fall into the `|| dis_*` branch of the enable|disable dispatcher below.
+sysctl_on()  { systemctl enable "$1" >/dev/null 2>&1 || return 1
+               if (( SYS_LIVE )); then systemctl start "$1" >/dev/null 2>&1 || return 1; fi; return 0; }
+sysctl_off() { systemctl disable "$1" >/dev/null 2>&1 || return 1
+               if (( SYS_LIVE )); then systemctl stop "$1" >/dev/null 2>&1 || return 1; fi; return 0; }
 
 st_unit() {
   local -a args=(is-enabled "$1")
@@ -70,9 +78,39 @@ st_macrandom() { [[ -f "$NM_MAC" ]] && echo on || echo off; }
 # guard). Merges into an existing lsm= rather than appending a second one.
 # Never calls grub — apparmor_cmdline does that, and only for the real
 # system file, so --lsm-edit / gate 13t20 cannot rewrite this machine.
+#
+# P0-5b target policy (lsm_target_ok): as root the ONLY writable target is the
+# real /etc/default/grub (regular file, not a symlink, root-owned, in a
+# root-owned directory, neither writable by group/other). A non-root caller
+# (gate 13t20 / tests) may only edit a regular, non-symlink file it owns.
+# The write is tmp-in-same-dir + rename(2), which replaces a path rather than
+# writing through it, so a symlink swapped in after the checks is replaced,
+# never followed. The original mode/owner is carried over to the new file.
+lsm_target_ok() {
+  local g="$1" d
+  [[ "$g" == /* ]] || { echo "nyxus-secure: --lsm-edit needs an absolute path" >&2; return 1; }
+  [[ -L "$g" ]] && { echo "nyxus-secure: refusing symlink: $g" >&2; return 1; }
+  [[ -f "$g" ]] || return 2
+  d="$(dirname -- "$g")"
+  if (( EUID == 0 )); then
+    if [[ "$g" != "$GRUB_SYSTEM_DEFAULT" || "$(realpath -e -- "$g" 2>/dev/null)" != "$GRUB_SYSTEM_DEFAULT" ]]; then
+      echo "nyxus-secure: as root only $GRUB_SYSTEM_DEFAULT may be edited (got: $g)" >&2; return 1
+    fi
+    if [[ "$(stat -c %u -- "$g")" != 0 || "$(stat -L -c %u -- "$d")" != 0 ]] \
+       || [[ -n "$(find "$g" "$d" -maxdepth 0 -perm /022 2>/dev/null)" ]]; then
+      echo "nyxus-secure: $g or its directory is not root-only writable; refusing" >&2; return 1
+    fi
+  else
+    [[ -O "$g" ]] || { echo "nyxus-secure: root required (or a file you own) for $g" >&2; return 1; }
+  fi
+  return 0
+}
+
 lsm_edit() {
-  local g="$1" tmp status
-  [[ -f "$g" ]] || { echo "missing"; return 1; }
+  local g="$1" tmp status rc
+  lsm_target_ok "$g"; rc=$?
+  (( rc == 2 )) && { echo "missing"; return 1; }
+  (( rc == 0 )) || { echo "refused"; return 1; }
   tmp="$(mktemp "${g}.nyxus-lsm.XXXXXX" 2>/dev/null)" || { echo "error"; return 1; }
   status="$(awk -v want="$LSM_WANT" -v stack="$LSM_STACK" -v out="$tmp" -v sq="'" '
     { line[NR] = $0
@@ -117,8 +155,18 @@ lsm_edit() {
     }
   ' "$g")" || { rm -f "$tmp"; echo "error"; return 1; }
   [[ -s "$tmp" ]] || { rm -f "$tmp"; echo "error"; return 1; }
-  cat "$tmp" > "$g" || { rm -f "$tmp"; echo "error"; return 1; }
-  rm -f "$tmp"
+  if [[ "$status" == unchanged ]]; then
+    rm -f "$tmp"; echo "unchanged"; return 0
+  fi
+  chmod --reference="$g" -- "$tmp" 2>/dev/null || { rm -f "$tmp"; echo "error"; return 1; }
+  if (( EUID == 0 )); then
+    chown --reference="$g" -- "$tmp" 2>/dev/null || { rm -f "$tmp"; echo "error"; return 1; }
+  fi
+  sync -- "$tmp" 2>/dev/null || true
+  # Re-check right before the swap; rename(2) would replace (not follow) a
+  # late symlink anyway, but refusing is the clearer outcome.
+  [[ -L "$g" || ! -f "$g" ]] && { rm -f "$tmp"; echo "refused"; return 1; }
+  mv -f -- "$tmp" "$g" || { rm -f "$tmp"; echo "error"; return 1; }
   echo "$status"
   return 0
 }
@@ -161,6 +209,9 @@ valid() { local f; for f in "${FEATURES[@]}"; do [[ "$f" == "$1" ]] && return 0;
 case "${1:-status}" in
   --lsm-edit)
     [[ -n "${2:-}" ]] || { echo "usage: nyxus-secure --lsm-edit <file>" >&2; exit 2; }
+    # Settings only ever runs `pkexec nyxus-secure apply ...`. An authorised
+    # pkexec of this program must not double as a file-rewrite primitive.
+    [[ -z "${PKEXEC_UID:-}" ]] || { echo "nyxus-secure: --lsm-edit is not available through pkexec" >&2; exit 1; }
     lsm_edit "$2"; exit $? ;;
   status)
     for f in "${FEATURES[@]}"; do
@@ -170,7 +221,8 @@ case "${1:-status}" in
   enable|disable)
     need_root
     valid "${2:-}" || { echo "nyxus-secure: unknown feature '${2:-}'" >&2; exit 2; }
-    [[ "$1" == enable ]] && "en_${2}" || "dis_${2}" ;;
+    # P0-5b: if/else, not `&& ... ||` -- a failing en_* must never run dis_*.
+    if [[ "$1" == enable ]]; then "en_${2}"; else "dis_${2}"; fi ;;
   apply)
     need_root; shift
     rc=0
@@ -184,5 +236,5 @@ case "${1:-status}" in
       esac
     done
     exit "$rc" ;;
-  *) echo "usage: nyxus-secure [status|enable FEAT|disable FEAT|apply k=on ...]" >&2; exit 2 ;;
+  *) echo "usage: nyxus-secure [status|enable FEAT|disable FEAT|apply k=on ...|--lsm-edit FILE]" >&2; exit 2 ;;
 esac

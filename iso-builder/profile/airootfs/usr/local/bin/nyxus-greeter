@@ -20,8 +20,57 @@
 # ============================================================
 set +e
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-LOG="/tmp/nyxus-greeter.log"
-echo "[$(date -Iseconds)] nyxus-greeter start (user=$(id -un))" >>"$LOG" 2>&1
+
+# ── P0-5b · private, per-boot log + state dir (no predictable /tmp paths) ──
+# This used to be /tmp/nyxus-greeter.log and /tmp/nyxus-greeter/. /tmp is
+# shared and world-writable, and this runs BEFORE anyone has authenticated, so
+# any local account (the guest session included) could pre-create those names:
+#   · a foreign-owned /tmp/nyxus-greeter.log → fs.protected_regular=1 makes our
+#     O_APPEND|O_CREAT open fail → every `cage ... >>"$LOG"` below is never
+#     even executed → ALL graphical layers skipped, straight to tuigreet;
+#   · a foreign-owned /tmp/nyxus-greeter/ with crash-* files in it → every
+#     layer reads as "demoted this boot" → the same forced downgrade.
+# Candidates, first usable wins; each must be a real directory (not a symlink)
+# owned by us:
+#   1. /run/nyxus-greeter         tmpfiles.d (d 0700 greeter greeter) — per
+#                                 boot, survives greeter-session teardown, so
+#                                 MAX_CRASHES demotion keeps its meaning.
+#   2. $XDG_RUNTIME_DIR/nyxus-greeter   logind's 0700 per-user tmpfs.
+#   3. mktemp -d /tmp/nyxus-greeter.XXXXXXXX   unpredictable, 0700.
+#   4. nothing → LOG=/dev/null, crash markers off. The chain still runs every
+#      layer; it only loses its diary and the per-boot demotion memory.
+# NEVER fatal: every branch leaves LOG pointing at something writable, because
+# a redirection that fails silently skips the command it guards.
+_nyxus_private_dir() {  # $1 = candidate dir → 0 if it is (now) a dir we own
+  [ -n "$1" ] || return 1
+  [ -L "$1" ] && return 1
+  [ -d "$1" ] || ( umask 077; mkdir -- "$1" ) 2>/dev/null || return 1
+  [ -d "$1" ] && [ ! -L "$1" ] && [ -O "$1" ] && [ -w "$1" ] || return 1
+  chmod 0700 -- "$1" 2>/dev/null
+  return 0
+}
+NYXUS_GREETER_DIR=""
+for _cand in /run/nyxus-greeter \
+             "${XDG_RUNTIME_DIR:+${XDG_RUNTIME_DIR}/nyxus-greeter}"; do
+  if _nyxus_private_dir "$_cand"; then NYXUS_GREETER_DIR="$_cand"; break; fi
+done
+if [ -z "$NYXUS_GREETER_DIR" ]; then
+  NYXUS_GREETER_DIR="$(mktemp -d /tmp/nyxus-greeter.XXXXXXXX 2>/dev/null)" || NYXUS_GREETER_DIR=""
+fi
+unset _cand
+LOG=/dev/null
+if [ -n "$NYXUS_GREETER_DIR" ]; then
+  _l="${NYXUS_GREETER_DIR}/nyxus-greeter.log"
+  # Keep a runaway log from eating the tmpfs: one generation of history.
+  if [ -f "$_l" ] && [ "$(wc -c <"$_l" 2>/dev/null || echo 0)" -gt 4194304 ]; then
+    mv -f -- "$_l" "${_l}.1" 2>/dev/null
+  fi
+  if ( umask 077; : >>"$_l" ) 2>/dev/null && [ -f "$_l" ] && [ ! -L "$_l" ]; then
+    LOG="$_l"
+  fi
+  unset _l
+fi
+echo "[$(date -Iseconds)] nyxus-greeter start (user=$(id -un)) state=${NYXUS_GREETER_DIR:-<none>}" >>"$LOG" 2>&1
 
 # ── ANTI-FLASH #1 · give the greeter a writable HOME + caches ───────────────
 # greetd runs us as 'greeter' with no HOME, so $HOME was empty ("//"). That
@@ -80,7 +129,7 @@ export ADW_DISABLE_PORTAL=1
 # assumed. So the session publishes the look instead (nyxus-publish-look, on
 # every switch and at login) and this reads the published value:
 #
-#   /var/lib/nyxus/look   root:root 0644, written only by the root helper (m-21; etc/tmpfiles.d/nyxus-look.conf)
+#   /var/lib/nyxus/look   root:users 0664   (etc/tmpfiles.d/nyxus-look.conf)
 #
 # Validated, not trusted -- anything that is not exactly ice|magma is ignored
 # and we fall through to the stored greeter preference, so a corrupt or hostile
@@ -376,18 +425,20 @@ if [ -z "${NYXUS_GREET_USER:-}" ]; then
 fi
 export NYXUS_GREET_USER
 
-STATE_DIR="/tmp/nyxus-greeter"
-mkdir -p "$STATE_DIR" 2>/dev/null || STATE_DIR="/tmp"
+# P0-5b: the private per-boot dir resolved at the top of this file (never a
+# predictable /tmp path). Empty = crash markers disabled; layers still run.
+STATE_DIR="$NYXUS_GREETER_DIR"
 
 layer_demoted() {  # layer_demoted NAME → 0 if it has already failed MAX_CRASHES times
-  _f="${STATE_DIR}/crash-${1}"
-  [ -f "$_f" ] || return 1
+  [ -n "$STATE_DIR" ] || return 1
+  _f="${STATE_DIR}/crash-${1//\//_}"   # "pixman/software" has a slash
+  [ -f "$_f" ] && [ ! -L "$_f" ] || return 1
   [ "$(wc -l <"$_f" 2>/dev/null || echo 0)" -ge "$MAX_CRASHES" ]
 }
 
 note_crash() {  # note_crash NAME RC RAN
-  printf '%s %s rc=%s after=%ss\n' "$(date -Iseconds 2>/dev/null)" "$1" "$2" "$3" \
-    >>"${STATE_DIR}/crash-$1" 2>/dev/null || true
+  [ -n "$STATE_DIR" ] && printf '%s %s rc=%s after=%ss\n' "$(date -Iseconds 2>/dev/null)" "$1" "$2" "$3" \
+    >>"${STATE_DIR}/crash-${1//\//_}" 2>/dev/null || true
   echo "[$(date -Iseconds)] layer $1 failed (rc=$2 after ${3}s) — falling through" >>"$LOG" 2>&1
 }
 
@@ -560,8 +611,10 @@ run_qs() {  # $1 = layer name / renderer description
   # signal we are structurally unable to observe would be worse than the hang
   # this guards against -- it would take out a HEALTHY quickshell every time.
   # In that case degrade silently to the pre-watchdog behaviour and just wait.
-  if [ ! -w "$LOG" ]; then
-    echo "[$(date -Iseconds)] $LOG not writable — watchdog disabled for $1, waiting unconditionally" >&2
+  # P0-5b: LOG may be /dev/null (no private dir could be made). /dev/null is
+  # writable but can never show the marker, so require a regular file too.
+  if [ ! -f "$LOG" ] || [ ! -w "$LOG" ]; then
+    echo "[$(date -Iseconds)] $LOG is not a writable log file — watchdog disabled for $1, waiting unconditionally" >&2
     _ready=1
   fi
   while [ "$_ready" -eq 0 ] && [ "$_waited" -lt "$QS_READY_SECS" ]; do
