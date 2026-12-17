@@ -49,6 +49,8 @@ except Exception as _nyx_chrome_err:  # pragma: no cover - cosmetic only
 # ─────────────────────────────────────────────────────────────────────────
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
+log = logging.getLogger("nyxus.parental")
+
 # ── THE MATERIAL ─────────────────────────────────────────────────────────
 # ⚠ THIS APP HAD NONE OF IT. It imported `nyxus_chrome` and stopped there:
 # no `apply_glass`, no `install_depth`, no accent, no ground. So it wore the

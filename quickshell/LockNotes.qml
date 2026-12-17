@@ -48,7 +48,7 @@
 // The lock screen runs in its OWN Quickshell instance (lock-shell.qml), so this file can no
 // longer read `Sys.notifications`: loading Sys in the lock process would start a second
 // notification daemon. The main shell (LockState.qml) writes what this file draws — app,
-// summary, body, urgency, in the same arrival order — to
+// summary, body, urgency, ts, in the same arrival order — to
 // $XDG_RUNTIME_DIR/nyxus-lock-notes-<display>.json while the session is locked, and this file
 // reads it. Nothing else changed: same settings, same newest-first rule, same cards.
 pragma ComponentBehavior: Bound
@@ -73,14 +73,10 @@ Item {
     // notice is a deep round pool with the sender's glyph, the sender and the time it came, the subject, the words.
     // Urgent is the white URGENT tag, never a colour. false = exactly as before.
     readonly property bool bleed: Theme.mxBleed
-    // the arrival time, read from the notification history by sender + subject ("" when it is not there)
+    // the arrival time from the feed written by LockState.qml (Sys is never loaded in the lock process)
     function cameAt(n) {
-        if (!n) return "";
-        var h = Sys.notifHistory, a = String(n.appName || ""), s = String(n.summary || "");
-        for (var i = 0; i < h.length; i++)
-            if (h[i].app === a && h[i].summary === s)
-                return Qt.formatDateTime(new Date(h[i].ts), Prefs.timeFmt);
-        return "";
+        if (!n || typeof n.ts !== "number" || n.ts <= 0) return "";
+        return Qt.formatDateTime(new Date(n.ts), Prefs.timeFmt);
     }
     // a line glyph for the kind of sender (the sender's own picture is not loaded on the lock)
     function glyphFor(n) {
@@ -89,7 +85,7 @@ Item {
                  ["update", "dl"], ["download", "dl"], ["store", "bag"], ["clock", "clock"], ["alarm", "clock"], ["reminder", "check"],
                  ["phone", "phone"], ["kde connect", "phone"], ["bluetooth", "bt"], ["network", "net"], ["wi-fi", "wifi"],
                  ["screenshot", "cam"], ["photo", "img"], ["music", "music"], ["media", "music"], ["files", "folder"],
-                 ["usb", "usb"], ["disk", "disk"], ["print", "printer"], ["security", "shield"], ["cerberus", "shield"], ["terminal", "term"]];
+                 ["usb", "usb"], ["disk", "disk"], ["print", "printer"], ["security", "shield"], ["terminal", "term"]];
         for (var i = 0; i < t.length; i++) if (a.indexOf(t[i][0]) >= 0) return t[i][1];
         return "bell";
     }

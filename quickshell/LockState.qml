@@ -46,7 +46,7 @@ Scope {
     // The notification SERVER is this process (Sys.qml owns org.freedesktop.Notifications; there
     // must never be two). The lock screen in its own process therefore cannot read
     // `Sys.notifications` — loading Sys there would start a second daemon. So while the session is
-    // locked this shell hands the lock process the little it draws (app, summary, body, urgency;
+    // locked this shell hands the lock process the little it draws (app, summary, body, urgency, ts;
     // see LockNotes.qml) through a file beside the marker:
     //   $XDG_RUNTIME_DIR/nyxus-lock-notes-<display>.json   (0700 runtime dir, tmpfs)
     // Written ONLY while locked, emptied ("[]") at unlock, and it carries nothing the lock screen
@@ -64,16 +64,35 @@ Scope {
         if (!lockState.locked || !lockState.notesAllowed || !Sys.notifications)
             return "[]";
         const all = Sys.notifications.values;
+        if (!all || all.length === 0)
+            return "[]";
+        // Reference Sys.notifHistory inside the binding so QML tracks updates to arrival timestamps.
+        const hist = Sys.notifHistory;
         const out = [];
         for (let i = Math.max(0, all.length - 20); i < all.length; i++) {
             const n = all[i];
             if (!n)
                 continue;
+            const rawApp = String(n.appName || "");
+            const rawSummary = String(n.summary || "");
+            let ts = 0;
+            if (hist) {
+                for (let j = 0; j < hist.length; j++) {
+                    const entry = hist[j];
+                    if (entry && entry.app === rawApp && entry.summary === rawSummary) {
+                        const cand = Number(entry.ts);
+                        if (Number.isFinite(cand) && cand > 0)
+                            ts = cand;
+                        break;
+                    }
+                }
+            }
             out.push({
-                "appName": String(n.appName || "").substring(0, 40),
-                "summary": String(n.summary || "").substring(0, 512),
+                "appName": rawApp.substring(0, 40),
+                "summary": rawSummary.substring(0, 512),
                 "body": lockState.notesHideBodies ? "" : String(n.body || "").substring(0, 2048),
-                "urgency": Number(n.urgency) || 0
+                "urgency": Number(n.urgency) || 0,
+                "ts": ts
             });
         }
         return JSON.stringify(out);

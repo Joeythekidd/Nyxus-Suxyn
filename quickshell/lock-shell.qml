@@ -1,9 +1,13 @@
 //@ pragma Env NYXUS_SHELL_ROLE=lock
+//@ pragma Env NYXUS_BEAT_OFF=1
 // ↑ proc-isolation (2026-12-05, decision #82): this file is the root of a SECOND, separate
 // Quickshell instance that does one thing: the lock screen. `//@ pragma Env` is read before Qt
 // starts, so every singleton this process loads (Prefs, SettingsStore, MediaSource) can tell it
 // is the lock instance and stay passive: it never re-applies the look, never writes settings,
 // never seeks the player. The main shell (shell.qml) is untouched by that variable.
+// Defense-in-depth: `NYXUS_BEAT_OFF=1` ensures this isolated lock process can never start `Beat`
+// / `nyxus-beat-engine` (Beat.qml disables itself via `_alive: Quickshell.env("NYXUS_BEAT_OFF") !== "1"`),
+// even if a shared singleton such as Theme references `Beat`.
 //
 // Nyxus Suxyn — THE LOCK PROCESS.
 //

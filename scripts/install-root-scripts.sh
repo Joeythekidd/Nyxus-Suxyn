@@ -124,8 +124,8 @@ if (( DRIFTED )); then
     fi
     src="${SRC}/${kind}/${name}"
     [[ -f "${src}" ]] || { echo "MISSING in build source: ${kind}/${name}" >&2; exit 3; }
-    case "${name}" in   # belt and braces: the list can never send a login program through here
-      *greet*|*lock-guard*|*loginscreen*|nyxus-session-start|nyxus-enable-qs-greeter)
+    case "${name}" in   # belt and braces: the list can never send a login program through here (*greet* covers nyxus-enable-qs-greeter)
+      *greet*|*lock-guard*|*loginscreen*|nyxus-session-start)
         echo "refused: ${name} is lockout-class" >&2; exit 2 ;;
     esac
     put "${src}" "${dest}"
@@ -146,8 +146,8 @@ if (( REFRESH )); then
     [[ "${name}" == *.bak* || "${name}" == *.pre-* ]] && continue
     [[ -n "${LISTED[${name}]:-}" ]] && continue
     [[ -n "${LEAVE[${name}]:-}" ]] && continue
-    case "${name}" in   # login / greeter / lock guard: lockout-class, never refreshed here
-      *greet*|*lock-guard*|*loginscreen*|nyxus-session-start|nyxus-enable-qs-greeter) cmp -s "${SRC}/bin/${name}" "$d" 2>/dev/null \
+    case "${name}" in   # login / greeter / lock guard: lockout-class, never refreshed here (*greet* covers nyxus-enable-qs-greeter)
+      *greet*|*lock-guard*|*loginscreen*|nyxus-session-start) cmp -s "${SRC}/bin/${name}" "$rd" 2>/dev/null \
           || { echo "LEFT    $d (lockout-class: greeter/login, install by hand)"; skipped=$((skipped + 1)); }
         continue ;;
     esac

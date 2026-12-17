@@ -197,7 +197,8 @@ PY
       "${_title}" "${_body}" 2>/dev/null || true)"
   printf '%s\n' "${_when}" > "${_stampf}" 2>/dev/null || true
   if [[ "${_action}" == "rollback" ]]; then
-    _out="$(${ROLLBACK_CMD} --yes 2>&1)"; _rrc=$?
+    read -ra _rb <<< "${ROLLBACK_CMD}"
+    _out="$("${_rb[@]}" --yes 2>&1)"; _rrc=$?
     if (( _rrc == 0 )); then
       "${NS_BIN}" -a "NYXUS" -i system-software-update \
         "Update rolled back" "$(printf '%s' "${_out}" | tail -3)" 2>/dev/null || true
@@ -302,14 +303,18 @@ fi
 _grubcfg="${R}/boot/grub/grub.cfg"
 _loader="${R}/boot/loader/entries"
 if [[ -f "${_grubcfg}" ]]; then
-  _hit=""
-  for _k in "${KERNELS[@]}"; do
-    grep -q "vmlinuz-${_k%%:*}" "${_grubcfg}" && { _hit="${_k%%:*}"; break; }
-  done
-  if [[ -n "${_hit}" ]]; then
-    add bootloader ok 1 "grub.cfg references vmlinuz-${_hit}"
+  if [[ ! -r "${_grubcfg}" ]]; then
+    add bootloader warn 0 "grub.cfg exists but is not readable as $(id -un 2>/dev/null || echo non-root) — run with sudo to verify kernel entries"
   else
-    add bootloader fail 1 "grub.cfg exists but names NO installed kernel — grub-mkconfig has not run since the kernel set changed"
+    _hit=""
+    for _k in "${KERNELS[@]}"; do
+      grep -q "vmlinuz-${_k%%:*}" "${_grubcfg}" && { _hit="${_k%%:*}"; break; }
+    done
+    if [[ -n "${_hit}" ]]; then
+      add bootloader ok 1 "grub.cfg references vmlinuz-${_hit}"
+    else
+      add bootloader fail 1 "grub.cfg exists but names NO installed kernel — grub-mkconfig has not run since the kernel set changed"
+    fi
   fi
 elif [[ -d "${_loader}" ]]; then
   _sane=0

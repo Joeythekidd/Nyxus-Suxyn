@@ -43,8 +43,17 @@ SYS_LIVE=0
 sysctl_on()  { systemctl enable "$1" >/dev/null 2>&1; (( SYS_LIVE )) && systemctl start "$1" >/dev/null 2>&1; }
 sysctl_off() { systemctl disable "$1" >/dev/null 2>&1; (( SYS_LIVE )) && systemctl stop "$1" >/dev/null 2>&1; }
 
-st_firewall()  { systemctl is-enabled firewalld >/dev/null 2>&1 && echo on || echo off; }
-st_apparmor()  { systemctl is-enabled apparmor  >/dev/null 2>&1 && echo on || echo off; }
+st_unit() {
+  local -a args=(is-enabled "$1")
+  (( SYS_LIVE )) && args=(is-active --quiet "$1")
+  if systemctl "${args[@]}" >/dev/null 2>&1; then
+    echo on
+  else
+    echo off
+  fi
+}
+st_firewall()  { st_unit firewalld; }
+st_apparmor()  { st_unit apparmor; }
 st_dns()       { local j; j="$(nyxus-doh --json 2>/dev/null)" || { echo error; return 0; }
                  case "$j" in *'"state": "on"'*) echo on ;; *'"state": "error"'*) echo error ;; *) echo off ;; esac; }
 st_dns_err()   { nyxus-doh --json 2>/dev/null | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("error",""))' 2>/dev/null; }

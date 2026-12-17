@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """nyxus-greet-auth — the greetd conversation, kept OUT of the QML.
 
 The QML greeter draws; this speaks the protocol. Two reasons for the split:
