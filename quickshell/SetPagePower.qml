@@ -35,10 +35,13 @@ pragma ComponentBehavior: Bound
 // ~/.local/state/nyxus/resume-last.json. The "Sleep and shut down" card shows that file: the last sleep, its
 // problems in words, and how many of the recent ones were fine. Read-only; nothing here starts the checker.
 //
-// There is deliberately NO automatic-sleep-after-idle control: nothing in the
-// shell or hypridle acts on such a timer (hypridle's suspend listener is
-// commented out by owner ruling, 2026-09-06 "stays awake"), and a control with
-// no reader is a dead toggle.
+// WHILE AWAY (P0-6b): idle backlight dim, display power off (DPMS), and opt-in
+// automatic sleep are owned by hypridle (~/.config/hypr/hypridle.conf, managed
+// section). Editing a timer rewrites only the managed section atomically and
+// reloads hypridle, then reads both the file and running daemon back. Idle
+// screensaver and idle screen lock stay exclusively in Quickshell
+// (Screensaver.qml + lock-shell.qml, Settings → Keep awake) — never duplicated
+// in hypridle.conf.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -75,8 +78,10 @@ SetPage {
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
+        page.idleWriteError = false;
         getter.running = true;
         logindProbe.running = true;
+        hypridleProbe.running = true;
         hibProbe.running = true;
         batteryProbe.running = true;
     }
@@ -84,6 +89,7 @@ SetPage {
     Component.onCompleted: {
         getter.running = true;
         logindProbe.running = true;
+        hypridleProbe.running = true;
         hibProbe.running = true;
         batteryProbe.running = true;
         HardwareCaps.watch();
@@ -357,6 +363,414 @@ SetPage {
                 lidWriter.running = false;
                 page.logindNote = page.pkexecNote(124);
                 page.logindNoteKind = "warn";
+            }
+        }
+    }
+
+    // ── while away: display dim / screen off / opt-in auto-sleep (hypridle) ──
+    // Read back from ~/.config/hypr/hypridle.conf + live hypridle process.
+    // Screensaver and idle lock stay exclusively in Quickshell (Screensaver.qml).
+    property bool hypridleRead: false
+    property bool hypridleUnreadable: false
+    property bool hasHypridle: true
+    property bool hypridleRunning: false
+    property bool hasBrightnessctl: true
+    property bool hasBacklight: true
+    property int idleDimSecs: 0
+    property int idleDpmsSecs: 0
+    property int idleSuspendSecs: 0
+    property bool idleUnmanagedDim: false
+    property bool idleUnmanagedDpms: false
+    property bool idleUnmanagedSuspend: false
+    property bool idleWriteError: false
+    property string idleNote: ""
+    property string idleNoteKind: ""    // "ok" applied · "warn" problem or daemon paused
+    property var idleWant: null
+
+    readonly property string idleWhyNot: !page.hasHypridle
+        ? qsTr("hypridle is not installed, so idle display and sleep timers cannot run")
+        : page.hypridleUnreadable
+          ? qsTr("Could not read hypridle.conf")
+          : qsTr("Reading the idle policy…")
+
+    function idleTimeLabel(sec) {
+        const n = Math.round(Number(sec));
+        if (!isFinite(n) || n <= 0)
+            return qsTr("Off");
+        if (n < 60)
+            return qsTr("%1 s").arg(n);
+        if (n % 60 !== 0)
+            return qsTr("%1 min %2 s").arg(Math.floor(n / 60)).arg(n % 60);
+        const m = Math.round(n / 60);
+        if (m < 60)
+            return qsTr("%1 min").arg(m);
+        const h = Math.floor(m / 60), r = m % 60;
+        return r === 0 ? qsTr("%1 h").arg(h) : qsTr("%1 h %2 min").arg(h).arg(r);
+    }
+
+    function idleOptions(base, current) {
+        const vals = base.slice();
+        const cur = Math.round(Number(current));
+        if (isFinite(cur) && cur >= 0 && vals.indexOf(cur) < 0) {
+            vals.push(cur);
+            vals.sort(function (a, b) { return a - b; });
+        }
+        const out = [];
+        for (let i = 0; i < vals.length; ++i)
+            out.push({ value: String(vals[i]), label: page.idleTimeLabel(vals[i]) });
+        return out;
+    }
+
+    readonly property string dimSub: !page.hasBacklight && page.idleDimSecs > 0
+        ? qsTr("Set to %1, but no built-in screen backlight was found (has no effect here)").arg(page.idleTimeLabel(page.idleDimSecs))
+        : page.idleDimSecs > 0
+          ? qsTr("Dims the backlight after %1 idle · restores brightness on input or wake").arg(page.idleTimeLabel(page.idleDimSecs))
+          : qsTr("Off · screen brightness stays as you set it")
+
+    readonly property string dpmsSub: page.idleDpmsSecs > 0
+        ? qsTr("Powers the display off after %1 idle · any key or mouse move wakes it").arg(page.idleTimeLabel(page.idleDpmsSecs))
+        : qsTr("Off · the display stays powered on")
+
+    readonly property string suspendSub: page.idleSuspendSecs > 0
+        ? qsTr("Locks the screen and sleeps after %1 idle").arg(page.idleTimeLabel(page.idleSuspendSecs))
+        : qsTr("Off · stays awake until you close the lid or choose Sleep")
+
+    Process {
+        id: hypridleProbe
+        running: false
+        command: ["env", page.execPath, "sh", "-c",
+            'command -v hypridle >/dev/null 2>&1 || echo "NOHYPRIDLE"\n'
+          + 'if pgrep -u "$(id -u)" -x hypridle >/dev/null 2>&1; then echo "RUNNING"; fi\n'
+          + 'if command -v brightnessctl >/dev/null 2>&1; then\n'
+          + '  brightnessctl -c backlight g >/dev/null 2>&1 && echo "HASBACKLIGHT"\n'
+          + 'else\n'
+          + '  echo "NOBRIGHTNESSCTL"\n'
+          + 'fi\n'
+          + 'cfg="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hypridle.conf"\n'
+          + 'if [ -e "$cfg" ] && [ ! -r "$cfg" ]; then echo "UNREADABLE"; fi\n'
+          + 'echo "FILE"\n'
+          + '[ -r "$cfg" ] && cat "$cfg" 2>/dev/null || true\n']
+        stdout: StdioCollector {
+            onStreamFinished: page.parseHypridle(String(this.text))
+        }
+    }
+
+    function parseHypridle(text) {
+        const lines = text.split("\n");
+        let inFile = false;
+        let hasHypridle = true;
+        let running = false;
+        let hasBrightnessctl = true;
+        let hasBacklight = false;
+        let unreadable = false;
+
+        let inManaged = false;
+        let inListener = false;
+        let listenerManaged = false;
+        let stage = "";
+        let timeout = 0;
+        let onTimeout = "";
+
+        let dimSecs = 0, dpmsSecs = 0, suspendSecs = 0;
+        let unmanagedDim = false, unmanagedDpms = false, unmanagedSuspend = false;
+
+        function commitListener() {
+            if (!inListener) return;
+            let s = stage;
+            if (s === "") {
+                if (/\bsystemctl\s+suspend\b/.test(onTimeout))
+                    s = "suspend";
+                else if (/\bdpms\b/.test(onTimeout) && /\boff\b/.test(onTimeout))
+                    s = "dpms";
+                else if (/\bbrightnessctl\b/.test(onTimeout))
+                    s = "dim";
+            }
+            if (timeout > 0 && s !== "") {
+                if (s === "dim") {
+                    if (listenerManaged || dimSecs === 0) dimSecs = timeout;
+                    if (!listenerManaged) unmanagedDim = true;
+                } else if (s === "dpms") {
+                    if (listenerManaged || dpmsSecs === 0) dpmsSecs = timeout;
+                    if (!listenerManaged) unmanagedDpms = true;
+                } else if (s === "suspend") {
+                    if (listenerManaged || suspendSecs === 0) suspendSecs = timeout;
+                    if (!listenerManaged) unmanagedSuspend = true;
+                }
+            }
+            inListener = false;
+            listenerManaged = false;
+            stage = "";
+            timeout = 0;
+            onTimeout = "";
+        }
+
+        for (let i = 0; i < lines.length; ++i) {
+            const trimmed = lines[i].trim();
+            if (!inFile) {
+                if (trimmed === "FILE") { inFile = true; continue; }
+                if (trimmed === "NOHYPRIDLE") hasHypridle = false;
+                else if (trimmed === "RUNNING") running = true;
+                else if (trimmed === "NOBRIGHTNESSCTL") hasBrightnessctl = false;
+                else if (trimmed === "HASBACKLIGHT") hasBacklight = true;
+                else if (trimmed === "UNREADABLE") unreadable = true;
+                continue;
+            }
+            if (trimmed.indexOf("NYXUS-IDLE-MANAGED:BEGIN") >= 0) { inManaged = true; continue; }
+            if (trimmed.indexOf("NYXUS-IDLE-MANAGED:END") >= 0) { commitListener(); inManaged = false; continue; }
+
+            if (inListener) {
+                const st = trimmed.match(/^#\s*nyxus-stage:\s*(dim|dpms|suspend)\b/);
+                if (st) { stage = st[1]; continue; }
+                if (trimmed === "" || trimmed.charAt(0) === "#") continue;
+                if (/^\}\s*(#.*)?$/.test(trimmed)) { commitListener(); continue; }
+                const tm = trimmed.match(/^timeout\s*=\s*(\d+)/);
+                if (tm) { timeout = parseInt(tm[1], 10); continue; }
+                const ot = trimmed.match(/^on-timeout\s*=\s*(.+)$/);
+                if (ot) { onTimeout = ot[1].trim(); continue; }
+            } else {
+                if (trimmed === "" || trimmed.charAt(0) === "#") continue;
+                if (/^listener\s*\{\s*(#.*)?$/.test(trimmed)) {
+                    inListener = true;
+                    listenerManaged = inManaged;
+                    stage = "";
+                    timeout = 0;
+                    onTimeout = "";
+                }
+            }
+        }
+        commitListener();
+
+        page.hasHypridle = hasHypridle;
+        page.hypridleRunning = running;
+        page.hasBrightnessctl = hasBrightnessctl;
+        page.hasBacklight = hasBacklight;
+        page.hypridleUnreadable = unreadable;
+        page.idleDimSecs = dimSecs;
+        page.idleDpmsSecs = dpmsSecs;
+        page.idleSuspendSecs = suspendSecs;
+        page.idleUnmanagedDim = unmanagedDim;
+        page.idleUnmanagedDpms = unmanagedDpms;
+        page.idleUnmanagedSuspend = unmanagedSuspend;
+        page.hypridleRead = !unreadable;
+
+        if (page.idleWant) {
+            const w = page.idleWant;
+            page.idleWant = null;
+            const matched = (page.idleUnmanagedDim || w.dim === page.idleDimSecs)
+                         && (page.idleUnmanagedDpms || w.dpms === page.idleDpmsSecs)
+                         && (page.idleUnmanagedSuspend || w.suspend === page.idleSuspendSecs);
+            if (!matched) {
+                page.idleNote = qsTr("Saved, but hypridle.conf still reports a different timer.");
+                page.idleNoteKind = "warn";
+            } else if (!page.hypridleRunning) {
+                page.idleNote = qsTr("Saved to hypridle.conf, but hypridle is not running · timers take effect once it starts.");
+                page.idleNoteKind = "warn";
+            } else {
+                page.idleNote = qsTr("Applied · hypridle reloaded with the new timers.");
+                page.idleNoteKind = "ok";
+            }
+        } else if (!page.idleWriteError) {
+            if (hasHypridle && !running && (dimSecs > 0 || dpmsSecs > 0 || suspendSecs > 0)) {
+                page.idleNote = qsTr("hypridle is not running right now, so these timers are paused until it starts.");
+                page.idleNoteKind = "warn";
+            } else {
+                page.idleNote = "";
+                page.idleNoteKind = "";
+            }
+        }
+    }
+
+    function hypridleManagedBlock(v) {
+        const restoreCmd = "sh -c 'd=\"${XDG_RUNTIME_DIR:-}\"; [ -d \"$d\" ] || exit 0; f=\"$d/nyxus-idle-dim\"; [ -f \"$f\" ] && [ ! -L \"$f\" ] && [ -r \"$f\" ] || exit 0; saved=$(cat \"$f\" 2>/dev/null); rm -f \"$f\"; case \"$saved\" in \"\"|*[!0-9]*) exit 0 ;; esac; [ \"$saved\" -gt 0 ] && command -v brightnessctl >/dev/null 2>&1 && brightnessctl -q -c backlight set \"$saved\"'";
+        const dimCmd = "sh -c 'command -v brightnessctl >/dev/null 2>&1 || exit 0; d=\"${XDG_RUNTIME_DIR:-}\"; [ -d \"$d\" ] || exit 0; cur=$(brightnessctl -c backlight g 2>/dev/null) || exit 0; max=$(brightnessctl -c backlight m 2>/dev/null) || exit 0; [ \"$max\" -gt 0 ] 2>/dev/null || exit 0; floor=$((max * 5 / 100)); [ \"$floor\" -lt 1 ] && floor=1; cap=$((max * 20 / 100)); [ \"$cap\" -lt \"$floor\" ] && cap=$floor; tgt=$((cur / 2)); [ \"$tgt\" -gt \"$cap\" ] && tgt=$cap; [ \"$tgt\" -lt \"$floor\" ] && tgt=$floor; f=\"$d/nyxus-idle-dim\"; if [ \"$cur\" -gt \"$tgt\" ]; then [ -s \"$f\" ] || (umask 077 && printf \"%s\\n\" \"$cur\" > \"$f\"); brightnessctl -q -c backlight set \"$tgt\"; fi'";
+        let out = "# ── NYXUS-IDLE-MANAGED:BEGIN ─────────────────────────────────────────\n"
+                + "# Managed by Settings → Power → \"While away\" (P0-6b).\n"
+                + "# Edits outside this block (general {}, custom listeners) are preserved.\n"
+                + "# Screensaver and idle lock stay in Quickshell (Screensaver.qml / Keep awake),\n"
+                + "# never duplicated here.\n\n";
+        if (v.dim > 0) {
+            out += "# Stage: dim (backlight class only; halves current brightness capped at 20%,\n"
+                 + "# floor 5%, never brightens; saves pre-dim value once to XDG_RUNTIME_DIR and\n"
+                 + "# deletes on restore so stale values cannot stick across sleeps).\n"
+                 + "listener {\n"
+                 + "  # nyxus-stage: dim\n"
+                 + "  timeout    = " + v.dim + "\n"
+                 + "  on-timeout = " + dimCmd + "\n"
+                 + "  on-resume  = " + restoreCmd + "\n"
+                 + "}\n\n";
+        } else {
+            out += "# Stage: dim (off)\n\n";
+        }
+        if (v.dpms > 0) {
+            out += "# Stage: dpms (display power off; dual-form for Hyprland 0.57 Lua + legacy,\n"
+                 + "# with idempotent backlight restore on resume so screen never wakes dim/black).\n"
+                 + "listener {\n"
+                 + "  # nyxus-stage: dpms\n"
+                 + "  timeout    = " + v.dpms + "\n"
+                 + "  on-timeout = hyprctl dispatch 'hl.dsp.dpms({action = \"off\"})' ; hyprctl dispatch dpms off\n"
+                 + "  on-resume  = hyprctl dispatch 'hl.dsp.dpms({action = \"on\"})' ; hyprctl dispatch dpms on ; " + restoreCmd + "\n"
+                 + "}\n\n";
+        } else {
+            out += "# Stage: dpms (off)\n\n";
+        }
+        if (v.suspend > 0) {
+            out += "# Stage: suspend (opt-in; triggers general.before_sleep_cmd + inhibit_sleep = 3\n"
+                 + "# so nyxus-lock-guard always locks the session before suspending).\n"
+                 + "listener {\n"
+                 + "  # nyxus-stage: suspend\n"
+                 + "  timeout    = " + v.suspend + "\n"
+                 + "  on-timeout = systemctl suspend\n"
+                 + "}\n";
+        } else {
+            out += "# Stage: suspend (off by default while S04-09 hardware sleep verification is open;\n"
+                 + "# enable in Settings → Power → \"While away\" → \"Sleep when idle\").\n";
+        }
+        out += "# ── NYXUS-IDLE-MANAGED:END ───────────────────────────────────────────\n";
+        return out;
+    }
+
+    function setIdle(stage, secs) {
+        if (!page.hasHypridle || !page.hypridleRead || hypridleWriter.running)
+            return;
+        const s = Math.round(Number(secs));
+        if (!isFinite(s) || s < 0 || s > 86400)
+            return;
+        const v = {
+            dim: page.idleUnmanagedDim ? 0 : page.idleDimSecs,
+            dpms: page.idleUnmanagedDpms ? 0 : page.idleDpmsSecs,
+            suspend: page.idleUnmanagedSuspend ? 0 : page.idleSuspendSecs
+        };
+        if (stage === "dim") {
+            if (page.idleUnmanagedDim || v.dim === s) return;
+            v.dim = s;
+        } else if (stage === "dpms") {
+            if (page.idleUnmanagedDpms || v.dpms === s) return;
+            v.dpms = s;
+        } else if (stage === "suspend") {
+            if (page.idleUnmanagedSuspend || v.suspend === s) return;
+            v.suspend = s;
+        } else {
+            return;
+        }
+        page.idleWriteError = false;
+        page.idleWant = v;
+        hypridleWriter.payload = page.hypridleManagedBlock(v);
+        page.idleNote = qsTr("Applying…");
+        page.idleNoteKind = "";
+        hypridleWriter.stdinEnabled = true;
+        hypridleWriter.running = true;
+    }
+
+    Process {
+        id: hypridleWriter
+        running: false
+        stdinEnabled: false
+        property string payload: ""
+        // Fixed script, no interpolated values. Atomically replaces only the
+        // NYXUS-IDLE-MANAGED block inside ~/.config/hypr/hypridle.conf (or
+        // appends it cleanly if absent, or creates a safe default general {}
+        // if no file exists yet), then reloads hypridle.
+        command: ["env", page.execPath, "sh", "-c",
+            'set -e\n'
+          + 'dir="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"\n'
+          + 'cfg="$dir/hypridle.conf"\n'
+          + 'mkdir -p "$dir"\n'
+          + 'blk=$(mktemp "$dir/.hypridle-blk.XXXXXX")\n'
+          + 'tmp=$(mktemp "$dir/.hypridle-tmp.XXXXXX")\n'
+          + 'trap \'rm -f "$blk" "$tmp"\' EXIT\n'
+          + 'cat > "$blk"\n'
+          + 'if [ -f "$cfg" ]; then\n'
+          + '  bc=$(awk \'index($0, "NYXUS-IDLE-MANAGED:BEGIN") > 0 { n++ } END { print n + 0 }\' "$cfg")\n'
+          + '  ec=$(awk \'index($0, "NYXUS-IDLE-MANAGED:END") > 0 { n++ } END { print n + 0 }\' "$cfg")\n'
+          + '  if [ "$bc" -eq 0 ] && [ "$ec" -eq 0 ]; then\n'
+          + '    cat "$cfg" > "$tmp"\n'
+          + '    [ -s "$tmp" ] && printf \'\\n\' >> "$tmp"\n'
+          + '    cat "$blk" >> "$tmp"\n'
+          + '  elif [ "$bc" -eq 1 ] && [ "$ec" -eq 1 ]; then\n'
+          + '    bl=$(awk \'index($0, "NYXUS-IDLE-MANAGED:BEGIN") > 0 { print NR; exit }\' "$cfg")\n'
+          + '    el=$(awk \'index($0, "NYXUS-IDLE-MANAGED:END") > 0 { print NR; exit }\' "$cfg")\n'
+          + '    [ "$bl" -lt "$el" ] || { echo "malformed managed markers" >&2; exit 4; }\n'
+          + '    awk -v bl="$bl" \'NR < bl { print }\' "$cfg" > "$tmp"\n'
+          + '    cat "$blk" >> "$tmp"\n'
+          + '    awk -v el="$el" \'NR > el { print }\' "$cfg" >> "$tmp"\n'
+          + '  else\n'
+          + '    echo "malformed managed markers" >&2\n'
+          + '    exit 4\n'
+          + '  fi\n'
+          + 'else\n'
+          + '  cat <<\'NYXUS_EOF\' > "$tmp"\n'
+          + '# Nyxus Suxyn · hypridle configuration\n'
+          + 'general {\n'
+          + '  lock_cmd         = nyxus-sound lock ; (nyxus-lock-weather update &) ; pidof hyprlock || nyxus-lock-guard\n'
+          + '  unlock_cmd       = nyxus-sound unlock\n'
+          + '  before_sleep_cmd = (nyxus-lock-weather update &) ; nyxus-lock-guard\n'
+          + '  after_sleep_cmd  = hyprctl dispatch \'hl.dsp.dpms({action = "on"})\' ; hyprctl dispatch dpms on ; sh -c \'d="${XDG_RUNTIME_DIR:-}"; [ -d "$d" ] || exit 0; f="$d/nyxus-idle-dim"; [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ] || exit 0; saved=$(cat "$f" 2>/dev/null); rm -f "$f"; case "$saved" in ""|*[!0-9]*) exit 0 ;; esac; [ "$saved" -gt 0 ] && command -v brightnessctl >/dev/null 2>&1 && brightnessctl -q -c backlight set "$saved"\'\n'
+          + '  ignore_dbus_inhibit = false\n'
+          + '  inhibit_sleep = 3\n'
+          + '}\n'
+          + '\n'
+          + 'NYXUS_EOF\n'
+          + '  cat "$blk" >> "$tmp"\n'
+          + 'fi\n'
+          + 'chmod 0644 "$tmp"\n'
+          + 'mv -f "$tmp" "$cfg"\n'
+          + 'd="${XDG_RUNTIME_DIR:-}"\n'
+          + 'if [ -d "$d" ]; then\n'
+          + '  f="$d/nyxus-idle-dim"\n'
+          + '  if [ -f "$f" ] && [ ! -L "$f" ] && [ -r "$f" ]; then\n'
+          + '    saved=$(cat "$f" 2>/dev/null)\n'
+          + '    rm -f "$f"\n'
+          + '    case "$saved" in ""|*[!0-9]*) ;; *) [ "$saved" -gt 0 ] && command -v brightnessctl >/dev/null 2>&1 && { brightnessctl -q -c backlight set "$saved" || true; } ;; esac\n'
+          + '  fi\n'
+          + 'fi\n'
+          + 'if command -v hypridle >/dev/null 2>&1; then\n'
+          + '  if systemctl --user is-active --quiet hypridle.service 2>/dev/null; then\n'
+          + '    systemctl --user restart hypridle.service\n'
+          + '  else\n'
+          + '    uid=$(id -u)\n'
+          + '    pkill -u "$uid" -x hypridle 2>/dev/null || true\n'
+          + '    i=0\n'
+          + '    while [ "$i" -lt 20 ] && pgrep -u "$uid" -x hypridle >/dev/null 2>&1; do\n'
+          + '      sleep 0.1\n'
+          + '      i=$((i + 1))\n'
+          + '    done\n'
+          + '    if command -v setsid >/dev/null 2>&1; then\n'
+          + '      setsid -f hypridle </dev/null >/dev/null 2>&1\n'
+          + '    else\n'
+          + '      nohup hypridle </dev/null >/dev/null 2>&1 &\n'
+          + '    fi\n'
+          + '    sleep 0.25\n'
+          + '  fi\n'
+          + 'fi\n']
+        onStarted: {
+            hypridleWriter.write(hypridleWriter.payload);
+            hypridleWriter.stdinEnabled = false;
+        }
+        onExited: function (code) {
+            if (code !== 0) {
+                page.idleWant = null;
+                page.idleWriteError = true;
+                page.idleNote = code === 4
+                    ? qsTr("Could not update hypridle.conf because its Settings markers are incomplete · nothing was changed.")
+                    : qsTr("Could not save or reload hypridle (exit %1).").arg(code);
+                page.idleNoteKind = "warn";
+            }
+            hypridleProbe.running = true;
+        }
+    }
+
+    Timer {
+        interval: 15000
+        repeat: false
+        running: hypridleWriter.running
+        onTriggered: {
+            if (hypridleWriter.running) {
+                hypridleWriter.running = false;
+                page.idleWant = null;
+                page.idleWriteError = true;
+                page.idleNote = qsTr("Timed out while reloading hypridle.");
+                page.idleNoteKind = "warn";
+                hypridleProbe.running = true;
             }
         }
     }
@@ -908,10 +1322,116 @@ SetPage {
     }
 
     SetCard {
+        heading: qsTr("While away")
+        summary: hypridleWriter.running ? qsTr("Applying…")
+               : page.idleNoteKind === "ok" ? qsTr("Applied")
+               : (page.hasHypridle && page.hypridleRead && !page.hypridleRunning
+                  && (page.idleDimSecs > 0 || page.idleDpmsSecs > 0 || page.idleSuspendSecs > 0)
+                  ? qsTr("Paused") : "")
+        summaryTone: page.idleNoteKind === "ok" ? "ok"
+                   : (page.idleNoteKind === "warn" ? "warn" : "dim")
+        tone: page.tone
+        note: qsTr("Dimming, screen off and automatic sleep pause while a video or Keep awake holds an inhibit. Screensaver and lock timers stay on Keep awake.")
+
+        SetRow {
+            visible: !page.hasHypridle || !page.hypridleRead
+            icon: "eye"
+            title: qsTr("While away")
+            sub: page.idleWhyNot
+            chip: qsTr("Not available")
+            chipTone: "dim"
+        }
+
+        SetRow {
+            visible: page.hasHypridle && page.hypridleRead
+            icon: "clock"
+            title: qsTr("Dim screen")
+            sub: page.dimSub
+            available: (page.hasBacklight || page.idleDimSecs > 0) && !page.idleUnmanagedDim
+            unavailableReason: page.idleUnmanagedDim
+                               ? qsTr("Set manually in hypridle.conf outside the Settings block")
+                               : (!page.hasBrightnessctl
+                                  ? qsTr("brightnessctl is not installed")
+                                  : qsTr("No built-in screen backlight was found"))
+
+            SetChoice {
+                id: dimChoice
+                tone: page.tone
+                enabled: !hypridleWriter.running && (page.hasBacklight || page.idleDimSecs > 0) && !page.idleUnmanagedDim
+                value: String(page.idleDimSecs)
+                options: page.idleOptions(page.hasBacklight ? [0, 120, 180, 300, 600, 900] : [0], page.idleDimSecs)
+                onChosen: function (v) {
+                    dimChoice.value = Qt.binding(function () { return String(page.idleDimSecs); });
+                    page.setIdle("dim", parseInt(String(v), 10));
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.hasHypridle && page.hypridleRead
+            icon: "display"
+            title: qsTr("Turn screen off")
+            sub: page.dpmsSub
+            available: !page.idleUnmanagedDpms
+            unavailableReason: qsTr("Set manually in hypridle.conf outside the Settings block")
+
+            SetChoice {
+                id: dpmsChoice
+                tone: page.tone
+                enabled: !hypridleWriter.running && !page.idleUnmanagedDpms
+                value: String(page.idleDpmsSecs)
+                options: page.idleOptions([0, 300, 600, 900, 1200, 1800, 3600], page.idleDpmsSecs)
+                onChosen: function (v) {
+                    dpmsChoice.value = Qt.binding(function () { return String(page.idleDpmsSecs); });
+                    page.setIdle("dpms", parseInt(String(v), 10));
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.hasHypridle && page.hypridleRead
+            icon: "sleep"
+            title: qsTr("Sleep when idle")
+            sub: page.suspendSub
+            available: (page.sleepAllowed || page.idleSuspendSecs > 0) && !page.idleUnmanagedSuspend
+            unavailableReason: page.idleUnmanagedSuspend
+                               ? qsTr("Set manually in hypridle.conf outside the Settings block")
+                               : (page.canSuspend === ""
+                                  ? qsTr("Could not check whether sleep is allowed")
+                                  : qsTr("The system does not allow sleep here (it said “%1”)").arg(page.canSuspend))
+
+            SetChoice {
+                id: suspendChoice
+                tone: page.tone
+                enabled: !hypridleWriter.running && (page.sleepAllowed || page.idleSuspendSecs > 0) && !page.idleUnmanagedSuspend
+                value: String(page.idleSuspendSecs)
+                options: page.idleOptions(page.sleepAllowed ? [0, 900, 1200, 1800, 2700, 3600, 7200] : [0], page.idleSuspendSecs)
+                onChosen: function (v) {
+                    suspendChoice.value = Qt.binding(function () { return String(page.idleSuspendSecs); });
+                    page.setIdle("suspend", parseInt(String(v), 10));
+                }
+            }
+        }
+
+        SetRow {
+            icon: "eye"
+            title: qsTr("Keep awake")
+            sub: qsTr("When the screensaver and the lock screen take over")
+            navigates: true
+            onActivated: Bus.openSettings("idle")
+        }
+
+        SetBanner {
+            visible: page.idleNoteKind === "warn" && page.idleNote !== ""
+            text: page.idleNote
+        }
+    }
+
+    SetCard {
         heading: qsTr("Sleep and shut down")
         tone: page.tone
         bare: true
-        note: qsTr("There is no automatic sleep timer. This computer stays awake until you close the lid or choose Sleep.")
+        note: qsTr("Sleep locks the screen first and checks what came back after every wake.")
 
         SetRow {
             icon: "history"
@@ -1059,20 +1579,6 @@ SetPage {
             sub: page.powerKey === "poweroff" || page.powerKey === "reboot"
                  ? qsTr("Pressing it opens the same card (Nyxus holds the button while the shell runs)")
                  : qsTr("Set under Lid and power button · only Shut down / Restart open the card")
-        }
-    }
-
-    SetCard {
-        heading: qsTr("While away")
-        tone: page.tone
-        note: qsTr("Screensaver and lock timers live on Keep awake.")
-
-        SetRow {
-            icon: "eye"
-            title: qsTr("Keep awake")
-            sub: qsTr("When the screen blanks and when it locks")
-            navigates: true
-            onActivated: Bus.openSettings("idle")
         }
     }
 }

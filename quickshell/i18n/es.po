@@ -46079,6 +46079,115 @@ msgctxt "SetPagePower|"
 msgid "The change did not go through (exit %1)."
 msgstr ""
 
+msgctxt "SetPagePower|"
+msgid "hypridle is not installed, so idle display and sleep timers cannot run"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Could not read hypridle.conf"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Reading the idle policy…"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Off"
+msgstr "Desactivado"
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1 s"
+msgstr "%1 s"
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1 min %2 s"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1 min"
+msgstr "%1 min"
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1 h"
+msgstr "%1 h"
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1 h %2 min"
+msgstr "%1 h %2 min"
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid ""
+"Set to %1, but no built-in screen backlight was found (has no effect here)"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "Dims the backlight after %1 idle · restores brightness on input or wake"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Off · screen brightness stays as you set it"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "Powers the display off after %1 idle · any key or mouse move wakes it"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Off · the display stays powered on"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "Locks the screen and sleeps after %1 idle"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Off · stays awake until you close the lid or choose Sleep"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Saved, but hypridle.conf still reports a different timer."
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid ""
+"Saved to hypridle.conf, but hypridle is not running · timers take effect "
+"once it starts."
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Applied · hypridle reloaded with the new timers."
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid ""
+"hypridle is not running right now, so these timers are paused until it "
+"starts."
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid ""
+"Could not update hypridle.conf because its Settings markers are incomplete · "
+"nothing was changed."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "Could not save or reload hypridle (exit %1)."
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Timed out while reloading hypridle."
+msgstr ""
+
 #, qt-format
 msgctxt "SetPagePower|"
 msgid "%n s"
@@ -46092,11 +46201,6 @@ msgid "%n min"
 msgid_plural "%n min"
 msgstr[0] ""
 msgstr[1] ""
-
-#, qt-format
-msgctxt "SetPagePower|"
-msgid "%1 h %2 min"
-msgstr "%1 h %2 min"
 
 msgctxt "SetPagePower|"
 msgid ""
@@ -46183,11 +46287,6 @@ msgstr ""
 msgctxt "SetPagePower|"
 msgid "On battery"
 msgstr "Con batería"
-
-#, qt-format
-msgctxt "SetPagePower|"
-msgid "%1 min"
-msgstr "%1 min"
 
 msgctxt "SetPagePower|"
 msgid "On mains power"
@@ -46277,10 +46376,6 @@ msgstr ""
 msgctxt "SetPagePower|"
 msgid "Ready"
 msgstr "Lista"
-
-msgctxt "SetPagePower|"
-msgid "Off"
-msgstr "Desactivado"
 
 msgctxt "SetPagePower|"
 msgid "no sleep recorded yet"
@@ -46517,13 +46612,63 @@ msgid "What a short press of the power button does"
 msgstr ""
 
 msgctxt "SetPagePower|"
+msgid "While away"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Paused"
+msgstr "En pausa"
+
+msgctxt "SetPagePower|"
+msgid ""
+"Dimming, screen off and automatic sleep pause while a video or Keep awake "
+"holds an inhibit. Screensaver and lock timers stay on Keep awake."
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Dim screen"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Set manually in hypridle.conf outside the Settings block"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "brightnessctl is not installed"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "No built-in screen backlight was found"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Turn screen off"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Sleep when idle"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Could not check whether sleep is allowed"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "The system does not allow sleep here (it said “%1”)"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "When the screensaver and the lock screen take over"
+msgstr ""
+
+msgctxt "SetPagePower|"
 msgid "Sleep and shut down"
 msgstr ""
 
 msgctxt "SetPagePower|"
 msgid ""
-"There is no automatic sleep timer. This computer stays awake until you close "
-"the lid or choose Sleep."
+"Sleep locks the screen first and checks what came back after every wake."
 msgstr ""
 
 msgctxt "SetPagePower|"
@@ -46562,15 +46707,6 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "Locks the screen, then sleeps · any key or the lid wakes it"
-msgstr ""
-
-msgctxt "SetPagePower|"
-msgid "Could not check whether sleep is allowed"
-msgstr ""
-
-#, qt-format
-msgctxt "SetPagePower|"
-msgid "The system does not allow sleep here (it said “%1”)"
 msgstr ""
 
 msgctxt "SetPagePower|"
@@ -46650,11 +46786,6 @@ msgctxt "SetPagePower|"
 msgid "Turn on Ask first"
 msgstr "Activa Preguntar primero"
 
-#, qt-format
-msgctxt "SetPagePower|"
-msgid "%1 s"
-msgstr "%1 s"
-
 msgctxt "SetPagePower|"
 msgid "Wait for apps to close"
 msgstr "Esperar a que se cierren las apps"
@@ -46679,18 +46810,6 @@ msgid "Set under Lid and power button · only Shut down / Restart open the card"
 msgstr ""
 "Se ajusta en Tapa y botón de encendido · solo Apagar / Reiniciar abren la "
 "tarjeta"
-
-msgctxt "SetPagePower|"
-msgid "While away"
-msgstr ""
-
-msgctxt "SetPagePower|"
-msgid "Screensaver and lock timers live on Keep awake."
-msgstr ""
-
-msgctxt "SetPagePower|"
-msgid "When the screen blanks and when it locks"
-msgstr ""
 
 msgctxt "SetPagePrinters|"
 msgid "Printers & scanners"
