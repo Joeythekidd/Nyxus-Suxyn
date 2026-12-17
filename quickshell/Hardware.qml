@@ -174,14 +174,30 @@ AppWindow {
 
     function io() { return Quickshell.shellPath("hardware-io.py"); }  // the running tree, wherever it is installed
     function kick(proc) {
-        proc.running = false;
+        if (!proc)
+            return;
+        if (proc.running) {
+            if (proc._queued !== undefined)
+                proc._queued = true;
+            return;
+        }
         proc.running = true;
     }
+    function finishKick(proc) {
+        if (!proc || !proc._queued)
+            return;
+        proc._queued = false;
+        Qt.callLater(function () {
+            if (proc && !proc.running)
+                proc.running = true;
+        });
+    }
     function refresh() {
-        win.kick(snap);
+        if (!snap.running)
+            win.kick(snap);
         if ((win.tab === "Thermal" || win.tab === "Fans") && !sensSnap.running)
             win.kick(sensSnap);
-        if (win.tab === "Processes")
+        if (win.tab === "Processes" && !procSnap.running)
             win.kick(procSnap);
     }
     function land() {
@@ -650,9 +666,11 @@ AppWindow {
             win.kick(invSnap);
             win.kick(rgbList);
             win.kick(profList);
-            win.kick(procSnap);
+            if (!procSnap.running)
+                win.kick(procSnap);
             win.kick(devSnap);
-            win.kick(sensSnap);
+            if (!sensSnap.running)
+                win.kick(sensSnap);
         } else {
             win.propsOpen = false;
             HardwareCaps.unwatch();
@@ -762,6 +780,8 @@ AppWindow {
     Process {
         id: snap
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!snap.running) win.finishKick(snap)
         command: ["python3", win.io(), "snapshot"]
         onExited: function (code) { if (code !== 0) console.warn("[Hardware] snapshot io exited code " + code); }
         stdout: StdioCollector {
@@ -825,6 +845,8 @@ AppWindow {
     Process {
         id: procSnap
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!procSnap.running) win.finishKick(procSnap)
         command: ["python3", win.io(), "procs"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -842,6 +864,8 @@ AppWindow {
     Process {
         id: invSnap
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!invSnap.running) win.finishKick(invSnap)
         command: ["python3", win.io(), "inventory"]
         onExited: function (code) { if (code !== 0) console.warn("[Hardware] inventory io exited code " + code); }
         stdout: StdioCollector {
@@ -859,6 +883,8 @@ AppWindow {
     Process {
         id: killer
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!killer.running) win.finishKick(killer)
         property int pid: 0
         command: ["python3", win.io(), "kill", String(killer.pid)]
         stdout: StdioCollector {
@@ -878,6 +904,8 @@ AppWindow {
     Process {
         id: rgbList
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!rgbList.running) win.finishKick(rgbList)
         command: ["python3", win.io(), "rgb", "list"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -891,6 +919,8 @@ AppWindow {
     Process {
         id: rgbSet
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!rgbSet.running) win.finishKick(rgbSet)
         property string want: "Ice"
         command: ["python3", win.io(), "rgb", "set", rgbSet.want]
         stdout: StdioCollector {
@@ -910,6 +940,8 @@ AppWindow {
     Process {
         id: rgbMode
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!rgbMode.running) win.finishKick(rgbMode)
         property string want: "static"
         command: ["python3", win.io(), "rgb", "mode", rgbMode.want]
         stdout: StdioCollector {
@@ -927,6 +959,8 @@ AppWindow {
     Process {
         id: powerSet
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!powerSet.running) win.finishKick(powerSet)
         property string want: "balanced"
         command: ["python3", win.io(), "power", "set", powerSet.want]
         stdout: StdioCollector {
@@ -950,6 +984,8 @@ AppWindow {
     Process {
         id: boostSet
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!boostSet.running) win.finishKick(boostSet)
         property string want: "on"
         command: ["python3", win.io(), "boost", "set", boostSet.want]
         stdout: StdioCollector {
@@ -970,6 +1006,8 @@ AppWindow {
     Process {
         id: profList
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!profList.running) win.finishKick(profList)
         command: ["python3", win.io(), "profiles", "list"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -987,6 +1025,8 @@ AppWindow {
     Process {
         id: profAct
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!profAct.running) win.finishKick(profAct)
         command: ["python3", win.io(), "profiles", "list"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -1007,6 +1047,8 @@ AppWindow {
     Process {
         id: profNew
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!profNew.running) win.finishKick(profNew)
         command: ["python3", win.io(), "profiles", "new"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -1023,6 +1065,8 @@ AppWindow {
     Process {
         id: profDel
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!profDel.running) win.finishKick(profDel)
         property string want: ""
         command: ["python3", win.io(), "profiles", "delete", profDel.want]
         stdout: StdioCollector {
@@ -1040,6 +1084,8 @@ AppWindow {
     Process {
         id: profSave
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!profSave.running) win.finishKick(profSave)
         property string payload: "[]"
         command: ["python3", win.io(), "profiles", "save", "[]"]
         stdout: StdioCollector {
@@ -2002,7 +2048,7 @@ AppWindow {
     }
 
     Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && !win.propsOpen; onActivated: win.focusSearch() }
-    Shortcut { sequences: ["F5", "Ctrl+R"]; enabled: win.visible; onActivated: { win.refresh(); if (win.tab === "Thermal") win.kick(sensSnap); if (win.tab === "Drivers") win.kick(drvSnap); if (win.tab === "Devices") win.kick(devSnap); } }
+    Shortcut { sequences: ["F5", "Ctrl+R"]; enabled: win.visible; onActivated: { win.kick(snap); if (win.tab === "Thermal" || win.tab === "Fans") win.kick(sensSnap); if (win.tab === "Processes") win.kick(procSnap); if (win.tab === "Drivers") win.kick(drvSnap); if (win.tab === "Devices") win.kick(devSnap); } }
     Shortcut { sequences: ["Ctrl+Shift+R"]; enabled: win.visible; onActivated: win.rescan() }
     Shortcut { sequences: ["Ctrl+E"]; enabled: win.visible && !win.propsOpen; onActivated: win.exportMenu() }
     Shortcut { sequences: ["Ctrl+S"]; enabled: win.visible && !win.propsOpen; onActivated: win.exportReport("txt") }
@@ -2024,6 +2070,8 @@ AppWindow {
     Process {
         id: devSnap
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!devSnap.running) win.finishKick(devSnap)
         command: ["python3", win.io(), "devices"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -2044,6 +2092,8 @@ AppWindow {
     Process {
         id: drvSnap
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!drvSnap.running) win.finishKick(drvSnap)
         command: ["python3", win.io(), "drivers"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -2062,6 +2112,8 @@ AppWindow {
     Process {
         id: modSnap
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!modSnap.running) win.finishKick(modSnap)
         command: ["true"]
         stdout: StdioCollector {
             onStreamFinished: {
@@ -2076,6 +2128,8 @@ AppWindow {
     Process {
         id: sensSnap
         running: false
+        property bool _queued: false
+        onRunningChanged: if (!sensSnap.running) win.finishKick(sensSnap)
         command: ["python3", win.io(), "sensors"]
         stdout: StdioCollector {
             onStreamFinished: {

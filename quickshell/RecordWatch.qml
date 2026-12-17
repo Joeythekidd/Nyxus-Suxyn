@@ -13,10 +13,16 @@ Singleton {
     id: watch
 
     readonly property string pidPath: {
-        var d = Quickshell.env("XDG_RUNTIME_DIR");
+        const d = Quickshell.env("XDG_RUNTIME_DIR");
         if (d && d.length)
             return d + "/nyxus-record.pid";
-        return "/tmp/nyxus-record.pid";
+        let state = Quickshell.env("XDG_STATE_HOME");
+        if (!state || !state.length) {
+            const home = Quickshell.env("HOME");
+            if (home && home.length)
+                state = home + "/.local/state";
+        }
+        return (state && state.length) ? (state + "/nyxus/nyxus-record.pid") : "";
     }
     property bool active: false
 

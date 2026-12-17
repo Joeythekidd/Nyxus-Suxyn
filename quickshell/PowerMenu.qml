@@ -231,6 +231,20 @@ PanelWindow {
     property bool hibAvailable: false
     property string hibReason: ""
     property bool hibProbed: false
+    property bool _hibGotOut: false
+    property bool _hibGotExit: false
+    property bool _hibValidJson: false
+    property int _hibExitCode: 0
+
+    function _hibCheckDone() {
+        if (!root._hibGotOut || !root._hibGotExit)
+            return;
+        // nyxus-hibernate --check --json exits 1 by design when hibernate is
+        // not configured while still printing valid JSON; only warn on genuine
+        // probe failures (unexpected exit code or missing/invalid JSON output).
+        if (root._hibExitCode !== 0 && !(root._hibExitCode === 1 && root._hibValidJson))
+            console.warn("[PowerMenu] hibernate probe exited code " + root._hibExitCode);
+    }
 
     Process {
         id: hibProbe
@@ -239,14 +253,29 @@ PanelWindow {
             'if command -v nyxus-hibernate >/dev/null 2>&1; then '
           + '  nyxus-hibernate --check --json 2>/dev/null; '
           + 'else echo __NOHIB__; fi']
-        onExited: function (code) { if (code !== 0) console.warn("[PowerMenu] hibernate probe exited code " + code); }
+        onRunningChanged: {
+            if (hibProbe.running) {
+                root._hibGotOut = false;
+                root._hibGotExit = false;
+                root._hibValidJson = false;
+                root._hibExitCode = 0;
+            }
+        }
+        onExited: function (code) {
+            root._hibExitCode = code;
+            root._hibGotExit = true;
+            root._hibCheckDone();
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 var raw = String(this.text).trim();
                 root.hibProbed = true;
+                root._hibValidJson = false;
                 if (raw === "" || raw === "__NOHIB__") {
                     root.hibAvailable = false;
                     root.hibReason = qsTr("nyxus-hibernate is not installed on this system.");
+                    root._hibGotOut = true;
+                    root._hibCheckDone();
                     return;
                 }
                 var v = null;
@@ -255,15 +284,20 @@ PanelWindow {
                 } catch (e) {
                     root.hibAvailable = false;
                     root.hibReason = qsTr("hibernate could not be checked — the check returned something unreadable.");
+                    root._hibGotOut = true;
+                    root._hibCheckDone();
                     return;
                 }
-                root.hibAvailable = v.available === true;
+                root._hibValidJson = (v !== null && typeof v === "object" && !Array.isArray(v));
+                root.hibAvailable = root._hibValidJson && v.available === true;
                 // install_reason is the installer's own sentence and is the
                 // more actionable of the two; the live reason is the fallback.
-                var why = String(v.install_reason || "").trim();
-                if (why === "")
+                var why = root._hibValidJson ? String(v.install_reason || "").trim() : "";
+                if (why === "" && root._hibValidJson)
                     why = String(v.reason || "").trim();
                 root.hibReason = root.hibAvailable ? "" : why;
+                root._hibGotOut = true;
+                root._hibCheckDone();
             }
         }
     }

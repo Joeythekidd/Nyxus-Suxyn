@@ -9,11 +9,22 @@ import QtQuick
 
 PanelWindow {
     id: root
+    property string _screenName: ""
+    function _syncScreenName() {
+        var name = root.screen ? String(root.screen.name || "") : "";
+        if (root._screenName !== name)
+            root._screenName = name;
+    }
+    Component.onCompleted: root._syncScreenName()
+    onScreenChanged: root._syncScreenName()
+
     readonly property var pv: WinCtl.preview
-    readonly property bool mine: root.pv !== null && root.screen !== null && root.pv.mon === root.screen.name
+    readonly property bool mine: root.pv !== null && root._screenName !== "" && root.pv.mon === root._screenName
     readonly property var mon: {
+        if (root._screenName === "")
+            return null;
         for (var i = 0; i < WinCtl.mons.length; i++)
-            if (root.screen && WinCtl.mons[i].name === root.screen.name) return WinCtl.mons[i];
+            if (WinCtl.mons[i].name === root._screenName) return WinCtl.mons[i];
         return null;
     }
 
@@ -32,7 +43,7 @@ PanelWindow {
     onPvChanged: {
         var p = root.pv;
         // (not `root.mine`: this handler can run before that binding has caught up with the new preview)
-        var here = p !== null && root.screen !== null && p.mon === root.screen.name;
+        var here = p !== null && root._screenName !== "" && p.mon === root._screenName;
         if (!here) { root.glide = false; return; }
         var ox = root.mon ? root.mon.x : 0, oy = root.mon ? root.mon.y : 0;
         if (!root.glide && p.from) {

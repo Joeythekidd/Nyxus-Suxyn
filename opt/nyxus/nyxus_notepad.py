@@ -701,6 +701,15 @@ def _ensure_dir():
     try: CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     except Exception: pass
 
+def _crash_log_path() -> str:
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
+    log_dir = os.path.join(base, "nyxus")
+    try:
+        os.makedirs(log_dir, mode=0o700, exist_ok=True)
+    except Exception:
+        pass
+    return os.path.join(log_dir, "notepad.log")
+
 def load_recent() -> list[str]:
     _ensure_dir()
     try:
@@ -766,7 +775,7 @@ class NyxusNotepad(Adw.Application):
         try:
             self._build_ui()
         except Exception:
-            log = "/tmp/nyxus-notepad.log"
+            log = _crash_log_path()
             try:
                 with open(log, "a") as f:
                     f.write("activate crash:\n")
@@ -1669,7 +1678,7 @@ if __name__ == "__main__":
     try:
         NyxusNotepad().run(sys.argv)
     except Exception:
-        log = "/tmp/nyxus-notepad.log"
+        log = _crash_log_path()
         try:
             with open(log, "w") as f: traceback.print_exc(file=f)
         except Exception: pass

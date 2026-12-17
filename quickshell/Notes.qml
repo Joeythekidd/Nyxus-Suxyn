@@ -300,6 +300,7 @@ AppWindow {
         win.findAt = 0;
         win.findHits = [];
         win.findArmed = false;
+        win.spellMiss = [];
         win.selText = "";
     }
 
@@ -484,7 +485,7 @@ AppWindow {
             if (j < 0) break;
             off = j + 1;
         }
-        editor.cursorPosition = off;
+        editor.cursorPosition = win.clampPos(off);
         editor.forceActiveFocus();
         var r = editor.cursorRectangle;
         editFlick.contentY = Math.max(0, r.y - Math.round(editFlick.height / 3));
@@ -521,16 +522,17 @@ AppWindow {
     // ── writing aids ──
     function wrapSel(a, b) {
         if (win.noteLocked) return;
-        var s = editor.selectionStart, e = editor.selectionEnd;
+        let s = win.clampPos(editor.selectionStart), e = win.clampPos(editor.selectionEnd);
+        if (e < s) { const tmp = s; s = e; e = tmp; }
         editor.forceActiveFocus();
         if (s === e) {
             editor.insert(s, a + b);
-            editor.cursorPosition = s + a.length;
+            editor.cursorPosition = win.clampPos(s + a.length);
         } else {
-            var t = editor.getText(s, e);
+            const t = editor.getText(s, e);
             editor.remove(s, e);
             editor.insert(s, a + t + b);
-            editor.select(s + a.length, s + a.length + t.length);
+            win.selectRange(s + a.length, s + a.length + t.length);
         }
     }
     function lineBounds() {
@@ -559,9 +561,10 @@ AppWindow {
             out.push((keepIndent ? ind : "") + rest);
         }
         var rep = out.join("\n");
-        editor.remove(bd.a, bd.b);
-        editor.insert(bd.a, rep);
-        editor.cursorPosition = bd.a + rep.length;
+        var ba = win.clampPos(bd.a), bb = Math.max(ba, win.clampPos(bd.b));
+        editor.remove(ba, bb);
+        editor.insert(ba, rep);
+        editor.cursorPosition = win.clampPos(ba + rep.length);
     }
     function setLineDue(iso) {
         if (win.noteLocked) return;
@@ -572,9 +575,10 @@ AppWindow {
             ln = ln.replace(/^(\s*)([-*+]\s+)?/, "$1- [ ] ");
         }
         ln = NM.setDue(ln, iso);
-        editor.remove(bd.a, bd.b);
-        editor.insert(bd.a, ln);
-        editor.cursorPosition = bd.a + ln.length;
+        var ba = win.clampPos(bd.a), bb = Math.max(ba, win.clampPos(bd.b));
+        editor.remove(ba, bb);
+        editor.insert(ba, ln);
+        editor.cursorPosition = win.clampPos(ba + ln.length);
     }
     // ── TABLES: a Markdown pipe table in the text; the menu edits the one under the caret ──
     function tableCtx() { return NM.tableFind(String(editor.text), editor.cursorPosition); }
@@ -582,16 +586,17 @@ AppWindow {
         if (win.noteLocked || win.selectedPath.length === 0) return;
         editor.forceActiveFocus();
         win.insertMd(NM.tableNew(nr, nc));
-        var t = NM.tableFind(String(editor.text), editor.cursorPosition - 3);
-        if (t) { var p = NM.tableCellPos(t.head, t.rows, t.align, 0, 0); editor.select(t.a + p.start, t.a + p.end); }
+        var t = NM.tableFind(String(editor.text), Math.max(0, editor.cursorPosition - 3));
+        if (t) { var p = NM.tableCellPos(t.head, t.rows, t.align, 0, 0); win.selectRange(t.a + p.start, t.a + p.end); }
     }
     // rewrite the table under the caret (one edit) and put the caret in cell (row, col)
     function putTable(t, r) {
         var txt = NM.tableFormat(r.head, r.rows, r.align);
-        editor.remove(t.a, t.b);
-        editor.insert(t.a, txt);
+        var a = win.clampPos(t.a), b = Math.max(a, win.clampPos(t.b));
+        editor.remove(a, b);
+        editor.insert(a, txt);
         var p = NM.tableCellPos(r.head, r.rows, r.align, r.row, r.col);
-        editor.select(t.a + p.start, t.a + p.end);
+        win.selectRange(a + p.start, a + p.end);
         win.dirty = true;
     }
     function tableDo(op) {
@@ -600,9 +605,9 @@ AppWindow {
         if (!t) { win.say(qsTr("Put the cursor in a table first")); return false; }
         editor.forceActiveFocus();
         if (op === "delTable") {
-            var a = t.a, b = Math.min(String(editor.text).length, t.b + 1);
+            var a = win.clampPos(t.a), b = Math.max(a, win.clampPos(t.b + 1));
             editor.remove(a, b);
-            editor.cursorPosition = Math.min(a, String(editor.text).length);
+            editor.cursorPosition = win.clampPos(a);
             win.dirty = true;
             return true;
         }
@@ -669,15 +674,17 @@ AppWindow {
         var m = full.match(/^(\s*)([-*+]\s+\[[ xX]\]\s+|[-*+]\s+|(\d+)([.)])\s+)/);
         if (!m || pos < ls + m[0].length) return false;
         if (full.substring(m[0].length).trim() === "") {
-            editor.remove(ls, le);
-            editor.cursorPosition = ls;
+            const rls = win.clampPos(ls), rle = Math.max(rls, win.clampPos(le));
+            editor.remove(rls, rle);
+            editor.cursorPosition = win.clampPos(rls);
             return true;
         }
         var mark = m[2].replace(/\[[ xX]\]/, "[ ]");
         if (m[3] !== undefined) mark = (parseInt(m[3], 10) + 1) + m[4] + " ";
         var ins = "\n" + m[1] + mark;
-        editor.insert(pos, ins);
-        editor.cursorPosition = pos + ins.length;
+        var ipos = win.clampPos(pos);
+        editor.insert(ipos, ins);
+        editor.cursorPosition = win.clampPos(ipos + ins.length);
         return true;
     }
     function toggleBoxHere() {
@@ -688,9 +695,10 @@ AppWindow {
         if (/^\s*[-*]\s*\[ \]/.test(ln)) nl = ln.replace("[ ]", "[x]");
         else if (/^\s*[-*]\s*\[[xX]\]/.test(ln)) nl = ln.replace(/\[[xX]\]/, "[ ]");
         else nl = ln.replace(/^(\s*)([-*+]\s+)?/, "$1- [ ] ");
-        editor.remove(ls, le);
-        editor.insert(ls, nl);
-        editor.cursorPosition = Math.min(ls + nl.length, pos + (nl.length - ln.length));
+        var tls = win.clampPos(ls), tle = Math.max(tls, win.clampPos(le));
+        editor.remove(tls, tle);
+        editor.insert(tls, nl);
+        editor.cursorPosition = win.clampPos(Math.min(tls + nl.length, pos + (nl.length - ln.length)));
     }
 
     function replaceCurrent() {
@@ -907,10 +915,12 @@ AppWindow {
     }
     function applySuggestion(word, start, next) {
         var hay = editor.text;
-        var a = Number(start);
+        var a = Math.floor(Number(start));
+        if (!isFinite(a) || a < 0 || a > hay.length)
+            return;
         var n = String(word || "").length;
         editor.text = hay.substring(0, a) + next + hay.substring(a + n);
-        editor.cursorPosition = a + String(next).length;
+        editor.cursorPosition = win.clampPos(a + String(next).length);
         spellDebounce.restart();
     }
     function openSpellMenu(sx, sy) {
@@ -1075,8 +1085,8 @@ AppWindow {
     readonly property string mediaRoot: (Quickshell.env("HOME") || "") + "/.config/nyxus/notes"
     property bool canPicture: win.selectedPath.length > 0 && !win.noteLocked
     function insertMd(md) {
-        if (editor.text.trim().length === 0) { editor.text = qsTr("Untitled") + "\n\n"; editor.cursorPosition = editor.text.length; }
-        var t = String(editor.text), pos = editor.cursorPosition;
+        if (editor.text.trim().length === 0) { editor.text = qsTr("Untitled") + "\n\n"; editor.cursorPosition = win.clampPos(editor.length); }
+        var t = String(editor.text), pos = win.clampPos(editor.cursorPosition);
         if (t.trim() === String(qsTr("Untitled"))) pos = t.length;     // a fresh note: the table / picture goes AFTER the title line
         // dropped / pasted while reading (the editor is not in use): it goes at the END of the note
         if (!editor.activeFocus && win.mode === "read") pos = t.length;
@@ -1084,11 +1094,12 @@ AppWindow {
         var firstEnd = t.indexOf("\n");
         if (firstEnd < 0) firstEnd = t.length;
         if (pos <= firstEnd) pos = firstEnd;
+        pos = win.clampPos(pos);
         var pre = (pos > 0 && t.charAt(pos - 1) !== "\n") ? "\n" : "";
         var post = (pos < t.length && t.charAt(pos) !== "\n") ? "\n" : "";
         var chunk = pre + md + "\n" + post;
         editor.insert(pos, chunk);
-        editor.cursorPosition = pos + chunk.length;
+        editor.cursorPosition = win.clampPos(pos + chunk.length);
         Qt.callLater(win.flush);                       // a picture is saved at once, not at the next autosave
     }
     // Pictures AND other files (audit Q1). notes-io copies each one into notes/_media (pictures) or
@@ -1168,7 +1179,8 @@ AppWindow {
         if (line < 0 || line >= ls.length || !re.test(ls[line])) { win.say(qsTr("That is no longer there.")); return; }
         var a = 0;
         for (var i = 0; i < line; i++) a += ls[i].length + 1;
-        var b = Math.min(String(editor.text).length, a + ls[line].length + 1);
+        a = win.clampPos(a);
+        var b = Math.max(a, win.clampPos(a + ls[line].length + 1));
         var cut = String(editor.text).substring(a, b);
         editor.remove(a, b);
         win.dirty = true;
@@ -1184,8 +1196,8 @@ AppWindow {
         win.undoRemove = null;
         undoTimer.stop();
         if (!u || u.path !== win.selectedPath || win.noteLocked) { win.say(qsTr("Nothing to undo here.")); return; }
-        var at = Math.min(u.at, String(editor.text).length);
-        if (at > 0 && String(editor.text).charAt(at - 1) !== "\n") { editor.insert(at, "\n"); at += 1; }
+        var at = win.clampPos(u.at);
+        if (at > 0 && String(editor.text).charAt(at - 1) !== "\n") { editor.insert(at, "\n"); at = win.clampPos(at + 1); }
         render.refocusLine = String(editor.text).substring(0, at).split("\n").length - 1;
         editor.insert(at, u.text);
         win.dirty = true;
@@ -1204,8 +1216,9 @@ AppWindow {
         if (nl === ls[line]) return;
         var a = 0;
         for (var i = 0; i < line; i++) a += ls[i].length + 1;
-        editor.remove(a, a + ls[line].length);
-        editor.insert(a, nl);
+        var ra = win.clampPos(a), rb = Math.max(ra, win.clampPos(a + ls[line].length));
+        editor.remove(ra, rb);
+        editor.insert(ra, nl);
         win.dirty = true;
         win.liveText = editor.text;              // the drawn note follows at once, not at the next live tick
         Qt.callLater(win.flush);
@@ -1387,14 +1400,39 @@ AppWindow {
         return out;
     }
 
+    function clampPos(pos) {
+        var n = editor.length;
+        var p = Math.floor(Number(pos));
+        if (!isFinite(p) || n <= 0)
+            return 0;
+        return Math.max(0, Math.min(n, p));
+    }
+
+    function selectRange(start, end) {
+        let a = win.clampPos(start);
+        let b = win.clampPos(end);
+        if (b < a) {
+            const tmp = a;
+            a = b;
+            b = tmp;
+        }
+        editor.select(a, b);
+    }
+
     function matchRect(start, len) {
-        if (typeof editor.positionToRectangle !== "function" || len <= 0)
+        if (typeof editor.positionToRectangle !== "function")
             return { x: 0, y: 0, w: 0, h: 0 };
+        var n = editor.length;
+        var s = Math.floor(Number(start));
+        var l = Math.floor(Number(len));
+        if (n <= 0 || !isFinite(s) || !isFinite(l) || l <= 0 || s < 0 || s >= n)
+            return { x: 0, y: 0, w: 0, h: 0 };
+        var end = Math.min(n - 1, s + Math.max(0, l - 1));
         try {
-            var a = editor.positionToRectangle(start);
-            var b = editor.positionToRectangle(start + Math.max(0, len - 1));
+            var a = editor.positionToRectangle(s);
+            var b = editor.positionToRectangle(end);
             var w = (a.y === b.y) ? Math.max(2, (b.x + b.width) - a.x)
-                                  : Math.max(a.width, 2) * Math.min(len, 24);
+                                  : Math.max(a.width, 2) * Math.min(l, 24);
             return { x: a.x, y: a.y, w: w, h: Math.max(a.height, 1) };
         } catch (e) {
             return { x: 0, y: 0, w: 0, h: 0 };
@@ -1431,9 +1469,13 @@ AppWindow {
     function findReveal() {
         if (!win.findArmed || win.findHits.length === 0)
             return;
-        var i = win.findHits[win.findAt];
+        var idx = Math.max(0, Math.min(win.findHits.length - 1, win.findAt));
+        var i = win.findHits[idx];
         var n = win.findNeedle.length;
-        editor.select(i, i + n);
+        var len = editor.length;
+        if (len <= 0 || i < 0 || i >= len || n <= 0)
+            return;
+        win.selectRange(i, i + n);
         var r = editor.cursorRectangle;
         var top = editFlick.contentY;
         var bot = top + editFlick.height;
@@ -1751,6 +1793,8 @@ AppWindow {
                 win.selectedPath = "";
                 win.fileLocked = false;
                 win.loading = true;
+                win.spellMiss = [];
+                win.findHits = [];
                 editor.text = "";
                 win.liveText = "";
                 win.dirty = false;
@@ -1835,8 +1879,10 @@ AppWindow {
                 win.recomputeFind();
                 return;
             }
-            if (editor.text !== t)
+            if (editor.text !== t) {
+                win.spellMiss = [];
                 editor.text = t;
+            }
             win.liveText = t;
             win.dirty = false;
             win.loading = false;
@@ -1847,7 +1893,10 @@ AppWindow {
             if (win.newNotePath.length > 0 && win.newNotePath === win.selectedPath) {
                 win.newNotePath = "";
                 var nl0 = t.indexOf("\n");
-                var focusTitle = function () { editor.forceActiveFocus(); editor.select(0, nl0 < 0 ? t.length : nl0); };
+                var focusTitle = function () {
+                    editor.forceActiveFocus();
+                    win.selectRange(0, nl0 < 0 ? editor.length : nl0);
+                };
                 Qt.callLater(focusTitle);
             }
             if (win.pendingLine >= 0) {
@@ -2785,7 +2834,7 @@ AppWindow {
                                     onTapped: function (eventPoint) {
                                         var local = eventPoint.position;
                                         if (typeof editor.positionAt === "function")
-                                            editor.cursorPosition = editor.positionAt(local.x, local.y);
+                                            editor.cursorPosition = win.clampPos(editor.positionAt(local.x, local.y));
                                         var gp = editor.mapToItem(null, local.x, local.y);
                                         win.openSpellMenu(win.x + gp.x, win.y + gp.y);
                                     }
