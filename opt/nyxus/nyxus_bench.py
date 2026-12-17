@@ -479,6 +479,8 @@ def _paint_ground_drawn(cr, x: float, y: float, w: float, h: float,
         return False
     try:
         import cairo  # noqa: F401
+        if cairo is None:
+            return False
     except Exception:                                 # pragma: no cover
         return False
     lo_byte, hi_byte = _band_bytes(tone, reach)

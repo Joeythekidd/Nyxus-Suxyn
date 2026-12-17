@@ -274,9 +274,9 @@ hooks_add_resume() {
 # preferred over a file; zram never appears in fstab. Prints
 #   part <spec>        or    file <path>      or nothing.
 fstab_swap() {
-  local fstab="$1" spec mnt type part="" file=""
+  local fstab="$1" spec type part="" file=""
   [[ -f "$fstab" ]] || return 1
-  while read -r spec mnt type _; do
+  while read -r spec _ type _; do
     [[ -z "$spec" || "$spec" == \#* ]] && continue
     [[ "$type" == swap ]] || continue
     case "$spec" in
@@ -457,7 +457,7 @@ INSTALL_REASON=""
 reason() { [[ -z "$CHECK_REASON" ]] && CHECK_REASON="$*"; }
 
 do_check() {
-  local mode="${1:-}" ram_kb swap_kb=0 fn ty sz used pri cmd res off rdev sdev sfile="" spart="" ftype
+  local mode="${1:-}" ram_kb swap_kb=0 fn ty sz pri cmd res off rdev sdev sfile="" spart=""
   local live=0
   # 0 · live USB / archiso. First so reason() wins with the
   #     sentence a person can act on. Later rungs still run — they are the
@@ -482,7 +482,7 @@ do_check() {
   # 2 · a disk-backed swap, and how big against RAM
   ram_kb="$(awk '/^MemTotal:/{print $2}' /proc/meminfo 2>/dev/null)"; ram_kb="${ram_kb:-0}"
   if [[ -r /proc/swaps ]]; then
-    while read -r fn ty sz used pri; do
+    while read -r fn ty sz _ pri; do
       [[ "$fn" == Filename ]] && continue
       case "$fn" in /dev/zram*) c_nb "swap: ${fn} is zram (${sz} kB) — RAM-backed, cannot hold a hibernation image"; continue ;; esac
       swap_kb=$((swap_kb + sz))

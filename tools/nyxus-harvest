@@ -72,6 +72,8 @@ excluded() {  # $1 = relative path inside a walk
     # shellcheck disable=SC2053
     [[ $rel == $pat ]] && return 0
     for part in "${parts[@]}"; do
+      # $pat is an intentional glob pattern from EXCLUDES.
+      # shellcheck disable=SC2053
       [[ $part == $pat ]] && return 0
     done
   done
@@ -170,7 +172,7 @@ do_local_file() {  # filter flags livefile repo_rel
 
 do_remote_file() {  # filter flags host path repo_rel
   local filter="$1" flags="$2" host="$3" path="$4" rel="$5" raw meta
-  local rpath="$path"; [[ $rpath == '~/'* ]] && rpath="\$HOME/${rpath#\~/}"
+  local rpath="$path"; [[ $rpath == \~/* ]] && rpath="\$HOME/${rpath#\~/}"
   raw="$TMP/r.$RANDOM$RANDOM"
   if ! ssh -n -o BatchMode=yes -o ConnectTimeout=8 "$host" \
         "stat -c '%Y %a' -- \"$rpath\" && cat -- \"$rpath\"" >"$raw" 2>"$TMP/err"; then

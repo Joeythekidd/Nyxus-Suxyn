@@ -54,8 +54,8 @@ fi
 # not tilde-expand variable contents. Expand here so a "~/..." argument is not
 # rejected as unreadable.
 case "${PATH_ARG}" in
-  '~')   PATH_ARG="${HOME}" ;;
-  '~/'*) PATH_ARG="${HOME}/${PATH_ARG#\~/}" ;;
+  \~)   PATH_ARG="${HOME}" ;;
+  \~/*) PATH_ARG="${HOME}/${PATH_ARG#\~/}" ;;
 esac
 if [[ ! -f "${PATH_ARG}" || ! -r "${PATH_ARG}" ]]; then
   echo "error: cannot read ${PATH_ARG} (need a regular file)" >&2

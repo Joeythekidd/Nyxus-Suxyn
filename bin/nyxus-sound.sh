@@ -56,7 +56,8 @@ _play() {
   local user_path="${DATA_HOME}/sounds/nyxus/${event}.oga"
   local sys_path="/usr/share/sounds/nyxus/${event}.oga"
   local vol; vol="$(_get volume)"; vol="${vol:-80}"
-  local pct=$(awk -v v="$vol" 'BEGIN{print v/100}')
+  local pct
+  pct="$(awk -v v="$vol" 'BEGIN{print v/100}')"
 
   if [[ -f "$user_path" ]]; then
     file="$user_path"
@@ -70,7 +71,7 @@ _play() {
     if command -v pw-play >/dev/null 2>&1; then
       pw-play --volume="$pct" "$file" >/dev/null 2>&1 &
     elif command -v paplay >/dev/null 2>&1; then
-      paplay --volume=$(awk -v v="$vol" 'BEGIN{print int(v*655.35)}') "$file" >/dev/null 2>&1 &
+      paplay --volume="$(awk -v v="$vol" 'BEGIN{print int(v*655.35)}')" "$file" >/dev/null 2>&1 &
     elif command -v ffplay >/dev/null 2>&1; then
       ffplay -nodisp -autoexit -loglevel error "$file" >/dev/null 2>&1 &
     fi

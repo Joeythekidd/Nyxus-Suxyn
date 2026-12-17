@@ -509,7 +509,6 @@ class AccountHelperSetShell(Base):
         self.assertEqual(self.calls(), ["chsh -s %s %s" % (self.shells[0], self.me)])
 
     def test_pattern_shells_refused(self):
-        evil = Path(self.root, "x\\|", "bin")
         for bad in ["%s\\|/bin/bash" % self.root, ".*", "/bin/.*", "/usr/bin/b[a]sh", "bash",
                     "/bin/bash\n/tmp/x", "/nonexistent/sh", "-s"]:
             r = self.acc("set-shell", self.me, bad)

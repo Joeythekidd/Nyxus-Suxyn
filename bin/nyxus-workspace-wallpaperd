@@ -52,8 +52,8 @@ handle_workspace() {
   # hacker-mode flip — until then, and on a first boot, this is the only thing
   # standing between the user and a static wallpaper.
   case "${wp}" in
-    '~')   wp="${HOME}" ;;
-    '~/'*) wp="${HOME}/${wp#\~/}" ;;
+    \~)   wp="${HOME}" ;;
+    \~/*) wp="${HOME}/${wp#\~/}" ;;
   esac
   if [[ -z "${wp}" || ! -r "${wp}" || "${wp}" == "${LAST}" ]]; then
     return 0

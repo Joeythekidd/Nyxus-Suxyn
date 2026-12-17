@@ -71,7 +71,6 @@ w._FORCE_ALLOW = True; w.cmd_locate(True, False); check("race: --allow -> lookup
 w._FORCE_ALLOW = False
 
 # ---- D1: nothing asks KDE Connect while Phone link is off (stub gdbus logs every call)
-import stat
 stubd = home / "stub2"; stubd.mkdir(); glog = home / "gdbus.log"
 (stubd / "gdbus").write_text("#!/bin/sh\necho \"$@\" >> %s\nexit 1\n" % glog); (stubd / "gdbus").chmod(0o755)
 penv = dict(os.environ, PATH="%s:/usr/bin:/bin" % stubd)

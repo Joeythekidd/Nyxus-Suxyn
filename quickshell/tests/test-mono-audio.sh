@@ -16,7 +16,7 @@ for t in pipewire wireplumber pipewire-pulse pw-loopback pw-cat pw-record pactl 
 done
 W="${1:-$(mktemp -d "${TMPDIR:-$HOME/.cache}/test-mono.XXXXXX")}"; mkdir -p "$W"; W="$(cd "$W" && pwd)"
 export HOME="$W/home" XDG_RUNTIME_DIR="$W/rt" XDG_CONFIG_HOME="$W/cfg" XDG_STATE_HOME="$W/state" XDG_DATA_HOME="$W/data"
-export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent DISPLAY= WAYLAND_DISPLAY=
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent DISPLAY='' WAYLAND_DISPLAY=''
 unset PIPEWIRE_REMOTE PULSE_SERVER PIPEWIRE_RUNTIME_DIR PULSE_RUNTIME_PATH
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$XDG_STATE_HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d"
 chmod 700 "$XDG_RUNTIME_DIR"

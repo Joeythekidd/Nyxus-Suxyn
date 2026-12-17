@@ -36,8 +36,6 @@ set -euo pipefail
 # fix-up only runs when the app is opened (audit S-9, Q-006 2026-12-04).
 umask 077
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
 
 CONF="${CONFIG_HOME}/nyxus/settings.json"
 

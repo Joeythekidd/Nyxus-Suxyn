@@ -18,7 +18,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from datetime import date
 
 WT = os.path.abspath(sys.argv[1])
 OLD = sys.argv[2] if len(sys.argv) > 2 else ""

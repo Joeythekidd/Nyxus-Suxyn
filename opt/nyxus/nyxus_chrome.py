@@ -55,7 +55,7 @@ import cairo  # type: ignore
 # +2000ms re-walks). Both gates were green throughout — they scan the text of
 # these files, they never call them. Proved by running install_chrome from
 # the HEAD copy unguarded and watching it raise.
-import logging, os, subprocess, threading, random
+import logging, os, random
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 

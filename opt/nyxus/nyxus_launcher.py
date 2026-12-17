@@ -20,7 +20,7 @@ Bind to a Hyprland keybind in ~/.config/hypr/hyprland.conf:
 Esc closes. Enter launches selected. Up/Down navigate.
 """
 from __future__ import annotations
-import gi, os, sys, subprocess, shlex, configparser, time, threading, re, ast, operator
+import gi, os, sys, subprocess, shlex, configparser, threading, re, ast, operator
 
 # ── NYXUS palette (single source of truth · rev r13) ────────────────
 try:

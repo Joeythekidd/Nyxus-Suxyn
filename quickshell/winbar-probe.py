@@ -353,9 +353,8 @@ def main(argv):
     try:
         with open("/proc/%d/maps" % pid, encoding="utf-8", errors="replace") as f:
             maps = f.read()
-    except OSError as e:
+    except OSError:
         maps = ""
-        err = str(e)
     tk = toolkit_of(maps, exe) if maps else "unknown"
     ev = headerbar_evidence(pid, maps) if tk in ("gtk3", "gtk4") else None
     bare, why = judge_wayland(cls, tk, home, ev, exe)

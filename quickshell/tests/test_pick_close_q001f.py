@@ -4,7 +4,7 @@ A Files window closed by the compositor (Super+Q) under a Save dialog left Bus.f
 that could never show again, so every later dialog was invisible and the asking app waited for ever.
 The behaviour is proven by use in the fence; this test keeps the four load-bearing lines from drifting back.
 """
-import re, sys, unittest
+import re, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent

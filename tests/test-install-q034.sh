@@ -26,7 +26,8 @@ printf 'DefaultZone=public\n' > "$R/etc/firewalld/firewalld.conf"
 printf '<zone><service name="dhcpv6-client"/><rule family="ipv4"><accept/></rule></zone>\n' > "$R/etc/firewalld/zones/public.xml"
 printf '<zone target="ACCEPT"><interface name="tailscale0"/></zone>\n' > "$R/etc/firewalld/zones/trusted.xml"
 echo "OLD-WATCH" > "$R/usr/local/bin/nyxus-portal-watch"; chmod 755 "$R/usr/local/bin/nyxus-portal-watch"
-export NYXUS_Q034_BASE_SHA="$(sha "$R/usr/local/bin/nyxus-portal-watch")"
+NYXUS_Q034_BASE_SHA="$(sha "$R/usr/local/bin/nyxus-portal-watch")"
+export NYXUS_Q034_BASE_SHA
 
 # stale-copy guard: a watcher that is neither the base nor this version is never replaced
 echo "HAND-PATCHED" > "$T/patched"; cp "$T/patched" "$R/usr/local/bin/nyxus-portal-watch"
@@ -89,8 +90,9 @@ echo "EARLIER" > "$R/var/lib/nyxus/q034-undo/nyxus-nearby.xml.removed"
 
 run --undo --root "$R" >"$T/out3" || fail "undo failed"
 [ "$(cat "$R/var/lib/nyxus/q034-undo/nyxus-nearby.xml.removed")" = "EARLIER" ] || fail "undo overwrote an earlier moved-aside file"
-ls "$R/var/lib/nyxus/q034-undo/" | grep -q '^nyxus-nearby.xml.removed\.' || fail "service file not moved aside under a fresh name"
-kept="$(ls "$R/var/lib/nyxus/q034-undo/" | grep '^nyxus-portal-watch\.q034\.' | head -n1)"
+compgen -G "$R/var/lib/nyxus/q034-undo/nyxus-nearby.xml.removed.*" >/dev/null || fail "service file not moved aside under a fresh name"
+kept="$(compgen -G "$R/var/lib/nyxus/q034-undo/nyxus-portal-watch.q034.*" | head -n1 || true)"
+kept="${kept##*/}"
 [ -n "$kept" ] || fail "undo did not keep the installed (current) watcher"
 cmp -s "$R/var/lib/nyxus/q034-undo/$kept" "$T/installed.copy" || fail "kept watcher is not the installed one"
 [ "$(cat "$R/usr/local/bin/nyxus-portal-watch")" = "OLD-WATCH" ] || fail "watcher not restored"
@@ -107,15 +109,17 @@ echo "OLD-WATCH" > "$R2/usr/local/bin/nyxus-portal-watch"
 U2="$R2/var/lib/nyxus/q034-undo"
 run --root "$R2" >/dev/null || fail "cycle install 1"
 run --undo --root "$R2" >/dev/null || fail "cycle undo 1"
-k1="$(ls "$U2" | grep '^nyxus-portal-watch\.q034\.' | head -n1)"; [ -n "$k1" ] || fail "cycle 1 kept nothing"
+k1="$(compgen -G "$U2/nyxus-portal-watch.q034.*" | head -n1 || true)"; k1="${k1##*/}"; [ -n "$k1" ] || fail "cycle 1 kept nothing"
 echo "MARK" >> "$U2/$k1"
 run --root "$R2" >/dev/null || fail "cycle install 2"
 run --undo --root "$R2" >/dev/null || fail "cycle undo 2"
 run --root "$R2" >/dev/null || fail "cycle install 3"
 run --undo --root "$R2" >/dev/null || fail "cycle undo 3"
 grep -q MARK "$U2/$k1" || fail "a later undo overwrote the kept watcher $k1"
-[ "$(ls "$U2" | grep -c '^nyxus-portal-watch\.q034\.')" = 3 ] || fail "three undos must keep three watchers: $(ls "$U2" | tr '\n' ' ')"
-[ "$(ls "$U2" | grep -c '^nyxus-home.xml.removed')" = 3 ] || fail "three undos must keep three zones aside"
+mapfile -t _w < <(compgen -G "$U2/nyxus-portal-watch.q034.*" || true)
+[ "${#_w[@]}" = 3 ] || fail "three undos must keep three watchers: $(printf '%s ' "$U2"/*)"
+mapfile -t _z < <(compgen -G "$U2/nyxus-home.xml.removed*" || true)
+[ "${#_z[@]}" = 3 ] || fail "three undos must keep three zones aside"
 [ "$(cat "$R2/usr/local/bin/nyxus-portal-watch")" = "OLD-WATCH" ] || fail "cycle: watcher not restored"
 
 # Q-034c D8 (verifier V5): the person's own nyxus-home.xml (there before install) stays through install AND undo
@@ -132,7 +136,7 @@ grep -q 'name="ssh"' "$R3/etc/firewalld/zones/nyxus-home.xml" || fail "install r
 printf '[connection]\nid=Home\nzone=nyxus-home\n' > "$R3/etc/NetworkManager/system-connections/Home.nmconnection"
 run --undo --root "$R3" >"$T/own-u.out" 2>&1 || fail "own-zone undo failed: $(cat "$T/own-u.out")"
 grep -q 'name="ssh"' "$R3/etc/firewalld/zones/nyxus-home.xml" || fail "undo moved the own zone away"
-ls "$R3/var/lib/nyxus/q034-undo/" | grep -q '^nyxus-home.xml.removed' && fail "undo moved the own zone aside"
+if compgen -G "$R3/var/lib/nyxus/q034-undo/nyxus-home.xml.removed*" >/dev/null; then fail "undo moved the own zone aside"; fi
 [ "$(cat "$R3/etc/firewalld/services/nyxus-nearby.xml")" = '<service><port protocol="tcp" port="1"/></service>' ] || fail "undo did not put the earlier service file back"
 # a zone this script installed but the person edited later is also theirs
 R4="$T/edit/root"; mkdir -p "$R4/usr/local/bin" "$R4/etc/firewalld/zones"; printf 'DefaultZone=public\n' > "$R4/etc/firewalld/firewalld.conf"

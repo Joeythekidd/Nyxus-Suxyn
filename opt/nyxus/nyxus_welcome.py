@@ -77,7 +77,7 @@ try:
 except Exception:
     HAS_CHROME = False
 
-from gi.repository import (Adw, Gdk, GdkPixbuf, GLib, GObject,  # noqa: E402
+from gi.repository import (Adw, Gdk, GdkPixbuf, GLib,  # noqa: E402
                            Gtk, Pango, PangoCairo)
 
 # ── Paths ─────────────────────────────────────────────────────────────

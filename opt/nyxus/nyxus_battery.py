@@ -70,7 +70,7 @@ except Exception:
 
 try:
     from nyxus_appkit import (install_depth, value_label, load_colour,
-                              draw_face, face_rgba, face_round_rect,
+                              draw_face, face_rgba,
                               ICE_NAV, ICE_SEAM, ICE_HOVER, ICE_PEAK,
                               LOAD_CALM, LOAD_BUSY, LOAD_HOT)
     HAS_DEPTH = True
@@ -168,7 +168,7 @@ except Exception:                                    # pragma: no cover
 # nyxus_palette must still start this app", and that is only ever about a
 # NEW name. These names are as old as the file.
 from nyxus_palette import (                            # noqa: E402
-    WHITE_OFF, GREY_LIGHT, GREY_TERTIARY, VOID, SURFACE, ELEVATED,
+    WHITE_OFF, GREY_LIGHT, GREY_TERTIARY, VOID, ELEVATED,
     FONT_UI, FONT_MONO, rgba_str,
 )
 import nyxus_palette as _pal                           # noqa: E402

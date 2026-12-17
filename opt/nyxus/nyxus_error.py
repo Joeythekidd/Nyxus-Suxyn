@@ -70,8 +70,6 @@ import os
 import sys
 import time
 import random
-import threading
-import signal
 
 # ANSI color codes
 RESET  = "\033[0m"
@@ -193,7 +191,6 @@ def render_error(
     cp_col    = max(0, (cols - len(copyright)) // 2)
 
     start_time = time.time()
-    phase = 0  # 0 = rain only, 1 = rain + logo, 2 = static with menu
 
     frame_delay = 0.05
     frame = 0

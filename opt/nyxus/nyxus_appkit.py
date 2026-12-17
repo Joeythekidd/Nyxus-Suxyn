@@ -234,7 +234,6 @@ def remember_geometry(win, key: str) -> None:
         try:
             st = _load_state()
             maxed = bool(w.is_maximized())
-            cur = st.get(key) or {}
 
             w_px, h_px = w.get_width(), w.get_height()
             if not (w_px and h_px):

@@ -51,7 +51,7 @@ setopts() {   # reads "option value" lines; 0.57 has no `keyword`, it takes hl.c
     if [ "$lua" = 1 ]; then
         chunk=""
         while read -r k val; do
-            [ -n "$k" ] && chunk="$chunk[\"$(printf '%s' "$k" | tr ':' '.')\"] = $val, "
+            [ -n "$k" ] && chunk="${chunk}[\"$(printf '%s' "$k" | tr ':' '.')\"] = $val, "
         done
         [ -n "$chunk" ] && timeout 1 hyprctl eval "hl.config({ $chunk})" >/dev/null 2>&1
     else

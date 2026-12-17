@@ -137,7 +137,7 @@ if (( REFRESH )); then
   now="$(date +%s)"
   declare -A LEAVE=()
   if [[ -r "${DRIFT_LIST}" ]]; then
-    while read -r k n dec _; do [[ "${dec:-}" == leave ]] && LEAVE["$n"]=1; done < <(sed 's/#.*//' "${DRIFT_LIST}")
+    while read -r _ n dec _; do [[ "${dec:-}" == leave ]] && LEAVE["$n"]=1; done < <(sed 's/#.*//' "${DRIFT_LIST}")
   fi
   for rd in "${ROOT}"/usr/local/bin/*; do
     d="${rd#"${ROOT}"}"

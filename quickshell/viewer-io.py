@@ -934,7 +934,6 @@ def cmd_hist(path: str) -> None:
         json.dump({"ok": False}, sys.stdout)
         return
     try:
-        from PIL import Image
         im, _e, _i = _open_pil(p)
         im.thumbnail((512, 512))
         rgb = im.convert("RGB")

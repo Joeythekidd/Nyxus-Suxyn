@@ -1,8 +1,9 @@
+#!/usr/bin/env bash
 # Runs INSIDE the sealed lab of scripts/test-nyxus-permguard (/lab/src = the build source read-only,
 # /lab/out = scratch). Prints RESULT lines the test checks.
 G=/lab/src/bin/nyxus-permguard; O=/lab/out
 pipewire -c /lab/src/tests/permguard-lab/pipewire.conf > $O/pw.log 2>&1 & PWP=$!
-for i in $(seq 50); do [ -S /run/lab/pipewire-0 ] && break; sleep 0.1; done
+for _ in {1..50}; do [ -S /run/lab/pipewire-0 ] && break; sleep 0.1; done
 mkdir -p $HOME; wireplumber > $O/wp.log 2>&1 & WPP=$!
 trap 'kill $GP $WPP $PWP 2>/dev/null' EXIT
 sleep 1.5
@@ -43,7 +44,7 @@ grab() {   # $1 app, $2 source node, $3 seconds to wait for 30 frames (an allowe
   timeout "$3" gst-launch-1.0 -q pipewiresrc autoconnect=false client-name="$1" num-buffers=30 \
      stream-properties="props,application.name=$1,node.name=$1,media.class=Stream/Input/Video" ! fakesink > $O/gst-$1.log 2>&1 &
   local P=$! IN=""
-  for i in $(seq 150); do IN=$(timeout 2 pw-link -i < /dev/null | grep -m1 "^$1:") && break; sleep 0.1; done
+  for _ in {1..150}; do IN=$(timeout 2 pw-link -i < /dev/null | grep -m1 "^$1:") && break; sleep 0.1; done
   timeout 2 pw-link "$2:capture_1" "$IN" < /dev/null; local lrc=$?
   wait $P; local rc=$?
   echo "RESULT video $1 rc=$rc (port ${IN:-none}, link rc $lrc)"

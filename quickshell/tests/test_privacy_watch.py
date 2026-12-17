@@ -8,7 +8,6 @@ import select
 import subprocess
 import sys
 import tempfile
-import time
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 WATCH = HERE / "privacy-watch.py"

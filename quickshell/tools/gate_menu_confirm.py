@@ -319,7 +319,7 @@ SINKS = [
 ]
 def enclosing(rel, pos):
     s, mask = FILES[rel]
-    fns = []; entries = []
+    fns = []
     for m in re.finditer(r'\bfunction\s+([A-Za-z_$][\w$]*)\s*\([^)]*\)\s*\{', mask):
         a = m.end() - 1; b = match_close(mask, a)
         if a < pos < b: fns.append(m.group(1))

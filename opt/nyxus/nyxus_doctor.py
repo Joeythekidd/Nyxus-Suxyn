@@ -294,7 +294,7 @@ def check_network() -> None:
     st = out.strip() or "unknown"
     if st == "active":
         rc2, out2, _ = sh(["nmcli", "-t", "-f", "STATE,CONNECTIVITY", "general"]) if have("nmcli") else (1, "", "")
-        add("ok", "network", f"NetworkManager active" + (f" · {out2.strip()}" if rc2 == 0 and out2.strip() else ""))
+        add("ok", "network", "NetworkManager active" + (f" · {out2.strip()}" if rc2 == 0 and out2.strip() else ""))
     else:
         add("fail", "network", f"NetworkManager is {st} — Wi-Fi and Ethernet have no manager",
             "sudo systemctl enable --now NetworkManager",

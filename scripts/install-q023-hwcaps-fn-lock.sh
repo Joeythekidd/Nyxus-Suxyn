@@ -83,7 +83,7 @@ echo "live $R: $rs"
 if [[ "$MODE" == undo ]]; then
   bad=0
   for pair in "$R|$ROOT_OLD|$ROOT_NEW|$rs" "$U|$USER_OLD|$USER_NEW|$us"; do
-    IFS='|' read -r f old new st <<<"$pair"
+    IFS='|' read -r f old _ st <<<"$pair"
     case "$st" in
       old) echo "ok      $f is already the previous version" ;;
       new)

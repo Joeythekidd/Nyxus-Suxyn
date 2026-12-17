@@ -182,8 +182,8 @@ cmd_set() {
   restart_resolved || die "could not restart systemd-resolved"
 
   # verify (resolved needs a moment to come up); roll back if DNS would be dead
-  local err="" i
-  for i in 1 2 3 4; do
+  local err=""
+  for _ in 1 2 3 4; do
     err="$(health_error)"
     if [[ -z "${err}" ]]; then break; fi
     sleep 1

@@ -171,7 +171,7 @@ except Exception:                                    # pragma: no cover
 # nyxus_palette must still start this app", and that is only ever about a
 # NEW name. These names are as old as the file.
 from nyxus_palette import (                            # noqa: E402
-    WHITE_OFF, GREY_LIGHT, GREY_TERTIARY, VOID, SURFACE, ELEVATED,
+    WHITE_OFF, GREY_LIGHT, GREY_TERTIARY, VOID, ELEVATED,
     FONT_UI, FONT_MONO, rgba_str,
     # 2026-09-07 · §7.3's own tokens for a live identifier and micro type.
     # `GREEN_DIM` is the resting green the vitals widget puts on a network
@@ -562,7 +562,6 @@ class RateGraph(Gtk.DrawingArea):
         if pw <= 8 or ph <= 8:
             return
         mid = pad_t + ph / 2.0
-        half = ph / 2.0 - 2.0
 
         peak = max([0.0] + self.rx + self.tx)
         if peak <= 0:

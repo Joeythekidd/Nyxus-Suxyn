@@ -22,14 +22,14 @@ loop_pid() { local p; p=$(cat "$PIDF" 2>/dev/null) || return 1
     [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "pw-loopback.*$SINK" && echo "$p"; }
 default_sink() { pactl get-default-sink 2>/dev/null; }
 has_sink() { pactl list short sinks 2>/dev/null | grep -q "[[:space:]]$1[[:space:]]"; }
-is_on() { loop_pid >/dev/null && pactl list short sinks 2>/dev/null | grep -q "[[:space:]]$SINK[[:space:]]"; }
+is_on() { loop_pid >/dev/null && pactl list short sinks 2>/dev/null | grep -q "[[:space:]]${SINK}[[:space:]]"; }
 turn_on() {
     is_on && return 0
     command -v pw-loopback >/dev/null || { echo "nyxus-mono-audio: pw-loopback is missing" >&2; return 1; }
     local cur; cur=$(default_sink) || true
     local last; last=$(cat "$PREV" 2>/dev/null) || true
     if [ "$last" = "$EE" ] && [ "$cur" != "$EE" ] && [ "$cur" != "$SINK" ]; then
-        local w; for w in $(seq 1 40); do has_sink "$EE" && break; sleep 0.5; done
+        for _ in {1..40}; do has_sink "$EE" && break; sleep 0.5; done
         has_sink "$EE" && cur=$EE
     fi
     [ -n "$cur" ] && [ "$cur" != "$SINK" ] && printf '%s\n' "$cur" > "$PREV"
@@ -41,9 +41,9 @@ turn_on() {
         --capture-props="media.class=Audio/Sink node.name=$SINK node.description=Mono-audio audio.position=[MONO]" \
         --playback-props="node.name=nyxus_mono_out node.passive=true audio.position=[MONO] target.object=$tgt" \
         >/dev/null 2>&1 </dev/null &
-    local i; for i in $(seq 1 40); do
-        pactl list short sinks 2>/dev/null | grep -q "[[:space:]]$SINK[[:space:]]" && break; sleep 0.1; done
-    pactl list short sinks 2>/dev/null | grep -q "[[:space:]]$SINK[[:space:]]" || { echo "nyxus-mono-audio: the mono sink did not appear" >&2; return 1; }
+    for _ in {1..40}; do
+        pactl list short sinks 2>/dev/null | grep -q "[[:space:]]${SINK}[[:space:]]" && break; sleep 0.1; done
+    pactl list short sinks 2>/dev/null | grep -q "[[:space:]]${SINK}[[:space:]]" || { echo "nyxus-mono-audio: the mono sink did not appear" >&2; return 1; }
     # the pw-loopback whose command line carries our sink name
     local pid; for pid in $(ps -o pid= -C pw-loopback); do
         tr '\0' ' ' < /proc/$pid/cmdline | grep -q "$SINK" && echo "$pid" > "$PIDF"; done

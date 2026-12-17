@@ -137,7 +137,7 @@ import sys
 import time
 import uuid
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -1312,8 +1312,7 @@ class StickiesWindow(Gtk.ApplicationWindow):
         pink = _hp["pink"]
         _d = _ad("stickies")
         a_panel, a_card = _d["panel"], _d["card"]
-        a_chosen, a_lit = _d["chosen"], _d["lit"]
-        gold = a_chosen
+        a_lit = _d["lit"]
         css = f"""
 * {{ font-family: 'Inter Display', 'Inter Display', cursive; }}
 /* ⚠ 2026-08-28, THE BODY IS TWO LAYERS, NOT ONE FILL.

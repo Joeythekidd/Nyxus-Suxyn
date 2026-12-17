@@ -19,7 +19,12 @@ for case_ in old none; do
   run "$H" install; run "$H" install
   svc="$H/.local/share/dbus-1/services/org.knopwob.dunst.service"
   ck "$case_: activator is under the OLD name, Name= kept" "$(grep -c -E '^Name=org.freedesktop.Notifications$' "$svc" 2>/dev/null)" 1
-  ck "$case_: no second service file" "$(ls "$H/.local/share/dbus-1/services" | grep -c -v 'dunst.service$')" 0
+  extra_svc=0
+  for f in "$H/.local/share/dbus-1/services"/*; do
+    [ -e "$f" ] || continue
+    case "${f##*/}" in *dunst.service) ;; *) extra_svc=$((extra_svc + 1)) ;; esac
+  done
+  ck "$case_: no second service file" "$extra_svc" 0
   ck "$case_: activator Exec is ours" "$(grep -c 'nyxus-notify-activate' "$svc")" 1
   run "$H" undo
   # undo of a 'none' machine moves our files aside (never deletes): compare after sweeping those aside copies

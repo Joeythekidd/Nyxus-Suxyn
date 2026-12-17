@@ -2,7 +2,7 @@
 """check-scale.py must FAIL on a planted hand-set gap / text size / transition time and PASS on a clean tree
 (not vacuous) - one-surface-1212. A synthetic tree: clean passes; each kind planted fails and is named; a count that
 goes DOWN passes; scale values and Theme tokens pass."""
-import json, os, subprocess, sys, tempfile
+import os, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHECK = os.path.join(os.path.dirname(HERE), "scripts", "check-scale.py")

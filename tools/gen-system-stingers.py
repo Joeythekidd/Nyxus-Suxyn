@@ -22,7 +22,6 @@ Output: quickshell/audio/<id>.wav, 44.1 kHz 16-bit mono.
 """
 from __future__ import annotations
 
-import struct
 import wave
 from pathlib import Path
 

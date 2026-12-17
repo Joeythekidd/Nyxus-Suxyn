@@ -14,11 +14,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import random
 import shutil
 import subprocess
-import sys
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -35,11 +32,13 @@ gi.require_version("Adw", "1")
 # Adwaita grey while the rest of the desktop was galaxy glass.
 try:
     import nyxus_chrome  # noqa: F401
+    if nyxus_chrome is None:
+        raise ImportError("nyxus_chrome")
 except Exception as _nyx_chrome_err:  # pragma: no cover - cosmetic only
     import logging as _l
     _l.getLogger("nyxus").debug("nyxus_chrome unavailable: %s", _nyx_chrome_err)
 # ─────────────────────────────────────────────────────────────────────────
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, Gtk
 
 # ── the named-card gallery, from the ONE Settings kit ──────────
 # The owner, verbatim, after reviewing the picker pages: "i like how its

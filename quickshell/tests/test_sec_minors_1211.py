@@ -3,7 +3,7 @@
 m-20: the three sh -c calls take hostile ids/devices as positional args; run the EXACT script text pulled
       from the QML with stub udisksctl/cliphist/wl-copy and prove nothing is executed or split.
 m-19: every harness IPC verb starts with the developer_mode guard (default off)."""
-import os, re, subprocess, sys, tempfile, pathlib, stat
+import os, re, subprocess, sys, tempfile, pathlib
 here = pathlib.Path(__file__).resolve().parent.parent
 bad = 0
 def ok(c, m):

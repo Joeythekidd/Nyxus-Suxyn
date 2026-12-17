@@ -6,7 +6,7 @@ Every address and message is invented. Covers: setup test (good + bad password),
 out of accounts.json, 0600), folders + special uses + unread counts, sync, cached list, body (HTML cleaned:
 script/style/form/javascript links/remote pixel removed; remote=1 keeps the picture), attachments, flags,
 move, trash, search, send (+ copy in Sent, threading headers, attachment), drafts, check, contacts, remove."""
-import json, os, socket, subprocess, sys, tempfile, time
+import json, os, subprocess, sys, tempfile, time
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 IO = str(HERE.parent / "mail-io.py")

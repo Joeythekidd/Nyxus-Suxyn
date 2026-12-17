@@ -75,7 +75,7 @@ fi
 # ── facts ───────────────────────────────────────────────────────────────────
 facts="$("${HWDETECT}" --facts)" || { log "FATAL nyxus-hwdetect --facts failed"; exit 1; }
 fact() { sed -n "s/^$1=//p" <<<"${facts}"; }
-NV="$(fact nvidia)"; NV_LEGACY="$(fact nvidia_legacy)"; HYBRID="$(fact hybrid)"
+NV_LEGACY="$(fact nvidia_legacy)"; HYBRID="$(fact hybrid)"
 
 chassis="$(cat "${DMI}/chassis_type" 2>/dev/null || echo 0)"
 case "${chassis}" in

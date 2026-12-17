@@ -535,7 +535,7 @@ try:
     ok(run("setprefs", json.dumps({"keep": 500}))["prefs"]["keep"] == 500 and len(run("sync", ba, "INBOX")["messages"]) == 500, "keep-newest setting")
     ok(run("kv", "nope")["ok"] is False, "unknown list refused")
     # picture sizes for inline images (no image library): PNG, GIF, JPEG, and a broken file
-    import struct as _st, zlib as _z
+    import struct as _st
     pd = base / "pics"; pd.mkdir(exist_ok=True)
     png = b"\x89PNG\r\n\x1a\n" + _st.pack(">I", 13) + b"IHDR" + _st.pack(">IIBBBBB", 320, 200, 8, 2, 0, 0, 0) + b"\0\0\0\0"
     (pd / "a.png").write_bytes(png); (pd / "b.gif").write_bytes(b"GIF89a" + _st.pack("<HH", 64, 48) + b"\0" * 8)

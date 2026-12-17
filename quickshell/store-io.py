@@ -3660,19 +3660,18 @@ def cmd_history(limit: int = 400) -> None:
         json.dump({"ok": False, "events": [], "lastFullUpgrade": 0,
                    "error": "the package log could not be read (%s)" % (e.strerror or type(e).__name__)}, sys.stdout)
         return
+    from datetime import datetime
     for line in lines[-60000:]:
         if "Running 'pacman -Syu" in line or "Running 'pacman -Su" in line:
             m = _re.match(r"^\[(\S+)\]", line)
             if m:
                 try:
-                    from datetime import datetime
                     last_full = int(datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S%z").timestamp())
                 except ValueError:
                     pass
         m = _LOG_RE.match(line)
         if not m:
             continue
-        from datetime import datetime
         try:
             ts = int(datetime.strptime(m.group(1), "%Y-%m-%dT%H:%M:%S%z").timestamp())
         except ValueError:
@@ -3686,7 +3685,6 @@ def cmd_history(limit: int = 400) -> None:
         txt, fh_err = _run_ex(["flatpak", "history", "--columns=time,change,application,branch"], 10)
         if fh_err:
             fp_hist_err = fh_err
-        from datetime import datetime
         for line in txt.splitlines():
             c = line.split("\t")
             if len(c) < 3:

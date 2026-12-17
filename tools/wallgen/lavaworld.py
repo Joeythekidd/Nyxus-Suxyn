@@ -229,7 +229,6 @@ def render_globe(maps, W=W, H=H, cx=450.0, cy=600.0, R=440.0,
 
     diff = _sample(maps["diffuse"], u, v)
     glow = _sample(maps["glow"], u, v)
-    bump = _sample(maps["bump"], u, v)
     cld = _sample(maps["clouds"], u, v)
 
     # Tangent-space bump → world normal.

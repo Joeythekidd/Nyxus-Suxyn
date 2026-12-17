@@ -17,7 +17,6 @@ for, and nothing a server or a feed sends can steer where this computer writes.
 
 Loopback only (run it in a network namespace); the "evil" server is a second local https server.
 """
-import base64
 import glob
 import http.server
 import json

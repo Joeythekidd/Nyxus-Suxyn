@@ -36,9 +36,9 @@ def _nyx_integrity():
 from nyxus_palette import (
     ACCENT_FAMILIES, GLACIER, GLACIER_DEEP, GLACIER_HAIRLINE,
     GLACIER_INTERACTIVE, GLACIER_PEAK, GLACIER_PRIMARY,
-    ELEVATED, VOID, SURFACE, SHELF_DEEP,
-    WHITE_OFF, GREY_LIGHT, GREY_MID, GREY_TERTIARY, GREEN_DIM, GREEN_OK,
-    MAGMA_PEAK, LOAD_CALM, LOAD_BUSY, LOAD_HOT, load_band,
+    ELEVATED, VOID, SHELF_DEEP,
+    WHITE_OFF, GREY_LIGHT, GREY_MID, GREY_TERTIARY, GREEN_DIM,
+    MAGMA_PEAK, LOAD_CALM, LOAD_BUSY, LOAD_HOT,
     FONT_UI, FONT_MONO,
     rgba_str, assert_no_forbidden, install_hud_css, app_accent,
 )
@@ -273,7 +273,7 @@ for _d in (os.path.dirname(os.path.abspath(__file__)), "/opt/nyxus"):
 # draws something is a second definition, and a second definition drifts. If
 # the module is missing the app should fail loudly at start, not quietly grow
 # a second graph language.
-from nyxus_cells import cell_bar, cell_column, cell_field, cell_mirror
+from nyxus_cells import cell_mirror
 
 try:
     from nyxus_glass import apply_glass, head_rule, widget_face

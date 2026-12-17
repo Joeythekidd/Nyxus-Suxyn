@@ -1195,7 +1195,6 @@ def _inv_cpu() -> dict:
     # Cache sizes and shared_cpu topology come straight from /sys, summed the
     # way lscpu does: per-level total plus instance count.
     caches = {}
-    base = Path("/sys/devices/system/cpu/cpu0/cache")
     levels = {}
     for idx in sorted(Path("/sys/devices/system/cpu").glob("cpu[0-9]*/cache/index*")):
         lvl = _read(idx / "level")
@@ -2322,7 +2321,6 @@ def _report_text(doc: dict) -> str:
     L.append("HARDWARE REPORT — %s" % doc["host"])
     L.append("Generated %s by Nyxus Hardware" % doc["generated"])
     h("System summary")
-    m = snap.get("machine", {}) or {}
     kv("Model", " ".join(x for x in (fw.get("vendor"), fw.get("product")) if x))
     kv("Board", fw.get("board"))
     kv("Chassis", fw.get("chassis"))

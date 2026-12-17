@@ -63,13 +63,17 @@ echo '{}' > "$T/egl/50_mesa.json"
 
 # run <script> <helper:yes|no> [VAR=VAL ...]  -> $T/env.out
 run() {
-    local script=$1 helper=$2; shift 2
+    local script=$1 helper=$2 kv; shift 2
+    local -a extra_env=()
+    for kv in "$@"; do
+        extra_env+=(--setenv "${kv%%=*}" "${kv#*=}")
+    done
     rm -f "$T/env.out" "$T/stub/nyxus-compositor-gpu"
     [ "$helper" = yes ] && ln -s "$T/cg" "$T/stub/nyxus-compositor-gpu"
     bwrap --ro-bind / / --tmpfs /usr/local --tmpfs /run --dev /dev --dev-bind /dev/null /dev/dri/card7 --proc /proc \
           --bind "$T" "$T" --unshare-all --die-with-parent --new-session \
           --clearenv --setenv PATH "$T/stub" --setenv HOME "$T/home" --setenv XDG_RUNTIME_DIR "$T/run" \
-          $(for kv in "$@"; do printf -- '--setenv %s %s ' "${kv%%=*}" "${kv#*=}"; done) \
+          "${extra_env[@]}" \
           "$T/stub/bash" "$script" < /dev/null > "$T/run.stdout" 2>&1
     sleep 0.3          # the launcher's background gsettings subshell (stand-in) is done by now
     grep -v -E '^(_|SHLVL|PWD|OLDPWD)=' "$T/env.out" 2>&1

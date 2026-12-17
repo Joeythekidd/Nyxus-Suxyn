@@ -106,7 +106,7 @@ from gi.repository import Adw, Gdk, Gtk, Pango  # noqa: E402
 # copy of the palette that looks live to every reader after it. Literal
 # hexes in fallbacks are what took gate 13q11 from seven reds to fifteen.
 from nyxus_palette import (  # type: ignore  # noqa: E402
-    SWEEP, EDGE_STRUCTURAL, EDGE_IDLE, MARK_SOFT, ACCENT_PRIMARY,
+    SWEEP, EDGE_STRUCTURAL, MARK_SOFT, ACCENT_PRIMARY,
     # The widgets' own hairline, soften(glacier[4], 0.34). Resolved, never
     # retyped: it is what `.nyx-kit-sweep` draws since the 2026-09-07 ruling.
     CARD_RULE,

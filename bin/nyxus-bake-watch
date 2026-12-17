@@ -119,7 +119,7 @@ render() {
           local res
           res="$("${SSH[@]}" "$HOST" "systemctl show -p Result --value ${UNIT} 2>/dev/null" 2>/dev/null | tr -d '[:space:]')"
           if [[ "$res" == "success" ]]; then
-              say done "ISO bake finished" "$head_line" "${count:-0} log lines"
+              say "done" "ISO bake finished" "$head_line" "${count:-0} log lines"
               printf 'bake: finished — %s\n' "$head_line"
           else
               say fail "ISO bake stopped (${res:-unknown})" "$head_line" "${last:0:90}"

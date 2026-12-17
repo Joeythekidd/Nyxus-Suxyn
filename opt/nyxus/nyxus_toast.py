@@ -26,7 +26,7 @@ try:
     import gi
     gi.require_version("Gtk", "4.0")
     gi.require_version("Adw", "1")
-    from gi.repository import Adw, Gtk  # type: ignore
+    from gi.repository import Adw  # type: ignore
     HAS_GTK = True
 except Exception:
     HAS_GTK = False

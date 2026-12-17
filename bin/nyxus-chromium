@@ -62,24 +62,25 @@ udd_bad=""
 udd_norm() {  # udd_norm VALUE: ~ and ~/x expand, a relative path becomes absolute, "" is refused
   local v="$1"
   [ -n "$v" ] || { udd_bad=1; return; }
-  case "$v" in "~") v="$HOME" ;; "~/"*) v="$HOME/${v#\~/}" ;; esac
+  case "$v" in \~) v="$HOME" ;; \~/*) v="$HOME/${v#\~/}" ;; esac
   case "$v" in /*) ;; *) v="$PWD/$v" ;; esac
   UDD="$v"
 }
 udd_strip() {  # udd_strip NAME : drop every user-data-dir switch from the array NAME
-  local -n a="$1"; local out=() i=0 n="${#a[@]}" x lx
+  local -n ua="$1"
+  local out=() i=0 n="${#ua[@]}" x lx
   while [ "$i" -lt "$n" ]; do
-    x="${a[$i]}"; lx="${x,,}"; lx="${lx#"${lx%%[![:space:]]*}"}"; lx="${lx%"${lx##*[![:space:]]}"}"
+    x="${ua[$i]}"; lx="${x,,}"; lx="${lx#"${lx%%[![:space:]]*}"}"; lx="${lx%"${lx##*[![:space:]]}"}"
     case "$lx" in
       --user-data-dir=*|-user-data-dir=*) x="${x#"${x%%[![:space:]]*}"}"; udd_norm "${x#*=}" ;;
       --user-data-dir|-user-data-dir)
         i=$((i+1))
-        if [ "$i" -lt "$n" ]; then udd_norm "${a[$i]}"; else udd_bad=1; fi ;;
-      *) out+=("${a[$i]}") ;;
+        if [ "$i" -lt "$n" ]; then udd_norm "${ua[$i]}"; else udd_bad=1; fi ;;
+      *) out+=("${ua[$i]}") ;;
     esac
     i=$((i+1))
   done
-  a=("${out[@]}")
+  ua=("${out[@]}")
 }
 udd_strip flags; udd_strip extra; udd_strip args
 if [ -n "${CHROME_EXTRA_FLAGS+x}" ]; then

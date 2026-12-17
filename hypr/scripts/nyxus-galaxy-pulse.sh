@@ -27,7 +27,7 @@ COLORS="rgba(891955ff) rgba(ae206cff) rgba(d765a2ff) rgba(ffb3d9ff)"
 notify-send -u low -t 2600 "◤ X ◥ COMET PULSE" "the galaxy turns" 2>/dev/null
 
 # 3 revolutions, 15deg per step, ~24ms per step = ~1.7s of spin
-for rev in 1 2 3; do
+for _ in 1 2 3; do
   for ((deg = 270; deg < 630; deg += 15)); do
     hyprctl --batch "keyword general:col.active_border $COLORS $((deg % 360))deg" >/dev/null
     sleep 0.024

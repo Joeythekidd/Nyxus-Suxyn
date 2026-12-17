@@ -2722,7 +2722,6 @@ class DesktopSurface(Gtk.ApplicationWindow):
         if not self._snap_enabled():
             return self._clamp_free(tx, ty, a)
         moving = set(ctx["members"])
-        anchor = ctx["anchor"]
         taken = {self._cell_of(*i._pos, a) for i in self.icons if i not in moving}
         want = self._cell_of(tx, ty, a)
         cell = want if want not in taken else self._nearest_free(want, taken, a)

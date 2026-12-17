@@ -95,8 +95,8 @@ PY
 
 build_bundle() {
   local out="$1"
-  local rel src dst files=0
-  local work="${LOG_DIR}/account-bundle-$RANDOM-$(date +%s)"
+  local rel src dst files=0 work
+  work="${LOG_DIR}/account-bundle-$RANDOM-$(date +%s)"
   mkdir -p "${work}/.config"
   for rel in "${ALLOWLIST[@]}"; do
     src="${CONFIG_HOME}/${rel}"

@@ -79,10 +79,9 @@ done < <(find "${SYS_DIR}" -type f -print0)
 echo "nyxus-stage-system-walls: staged ${copied}, already present ${skipped}, permissions fixed ${fixed}"
 
 # Report the two pinned consumers so the operator can see the repair landed.
-for pinned in "${SYS_DIR}/suxyn-voyage-galaxy.png"; do
-  if [[ -r "$pinned" ]]; then
-    echo "  ok  ${pinned} (hyprlock + screensaver background)"
-  else
-    echo "  !!  ${pinned} STILL MISSING — hyprlock will fall back to flat ink" >&2
-  fi
-done
+pinned="${SYS_DIR}/suxyn-voyage-galaxy.png"
+if [[ -r "$pinned" ]]; then
+  echo "  ok  ${pinned} (hyprlock + screensaver background)"
+else
+  echo "  !!  ${pinned} STILL MISSING — hyprlock will fall back to flat ink" >&2
+fi

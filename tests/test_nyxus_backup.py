@@ -1,7 +1,7 @@
 """nyxus-backup: ssh targets, extra set, pruning. Run: python3 -m unittest tests.test_nyxus_backup
 A fake `ssh` shim on PATH runs the remote command locally, so no network or
 second machine is needed (rsync -e ssh goes through the same shim)."""
-import importlib.machinery, importlib.util, json, os, stat, subprocess, sys, tempfile, unittest
+import importlib.machinery, importlib.util, json, os, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 TOOL = Path(__file__).resolve().parent.parent / "bin" / "nyxus-backup"
@@ -66,6 +66,7 @@ class T(unittest.TestCase):
         self.assertFalse((base / s1 / ".cache").exists())
         import time; time.sleep(1.1)
         r2 = self.m.run_set("home", t, cfg, False, True)
+        self.assertTrue(r2["ok"], r2)
         s2 = (base / "latest.txt").read_text().strip()
         self.assertNotEqual(s1, s2)
         self.assertEqual(os.stat(base / s1 / "Documents/a.txt").st_ino,

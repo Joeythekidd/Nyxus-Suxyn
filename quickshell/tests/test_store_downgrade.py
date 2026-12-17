@@ -5,8 +5,6 @@ Uses the Q-021 harness (tests/test_store_q021.py): STORE_MODE=stub, a sealed PAT
 and plain tools only, a canary for every privileged tool. The helper stand-in has the real `# verbs:` contract.
 """
 import importlib.util
-import os
-import sys
 import unittest
 from pathlib import Path
 

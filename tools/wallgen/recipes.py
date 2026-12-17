@@ -79,7 +79,6 @@ PLM = dict(rock=(0.026, 0.022, 0.040), rock_hi=(0.088, 0.080, 0.125),
 
 
 def build():
-    global OUT
     os.makedirs(OUT, exist_ok=True)
     ensure_sources()
 

@@ -49,7 +49,7 @@ hyprctl keyword decoration:dim_inactive true >/dev/null 2>&1 || true
 hyprctl keyword decoration:dim_strength 0.35 >/dev/null 2>&1 || true
 
 # 2 dream revolutions
-for rev in 1 2; do
+for _ in 1 2; do
   for ((deg = 0; deg < 360; deg += 12)); do
     hyprctl --batch "keyword general:col.active_border $COLORS ${deg}deg" >/dev/null 2>&1
     sleep 0.022

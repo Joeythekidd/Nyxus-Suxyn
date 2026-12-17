@@ -58,11 +58,12 @@ if [ "$MODE" = "--dry-run" ]; then
   log "would: quit EasyEffects ($EE), restart pipewire, pipewire-pulse, wireplumber, start EasyEffects again, reconnect Bluetooth audio: ${BT:-none}"
   exit 0
 fi
-[ $EE = 1 ] && { easyeffects -q >/dev/null 2>&1; for i in 1 2 3 4 5 6; do pgrep -x easyeffects >/dev/null || break; sleep 1; done; }
+[ $EE = 1 ] && { easyeffects -q >/dev/null 2>&1; for _ in 1 2 3 4 5 6; do pgrep -x easyeffects >/dev/null || break; sleep 1; done; }
 systemctl --user restart pipewire.service pipewire-pulse.service wireplumber.service
 sleep 4
 if [ $EE = 1 ]; then
-  env $(hypr_env) hyprctl dispatch exec "easyeffects --gapplication-service" >/dev/null 2>&1 || (setsid easyeffects --gapplication-service >/dev/null 2>&1 &)
+  mapfile -t _henv < <(hypr_env)
+  env "${_henv[@]}" hyprctl dispatch exec "easyeffects --gapplication-service" >/dev/null 2>&1 || (setsid easyeffects --gapplication-service >/dev/null 2>&1 &)
 fi
 for mac in $BT; do timeout 20 bluetoothctl connect "$mac" >/dev/null 2>&1; done
 sleep 3

@@ -38,7 +38,9 @@ case "$MODE" in
 --restore)
   [ -d "$GOLD/files" ] || { echo "no golden" >&2; exit 3; }
   ts=$(date +%Y%m%d-%H%M%S)
-  for f in $(ls "$GOLD/files"); do
+  for g in "$GOLD/files"/*; do
+    [ -e "$g" ] || continue
+    f="${g##*/}"
     if ! cmp -s "$GOLD/files/$f" "$LIVE/$f" 2>/dev/null; then
       [ -f "$LIVE/$f" ] && cp -p "$LIVE/$f" "$LIVE/$f.guard-bak-$ts"
       cp "$GOLD/files/$f" "$LIVE/.$f.guard-new" && mv "$LIVE/.$f.guard-new" "$LIVE/$f"; echo "restored $f"

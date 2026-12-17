@@ -27,7 +27,7 @@ if OPT.is_dir() and str(OPT) not in sys.path:
     sys.path.append(str(OPT))
 
 from nyxus_agenda import (  # noqa: E402
-    CATEGORIES, add_item, delete_item, items_between, occurrences, set_done,
+    CATEGORIES, occurrences, set_done,
 )
 
 # Legacy only. The Calendar window now takes category colours from Theme

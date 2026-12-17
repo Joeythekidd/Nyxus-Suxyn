@@ -305,7 +305,7 @@ def check_settings(defaults: dict, doc: dict, store_path: Path, store_err: str |
     for key, meta, val in off_that_ships_on:
         add("warn", key,
             f"OFF, ships ON — default {meta['raw']}, stored {json.dumps(val)} in {store_path}",
-            extra=[f"a shipped feature is switched off on this machine"])
+            extra=["a shipped feature is switched off on this machine"])
 
     for key, meta, val in on_that_ships_off:
         add("info", key,

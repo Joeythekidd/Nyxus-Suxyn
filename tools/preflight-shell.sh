@@ -56,15 +56,11 @@ check_audio_tool() {
 }
 
 check_gpu() {
-  local cmdline driver vendor risk
+  local cmdline risk
   cmdline="$(cat /proc/cmdline 2>/dev/null || true)"
-  driver="unknown"
-  vendor="unknown"
   risk=""
 
   if lsmod 2>/dev/null | grep -q '^nvidia_drm'; then
-    driver="nvidia_drm"
-    vendor="NVIDIA"
     if [[ $cmdline == *"nvidia-drm.modeset=1"* ]]; then
       pass "GPU: NVIDIA proprietary stack detected with nvidia-drm.modeset=1"
     else
@@ -72,18 +68,12 @@ check_gpu() {
     fi
     risk="GLSL driver-extension behavior can vary on NVIDIA; rebuild qsb shaders after shader edits."
   elif lsmod 2>/dev/null | grep -q '^amdgpu'; then
-    driver="amdgpu"
-    vendor="AMD"
     pass "GPU: AMD amdgpu stack detected"
     risk="AMDGPU is usually stable here; watch for fp16/precision differences on older Mesa builds."
   elif lsmod 2>/dev/null | grep -q '^xe'; then
-    driver="xe"
-    vendor="Intel"
     pass "GPU: Intel xe stack detected"
     risk="Intel drivers can show precision-sensitive banding; validate Swirl/Headliner after shader changes."
   elif lsmod 2>/dev/null | grep -q '^i915'; then
-    driver="i915"
-    vendor="Intel"
     pass "GPU: Intel i915 stack detected"
     risk="Intel drivers can show precision-sensitive banding; validate Swirl/Headliner after shader changes."
   else

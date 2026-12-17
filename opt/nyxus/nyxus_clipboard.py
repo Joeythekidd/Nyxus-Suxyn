@@ -93,12 +93,9 @@ from nyxus_glass import apply_glass, head_rule  # noqa: E402
 from nyxus_palette import (                            # noqa: E402
     GLACIER,
     GLACIER_INTERACTIVE as ICE_FOCUS,   # glacier[0]
-    GLACIER_DEEP as ICE_DEEP,           # glacier[3]
     GLACIER_HAIRLINE as ICE_SEAM,       # glacier[4]  THE SEAM
     GLACIER_PRIMARY as ICE_HOVER,       # glacier[5]  the meter fill
     GLACIER_PEAK as ICE_PEAK,           # glacier[6]  the catch-light
-    ELEVATED as ICE_ELEVATED,
-    SURFACE as ICE_SURFACE,
     MAGMA_GLOW, MAGMA_BASE,
 )
 ICE_NAV = GLACIER[1]

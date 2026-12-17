@@ -9,6 +9,8 @@
 #
 # Copy a repo directory into the package, leaving out the junk that running
 # or editing the tree leaves behind (bytecode, editor/agent backups).
+# srcdir is provided by the sourcing PKGBUILD (makepkg).
+# shellcheck disable=SC2154
 nyxus_copy_tree() { # $1 = source dir (relative to $srcdir/nyxus), $2 = destination dir
   local src="${srcdir}/nyxus/$1" dst="$2"
   install -d "${dst}"
@@ -34,6 +36,8 @@ nyxus_copy_tree() { # $1 = source dir (relative to $srcdir/nyxus), $2 = destinat
   done
 }
 
+# srcdir, pkgdir, and pkgname are provided by the sourcing PKGBUILD (makepkg).
+# shellcheck disable=SC2154
 nyxus_license() {
   install -Dm644 "${srcdir}/nyxus/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

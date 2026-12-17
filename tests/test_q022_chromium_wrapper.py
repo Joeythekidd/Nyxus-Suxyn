@@ -14,7 +14,6 @@ import itertools
 import os
 import shutil
 import sqlite3
-import stat
 import subprocess
 import tempfile
 import unittest

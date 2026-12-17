@@ -28,7 +28,8 @@ say() { printf '%s\n' "$*"; }
 
 backup() {   # $1 = file; records its ORIGINAL once: a copy, or a `.had-none` flag when it did not exist.
   mkdir -p "${BK}"
-  local b="${BK}/$(echo "$1" | tr '/' '_')"
+  local b
+  b="${BK}/$(echo "$1" | tr '/' '_')"
   [ -e "${b}" ] || [ -e "${b}.had-none" ] && return 0   # already recorded by the first install: never record our own copy
   if [ -e "$1" ]; then cp -p "$1" "${b}"; else : > "${b}.had-none"; fi
 }
@@ -36,7 +37,8 @@ put() {      # $1 = source, $2 = destination (mode kept)
   backup "$2"; mkdir -p "$(dirname "$2")"; install -m "$(stat -c %a "$1")" "$1" "$2"; say "installed $2"
 }
 restore() {  # $1 = destination; puts the backup back, or removes our copy when there was none
-  local b="${BK}/$(echo "$1" | tr '/' '_')"
+  local b
+  b="${BK}/$(echo "$1" | tr '/' '_')"
   if [ -e "${b}" ]; then cp -p "${b}" "$1"; say "restored $1"
   elif [ -e "${b}.had-none" ] && [ -e "$1" ]; then mv "$1" "$1.removed-by-undo-stubs-1211"; say "moved aside $1 (there was none before)"; fi
 }

@@ -156,11 +156,11 @@ run_one() {
   # rw: for the one test that proves a Landlock seal answers EACCES (a read-only mount would answer EROFS and hide
   # whether the seal held): system dirs stay writable only as far as file permissions allow, the real $HOME is
   # replaced by an empty tmpfs and the tree is read-only
-  local base=(--ro-bind / /)
-  [ "$mode" = rw ] && base=(--bind / / --tmpfs "$HOME" --ro-bind "$ROOT" "$ROOT" --bind "$S" "$S")
+  local -a bwrap_base=(--ro-bind / /)
+  [ "$mode" = rw ] && bwrap_base=(--bind / / --tmpfs "$HOME" --ro-bind "$ROOT" "$ROOT" --bind "$S" "$S")
   local t0; t0=$(date +%s)
   # shellcheck disable=SC2086
-  timeout "$TO" bwrap "${base[@]}" --dev /dev --proc /proc --tmpfs /run --tmpfs /mnt --bind "$RW" "$W" \
+  timeout "$TO" bwrap "${bwrap_base[@]}" --dev /dev --proc /proc --tmpfs /run --tmpfs /mnt --bind "$RW" "$W" \
       --unshare-net --unshare-pid --unshare-ipc --unshare-uts --die-with-parent --chdir "$ROOT" \
       env -i HOME="$W/home" TMPDIR="$W" XDG_CONFIG_HOME="$W/home/.config" XDG_DATA_HOME="$W/home/.local/share" \
       XDG_CACHE_HOME="$W/home/.cache" XDG_STATE_HOME="$W/home/.local/state" XDG_RUNTIME_DIR="$W/rt" \

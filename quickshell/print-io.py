@@ -797,7 +797,6 @@ def cmd_render(spec: dict) -> None:
     paper = spec.get("paper") or "Letter"
     orient = spec.get("orient") or "auto"
     grey = spec.get("colour") == "grey"
-    W = 440
     f_ = prep["file"]
     key = hashlib.sha1(json.dumps([f_, os.stat(f_).st_mtime, page, paper, orient, grey, spec.get("fit", True)]).encode()
                        ).hexdigest()[:16]

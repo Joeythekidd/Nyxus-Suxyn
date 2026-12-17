@@ -1,6 +1,6 @@
 """python3 tests/test_net_io.py — net-io.py against stand-in tools only (sealed PATH: tests/stubs).
 Nothing real is reachable: sudo/pkexec/nmcli/rfkill/etc. are the stand-ins or absent."""
-import hashlib, importlib.util, json, os, subprocess, sys, tempfile, unittest
+import hashlib, importlib.util, json, os, subprocess, tempfile, unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

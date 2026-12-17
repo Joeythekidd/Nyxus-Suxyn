@@ -427,7 +427,6 @@ def main():
 
         # ── 5. joined paths ("shaders/x" + sfx + ".qsb", "audio/" + id + ".wav") ──
         if is_qml or is_js:
-            starts = [0]
             for pos, parts in join_chains(code_s):
                 exp = expand_chain(code_s, parts)
                 if not exp:

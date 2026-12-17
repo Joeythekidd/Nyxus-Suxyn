@@ -75,7 +75,8 @@ grep -q "not the one you reviewed" "${tmp}/w-unrev.log" || fail "refusal not in 
 export NYXUS_PKGSIGN_REVIEWED="$rev"
 # a Store transaction id, as the Store passes it (the first call pins the pristine copy; a plain package
 # then simply stays byte-identical)
-export NYXUS_PKGSIGN_RUN="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')" NYXUS_PKGSIGN_STATE="${tmp}/state-b"
+NYXUS_PKGSIGN_RUN="$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')"
+export NYXUS_PKGSIGN_RUN NYXUS_PKGSIGN_STATE="${tmp}/state-b"
 wrap --verifysource -f --nodeps >"${tmp}/w-verify.log" 2>&1 || { cat "${tmp}/w-verify.log"; fail "D3: source signature check failed under the wrapper"; }
 grep -q "src.txt ... Passed" "${tmp}/w-verify.log" || { cat "${tmp}/w-verify.log"; fail "D3: no 'Passed' for the upstream signature"; }
 wrap --packagelist >/dev/null 2>&1 || fail "packagelist through the wrapper"

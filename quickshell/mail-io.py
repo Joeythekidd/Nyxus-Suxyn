@@ -1549,14 +1549,6 @@ def _apply_plan(m, aid: str, folder: str, plan: list, use_of: dict) -> list:
     return done
 
 
-def _uidvalidity(m) -> int:
-    try:
-        v = m.untagged_responses.get("UIDVALIDITY") or [b"0"]
-        return int(v[-1])
-    except (ValueError, TypeError):
-        return 0
-
-
 def cmd_sync(aid: str, folder: str, n: int | None = None) -> dict:
     a = _account(aid)
     keep = int(n if n is not None else _prefs().get("keep", 2000) or 0)
@@ -2590,7 +2582,7 @@ def cmd_spell(lang: str, text: str) -> dict:
                            capture_output=True, text=True, timeout=20)
     except (OSError, subprocess.TimeoutExpired) as e:
         return {"ok": False, "error": str(e), "words": []}
-    words, li, base = [], 0, 0
+    words, li = [], 0
     offsets, acc = [], 0
     for ln in lines:
         offsets.append(acc)

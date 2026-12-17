@@ -30,7 +30,7 @@ reads as one build.
 import numpy as np
 from PIL import Image, ImageFilter
 
-from spherepress import sphere, _sample
+from spherepress import _sample
 
 
 def rings(W, H, cx, cy, R, inner=1.35, outer=2.35, tilt=0.30, roll=-0.38,

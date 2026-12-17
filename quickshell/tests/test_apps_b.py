@@ -1,6 +1,6 @@
 """Q-039b logic tests: Clipboard (kind detection, 0600 files), Help (search), Sysmon (signal guard + really ending a child).
 Run: python3 tests/test_apps_b.py   (no real data: temp HOME, sample strings only)"""
-import importlib.util, io, json, os, pathlib, stat, subprocess, sys, tempfile, contextlib, time
+import importlib.util, io, json, os, pathlib, stat, subprocess, sys, tempfile, contextlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TMP = tempfile.mkdtemp(prefix="appsb-")

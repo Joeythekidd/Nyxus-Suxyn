@@ -38,6 +38,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 try:
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -77,7 +78,7 @@ FACE_INTER_REGULAR = 0         # "Inter Regular"
 FACE_INTER_DISPLAY_BOLD = 32   # "Inter Display Bold"
 
 
-def die(msg: str) -> "NoReturn":
+def die(msg: str) -> NoReturn:
     print(f"compose-boot-art.py: {msg}", file=sys.stderr)
     sys.exit(1)
 

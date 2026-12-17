@@ -27,7 +27,6 @@ import json
 import logging
 import os
 import shlex
-import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -43,11 +42,13 @@ gi.require_version("Adw", "1")
 # Adwaita grey while the rest of the desktop was galaxy glass.
 try:
     import nyxus_chrome  # noqa: F401
+    if nyxus_chrome is None:
+        raise ImportError("nyxus_chrome")
 except Exception as _nyx_chrome_err:  # pragma: no cover - cosmetic only
     import logging as _l
     _l.getLogger("nyxus").debug("nyxus_chrome unavailable: %s", _nyx_chrome_err)
 # ─────────────────────────────────────────────────────────────────────────
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 log = logging.getLogger("nyxus.parental")
 
