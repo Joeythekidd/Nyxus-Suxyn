@@ -6,7 +6,6 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -50,20 +49,34 @@ def write(path: Path, data: str, mode: int = 0o644) -> None:
 def check_store() -> None:
     expect("flatpak packaged", "\nflatpak\n" in f"\n{PKGS}\n" and "\nflatpak\n" in f"\n{PROFILE_PKGS}\n")
     plan = load(["python3", str(STORE), "plan", "install", "flatpak", "org.gimp.GIMP"])
-    expect("flatpak install plan", plan.get("command") == ["flatpak", "install", "-y", "flathub", "org.gimp.GIMP"], str(plan))
+    expect("flatpak install plan", plan.get("command") == ["flatpak", "install", "-y", "--noninteractive", "flathub", "org.gimp.GIMP"], str(plan))
     plan = load(["python3", str(STORE), "plan", "remove", "flatpak", "org.gimp.GIMP"])
-    expect("flatpak uninstall plan", plan.get("command") == ["flatpak", "uninstall", "-y", "org.gimp.GIMP"], str(plan))
+    expect("flatpak uninstall plan", plan.get("command") == ["flatpak", "uninstall", "-y", "--noninteractive", "org.gimp.GIMP"], str(plan))
     dry = run([str(STORE_INSTALL), "--dry-run", "remove", "flatpak", "org.gimp.GIMP"])
     expect("store-install flatpak dry-run", dry.returncode == 0 and "flatpak uninstall org.gimp.GIMP" in dry.stdout, dry.stdout + dry.stderr)
 
-    stubbin = SCRATCH / "bin"
-    write(stubbin / "flatpak", "#!/bin/sh\necho 'Installing org.test.App'\necho 'Done'\n", 0o755)
-    env = {"PATH": str(stubbin) + os.pathsep + os.environ.get("PATH", "")}
+    stubbin = SCRATCH / "store-stub"
+    stubhome = SCRATCH / "store-home"
+    stubhome.mkdir(parents=True, exist_ok=True)
+    write(
+        stubbin / "flatpak",
+        "#!/bin/sh\nif [ \"$1\" = \"info\" ]; then exit 0; fi\necho 'Installing org.test.App'\necho 'Done'\n",
+        0o755,
+    )
+    # store-io.py overrides PATH to ROOT_PATH for unstubbed transactions; use its
+    # sealed stub mode so the test flatpak binary runs without weakening PATH.
+    env = {
+        "HOME": str(stubhome),
+        "STORE_MODE": "stub",
+        "STORE_STUB_DIR": str(stubbin),
+        "PATH": str(stubbin) + os.pathsep + os.environ.get("PATH", ""),
+    }
     r = run(["python3", str(STORE), "transaction", "install", "flatpak", "org.test.App"], env)
     expect("flatpak transaction exited", r.returncode == 0, r.stderr.strip())
     events = [json.loads(line) for line in r.stdout.splitlines() if line.strip()]
     expect("transaction streams backend output", any(e.get("event") == "line" and "Installing" in e.get("text", "") for e in events), r.stdout)
     expect("transaction is honest indeterminate", any(e.get("event") == "start" and e.get("indeterminate") for e in events), r.stdout)
+    expect("flatpak transaction verified", any(e.get("event") == "done" and e.get("ok") is True and e.get("verified") is True for e in events), r.stdout)
 
 
 def check_session() -> None:

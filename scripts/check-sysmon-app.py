@@ -40,7 +40,7 @@ def main() -> int:
                   '["signal", pid, "STOP"]'):
         if token not in qml:
             failures.append(f"QML action path missing {token}")
-    for token in ('cmd in ("kill", "signal")', 'elif cmd == "renice"', 'elif cmd == "metrics"', 'else:  # "snapshot"'):
+    for token in ('if cmd == "stream":', 'cmd in ("kill", "signal")', 'elif cmd == "renice"', 'elif cmd == "metrics"', 'else:  # "snapshot"'):
         if token not in backend:
             failures.append(f"backend dispatch missing {token}")
     if '"reasons": reasons' not in backend:
@@ -58,9 +58,9 @@ def main() -> int:
     caller_lines = [line for line in grep.stdout.splitlines()
                     if not line.startswith("./quickshell/__pycache__/")]
     source_calls = [line for line in caller_lines if "command:" in line or "win.io()" in line]
+    explicit_verbs = ('"snapshot"', '"signal"', '"kill"', '"renice"', '"stream"')
     old_contract = [line for line in source_calls
-                    if '"snapshot"' not in line and '"signal"' not in line
-                    and '"kill"' not in line and '"renice"' not in line]
+                    if not any(verb in line for verb in explicit_verbs)]
     if old_contract:
         failures.append("source caller may use old implicit contract: " + " | ".join(old_contract))
 
