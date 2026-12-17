@@ -67,12 +67,13 @@ _PRODUCT='Nyxus Suxyn'
 mode=plain
 case "${1:-}" in
   --motd) mode=plain ;;
+  --header) mode=header ;;
   --sticky-apply) mode=sticky ;;
   --sticky-redraw) mode=redraw ;;
   --sticky-resize) mode=resize ;;
   --rows) mode=rows ;;
   --help|-h)
-    printf '%s\n' "nyxus-banner [--motd|--sticky-apply|--sticky-redraw|--sticky-resize|--rows]"
+    printf '%s\n' "nyxus-banner [--motd|--header|--sticky-apply|--sticky-redraw|--sticky-resize|--rows]"
     exit 0
     ;;
 esac
@@ -297,10 +298,25 @@ _plain() {
   fi
 }
 
+# Scrollback-safe inline 2-row masthead (default since 2026-12-17):
+# VT100/Ghostty discard lines scrolled off a DECSTBM top margin > row 1 instead
+# of pushing them into scrollback. Drawing the header inline preserves full
+# terminal scrollback for every shell and CLI while keeping the exact 2-row
+# masthead. Set NYXUS_BANNER_STICKY=1 to opt back into legacy DECSTBM pinning.
+_header_inline() {
+  _term_size
+  if (( _rows < _HEADER_ROWS + 3 )); then
+    _plain
+    return 0
+  fi
+  _draw_header "$_cols"
+}
+
 # Repaint the reserved rows and leave the cursor EXACTLY where it was.
 # DECSC (ESC 7) / DECRC (ESC 8) around the paint, and nothing else — no
-# region, no absolute cursor move. This is what runs on an ordinary prompt.
+# region, no absolute cursor move. Active only when NYXUS_BANNER_STICKY=1.
 _sticky_redraw() {
+  [[ "${NYXUS_BANNER_STICKY:-0}" = "1" ]] || return 0
   _term_size
   printf '\0337'
   printf '\033[H'
@@ -332,7 +348,9 @@ _sticky_redraw() {
 # A resize needs BOTH halves: re-establish the region for the new geometry, and
 # leave the cursor where the user's output actually is. Order matters — setting
 # DECSTBM homes the cursor, so the restore must come after it, not before.
+# Active only when NYXUS_BANNER_STICKY=1; otherwise a clean no-op.
 _sticky_resize() {
+  [[ "${NYXUS_BANNER_STICKY:-0}" = "1" ]] || return 0
   _term_size
   local hdr top
   hdr=$_HEADER_ROWS
@@ -350,10 +368,14 @@ _sticky_resize() {
   printf '\0338'                          # DECRC — and put it back
 }
 
-# Establish the reserved margin and park the cursor at the top of the scroll
-# region. Run at shell start, after `clear`, and on a resize — the three
-# moments where the region is genuinely unknown or wrong. Never per prompt.
+# Startup / post-clear header entry point. Default (NYXUS_BANNER_STICKY=0)
+# prints the 2-row masthead inline with full scrollback intact; set
+# NYXUS_BANNER_STICKY=1 for legacy DECSTBM reserved-margin pinning.
 _sticky_apply() {
+  if [[ "${NYXUS_BANNER_STICKY:-0}" != "1" ]]; then
+    _header_inline
+    return 0
+  fi
   _term_size
   local hdr top
   hdr=$_HEADER_ROWS
@@ -374,6 +396,13 @@ _sticky_apply() {
 case "$mode" in
   rows)
     _header_height
+    ;;
+  header)
+    if [[ -t 1 ]]; then
+      _header_inline
+    else
+      _plain
+    fi
     ;;
   sticky)
     if [[ -t 1 ]]; then
