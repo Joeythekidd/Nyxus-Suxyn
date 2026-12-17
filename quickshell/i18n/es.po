@@ -46832,6 +46832,26 @@ msgid "Not available"
 msgstr ""
 
 msgctxt "SetPagePower|"
+msgid "Switch power mode automatically"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Changes the power mode when you plug in or unplug the charger"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "When plugged in"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Power mode used while connected to a charger"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Power mode used while running on battery"
+msgstr ""
+
+msgctxt "SetPagePower|"
 msgid "Lid and power button"
 msgstr ""
 

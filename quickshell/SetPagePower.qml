@@ -42,6 +42,12 @@ pragma ComponentBehavior: Bound
 // screensaver and idle screen lock stay exclusively in Quickshell
 // (Screensaver.qml + lock-shell.qml, Settings → Keep awake) — never duplicated
 // in hypridle.conf.
+//
+// AUTOMATIC PROFILE (P1-5b): switching the power profile on AC plug/unplug
+// lives in Sys.qml (event-driven via UPower, zero polling, no startup clobber)
+// so it runs even while Settings is closed. This page restricts profile choices
+// to what `powerprofilesctl list` reports on this machine and refreshes when
+// Sys completes an automatic switch.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -65,8 +71,9 @@ SetPage {
     property string profile: ""
     property string lastNote: ""
     property bool profileFailed: false
+    property bool _getterExitHandled: false
 
-    readonly property var profiles: [
+    readonly property var allProfiles: [
         { value: "power-saver", label: qsTr("Power saver"),
           sub: qsTr("Slower, but the battery lasts longer") },
         { value: "balanced", label: qsTr("Balanced"),
@@ -74,12 +81,75 @@ SetPage {
         { value: "performance", label: qsTr("Performance"),
           sub: qsTr("Fastest, but warmer and louder") }
     ]
+    property var availableProfileIds: []
+    property bool listProbed: false
+    property bool listSucceeded: false
+    property bool _listExitHandled: false
+    readonly property bool hasPpd: page.listProbed && page.listSucceeded
+                                   && !page.profileFailed && page.profile !== ""
+    readonly property var profiles: {
+        if (!page.listProbed)
+            return page.allProfiles;
+        const out = [];
+        for (let i = 0; i < page.allProfiles.length; ++i) {
+            const p = page.allProfiles[i];
+            if (page.availableProfileIds.indexOf(p.value) >= 0)
+                out.push(p);
+        }
+        return out;
+    }
+    readonly property bool showAutoProfile: Sys.hasBattery && page.hasPpd && page.profiles.length > 1
+    readonly property string acProfile: page._effectiveAutoProfile(Sys.acPowerProfile, "balanced")
+    readonly property string batProfile: page._effectiveAutoProfile(Sys.batteryPowerProfile, "power-saver")
+
+    function _effectiveAutoProfile(val, fallback) {
+        const list = page.profiles;
+        if (!list || list.length === 0)
+            return fallback;
+        for (let i = 0; i < list.length; ++i)
+            if (list[i].value === val)
+                return val;
+        for (let j = 0; j < list.length; ++j)
+            if (list[j].value === fallback)
+                return fallback;
+        return list[0].value;
+    }
+
+    function _parseProfileList(text) {
+        const lines = String(text || "").split("\n");
+        const found = [];
+        for (let i = 0; i < lines.length; ++i) {
+            const m = lines[i].match(/^\s*\*?\s*(power-saver|balanced|performance)\s*:\s*$/);
+            if (m && found.indexOf(m[1]) < 0)
+                found.push(m[1]);
+        }
+        page.availableProfileIds = found;
+        if (found.length > 0) {
+            page.listSucceeded = true;
+            page.listProbed = true;
+        }
+    }
+
+    function readProfile() {
+        page._getterExitHandled = true;
+        getter.running = false;
+        page._getterExitHandled = false;
+        getter.running = true;
+    }
+
+    function probeProfileList() {
+        page._listExitHandled = true;
+        profileListProbe.running = false;
+        page._listExitHandled = false;
+        profileListProbe.running = true;
+    }
 
     // Re-read when the Settings window is shown again, so nothing here is
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
         page.idleWriteError = false;
-        getter.running = true;
+        page.readProfile();
+        page.probeProfileList();
         logindProbe.running = true;
         hypridleProbe.running = true;
         hibProbe.running = true;
@@ -87,7 +157,8 @@ SetPage {
     }
 
     Component.onCompleted: {
-        getter.running = true;
+        page.readProfile();
+        page.probeProfileList();
         logindProbe.running = true;
         hypridleProbe.running = true;
         hibProbe.running = true;
@@ -96,19 +167,69 @@ SetPage {
     }
     Component.onDestruction: HardwareCaps.unwatch()
 
+    Connections {
+        target: Sys
+        function onAutoPowerProfileApplied(profile, onAc, ok) {
+            page.lastNote = ok ? "" : qsTr("Could not change the profile");
+            page.readProfile();
+        }
+    }
+
     Process {
         id: getter
         running: false
         command: ["powerprofilesctl", "get"]
         stdout: StdioCollector {
+            id: getterOut
             onStreamFinished: {
                 page.profile = String(this.text).trim();
+                if (page.profile !== "")
+                    page.profileFailed = false;
                 profileChoice.value = Qt.binding(function () { return page.profile; });
             }
         }
         // no profile in the answer counts as "not available" too (a tool that exits 0 and says nothing)
         onExited: function (code) {
+            page._getterExitHandled = true;
+            if (code === 0 && page.profile === "")
+                page.profile = String(getterOut.text || "").trim();
             page.profileFailed = code !== 0 || page.profile === "";
+        }
+        onRunningChanged: {
+            if (!getter.running && !page._getterExitHandled) {
+                page.profile = "";
+                page.profileFailed = true;
+            }
+        }
+    }
+
+    Process {
+        id: profileListProbe
+        running: false
+        command: ["powerprofilesctl", "list"]
+        stdout: StdioCollector {
+            id: profileListOut
+            onStreamFinished: page._parseProfileList(String(this.text || ""))
+        }
+        onExited: function (code) {
+            page._listExitHandled = true;
+            if (code !== 0) {
+                page.availableProfileIds = [];
+                page.listSucceeded = false;
+                page.listProbed = true;
+                return;
+            }
+            if (page.availableProfileIds.length === 0)
+                page._parseProfileList(String(profileListOut.text || ""));
+            page.listSucceeded = page.availableProfileIds.length > 0;
+            page.listProbed = true;
+        }
+        onRunningChanged: {
+            if (!profileListProbe.running && !page._listExitHandled) {
+                page.availableProfileIds = [];
+                page.listSucceeded = false;
+                page.listProbed = true;
+            }
         }
     }
 
@@ -124,7 +245,7 @@ SetPage {
                 return;
             }
             page.lastNote = "";
-            getter.running = true;
+            page.readProfile();
         }
     }
 
@@ -949,9 +1070,9 @@ SetPage {
         ? Math.round(100 * page.batFull / page.batDesign) : -1
 
     function _profLabel(v) {
-        for (var i = 0; i < page.profiles.length; ++i)
-            if (page.profiles[i].value === v)
-                return page.profiles[i].label;
+        for (let i = 0; i < page.allProfiles.length; ++i)
+            if (page.allProfiles[i].value === v)
+                return page.allProfiles[i].label;
         return v === "" ? "—" : v;
     }
     readonly property real instDraw: (Sys.hasBattery && Sys.battery && isFinite(Number(Sys.battery.changeRate)))
@@ -964,9 +1085,9 @@ SetPage {
     readonly property int batteryLevel: !Sys.hasBattery ? -1 : (!Sys.batteryCharging && Sys.batteryPercent <= 15 ? 2
         : (!Sys.batteryCharging && Sys.batteryPercent <= 30 ? 1 : 0))
     function _profSub(v) {
-        for (let i = 0; i < page.profiles.length; ++i)
-            if (page.profiles[i].value === v)
-                return page.profiles[i].sub;
+        for (let i = 0; i < page.allProfiles.length; ++i)
+            if (page.allProfiles[i].value === v)
+                return page.allProfiles[i].sub;
         return "";
     }
 
@@ -1222,7 +1343,7 @@ SetPage {
                 width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 tone: page.tone
                 value: page.profile
-                options: page.profiles
+                options: page.listProbed && page.profiles.length > 0 ? page.profiles : page.allProfiles
                 onChosen: function (v) {
                     profileChoice.value = Qt.binding(function () { return page.profile; });
                     if (v === page.profile)
@@ -1230,6 +1351,75 @@ SetPage {
                     profileMark.request(v);
                     setter.want = v;
                     setter.running = true;
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.showAutoProfile
+            available: page.showAutoProfile
+            icon: "bolt"
+            title: qsTr("Switch power mode automatically")
+            sub: qsTr("Changes the power mode when you plug in or unplug the charger")
+
+            SetSwitch {
+                id: autoProfileSwitch
+                key: "power_auto_profile"
+                defaultValue: true
+                tone: page.tone
+                onToggled: function (v) {
+                    if (v)
+                        Sys.applyAutoPowerProfile(true);
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.showAutoProfile && Sys.autoPowerProfile
+            available: page.showAutoProfile && Sys.autoPowerProfile
+            icon: "plug"
+            title: qsTr("When plugged in")
+            sub: qsTr("Power mode used while connected to a charger")
+
+            SetChoice {
+                id: acProfileChoice
+                key: "power_profile_ac"
+                defaultValue: "balanced"
+                tone: page.tone
+                options: page.profiles
+                Binding {
+                    target: acProfileChoice
+                    property: "value"
+                    value: page.acProfile
+                }
+                onChosen: {
+                    if (Sys.autoPowerProfile && Sys.batteryCharging)
+                        Sys.applyAutoPowerProfile(true);
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.showAutoProfile && Sys.autoPowerProfile
+            available: page.showAutoProfile && Sys.autoPowerProfile
+            icon: "battery"
+            title: qsTr("On battery")
+            sub: qsTr("Power mode used while running on battery")
+
+            SetChoice {
+                id: batProfileChoice
+                key: "power_profile_battery"
+                defaultValue: "power-saver"
+                tone: page.tone
+                options: page.profiles
+                Binding {
+                    target: batProfileChoice
+                    property: "value"
+                    value: page.batProfile
+                }
+                onChosen: {
+                    if (Sys.autoPowerProfile && !Sys.batteryCharging)
+                        Sys.applyAutoPowerProfile(true);
                 }
             }
         }
@@ -1580,5 +1770,11 @@ SetPage {
                  ? qsTr("Pressing it opens the same card (Nyxus holds the button while the shell runs)")
                  : qsTr("Set under Lid and power button · only Shut down / Restart open the card")
         }
+    }
+
+    SetResetRow {
+        what: qsTr("Power")
+        keys: ["power_auto_profile", "power_profile_ac", "power_profile_battery",
+               "session_confirm", "session_confirm_secs", "session_close_wait"]
     }
 }

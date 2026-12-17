@@ -606,6 +606,7 @@ Singleton {
         if (SettingsStore.loaded)
             sys.hydrateDnd();
         sys._hadAppRoutes = sys._routesNonEmpty(sys.appRoutes);
+        sys._syncPowerSourceState();
     }
 
     function playSound(ev) {
@@ -682,6 +683,200 @@ Singleton {
         if (battery.state === UPowerDeviceState.FullyCharged) return qsTr("full");
         if (battery.state === UPowerDeviceState.PendingCharge) return qsTr("plugged in");
         return "";
+    }
+
+    // ── automatic AC vs battery power profile (P1-5b) ────────────────────
+    // Event-driven via UPower (`hasBattery`, `batteryCharging`) — zero polling.
+    // Captures the baseline AC state once UPower finishes hydrating and reports
+    // a known battery state so a shell startup or restart never overwrites the
+    // user's active profile. Runs `powerprofilesctl set <target>` only on a
+    // debounced AC <-> battery transition (main shell owner only) or when the
+    // user explicitly applies it from Settings.
+    readonly property bool autoPowerProfile: SettingsStore.boolValue("power_auto_profile", true)
+    readonly property string acPowerProfile: sys._validPowerProfile(
+        SettingsStore.stringValue("power_profile_ac", "balanced"), "balanced")
+    readonly property string batteryPowerProfile: sys._validPowerProfile(
+        SettingsStore.stringValue("power_profile_battery", "power-saver"), "power-saver")
+    property string _lastAutoProfileApplied: ""
+    readonly property string lastAutoProfileApplied: sys._lastAutoProfileApplied
+    signal autoPowerProfileApplied(string profile, bool onAc, bool ok)
+
+    readonly property bool _batteryPowerReady: sys.hasBattery
+        && sys.battery !== null
+        && (sys.battery.ready === undefined || sys.battery.ready === true)
+        && sys.battery.state !== UPowerDeviceState.Unknown
+    property bool _acStateKnown: false
+    property bool _lastOnAc: false
+    property string _autoPowerRunningTarget: ""
+    property bool _autoPowerRunningOnAc: false
+    property string _autoPowerQueuedTarget: ""
+    property bool _autoPowerQueuedOnAc: false
+    property bool _autoPowerExitHandled: false
+    property bool _autoPowerFallbackAttempted: false
+    property string _autoPowerStderr: ""
+    property string _autoPowerLastWarn: ""
+
+    function _validPowerProfile(p, fallback) {
+        const s = String(p || "").trim();
+        switch (s) {
+        case "power-saver":
+        case "balanced":
+        case "performance":
+            return s;
+        default:
+            return fallback;
+        }
+    }
+
+    function _syncPowerSourceState() {
+        if (!sys.hasBattery) {
+            sys._acStateKnown = false;
+            autoPowerDebounce.stop();
+            return;
+        }
+        if (!sys._batteryPowerReady)
+            return;
+        if (!sys._acStateKnown) {
+            sys._acStateKnown = true;
+            sys._lastOnAc = sys.batteryCharging;
+            return;
+        }
+        if (sys.batteryCharging === sys._lastOnAc) {
+            autoPowerDebounce.stop();
+            return;
+        }
+        if (!sys.owner) {
+            sys._lastOnAc = sys.batteryCharging;
+            return;
+        }
+        autoPowerDebounce.restart();
+    }
+
+    onHasBatteryChanged: sys._syncPowerSourceState()
+    onBatteryChargingChanged: sys._syncPowerSourceState()
+    on_BatteryPowerReadyChanged: sys._syncPowerSourceState()
+
+    Timer {
+        id: autoPowerDebounce
+        interval: 600
+        repeat: false
+        onTriggered: {
+            if (!sys.owner || !sys._batteryPowerReady || !sys._acStateKnown)
+                return;
+            const onAc = sys.batteryCharging;
+            if (onAc === sys._lastOnAc)
+                return;
+            sys._lastOnAc = onAc;
+            if (SettingsStore.loaded && sys.autoPowerProfile)
+                sys.applyAutoPowerProfile(false);
+        }
+    }
+
+    function _startAutoPowerProc(want, onAc) {
+        const target = sys._validPowerProfile(want, "");
+        if (target === "")
+            return false;
+        if (autoPowerProc.running) {
+            if (sys._autoPowerRunningTarget === target) {
+                sys._autoPowerQueuedTarget = "";
+                return true;
+            }
+            sys._autoPowerQueuedTarget = target;
+            sys._autoPowerQueuedOnAc = onAc;
+            return true;
+        }
+        sys._autoPowerExitHandled = false;
+        sys._autoPowerStderr = "";
+        sys._autoPowerRunningTarget = target;
+        sys._autoPowerRunningOnAc = onAc;
+        autoPowerProc.command = ["powerprofilesctl", "set", target];
+        autoPowerProc.running = true;
+        return true;
+    }
+
+    function applyAutoPowerProfile(force) {
+        if (!sys.hasBattery || !sys.autoPowerProfile)
+            return false;
+        const isForced = force === true;
+        if (!isForced) {
+            if (!sys.owner || !sys._batteryPowerReady || !sys._acStateKnown || !SettingsStore.loaded)
+                return false;
+        } else {
+            autoPowerDebounce.stop();
+            if (sys._batteryPowerReady) {
+                sys._acStateKnown = true;
+                sys._lastOnAc = sys.batteryCharging;
+            }
+        }
+        const onAc = sys.batteryCharging;
+        const want = onAc ? sys.acPowerProfile : sys.batteryPowerProfile;
+        sys._autoPowerFallbackAttempted = false;
+        return sys._startAutoPowerProc(want, onAc);
+    }
+
+    Process {
+        id: autoPowerProc
+        running: false
+        stderr: StdioCollector {
+            id: autoPowerErr
+            onStreamFinished: sys._autoPowerStderr = String(this.text || "").trim()
+        }
+        onExited: function (code) {
+            sys._autoPowerExitHandled = true;
+            const applied = sys._autoPowerRunningTarget;
+            const onAc = sys._autoPowerRunningOnAc;
+            const errText = String(sys._autoPowerStderr || autoPowerErr.text || "").trim();
+            sys._autoPowerRunningTarget = "";
+            if (code === 0) {
+                sys._lastAutoProfileApplied = applied;
+                sys._autoPowerLastWarn = "";
+                sys._autoPowerFallbackAttempted = false;
+                sys.autoPowerProfileApplied(applied, onAc, true);
+            } else if (applied === "performance" && !sys._autoPowerFallbackAttempted
+                       && errText.indexOf("balanced") >= 0 && sys._autoPowerQueuedTarget === "") {
+                sys._autoPowerFallbackAttempted = true;
+                if (sys._autoPowerLastWarn !== "fallback:performance") {
+                    sys._autoPowerLastWarn = "fallback:performance";
+                    console.warn("[Sys] powerprofilesctl: 'performance' unavailable, falling back to 'balanced'");
+                }
+                Qt.callLater(function () {
+                    sys._startAutoPowerProc("balanced", onAc);
+                });
+                return;
+            } else {
+                const warnKey = applied + ":" + code;
+                if (sys._autoPowerLastWarn !== warnKey) {
+                    sys._autoPowerLastWarn = warnKey;
+                    console.warn("[Sys] powerprofilesctl set " + applied + " failed (exit " + code + ")"
+                                 + (errText !== "" ? ": " + errText : ""));
+                }
+                sys._autoPowerFallbackAttempted = false;
+                sys.autoPowerProfileApplied(applied, onAc, false);
+            }
+            if (sys._autoPowerQueuedTarget !== "") {
+                const nextTarget = sys._autoPowerQueuedTarget;
+                const nextOnAc = sys._autoPowerQueuedOnAc;
+                sys._autoPowerQueuedTarget = "";
+                sys._autoPowerFallbackAttempted = false;
+                Qt.callLater(function () {
+                    sys._startAutoPowerProc(nextTarget, nextOnAc);
+                });
+            }
+        }
+        onRunningChanged: {
+            if (!autoPowerProc.running && !sys._autoPowerExitHandled && sys._autoPowerRunningTarget !== "") {
+                const failed = sys._autoPowerRunningTarget;
+                const onAc = sys._autoPowerRunningOnAc;
+                sys._autoPowerRunningTarget = "";
+                sys._autoPowerQueuedTarget = "";
+                sys._autoPowerFallbackAttempted = false;
+                if (sys._autoPowerLastWarn !== "start:" + failed) {
+                    sys._autoPowerLastWarn = "start:" + failed;
+                    console.warn("[Sys] powerprofilesctl unavailable (could not start)");
+                }
+                sys.autoPowerProfileApplied(failed, onAc, false);
+            }
+        }
     }
 
     // ── audio (the sink that actually makes sound) ────────────────────
