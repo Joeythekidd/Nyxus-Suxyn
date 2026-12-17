@@ -2,4 +2,3 @@
 # fail the run). One per line: path<TAB>reason. When one is fixed the runner says XPASS: delete its line here.
 # A NEW red test is never listed by the runner: it fails the run until a human decides to list it with a reason.
 scripts/test-q023-hwcaps-install	pinned-sha owner-step: cbe17c9 (comment-strip) changed bin/nyxus-hwcaps, so scripts/install-q023-hwcaps-fn-lock.sh's pinned USER_NEW sha no longer matches. Pin must be refreshed by the owner-step's owner, not by a hygiene change.
-tests/test_q031d_hdmi_ready.py	needs quickshell/scripts/nyxus-hdmi-ready, which is not in the ship shell: it exists only under archive/ship-1211/quickshell-main-1204-only/scripts/. Lands (or the test is archived) with the Q-031d decision.

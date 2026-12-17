@@ -7,6 +7,9 @@
     settings-restore FILE  put an archive made by settings-archive back over ~/.config/nyxus
     crashes                the crash digests nyxus-crashd wrote (~/.cache/nyxus/crashes), newest first
     crash-text FILE        one digest as plain text (what "Copy report" copies)
+    crash-report FILE|last one readable report: the crash digest, the coredump's stack (coredumpctl info),
+                           the logs around the crash time, the shell log, the system; saved as
+                           report-*.txt next to the digests. Local only; home path, user and host masked.
     boot-state             is a recovery boot entry present, and is one already queued (read-only)
     session-save JSON      write ~/.local/state/nyxus/session.json (the Nyxus windows open right now)
     session-check          after a non-clean shell exit (supervisor's shell-exit.json): what was open
@@ -14,13 +17,15 @@
 Rules: never writes outside the user's home; never deletes (an archive stays until the person removes
 it; a restore overwrites files from the archive and leaves every other file alone); every verb prints
 one JSON object. Everything privileged is done by pkexec + the shipped helpers, from the page.
-Test hooks (env): NYXUS_SNAP_DIR, NYXUS_SNAP_HOME_DIR, NYXUS_CRASH_DIR, NYXUS_GRUB_CFG.
+Test hooks (env): NYXUS_SNAP_DIR, NYXUS_SNAP_HOME_DIR, NYXUS_CRASH_DIR, NYXUS_GRUB_CFG,
+NYXUS_COREDUMPCTL, NYXUS_JOURNALCTL, NYXUS_VERSION.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import subprocess
 import sys
 import tarfile
 import time
@@ -297,7 +302,6 @@ CRASH_FLAG = CONF / "crashd.disabled"
 def _crashd_unit(verb: str) -> str:
     """Start/stop the user unit that nyxus_crashd.py runs under. The daemon exits on its own when the flag
     appears (it checks every 2 s), and its unit has ConditionPathExists=!flag, so only "on" has to start it."""
-    import subprocess
     try:
         r = subprocess.run(["systemctl", "--user", verb, "nyxus-crashd.service"], capture_output=True, text=True, timeout=15)
         return "" if r.returncode == 0 else (r.stderr or r.stdout or "systemctl failed").strip()
@@ -325,10 +329,185 @@ def cmd_crash_reports(a) -> int:
     return out({"ok": True, "on": not CRASH_FLAG.exists(), "flag": str(CRASH_FLAG), "note": note})
 
 
+# ── Q-035 · crash report: one readable, local report ─────────────────────────────────────────────────
+def _mask(text: str) -> str:
+    """Home path, user name and host name out of anything that may be shared."""
+    home = str(HOME)
+    home_real = str(HOME.resolve())
+    user = os.environ.get("USER") or os.environ.get("LOGNAME") or HOME.name
+    try:
+        host = os.uname().nodename
+    except OSError:
+        host = ""
+    t = text
+    for h in sorted({home, home_real}, key=len, reverse=True):
+        if h and h != "/":
+            t = t.replace(h, "~")
+    if user and len(user) > 2:
+        t = re.sub(r"\b%s\b" % re.escape(user), "<user>", t)
+    if host and len(host) > 2:
+        t = re.sub(r"\b%s\b" % re.escape(host), "<host>", t)
+    return t
+
+
+def _run(argv, timeout=25) -> tuple[int, str]:
+    try:
+        p = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        return p.returncode, p.stdout + (("\n" + p.stderr.strip()) if p.returncode and p.stderr.strip() else "")
+    except FileNotFoundError:
+        return 127, "(%s is not installed)" % argv[0]
+    except subprocess.TimeoutExpired:
+        return 124, "(%s gave no answer in time)" % argv[0]
+    except OSError as e:
+        return 1, "(%s could not run: %s)" % (argv[0], e)
+
+
+def _digest_ts(d: dict) -> float:
+    try:
+        ts = float(d.get("timestamp") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+    if ts > 1e14:
+        ts /= 1e6
+    elif ts > 1e11:
+        ts /= 1e3
+    return ts
+
+
+def _tail(path: Path, n: int) -> list[str]:
+    try:
+        if path.is_symlink() or not path.is_file():
+            return []
+        with open(path, "rb") as fh:
+            fh.seek(0, 2)
+            size = fh.tell()
+            fh.seek(max(0, size - 64 * 1024))
+            lines = fh.read().decode("utf-8", "replace").splitlines()
+        return lines[-n:]
+    except OSError:
+        return []
+
+
+def build_crash_report(f: Path) -> dict:
+    raw = f.read_text(encoding="utf-8", errors="replace")
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        d = {}
+    if not isinstance(d, dict):
+        d = {}
+    pid = str(d.get("pid") or "")
+    pid_ok = bool(re.fullmatch(r"[0-9]+", pid))
+    comm = str(d.get("comm") or os.path.basename(str(d.get("exe") or "")) or "unknown")
+    ts = _digest_ts(d)
+    when = "unknown"
+    if ts:
+        try:
+            when = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
+        except (ValueError, OSError, OverflowError):
+            ts = 0.0
+    cdc = os.environ.get("NYXUS_COREDUMPCTL") or "coredumpctl"
+    jctl = os.environ.get("NYXUS_JOURNALCTL") or "journalctl"
+    info = _run([cdc, "info", pid, "--no-pager"])[1] if pid_ok else ""
+
+    def field(name: str) -> str:
+        for line in info.splitlines():
+            s2 = line.strip()
+            if s2.startswith(name + ":"):
+                return s2.split(":", 1)[1].strip()
+        return ""
+    frames = [ln.strip() for ln in info.splitlines() if re.match(r"\s*#\d+\s", ln)][:25]
+    storage = field("Storage")
+    core = "kept (%s)" % storage if storage and "missing" not in storage and "none" not in storage.lower() else "not kept"
+    sig = str(d.get("signal") or field("Signal") or "unknown")
+    lines = ["NYXUS CRASH REPORT", "=" * 64,
+             "Program     : %s" % comm,
+             "When        : %s" % when,
+             "What ran    : %s" % (d.get("cmdline") or field("Command Line") or d.get("exe") or "unknown"),
+             "Signal      : %s" % sig,
+             "Process ID  : %s" % (pid or "unknown"),
+             "Core file   : %s" % core,
+             "", "WHERE IT CRASHED (innermost first)", "-" * 64]
+    lines += frames if frames else ["(no stack was recorded: the core file may have been rotated away)"]
+    # the logs around the crash: this account's journal, 2 minutes before to 5 seconds after
+    lines += ["", "WHAT HAPPENED JUST BEFORE (this account's log, 2 min before the crash)", "-" * 64]
+    if ts:
+        jl = _run([jctl, "--user", "--no-pager", "-o", "short-iso", "-n", "60",
+                   "--since", "@%d" % int(ts - 120), "--until", "@%d" % int(ts + 5)])[1]
+        jl_lines = [ln for ln in jl.splitlines() if ln.strip()][-60:]
+        lines += jl_lines if jl_lines else ["(nothing was logged in that window)"]
+        if pid_ok:
+            pj = _run([jctl, "--no-pager", "-o", "short-iso", "-n", "30", "_PID=%s" % pid])[1]
+            pj_lines = [ln for ln in pj.splitlines() if ln.strip() and "No entries" not in ln][-30:]
+            if pj_lines:
+                lines += ["", "THE PROGRAM'S OWN LOG LINES", "-" * 64] + pj_lines
+    else:
+        lines += ["(the crash time is unknown, so no log could be matched)"]
+    if comm in ("qs", "quickshell", ".quickshell-wra"):
+        sl = _tail(HOME / ".cache" / "nyxus" / "shell.log", 40)
+        if sl:
+            lines += ["", "NYXUS SHELL LOG (last lines)", "-" * 64] + sl
+    try:
+        u = os.uname()
+        kern = "%s %s" % (u.sysname, u.release)
+    except OSError:
+        kern = "unknown"
+    ver = os.environ.get("NYXUS_VERSION") or ""
+    for rel in ("/etc/nyxus-release", "/usr/lib/nyxus-release"):
+        try:
+            ver = ver or Path(rel).read_text(encoding="utf-8", errors="replace").strip().splitlines()[0]
+        except (OSError, IndexError):
+            pass
+    lines += ["", "THIS SYSTEM", "-" * 64, "Kernel      : %s" % kern, "Nyxus       : %s" % (ver or "unknown"),
+              "Report made : %s" % time.strftime("%Y-%m-%d %H:%M:%S"),
+              "", "This report stays on this computer. Nothing was sent anywhere.",
+              "Full detail : coredumpctl info %s" % pid if pid_ok else "Full detail : coredumpctl list"]
+    text = _mask("\n".join(str(x) for x in lines))
+    return {"app": comm, "when": when, "signal": sig, "pid": pid, "frames": len(frames), "core": core, "text": text}
+
+
+def cmd_crash_report(a) -> int:
+    target = a[0] if a else "last"
+    if target == "last":
+        try:
+            js = [p for p in sorted(CRASH.glob("*.json")) if not p.is_symlink() and p.is_file()]
+        except OSError:
+            js = []
+        if not js:
+            return out({"ok": False, "error": "There are no crash reports on this computer."})
+        f = js[-1].resolve()
+        if f.parent != CRASH.resolve() or f.suffix != ".json":
+            return out({"ok": False, "error": "not a crash digest"})
+    else:
+        if not target:
+            return out({"ok": False, "error": "not a crash digest"})
+        p = Path(target)
+        if p.is_symlink():
+            return out({"ok": False, "error": "not a crash digest"})
+        f = p.resolve()
+        if f.parent != CRASH.resolve() or f.suffix != ".json" or (f.exists() and not f.is_file()):
+            return out({"ok": False, "error": "not a crash digest"})
+    try:
+        rep_ = build_crash_report(f)
+    except OSError as e:
+        return out({"ok": False, "error": str(e)})
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", rep_["app"])[:40]
+    dest = CRASH / ("report-%s-%s.txt" % (time.strftime("%Y%m%d-%H%M%S"), safe))
+    try:
+        fd = os.open(str(dest), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(rep_["text"] + "\n")
+    except OSError as e:
+        rep_.update({"ok": True, "path": "", "saveError": str(e)})
+        return out(rep_)
+    rep_.update({"ok": True, "path": str(dest), "digest": str(f)})
+    return out(rep_)
+
+
 VERBS = {"crash-reports": cmd_crash_reports, "points": cmd_points, "settings-archive": cmd_settings_archive,
          "settings-archives": cmd_settings_archives, "settings-restore": cmd_settings_restore,
-         "crashes": cmd_crashes, "crash-text": cmd_crash_text, "boot-state": cmd_boot_state,
-         "session-save": cmd_session_save, "session-check": cmd_session_check}
+         "crashes": cmd_crashes, "crash-text": cmd_crash_text, "crash-report": cmd_crash_report,
+         "boot-state": cmd_boot_state, "session-save": cmd_session_save, "session-check": cmd_session_check}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in VERBS:
