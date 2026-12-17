@@ -32,6 +32,7 @@ CalSheet {
     function offLabel(m) { var a = Math.abs(m); return "UTC" + (m < 0 ? "−" : "+") + Math.floor(a / 60) + (a % 60 ? ":" + (a % 60 < 10 ? "0" : "") + (a % 60) : ""); }
     function pick(z) { zs.app.edTz = (z.name === zs.app.zone.name) ? "" : z.name; zs.shown = false; }
     onCancelled: zs.shown = false
+    Keys.onEscapePressed: function (ev) { zs.shown = false; ev.accepted = true; }
 
     SetField {
         id: field

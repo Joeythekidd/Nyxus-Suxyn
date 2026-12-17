@@ -356,6 +356,9 @@ PanelWindow {
                 width: 140
                 height: 140
                 anchors.centerIn: parent
+                Accessible.role: Accessible.Button
+                Accessible.name: MediaSource.playing ? qsTr("Pause") : qsTr("Play")
+                Accessible.onPressAction: MediaSource.togglePlaying()
 
                 Image {
                     id: art
@@ -774,6 +777,9 @@ PanelWindow {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
                     opacity: MediaSource.canGoPrevious ? 1 : 0.35
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Previous track")
+                    Accessible.onPressAction: MediaSource.previous()
                     MbPool { visible: root.bleed; anchors.fill: parent; kind: "none"; radius: 18; hover: prevHov.hovered; feather: Theme.mbRow }
                     MediaGlyph {
                         anchors.centerIn: parent
@@ -789,6 +795,9 @@ PanelWindow {
                 Item {
                     Layout.preferredWidth: 52
                     Layout.preferredHeight: 52
+                    Accessible.role: Accessible.Button
+                    Accessible.name: MediaSource.playing ? qsTr("Pause") : qsTr("Play")
+                    Accessible.onPressAction: MediaSource.togglePlaying()
                     // ON is a FILLED GROUND, per the 2026-08-22 ladder — the
                     // one control on this card that is "engaged" wears
                     // glacier[3]; hover lifts it, it does not recolour it.
@@ -821,6 +830,9 @@ PanelWindow {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
                     opacity: MediaSource.canGoNext ? 1 : 0.35
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Next track")
+                    Accessible.onPressAction: MediaSource.next()
                     MbPool { visible: root.bleed; anchors.fill: parent; kind: "none"; radius: 18; hover: nextHov.hovered; feather: Theme.mbRow }
                     MediaGlyph {
                         anchors.centerIn: parent
@@ -836,6 +848,9 @@ PanelWindow {
                 Item {
                     Layout.preferredWidth: 36
                     Layout.preferredHeight: 36
+                    Accessible.role: Accessible.Button
+                    Accessible.name: qsTr("Open Media")
+                    Accessible.onPressAction: Bus.openMedia()
                     MbPool { visible: root.bleed; anchors.fill: parent; kind: "none"; radius: 18; hover: moreHov.hovered; feather: Theme.mbRow }
                     MediaGlyph {
                         anchors.centerIn: parent

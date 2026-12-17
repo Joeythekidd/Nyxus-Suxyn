@@ -17,11 +17,10 @@ Exit 0 = clean, 1 = violations.
 import re, sys, pathlib
 
 ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent)
-PENDING = {  # follow-ups: lanes Q-017 Files, Q-019 Photos, Q-020 Notes/Calendar, Q-039a, Q-039b, Q-018 Media, Q-021 Store, Q-022 Terminal/Browser
+PENDING = {  # follow-ups: lanes Q-017 Files, Q-019 Photos, Q-039a, Q-039b, Q-021 Store, Q-022 Terminal/Browser (Q-020 Notes/Calendar, Q-018 Media, Viewer cleared in P1-6c)
 }
-PENDING_PREFIX = ("Files", "Photos", "Notes", "Note", "Cal", "Mail", "TextEditor", "Reader", "Sysmon",
-                  "Hardware", "Vitals", "Clipboard", "Help", "Media", "Store", "Terminal", "Browser",
-                  "Viewer")  # Viewer is the Photos viewer
+PENDING_PREFIX = ("Files", "Photos", "Mail", "TextEditor", "Reader", "Sysmon",
+                  "Hardware", "Vitals", "Clipboard", "Help", "Store", "Terminal", "Browser")
 ESC_NAME = re.compile(r"(Sheet|Modal|Dialog|Picker|Popup|Menu)", re.I)
 ESC_BODY = re.compile(r"\b(PopupWindow|Popup)\s*\{")
 ESC_OK = re.compile(r"Keys\.onEscapePressed|Key_Escape|\"Esc(ape)?\"|closePolicy|AppSheet\s*\{|ContextMenu\s*\{|FieldMenu\s*\{|PolkitSheet\s*\{")

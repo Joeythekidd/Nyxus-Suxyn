@@ -124,6 +124,9 @@ Item {
             Btn { glyph: "prev"; tip: qsTr("Back — the start of this song, then the one before (Ctrl+←)"); onTapped: deck.a.prev() }
             Item {
                 implicitWidth: 42; implicitHeight: 42
+                Accessible.role: Accessible.Button
+                Accessible.name: (deck.a && deck.a.isPlaying) ? qsTr("Pause") : qsTr("Play")
+                Accessible.onPressAction: deck.a.toggle()
                 RoseFace { bare: Theme.mxBleed; SwaPlate { solid: true }
                     plain: true; roseRadius: height / 2; small: true; on: true; pressed: rfTap2.pressed; hot: playHov.hovered
                     anchors.fill: parent; radius: width / 2
@@ -133,6 +136,7 @@ Item {
                 }
                 MediaGlyph { anchors.centerIn: parent; anchors.horizontalCenterOffset: deck.a.isPlaying ? 0 : 1; name: deck.a.isPlaying ? "pause" : "play"; size: 18; color: Theme.mxBleed ? Theme.swaOnyx : Theme.rose ? Theme.swaRoseWhite : Theme.swaVoid }
                 HoverHandler { id: playHov; cursorShape: Qt.PointingHandCursor }
+                SetTooltip { mx: Theme.mx; visible: playHov.hovered; side: "above"; text: (deck.a && deck.a.isPlaying) ? qsTr("Pause") : qsTr("Play"); y: -height - 6; z: 100 }
                 TapHandler { id: rfTap2; onTapped: deck.a.toggle() }
             }
             Btn { glyph: "next"; tip: qsTr("Next (Ctrl+→)"); onTapped: deck.a.next() }
@@ -273,6 +277,9 @@ Item {
         Item {
             id: muteBtn
             implicitWidth: 30; implicitHeight: 34
+            Accessible.role: Accessible.Button
+            Accessible.name: (deck.a && deck.a.muted) ? qsTr("Unmute") : qsTr("Mute")
+            Accessible.onPressAction: deck.a.toggleMute()
             MediaGlyph {
                 anchors.centerIn: parent
                 name: deck.a.muted || deck.a.volume <= 0 ? "mute" : (deck.a.volume < 45 ? "vol-low" : "vol")
@@ -280,6 +287,7 @@ Item {
                 color: deck.a.muted ? Theme.swaWeaveGlow : (mHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft)
             }
             HoverHandler { id: mHov; cursorShape: Qt.PointingHandCursor }
+            SetTooltip { mx: Theme.mx; visible: mHov.hovered; side: "above"; text: (deck.a && deck.a.muted) ? qsTr("Unmute") : qsTr("Mute"); y: -height - 6; z: 100 }
             TapHandler { onTapped: deck.a.toggleMute() }
             WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; property real acc: 0; onWheel: function (w) { acc += w.angleDelta.y; if (Math.abs(acc) < 120) return; var up = acc > 0; acc = 0; deck.a.setVolume(deck.a.volume + (up ? 5 : -5)); } }
         }

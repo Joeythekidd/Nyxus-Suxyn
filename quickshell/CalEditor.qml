@@ -90,7 +90,7 @@ FocusScope {
         function sync() { if (!tfield.editing) { tfield.text = ed.app.hm(tf.h, tf.m); tfield.invalid = false; } }
         onHChanged: tf.sync()
         onMChanged: tf.sync()
-        AppGhost { compact: true; mark: "−"; onTapped: tf.stepBy(-15) }
+        AppGhost { compact: true; mark: "−"; tip: qsTr("15 minutes earlier"); onTapped: tf.stepBy(-15) }
         SetField {
             id: tfield
             Layout.fillWidth: false
@@ -117,7 +117,7 @@ FocusScope {
                 onWheel: function (ev) { tf.stepBy(ev.angleDelta.y > 0 ? 15 : -15); ev.accepted = true; }
             }
         }
-        AppGhost { compact: true; mark: "+"; onTapped: tf.stepBy(15) }
+        AppGhost { compact: true; mark: "+"; tip: qsTr("15 minutes later"); onTapped: tf.stepBy(15) }
     }
     // a chip with a colour dot: calendars and categories
     component DotChip: Item {
@@ -284,7 +284,7 @@ FocusScope {
                             spacing: Theme.s3
                             Item { Layout.preferredWidth: 52; implicitHeight: 1 }
                             Lbl { text: qsTr("Every") }
-                            AppGhost { compact: true; mark: "−"; enabled: ed.app.edInterval > 1; onTapped: ed.app.edInterval = Math.max(1, ed.app.edInterval - 1) }
+                            AppGhost { compact: true; mark: "−"; tip: qsTr("Decrease repeat interval"); enabled: ed.app.edInterval > 1; onTapped: ed.app.edInterval = Math.max(1, ed.app.edInterval - 1) }
                             Text {
                                 renderType: Theme.textCrisp
                                 Layout.preferredWidth: 22
@@ -293,7 +293,7 @@ FocusScope {
                                 text: ed.app.edInterval
                                 color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             }
-                            AppGhost { compact: true; mark: "+"; enabled: ed.app.edInterval < 99; onTapped: ed.app.edInterval = Math.min(99, ed.app.edInterval + 1) }
+                            AppGhost { compact: true; mark: "+"; tip: qsTr("Increase repeat interval"); enabled: ed.app.edInterval < 99; onTapped: ed.app.edInterval = Math.min(99, ed.app.edInterval + 1) }
                             Lbl { text: ed.app.unitWord(ed.app.edRepeat, ed.app.edInterval) }
                         }
                         // weekly: which days
@@ -357,7 +357,7 @@ FocusScope {
                                 on: ed.pickWhich === "until"
                                 onTapped: ed.pickWhich === "until" ? ed.pickWhich = "" : ed.openPick("until", untilBtn)
                             }
-                            AppGhost { visible: ed.app.edEnds === "count"; compact: true; mark: "−"; enabled: ed.app.edCount > 1; onTapped: ed.app.edCount = Math.max(1, ed.app.edCount - 1) }
+                            AppGhost { visible: ed.app.edEnds === "count"; compact: true; mark: "−"; tip: qsTr("Fewer occurrences"); enabled: ed.app.edCount > 1; onTapped: ed.app.edCount = Math.max(1, ed.app.edCount - 1) }
                             Text {
                                 visible: ed.app.edEnds === "count"
                                 renderType: Theme.textCrisp
@@ -365,7 +365,7 @@ FocusScope {
                                 text: ed.app.edCount === 1 ? qsTr("1 time") : qsTr("%1 times").arg(ed.app.edCount)
                                 color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody
                             }
-                            AppGhost { visible: ed.app.edEnds === "count"; compact: true; mark: "+"; enabled: ed.app.edCount < 999; onTapped: ed.app.edCount = Math.min(999, ed.app.edCount + 1) }
+                            AppGhost { visible: ed.app.edEnds === "count"; compact: true; mark: "+"; tip: qsTr("More occurrences"); enabled: ed.app.edCount < 999; onTapped: ed.app.edCount = Math.min(999, ed.app.edCount + 1) }
                         }
                         Text {
                             visible: ed.repeating

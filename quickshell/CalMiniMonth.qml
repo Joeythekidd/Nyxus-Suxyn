@@ -96,6 +96,9 @@ Item {
                     id: arr
                     required property var modelData
                     width: 22; height: 22
+                    Accessible.role: Accessible.Button
+                    Accessible.name: arr.modelData < 0 ? qsTr("Previous month") : qsTr("Next month")
+                    Accessible.onPressAction: mm.step(arr.modelData)
                     RoseFace {
                         plain: true; asRow: true; pressed: rfTap1.pressed; hot: arrHov.hovered
                         anchors.fill: parent; radius: 6

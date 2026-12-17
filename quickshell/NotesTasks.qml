@@ -189,6 +189,9 @@ Item {
                                             visible: !row.t.done
                                             width: Theme.s8; height: Theme.s8
                                             anchors.verticalCenter: parent.verticalCenter
+                                            Accessible.role: Accessible.Button
+                                            Accessible.name: row.t.pin ? qsTr("Unpin task") : qsTr("Pin task")
+                                            Accessible.onPressAction: tb.pinToggled(row.note.path, row.t.line, row.t.raw, !row.t.pin)
                                             SetGlyph { mx: Theme.mx
                                                 anchors.centerIn: parent
                                                 name: "star"

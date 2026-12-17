@@ -61,8 +61,8 @@ FocusScope {
             }
             RowLayout {
                 spacing: Theme.s6
-                Stepper { label: qsTr("Rows"); value: sh.rows; lo: 2; hi: 30; onEdited: function (v) { sh.rows = v; } }
-                Stepper { label: qsTr("Columns"); value: sh.cols; lo: 1; hi: 10; onEdited: function (v) { sh.cols = v; } }
+                Stepper { label: qsTr("Rows"); decTip: qsTr("Fewer rows"); incTip: qsTr("More rows"); value: sh.rows; lo: 2; hi: 30; onEdited: function (v) { sh.rows = v; } }
+                Stepper { label: qsTr("Columns"); decTip: qsTr("Fewer columns"); incTip: qsTr("More columns"); value: sh.cols; lo: 1; hi: 10; onEdited: function (v) { sh.cols = v; } }
             }
             // the preview: the header row is the tinted one, as it will read
             Item {
@@ -114,6 +114,8 @@ FocusScope {
     component Stepper: RowLayout {
         id: st
         property string label: ""
+        property string decTip: ""
+        property string incTip: ""
         property int value: 3
         property int lo: 1
         property int hi: 10
@@ -125,7 +127,7 @@ FocusScope {
             text: st.label
             color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }
-        SetButton { small: true; ghost: true; text: "−"; enabled: st.value > st.lo; onClicked: st.edited(st.value - 1) }
+        SetButton { small: true; ghost: true; text: "−"; tip: st.decTip; enabled: st.value > st.lo; onClicked: st.edited(st.value - 1) }
         Text {
             renderType: Theme.textCrisp
             Layout.preferredWidth: 26
@@ -133,6 +135,6 @@ FocusScope {
             text: String(st.value)
             color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tHead; font.weight: Font.DemiBold
         }
-        SetButton { small: true; ghost: true; text: "+"; enabled: st.value < st.hi; onClicked: st.edited(st.value + 1) }
+        SetButton { small: true; ghost: true; text: "+"; tip: st.incTip; enabled: st.value < st.hi; onClicked: st.edited(st.value + 1) }
     }
 }

@@ -1986,6 +1986,14 @@ msgid "Reminder"
 msgstr ""
 
 msgctxt "CalEditor|"
+msgid "15 minutes earlier"
+msgstr ""
+
+msgctxt "CalEditor|"
+msgid "15 minutes later"
+msgstr ""
+
+msgctxt "CalEditor|"
 msgid "Edit reminder"
 msgstr ""
 
@@ -2066,6 +2074,14 @@ msgctxt "CalEditor|"
 msgid "Every"
 msgstr ""
 
+msgctxt "CalEditor|"
+msgid "Decrease repeat interval"
+msgstr ""
+
+msgctxt "CalEditor|"
+msgid "Increase repeat interval"
+msgstr ""
+
 #, qt-format
 msgctxt "CalEditor|"
 msgid "On day %1"
@@ -2089,12 +2105,20 @@ msgid "After"
 msgstr ""
 
 msgctxt "CalEditor|"
+msgid "Fewer occurrences"
+msgstr ""
+
+msgctxt "CalEditor|"
 msgid "1 time"
 msgstr ""
 
 #, qt-format
 msgctxt "CalEditor|"
 msgid "%1 times"
+msgstr ""
+
+msgctxt "CalEditor|"
+msgid "More occurrences"
 msgstr ""
 
 msgctxt "CalEditor|"
@@ -2155,6 +2179,14 @@ msgstr ""
 
 msgctxt "CalEditor|"
 msgid "Save"
+msgstr ""
+
+msgctxt "CalMiniMonth|"
+msgid "Previous month"
+msgstr ""
+
+msgctxt "CalMiniMonth|"
+msgid "Next month"
 msgstr ""
 
 msgctxt "CalTimeGrid|"
@@ -3589,6 +3621,11 @@ msgstr ""
 
 #, qt-format
 msgctxt "CalendarApp|"
+msgid "Calendar options for %1"
+msgstr ""
+
+#, qt-format
+msgctxt "CalendarApp|"
 msgid "Show only %1"
 msgstr ""
 
@@ -3640,6 +3677,10 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Search all events"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Clear search"
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -3741,6 +3782,10 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Undo"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Dismiss undo"
 msgstr ""
 
 msgctxt "CalendarApp|"
@@ -4045,6 +4090,14 @@ msgstr ""
 
 msgctxt "CalendarApp|"
 msgid "Week and day open at"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Earlier start hour"
+msgstr ""
+
+msgctxt "CalendarApp|"
+msgid "Later start hour"
 msgstr ""
 
 #, qt-format
@@ -18975,7 +19028,27 @@ msgid "Now playing"
 msgstr ""
 
 msgctxt "MediaCrest|"
+msgid "Pause"
+msgstr ""
+
+msgctxt "MediaCrest|"
+msgid "Play"
+msgstr ""
+
+msgctxt "MediaCrest|"
 msgid "Media output"
+msgstr ""
+
+msgctxt "MediaCrest|"
+msgid "Previous track"
+msgstr ""
+
+msgctxt "MediaCrest|"
+msgid "Next track"
+msgstr ""
+
+msgctxt "MediaCrest|"
+msgid "Open Media"
 msgstr ""
 
 msgctxt "MediaCrest|"
@@ -19027,6 +19100,14 @@ msgid "Back — the start of this song, then the one before (Ctrl+←)"
 msgstr ""
 
 msgctxt "MediaDeck|"
+msgid "Pause"
+msgstr ""
+
+msgctxt "MediaDeck|"
+msgid "Play"
+msgstr ""
+
+msgctxt "MediaDeck|"
 msgid "Next (Ctrl+→)"
 msgstr ""
 
@@ -19056,6 +19137,14 @@ msgstr ""
 
 msgctxt "MediaDeck|"
 msgid "Output device"
+msgstr ""
+
+msgctxt "MediaDeck|"
+msgid "Unmute"
+msgstr ""
+
+msgctxt "MediaDeck|"
+msgid "Mute"
 msgstr ""
 
 msgctxt "MediaDeck|"
@@ -19375,6 +19464,15 @@ msgctxt "MediaGrid|"
 msgid "Mix"
 msgstr ""
 
+#, qt-format
+msgctxt "MediaGrid|"
+msgid "Play %1"
+msgstr ""
+
+msgctxt "MediaGrid|"
+msgid "Play"
+msgstr ""
+
 msgctxt "MediaHome|"
 msgid "Late night"
 msgstr ""
@@ -19615,6 +19713,14 @@ msgstr ""
 
 msgctxt "MediaMini|"
 msgid "Nothing after this one"
+msgstr ""
+
+msgctxt "MediaMini|"
+msgid "Unmute"
+msgstr ""
+
+msgctxt "MediaMini|"
+msgid "Mute"
 msgstr ""
 
 msgctxt "MediaMini|"
@@ -21114,7 +21220,23 @@ msgid "Rows"
 msgstr ""
 
 msgctxt "NoteTableSheet|"
+msgid "Fewer rows"
+msgstr ""
+
+msgctxt "NoteTableSheet|"
+msgid "More rows"
+msgstr ""
+
+msgctxt "NoteTableSheet|"
 msgid "Columns"
+msgstr ""
+
+msgctxt "NoteTableSheet|"
+msgid "Fewer columns"
+msgstr ""
+
+msgctxt "NoteTableSheet|"
+msgid "More columns"
 msgstr ""
 
 #, qt-format
@@ -22099,6 +22221,11 @@ msgctxt "Notes|"
 msgid "Linked from"
 msgstr ""
 
+#, qt-format
+msgctxt "Notes|"
+msgid "Open linked note: %1"
+msgstr ""
+
 msgctxt "Notes|"
 msgid "Links to"
 msgstr ""
@@ -22222,6 +22349,14 @@ msgstr ""
 
 msgctxt "NotesTasks|"
 msgid "All"
+msgstr ""
+
+msgctxt "NotesTasks|"
+msgid "Unpin task"
+msgstr ""
+
+msgctxt "NotesTasks|"
+msgid "Pin task"
 msgstr ""
 
 msgctxt "NotesTasks|"
@@ -65622,6 +65757,10 @@ msgstr ""
 
 msgctxt "Viewer|"
 msgid "difference ×6"
+msgstr ""
+
+msgctxt "Viewer|"
+msgid "Compare swipe divider"
 msgstr ""
 
 msgctxt "Viewer|"

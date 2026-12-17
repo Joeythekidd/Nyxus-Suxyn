@@ -1838,6 +1838,8 @@ AppWindow {
                         x: overlay.cut - 11
                         width: 22
                         height: overlay.height
+                        Accessible.role: Accessible.Slider
+                        Accessible.name: qsTr("Compare swipe divider")
                         Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: Theme.hair * 2

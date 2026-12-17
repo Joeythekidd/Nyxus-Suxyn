@@ -3085,6 +3085,9 @@ AppWindow {
                                 color: Theme.soften(Theme.swaAccFill, blHov.hovered ? 0.24 : 0.12)
                                 border.width: Theme.hair
                                 border.color: Theme.soften(Theme.swaSeamInk, 0.6)
+                                Accessible.role: Accessible.Button
+                                Accessible.name: qsTr("Open linked note: %1").arg(String(bl.modelData.title || bl.modelData.name))
+                                Accessible.onPressAction: win.select(bl.modelData.path)
                                 Text {
                                     id: blText
                                     anchors.centerIn: parent

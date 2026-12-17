@@ -66,8 +66,12 @@ AppWindow {
                 }
                 Item {
                     implicitWidth: 30; implicitHeight: 30
+                    Accessible.role: Accessible.Button
+                    Accessible.name: (mini.a && mini.a.muted) ? qsTr("Unmute") : qsTr("Mute")
+                    Accessible.onPressAction: mini.a.toggleMute()
                     MediaGlyph { anchors.centerIn: parent; name: mini.a.muted ? "mute" : "vol"; size: 16; color: mini.a.muted ? Theme.swaWeaveGlow : Theme.swaTextSoft }
-                    HoverHandler { cursorShape: Qt.PointingHandCursor }
+                    HoverHandler { id: muteHov; cursorShape: Qt.PointingHandCursor }
+                    SetTooltip { mx: Theme.mx; visible: muteHov.hovered; side: "above"; text: (mini.a && mini.a.muted) ? qsTr("Unmute") : qsTr("Mute"); y: -height - 6; z: 100 }
                     TapHandler { onTapped: mini.a.toggleMute() }
                     WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; property real acc: 0; onWheel: function (w) { acc += w.angleDelta.y; if (Math.abs(acc) < 120) return; var up = acc > 0; acc = 0; mini.a.setVolume(mini.a.volume + (up ? 5 : -5)); } }
                 }

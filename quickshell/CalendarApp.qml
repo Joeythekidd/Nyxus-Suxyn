@@ -2098,6 +2098,9 @@ AppWindow {
                 visible: crHov.hovered
                 implicitWidth: 20; implicitHeight: 20
                 Layout.alignment: Qt.AlignVCenter
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Calendar options for %1").arg(cr.modelData.name)
+                Accessible.onPressAction: win.openCalendarMenu(cr.modelData.id)
                 SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "more"; size: 16; color: moreHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft }
                 HoverHandler { id: moreHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: win.openCalendarMenu(cr.modelData.id) }
@@ -2448,6 +2451,9 @@ AppWindow {
                         anchors.rightMargin: Theme.s4
                         anchors.verticalCenter: parent.verticalCenter
                         width: 20; height: 20
+                        Accessible.role: Accessible.Button
+                        Accessible.name: qsTr("Clear search")
+                        Accessible.onPressAction: win.clearSearch()
                         SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "x"; size: 16; color: xHov.hovered ? Theme.swaTextValue : Theme.swaTextSoft }
                         HoverHandler { id: xHov; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: win.clearSearch() }
@@ -3134,6 +3140,9 @@ AppWindow {
             Ghost { compact: true; icon: "undo"; mark: qsTr("Undo"); onTapped: win.performUndo() }
             Item {
                 implicitWidth: 20; implicitHeight: 20
+                Accessible.role: Accessible.Button
+                Accessible.name: qsTr("Dismiss undo")
+                Accessible.onPressAction: { win.undoData = null; win.undoText = ""; }
                 SetGlyph { mx: Theme.mx; anchors.centerIn: parent; name: "x"; size: 12; color: ubX.hovered ? Theme.swaTextValue : Theme.swaTextSoft }
                 HoverHandler { id: ubX; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: { win.undoData = null; win.undoText = ""; } }
@@ -3707,7 +3716,7 @@ AppWindow {
         }
         FormRow {
             label: qsTr("Week and day open at")
-            Ghost { mark: "−"; onTapped: win.savePrefs({ dayStartHour: (win.prefs.dayStartHour + 23) % 24 }) }
+            Ghost { mark: "−"; tip: qsTr("Earlier start hour"); onTapped: win.savePrefs({ dayStartHour: (win.prefs.dayStartHour + 23) % 24 }) }
             Text {
                 renderType: Theme.textCrisp
                 textFormat: Text.PlainText
@@ -3717,7 +3726,7 @@ AppWindow {
                 font.pixelSize: Theme.tHead
                 font.features: ({ "tnum": 1 })
             }
-            Ghost { mark: "+"; onTapped: win.savePrefs({ dayStartHour: (win.prefs.dayStartHour + 1) % 24 }) }
+            Ghost { mark: "+"; tip: qsTr("Later start hour"); onTapped: win.savePrefs({ dayStartHour: (win.prefs.dayStartHour + 1) % 24 }) }
         }
         Text {
             Layout.fillWidth: true

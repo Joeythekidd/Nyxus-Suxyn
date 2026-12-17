@@ -145,6 +145,9 @@ Item {
                     plain: true; roseRadius: height / 2; small: true; on: true; pressed: rfTap1.pressed; hot: playHov.hovered
                     id: playBtn
                     visible: tileHov.hovered || dropArea.containsDrag
+                    Accessible.role: Accessible.Button
+                    Accessible.name: (cell.it && grid.titleOf(cell.it)) ? qsTr("Play %1").arg(String(grid.titleOf(cell.it))) : qsTr("Play")
+                    Accessible.onPressAction: grid.app.playCollection(cell.k, cell.it, false)
                     width: 40; height: 40; radius: 20
                     anchors.right: parent.right; anchors.bottom: parent.bottom
                     anchors.margins: cell.round ? grid.tile * 0.12 : Theme.s4
