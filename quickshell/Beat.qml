@@ -253,6 +253,10 @@ Singleton {
     // True only while an intentional SIGTERM to `tap` is in flight, so its
     // onExited can tell a restart we asked for from a failure we did not.
     property bool _tapStopping: false
+    // P0-2b: consecutive failed tap polls, and whether this outage has
+    // already been logged (one warning per outage, not one per poll).
+    property int _tapFailStreak: 0
+    property bool _tapFailLogged: false
     // NYXUS_BEAT_OFF=1: a helper process that only borrows the Theme (the polkit agent, polkit-agent.qml)
     // never starts the audio tap / engine; the main shell never sets it (acc-polkit 12-05)
     property bool _alive: Quickshell.env("NYXUS_BEAT_OFF") !== "1"
@@ -315,8 +319,24 @@ Singleton {
                 beat._tapStopping = false;
                 return;
             }
-            if (code !== 0)
+            if (code === 0) {
+                // A successful poll ends any failure streak; if one was logged,
+                // say once that it recovered so the log stays honest.
+                if (beat._tapFailLogged && beat.debugLog)
+                    console.log("[Beat] audio tap recovered");
+                beat._tapFailStreak = 0;
+                beat._tapFailLogged = false;
+                return;
+            }
+            // P0-2b: a genuine failure is reported ONCE per outage, not once per
+            // poll (it used to be 5,350+ identical lines at 2 s). The streak
+            // also lengthens the safety-net poll below; pactl events still
+            // wake it immediately, so re-attach on playback is not delayed.
+            beat._tapFailStreak += 1;
+            if (!beat._tapFailLogged) {
+                beat._tapFailLogged = true;
                 console.warn("[Beat] audio tap exited code " + code);
+            }
         }
         stdout: StdioCollector {
             onStreamFinished: {
@@ -407,7 +427,8 @@ Singleton {
         // 15 s while those events flow, 2 s as before when they do not (no pactl, or the audio server is down)
         // and until the first answer.
         // While nobody is there and nothing plays it rests: an event still starts a look at once.
-        interval: beat._tapEventsLive && beat._tapAnswered ? 15000 : 2000
+        interval: beat._tapFailStreak >= 3 ? 10000
+                  : (beat._tapEventsLive && beat._tapAnswered ? 15000 : 2000)
         repeat: true
         triggeredOnStart: true
         running: beat.enabled && !(AwayWatch.away && beat._tapEventsLive && beat._tapAnswered && !beat.haveAudioCandidate)

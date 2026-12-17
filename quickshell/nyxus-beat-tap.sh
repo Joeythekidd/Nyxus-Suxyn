@@ -25,16 +25,30 @@
 # tab. A leftover stream with MPRIS Paused/Stopped is NOT playback; a game
 # or mpv sink-input without MPRIS is only a candidate the analyser must
 # check.
+#
+# P0-2b: "no sink at all" (audio server restarting, no output device, a
+# transient PipeWire state) is an EXPECTED state, not a failure. When Beat.qml
+# polls us with (template, live-conf) we answer it on stdout like every other
+# state — sink `(none)`, route 0, state `unavailable` — and exit 0, so the
+# shell neither logs a warning nor treats the poll as a crash. Without those
+# two args (the engine's own sink lookup) it stays exit 1, because a bogus
+# sink name must never reach a consumer that would try to tap it.
 set -euo pipefail
+
+NO_SINK='(none)'
+soft=0
+[[ $# -eq 2 ]] && soft=1
 
 default=$(pactl get-default-sink 2>/dev/null || true)
 
 # Python parses the long sink-input list (cork/mute/volume) and MPRIS.
 # Prints: sink<TAB>0|1 route-candidate<TAB>state
-map=$(python3 - "$default" <<'PY'
+map=$(python3 - "$default" "$soft" "$NO_SINK" <<'PY'
 import re, subprocess, sys
 
 default = sys.argv[1] if len(sys.argv) > 1 else ""
+soft = len(sys.argv) > 2 and sys.argv[2] == "1"
+no_sink = sys.argv[3] if len(sys.argv) > 3 else "(none)"
 BROWSERS = ("chromium", "chrome", "firefox", "brave", "vivaldi", "librewolf")
 FILTER = ("easyeffects", "jamesdsp", "jdsp", "ladspa")
 
@@ -143,6 +157,10 @@ elif not route_active:
     state = "paused"
 
 if not sink:
+    if soft:
+        # Expected idle/no-sink state: report it, do not fail.
+        sys.stdout.write(f"{no_sink}\t0\tunavailable\n")
+        sys.exit(0)
     sys.stderr.write("nyxus-beat-tap: no sink\n")
     sys.exit(1)
 sys.stdout.write(f"{sink}\t{route_active}\t{state}\n")
@@ -203,11 +221,15 @@ if [[ $# -eq 2 ]]; then
     # input `auto` resolves to the DEFAULT SINK'S MONITOR, which is the
     # behaviour the header describes. So an unresolvable monitor degrades to
     # "follow the default output" — the old default — never to an input.
-    src=$sink
-    [[ $src == *.monitor ]] || src="${src}.monitor"
-    if ! pactl list short sources 2>/dev/null | cut -f2 | grep -qxF "$src"; then
-        echo "nyxus-beat-tap: no monitor source for $sink, using auto" >&2
-        src=auto
+    if [[ $sink == "$NO_SINK" ]]; then
+        src=auto        # nothing to tap yet; cava is not running in this state
+    else
+        src=$sink
+        [[ $src == *.monitor ]] || src="${src}.monitor"
+        if ! pactl list short sources 2>/dev/null | cut -f2 | grep -qxF "$src"; then
+            echo "nyxus-beat-tap: no monitor source for $sink, using auto" >&2
+            src=auto
+        fi
     fi
     printf '\n[input]\nmethod = pulse\nsource = %s\n' "$src" >> "$tmp"
     mv "$tmp" "$live"
