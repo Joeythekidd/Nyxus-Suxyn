@@ -25,6 +25,7 @@ Replies on stdout, one per line: OK | FAIL <reason> | INFO <text> | ERR <text>
 """
 import json
 import os
+import signal
 import socket
 import struct
 import sys
@@ -55,6 +56,42 @@ def _recv(sock):
 def out(line):
     sys.stdout.write(line + "\n")
     sys.stdout.flush()
+
+
+def _leave():
+    """Tear the greeter down NOW, the way greetd would in five seconds (login-handoff-1212).
+
+    greetd does not stop the greeter when `start_session` succeeds. It waits for the
+    greeter to exit by itself and only loses patience, and sends TERM, five seconds
+    later. This greeter never exited, so every login sat on the faded login picture
+    for those five seconds (measured 2026-12-12: password accepted 04:07:11.39,
+    session opened 04:07:16.81).
+
+    So send our own launcher (/usr/local/bin/nyxus-greeter, an ancestor of this
+    process) the very TERM greetd was going to send. It takes the path it has taken
+    on every login so far: its trap stops cage and exits 0, and greetd starts the
+    session the moment it is gone. Only the OUTERMOST launcher is signalled (the one
+    that carries the trap), and only a process that is really that script.
+
+    If no launcher is found, or anything here fails, do nothing at all: greetd's own
+    TERM still arrives after five seconds, exactly as before this change.
+    """
+    try:
+        target, pid = 0, os.getppid()
+        for _ in range(16):
+            if pid <= 1:
+                break
+            with open(f"/proc/{pid}/cmdline", "rb") as fh:
+                argv = [os.path.basename(a) for a in fh.read().split(b"\0")[:2]]
+            if argv[:1] == [b"nyxus-greeter"] or (
+                    len(argv) == 2 and argv[0] in (b"bash", b"sh") and argv[1] == b"nyxus-greeter"):
+                target = pid
+            with open(f"/proc/{pid}/stat") as fh:
+                pid = int(fh.read().rsplit(")", 1)[1].split()[1])
+        if target:
+            os.kill(target, signal.SIGTERM)
+    except Exception:
+        pass
 
 
 def main():
@@ -130,6 +167,7 @@ def main():
                 msg = _recv(sock)
                 if msg.get("type") == "success":
                     out("OK")
+                    _leave()
                     return 0
                 out("FAIL " + str(msg.get("description", "could not start session")))
             except Exception as e:

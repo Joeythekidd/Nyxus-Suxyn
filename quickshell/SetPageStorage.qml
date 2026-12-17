@@ -536,25 +536,25 @@ SetPage {
             SetButton { text: qsTr("Drives"); icon: "usb"; onClicked: Bus.openSettings("drives") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("This system")
-        summary: page.diskState
-        summaryTone: page.rootPct >= 95 ? "hot" : page.rootPct >= 85 ? "warn" : "ok"
-        tone: page.tone
-        note: qsTr("The disk the system runs from. Leave and return to refresh it.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("This system")
+            summary: page.diskState
+            summaryTone: page.rootPct >= 95 ? "hot" : page.rootPct >= 85 ? "warn" : "ok"
+            tone: page.tone
+            note: qsTr("The disk the system runs from. Leave and return to refresh it.")
 
-        SetRow {
-            icon: "disk"
-            title: qsTr("System disk")
-            sub: page.lastNote !== "" ? page.lastNote
-                 : page.rootBits.length < 4 ? qsTr("Reading…")
-                 : qsTr("%1 used of %2 · %3 free").arg(page.rootBits[1]).arg(page.rootBits[0]).arg(page.rootBits[2])
-            valueText: page.rootPct >= 0 ? page.rootReading : ""
-            meter: page.rootPct >= 0 ? page.rootPct / 100 : -1
-            meterWarm: true
-        }
-    }
+            SetRow {
+                icon: "disk"
+                title: qsTr("System disk")
+                sub: page.lastNote !== "" ? page.lastNote
+                     : page.rootBits.length < 4 ? qsTr("Reading…")
+                     : qsTr("%1 used of %2 · %3 free").arg(page.rootBits[1]).arg(page.rootBits[0]).arg(page.rootBits[2])
+                valueText: page.rootPct >= 0 ? page.rootReading : ""
+                meter: page.rootPct >= 0 ? page.rootPct / 100 : -1
+                meterWarm: true
+            }
+        } }
 
     // ══ LOW-SPACE WARNINGS (DiskGuardian.qml) ════════════════════════════
     SetCard {

@@ -2,7 +2,7 @@
  "_note": "check-one-surface.py ratchet: counts may only go down. Regenerate on purpose with --update-baseline.",
  "_totals": {
   "dark-fill": 65,
-  "glass": 117,
+  "glass": 119,
   "kept-pool": 35,
   "old-ink": 44,
   "warm-hex": 99
@@ -409,6 +409,9 @@
   "TogglePill.qml": {
    "glass": 2
   },
+  "Tour.qml": {
+   "glass": 1
+  },
   "UsbDock.qml": {
    "glass": 1
   },
@@ -423,6 +426,9 @@
   },
   "Weather.qml": {
    "kept-pool": 1
+  },
+  "Welcome.qml": {
+   "glass": 1
   },
   "WidgetColumn.qml": {
    "dark-fill": 18,

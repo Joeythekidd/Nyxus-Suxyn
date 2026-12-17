@@ -42,14 +42,13 @@ Item {
     // below); hover deepens + spreads; its icon plate is a small deep chip and the icon stays white.
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: st.selected ? "deep" : (Theme.glassRich ? "soft" : "tile"); plain: false; radius: 12; wear: false
         feather: st.selected ? [14, 6, 1] : Theme.mbRow; hover: hov.hovered && !st.selected; focused: st.activeFocus }
-    SetEtch { mx: Theme.mx
-        visible: !Theme.mxBleed
-        anchors.fill: parent
-        cut: 8
-        fill: st.selected ? FaceKit.instWashHot : (hov.hovered ? FaceKit.instWash : Qt.rgba(0, 0, 0, 0.20))
-        edge: st.selected ? FaceKit.instLit : hov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
-        hi: st.selected ? FaceKit.instHi : "transparent"
-    }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: SetEtch { mx: Theme.mx
+            cut: 8
+            fill: st.selected ? FaceKit.instWashHot : (hov.hovered ? FaceKit.instWash : Qt.rgba(0, 0, 0, 0.20))
+            edge: st.selected ? FaceKit.instLit : hov.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+            hi: st.selected ? FaceKit.instHi : "transparent"
+        } }
     Rectangle {
         visible: st.selected
         anchors.right: parent.right; anchors.top: parent.top
@@ -69,14 +68,13 @@ Item {
             Layout.preferredHeight: 32
             Layout.alignment: Qt.AlignVCenter
             MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "chip"; radius: width / 2; wear: false }
-            SetEtch { mx: Theme.mx
-                visible: !Theme.mxBleed
-                anchors.fill: parent
-                cut: Theme.instChamferSm
-                edge: st.selected ? FaceKit.instLit : FaceKit.instLineSoft
-                fill: st.selected ? FaceKit.instAcc : "transparent"
-                hi: "transparent"; lip: "transparent"
-            }
+            Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+                sourceComponent: SetEtch { mx: Theme.mx
+                    cut: Theme.instChamferSm
+                    edge: st.selected ? FaceKit.instLit : FaceKit.instLineSoft
+                    fill: st.selected ? FaceKit.instAcc : "transparent"
+                    hi: "transparent"; lip: "transparent"
+                } }
             NyxIcon {
                 visible: st.icon !== ""
                 anchors.centerIn: parent

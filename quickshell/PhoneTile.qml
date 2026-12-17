@@ -10,7 +10,8 @@ Item {
     property bool lit: false
     property bool tight: false           // in a close grid: a short feather, no wear
     default property alias content: inner.data
-    MxTile { visible: !Theme.mxBleed; anchors.fill: parent; radius: t.radius; hot: t.hot; lit: t.lit }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: MxTile { radius: t.radius; hot: t.hot; lit: t.lit } }
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "tile"; radius: t.radius; hover: t.hot || t.lit
         wear: !t.tight; feather: t.tight ? Theme.mbRow : null }
     Item { id: inner; anchors.fill: parent }

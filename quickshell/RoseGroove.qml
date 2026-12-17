@@ -43,17 +43,20 @@ Item {
         fillW: Math.round(g.fillW); tip: g.slider || g.mxTip
         hot: g.tinted || (g.heat && !g.slider && g.v >= Theme.mxHotAt)
     }
-    SmoothRect { visible: !g.mx; anchors.fill: parent; radius: height / 2; color: Theme.matteTrackOff }
+    Loader { active: !g.mx; visible: active; anchors.fill: parent
+        sourceComponent: SmoothRect { radius: height / 2; color: Theme.matteTrackOff } }
     // 12-09 (the owner "real, not fake"): carved - shade falls from the top edge into the channel, light returns at the floor
-    Rectangle { visible: !g.mx; anchors.fill: parent; radius: height / 2; antialiasing: true
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.55) }
-            GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.10) }
-            GradientStop { position: 1.0; color: Qt.rgba(Theme.roseBlush.r, Theme.roseBlush.g, Theme.roseBlush.b, 0.05) } } }
+    Loader { active: !g.mx; visible: active; anchors.fill: parent
+        sourceComponent: Rectangle { radius: height / 2; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(0, 0, 0, 0.55) }
+                GradientStop { position: 0.55; color: Qt.rgba(0, 0, 0, 0.10) }
+                GradientStop { position: 1.0; color: Qt.rgba(Theme.roseBlush.r, Theme.roseBlush.g, Theme.roseBlush.b, 0.05) } } } }
     Rectangle { visible: !g.mx; x: g.height / 2; y: 0; width: Math.max(0, g.width - g.height); height: 1; color: Theme.soften(Theme.roseInk, 0.9) }
     Rectangle { visible: !Theme.threeBlacks && !g.mx; x: g.height / 2; y: g.height - 1; width: Math.max(0, g.width - g.height); height: 1; color: Theme.soften(Theme.roseLavender, 0.14) }
     // 12-11 Gate 2 (three blacks): a recessed channel you can see on a black card - a hairline round its mouth, a lit floor lip
-    SmoothRect { visible: Theme.threeBlacks && !g.mx; anchors.fill: parent; radius: height / 2; color: "transparent"; border.width: 1; border.color: Theme.tbGrooveRim }
+    Loader { active: Theme.threeBlacks && !g.mx; visible: active; anchors.fill: parent
+        sourceComponent: SmoothRect { radius: height / 2; color: "transparent"; border.width: 1; border.color: Theme.tbGrooveRim } }
     Rectangle { visible: Theme.threeBlacks && !g.mx; x: g.height / 2; y: g.height - 1; width: Math.max(0, g.width - g.height); height: 1; color: Theme.tbGrooveLip }
     // the fill: the ramp across its own width
     Rectangle {
@@ -82,19 +85,18 @@ Item {
                 GradientStop { position: 1; color: Theme.soften(Theme.roseWhite, 0.82) } } }
     }
     // the bloom at the tip, in the tip's own colour (meters only)
-    Shape {
-        visible: !g.slider && g.fillW > 2 && !g.bv && !g.mx
-        x: fill.x + fill.width - 8; y: g.height / 2 - 8; width: 16; height: 16
-        opacity: 0.60
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: "transparent"
-            fillGradient: RadialGradient { centerX: 8; centerY: 8; focalX: 8; focalY: 8; centerRadius: 8
-                GradientStop { position: 0.0; color: g.stops[4] }
-                GradientStop { position: 1.0; color: Theme.soften(g.stops[4], 0) } }
-            PathRectangle { x: 0; y: 0; width: 16; height: 16; radius: 8 }
-        }
-    }
+    Loader { active: !g.slider && g.fillW > 2 && !g.bv && !g.mx; visible: active; x: fill.x + fill.width - 8; y: g.height / 2 - 8; width: 16; height: 16
+        sourceComponent: Shape {
+            opacity: 0.60
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: RadialGradient { centerX: 8; centerY: 8; focalX: 8; focalY: 8; centerRadius: 8
+                    GradientStop { position: 0.0; color: g.stops[4] }
+                    GradientStop { position: 1.0; color: Theme.soften(g.stops[4], 0) } }
+                PathRectangle { x: 0; y: 0; width: 16; height: 16; radius: 8 }
+            }
+        } }
     // BLACK VALUES: the same fill as a black construction. A reading's light takes the colour of its value (cream, copper
     // when it runs hot, ember at the limit; a warning's own colour at its limit); a slider's is the cream you hold.
     LitFill {

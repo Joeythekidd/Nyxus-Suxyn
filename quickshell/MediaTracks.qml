@@ -568,7 +568,8 @@ Item {
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.s8, 420)
         spacing: Theme.s4
-        MediaGlyph { anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 40; color: Theme.soften(Theme.swaIcePrime, 0.7) }
+        EmptyArt { visible: Theme.mxBleed; anchors.horizontalCenter: parent.horizontalCenter; name: "music" }       // 12-12 the empty-state picture family
+        MediaGlyph { visible: !Theme.mxBleed; anchors.horizontalCenter: parent.horizontalCenter; name: "note"; size: 40; color: Theme.soften(Theme.swaIcePrime, 0.7) }
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter

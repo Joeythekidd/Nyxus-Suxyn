@@ -81,31 +81,28 @@ RowLayout {
             // than on top of a pale smear.
             color: Theme.shelfDeep
 
-            SwirlChip {
-                visible: !Theme.rose
-                anchors.fill: parent
-                z: 0
-                bare: true
-                cornerRadius: track.radius
-                hostHovered: laneHov.hovered
-                hostPressed: lane.pressing
-            }
+            Loader { active: !Theme.rose; visible: active; anchors.fill: parent; z: 0
+                sourceComponent: SwirlChip {
+                    bare: true
+                    cornerRadius: track.radius
+                    hostHovered: laneHov.hovered
+                    hostPressed: lane.pressing
+                } }
 
             // Quiet edge only. A 14 px groove is the thin pane, not a slab, so
             // the Glaze is off -- it already has a body of its own, which is
             // the condition GlassEdge documents for glaze 0.
-            SeptGlassEdge {
-                rich: false   // richglass-1212: this host paints its own state or art under the edge
-                visible: !Theme.rose
-                anchors.fill: parent
-                radiusTL: track.radius
-                radiusTR: track.radius
-                radiusBR: track.radius
-                radiusBL: track.radius
-                edging: lane.pressing ? 0.70 : 0.45
-                glaze: 0.0
-                wash: 0
-            }
+            Loader { active: !Theme.rose; visible: active; anchors.fill: parent
+                sourceComponent: SeptGlassEdge {
+                    rich: false   // richglass-1212: this host paints its own state or art under the edge
+                    radiusTL: track.radius
+                    radiusTR: track.radius
+                    radiusBR: track.radius
+                    radiusBL: track.radius
+                    edging: lane.pressing ? 0.70 : 0.45
+                    glaze: 0.0
+                    wash: 0
+                } }
 
             // Inner well — the cut inside the glass. 4 px at the top of the
             // groove, above GlassEdge so the sheen cannot hide it. Not a

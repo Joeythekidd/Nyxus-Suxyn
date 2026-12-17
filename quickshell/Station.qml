@@ -108,7 +108,9 @@ Scope {
                 if (String(ss[i].name || "").indexOf("HDMI") !== 0) return ss[i];
             return ss.length > 0 ? ss[0] : null;
         }
-        visible: hud.enabled && (hud.mapV > 0.001)
+        // Q-010f: mapped again after an unplug closes it (see SurfaceKeeper.qml)
+        SurfaceKeeper { id: mapKeep; window: mapWin }
+        visible: mapKeep.gen >= 0 && hud.enabled && (hud.mapV > 0.001)
                  && !Prefs.arcadeMode
         anchors {
             right: hud.corner.indexOf("right") >= 0

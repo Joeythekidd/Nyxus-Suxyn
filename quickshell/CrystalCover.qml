@@ -63,51 +63,47 @@ Item {
         }
     }
     // the light caught in the foot: one hair line just above the bottom rim, tapering out at both ends
-    Rectangle {
-        visible: !cv.rimOnly && !cv.mx && cv.width > 2 * cv._r + 4
-        x: cv._r; y: cv.height - 2; width: cv.width - 2 * cv._r; height: 1
-        gradient: Gradient { orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: cv._a(Theme.coverFoot, 0) }
-            GradientStop { position: 0.6; color: Theme.coverFoot }
-            GradientStop { position: 1.0; color: cv._a(Theme.coverFoot, 0) } }
-    }
+    Loader { active: !cv.rimOnly && !cv.mx && cv.width > 2 * cv._r + 4; visible: active; x: cv._r; y: cv.height - 2; width: cv.width - 2 * cv._r; height: 1
+        sourceComponent: Rectangle {
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: cv._a(Theme.coverFoot, 0) }
+                GradientStop { position: 0.6; color: Theme.coverFoot }
+                GradientStop { position: 1.0; color: cv._a(Theme.coverFoot, 0) } }
+        } }
     // the rim: lit, all the way round
     LitRim { visible: !cv.mx || cv.on; anchors.fill: parent; radius: cv._r; on: cv.on; hot: cv.hot; gain: cv.rimGain; mx: cv.mx }
     // the bevel (the 1 px just inside the rim)
-    Shape {
-        visible: !cv.rimOnly && !cv.mx
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: "transparent"
-            fillRule: ShapePath.OddEvenFill
-            fillGradient: LinearGradient {
-                x1: 0; y1: 0; x2: cv.width; y2: cv.height
-                GradientStop { position: 0.0; color: Theme.coverBevelDark }
-                GradientStop { position: 0.5; color: "transparent" }
-                GradientStop { position: 1.0; color: Theme.coverBevelLit } }
-            PathRectangle { x: 1; y: 1; width: Math.max(0, cv.width - 2); height: Math.max(0, cv.height - 2); radius: Math.max(0, cv._r - 1) }
-            PathRectangle { x: 2; y: 2; width: Math.max(0, cv.width - 4); height: Math.max(0, cv.height - 4); radius: Math.max(0, cv._r - 2) }
-        }
-    }
+    Loader { active: !cv.rimOnly && !cv.mx; visible: active; anchors.fill: parent
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillRule: ShapePath.OddEvenFill
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: cv.width; y2: cv.height
+                    GradientStop { position: 0.0; color: Theme.coverBevelDark }
+                    GradientStop { position: 0.5; color: "transparent" }
+                    GradientStop { position: 1.0; color: Theme.coverBevelLit } }
+                PathRectangle { x: 1; y: 1; width: Math.max(0, cv.width - 2); height: Math.max(0, cv.height - 2); radius: Math.max(0, cv._r - 1) }
+                PathRectangle { x: 2; y: 2; width: Math.max(0, cv.width - 4); height: Math.max(0, cv.height - 4); radius: Math.max(0, cv._r - 2) }
+            }
+        } }
     // the dispersion glint: a short prismatic catch on the top rim near the lit corner, and a shorter one down the left
-    Rectangle {
-        visible: !cv.rimOnly && !cv.mx && cv.width > 2 * cv._r + 40
-        x: cv._r + 6; y: 0; width: Math.min(34, cv.width * 0.16); height: 1
-        gradient: Gradient { orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: cv._a(Theme.coverPrismCopper, 0) }
-            GradientStop { position: 0.3; color: Theme.coverPrismCopper }
-            GradientStop { position: 0.6; color: Theme.coverPrismAmber }
-            GradientStop { position: 0.85; color: Theme.coverPrismStraw }
-            GradientStop { position: 1.0; color: cv._a(Theme.coverPrismStraw, 0) } }
-    }
-    Rectangle {
-        visible: !cv.rimOnly && !cv.mx && cv.height > 2 * cv._r + 24
-        x: 0; y: cv._r + 3; width: 1; height: Math.min(16, cv.height * 0.22)
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: cv._a(Theme.coverPrismCopper, 0) }
-            GradientStop { position: 0.35; color: cv._a(Theme.coverPrismCopper, 0.7) }
-            GradientStop { position: 0.7; color: cv._a(Theme.coverPrismAmber, 0.6) }
-            GradientStop { position: 1.0; color: cv._a(Theme.coverPrismStraw, 0) } }
-    }
+    Loader { active: !cv.rimOnly && !cv.mx && cv.width > 2 * cv._r + 40; visible: active; x: cv._r + 6; y: 0; width: Math.min(34, cv.width * 0.16); height: 1
+        sourceComponent: Rectangle {
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: cv._a(Theme.coverPrismCopper, 0) }
+                GradientStop { position: 0.3; color: Theme.coverPrismCopper }
+                GradientStop { position: 0.6; color: Theme.coverPrismAmber }
+                GradientStop { position: 0.85; color: Theme.coverPrismStraw }
+                GradientStop { position: 1.0; color: cv._a(Theme.coverPrismStraw, 0) } }
+        } }
+    Loader { active: !cv.rimOnly && !cv.mx && cv.height > 2 * cv._r + 24; visible: active; x: 0; y: cv._r + 3; width: 1; height: Math.min(16, cv.height * 0.22)
+        sourceComponent: Rectangle {
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: cv._a(Theme.coverPrismCopper, 0) }
+                GradientStop { position: 0.35; color: cv._a(Theme.coverPrismCopper, 0.7) }
+                GradientStop { position: 0.7; color: cv._a(Theme.coverPrismAmber, 0.6) }
+                GradientStop { position: 1.0; color: cv._a(Theme.coverPrismStraw, 0) } }
+        } }
 }

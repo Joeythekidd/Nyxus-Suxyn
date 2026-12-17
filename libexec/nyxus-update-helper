@@ -44,7 +44,7 @@
 #  snapper in a scratch dir; pkexec strips the environment so none of these
 #  survives into the privileged path):
 #    NYXUS_UPDATE_SNAPPER · NYXUS_UPDATE_STATE_DIR · NYXUS_UPDATE_UNDO ·
-#    NYXUS_UPDATE_BACKUP_HELPER
+#    NYXUS_UPDATE_BACKUP_HELPER · NYXUS_UPDATE_FSTAB · NYXUS_UPDATE_CMDLINE
 # ============================================================================
 set -uo pipefail
 
@@ -75,6 +75,24 @@ while (( $# )); do
   esac
   shift
 done
+
+
+# True when this install boots a FIXED root subvolume (fstab pins subvol= or
+# subvolid= for /, or the kernel command line has rootflags=subvol...).
+# `snapper rollback` works by changing btrfs's default subvolume, which a
+# pinned layout ignores, so the rollback would report success and change
+# nothing at the next boot. Detected, never hardcoded.
+nuh_fixed_root_subvol() {
+  local fstab="${NYXUS_UPDATE_FSTAB:-/etc/fstab}" cmdline="${NYXUS_UPDATE_CMDLINE:-/proc/cmdline}"
+  if [[ -r "$cmdline" ]] && grep -Eq '(^|[[:space:]])rootflags=[^[:space:]]*(subvol|subvolid)=' "$cmdline"; then
+    return 0
+  fi
+  if [[ -r "$fstab" ]] && awk '$1 !~ /^#/ && $2 == "/" && $3 == "btrfs" && $4 ~ /(^|,)(subvol|subvolid)=/ {f=1} END{exit !f}' "$fstab"; then
+    return 0
+  fi
+  return 1
+}
+FIXMSG="This system boots a fixed root subvolume (subvol=@ is pinned in /etc/fstab and the kernel command line), so snapper rollback would report success and change nothing at the next boot. Use Settings > System > Recovery, or: sudo nyxus-undo preview --pair N..0 (restores restore point N and takes a safety snapshot first)."
 
 jmsg() { # $1 exit  $2 headline  $3 detail
   if (( AS_JSON )); then
@@ -266,15 +284,23 @@ case "${VERB}" in
     fi
     # A pre with no post half means the updater DIED mid-transaction. The
     # precise one-transaction undo has no bound then, so it refuses (14) —
-    # but --full stays available: restoring the pre snapshot whole is
-    # exactly the remedy for a machine an interrupted update broke.
+    # but --full stays available where the layout allows it (not on a pinned
+    # subvol=@, where Recovery / nyxus-undo N..0 is the way back).
     if (( _prc == 14 )) && (( ! FULL )); then
       jmsg 14 "The pre-update snapshot (#${PRE}) exists but its post-update half does not." \
-        "The updater did not finish, so the update cannot be bounded to one transaction. nyxus-update --rollback --full can restore snapshot ${PRE} whole (boot-critical verdicts only), Settings > System > Backup lists it too, and nyxus-undo covers the snap-pac pair."
+        "The updater did not finish, so the update cannot be bounded to one transaction. $(if nuh_fixed_root_subvol; then printf "Restore point %s can be put back from Settings > System > Recovery (or nyxus-undo --pair %s..0); --full does not work on this install."  "${PRE}" "${PRE}"; else printf "nyxus-update --rollback --full can restore snapshot %s whole (boot-critical verdicts only), and Settings > System > Backup lists it too." "${PRE}"; fi) nyxus-undo covers the snap-pac pair."
       exit 14
     fi
 
     if (( FULL )); then
+      # --full is snapper rollback; on a pinned subvol=@ layout it cannot
+      # take effect, so refuse before any verdict/force/dry-run logic.
+      if nuh_fixed_root_subvol; then
+        if (( _prc == 14 )); then _alt="That update has no post-update snapshot, so it cannot be undone as one transaction either: use Settings > System > Recovery to put back restore point ${PRE}."
+        else _alt="The precise undo (nyxus-update --rollback, without --full) works here."; fi
+        jmsg 22 "Full rollback refused — this system boots a fixed root subvolume." "${FIXMSG} ${_alt}"
+        exit 22
+      fi
       # The sledgehammer needs the verdict to justify it.
       _bc="false"
       if [[ -r "${STATE_FILE}" ]]; then

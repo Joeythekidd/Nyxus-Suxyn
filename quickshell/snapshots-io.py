@@ -867,6 +867,14 @@ def cmd_pick_folder(a) -> int:
                 time.sleep(0.4)
                 p = subprocess.run(["qs", "ipc", "call", "files", "pickx", str(res), spec],
                                    capture_output=True, text=True, timeout=10)
+            for _ in range(6):   # Files still compiling just after login: ask again, 6 x 0.5 s
+                if p.stdout.startswith("pick") or "not found" not in (p.stdout + p.stderr).lower():
+                    break
+                time.sleep(0.5)
+                p = subprocess.run(["qs", "ipc", "call", "files", "pickx", str(res), spec],
+                                   capture_output=True, text=True, timeout=10)
+            if not p.stdout.startswith("pick"):   # no dialog is up, so no answer will ever come
+                return out({"ok": False, "error": "The folder chooser did not open."})
             deadline = time.time() + 600
             while time.time() < deadline:
                 time.sleep(0.25)

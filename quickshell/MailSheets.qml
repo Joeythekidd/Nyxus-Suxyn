@@ -92,7 +92,7 @@ ColumnLayout {
             label: qsTr("Quick replies")
             hint: qsTr("One-tap answers under a message, one per line")
             RoseFace {
-                plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: qr.activeFocus ? Theme.swaRingInk : "transparent"
+                plain: true; asField: true; roseRadius: Theme.rPlate; edgeInk: qr.activeFocus ? Theme.swaRingInk : "transparent"
                 Layout.fillWidth: true
                 Layout.preferredHeight: 84
                 radius: Theme.r1
@@ -276,7 +276,7 @@ ColumnLayout {
                 SetField { Layout.fillWidth: true; text: sh.tplIdx >= 0 ? (sh.tpls[sh.tplIdx].subject || "") : ""; onEdited: function (t) { sh.setTpl("subject", t); } }
                 Lbl { text: qsTr("Text") }
                 RoseFace {
-                    plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: tplText.activeFocus ? Theme.swaRingInk : "transparent"
+                    plain: true; asField: true; roseRadius: Theme.rPlate; edgeInk: tplText.activeFocus ? Theme.swaRingInk : "transparent"
                     Layout.fillWidth: true; Layout.preferredHeight: 140; radius: Theme.r1; color: Theme.swaSurface; border.width: Theme.hair
                     border.color: tplText.activeFocus ? Theme.swaLitLook[4] : Theme.swaSeamInk
                     TextEdit {

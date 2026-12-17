@@ -8,7 +8,7 @@ Canvas {
     id: a
     property string kind: "laptop"
     property var state_: ({})                    // { v: 0..1, on: bool, n: count, hot: bool }
-    readonly property string key: a.kind + JSON.stringify(a.state_ || {}) + a.width + "x" + a.height + Theme.mbGlassFace + Theme.mbGlassFloor
+    readonly property string key: a.kind + JSON.stringify(a.state_ || {}) + a.width + "x" + a.height + Theme.rdArtFace + Theme.rdArtFloor + Theme.rdArtGamma
     // asked for once per turn of the loop, and again until it has really been painted: a paint asked for while the page is
     // still being laid out can be lost, and the plinth then stays empty (fence r4, the Sound page). Once painted it rests.
     property bool _done: false
@@ -20,6 +20,6 @@ Canvas {
     Accessible.ignored: true
     onPaint: {
         var c = a.getContext("2d");
-        Art.paint(c, a.width, a.height, a.kind, { jet: String(Theme.mbGlassFace), onyx: String(Theme.mbGlassFloor) }, a.state_);
+        Art.paint(c, a.width, a.height, a.kind, { jet: String(Theme.rdArtFace), onyx: String(Theme.rdArtFloor), gamma: Theme.rdArtGamma, e1: Theme.rdArtEdgeMid, e2: Theme.rdArtEdgeEnd, minPx: Theme.rdArtMinPx }, a.state_);
     }
 }

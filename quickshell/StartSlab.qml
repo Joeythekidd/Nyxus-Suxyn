@@ -179,6 +179,7 @@ Item {
     property real edgeEdging: 0.85
     property real edgeBleed: 1.0
     property bool rich: Theme.glassTone      // richglass-1212: the dark rich plum body; false = the glass as it was
+    property real richGain: 1.0              // readable-dark-1212: how far its plum pools reach (SeptGlassEdge.richGain)
     property real mirrorDepth: 10
     property real mirrorStrength: 0.46
     // one-surface-1212: the Pane's bloom at rest, passed through. false (as it always was here) for every floating surface;
@@ -274,6 +275,7 @@ Item {
             edging: slab.edgeEdging
             bleed: slab.edgeBleed
             rich: slab.rich
+            richGain: slab.richGain
             Behavior on glaze { NumberAnimation { duration: Theme.durQuick } }
             Behavior on edging { NumberAnimation { duration: Theme.durQuick } }
         }

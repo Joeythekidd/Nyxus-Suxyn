@@ -35,6 +35,8 @@ Item {
     property int maximumLength: 32767
     property alias inputItem: input
     readonly property bool editing: input.activeFocus
+    // AppSlot: the user typed in this field and has not sent it (Enter): the Settings window is not let go meanwhile
+    property bool slotDirty: false
     // a control that answers the right button itself: the row it sits on leaves that click to it (SetRow)
     readonly property bool ownsContextMenu: true
 
@@ -83,30 +85,32 @@ Item {
     readonly property bool bleed: Theme.mxBleed
     MbPool { visible: field.bleed; anchors.fill: parent; kind: "deep"; radius: 10; wear: false; feather: [10, 4, 1]
         hover: hh.hovered || input.activeFocus; focused: input.activeFocus
-        Rectangle { visible: field.invalid; anchors.fill: parent; anchors.margins: 1; radius: 9; color: "transparent"; antialiasing: true
-            border.width: 1; border.color: Theme.mbW }
-        MbDot { visible: field.invalid; x: parent.width - 14; y: (parent.height - 5) / 2 }
+        Loader { active: field.invalid; visible: active; anchors.fill: parent; anchors.margins: 1
+            sourceComponent: Rectangle { radius: 9; color: "transparent"; antialiasing: true
+                border.width: 1; border.color: Theme.mbW } }
+        MbDot { visible: field.invalid; tone: "bad"; x: parent.width - 14; y: (parent.height - 5) / 2 }
     }
-    RoseFace {
-        visible: !field.bleed
-        carved: true; small: true; sink: false; spillA: 0
-        rimFloor: 0.34; litHover: 0
-        hot: hh.hovered || input.activeFocus
-        Rectangle { visible: false; x: 4; y: parent.height - 1; width: parent.width - 8; height: 1
-            gradient: Gradient { orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(Theme.weave, input.activeFocus ? 1 : 0.62) }
-                GradientStop { position: 0.5; color: Theme.soften(Theme.accentIce, input.activeFocus ? 1 : 0.40) }
-                GradientStop { position: 1.0; color: Theme.soften(Theme.roseMagenta, input.activeFocus ? 1 : 0.62) } } }
-        SmoothRect { visible: Theme.rose && (field.invalid || input.activeFocus); anchors.fill: parent; radius: Theme.rIn; color: "transparent"
-            border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.dangerMi : Theme.ringInk }
-        anchors.fill: parent
-        radius: Theme.r1
-        color: Theme.soften(Theme.void_, Theme.aBorder)
-        border.width: input.activeFocus || field.invalid ? 2 : 1
-        border.color: field.invalid ? Theme.dangerMi
-                    : input.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
-                    : Theme.soften(Theme.uiSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
-    }
+    // field-rest-edge-1212: the field shows its shape at REST (a white hairline), a little more under the pointer; focus is the ring above
+    FieldRim { visible: field.bleed && !input.activeFocus && !field.invalid; radius: 10; hot: hh.hovered; focused: input.activeFocus; invalid: field.invalid }
+    Loader { active: !field.bleed; visible: active; anchors.fill: parent
+        sourceComponent: RoseFace {
+            radius: Theme.r1
+            carved: true; small: true; sink: false; spillA: 0
+            rimFloor: 0.34; litHover: 0
+            hot: hh.hovered || input.activeFocus
+            Rectangle { visible: false; x: 4; y: parent.height - 1; width: parent.width - 8; height: 1
+                gradient: Gradient { orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Theme.soften(Theme.weave, input.activeFocus ? 1 : 0.62) }
+                    GradientStop { position: 0.5; color: Theme.soften(Theme.accentIce, input.activeFocus ? 1 : 0.40) }
+                    GradientStop { position: 1.0; color: Theme.soften(Theme.roseMagenta, input.activeFocus ? 1 : 0.62) } } }
+            SmoothRect { visible: Theme.rose && (field.invalid || input.activeFocus); anchors.fill: parent; radius: Theme.rIn; color: "transparent"
+                border.width: field.invalid ? 2 : 1; border.color: field.invalid ? Theme.dangerMi : Theme.ringInk }
+            color: Theme.soften(Theme.void_, Theme.aBorder)
+            border.width: input.activeFocus || field.invalid ? 2 : 1
+            border.color: field.invalid ? Theme.dangerMi
+                        : input.activeFocus ? Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+                        : Theme.soften(Theme.uiSeam, hh.hovered ? Theme.aFocus : Theme.aStrong)
+        } }
     // the built-in right-click menu, unless the caller brought one
     property bool _ownMenu: false
     Component.onCompleted: {
@@ -148,8 +152,8 @@ Item {
         selectByMouse: true
         clip: true
         maximumLength: field.maximumLength
-        onTextEdited: field.edited(input.text)
-        onAccepted: field.accepted()
+        onTextEdited: { field.slotDirty = input.text.length > 0; field.edited(input.text); }
+        onAccepted: { field.slotDirty = false; field.accepted(); }
         // A field that is not being edited shows the START of its text, as a desktop field does (round 2:
         // it showed the end, its first letters cut). Taking focus from the KEYBOARD or from code puts the
         // caret at the END, as ff0dbbf did and as a desktop field does on Tab (round-2 verifier F5.7: the

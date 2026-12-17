@@ -940,10 +940,11 @@ def run_live(args):
             if deadline and now > deadline:
                 break
             # 2026-11-18: 1.0 -> 5.0 s. find_sink() forks bash + python3 +
-            # several pactl per call. The shell (Beat.qml) already polls the
-            # same tap every 2 s and restarts this engine on a sink change,
-            # so this re-check is only a backstop.
-            if not args.device and now - last_check > 5.0:
+            # several pactl per call. The shell (Beat.qml) watches the audio
+            # server's own events and restarts this engine on a sink change
+            # (within 0.4 s since 2026-12-12), so this re-check is only a
+            # backstop: 5 -> 30 s.
+            if not args.device and now - last_check > 30.0:
                 last_check = now
                 dev, _playing = find_sink(args.tap)
                 if dev and dev != device:

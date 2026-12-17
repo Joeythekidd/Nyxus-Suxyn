@@ -51,6 +51,56 @@ Window {
         (Quickshell.env("NYXUS_GREET_USERS") || "").split("\n").filter(function (n) {
             return n.length > 0;
         })
+    // ── 12-11 BLACK FROM THE GLASS (sw-lock-1211) ────────────────────────────
+    // A LOOK only, the same as the lock screen's: the card is the plum glass, black pools bleed out of it, white is the
+    // only light. Nothing here is read by the sign-in, the fields, the focus, a timer or the hand-off.
+    // Switch: one word in /var/lib/nyxus/theme_bleed ("false" = the look before, exactly). No file = on. The greeter
+    // cannot read the owner's settings.json (0600 in a 0700 home), so it has its own world-readable word.
+    // It is on only once the kit has really loaded, so a missing kit = the look before, never a broken login.
+    readonly property string bleedWord: Quickshell.env("NYXUS_GREET_BLEED") || String(bleedFile.text() || "").trim()
+    readonly property bool bleed: !/^(false|off|0|no)$/i.test(root.bleedWord) && kitProbe.status === Loader.Ready
+    FileView { id: bleedFile; path: "/var/lib/nyxus/theme_bleed"; blockLoading: true; printErrors: false }
+    Loader { id: kitProbe; source: Qt.resolvedUrl("greetbleed/MbPool.qml"); visible: false; asynchronous: false }
+    readonly property color inkW:  "#FFFFFF"     // values, the light itself
+    readonly property color ink1:  "#F5F2F4"     // body
+    readonly property color ink2:  "#E2DCE0"     // labels
+    readonly property color ink3:  "#C6BEC3"     // hints
+    // login-one-surface-1213: the login card brought level with the lock screen as it is today (a LOOK only, like the rest
+    // of this block): wrong = red on the REFUSED tag (the lock's Theme.lmBad), the field's rest hairline (the lock's
+    // FieldRim values), and nothing drawn behind the planet mark (one glass surface: content is printed on the card).
+    readonly property color inkBad: "#FF5C7A"    // wrong
+    readonly property real rimRest: 0.42         // the field's hairline at rest, in white
+    readonly property real rimHover: 0.66        // ... under the pointer
+    // the card's glass: the lock card's deeper plum (measured off the live lock card: 17,9,17 at the head down to 5,2,6),
+    // and its hairline rim all round in place of the single top highlight
+    readonly property color glassHead: "#E0130A13"
+    readonly property color glassMid:  "#E80B030A"
+    readonly property color glassFoot: "#E8050207"
+    readonly property real  glassRim:  0.22
+
+    // 12-11 BLACK FROM THE GLASS (sw-lock-1211): one piece of the kit, loaded from greetbleed/. It is ALWAYS behind a
+    // Loader: if a kit file is missing or broken the piece is simply not there and the login works as before.
+    component Ink: Loader {
+        id: ink
+        property bool on: true
+        property string file: "MbPool"
+        property var set: ({})              // plain values for the piece
+        property bool hover: false
+        property bool focused: false
+        property string words: ""           // MbHot
+        property real value: 0              // MbBar
+        active: ink.on
+        visible: ink.on
+        source: ink.on ? Qt.resolvedUrl("greetbleed/" + ink.file + ".qml") : ""
+        onLoaded: {
+            for (var k in ink.set) ink.item[k] = ink.set[k];
+            if (ink.file === "MbPool") { ink.item.hover = Qt.binding(function () { return ink.hover; });
+                                         ink.item.focused = Qt.binding(function () { return ink.focused; }); }
+            else if (ink.file === "MbHot") ink.item.text = Qt.binding(function () { return ink.words; });
+            else if (ink.file === "MbBar") ink.item.value = Qt.binding(function () { return ink.value; });
+        }
+    }
+
     readonly property string hostLabel:
         Quickshell.env("HOSTNAME") || Quickshell.env("HOST") || "nyxus suxyn"
     // Full path: greeter's PATH does not include /usr/local/libexec.
@@ -83,7 +133,7 @@ Window {
     // drift from the session it opens into again:
     //
     //   seam        Theme.lookSeam              — as Media, SetSlab, Widgets
-    //   focus ring  Theme.keepTokenAccentInteractive — as Hardware, Store chrome
+    //   focus ring  Theme.tokenAccentInteractive — as Hardware, Store chrome
     //   rest ring   Theme.tokenAccentHairline    — as Calculator's wells
     //
     // The seam is deliberately the one that goes PALE under MAGMA rather
@@ -94,7 +144,7 @@ Window {
     // The look arrives instead through the two rings and through panelMid,
     // which is a warm near-black under MAGMA and a cold one under ICE.
     readonly property color lookSeamColor: Theme.lookSeam
-    readonly property color lookPrimary:   Theme.keepTokenAccentInteractive
+    readonly property color lookPrimary:   Theme.tokenAccentInteractive
     readonly property color lookHairline:  Theme.tokenAccentHairline
 
     // THE NO. Always ember, in both looks, and deliberately not a look token.
@@ -404,13 +454,17 @@ Window {
                     anchors.fill: parent
                     radius: panel.cardR
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, 0.24) }
-                        GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.16) }
-                        GradientStop { position: 1.0; color: Qt.rgba(1, 1, 1, 0.12) }
+                        GradientStop { position: 0.0; color: root.bleed ? root.glassHead : Qt.rgba(1, 1, 1, 0.24) }
+                        GradientStop { position: 0.5; color: root.bleed ? root.glassMid : Qt.rgba(1, 1, 1, 0.16) }
+                        GradientStop { position: 1.0; color: root.bleed ? root.glassFoot : Qt.rgba(1, 1, 1, 0.12) }
                     }
                 }
-                // inner top highlight
+                // login-one-surface-1213: the card's hairline rim (the lock card's), all round
+                Rectangle { visible: root.bleed; anchors.fill: parent; radius: panel.cardR; color: "transparent"; antialiasing: true
+                            border.width: 1; border.color: Qt.rgba(1, 1, 1, root.glassRim) }
+                // inner top highlight (the look before; the rim above replaces it)
                 Rectangle {
+                    visible: !root.bleed
                     anchors.top: parent.top
                     anchors.topMargin: 1
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -432,7 +486,7 @@ Window {
                     gradient: Gradient {
                         GradientStop { position: 0.00; color: Theme.plumGlow }
                         GradientStop { position: 0.33; color: Theme.violetGlow }
-                        GradientStop { position: 0.66; color: Theme.keepLookPale }
+                        GradientStop { position: 0.66; color: Theme.lookPale }
                         GradientStop { position: 1.00; color: root.copper }
                     }
                 }
@@ -451,11 +505,13 @@ Window {
                     source: ringGrad
                     maskEnabled: true
                     maskSource: ringMask
+                    visible: !root.bleed
                     opacity: root.status === "bad" ? 0 : 0.65
                     Behavior on opacity { NumberAnimation { duration: 160 } }
                 }
                 // the machine said no: ember edge
                 Rectangle {
+                    visible: !root.bleed
                     anchors.fill: parent
                     radius: panel.cardR
                     color: "transparent"
@@ -487,6 +543,7 @@ Window {
                 Item {
                     width: parent.width
                     height: 52
+                    // login-one-surface-1213: no dish behind the mark; it is printed on the card's one glass
                     Canvas {
                         anchors.centerIn: parent
                         width: 44; height: 44
@@ -494,7 +551,7 @@ Window {
                         onPaint: {
                             var c = getContext("2d");
                             c.reset();
-                            c.strokeStyle = "#d4d7dc";
+                            c.strokeStyle = root.bleed ? "#ffffff" : "#d4d7dc";
                             c.lineWidth = 1.5;
                             c.lineCap = "round";
                             c.beginPath(); c.arc(22, 22, 9.5, 0, 2 * Math.PI); c.stroke();
@@ -509,10 +566,14 @@ Window {
                 }
 
                 Text {
+                    renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("WELCOME BACK")
-                    color: Qt.rgba(1, 1, 1, 0.52)
+                    readonly property int hr: root.bleed ? chromeUi.hourNow : 0
+                    text: !root.bleed ? qsTr("WELCOME BACK")
+                        : hr < 5 ? qsTr("GOOD NIGHT") : hr < 12 ? qsTr("GOOD MORNING")
+                        : hr < 18 ? qsTr("GOOD AFTERNOON") : qsTr("GOOD EVENING")
+                    color: root.bleed ? root.ink2 : Qt.rgba(1, 1, 1, 0.52)
                     font.family: Theme.fUi
                     font.pixelSize: Theme.typePx(11)
                     font.letterSpacing: 2.6
@@ -525,28 +586,32 @@ Window {
                     height: 44
 
                     Text {
+                        renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
                         anchors.fill: parent
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         visible: !root.editingUser
                         text: root.displayName
-                        color: "#f4f5f7"
+                        textFormat: Text.PlainText
+                        color: root.bleed ? root.inkW : "#f4f5f7"
                         font.family: Theme.fUi
-                        font.pixelSize: Theme.typePx(30)
-                        font.weight: Font.Medium
+                        font.pixelSize: Theme.typePx(root.bleed ? 34 : 30)
+                        font.weight: root.bleed ? Font.Light : Font.Medium
                         elide: Text.ElideRight
                     }
                     Text {
+                        renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
                         anchors.fill: parent
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
                         visible: root.editingUser && userField.text.length === 0
                         text: qsTr("username")
-                        color: Qt.rgba(1, 1, 1, 0.4)
+                        color: root.bleed ? root.ink3 : Qt.rgba(1, 1, 1, 0.4)
                         font.family: Theme.fUi
                         font.pixelSize: Theme.typePx(18)
                     }
                     TextInput {
+                        renderType: root.bleed ? TextInput.NativeRendering : TextInput.QtRendering
                         id: userField
                         anchors.fill: parent
                         anchors.leftMargin: 8
@@ -587,7 +652,7 @@ Window {
                         anchors.bottom: parent.bottom
                         width: parent.width * 0.5
                         height: 1
-                        color: Qt.rgba(1, 1, 1, 0.5)
+                        color: root.bleed ? root.inkW : Qt.rgba(1, 1, 1, 0.5)
                         opacity: root.editingUser ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 220 } }
                     }
@@ -596,9 +661,10 @@ Window {
                 Item { width: parent.width; height: 26 }
 
                 Text {
+                    renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
                     width: parent.width
                     text: qsTr("Password")
-                    color: Qt.rgba(1, 1, 1, 0.7)
+                    color: root.bleed ? root.ink2 : Qt.rgba(1, 1, 1, 0.7)
                     font.family: Theme.fUi
                     font.pixelSize: Theme.typePx(12)
                     font.weight: Font.Medium
@@ -614,19 +680,27 @@ Window {
                         id: field
                         anchors.fill: parent
                         radius: 11
-                        color: Qt.rgba(1, 1, 1, 0.08)
-                        border.width: 1
+                        color: root.bleed ? "transparent" : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: root.bleed ? 0 : 1
                         border.color: root.status === "bad" ? root.refuseColor
                                     : (pw.activeFocus ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(1, 1, 1, 0.14))
                         Behavior on border.color { ColorAnimation { duration: 160 } }
 
+                        // the deepest pool on the card; the caret rings it in white
+                        Ink { on: root.bleed; anchors.fill: parent; focused: pw.activeFocus; hover: fieldHover.hovered
+                              set: ({ kind: "deep", radius: 12 }) }
+                        // login-one-surface-1213: the field shows its shape at rest (steps aside for the white focus ring)
+                        Rectangle { visible: root.bleed && !pw.activeFocus; anchors.fill: parent; radius: 12; color: "transparent"
+                                    antialiasing: true; border.width: 1
+                                    border.color: Qt.rgba(1, 1, 1, fieldHover.hovered ? root.rimHover : root.rimRest) }
+                        HoverHandler { id: fieldHover; enabled: root.bleed }
                         Canvas {
                             id: lockIcon
                             x: 13; anchors.verticalCenter: parent.verticalCenter
                             width: 16; height: 16
                             onPaint: {
                                 var c = getContext("2d"); c.reset();
-                                c.strokeStyle = "rgba(255,255,255,0.6)"; c.lineWidth = 1.3;
+                                c.strokeStyle = root.bleed ? "#ffffff" : "rgba(255,255,255,0.6)"; c.lineWidth = 1.3;
                                 c.strokeRect(2.5, 7.5, 11, 7);
                                 c.beginPath(); c.arc(8, 7.5, 3.6, Math.PI, 2 * Math.PI); c.stroke();
                             }
@@ -644,6 +718,7 @@ Window {
                             glyphColor: Qt.rgba(1, 1, 1, 0.7)
                         }
                         TextInput {
+                            renderType: root.bleed ? TextInput.NativeRendering : TextInput.QtRendering
                             id: pw
                             anchors.left: lockIcon.right
                             anchors.right: eye.left
@@ -654,7 +729,7 @@ Window {
                             verticalAlignment: TextInput.AlignVCenter
                             echoMode: root.showPw ? TextInput.Normal : TextInput.Password
                             passwordCharacter: "•"
-                            color: root._alien ? "transparent" : "#f4f5f7"
+                            color: root._alien ? "transparent" : root.bleed ? root.inkW : "#f4f5f7"
                             font.family: Theme.fUi
                             font.pixelSize: Theme.typePx(15)
                             selectByMouse: true
@@ -667,11 +742,12 @@ Window {
                             }
                         }
                         Text {
+                            renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
                             anchors.fill: pw
                             verticalAlignment: Text.AlignVCenter
                             visible: !root._alien && pw.text.length === 0
                             text: qsTr("Enter your password")
-                            color: Qt.rgba(1, 1, 1, 0.34)
+                            color: root.bleed ? root.ink3 : Qt.rgba(1, 1, 1, 0.34)
                             font.family: Theme.fUi
                             font.pixelSize: Theme.typePx(14)
                         }
@@ -683,6 +759,7 @@ Window {
                             anchors.rightMargin: 6
                             anchors.verticalCenter: parent.verticalCenter
                             width: 32; height: 32
+                            Ink { on: root.bleed; anchors.fill: parent; hover: eyeHover.hovered; set: ({ kind: "none", radius: 10, feather: [3, 0, 0.9] }) }
                             Canvas {
                                 id: eyeCanvas
                                 anchors.centerIn: parent
@@ -691,7 +768,8 @@ Window {
                                 onShownChanged: requestPaint()
                                 onPaint: {
                                     var c = getContext("2d"); c.reset();
-                                    c.strokeStyle = eyeHover.hovered ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.6)";
+                                    c.strokeStyle = root.bleed ? (eyeHover.hovered || shown ? "#ffffff" : "#e2dce0")
+                                                  : eyeHover.hovered ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.6)";
                                     c.lineWidth = 1.3; c.lineCap = "round";
                                     c.beginPath(); c.moveTo(1, 7); c.quadraticCurveTo(10, -2.5, 19, 7);
                                     c.quadraticCurveTo(10, 16.5, 1, 7); c.stroke();
@@ -714,13 +792,14 @@ Window {
                 }
 
                 Text {
+                    renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
                     id: capsWarn
                     width: parent.width
                     height: 16
                     horizontalAlignment: Text.AlignHCenter
                     opacity: root.capsOn && !root.unlocking ? 1 : 0
                     text: qsTr("Caps Lock is on")
-                    color: "#f7a83b"
+                    color: root.bleed ? root.inkW : "#f7a83b"
                     font.family: Theme.fUi
                     font.pixelSize: Theme.typePx(12)
                     Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -733,15 +812,21 @@ Window {
                     width: parent.width
                     height: 50
                     radius: 11
-                    opacity: root.busy ? 0.7 : 1
+                    opacity: root.busy && !root.bleed ? 0.7 : 1
+                    // armed = the ONE solid-white object; with nothing typed, or while it checks, a quiet pool
+                    readonly property bool armed: pw.text.length > 0 && !root.busy
+                    readonly property color solid: !signIn.armed ? "transparent" : signHover.hovered ? root.ink1 : root.inkW
                     gradient: Gradient {
-                        GradientStop { position: 0.0; color: signHover.hovered ? "#ffffff" : "#fafafa" }
-                        GradientStop { position: 1.0; color: signHover.hovered ? "#e9eaec" : "#d9dbde" }
+                        GradientStop { position: 0.0; color: root.bleed ? signIn.solid : signHover.hovered ? "#ffffff" : "#fafafa" }
+                        GradientStop { position: 1.0; color: root.bleed ? signIn.solid : signHover.hovered ? "#e9eaec" : "#d9dbde" }
                     }
+                    Ink { on: root.bleed && !signIn.armed; anchors.fill: parent; hover: signHover.hovered
+                          set: ({ kind: "none", radius: 11, feather: [5, 0, 0.9] }) }   // login-one-surface-1213: no pool at rest, as the lock's Unlock
                     Text {
+                        renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
                         anchors.centerIn: parent
                         text: root.busy ? qsTr("Checking…") : qsTr("Sign in  →")
-                        color: "#14161a"
+                        color: root.bleed ? (signIn.armed ? "#000000" : root.ink2) : "#14161a"
                         font.family: Theme.fUi
                         font.pixelSize: Theme.typePx(15)
                         font.weight: Font.Medium
@@ -750,13 +835,36 @@ Window {
                     TapHandler { onTapped: root.submit() }
                 }
 
+                // a refusal in words: the white tag, then what to do
+                Item {
+                    visible: root.bleed && root.status === "bad"
+                    width: parent.width
+                    height: subline.implicitHeight
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Ink { on: root.bleed; anchors.verticalCenter: parent.verticalCenter; file: "MbHot"; words: qsTr("REFUSED")
+                              set: ({ color: root.inkBad }) }
+                        Text {
+                            renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTr("Not that one, try again")
+                            color: root.inkW
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.typePx(12)
+                        }
+                    }
+                }
                 Text {
+                    renderType: root.bleed ? Text.NativeRendering : Text.QtRendering
                     id: subline
+                    visible: !(root.bleed && root.status === "bad")
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
-                    text: root.status === "bad" ? qsTr("Not that one") : root.hostLabel
-                    color: root.status === "bad" ? root.refuseColor : Qt.rgba(1, 1, 1, 0.38)
+                    text: root.bleed ? (root.busy ? qsTr("Checking your password") : pw.text.length > 0 ? qsTr("Press Enter to sign in") : root.hostLabel)
+                        : root.status === "bad" ? qsTr("Not that one") : root.hostLabel
+                    color: root.bleed ? root.ink3 : root.status === "bad" ? root.refuseColor : Qt.rgba(1, 1, 1, 0.38)
                     font.family: Theme.fUi
                     font.pixelSize: Theme.typePx(11)
                     font.letterSpacing: 1.4
@@ -809,6 +917,8 @@ Window {
         z: 4
         opacity: (root.settled && !root.unlocking) ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: root.unlocking ? 400 : 520 } }
+        id: chromeUi
+        bleed: root.bleed
         sessions: root.sessions
         sessionCmd: root.sessionCmd
         onPickSession: function (exec) { root.sessionCmd = exec; }

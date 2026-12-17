@@ -4,6 +4,9 @@
 #  Installed at /usr/local/libexec/nyxus-backup-helper.
 #  Invoked via pkexec from Settings → Backup / Snapshots.
 #
+#  TEST HOOKS: NYXUS_BACKUP_FSTAB / NYXUS_BACKUP_CMDLINE (fixed-subvol check;
+#  rollback/restore are refused on a pinned subvol=@ layout).
+#
 #  Suxyn packages snapper (not timeshift). Prefer snapper; fall back to
 #  timeshift only if it is installed. Subcommands stay whitelisted.
 # ============================================================================
@@ -14,6 +17,23 @@ log()  { printf '%s %s\n' "$(date -Iseconds)" "$*" >>"$LOG"; }
 fail() { echo "nyxus-backup-helper: $*" >&2; log "FAIL: $*"; exit 2; }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# True when this install boots a FIXED root subvolume (fstab pins subvol= or
+# subvolid= for /, or the kernel command line has rootflags=subvol...).
+# `snapper rollback` works by changing btrfs's default subvolume, which a
+# pinned layout ignores, so the rollback would report success and change
+# nothing at the next boot. Detected, never hardcoded.
+nbh_fixed_root_subvol() {
+  local fstab="${NYXUS_BACKUP_FSTAB:-/etc/fstab}" cmdline="${NYXUS_BACKUP_CMDLINE:-/proc/cmdline}"
+  if [[ -r "$cmdline" ]] && grep -Eq '(^|[[:space:]])rootflags=[^[:space:]]*(subvol|subvolid)=' "$cmdline"; then
+    return 0
+  fi
+  if [[ -r "$fstab" ]] && awk '$1 !~ /^#/ && $2 == "/" && $3 == "btrfs" && $4 ~ /(^|,)(subvol|subvolid)=/ {f=1} END{exit !f}' "$fstab"; then
+    return 0
+  fi
+  return 1
+}
+FIXMSG="This system boots a fixed root subvolume (subvol=@ is pinned in /etc/fstab and the kernel command line), so snapper rollback would report success and change nothing at the next boot. Use Settings > System > Recovery, or: sudo nyxus-undo preview --pair N..0 (restores restore point N and takes a safety snapshot first)."
 
 usage() { cat <<EOF
 nyxus-backup-helper <action> [args]
@@ -56,6 +76,7 @@ case "$ACTION" in
   restore)
     [[ $# -eq 1 ]] || fail "usage: restore <snapshot>"
     if have snapper && [[ "$1" =~ ^[0-9]+$ ]]; then
+      nbh_fixed_root_subvol && fail "restore refused: $FIXMSG"
       log "restore(snapper) $1"; exec snapper rollback "$1"
     elif have timeshift && [[ "$1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9]{2}-[0-9]{2}-[0-9]{2}$ ]]; then
       log "restore(timeshift) '$1'"
@@ -83,6 +104,7 @@ case "$ACTION" in
     [[ $# -eq 1 ]] || fail "usage: snapper-rollback <num>"
     [[ "$1" =~ ^[0-9]+$ ]] || fail "invalid snapshot number"
     have snapper || fail "snapper not installed"
+    nbh_fixed_root_subvol && fail "snapper-rollback refused: $FIXMSG"
     log "snapper-rollback $1"; exec snapper rollback "$1"
     ;;
   *) usage; exit 2 ;;

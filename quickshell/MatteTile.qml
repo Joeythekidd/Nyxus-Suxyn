@@ -27,7 +27,7 @@ Item {
     property bool shadow: true                     // the contact shadow
     property string glyphSvg: ""                   // an SVG fragment (strokes in {c0}..{c5}) drawn on the plate, in place of an icon
     default property alias content: slot.data      // the glyph as a QML child, centred on the plate
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
 
     // ---- what the icon is -----------------------------------------------------------------------------------------------------------
     readonly property string found: ai.icon === "" ? "" : LookIcons.path(ai.icon)
@@ -72,14 +72,12 @@ Item {
         width: ai.plateSize; height: ai.plateSize
         kind: "chip"; plain: Theme.glassRich; radius: Theme.rPlate; wear: false
     }
-    RectangularShadow {
-        visible: ai.shadow && !ai.bleed
-        anchors.centerIn: parent; anchors.verticalCenterOffset: Theme.s1
-        width: ai.plateSize; height: ai.plateSize
-        radius: Theme.rPlate
-        blur: Theme.s2
-        color: (ai.mx ? Theme.void_ : Theme.keepVoid_)
-    }
+    Loader { active: ai.shadow && !ai.bleed; visible: active; anchors.centerIn: parent; anchors.verticalCenterOffset: Theme.s1; width: ai.plateSize; height: ai.plateSize
+        sourceComponent: RectangularShadow {
+            radius: Theme.rPlate
+            blur: Theme.s2
+            color: (ai.mx ? Theme.void_ : Theme.keepVoid_)
+        } }
     // A) the template plate (a NYXUS app, a glyph fragment, or a plain plate for a control)
     Image {
         visible: ai.template
@@ -98,26 +96,25 @@ Item {
         onStatusChanged: if (status === Image.Error) ai.dead = true
     }
     // an outside app's bare logo (or a letter) on the QML plate: the same look, drawn with the 69d8ca9 plate tokens
-    Item {
-        visible: (ai.plated || ai.letterPlate) && !ai.bleed
-        anchors.centerIn: parent; width: ai.plateSize; height: ai.plateSize
-        CutRectFine {
-            anchors.fill: parent; radius: Theme.rPlate
-            gradTop: Theme.matteOutTop; gradMid: Theme.matteOutMid; gradFoot: Theme.matteOutFoot
-            borderWidth: 1; borderColor: Theme.matteOutEdge
-        }
-        Rectangle {
-            id: rule
-            readonly property color acc: ai.icon === "chromium" ? Qt.color(Theme.matteOutRuleChromium) : Qt.color(Theme.matteOutRule)
-            x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(rule.acc, 0) }
-                GradientStop { position: 0.5; color: Theme.soften(rule.acc, Theme.aFocus) }
-                GradientStop { position: 1.0; color: Theme.soften(rule.acc, 0) }
+    Loader { active: (ai.plated || ai.letterPlate) && !ai.bleed; visible: active; anchors.centerIn: parent; width: ai.plateSize; height: ai.plateSize
+        sourceComponent: Item {
+            CutRectFine {
+                anchors.fill: parent; radius: Theme.rPlate
+                gradTop: Theme.matteOutTop; gradMid: Theme.matteOutMid; gradFoot: Theme.matteOutFoot
+                borderWidth: 1; borderColor: Theme.matteOutEdge
             }
-        }
-    }
+            Rectangle {
+                id: rule
+                readonly property color acc: ai.icon === "chromium" ? Qt.color(Theme.matteOutRuleChromium) : Qt.color(Theme.matteOutRule)
+                x: Theme.s4; y: Theme.s1; width: parent.width - 2 * Theme.s4; height: 1
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Theme.soften(rule.acc, 0) }
+                    GradientStop { position: 0.5; color: Theme.soften(rule.acc, Theme.aFocus) }
+                    GradientStop { position: 1.0; color: Theme.soften(rule.acc, 0) }
+                }
+            }
+        } }
     Image {
         visible: ai.plated
         anchors.centerIn: parent; width: ai.logo; height: ai.logo

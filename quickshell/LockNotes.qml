@@ -43,8 +43,18 @@
 //
 // Read through `SettingsStore`, the same call the settings page itself uses,
 // so the page and the lock can never disagree about what is on.
+//
+// ── proc-isolation (2026-12-05, decision #82) · where the list comes from now ──
+// The lock screen runs in its OWN Quickshell instance (lock-shell.qml), so this file can no
+// longer read `Sys.notifications`: loading Sys in the lock process would start a second
+// notification daemon. The main shell (LockState.qml) writes what this file draws — app,
+// summary, body, urgency, in the same arrival order — to
+// $XDG_RUNTIME_DIR/nyxus-lock-notes-<display>.json while the session is locked, and this file
+// reads it. Nothing else changed: same settings, same newest-first rule, same cards.
 pragma ComponentBehavior: Bound
 
+import Quickshell
+import Quickshell.Io
 import QtQuick
 
 Item {
@@ -79,7 +89,7 @@ Item {
                  ["update", "dl"], ["download", "dl"], ["store", "bag"], ["clock", "clock"], ["alarm", "clock"], ["reminder", "check"],
                  ["phone", "phone"], ["kde connect", "phone"], ["bluetooth", "bt"], ["network", "net"], ["wi-fi", "wifi"],
                  ["screenshot", "cam"], ["photo", "img"], ["music", "music"], ["media", "music"], ["files", "folder"],
-                 ["usb", "usb"], ["disk", "disk"], ["print", "printer"], ["security", "shield"], ["terminal", "term"]];
+                 ["usb", "usb"], ["disk", "disk"], ["print", "printer"], ["security", "shield"], ["cerberus", "shield"], ["terminal", "term"]];
         for (var i = 0; i < t.length; i++) if (a.indexOf(t[i][0]) >= 0) return t[i][1];
         return "bell";
     }
@@ -102,8 +112,37 @@ Item {
     readonly property bool hideBodies:
         SettingsStore.boolValue("lock_notifications_hide_body", false)
 
-    readonly property var all: (notes.allowed && Sys.notifications)
-        ? Sys.notifications.values : []
+    readonly property var all: notes.allowed ? notes.feedItems : []
+
+    // The feed from the main shell (see the header). Parsed once per change; a torn or
+    // unreadable file reads as "no notifications", never as an error on the lock screen.
+    readonly property string feedPath: {
+        const rd = Quickshell.env("XDG_RUNTIME_DIR") || "";
+        const wl = Quickshell.env("WAYLAND_DISPLAY") || "";
+        return (rd !== "" && wl !== "") ? rd + "/nyxus-lock-notes-" + wl + ".json" : "";
+    }
+    property var feedItems: []
+    FileView {
+        id: feed
+        path: notes.feedPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: feed.reload()
+        onLoaded: {
+            let v = [];
+            try { v = JSON.parse(String(feed.text())); } catch (e) { v = []; }
+            notes.feedItems = Array.isArray(v) ? v : [];
+        }
+        onLoadFailed: notes.feedItems = []
+    }
+    // The same backstop as LockState's: an atomic rename can slip past a file watch.
+    Timer {
+        running: notes.active && notes.feedPath !== ""
+        interval: 3000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: feed.reload()
+    }
     readonly property int total: notes.all.length
     // ---- NEWEST FIRST, and why this is a BUG FIX and not a preference -----
     // `Sys.notifications` is the server's tracked list in ARRIVAL order, so

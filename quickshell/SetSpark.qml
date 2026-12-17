@@ -104,7 +104,7 @@ Item {
             if (Theme.mxBleed) {      // BLACK FROM THE GLASS: the one small-graph painter (the Vitals widget's rules and tokens)
                 var pts = [];
                 for (var j = 0; j < n; ++j) pts.push([X(j), Y(j)]);
-                MbPaint.spark(ctx, pts, W, H, sp.hot, { core: Theme.mbCore, line: Theme.mbLineFade, at: Theme.mbFadeAt }, d);
+                MbPaint.spark(ctx, pts, W, H, sp.hot, { core: Theme.mbCore, line: Theme.mbLineFade, at: Theme.mbFadeAt, hot: Theme.lmTwoTone ? Theme.lmHot : null }, d);
                 return;
             }
             if (Theme.rose) { if (sp.bv) sp._bvPaint(ctx, W, H, d, pad, X, Y); else sp._rosePaint(ctx, W, H, d, pad, X, Y); return; }

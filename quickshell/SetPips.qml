@@ -41,11 +41,13 @@ Item {
     readonly property bool ramp: !pb.hot && Qt.colorEqual(pb.on, FaceKit.instAcc)
     readonly property bool warm: pb.hot || Qt.colorEqual(pb.on, Theme.swaWeave) || Qt.colorEqual(pb.on, Theme.swaWeaveGlow)
     readonly property bool groove: Theme.rose && pb.count <= 0 && (pb.ramp || pb.warm)
-    RoseGroove { mx: Theme.mx; visible: pb.groove && !Theme.mxBleed; y: pb.thumb ? 4 : 0; width: pb.width; height: pb.pipH; warm: pb.warm; slider: pb.thumb
-        fillW: Math.round(width * Math.max(0, Math.min(1, pb.frac))) }
+    Loader { active: pb.groove && !Theme.mxBleed; visible: active; y: pb.thumb ? 4 : 0; width: pb.width; height: pb.pipH
+        sourceComponent: RoseGroove { mx: Theme.mx; warm: pb.warm; slider: pb.thumb
+            fillW: Math.round(width * Math.max(0, Math.min(1, pb.frac))) } }
     // 12-11 black from the glass: a white fade up to solid at the reading; hot = the whole fill at full strength
     MbBar { visible: pb.groove && Theme.mxBleed; y: pb.thumb ? 4 : 0; width: pb.width; height: pb.pipH; trackH: Math.min(4, pb.pipH); value: pb.frac; full: pb.hot; knob: pb.thumb }
-    RosePearl { visible: pb.groove && pb.thumb && !Theme.mxBleed; y: 4 + pb.pipH / 2 - 8; x: Math.round(Math.max(0, Math.min(pb.width - 16, pb.width * pb.frac - 8))) }
+    Loader { active: pb.groove && pb.thumb && !Theme.mxBleed; visible: active; y: 4 + pb.pipH / 2 - 8; x: Math.round(Math.max(0, Math.min(pb.width - 16, pb.width * pb.frac - 8)))
+        sourceComponent: RosePearl { } }
 
     Canvas {
         id: cv

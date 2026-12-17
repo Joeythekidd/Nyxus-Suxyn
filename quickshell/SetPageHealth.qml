@@ -457,30 +457,30 @@ SetPage {
             SetButton { text: qsTr("Services"); icon: "gear"; onClicked: Bus.openSettings("services") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("This machine, right now")
-        summary: page.statusWord
-        summaryTone: page.statusTone
-        tone: page.tone
-        note: qsTr("Every row is checked on this computer; nothing here uses the internet. ")
-              + qsTr("A warning is a note, a failure names what is broken and the line under it is the fix.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("This machine, right now")
+            summary: page.statusWord
+            summaryTone: page.statusTone
+            tone: page.tone
+            note: qsTr("Every row is checked on this computer; nothing here uses the internet. ")
+                  + qsTr("A warning is a note, a failure names what is broken and the line under it is the fix.")
 
-        SetRow {
-            icon: "heart"
-            title: qsTr("Health")
-            sub: page.headlineCaption()
+            SetRow {
+                icon: "heart"
+                title: qsTr("Health")
+                sub: page.headlineCaption()
 
-            SetButton {
-                text: qsTr("Check again")
-                icon: "refresh"
-                tone: page.tone
-                busy: doctorProc.running || statusProc.running
-                busyText: qsTr("Checking…")
-                onClicked: page.refresh()
+                SetButton {
+                    text: qsTr("Check again")
+                    icon: "refresh"
+                    tone: page.tone
+                    busy: doctorProc.running || statusProc.running
+                    busyText: qsTr("Checking…")
+                    onClicked: page.refresh()
+                }
             }
-        }
-    }
+        } }
 
     SetCard {
         heading: qsTr("Upkeep")

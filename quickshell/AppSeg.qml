@@ -108,8 +108,10 @@ FocusScope {
                 Accessible.onPressAction: seg.selected(chip.modelData.value)
                 // 12-11 CRYSTAL OVER (owner ref: the dark glass menu): the chosen segment is a crystal pill - the Raised
                 // black under clear glass with the cream on-rim - in its Deep track
-                LitRim { mx: Theme.mx; visible: !Theme.mxBleed && Theme.threeBlacks && Theme.litRims && chip.on && !(Theme.rose && Theme.crystalCover && Theme.crystalCoverSeg); anchors.fill: parent; radius: chip.radius; on: true }
-                CrystalCover { mx: Theme.mx; visible: !Theme.mxBleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && chip.on; anchors.fill: parent; radius: chip.radius; on: true; sweepDepth: 0.25; sweepX: 0.06 }
+                Loader { active: !Theme.mxBleed && Theme.threeBlacks && Theme.litRims && chip.on && !(Theme.rose && Theme.crystalCover && Theme.crystalCoverSeg); visible: active; anchors.fill: parent
+                    sourceComponent: LitRim { mx: Theme.mx; radius: chip.radius; on: true } }
+                Loader { active: !Theme.mxBleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && chip.on; visible: active; anchors.fill: parent
+                    sourceComponent: CrystalCover { mx: Theme.mx; radius: chip.radius; on: true; sweepDepth: 0.25; sweepX: 0.06 } }
                 HoverHandler { id: chipHov; cursorShape: Qt.PointingHandCursor }
                 TapHandler { id: chipTap; onTapped: seg.selected(chip.modelData.value) }
             }

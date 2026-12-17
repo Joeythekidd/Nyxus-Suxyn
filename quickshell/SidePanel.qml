@@ -54,7 +54,9 @@ PanelWindow {
     implicitHeight: root.cardH
     exclusiveZone: 0
     color: "transparent"
-    visible: !Prefs.arcadeMode
+    // Q-010f: mapped again after an unplug closes it (see SurfaceKeeper.qml)
+    SurfaceKeeper { id: surfKeep; window: root }
+    visible: surfKeep.gen >= 0 && !Prefs.arcadeMode
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.namespace: "nyxus-side"
     WlrLayershell.keyboardFocus: root.open ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
@@ -220,7 +222,7 @@ PanelWindow {
     }
     function tileSub(k) {
         switch (k) {
-        case "wifi": return !Sys.wifiOn ? qsTr("Off") : NetWatch.portal ? qsTr("Sign in") : (Sys.wifiName || qsTr("On"));
+        case "wifi": return !Sys.wifiOn ? qsTr("Off") : NetWatch.portal ? qsTr("Sign in") : (Sys.wifiConnected ? Sys.wifiName : qsTr("On"));
         case "airplane": return NetWatch.apBusy ? qsTr("Working…") : NetWatch.airplanePartial ? qsTr("Partly on") : (NetWatch.airplaneOn ? qsTr("On") : qsTr("Off"));
         case "nearby": return !NearbyShare.enabled ? qsTr("Off") : NearbyShare.error !== "" ? qsTr("Unavailable") : !NearbyShare.ready ? qsTr("Starting…")
                               : NearbyShare.deviceCount > 0 ? qsTr("%1 nearby").arg(NearbyShare.deviceCount) : qsTr("Visible");

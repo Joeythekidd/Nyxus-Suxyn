@@ -164,10 +164,10 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumHeight: 22
-                        values: win.hist["gpu:" + modelData.slot] || []
+                        values: win ? win.hist["gpu:" + modelData.slot] || [] : []      // (the window may be let go while this still updates)
                         lo: 0
                         hi: 100
-                        visible: (win.hist["gpu:" + modelData.slot] || []).length > 1
+                        visible: values.length > 1
                         on: FaceKit.instAcc
                     }
                 }

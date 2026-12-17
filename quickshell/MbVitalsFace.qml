@@ -36,11 +36,18 @@ Item {
     property bool statsAll: vf.sz === 2
     readonly property int statsShown: vf.statsAll ? vf.statsList.length : Math.min(6, vf.statsList.length)
     // the painters' tokens
-    readonly property var bag: ({ trk: Theme.mbTrk, core: Theme.mbCore, stem: Theme.glassRich, meter: Theme.glassTone && !Theme.glassRich, t2: Theme.mbT2, arc: Theme.mbArcFade, line: Theme.mbLineFade, at: Theme.mbFadeAt })
+    readonly property var bag: ({ trk: Theme.mbTrk, core: Theme.mbCore, stem: Theme.glassRich, meter: Theme.glassTone && !Theme.glassRich, t2: Theme.mbT2, arc: Theme.mbArcFade, line: Theme.mbLineFade, at: Theme.mbFadeAt, hot: Theme.lmHot, blend: Theme.lmTwoTone ? [Theme.lmBlendFrom, Theme.lmBlendTo] : null, coreHot: Theme.lmTwoTone ? Theme.mxHotAt : 0 })
 
     function axisOf(top) {
         var m = /([0-9.]+)\s*[–-]\s*([0-9.]+)/.exec(top || "");
         return m ? [m[2], m[1]] : [qsTr("pk"), "0"];
+    }
+    // two-tone-1212: one signal per fact. A gauge that runs hot carries the tag itself (and its arc turns the colour), so
+    // the card's own tag and the tag on that reading's graph title would only say it again.
+    readonly property bool gaugeHot: {
+        var r = vf.wc.h("vitRings", []);
+        for (var i = 0; i < r.length; i++) if ((Number(r[i] && r[i].p) || 0) >= Theme.mxHotAt) return true;
+        return false;
     }
     function hotLegend(g) {
         if (!g || !g.legend) return false;
@@ -85,8 +92,8 @@ Item {
             Row {
                 x: parent.width - 4 - width; y: 1; height: 13
                 spacing: 7
-                MbDot { visible: vf.hasView && vf.view.inBand; y: 4 }
-                MbHot { visible: vf.hasView && !vf.view.inBand; y: 0 }
+                MbDot { visible: vf.hasView && vf.view.inBand; y: 4; tone: "plain" }
+                MbHot { visible: vf.hasView && !vf.view.inBand && !(Theme.lmTwoTone && vf.gaugeHot); y: 0 }
                 MbT { y: dy; visible: vf.hasView && vf.view.up !== ""; text: vf.hasView ? qsTr("Up %1").arg(vf.view.up) : ""; px: 10.5; tone: 3; track: 0.04 }
             }
         }
@@ -123,9 +130,10 @@ Item {
                             MxEase { id: rgE; to: rgw.pv }
                             readonly property bool hot: rgw.hot
                             readonly property var bag: vf.bag
-                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                            canvasSize: Qt.size(width, height)
                             renderTarget: Canvas.Image
+                            onDprChanged: requestPaint()      // canvasSize is in item units: the Canvas applies the screen's scale itself (times dpr tore it on a live change)
                             onPChanged: requestPaint()
                             onHotChanged: requestPaint()
                             onBagChanged: requestPaint()
@@ -179,9 +187,9 @@ Item {
                         id: gdHead
                         x: 4; y: 16; width: parent.width - 8; height: gd.headH
                         MbT { id: gdTitle; y: gd.o + dy; text: gd.g ? gd.g.title : ""; px: 9; tone: 2; track: 0.28; caps: true; font.weight: Font.Medium }
-                        MbHot { id: gdHot; visible: gd.hot; x: gdTitle.width + 4; y: gd.o }
+                        MbHot { id: gdHot; visible: gd.hot && !(Theme.lmTwoTone && vf.gaugeHot); x: gdTitle.width + 4; y: gd.o }
                         // a long network name gives way to the readings, it never runs under them
-                        MbT { visible: gd.hasNote && width >= 24; x: gdTitle.width + 8 + (gd.hot ? gdHot.width + 6 : 0); y: dy
+                        MbT { visible: gd.hasNote && width >= 24; x: gdTitle.width + 8 + (gdHot.visible ? gdHot.width + 6 : 0); y: dy
                             text: gd.g && gd.g.note ? gd.g.note : ""; px: 10; tone: 3; track: 0.02
                             elide: Text.ElideRight; width: Math.max(0, Math.min(Math.ceil(implicitWidth), gdHead.width - x - gdLegend.width - 8)) }
                         Row {
@@ -194,7 +202,7 @@ Item {
                                     required property int index
                                     readonly property var it: gd.g.legend[lg.index]
                                     spacing: 6; height: 13
-                                    MbDot { y: 4; hollow: lg.it.tone !== 0 }
+                                    MbDot { y: 4; hollow: lg.it.tone !== 0; tone: "plain" }      // a graph legend is a reading, not a state
                                     MbT { y: dy; text: lg.it.text; px: 10.5; tone: lg.it.tone === 0 ? 0 : 2 }
                                 }
                             }
@@ -209,9 +217,10 @@ Item {
                         Canvas {
                             id: ch
                             anchors.fill: parent
-                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                            canvasSize: Qt.size(width, height)
                             renderTarget: Canvas.Image
+                            onDprChanged: requestPaint()
                             property var gs: gd.g
                             readonly property var bag: vf.bag
                             readonly property var tip: {
@@ -241,9 +250,10 @@ Item {
                         Canvas {
                             id: cr
                             x: 9; y: 7; width: parent.width - 18; height: 18
-                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                            canvasSize: Qt.size(width, height)
                             renderTarget: Canvas.Image
+                            onDprChanged: requestPaint()
                             property var cs: gd.g && gd.g.cores ? gd.g.cores : []
                             readonly property var bag: vf.bag
                             onCsChanged: requestPaint()
@@ -390,9 +400,10 @@ Item {
                 anchors.fill: parent
                 property var samples: vf.hasView ? [] : vf.wc.h("vitTrace", [])
                 readonly property var bag: vf.bag
-                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                canvasSize: Qt.size(width * dpr, height * dpr)
+                readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                canvasSize: Qt.size(width, height)
                 renderTarget: Canvas.Image
+                onDprChanged: requestPaint()
                 onSamplesChanged: requestPaint()
                 onBagChanged: requestPaint()
                 onWidthChanged: requestPaint()

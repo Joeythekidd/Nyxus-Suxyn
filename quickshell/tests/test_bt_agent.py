@@ -150,7 +150,7 @@ class BtAgentTest(unittest.TestCase):
         self.call("RequestConfirmation", D1, [123456])
         r = self.request()
         self.assertEqual((r["kind"], r["code"], r["name"], r["address"], r["icon"]),
-                         ("confirm", "123456", "Sam's Pods", "AA:BB:CC:DD:EE:01", "audio-headphones"))
+                         ("confirm", "123456", "Joey's Pods", "AA:BB:CC:DD:EE:01", "audio-headphones"))
         self.assertTrue(r["device"].endswith(D1))
         self.agent.send({"cmd": "accept", "id": r["id"]})
         self.assertEqual(self.result("RequestConfirmation")["ev"], "reply")

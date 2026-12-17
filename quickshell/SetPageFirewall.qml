@@ -420,57 +420,57 @@ SetPage {
             SetButton { text: qsTr("All protections"); icon: "lock"; onClicked: Bus.openSettings("security") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Incoming")
-        tone: page.tone
-        note: qsTr("The firewall blocks unwanted connections from outside by default. Changing it may ask for your password.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Incoming")
+            tone: page.tone
+            note: qsTr("The firewall blocks unwanted connections from outside by default. Changing it may ask for your password.")
 
-        // TRK-3427: turning the firewall OFF carries the two-tap danger ladder; turning it on is one
-        // tap. ONE row: the state, and the one action it allows (the same row Security shows).
-        SetRow {
-            disc: page.fwState === "on" ? "security-high" : (page.fwState === "off" ? "security-low" : "security-medium")
-            icon: "shield"
-            implicitHeight: Theme.gramRowHero
-            title: qsTr("Firewall")
-            sub: page.fwState === "checking" ? qsTr("Checking…")
-                 : page.fwState === "on" ? qsTr("On · blocking unwanted connections from outside")
-                 : page.fwState === "stopped" ? qsTr("Set to on, but no firewall service is running · nothing is being blocked")
-                 : qsTr("Off · connections from outside are allowed")
+            // TRK-3427: turning the firewall OFF carries the two-tap danger ladder; turning it on is one
+            // tap. ONE row: the state, and the one action it allows (the same row Security shows).
+            SetRow {
+                disc: page.fwState === "on" ? "security-high" : (page.fwState === "off" ? "security-low" : "security-medium")
+                icon: "shield"
+                implicitHeight: Theme.gramRowHero
+                title: qsTr("Firewall")
+                sub: page.fwState === "checking" ? qsTr("Checking…")
+                     : page.fwState === "on" ? qsTr("On · blocking unwanted connections from outside")
+                     : page.fwState === "stopped" ? qsTr("Set to on, but no firewall service is running · nothing is being blocked")
+                     : qsTr("Off · connections from outside are allowed")
 
-            Row {   // a hidden control takes no room in the row (batch 4)
-                SetButton {
-                    visible: page.fwState !== "checking"
-                    text: page.fwState === "on" ? qsTr("Turn off") : (page.fwState === "stopped" ? qsTr("Start") : qsTr("Turn on"))
-                    danger: page.fwState === "on"
-                    confirmText: qsTr("Click again · connections from outside open")
-                    busy: apply.running
-                    onClicked: {
-                        var spec = "firewall=" + (page.fwState === "on" ? "off" : "on");
-                        page.applySpec = spec;
-                        apply.command = ["env", page.rootPath,   // TRK-3435
-                                         "/usr/bin/pkexec", "nyxus-secure", "apply", spec];
-                        apply.running = true;
+                Row {   // a hidden control takes no room in the row (batch 4)
+                    SetButton {
+                        visible: page.fwState !== "checking"
+                        text: page.fwState === "on" ? qsTr("Turn off") : (page.fwState === "stopped" ? qsTr("Start") : qsTr("Turn on"))
+                        danger: page.fwState === "on"
+                        confirmText: qsTr("Click again · connections from outside open")
+                        busy: apply.running
+                        onClicked: {
+                            var spec = "firewall=" + (page.fwState === "on" ? "off" : "on");
+                            page.applySpec = spec;
+                            apply.command = ["env", page.rootPath,   // TRK-3435
+                                             "/usr/bin/pkexec", "nyxus-secure", "apply", spec];
+                            apply.running = true;
+                        }
                     }
                 }
             }
-        }
 
-        SetRow {
-            visible: page.lastNote !== ""
-            icon: page.lastOk ? "check" : "warn"
-            title: page.lastOk ? qsTr("Done") : qsTr("Not changed")
-            sub: page.lastNote
-        }
+            SetRow {
+                visible: page.lastNote !== ""
+                icon: page.lastOk ? "check" : "warn"
+                title: page.lastOk ? qsTr("Done") : qsTr("Not changed")
+                sub: page.lastNote
+            }
 
-        SetRow {
-            icon: "shield"
-            title: qsTr("More protections")
-            sub: qsTr("System Shield, private DNS and address hiding are in Security")
-            navigates: true
-            onActivated: Bus.openSettings("security")
-        }
-    }
+            SetRow {
+                icon: "shield"
+                title: qsTr("More protections")
+                sub: qsTr("System Shield, private DNS and address hiding are in Security")
+                navigates: true
+                onActivated: Bus.openSettings("security")
+            }
+        } }
 
     SetCard {
         heading: qsTr("Allowed services and ports")

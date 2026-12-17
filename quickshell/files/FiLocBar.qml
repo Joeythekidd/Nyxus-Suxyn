@@ -15,8 +15,9 @@ Item {
     property alias pathInput: pathInput
     Layout.fillWidth: true
     Layout.preferredHeight: 36
+    HoverHandler { id: pathHov }   // field-rest-edge-1212: the path bar's rest rim (RoseFace asField) warms under the pointer
     RoseFace {
-        asField: true; edgeInk: pn.pathEdit ? Theme.swaRingInk : pn.isActive && win.split ? Theme.soften(Theme.swaWeave, 0.75) : "transparent"
+        asField: true; hot: pathHov.hovered; edgeInk: pn.pathEdit ? Theme.swaRingInk : pn.isActive && win.split ? Theme.soften(Theme.swaWeave, 0.75) : "transparent"
         anchors.left: parent.left
         anchors.right: filterField.left
         anchors.rightMargin: Theme.s3
@@ -143,6 +144,7 @@ Item {
             }
         }
     }
+    // field-rest-ok: the path bar's RoseFace (asField: true) above draws the rest rim; this input sits on it
     TextInput {
         id: pathInput
         visible: pn.pathEdit

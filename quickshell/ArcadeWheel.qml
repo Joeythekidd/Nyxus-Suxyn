@@ -5,7 +5,7 @@ import QtQuick
 import QtMultimedia
 import QtQuick.Effects
 
-// NYXUS ARCADE — the system wheel. docs/internal/ARCADE-CENTER.md Phase 2.
+// NYXUS ARCADE — the system wheel. docs/ARCADE-CENTER.md Phase 2.
 //
 // This replaces EmulationStation's carousel, and the reason it exists is in
 // the doc: "ES is a borrowed frontend sitting on top of our sky. The look we

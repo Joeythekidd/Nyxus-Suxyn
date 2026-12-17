@@ -1,6 +1,6 @@
 .pragma library
 
-// Mounted cabinets from docs/internal/FLOOR-LIBRARY.md. Logos are Blast art already
+// Mounted cabinets from docs/FLOOR-LIBRARY.md. Logos are Blast art already
 // on disk (quickshell/floor-art/). Game titles come from a local folder
 // scan later — never Steam/IGDB. Sega 32X reuses genesis.png; Blast ships
 // no 32X mark.

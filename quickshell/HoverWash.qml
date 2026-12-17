@@ -30,12 +30,36 @@ Item {
     property real _dim: pressed ? 1 : 0
     Behavior on _dim { NumberAnimation { duration: Theme.durHover; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
 
-    SmoothRect {
-        visible: !hw.rose
+    // settings-freeze-1212: the un-rose wash, sheen and dim (19 objects per row and button) exist only in a look that draws them
+    Loader {
+        active: !hw.rose
         anchors.fill: parent
-        radius: hw.radius
-        color: Theme.hoverWash
-        opacity: hw._lit
+        sourceComponent: Item {
+            SmoothRect {
+                anchors.fill: parent
+                radius: hw.radius
+                color: Theme.hoverWash
+                opacity: hw._lit
+            }
+            // sheen: a 1 px rule across the top, fading to nothing at both ends
+            Rectangle {
+                x: hw.radius; y: 1
+                width: Math.max(0, hw.width - 2 * hw.radius); height: 1
+                opacity: hw._lit
+                gradient: Gradient {
+                    orientation: Gradient.Horizontal
+                    GradientStop { position: 0.0; color: Theme.soften(Theme.hoverSheen, 0) }
+                    GradientStop { position: 0.5; color: Theme.hoverSheen }
+                    GradientStop { position: 1.0; color: Theme.soften(Theme.hoverSheen, 0) }
+                }
+            }
+            SmoothRect {
+                anchors.fill: parent
+                radius: hw.radius
+                color: Theme.pressDim
+                opacity: hw._dim
+            }
+        }
     }
     // ROSE: the lavender wash and the rim (no sheen, no dim plate: the press is the wash .55 + rim .95)
     Loader {
@@ -83,25 +107,5 @@ Item {
                 opacity: hw._lit * (0.62 + 0.33 * hw._dim)
             }
         }
-    }
-    // sheen: a 1 px rule across the top, fading to nothing at both ends
-    Rectangle {
-        visible: !hw.rose
-        x: hw.radius; y: 1
-        width: Math.max(0, hw.width - 2 * hw.radius); height: 1
-        opacity: hw._lit
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Theme.soften(Theme.hoverSheen, 0) }
-            GradientStop { position: 0.5; color: Theme.hoverSheen }
-            GradientStop { position: 1.0; color: Theme.soften(Theme.hoverSheen, 0) }
-        }
-    }
-    SmoothRect {
-        visible: !hw.rose
-        anchors.fill: parent
-        radius: hw.radius
-        color: Theme.pressDim
-        opacity: hw._dim
     }
 }

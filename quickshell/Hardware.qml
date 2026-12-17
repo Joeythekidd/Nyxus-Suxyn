@@ -18,7 +18,8 @@ AppWindow {
     open: Bus.hardwareOpen
     onDismissed: Bus.hardwareOpen = false
     implicitWidth: 1180
-    implicitHeight: 740
+    implicitHeight: 900                 // hw-hero-1212: the overview opens on the machine (300) where the tile row (112) was
+    sizeKey: "hardware-2"               // a size saved for the old layout is not carried over (its file is left as it is)
     minimumSize: Qt.size(860, 560)
 
     property string tab: "Overview"
@@ -695,7 +696,10 @@ AppWindow {
         onTriggered: win.refresh()
     }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "hardware"
         function ready(): string { return "ready"; }
         function engage(): string {

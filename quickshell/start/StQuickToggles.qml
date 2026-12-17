@@ -20,7 +20,7 @@ GridLayout {
 
     StCrystalChip { root: stRoot.root;
         glyph: "\uf1eb"
-        label: Sys.wifiOn ? (Sys.wifiName || qsTr("Wi-Fi")) : qsTr("Wi-Fi")
+        label: Sys.wifiOn && Sys.wifiConnected ? Sys.wifiName : qsTr("Wi-Fi")
         on: Sys.wifiOn
         onTapped: Bus.openFlyoutAt("wifi")
     }

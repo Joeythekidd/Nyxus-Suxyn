@@ -24,13 +24,20 @@ SmoothRect {
     border.color: !Theme.rose ? Theme.soften(tc, Theme.aRule)
                 : c.tone === "dim" ? Theme.soften(Theme.roseLavender, 0.20) : Theme.soften(tc, 0.42)
     MbPool { visible: c.bleed && !c._hotB; anchors.fill: parent; z: -1; kind: "soft"; radius: height / 2; wear: false; feather: [6, 2, 0.9] }
-    Rectangle { visible: c._hotB; anchors.fill: parent; z: -1; radius: height / 2; antialiasing: true; color: Theme.mbW }
+    // two-tone-1212: a failing state is white words on glass that blends from white into the red, rimmed in the red
+    Rectangle { visible: c._hotB; anchors.fill: parent; z: -1; radius: height / 2; antialiasing: true
+        color: Theme.lmTwoTone ? "transparent" : Theme.lmBad
+        border.width: Theme.lmTwoTone ? 1 : 0; border.color: Theme.soften(Theme.lmBad, 0.95)
+        Rectangle { visible: Theme.lmTwoTone; anchors.fill: parent; anchors.margins: 1; radius: height / 2; antialiasing: true
+            gradient: Gradient { orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: Theme.mbA(Theme.lmTagFrom) }
+                GradientStop { position: 1; color: Theme.soften(Theme.lmBad, Theme.lmTagTo) } } } }      // light-meaning-1212: a failing state is red
     Row {
         id: chipRow
         anchors.centerIn: parent; spacing: Theme.s2 + 2
         Rectangle { visible: !c.bleed; width: 6; height: 6; radius: 3; color: c.tc; anchors.verticalCenter: parent.verticalCenter }
-        MbDot { visible: c.bleed && !c._hotB; hollow: c.tone === "dim"; anchors.verticalCenter: parent.verticalCenter }
-        Text { textFormat: Text.PlainText; text: c.text; color: c._hotB ? Theme.mbK0 : c.bleed ? Theme.mbT1 : Theme.textValue; font.features: c.bleed ? ({ "tnum": 1 }) : ({}); font.weight: c._hotB ? Font.DemiBold : Font.Normal; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
+        MbDot { visible: c.bleed && !c._hotB; hollow: c.tone === "dim"; tone: c.tone === "warn" ? "hot" : "live"; anchors.verticalCenter: parent.verticalCenter }
+        Text { textFormat: Text.PlainText; text: c.text; color: c._hotB ? (Theme.lmTwoTone ? Theme.mbW : Theme.mbK0) : c.bleed ? Theme.mbT1 : Theme.textValue; font.features: c.bleed ? ({ "tnum": 1 }) : ({}); font.weight: c._hotB ? Font.DemiBold : Font.Normal; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             renderType: Theme.textCrisp; anchors.verticalCenter: parent.verticalCenter }
     }
 }

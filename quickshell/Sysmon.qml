@@ -1438,7 +1438,10 @@ AppWindow {
         onTriggered: win.onTick()
     }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "sysmon"
         function ready(): string { return "ready"; }
         function engage(): string {

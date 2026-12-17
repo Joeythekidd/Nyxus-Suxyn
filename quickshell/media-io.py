@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fcntl
 import hashlib
+import copy
 import json
 import os
 import re
@@ -2812,6 +2813,9 @@ def _ee_preset(plan: dict) -> dict:
         "pitch-right": 0.0,
         "bypass": not on,
         "left": left,
+        # EasyEffects 8.3.3 reads BOTH channel blocks even with split-channels off; a preset
+        # without "right" fails with "key 'right' not found" (red bar at login, 12-12).
+        "right": copy.deepcopy(left),
     }
     enh = {
         "amount": plan["enh_amount"],

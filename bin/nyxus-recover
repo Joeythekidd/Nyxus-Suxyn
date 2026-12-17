@@ -16,7 +16,7 @@
 #                      verb); until it exists, lists snapper snapshots and
 #                      prints the manual command instead of guessing
 #     reinstall        re-install the shell packages from the [nyxus] channel
-#                      (nyxus-shell nyxus-tools nyxus-apps nyxus-settings-defaults),
+#                      (nyxus-shell nyxus-scripts nyxus-theme nyxus-system),
 #                      after `nyxus-verify-installed` says what is broken
 #     doctor           the health report (nyxus-doctor)
 #     grub             rebuild the boot menu (grub-mkconfig), restoring the
@@ -151,8 +151,13 @@ do_rollback() {
   if command -v snapper >/dev/null 2>&1; then
     elev snapper list 2>/dev/null || say "(snapper has no config on this system — no snapshots were taken)"
     rule
-    say "Manual rollback of the whole system to snapshot N:"
-    say "  sudo snapper rollback N     # then reboot"
+    say "Put the whole system back to restore point N:"
+    if grep -Eqs '(^|[[:space:]])rootflags=[^[:space:]]*(subvol|subvolid)=' /proc/cmdline \
+       || awk '$1 !~ /^#/ && $2 == "/" && $3 == "btrfs" && $4 ~ /(^|,)(subvol|subvolid)=/ {f=1} END{exit !f}' /etc/fstab 2>/dev/null; then
+      say "(this machine boots a fixed subvol=@, so 'snapper rollback' would change nothing here)"
+    fi
+    say "  sudo nyxus-undo preview --pair N..0           # what would change"
+    say "  sudo nyxus-undo apply --pair N..0 --confirm   # safety snapshot first, then restart"
     say "Restore files only (no reboot): browse /.snapshots/N/snapshot/"
   else
     say "snapper is not installed — this install has no snapshot rollback."
@@ -169,19 +174,8 @@ do_reinstall() {
   else
     say "(no nyxus-verify-installed on this build — skipping the self-check)"
   fi
-  # The package names the build actually produces (packaging/*/PKGBUILD).
-  # Only names the configured repos can resolve are passed to pacman, so one
-  # package the channel does not carry never aborts the whole reinstall.
-  local want=(nyxus-shell nyxus-tools nyxus-apps nyxus-settings-defaults) pkgs=() p
+  local pkgs=(nyxus-shell nyxus-scripts nyxus-theme nyxus-system)
   if grep -qE '^\[nyxus\]' /etc/pacman.conf 2>/dev/null; then
-    for p in "${want[@]}"; do
-      if pacman -Si "${p}" >/dev/null 2>&1; then pkgs+=("${p}"); else say "(${p} is not offered by the configured repositories - skipped)"; fi
-    done
-    if (( ${#pkgs[@]} == 0 )); then
-      say "The [nyxus] channel is configured but offers none of: ${want[*]}"
-      say "Run  nyxus-update  (or  pacman -Syu) to refresh the package lists, then try again."
-      return 1
-    fi
     say "Re-installing the shell packages from the [nyxus] channel:"
     say "  ${pkgs[*]}"
     elev pacman -S "${pkgs[@]}"

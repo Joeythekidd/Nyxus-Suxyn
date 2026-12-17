@@ -340,6 +340,7 @@ Item {
     }
     Process {
         id: watcher
+        property bool slotIgnore: true         // AppSlot may let Viewer go while this file watcher runs (it starts again with the app)
         running: false
         stdout: SplitParser {
             onRead: function (data) {

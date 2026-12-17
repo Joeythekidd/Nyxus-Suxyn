@@ -93,8 +93,8 @@ PROP_RE = re.compile(
 # above already catches those, since `label:` is in the list.
 
 CAT_ENTRY_RE = re.compile(
-    r"\{\s*key:\s*\"(?P<key>[a-z0-9_-]+)\"\s*,\s*title:\s*qsTr\(\s*\"(?P<title>(?:\\.|[^\"])*)\"\s*\)"
-    r".*?blurb:\s*qsTr\(\s*\"(?P<blurb>(?:\\.|[^\"])*)\"\s*\)"
+    r"\{\s*key:\s*\"(?P<key>[a-z0-9_-]+)\"\s*,\s*title:\s*qsTr\(\s*\"(?P<title>(?:\\.|[^\"\\])*)\"\s*\)"
+    r".*?blurb:\s*qsTr\(\s*\"(?P<blurb>(?:\\.|[^\"\\])*)\"\s*\)"
     r".*?page:\s*\"(?P<page>SetPage[A-Za-z0-9]+\.qml)\"",
     re.S,
 )

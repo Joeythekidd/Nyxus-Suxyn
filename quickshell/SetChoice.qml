@@ -226,10 +226,11 @@ Item {
     // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): the options sit in a soft black track pool; the chosen one is the deepest
     // pool (+ white text), hover deepens and spreads, focus = a 1.5 px white ring round the track. Value pill = a deep pool.
     readonly property bool bleed: Theme.mxBleed
-    MbPool { visible: choice.bleed && choice.segmented; anchors { fill: segRow; margins: -3 } kind: "tile"; plain: false; radius: Theme.r1 + 3; wear: false
-        feather: Theme.mbRow; focused: choice.activeFocus }
-    MatteWell { mx: Theme.mx; visible: !choice.bleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && choice.segmented
-        anchors { fill: segRow; margins: -3 } radius: Theme.r1 + 3; grain: false }
+    Loader { active: choice.bleed && choice.segmented; visible: active; anchors { fill: segRow; margins: -3 }
+        sourceComponent: MbPool { kind: "tile"; plain: false; radius: Theme.r1 + 3; wear: false
+            feather: Theme.mbRow; focused: choice.activeFocus } }
+    Loader { active: !choice.bleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && choice.segmented; visible: active; anchors { fill: segRow; margins: -3 }
+        sourceComponent: MatteWell { mx: Theme.mx;  radius: Theme.r1 + 3; grain: false } }
     Row {
         id: segRow
         visible: choice.segmented
@@ -281,8 +282,10 @@ Item {
                 }
                 // 12-11 CRYSTAL OVER (owner ref: the dark glass menu): the chosen segment is a crystal pill - the Raised
                 // black under clear glass with the cream on-rim - in its Deep track
-                LitRim { mx: Theme.mx; visible: !choice.bleed && Theme.threeBlacks && Theme.litRims && seg.on && !(Theme.rose && Theme.crystalCover && Theme.crystalCoverSeg); anchors.fill: parent; radius: seg.radius; on: true }
-                CrystalCover { mx: Theme.mx; visible: !choice.bleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && seg.on; anchors.fill: parent; radius: seg.radius; on: true; sweepDepth: 0.25; sweepX: 0.06 }
+                Loader { active: !choice.bleed && Theme.threeBlacks && Theme.litRims && seg.on && !(Theme.rose && Theme.crystalCover && Theme.crystalCoverSeg); visible: active; anchors.fill: parent
+                    sourceComponent: LitRim { mx: Theme.mx; radius: seg.radius; on: true } }
+                Loader { active: !choice.bleed && Theme.rose && Theme.threeBlacks && Theme.crystalCover && Theme.crystalCoverSeg && seg.on; visible: active; anchors.fill: parent
+                    sourceComponent: CrystalCover { mx: Theme.mx; radius: seg.radius; on: true; sweepDepth: 0.25; sweepX: 0.06 } }
                 HoverHandler { id: segHov; enabled: choice.enabled; cursorShape: Qt.PointingHandCursor }
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: seg.modelData.label
@@ -314,68 +317,65 @@ Item {
         shown: Theme.rose && choice.activeFocus && !choice.segmented && !choice.bleed     // off: the pill draws its own ring
         anchors.fill: btn
     }
-    RoseFace {
-        id: btn
-        bare: choice.bleed
-        inkBody: choice._opts.length > 0
-        rimRest: choice._opts.length > 0 ? Theme.rimRest : 0
-        hot: btnHov.hovered || menu.open; pressed: btnTap.pressed; small: true
-        edgeInk: choice._opts.length === 0 ? "transparent" : choice.activeFocus ? Theme.ringInk : hot ? Theme.soften(Theme.weave, 0.5) : "transparent"; edgeInkW: choice.activeFocus ? Theme.focusW : 1
-        visible: !choice.segmented
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        // content-fit, as the approved pill is: the chevron follows the value (no fixed width)
-        implicitWidth: 2 * Math.ceil((Math.min(btnText.implicitWidth, 260) + Theme.s6 * 2 + 12) / 2)
-        width: implicitWidth
-        height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
-        radius: Theme.r1
-        color: choice._opts.length === 0 ? "transparent"
-             : Theme.soften(Theme.swLabel, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
-        border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? Theme.focusW : 1)
-        border.color: choice.activeFocus ? Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
-                    : (btnHov.hovered || menu.open) ? Theme.soften(Theme.weave, 0.5)
-                    : Theme.soften(Theme.seamInk, Theme.aStrong)
+    Loader { id: btn; active: !choice.segmented; visible: active; anchors { right: parent.right; verticalCenter: parent.verticalCenter } height: choice.small ? Theme.instBtnHSm : Theme.instBtnH
+        sourceComponent: RoseFace {
+            bare: choice.bleed
+            inkBody: choice._opts.length > 0
+            rimRest: choice._opts.length > 0 ? Theme.rimRest : 0
+            hot: btnHov.hovered || menu.open; pressed: btnTap.pressed; small: true
+            edgeInk: choice._opts.length === 0 ? "transparent" : choice.activeFocus ? Theme.ringInk : hot ? Theme.soften(Theme.weave, 0.5) : "transparent"; edgeInkW: choice.activeFocus ? Theme.focusW : 1
+            // content-fit, as the approved pill is: the chevron follows the value (no fixed width)
+            implicitWidth: 2 * Math.ceil((Math.min(btnText.implicitWidth, 260) + Theme.s6 * 2 + 12) / 2)
+            radius: Theme.r1
+            color: choice._opts.length === 0 ? "transparent"
+                 : Theme.soften(Theme.swLabel, (btnHov.hovered || btnTap.pressed || menu.open) ? Theme.aRim : Theme.aWash)
+            border.width: choice._opts.length === 0 ? 0 : (choice.activeFocus ? Theme.focusW : 1)
+            border.color: choice.activeFocus ? Theme.soften(Theme.weave, Theme.focusA > 0.85 ? Theme.focusA : 0.85)     // copper weave
+                        : (btnHov.hovered || menu.open) ? Theme.soften(Theme.weave, 0.5)
+                        : Theme.soften(Theme.seamInk, Theme.aStrong)
 
-        MbPool { visible: choice.bleed && choice._opts.length > 0; anchors.fill: parent; z: -1; kind: "deep"; radius: 10; wear: false; feather: [10, 4, 1]
-            hover: btnHov.hovered || menu.open || btnTap.pressed; focused: choice.activeFocus }
-        Text {
-            renderType: Theme.textCrisp
-            id: btnText
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.s6
-            anchors.right: chev.left
-            anchors.rightMargin: Theme.s2
-            anchors.verticalCenter: parent.verticalCenter
-            text: choice.shown(choice.currentLabel)
-            color: choice.bleed ? (choice._opts.length === 0 ? Theme.mbT3 : Theme.mbW) : choice._opts.length === 0 ? Theme.textSoft : Theme.textValue
-            font.family: choice.bleed ? Theme.fUi : Theme.fNum
-            font.pixelSize: Theme.tBody
-            elide: Text.ElideRight
-        }
-        Text {
-            renderType: Theme.textCrisp
-            id: chev
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.s4 + 2
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: -2
-            text: "⌄"
-            visible: choice._opts.length > 0          // nothing to open: no chevron that promises a list
-            font.family: Theme.fUi
-            font.pixelSize: Theme.tHead
-            color: choice.bleed ? (btnHov.hovered || menu.open || choice.activeFocus ? Theme.mbW : Theme.mbT2) : btnHov.hovered || menu.open || choice.activeFocus ? Theme.textValue : Theme.textSoft
-        }
-        HoverHandler {
-            id: btnHov
-            enabled: choice.enabled && choice._opts.length > 0
-            cursorShape: Qt.PointingHandCursor
-        }
-        TapHandler {
-            id: btnTap
-            enabled: choice.enabled && choice._opts.length > 0
-            onTapped: menu.open ? menu.close() : menu.show()
-        }
-    }
+            MbPool { visible: choice.bleed && choice._opts.length > 0; anchors.fill: parent; z: -1; kind: "deep"; radius: 10; wear: false; feather: [10, 4, 1]
+                hover: btnHov.hovered || menu.open || btnTap.pressed; focused: choice.activeFocus }
+            // field-rest-edge-1212: a dropdown's value box shows its shape at rest, like a text field (white hairline; the focus ring is the pool's)
+            FieldRim { visible: choice.bleed && choice._opts.length > 0 && !choice.activeFocus; radius: 10; hot: btnHov.hovered || menu.open }
+            Text {
+                renderType: Theme.textCrisp
+                id: btnText
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.s6
+                anchors.right: chev.left
+                anchors.rightMargin: Theme.s2
+                anchors.verticalCenter: parent.verticalCenter
+                text: choice.shown(choice.currentLabel)
+                color: choice.bleed ? (choice._opts.length === 0 ? Theme.mbT3 : Theme.mbW) : choice._opts.length === 0 ? Theme.textSoft : Theme.textValue
+                font.family: choice.bleed ? Theme.fUi : Theme.fNum
+                font.pixelSize: Theme.tBody
+                elide: Text.ElideRight
+            }
+            Text {
+                renderType: Theme.textCrisp
+                id: chev
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.s4 + 2
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: -2
+                text: "⌄"
+                visible: choice._opts.length > 0          // nothing to open: no chevron that promises a list
+                font.family: Theme.fUi
+                font.pixelSize: Theme.tHead
+                color: choice.bleed ? (btnHov.hovered || menu.open || choice.activeFocus ? Theme.mbW : Theme.mbT2) : btnHov.hovered || menu.open || choice.activeFocus ? Theme.textValue : Theme.textSoft
+            }
+            HoverHandler {
+                id: btnHov
+                enabled: choice.enabled && choice._opts.length > 0
+                cursorShape: Qt.PointingHandCursor
+            }
+            TapHandler {
+                id: btnTap
+                enabled: choice.enabled && choice._opts.length > 0
+                onTapped: menu.open ? menu.close() : menu.show()
+            }
+        } }
 
     // ── the menu ────────────────────────────────────────────────────────
     // Created into the window's content item on demand and destroyed on close,

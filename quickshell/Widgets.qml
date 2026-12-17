@@ -53,6 +53,7 @@ Scope {
     property bool locked: false
 
     // ══ which widgets, in what order ═════════════════════════════════════════════════════════════════
+    readonly property var column: colLd.item          // the widget column, once loaded (login-speed-1213: see colLd)
     readonly property var defaultOrder: ["clock", "vitals", "sticky", "calendar", "weather", "nowplaying"]
     readonly property string orderKey: SettingsStore.stringValue("widget_order", "")
     readonly property bool orderCustom: root.orderKey !== ""
@@ -274,8 +275,9 @@ Scope {
     }
     // once when the card appears, then every 10 minutes (a DST change), and when the Clock window closes
     // (its zone list may have changed)
+    // Q-002c: not while away (each run is a python start); triggeredOnStart refreshes it when input ends it
     Timer {
-        running: root.on("clock")
+        running: root.on("clock") && !AwayWatch.away
         interval: 600000; repeat: true; triggeredOnStart: true
         onTriggered: { zoneProc.running = false; zoneProc.running = true; }
     }
@@ -328,7 +330,7 @@ Scope {
     // network down/up, disk read/write, temperature, battery), the top consumers, the machine rows and the small
     // facts. VitalsModel.js turns them into `vitView`; WidgetColumn's vitals face only draws it.
     //  · From Sys, as before: the 2 s history (Sys.histCpu/Mem/Temp/Net) and every reading. No second CPU/RAM sampler.
-    //  · From sysmon-io.py (the Hardware app's own backend), one `snapshot` every 8 s while this card is on screen and (3 s -> 8 s, lead 2026-11-29: it shells out to nvidia-smi and the MSI runs hot)
+    //  · From sysmon-io.py (the Hardware app's own backend), one reading every 8 s (`stream`) while this card is on screen and (3 s -> 8 s, lead 2026-11-29: it shells out to nvidia-smi and the MSI runs hot)
     //    not locked: what Sys does not keep - processes, per-core, disk and network throughput, GPU, swap, load.
     //    It keeps its OWN baseline file (a private XDG_RUNTIME_DIR), so it never skews the Hardware app's deltas.
     //  · Ported from the first desktop widgets (the owner approved): the state light (inBand), the near/at-limit bands, the
@@ -350,25 +352,41 @@ Scope {
     }
     Process {
         id: vsProc
-        command: ["python3", Quickshell.shellPath("sysmon-io.py"), "snapshot", "12"]
+        // Q-002: one helper for as long as the card is up (a JSON line every 8 s), not a python start per sample.
+        // It keeps its counters in memory, so the private baseline file is only read once at its start.
+        running: root.on("vitals") && root._vsWant && !AwayWatch.away      // nobody there: it rests, and reads at once on return
+        command: ["setpriv", "--pdeathsig", "TERM", "python3", Quickshell.shellPath("sysmon-io.py"), "stream", "8000", "12"]
         environment: ({ "XDG_RUNTIME_DIR": (Quickshell.env("XDG_RUNTIME_DIR") || "") + "/vitals-card" })
-        stdout: StdioCollector {
-            onStreamFinished: {
+        onExited: code => {
+            if (!root.on("vitals") || AwayWatch.away)
+                return;
+            console.warn("[Widgets] vitals stream ended (" + code + "), starting it again in 8 s");
+            root._vsWant = false;
+            vsRetry.restart();
+        }
+        stdout: SplitParser {
+            onRead: line => {
                 try {
-                    var j = JSON.parse(String(this.text));
+                    var j = JSON.parse(line);
                     if (!j || j.ok === false) return;
+                    // Q-002c: away, the card was not asked; keep the last GPU reading on screen
+                    if (AwayWatch.away && root.vsSnap && root.vsSnap.gpus) { j.gpu = root.vsSnap.gpu; j.gpus = root.vsSnap.gpus; }
                     root.vsHist = VitalsModel.ingest(root.vsHist, j);
                     root.vsSnap = j;
                 } catch (e) { console.warn("[Widgets] vitals snapshot parse failed: " + e); }
             }
         }
     }
-    Timer {
-        interval: 8000
-        repeat: true
-        running: root.on("vitals")
-        triggeredOnStart: true
-        onTriggered: if (!vsProc.running) vsProc.running = true
+    property bool _vsWant: true
+    Timer { id: vsRetry; interval: 8000; onTriggered: root._vsWant = true }
+    Connections {
+        target: AwayWatch
+        function onAwayChanged() {
+            if (AwayWatch.away) return;
+            // the vitals stream and the timers above start again by themselves and read at once
+            if (root.on("nowplaying") && MediaSource.hasPlayer && !mpStat.running) mpStat.running = true;
+            if (root.on("weather") && !root.wxHas) wxFile.reload();
+        }
     }
     readonly property string vsBatText: {
         if (!Sys.hasBattery) return "";
@@ -396,7 +414,7 @@ Scope {
         diskPercent: Sys.diskPercent, diskText: Sys.diskText, uptimeText: Sys.uptimeText,
         hasNet: Sys.hasNet, netText: Sys.netText,
         linkDetail: Sys.netIfaces > 0 && Sys.netUp === 0 ? qsTr("down")
-                    : (Sys.netKind === "wired" ? qsTr("Wired") : (Sys.wifiOn && Sys.wifiName.length > 0 ? Sys.wifiName : qsTr("Wired"))),
+                    : (Sys.netKind === "wired" ? qsTr("Wired") : (Sys.wifiOn && Sys.wifiConnected && Sys.wifiName.length > 0 ? Sys.wifiName : qsTr("Wired"))),
         hasTemp: Sys.hasTemp, tempC: Sys.tempC, hasGpu: Sys.hasGpu, gpuPercent: Sys.gpuPercent,
         cpuTempC: Sys.cpuTempC, gpuTempC: Sys.gpuTempC, memTempC: Sys.memTempC, caseTempC: Sys.caseTempC,
         cpuFanRpm: Sys.cpuFanRpm, gpuFanRpm: Sys.gpuFanRpm,
@@ -408,7 +426,13 @@ Scope {
         soundText: Sys.playbackSink !== null ? Sys.sinkLabel(Sys.playbackSink) : "", soundMuted: Sys.muted,
         btText: root.vsBtText
     })
-    readonly property var vitView: VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys })
+    // Built once per reading (Q-002): one 2 s tick of Sys sets five properties, and each of them used to rebuild the view
+    // and every row, number and graph drawn from it. `callLater` folds them into one build, in the same event-loop turn.
+    property var vitView: VitalsModel.build({ snap: null, hist: ({}), sys: root.vsSys })      // until the first reading
+    function _vitBuild() { root.vitView = VitalsModel.build({ snap: root.vsSnap, hist: root.vsHist, sys: root.vsSys }); }
+    onVsSysChanged: Qt.callLater(root._vitBuild)
+    onVsHistChanged: Qt.callLater(root._vitBuild)
+    onVsSnapChanged: Qt.callLater(root._vitBuild)
     readonly property var vitCopyExtra: VitalsModel.copyExtra(root.vitView)
     // ══ end of the enriched VITALS block ════════════════════════════════════════════════════════════════
 
@@ -586,7 +610,7 @@ Scope {
     // Disk -> card. Never while the line has the caret (a reload must not eat a keystroke), and it never
     // marks the note "saved": only a real write does that.
     function hydrateNote() {
-        if (column.editing) return;
+        if (column && column.editing) return;
         var t = stickyFile.text() || "";
         if (root.rawText !== t) root.load(t);
     }
@@ -630,6 +654,7 @@ Scope {
     IpcHandler {
         target: "widgets"
         function state(): string {
+            if (!column) return JSON.stringify({ loading: true });
             return JSON.stringify({ shown: column.shownNow(), y: Math.round(column.contentY),
                 contentH: Math.round(column.contentHeight), viewH: Math.round(column.height),
                 dimmed: column.dimmed, editing: column.editing, dragging: column.dragSlug,
@@ -637,6 +662,7 @@ Scope {
                 sweepSteps: (function () { var f = column.faceFor("clock"); return f && f.sweepSteps !== undefined ? f.sweepSteps : -1; })() });
         }
         function scroll(y: int): string {
+            if (!column) return "loading";
             var hi = Math.max(-Theme.s6, column.contentHeight - column.height + Theme.s6);
             column.contentY = Math.max(-Theme.s6, Math.min(hi, y));
             return String(Math.round(column.contentY));
@@ -662,6 +688,7 @@ Scope {
         // Harness door (theme-master-1211): hold the clock crystal's sweep at `t` (0..1), or "" / -1 to let it run
         function sweepAt(t: string): string { var v = Number(t); root.mxSweepAt = (t === "" || isNaN(v)) ? -1 : v; return String(root.mxSweepAt); }
         function menuRows(slug: string): string {
+            if (!column) return "[]";
             var m = column.menuFor(slug), out = [];
             for (var i = 0; i < m.length; i++) out.push(m[i].separator ? "-" : String(m[i].label) + (m[i].enabled === false ? " (DISABLED)" : ""));
             return JSON.stringify(out);
@@ -671,11 +698,12 @@ Scope {
     IpcHandler {
         target: "sticky"
         function focusNote(): string {
+            if (!column) return "miss";
             column.activate("sticky");
             return column.editing ? "focused" : "miss";
         }
         // where the caret is: "" (nowhere), "add" (the free line), "line:<text>" (a line being edited), "name"
-        function caret(): string { return column.caretWhere(); }
+        function caret(): string { return column ? column.caretWhere() : ""; }
         function peek(): string { return root.rawText; }
         // Harness door: adds one row exactly as typing it and pressing Enter would, and ticks one.
         function enter(s: string): string { root.addLine(s); return root.rawText; }
@@ -914,11 +942,46 @@ Scope {
         return out ? root.noteTearOff(p, root.colX0 + lx - root.tearGrabX, root.colY0 + ly - root.tearGrabY) : "";
     }
 
+    // login-speed-1213: a note window is made from StickyNote.qml BY ITS FILE, not written `StickyNote {}`. StickyNote draws with the widget
+    // column's own parts (WidgetColumn.T / .Glass / .IconKey), so naming its type here compiled all of WidgetColumn.qml (0.58 s, the
+    // biggest single file) before the shell could build anything, even with no note on the desktop. Loaded by URL both compile on Qt's
+    // loader thread while the shell is built. A note on the desktop at login holds the curtain (Bus.loginPending) until it is made.
+    property Component _noteComp: null
+    property var _noteWait: []
+    function noteComponent(cb) {
+        if (root._noteComp !== null && root._noteComp.status === Component.Ready) { cb(root._noteComp); return; }
+        if (root._noteComp !== null && root._noteComp.status === Component.Error) { cb(null); return; }   // r2: a broken file answers "none" at once, never queues for good
+        root._noteWait = root._noteWait.concat([cb]);
+        if (root._noteComp !== null) return;
+        var c = Qt.createComponent("StickyNote.qml", Component.Asynchronous, root);
+        root._noteComp = c;
+        var fire = function () {
+            if (c.status === Component.Loading) return;
+            if (c.status === Component.Error) console.warn("[Widgets] StickyNote: " + c.errorString());
+            var w = root._noteWait; root._noteWait = [];
+            for (var i = 0; i < w.length; i++) w[i](c.status === Component.Ready ? c : null);
+        };
+        if (c.status === Component.Loading) c.statusChanged.connect(fire); else fire();
+    }
     Variants {
         id: deskNotes
         model: root.deskNames
-        delegate: StickyNote {
-            host: root
+        delegate: Scope {
+            id: dn
+            required property string modelData
+            readonly property string name: dn.modelData
+            property var win: null
+            property var alive: ({ v: true })              // a plain JS object: still readable in the callback if this delegate is gone
+            function caretWhere() { return dn.win ? dn.win.caretWhere() : ""; }
+            Component.onCompleted: {
+                Bus.loginPending += 1;
+                var a = dn.alive, self = dn, md = dn.modelData;
+                root.noteComponent(function (c) {
+                    if (c !== null && a.v) self.win = c.createObject(self, { modelData: md, host: root });
+                    Bus.loginPending = Math.max(0, Bus.loginPending - 1);
+                });
+            }
+            Component.onDestruction: { dn.alive.v = false; if (dn.win) dn.win.destroy(); }
         }
     }
     PanelWindow {
@@ -1051,7 +1114,7 @@ Scope {
     }
     // when the card appears, every 5 minutes, when the Calendar window closes, and when agenda.json changes
     Timer {
-        running: root.on("calendar")
+        running: root.on("calendar") && !AwayWatch.away
         interval: 300000; repeat: true; triggeredOnStart: true
         onTriggered: root.calRefresh()
     }
@@ -1207,13 +1270,13 @@ Scope {
     }
     Timer {
         id: wxLocateTimer
-        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        running: !root.noFetch && !AwayWatch.away && (root.on("weather") || root.on("clock"))
         interval: 30 * 60 * 1000; repeat: true
         onTriggered: if (!wxLocate.running) wxLocate.running = true
     }
     Timer {
         id: wxLocateFirst
-        running: !root.noFetch && (root.on("weather") || root.on("clock"))
+        running: !root.noFetch && !AwayWatch.away && (root.on("weather") || root.on("clock"))
         interval: 40000; repeat: false
         onTriggered: if (!wxLocate.running) wxLocate.running = true
     }
@@ -1225,13 +1288,13 @@ Scope {
 
     // Nothing to show yet (first start, no network): look again every 5 s; stops with the first data.
     Timer {
-        running: root.on("weather") && !root.wxHas
+        running: root.on("weather") && !root.wxHas && !AwayWatch.away
         interval: 5000; repeat: true
         onTriggered: wxFile.reload()
     }
     // Once a minute while shown: is the cache stale enough to ask its owner for a new copy?
     Timer {
-        running: root.on("weather") || root.on("clock")
+        running: (root.on("weather") || root.on("clock")) && !AwayWatch.away
         interval: 60000; repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -1324,7 +1387,7 @@ Scope {
     }
     readonly property var mpOthers: {
         var ps = root.mpOtherPlayers(), out = [];
-        for (var i = 0; i < ps.length; i++) out.push({ name: root.mpPlayerName(ps[i]), title: ps[i].trackTitle || "", playing: ps[i].isPlaying === true });
+        for (var i = 0; i < ps.length; i++) out.push({ name: root.mpPlayerName(ps[i]), title: (ps[i].trackTitle || "").substring(0, 512), playing: ps[i].isPlaying === true });
         return out;
     }
     function mpToggleOther(i) {
@@ -1347,7 +1410,7 @@ Scope {
         }
     }
     Timer {
-        running: root.on("nowplaying") && MediaSource.hasPlayer
+        running: root.on("nowplaying") && MediaSource.hasPlayer && !AwayWatch.away
         interval: root.mpIpc.alive === true ? 2500 : 8000
         repeat: true; triggeredOnStart: true
         onTriggered: if (!mpStat.running) mpStat.running = true
@@ -1378,7 +1441,10 @@ Scope {
     PanelWindow {
         id: win
         screen: Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
-        visible: root.shownSlugs.length > 0
+        // Q-010f: an unplugged screen closes this surface; the keeper shows it again (until then `live` is false,
+        // so every card's clock and poll would have stopped for good)
+        SurfaceKeeper { id: winKeep; window: win }
+        visible: winKeep.gen >= 0 && root.shownSlugs.length > 0
         anchors { top: true; right: true }
         margins { top: Theme.s8; right: Theme.s8 }
         implicitWidth: Theme.wWidget
@@ -1388,38 +1454,70 @@ Scope {
         WlrLayershell.layer: WlrLayer.Bottom
         // matches the compositor's `^(nyxus-widget-.*)` layer rule (order 10, above the desktop icons)
         WlrLayershell.namespace: "nyxus-widget-column"
-        WlrLayershell.keyboardFocus: (column.editing || column.stickyHover) ? WlrKeyboardFocus.OnDemand
+        WlrLayershell.keyboardFocus: (column && (column.editing || column.stickyHover)) ? WlrKeyboardFocus.OnDemand
                                                                            : WlrKeyboardFocus.None
         // The cards' extent only: below a short stream the wallpaper takes the click.
         mask: Region {
             x: 0
-            y: Math.floor(column.inputTop)
-            width: column.width
-            height: Math.max(0, Math.ceil(column.inputBottom) - Math.floor(column.inputTop))
+            y: column ? Math.floor(column.inputTop) : 0
+            width: column ? column.width : 0
+            height: column ? Math.max(0, Math.ceil(column.inputBottom) - Math.floor(column.inputTop)) : 0
         }
 
         // tell the bar's fog where the cards are (BarSeam, the widget column hole): one process, one singleton
         Binding { target: BarGeo; property: "colScreen"; value: win.screen }
-        Binding { target: BarGeo; property: "colOn"; value: win.visible && column.inputBottom > column.inputTop + 1 }
+        Binding { target: BarGeo; property: "colOn"; value: win.visible && !!column && column.inputBottom > column.inputTop + 1 }
         Binding { target: BarGeo; property: "colW"; value: win.width }
         Binding { target: BarGeo; property: "colRight"; value: win.margins.right }
         Binding { target: BarGeo; property: "colBottom"
-                  value: win.screen ? win.screen.height - win.margins.top - column.inputBottom : 0 }
-        WidgetColumn {
-            id: column
-            height: win.height
-            host: root
-            slugs: root.shownSlugs
-            order: root.order
-            // the flyout opens at this edge: the cards step back behind it (owner 2026-09-07)
-            dimmed: Bus.flyoutOpen
+                  value: win.screen && column ? win.screen.height - win.margins.top - column.inputBottom : 0 }
+        // login-speed-1213: the column is loaded BY ITS FILE, not written `WidgetColumn {}`. Quickshell's `qs:` URLs keep Qt's compiled-QML
+        // disk cache off, so every start compiles from source, and this one file was 0.58 s of the 1.5 s spent compiling before the shell
+        // could build anything (qmlprofiler, fence). Named here it compiles on Qt's loader thread WHILE the rest of the shell is built and
+        // its windows put up; it is then built at once (not asynchronous), and the login curtain waits for its first frames
+        // (Bus.loginPending), so it never appears after the lift. `column` (below, on root) is null until then: every use checks it.
+        Loader {
+            id: colLd
+            property bool pending: false
+            property int frames: 0
+            // Compiled first, asynchronously (Qt.createComponent … Asynchronous); only then handed to the Loader, which finds it compiled and
+            // builds it at once. setSource on its own would compile it right there, synchronously, holding the whole shell's build
+            // (fence: the GUI thread stood idle 0.64 s waiting for it).
+            property Component prep: null
+            Component.onCompleted: {
+                colLd.pending = true; Bus.loginPending += 1;
+                colLd.prep = Qt.createComponent("WidgetColumn.qml", Component.Asynchronous, colLd);
+                if (colLd.prep.status === Component.Loading) colLd.prep.statusChanged.connect(colLd.place); else colLd.place();
+            }
+            function place() {
+                if (colLd.prep === null || colLd.prep.status === Component.Loading || colLd.item !== null) return;
+                if (colLd.prep.status === Component.Error) { console.warn("[Widgets] the widget column did not load: " + colLd.prep.errorString()); colLd.done(); return; }
+                colLd.setSource("WidgetColumn.qml", { host: root, slugs: root.shownSlugs, order: root.order,
+                                                     dimmed: Bus.flyoutOpen, height: win.height });
+            }
+            function done() { if (colLd.pending) { colLd.pending = false; Bus.loginPending = Math.max(0, Bus.loginPending - 1); } }
+            onStatusChanged: {
+                if (colLd.status === Loader.Error) { console.warn("[Widgets] the widget column did not load"); colLd.done(); }
+                else if (colLd.status === Loader.Ready && !win.visible) colLd.done();   // nothing to draw: no frame will come
+            }
+            Component.onDestruction: colLd.done()
         }
+        Connections {
+            target: (colLd.pending && colLd.status === Loader.Ready) ? colLd.Window.window : null
+            function onFrameSwapped() { colLd.frames += 1; colLd.done(); }      // the first frame after it was built shows it
+        }
+        Timer { interval: 1500; running: colLd.pending && colLd.status === Loader.Ready; onTriggered: colLd.done() }   // a frame never came: never hold the curtain
+        Binding { target: colLd.item; property: "height"; value: win.height; when: colLd.item !== null; restoreMode: Binding.RestoreNone }
+        Binding { target: colLd.item; property: "slugs"; value: root.shownSlugs; when: colLd.item !== null; restoreMode: Binding.RestoreNone }
+        Binding { target: colLd.item; property: "order"; value: root.order; when: colLd.item !== null; restoreMode: Binding.RestoreNone }
+        // the flyout opens at this edge: the cards step back behind it (owner 2026-09-07)
+        Binding { target: colLd.item; property: "dimmed"; value: Bus.flyoutOpen; when: colLd.item !== null; restoreMode: Binding.RestoreNone }
 
         // Same door as Clock / Start: OnDemand lets the compositor give this layer keys; the grab takes
         // them from the focused window while the note's line has the caret.
         HyprlandFocusGrab {
             windows: [win]
-            active: column.editing
+            active: !!column && column.editing
         }
     }
 }

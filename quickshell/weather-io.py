@@ -635,7 +635,7 @@ def _populated(r: dict) -> bool:
 
 
 def _search(q: str) -> list:
-    """Towns for what was typed. Accepts 'Denver', 'Denver, CO', 'Boulder CO', 'Paris, France', '80202'."""
+    """Towns for what was typed. Accepts 'Gaylord', 'Gaylord, MI', 'Traverse City MI', 'Paris, France', '49684'."""
     q = " ".join(q.split())
     tries: list[tuple[str, str]] = []
     if "," in q:
@@ -643,7 +643,7 @@ def _search(q: str) -> list:
         tries.append((head.strip(), tail.strip()))
     tries.append((q, ""))
     words = q.replace(",", " ").split()
-    for k in (1, 2):                                   # 'Boulder CO' -> name 'Boulder', hint 'CO'
+    for k in (1, 2):                                   # 'Traverse City MI' -> name 'Traverse City', hint 'MI'
         if len(words) > k:
             tries.append((" ".join(words[:-k]), " ".join(words[-k:])))
     seen: set = set()

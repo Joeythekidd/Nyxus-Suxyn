@@ -29,9 +29,12 @@ PanelWindow {
     WlrLayershell.namespace: "nyxus-floor"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
-    FloorHub {
-        id: hub
+    // Built only for a screen that shows it: on every other screen this window is never mapped, and its pages and their
+    // pictures were held in memory for nothing (perf-memory-1212).
+    Loader {
         anchors.fill: parent
         focus: true
+        active: floor.visible
+        sourceComponent: FloorHub { focus: true }
     }
 }

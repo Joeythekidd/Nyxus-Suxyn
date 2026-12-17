@@ -27,7 +27,7 @@ SetPage {
     readonly property string netIo: String(Qt.resolvedUrl("net-io.py")).replace(/^file:\/\//, "")
     title: qsTr("Wi-Fi")
     // Wi-Fi is joined to a network right now (it may or may not be the one carrying the traffic)
-    readonly property bool wifiJoined: Sys.wifiOn && String(Sys.wifiName || "") !== ""
+    readonly property bool wifiJoined: Sys.wifiOn && Sys.wifiConnected
     // This page IS the Network & internet page of the approved render (Wi-Fi, other networks,
     // wired, VPN, airplane mode on one page): Settings.qml heads it with the section's name
     // (`sectionPages`), with no third crumb.
@@ -341,7 +341,7 @@ SetPage {
             inRange[String(page.nets[i].name)] = true;
         return page.conns.filter(function (c) {
             return c.type === "802-11-wireless" && c.name !== page.hotspotName
-                   && c.device === "" && !inRange[c.name] && c.name !== String(Sys.wifiName || "");
+                   && c.device === "" && !inRange[c.name] && !(page.wifiJoined && c.name === String(Sys.wifiName || ""));
         });
     }
     // the saved network in OTHER NETWORKS whose own rows (Connect, Forget) are open under it
@@ -705,9 +705,10 @@ SetPage {
         command: ["sh", "-c",
             'out="${XDG_RUNTIME_DIR:-/tmp}/nyxus-settings-pick"; : > "$out" || exit 3; '
           + 'start="$HOME/Downloads"; [ -d "$start" ] || start="$HOME"; '
-          + 'qs ipc call files pick "$out" "$start" 0 >/dev/null 2>&1 || { '
-          + '  qs ipc call nyxus files >/dev/null 2>&1; sleep 0.4; '
-          + '  qs ipc call files pick "$out" "$start" 0 >/dev/null 2>&1 || { echo __NOPICKER__; exit 0; }; }; '
+          + 'n=0; while :; do r=$(qs ipc call files pick "$out" "$start" 0 2>&1); rc=$?; '
+          + '  [ $rc -eq 0 ] && [ "${r#*not found}" = "$r" ] && break; '
+          + '  n=$((n+1)); [ $n -ge 6 ] && { echo __NOPICKER__; exit 0; }; '
+          + '  [ $n -eq 1 ] && qs ipc call nyxus files >/dev/null 2>&1; sleep 0.5; done; '
           + 'i=0; while [ $i -lt 4000 ]; do [ -s "$out" ] && { head -n 1 "$out"; : > "$out"; exit 0; }; '
           + 'sleep 0.15; i=$((i+1)); done; echo __CANCEL__']
         stdout: StdioCollector {
@@ -1046,7 +1047,7 @@ SetPage {
             readonly property real q: Math.max(0, Math.min(1, wifiInst.qual))
             readonly property bool online: netHero.up && !page.routeless && !page.portal && page.connectivityState !== "connected, no internet"
             art: page.onWire ? "wired" : NetWatch.airplaneOn ? "plane" : "wifi"; artState: ({ on: netHero.up, v: page.wifiJoined ? Math.round(netHero.q * 20) / 20 : 0 })
-            title: page.onWire ? (String(page.det.name || "") !== "" ? String(page.det.name) : qsTr("Wired")) : page.wifiJoined && Sys.wifiName !== "On" ? Sys.wifiName : NetWatch.airplaneOn ? qsTr("Airplane mode") : !Sys.hasWifi ? qsTr("Not connected") : !Sys.wifiOn ? qsTr("Wi-Fi is off") : qsTr("Not connected")
+            title: page.onWire ? (String(page.det.name || "") !== "" ? String(page.det.name) : qsTr("Wired")) : page.wifiJoined ? Sys.wifiName : NetWatch.airplaneOn ? qsTr("Airplane mode") : !Sys.hasWifi ? qsTr("Not connected") : !Sys.wifiOn ? qsTr("Wi-Fi is off") : qsTr("Not connected")
             status: page.portal ? qsTr("Sign in needed") : netHero.online ? qsTr("Online") : netHero.up ? (page.detRead ? qsTr("No internet") : qsTr("Connected")) : qsTr("Offline")
             statusTone: page.portal || (netHero.up && page.detRead && !netHero.online) ? "hot" : netHero.up ? "ok" : "dim"
             sub: netHero.up ? [page.onWire ? qsTr("By cable") : wifiInst.current && Sys.wifiIsOpen(wifiInst.current) ? qsTr("Open network: others nearby can read what is not encrypted") : qsTr("Secured with a password"), String(page.det.dev || "")].filter(function (x) { return x !== ""; }).join(" · ")
@@ -1074,6 +1075,34 @@ SetPage {
         onRadioToggle: {
             wifiMark.request(!Sys.wifiOn);
             Sys.toggleWifi();
+        }
+    }
+
+    // ══ net-path-1212 · THE WAY OUT: this computer, the router, the internet, and how far the light gets ══
+    SetCard {
+        visible: Theme.mxBleed
+        heading: qsTr("The way out")
+        summary: wayOut.verdict
+        summaryTone: wayOut.broken ? "hot" : wayOut.online ? "ok" : "dim"
+        tone: page.tone
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: wayOut.implicitHeight + 2 * Theme.s5
+            SetNetPath {
+                id: wayOut
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s5 }
+                up: page.wifiJoined || page.onWire
+                wired: page.onWire
+                quality: Math.max(0, Math.min(1, wifiInst.qual))
+                linkName: page.onWire ? String(page.det.name || "") : (page.wifiJoined ? String(Sys.wifiName) : "")
+                rate: /^[\d.]+/.test(page.heroRate) ? page.heroRate : ""
+                address: String(page.det.ip4 || "").replace(/\/\d+$/, "")
+                gateway: String(page.det.gw || "")
+                names: page.det.dns && page.det.dns.length ? page.det.dns : []
+                reach: page.portal ? "portal" : NetWatch.portalState === "full" ? "online" : NetWatch.portalState === "limited" ? "limited"
+                     : NetWatch.portalState === "portal" ? "portal" : ""
+                airplane: NetWatch.airplaneOn
+            }
         }
     }
 

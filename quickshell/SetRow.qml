@@ -162,10 +162,15 @@ Item {
     // faint white fade (no hard hairline); the row under the pointer is a deep pool that spreads; chevron/caption/value
     // are plum-white tones, never grey; the meter is a white-fading bar (MbBar); focus = a 1.5 px white ring.
     readonly property bool bleed: Theme.mxBleed
-    MbPool { visible: row.bleed && !row.inCard; anchors.fill: parent; kind: "tile"; radius: Theme.r2; feather: Theme.mbRow; wear: false }
+    // settings-freeze-1212 (the owner 12-12, "instant"): a row builds only what it draws. Every row of every page built both looks,
+    // the meter, the reserved value slot and its tooltip's glass, and hid them: 450 objects a row, 36,000 on the Network page,
+    // made in one go while the whole shell stood still. Each of those parts is a Loader now, built when it is first shown.
+    Loader { active: row.bleed && !row.inCard; visible: active; anchors.fill: parent
+        sourceComponent: MbPool { kind: "tile"; radius: Theme.r2; feather: Theme.mbRow; wear: false } }
     MbPool { visible: row.bleed; anchors.fill: parent; kind: "none"; radius: Theme.r2; feather: Theme.mbRow; wear: false
         hover: row.interactive && (hov.hovered || (row.navigates && row.available && tap.pressed)); z: 0 }
-    MatteWell { mx: Theme.mx; visible: !row.bleed && !row.inCard; anchors.fill: parent; radius: Theme.r2; role: "body" }
+    Loader { active: !row.bleed && !row.inCard; visible: active; anchors.fill: parent
+        sourceComponent: MatteWell { mx: Theme.mx; radius: Theme.r2; role: "body" } }
     Rectangle {
         visible: row.bleed && row.inCard && !row.lastInGroup
         x: Theme.s6; y: row.height - 1; width: row.width - 2 * Theme.s6; height: 1
@@ -178,29 +183,34 @@ Item {
         x: Theme.s6; y: row.height - 1; width: row.width - 2 * Theme.s6; height: 1
         color: Theme.matteHairline
     }
-    Rectangle {
-        anchors.fill: parent; radius: Theme.r2; antialiasing: true
-        color: Theme.threeBlacks ? Theme.tbRaisedTop : Theme.soften(Theme.accFill, 0.12)
-        // 12-11 three blacks: the row under the pointer = Raised. The kit: its edge is LIT (hover = the rim answers,
-        // one step under ON - the cream ON rim is kept for things that are chosen)
-        border.width: Theme.threeBlacks ? 1 : 0; border.color: Theme.litRims ? Theme.tbEdgeRaised : Theme.tbOnRim
-        visible: row.hot && !row.bleed
-        LitRim { mx: Theme.mx; visible: Theme.threeBlacks && Theme.litRims; anchors.fill: parent; radius: Theme.r2; hot: true }
-    }
-    HoverWash {
-        visible: !row.bleed
+    Loader {
+        active: row.hot && !row.bleed; visible: active
         anchors.fill: parent
-        radius: Theme.r2; rose: Theme.rose
-        hovered: row.interactive && hov.hovered
-        pressed: row.navigates && row.available && tap.pressed
+        sourceComponent: Rectangle {
+            radius: Theme.r2; antialiasing: true
+            color: Theme.threeBlacks ? Theme.tbRaisedTop : Theme.soften(Theme.accFill, 0.12)
+            // 12-11 three blacks: the row under the pointer = Raised. The kit: its edge is LIT (hover = the rim answers,
+            // one step under ON - the cream ON rim is kept for things that are chosen)
+            border.width: Theme.threeBlacks ? 1 : 0; border.color: Theme.litRims ? Theme.tbEdgeRaised : Theme.tbOnRim
+            LitRim { mx: Theme.mx; visible: Theme.threeBlacks && Theme.litRims; anchors.fill: parent; radius: Theme.r2; hot: true }
+        }
+    }
+    Loader {
+        active: !row.bleed; visible: active
+        anchors.fill: parent
+        sourceComponent: HoverWash {
+            radius: Theme.r2; rose: Theme.rose
+            hovered: row.interactive && hov.hovered
+            pressed: row.navigates && row.available && tap.pressed
+        }
     }
 
     Item {
         id: ico
         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
         width: 32; height: 32
-        SetDisc { anchors.fill: parent; visible: leadSlot.children.length === 0
-            disc: row.disc; glyph: row.houseGlyph; size: 32 }
+        Loader { active: leadSlot.children.length === 0; visible: active; anchors.fill: parent
+            sourceComponent: SetDisc { disc: row.disc; glyph: row.houseGlyph; size: 32 } }
         Item { id: leadSlot; anchors.fill: parent }
     }
     Column {
@@ -219,17 +229,20 @@ Item {
             color: row.bleed ? Theme.mbT3 : Theme.textSoft
             elide: Text.ElideRight; maximumLineCount: 1
             font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
-        MbBar { visible: row.bleed && row.meter >= 0; width: parent.width; value: Math.max(0, Math.min(1, row.meter)); full: row.meterWarm && row.meter > 0.6 }
-        Rectangle { visible: !row.bleed && row.meter >= 0; width: parent.width; height: 4; radius: 2
+        Loader { active: row.bleed && row.meter >= 0; visible: active; width: parent.width
+            sourceComponent: MbBar { value: Math.max(0, Math.min(1, row.meter)); full: row.meterWarm && row.meter > 0.6 } }
+        Loader { active: !row.bleed && row.meter >= 0; visible: active; width: parent.width; height: 4
+            sourceComponent: Rectangle { radius: 2
             color: Theme.rose ? "transparent" : Theme.soften(Theme.swLabel, Theme.aRim)
             RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; fillW: Math.round(width * Math.max(0, Math.min(1, row.meter))) }
-            Rectangle { id: rowMeterFill; visible: !Theme.rose
-                width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4; radius: 2
-                readonly property bool hot: row.meterWarm && row.meter > 0.6
-                gradient: Gradient { orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.soften(Theme.accFill, 0.95) }
-                    GradientStop { position: rowMeterFill.hot ? 0.6 / Math.max(0.6, row.meter) : 1; color: Theme.soften(Theme.accFill, 0.95) }
-                    GradientStop { position: 1; color: rowMeterFill.hot ? Theme.weaveGlow : Theme.soften(Theme.accFill, 0.95) } } } }
+            Loader { active: !Theme.rose; visible: active; width: parent.width * Math.max(0, Math.min(1, row.meter)); height: 4
+                sourceComponent: Rectangle { id: rowMeterFill;
+                    radius: 2
+                    readonly property bool hot: row.meterWarm && row.meter > 0.6
+                    gradient: Gradient { orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Theme.soften(Theme.accFill, 0.95) }
+                        GradientStop { position: rowMeterFill.hot ? 0.6 / Math.max(0.6, row.meter) : 1; color: Theme.soften(Theme.accFill, 0.95) }
+                        GradientStop { position: 1; color: rowMeterFill.hot ? Theme.weaveGlow : Theme.soften(Theme.accFill, 0.95) } } } } } }
     }
     Row {
         id: tail
@@ -243,16 +256,17 @@ Item {
         // the reserved slot (valueReserve set): a whole number of pixels wide, its value set to the right
         // of it and snapped to a whole device pixel of the row (no right-alignment inside a fractional
         // width, which is what moved the glyphs by a sub-pixel amount)
-        Item {
-            id: valueSlot
-            visible: row.valueReserve !== ""
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.ceil(Math.min(Math.max(valueRoom.advanceWidth, reservedValue.implicitWidth), 260))
-            height: reservedValue.implicitHeight
+        Loader {
+          id: valueSlot
+          active: row.valueReserve !== ""; visible: active
+          anchors.verticalCenter: parent.verticalCenter
+          sourceComponent: Item {
+            implicitWidth: Math.ceil(Math.min(Math.max(valueRoom.advanceWidth, reservedValue.implicitWidth), 260))
+            implicitHeight: reservedValue.implicitHeight
             TextMetrics { id: valueRoom; text: row.valueReserve; font.family: Theme.fNum; font.pixelSize: Theme.tLabel }
             Text {
                 id: reservedValue
-                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+                readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
                 readonly property real origin: tail.x + valueSlot.x
                 x: Math.round((reservedValue.origin + valueSlot.width - reservedValue.width) * reservedValue.dpr) / reservedValue.dpr
                    - reservedValue.origin
@@ -260,8 +274,9 @@ Item {
                 width: Math.min(implicitWidth, valueSlot.width); elide: Text.ElideRight
                 font.family: Theme.fNum; font.pixelSize: Theme.tLabel; renderType: Theme.textCrisp
             }
+          }
         }
-        Loader { anchors.verticalCenter: parent.verticalCenter; active: row.chip !== ""
+        Loader { anchors.verticalCenter: parent.verticalCenter; active: row.chip !== ""; visible: active      // off: give its room back (an emptied Loader keeps its last size)
             sourceComponent: SetChip { text: row.chip; tone: row.chipTone } }
         Item { id: controlSlot; anchors.verticalCenter: parent.verticalCenter
             width: childrenRect.width; height: childrenRect.height
@@ -323,33 +338,42 @@ Item {
     PointHandler { acceptedButtons: Qt.AllButtons; onActiveChanged: if (active) { tip.shown = false; tipTimer.stop(); } }
     Timer { interval: 100; repeat: true; running: tip.shown
         onTriggered: { var p = row.mapToItem(null, 0, 0); if (Math.abs(p.x - tip.atX) > 0.5 || Math.abs(p.y - tip.atY) > 0.5) tip.shown = false; } }
-    Item {
+    // the open tooltip: built when it opens (a pane of glass per row that nobody had asked for yet stood here)
+    QtObject {
         id: tip
         property bool shown: false
         property real atX: 0
         property real atY: 0
-        readonly property Item ownerRow: row
-        // a NAME only, so a test finds the tip among the window's children (the verifiers' scenes look for it);
-        // LayoutAudit no longer reads it: nothing is skipped by it (round 3)
-        readonly property bool auditTransient: true
-        parent: row.Window.window ? row.Window.window.contentItem : row
-        z: 9000
-        visible: tip.shown && hov.hovered
-        width: Math.min(460, Math.max(160, tipText.implicitWidth + 2 * Theme.s4))
-        height: tipText.implicitHeight + 2 * Theme.s4
         function open() {
-            var host = tip.parent, r = row.mapToItem(host, 0, 0);
+            tipLoad.active = true;
+            var t = tipLoad.item, host = t.parent, r = row.mapToItem(host, 0, 0);
             var px = row.mapToItem(host, hov.point.position.x, 0).x;
-            tip.x = Math.max(Theme.s2, Math.min(px - Theme.s6, host.width - tip.width - Theme.s2));
+            t.x = Math.max(Theme.s2, Math.min(px - Theme.s6, host.width - t.width - Theme.s2));
             var below = r.y + row.height + Theme.s2;
-            tip.y = (below + tip.height <= host.height - Theme.s2) ? below : Math.max(Theme.s2, r.y - tip.height - Theme.s2);
+            t.y = (below + t.height <= host.height - Theme.s2) ? below : Math.max(Theme.s2, r.y - t.height - Theme.s2);
             var s = row.mapToItem(null, 0, 0); tip.atX = s.x; tip.atY = s.y;
             tip.shown = true;
         }
-        StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
-        Text { id: tipText; x: Theme.s4; y: Theme.s4; width: Math.min(implicitWidth, 460 - 2 * Theme.s4)
-            text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.swText
-            font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+    }
+    Loader {
+        id: tipLoad
+        active: false
+        sourceComponent: Item {
+            readonly property bool shown: tip.shown
+            readonly property Item ownerRow: row
+            // a NAME only, so a test finds the tip among the window's children (the verifiers' scenes look for it);
+            // LayoutAudit no longer reads it: nothing is skipped by it (round 3)
+            readonly property bool auditTransient: true
+            parent: row.Window.window ? row.Window.window.contentItem : row
+            z: 9000
+            visible: tip.shown && hov.hovered
+            width: Math.min(460, Math.max(160, tipText.implicitWidth + 2 * Theme.s4))
+            height: tipText.implicitHeight + 2 * Theme.s4
+            StartSlab { anchors.fill: parent; cornerRadius: Theme.r2; level: 2; floorOn: true }
+            Text { id: tipText; x: Theme.s4; y: Theme.s4; width: Math.min(implicitWidth, 460 - 2 * Theme.s4)
+                text: row.fullCaption; wrapMode: Text.WordWrap; color: Theme.swText
+                font.family: Theme.fUi; font.pixelSize: Theme.tCaption + 1; renderType: Theme.textCrisp }
+        }
     }
 
     HoverHandler {
@@ -410,12 +434,14 @@ Item {
     Keys.onReturnPressed: if (row.navigates && row.available) row.activated()
     Keys.onEnterPressed:  if (row.navigates && row.available) row.activated()
     Keys.onSpacePressed:  if (row.navigates && row.available) row.activated()
-    SmoothRect {
+    Loader {
+        active: row.navigates && row.available && row.activeFocus; visible: active
         anchors.fill: parent
-        visible: row.navigates && row.available && row.activeFocus
-        radius: Theme.r2
-        color: "transparent"
-        border.width: row.bleed ? 1.5 : 2
-        border.color: row.bleed ? Theme.mbW : Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        sourceComponent: SmoothRect {
+            radius: Theme.r2
+            color: "transparent"
+            border.width: row.bleed ? 1.5 : 2
+            border.color: row.bleed ? Theme.mbW : Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, Theme.aFocus)
+        }
     }
 }

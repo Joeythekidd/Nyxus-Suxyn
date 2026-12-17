@@ -19,7 +19,7 @@ QtObject {
     function join(a) { return a.filter(function (x) { return x !== "" && x !== undefined && x !== null; }).join(" · "); }
     function on(k, d) { return SettingsStore.boolValue(k, d); }
     readonly property int btCount: { var n = 0, d = Sys.btDevices || []; for (var i = 0; i < d.length; i++) if (d[i] && Sys.btLinked(d[i])) n++; return n; }
-    readonly property string netLine: Sys.wifiOn && Sys.wifiName !== "" && Sys.wifiName !== "On" && Sys.wifiName !== "Off" ? Sys.wifiName
+    readonly property string netLine: Sys.wifiOn && Sys.wifiConnected ? Sys.wifiName
                                     : Sys.netKind === "ethernet" ? qsTr("Wired") : !Sys.wifiOn && Sys.hasWifi ? qsTr("Wi-Fi off") : qsTr("Not connected")
     readonly property string diskLine: typeof Sys.diskText === "string" && Sys.diskText !== "" && isFinite(Sys.diskPercent) ? qsTr("%1% used").arg(Sys.diskPercent) : ""
 

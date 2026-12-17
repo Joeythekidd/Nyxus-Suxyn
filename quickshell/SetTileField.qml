@@ -17,7 +17,10 @@ Item {
     function rowsFor(n) { return Math.max(1, Math.ceil(n / Math.max(1, f.most))); }
     readonly property var deal: { var a = [], left = f.n; for (var r = f.rows; r > 0; r--) { var c = Math.ceil(left / r); a.push(c); left -= c; } return a; }     // tiles in each row
     function at(i) { var r = 0, k = i; while (r < f.deal.length - 1 && k >= f.deal[r]) { k -= f.deal[r]; r++; } return { r: r, c: k, of: f.deal[r] || 1 }; }
-    readonly property var need: { var a = []; for (var i = 0; i < rep.count; i++) { var it = rep.itemAt(i), r = f.at(i).r; if (it) a[r] = Math.max(a[r] || 0, it.implicitHeight); } return a; }
+    // settings-freeze-1212: `made` = tiles standing so far. A page built in the background says how many tiles there will be before
+    // they exist (itemAt() is null until then, and nothing tells a binding when it stops being null)
+    property int made: 0
+    readonly property var need: { var a = [], m = f.made; for (var i = 0; i < rep.count; i++) { var it = rep.itemAt(i), r = f.at(i).r; if (it) a[r] = Math.max(a[r] || 0, it.implicitHeight); } return a; }
     readonly property int needed: { var h = 0; for (var i = 0; i < f.rows; i++) h += (f.need[i] || 0) + (i > 0 ? f.gap : 0); return h; }
     function rh(r) { return Math.max(f.rowH, f.need[r] || 0); }
     function ry(r) { var y = 0; for (var i = 0; i < r; i++) y += f.rh(i) + f.gap; return y; }
@@ -34,6 +37,8 @@ Item {
     Repeater {
         id: rep
         model: f.pages
+        onItemAdded: f.made++
+        onItemRemoved: f.made++
         delegate: SetRoomTile {
             id: tile
             required property var modelData

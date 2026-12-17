@@ -69,7 +69,7 @@ AppWindow {
                     MediaGlyph { anchors.centerIn: parent; name: mini.a.muted ? "mute" : "vol"; size: 16; color: mini.a.muted ? Theme.swaWeaveGlow : Theme.swaTextSoft }
                     HoverHandler { cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: mini.a.toggleMute() }
-                    WheelHandler { onWheel: function (w) { mini.a.setVolume(mini.a.volume + (w.angleDelta.y > 0 ? 5 : -5)); } }
+                    WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; property real acc: 0; onWheel: function (w) { acc += w.angleDelta.y; if (Math.abs(acc) < 120) return; var up = acc > 0; acc = 0; mini.a.setVolume(mini.a.volume + (up ? 5 : -5)); } }
                 }
                 Item {
                     implicitWidth: 30; implicitHeight: 30

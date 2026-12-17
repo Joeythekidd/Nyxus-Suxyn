@@ -137,6 +137,9 @@ Item {
     // richglass-1212 (the owner 12-12): the grey veil out, the plum dark and rich (shaders/sept/rich.frag). It replaces the
     // glaze and the three pools on a plain glass body. A host that paints its own state or art UNDER this edge sets false.
     property bool rich: Theme.glassTone
+    // readable-dark-1212: how far the plum pools reach (rich.frag multiplies the pools by it and stops at the SAME peak, so
+    // more is wider, never brighter). 1 = the glass as picked. A large panel asks for more so its content is not out in the black.
+    property real richGain: 1.0
     readonly property bool _rich: edge.rich && !Theme.glassWorn && edge.bleed > 0.005 && edge.body <= 0.005
     // glass_worn (12-12): the original glass draws as it always did; a black glass is laid over it, worn through in patches
     readonly property bool _worn: edge.rich && Theme.glassWorn && edge.bleed > 0.005 && edge.body <= 0.005
@@ -221,7 +224,7 @@ Item {
         sourceComponent: ShaderEffect {
             blending: true
             fragmentShader: Qt.resolvedUrl("shaders/sept/rich.frag.qsb")
-            property vector4d geom: Qt.vector4d(width, height, 1.0, 0)
+            property vector4d geom: Qt.vector4d(width, height, edge.richGain, 0)
             property vector4d radii: Qt.vector4d(edge.radiusTL, edge.radiusTR, edge.radiusBR, edge.radiusBL)
             property vector4d chamfer: Qt.vector4d(edge.chamfer, 0, edge._worn ? 1 : 0, 0)
             property vector4d plum: Qt.vector4d(Theme.glassRichPlum.r, Theme.glassRichPlum.g, Theme.glassRichPlum.b, 0.985)

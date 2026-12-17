@@ -232,19 +232,17 @@ Item {
         }
 
         // Critical wears a second, inset rule: the form cue that survives peripheral vision.
-        SmoothRect {
-            visible: card.lit && !card.bleed
-            anchors.fill: parent
-            anchors.margins: 4
-            radius: card.rad - 3
-            color: "transparent"
-            border.width: 1
-            // 0.34 is the approved Magma value, where the rule sits inside a warm rim. On Glacier the
-            // same faint ember read as a copper rim left over from Magma inside the cool one (the
-            // both-looks verifier's FAIL, 2026-11-28); there is no approved Glacier toast, so on
-            // Glacier the rule is drawn strongly enough to be plainly the urgency colour of the bar.
-            border.color: Theme.soften(card.markCritical, Theme.lookMagma ? 0.34 : 0.70)
-        }
+        Loader { active: card.lit && !card.bleed; visible: active; anchors.fill: parent; anchors.margins: 4
+            sourceComponent: SmoothRect {
+                radius: card.rad - 3
+                color: "transparent"
+                border.width: 1
+                // 0.34 is the approved Magma value, where the rule sits inside a warm rim. On Glacier the
+                // same faint ember read as a copper rim left over from Magma inside the cool one (the
+                // both-looks verifier's FAIL, 2026-11-28); there is no approved Glacier toast, so on
+                // Glacier the rule is drawn strongly enough to be plainly the urgency colour of the bar.
+                border.color: Theme.soften(card.markCritical, Theme.lookMagma ? 0.34 : 0.70)
+            } }
 
         // ── the urgency mark, on the LEFT EDGE ───────────────────────────────────────────
         // critical: the approved full-height 3 px ember bar. routine: a 2 px tick the height of the
@@ -312,7 +310,7 @@ Item {
                     maskEnabled: true; maskSource: picMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
             }
         }
-        MbDot { visible: card.bleed && card.lit; x: disc.x + disc.width - 6; y: disc.y + 1 }
+        MbDot { visible: card.bleed && card.lit; tone: "bad"; x: disc.x + disc.width - 6; y: disc.y + 1 }
         MbT {
             visible: card.bleed
             id: stamp
@@ -411,45 +409,43 @@ Item {
                 width: parent.width; height: card.bleed && card.hasProgress ? 6 : 0
                 value: card.progress >= 0 ? card.progress : 0.3; full: card.progress >= 1
             }
-            Item {
-                id: progBar
-                width: parent.width
-                height: card.hasProgress && !card.bleed ? 6 : 0
-                visible: card.hasProgress && !card.bleed
-                Rectangle {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width; height: 4; radius: 2
-                    color: Theme.rose ? "transparent" : Theme.soften(Theme.washDim, Theme.aWash)
-                    RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; slider: true
-                        fillW: card.progress >= 0 && card.progress < 1 ? Math.round(progFill.width) : 0 }
+            Loader { active: card.hasProgress && !card.bleed; visible: active; width: parent.width; height: card.hasProgress && !card.bleed ? 6 : 0
+                sourceComponent: Item {
+                    id: progBar
                     Rectangle {
-                        id: progFill
-                        opacity: Theme.rose && card.progress < 1 ? 0 : 1
-                        height: parent.height; radius: 2
-                        visible: card.progress >= 0
-                        width: parent.width * Math.max(0.02, Math.min(1, card.progress))
-                        color: card.progress >= 1 ? Theme.okMi : Theme.weave
-                        Behavior on width { NumberAnimation { duration: card.ms(Theme.durQuick) } }
-                    }
-                    Rectangle {
-                        id: progSweep
-                        visible: card.progress < 0 && card.progress > -1.5
-                        height: parent.height; radius: 2; width: Math.round(parent.width * 0.3)
-                        color: Theme.weave
-                        gradient: Theme.rose ? sweepRamp : null
-                        Gradient { id: sweepRamp; orientation: Gradient.Horizontal
-                            GradientStop { position: 0.0; color: Theme.roseCobalt }
-                            GradientStop { position: 0.55; color: Theme.roseViolet }
-                            GradientStop { position: 1.0; color: Theme.weaveGlow } }
-                        SequentialAnimation on x {
-                            running: progSweep.visible && !card.still
-                            loops: Animation.Infinite
-                            NumberAnimation { from: 0; to: progBar.width * 0.7; duration: 900; easing.type: Easing.InOutSine }
-                            NumberAnimation { from: progBar.width * 0.7; to: 0; duration: 900; easing.type: Easing.InOutSine }
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width; height: 4; radius: 2
+                        color: Theme.rose ? "transparent" : Theme.soften(Theme.washDim, Theme.aWash)
+                        RoseGroove { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; slider: true
+                            fillW: card.progress >= 0 && card.progress < 1 ? Math.round(progFill.width) : 0 }
+                        Rectangle {
+                            id: progFill
+                            opacity: Theme.rose && card.progress < 1 ? 0 : 1
+                            height: parent.height; radius: 2
+                            visible: card.progress >= 0
+                            width: parent.width * Math.max(0.02, Math.min(1, card.progress))
+                            color: card.progress >= 1 ? Theme.okMi : Theme.weave
+                            Behavior on width { NumberAnimation { duration: card.ms(Theme.durQuick) } }
+                        }
+                        Rectangle {
+                            id: progSweep
+                            visible: card.progress < 0 && card.progress > -1.5
+                            height: parent.height; radius: 2; width: Math.round(parent.width * 0.3)
+                            color: Theme.weave
+                            gradient: Theme.rose ? sweepRamp : null
+                            Gradient { id: sweepRamp; orientation: Gradient.Horizontal
+                                GradientStop { position: 0.0; color: Theme.roseCobalt }
+                                GradientStop { position: 0.55; color: Theme.roseViolet }
+                                GradientStop { position: 1.0; color: Theme.weaveGlow } }
+                            SequentialAnimation on x {
+                                running: progSweep.visible && !card.still
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 0; to: progBar.width * 0.7; duration: 900; easing.type: Easing.InOutSine }
+                                NumberAnimation { from: progBar.width * 0.7; to: 0; duration: 900; easing.type: Easing.InOutSine }
+                            }
                         }
                     }
-                }
-            }
+                } }
             // inline reply: a Reply pill opens a one-line field; Enter or Send answers the sender
             Item {
                 width: parent.width
@@ -474,7 +470,10 @@ Item {
                     visible: card.replyOpen
                     y: Theme.s2
                     spacing: Theme.s3
-                    MbPool { visible: card.bleed; kind: "deep"; radius: 8; focused: replyInput.activeFocus; width: textCol.width - sendPill.width - Theme.s3; height: Theme.instBtnHSm; feather: Theme.mbRow }
+                    MbPool { visible: card.bleed; kind: "deep"; radius: 8; focused: replyInput.activeFocus; width: textCol.width - sendPill.width - Theme.s3; height: Theme.instBtnHSm; feather: Theme.mbRow
+                        HoverHandler { id: replyHov }
+                        FieldRim { visible: !replyInput.activeFocus; radius: 8; hot: replyHov.hovered }   // field-rest-edge-1212
+                    }
                     RoseFace {
                         visible: !card.bleed
                         carved: true; small: true; sink: false; spillA: 0; rimFloor: 0.34; litHover: 0; hot: replyInput.activeFocus; edgeInk: replyInput.activeFocus ? Theme.ringInk : "transparent"
@@ -548,23 +547,21 @@ Item {
                                 primary: btn.index === 0
                                 onClicked: card.actionTriggered(btn.index)
                             }
-                            RoseFace {
-                                visible: !card.bleed
-                                hot: btnArea.containsMouse; pressed: btnArea.pressed
-                                anchors.fill: parent
-                                radius: Theme.r1
-                                color: Theme.soften(Theme.washDim, Theme.aWash)
-                                border.width: 1
-                                border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
-                            }
+                            Loader { active: !card.bleed; visible: active; anchors.fill: parent
+                                sourceComponent: RoseFace {
+                                    hot: btnArea.containsMouse; pressed: btnArea.pressed
+                                    radius: Theme.r1
+                                    color: Theme.soften(Theme.washDim, Theme.aWash)
+                                    border.width: 1
+                                    border.color: Theme.soften(Theme.seamInk, Theme.aStrong)
+                                } }
                             // hover = soft wash + fine sheen over Theme.durHover; press dims (the shared HoverWash)
-                            HoverWash {
-                                visible: !Theme.rose && !card.bleed
-                                anchors.fill: parent
-                                radius: Theme.r1
-                                hovered: btnArea.containsMouse
-                                pressed: btnArea.pressed
-                            }
+                            Loader { active: !Theme.rose && !card.bleed; visible: active; anchors.fill: parent
+                                sourceComponent: HoverWash {
+                                    radius: Theme.r1
+                                    hovered: btnArea.containsMouse
+                                    pressed: btnArea.pressed
+                                } }
                             Text { textFormat: Text.PlainText;
                                 id: lbl
                                 visible: !card.bleed
@@ -604,13 +601,12 @@ Item {
             visible: opacity > 0
             Behavior on opacity { NumberAnimation { duration: card.ms(Theme.durQuick) } }
             MbPool { visible: card.bleed; anchors.fill: parent; kind: "none"; radius: width / 2; hover: closeArea.containsMouse; feather: Theme.mbRow }
-            RoseFace {
-                visible: !card.bleed
-                asRow: true; roseRadius: width / 2; hot: closeArea.containsMouse; pressed: closeArea.pressed
-                anchors.fill: parent
-                radius: width / 2
-                color: Theme.soften(Theme.swLabel, closeArea.containsMouse ? Theme.aRim : 0)
-            }
+            Loader { active: !card.bleed; visible: active; anchors.fill: parent
+                sourceComponent: RoseFace {
+                    asRow: true; roseRadius: width / 2; hot: closeArea.containsMouse; pressed: closeArea.pressed
+                    radius: width / 2
+                    color: Theme.soften(Theme.swLabel, closeArea.containsMouse ? Theme.aRim : 0)
+                } }
             SetGlyph { mx: Theme.mx
                 anchors.centerIn: parent
                 name: "x"

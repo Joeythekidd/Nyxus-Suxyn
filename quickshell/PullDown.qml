@@ -388,7 +388,7 @@ Scope {
                         rowSpacing: Theme.s4
                         TogglePill {
                             id: pWifi
-                            label: "Wi-Fi"; sub: Sys.wifiOn ? (Sys.wifiName || qsTr("Nearby")) : qsTr("Off")
+                            label: "Wi-Fi"; sub: Sys.wifiOn ? (Sys.wifiConnected ? Sys.wifiName : qsTr("Nearby")) : qsTr("Off")
                             icon: ""; active: Sys.wifiOn; tone: 0.0
                             onToggled: Bus.openFlyoutAt("network")
                         }

@@ -32,9 +32,10 @@ Item {
         gradient: Gradient {
             orientation: m.under ? Gradient.Horizontal : Gradient.Vertical
             // up the edge: faint at the top, solid from the middle down. Along the foot: solid, thinning at both ends.
-            GradientStop { position: 0.0;  color: Theme.soften(Theme.mbW, Theme.mbMarkFade) }
-            GradientStop { position: 0.55; color: Theme.mbW }
-            GradientStop { position: 1.0;  color: m.under ? Theme.soften(Theme.mbW, Theme.mbMarkFade) : Theme.mbW }
+            // light-meaning-1212: the chosen mark is the accent (Theme.lmLive; white when no accent is chosen)
+            GradientStop { position: 0.0;  color: Theme.soften(Theme.lmLive, Theme.mbMarkFade) }
+            GradientStop { position: 0.55; color: Theme.lmLive }
+            GradientStop { position: 1.0;  color: m.under ? Theme.soften(Theme.lmLive, Theme.mbMarkFade) : Theme.lmLive }
         }
     }
     MbDot { visible: !m.bar && m.on; x: m.pointX; anchors.verticalCenter: parent.verticalCenter }

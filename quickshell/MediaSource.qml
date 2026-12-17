@@ -101,9 +101,13 @@ QtObject {
 
     readonly property bool hasPlayer: player !== null && player !== undefined
 
-    readonly property string title: hasPlayer ? (player.trackTitle || "") : ""
-    readonly property string artist: hasPlayer ? (player.trackArtist || "") : ""
-    readonly property string album: hasPlayer ? (player.trackAlbum || "") : ""
+    // Capped at the source (proc-iso-1212): any program can publish a 1 MB title, and laying one out
+    // blocks the GUI thread for minutes. On the lock screen that was a lockout (12-05 check, D3).
+    readonly property int textMax: 512
+    function _cap(s) { s = s || ""; return s.length > src.textMax ? s.substring(0, src.textMax) : s; }
+    readonly property string title: hasPlayer ? src._cap(player.trackTitle) : ""
+    readonly property string artist: hasPlayer ? src._cap(player.trackArtist) : ""
+    readonly property string album: hasPlayer ? src._cap(player.trackAlbum) : ""
     readonly property string artUrl: hasPlayer ? (player.trackArtUrl || "") : ""
 
     // One call, so `present` and `titleUnpublished` can never drift apart
@@ -258,7 +262,13 @@ QtObject {
     // The want, as the Settings page stores it. Reactive: `stringValue`
     // reads `SettingsStore.doc`, which is reassigned (not mutated) on write.
     readonly property string repeatWanted: SettingsStore.stringValue("app_media_repeat", "Off")
-    readonly property bool resumeWanted: SettingsStore.boolValue("app_media_resume", true)
+    // proc-isolation (2026-12-05): the lock screen runs in its own Quickshell instance
+    // (lock-shell.qml sets NYXUS_SHELL_ROLE=lock), and that instance loads this singleton too —
+    // a SECOND copy beside the main shell's. Only one copy may act on the player by itself, so
+    // the lock copy is passive: no resume seek, no resume file writes, no repeat push, no lyric
+    // fetch. Its play/pause/next/previous/seek still work: those are the person's own presses.
+    readonly property bool passive: Quickshell.env("NYXUS_SHELL_ROLE") === "lock"
+    readonly property bool resumeWanted: !src.passive && SettingsStore.boolValue("app_media_resume", true)
 
     readonly property string repeatMode: {
         if (!src.loopSupported)
@@ -292,7 +302,7 @@ QtObject {
         // never landed. A handler that fires on a change must read the
         // source of that change, never a derived property of it.
         const p = src.player;
-        if (!p || p.loopSupported !== true)
+        if (src.passive || !p || p.loopSupported !== true)
             return;
         const want = src.repeatWanted;
         const target = want === "One" ? MprisLoopState.Track
@@ -528,7 +538,7 @@ QtObject {
     // runs when a timeline is actually loaded AND audio is playing, which
     // in the common case (LRCLIB has nothing for the track) is never.
     readonly property bool lyricsWanted:
-        Prefs.lyricsOnline === true && hasTrack && title.length > 0
+        !src.passive && Prefs.lyricsOnline === true && hasTrack && title.length > 0
 
     // The track identity the fetcher is keyed on. Album is deliberately not
     // part of it: it is not sent, so it must not change the cache key.

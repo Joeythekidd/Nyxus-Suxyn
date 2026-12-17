@@ -54,6 +54,7 @@ SetPage {
     property string planHead: ""
     property string planDetail: ""
     property bool planBusy: false
+    property int queued: 0            // point asked for while an earlier check was still running
     property bool restored: false
     property string note: ""          // last result of "create a restore point"
     property string bootNote: ""
@@ -147,27 +148,42 @@ SetPage {
     }
 
     // preview what a restore would change (needs a password: it reads the root snapshots)
+    // Stop only reaches the user side: after the password the check runs on as root until it ends. So a new
+    // request made meanwhile is remembered, and the old answer is thrown away when it arrives.
     function previewRestore(num) {
-        if (previewProc.running || applyProc.running) return;
+        if (applyProc.running) return;
+        if (page.planBusy && page.chosen === num) return;   // already checking (or waiting for) this one
+        if (!previewProc.running) { page.startPreview(num); return; }
+        page.chosen = num; page.queued = num;
+        page.plan = null; page.restored = false;
+        page.planBusy = true;
+        page.planHead = qsTr("Still finishing the previous check");
+        page.planDetail = qsTr("The check for this restore point starts as soon as the earlier one is done.");
+        previewProc.running = false;
+    }
+    function startQueued() { if (page.queued !== 0 && !previewProc.running) page.startPreview(page.queued); }
+    function startPreview(num) {
+        page.queued = 0;
         page.chosen = num;
         page.plan = null; page.restored = false; page.planHead = ""; page.planDetail = "";
-        if (num >= page.latest) {
-            page.planHead = qsTr("This is the newest restore point");
-            page.planDetail = qsTr("Nothing has changed on this computer since it was made, so there is nothing to put back.");
-            return;
-        }
         page.planBusy = true;
-        previewProc.command = ["env", page.rootPath, "timeout", "-k", "5", "180", "/usr/bin/pkexec", "nyxus-undo",
-                               "preview", "--pair", num + ".." + page.latest, "--json"];
+        page.planHead = qsTr("Checking what would change…");
+        page.planDetail = qsTr("This compares the restore point with the running system, so it can take a few minutes.");
+        previewProc.command = ["env", page.rootPath, "timeout", "-k", "5", "1200", "/usr/bin/pkexec", "nyxus-undo",
+                               "preview", "--pair", num + "..0", "--json"];
         previewProc.running = true;
     }
     function applyRestore() {
         if (applyProc.running || !page.plan) return;
-        applyProc.command = ["env", page.rootPath, "timeout", "-k", "5", "3900", "/usr/bin/pkexec", "nyxus-undo",
+        applyProc.command = ["env", page.rootPath, "timeout", "-k", "5", "5100", "/usr/bin/pkexec", "nyxus-undo",
                              "apply", "--pair", String(page.plan.pre) + ".." + String(page.plan.post), "--confirm", "--json"];
         applyProc.running = true;
     }
-    function cancelRestore() { page.chosen = 0; page.plan = null; page.planHead = ""; page.planDetail = ""; }
+    function cancelRestore() {
+        if (applyProc.running) return;   // the root restore carries on whatever this page shows
+        if (previewProc.running) previewProc.running = false;
+        page.queued = 0; page.planBusy = false; page.chosen = 0; page.plan = null; page.planHead = ""; page.planDetail = "";
+    }
 
     Process {
         id: previewProc
@@ -176,13 +192,22 @@ SetPage {
         onRunningChanged: if (running) outText = ""
         stdout: StdioCollector { onStreamFinished: previewProc.outText = String(this.text) }
         onExited: function (code) {
+            if (page.queued !== 0) { Qt.callLater(page.startQueued); return; }   // this answer is for an earlier point
             page.planBusy = false;
+            if (page.chosen === 0) return;   // cancelled while checking
             var v = null;
             try { v = JSON.parse(previewProc.outText); } catch (e) { v = null; }
             if (v && v.ok && v.plan) {
                 page.plan = v.plan;
                 page.planHead = qsTr("Ready to restore");
-                page.planDetail = "";
+                page.planDetail = (v.plan.post === 0)
+                    ? (qsTr("Every system file goes back to how it was when this restore point was made. System files changed since then are replaced.")
+                       + (v.plan.counts && v.plan.counts.created > 0
+                          ? " " + page.plural(v.plan.counts.created, qsTr("1 file added since then will be removed."), qsTr("%1 files added since then will be removed."))
+                          : ""))
+                    : "";
+                if (v.plan.stale_lock)
+                    page.planDetail += " " + qsTr("An earlier package update was interrupted and left its lock file behind; the restore clears it first.");
             } else {
                 page.plan = null;
                 page.planHead = v && v.headline ? String(v.headline) : qsTr("Could not check what would change");
@@ -203,14 +228,16 @@ SetPage {
             page.restored = !!(v && v.ok === true);
             page.planHead = page.restored ? qsTr("System files restored") : (v && v.headline ? String(v.headline) : qsTr("The restore did not finish"));
             page.planDetail = page.restored
-                ? qsTr("Restart the computer to finish the restore.")
+                ? (qsTr("Restart the computer to finish the restore.")
+                   + ((v.pacman_lock === "failed" || v.stale_lock === "failed") ? " " + qsTr("The lock file /var/lib/pacman/db.lck could not be removed; remove it as an administrator before the next package update.") : "")
+                   + (v.pacman_lock === "kept-running" ? " " + qsTr("A package update was running, so its lock file was left in place; if package updates fail after the restart, remove /var/lib/pacman/db.lck.") : ""))
                 : (v && v.detail ? String(v.detail) : page.exitText(code));
             page.reload();
             browser.reload();
         }
     }
-    Timer { interval: 200000; running: previewProc.running; onTriggered: previewProc.running = false }
-    Timer { interval: 3960000; running: applyProc.running; onTriggered: applyProc.running = false }
+    Timer { interval: 1260000; running: previewProc.running; onTriggered: previewProc.running = false }
+    Timer { interval: 5160000; running: applyProc.running; onTriggered: applyProc.running = false }
 
     // restore point now (root, then home)
     property bool creating: false
@@ -360,7 +387,7 @@ SetPage {
         visible: page.chosen !== 0 && page.planHead !== ""
         heading: page.chosenPoint ? qsTr("Restore system files to %1").arg(page.whenText(page.chosenPoint)) : qsTr("Restore")
         tone: page.tone
-        note: page.restored ? "" : qsTr("Read this first. Nothing changes until you press the red button twice.")
+        note: page.restored || applyProc.running ? "" : qsTr("Read this first. Nothing changes until you press the red button twice.")
 
         SetRow {
             icon: page.restored ? "check" : "warn"
@@ -383,10 +410,10 @@ SetPage {
             sub: qsTr("Your documents, photos, downloads and everything else in your home folder stay exactly as they are.")
         }
         SetRow {
-            visible: page.plan !== null || page.restored
-            icon: "power"
-            title: page.restored ? qsTr("Restart to finish") : qsTr("Restore system files to this point")
-            sub: page.restored ? qsTr("Save your work first. The computer restarts straight away.") : qsTr("Saves a restore point first · needs a restart")
+            visible: page.plan !== null || page.restored || page.planBusy
+            icon: page.planBusy ? "undo" : "power"
+            title: page.planBusy ? qsTr("Stop checking") : (page.restored ? qsTr("Restart to finish") : qsTr("Restore system files to this point"))
+            sub: page.planBusy ? qsTr("Nothing has been changed.") : (page.restored ? qsTr("Save your work first. The computer restarts straight away.") : qsTr("Saves a restore point first · needs a restart"))
             Row {
                 spacing: 8
                 SetButton {
@@ -405,7 +432,8 @@ SetPage {
                     onClicked: Bus.requestSessionEnd("restart")
                 }
                 SetButton {
-                    text: page.restored ? qsTr("Later") : qsTr("Cancel")
+                    text: applyProc.running ? qsTr("Applying - cannot be cancelled") : page.restored ? qsTr("Later") : qsTr("Cancel")
+                    enabled: !applyProc.running
                     ghost: true
                     onClicked: page.cancelRestore()
                 }

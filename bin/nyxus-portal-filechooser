@@ -375,9 +375,12 @@ class Job:
         spec = json.dumps(self.spec, ensure_ascii=False)
         rc, out = qs_call("files", "pickx", str(self.out), spec)
         if rc != 0 or "not found" in out.lower():
-            qs_call("nyxus", "files", timeout=5)          # Files not loaded yet: wake it, try once more
-            time.sleep(0.5)
-            rc, out = qs_call("files", "pickx", str(self.out), spec)
+            qs_call("nyxus", "files", timeout=5)          # Files not loaded yet: wake it, try again
+            for _ in range(6):                             # still compiling just after login: 6 x 0.5 s
+                time.sleep(0.5)
+                rc, out = qs_call("files", "pickx", str(self.out), spec)
+                if out.startswith("pick") or "not found" not in out.lower():
+                    break
         if out.strip().endswith("busy"):
             return False
         if rc != 0 or "pick" not in out:

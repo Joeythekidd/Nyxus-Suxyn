@@ -67,7 +67,12 @@ def _state_path() -> Path:
 STATE = _state_path()
 
 
+_MEM = None     # `stream` only: the previous reading's counters, instead of a file written every 8 s
+
+
 def _read_state() -> dict:
+    if _MEM:
+        return _MEM
     try:
         return json.loads(STATE.read_text())
     except (OSError, ValueError):
@@ -75,6 +80,10 @@ def _read_state() -> dict:
 
 
 def _write_state(state: dict) -> None:
+    global _MEM
+    if _MEM is not None:
+        _MEM = state
+        return
     try:
         tmp = STATE.with_suffix(".tmp")
         tmp.write_text(json.dumps(state))
@@ -2313,9 +2322,32 @@ def _export_history(outdir: str) -> dict:
     return {"ok": True, "path": str(path), "bytes": path.stat().st_size, "rows": data.count("\n") - 1}
 
 
+def _stream(every_ms: int, cap: int) -> int:
+    """One full reading per line, every `every_ms`, from one process: the Vitals
+    card's feed. A fresh `snapshot` process per reading spent most of its CPU on
+    starting python. Ends when nobody reads the pipe any more."""
+    global _MEM
+    _MEM = {}
+    due = time.monotonic()
+    while True:
+        line = json.dumps(_snapshot(want_procs=True, cap=cap))
+        try:
+            sys.stdout.write(line + "\n")
+            sys.stdout.flush()
+        except BrokenPipeError:
+            os._exit(0)
+        due = max(due + every_ms / 1000.0, time.monotonic())
+        time.sleep(max(0.0, due - time.monotonic()))
+
+
 def main() -> int:
     argv = sys.argv[1:]
     cmd = argv[0] if argv else "snapshot"
+
+    if cmd == "stream":
+        ms = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 8000
+        cap = int(argv[2]) if len(argv) > 2 and argv[2].isdigit() else 160
+        return _stream(max(500, ms), max(20, min(600, cap)))
 
     # Preview-harness hook ONLY: the fenced render harness has no D-Bus (so no
     # systemctl) and no compositor config, so it replays a reading recorded on

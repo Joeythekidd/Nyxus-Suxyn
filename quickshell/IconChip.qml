@@ -42,7 +42,7 @@ Item {
     readonly property bool hasMark: chip.glyph !== "" || chip.source !== "" || chip.label !== ""
     readonly property bool letterPlate: !chip.hasMark
     readonly property bool plateOn: !(chip.source !== "" && chip.ownPlate)
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
     // brand logos are filled shapes: one step smaller than the line glyphs, so a row keeps one optical weight
     readonly property real logo: chip.logoPx > 0 ? chip.logoPx : chip.ownPlate ? chip.height : (chip.height >= Theme.s10 ? Theme.s7 : Theme.s6)
     readonly property real glyphPx: Math.round(chip.plateMin * 0.62)

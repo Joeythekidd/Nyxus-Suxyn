@@ -15,20 +15,27 @@ Canvas {
     property real cutTL: 0                       // 2a: an etched plate's 45 degree cuts (SetEtch through RimLight); 0 = the rounded shape
     property real cutBR: 0
     readonly property int pad: sh.kind === "raised" ? 12 : 36
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
     x: -pad; y: -pad
     width: Math.ceil(sh.bw) + 2 * pad; height: Math.ceil(sh.bh) + 2 * pad
     visible: sh.bw > 4 && sh.bh > 4
-    canvasSize: Qt.size(width * dpr, height * dpr)
+    canvasSize: Qt.size(width, height)
     renderTarget: Canvas.Image
-    onBwChanged: requestPaint()
-    onBhChanged: requestPaint()
-    onRadiusChanged: requestPaint()
-    onKindChanged: requestPaint()
-    onCutTLChanged: requestPaint()
-    onCutBRChanged: requestPaint()
-    onAvailableChanged: if (available) requestPaint()
-    Component.onCompleted: requestPaint()
+    // settings-freeze-1212: paint only while SHOWN. The blur is software QPainter work on the GUI thread, and under
+    // the black glass every MxRaised/MxTile keeps its shadow hidden (visible: !bleed) - it still painted on every
+    // create and every size step, 3-4 s of frozen shell when Settings opened. A hidden shadow now paints the moment
+    // it is shown, at its size then.
+    function _ask() { if (sh.visible) sh.requestPaint(); }
+    onVisibleChanged: sh._ask()
+    onDprChanged: sh._ask()           // canvasSize is in item units: the Canvas applies the screen's scale itself (times dpr tore it on a live change)
+    onBwChanged: sh._ask()
+    onBhChanged: sh._ask()
+    onRadiusChanged: sh._ask()
+    onKindChanged: sh._ask()
+    onCutTLChanged: sh._ask()
+    onCutBRChanged: sh._ask()
+    onAvailableChanged: if (available) sh._ask()
+    Component.onCompleted: sh._ask()
     function rr(g, x, y, w, h, r) {
         if (sh.cutTL > 0 || sh.cutBR > 0) {
             var a = Math.max(0, Math.min(sh.cutTL, w / 2, h / 2)), b = Math.max(0, Math.min(sh.cutBR, w / 2, h / 2));
@@ -44,7 +51,8 @@ Canvas {
     }
     onPaint: {
         var g = getContext("2d"); g.reset();
-        if (sh.bw <= 4 || sh.bh <= 4) return;
+        // the Canvas also repaints ITSELF on every resize (Qt does, not this file): a hidden shadow draws nothing
+        if (!sh.visible || sh.bw <= 4 || sh.bh <= 4) return;
         var p = sh.pad, k = sh.dpr;
         var ink = Theme.mxShade; function sc(a) { return "rgba(" + Math.round(ink.r * 255) + "," + Math.round(ink.g * 255) + "," + Math.round(ink.b * 255) + "," + a + ")"; }
         g.fillStyle = sc(1);

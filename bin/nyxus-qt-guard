@@ -8,9 +8,9 @@
 # login screen. Arch rebuilt qt6-* to 6.12.1 on 2026-11-25 but not quickshell.
 #
 # Given the pending update list, this decides:
-#   exit 0  OK     no qt6-* upstream version change pending, or every
-#                  private-API consumer is rebuilt for it (its build date,
-#                  installed or pending, is not older than the new Qt's)
+#   exit 0  OK     no consumer-linked qt6-* upstream version change pending,
+#                  or every private-API consumer is rebuilt for it (its build
+#                  date, installed or pending, is not older than the new Qt's)
 #   exit 4  HOLD   a Qt PATCH change (6.12.0 -> 6.12.1) whose consumers are
 #                  not rebuilt: hold the Qt set together. Prints one line
 #                     HOLD pkg,pkg,...
@@ -69,17 +69,196 @@ minor()    { sed -E 's/^([0-9]+\.[0-9]+).*/\1/' <<<"$1"; }
 info() { "$PACMAN" -"$1"i "${DBARG[@]}" "$2" 2>/dev/null | sed -n "s/^$3 *: //p" | head -1; }
 epoch_of() { [[ -n $1 ]] && date -d "$1" +%s 2>/dev/null; }
 
+# Parse pacman -Si/-Qi blocks into "Name|Version|Depends On|Build Date" lines,
+# handling multi-line wrapped Depends On and marking absent Depends On as __MISSING__.
+parse_info_blocks() {
+  awk '
+    /^Name[[:space:]]*:/ {
+      n=$0; sub(/^Name[[:space:]]*: */, "", n); sub(/[[:space:]]+$/, "", n)
+      in_dep=0; next
+    }
+    /^Version[[:space:]]*:/ {
+      v=$0; sub(/^Version[[:space:]]*: */, "", v); sub(/[[:space:]]+$/, "", v)
+      in_dep=0; next
+    }
+    /^Depends On[[:space:]]*:/ {
+      d=$0; sub(/^Depends On[[:space:]]*: */, "", d); sub(/[[:space:]]+$/, "", d)
+      seen_dep=1; in_dep=1; next
+    }
+    /^[[:space:]]+/ && in_dep {
+      l=$0; gsub(/^[[:space:]]+|[[:space:]]+$/, "", l)
+      if (l != "") d = (d == "" ? l : d " " l)
+      next
+    }
+    /^Build Date[[:space:]]*:/ {
+      b=$0; sub(/^Build Date[[:space:]]*: */, "", b); sub(/[[:space:]]+$/, "", b)
+      in_dep=0; next
+    }
+    /^$/ {
+      in_dep=0
+      if (n != "") print n "|" v "|" (seen_dep ? d : "__MISSING__") "|" b
+      n=""; v=""; d=""; b=""; seen_dep=0; next
+    }
+    { in_dep=0 }
+    END { if (n != "") print n "|" v "|" (seen_dep ? d : "__MISSING__") "|" b }
+  '
+}
+
+# Print "Version|Depends On" for one package from S|Q db.
+read_ver_deps() {
+  local op=$1 pkg=$2 out name ver deps
+  out=$("$PACMAN" -"$op"i "${DBARG[@]}" "$pkg" 2>/dev/null) || return 1
+  [[ -n $out ]] || return 1
+  while IFS='|' read -r name ver deps _; do
+    if [[ $name == "$pkg" ]]; then
+      printf '%s|%s\n' "$ver" "$deps"
+      return 0
+    fi
+  done < <(parse_info_blocks <<<"$out")
+  return 1
+}
+
+# Add qt6-* and *qt* deps from $1 to SEEN_DEPS / QUEUE, adding qt6-* to ABI_QT_DEPS;
+# sets LAST_QT_COUNT. Fails closed (DEPS_FALLBACK=1) on Qt soname dependencies.
+queue_qt_deps() {
+  local deps=$1 tok dep
+  local -a toks=()
+  LAST_QT_COUNT=0
+  [[ -n $deps && $deps != __MISSING__ && $deps != None ]] || return 0
+  read -ra toks <<<"$deps"
+  for tok in "${toks[@]}"; do
+    dep=${tok%%[<>=]*}
+    if [[ $dep == libQt6* || ( $dep == *.so && $dep == *[Qq]t* ) ]]; then
+      DEPS_FALLBACK=1; fallback_why="cannot resolve Qt soname dependency $tok"
+      return 0
+    fi
+    [[ $dep == qt6-* || $dep == *qt* ]] || continue
+    LAST_QT_COUNT=$((LAST_QT_COUNT + 1))
+    [[ $dep == qt6-* ]] && ABI_QT_DEPS[$dep]=1
+    if [[ -z ${SEEN_DEPS[$dep]:-} ]]; then
+      SEEN_DEPS[$dep]=1
+      QUEUE+=("$dep")
+    fi
+  done
+}
+
 # 1. which qt6-* packages change UPSTREAM version (pkgrel-only rebuilds do not count)
-QT_CHANGED=(); QT_PENDING=()
+#    and are ABI-relevant to at least one installed private-API consumer
+QT_UPSTREAM=(); QT_PENDING=()
 for n in "${!NEWV[@]}"; do
   [[ $n == qt6-* ]] || continue
   QT_PENDING+=("$n")
-  [[ $(upstream "${OLDV[$n]}") != $(upstream "${NEWV[$n]}") ]] && QT_CHANGED+=("$n")
+  [[ $(upstream "${OLDV[$n]}") != $(upstream "${NEWV[$n]}") ]] && QT_UPSTREAM+=("$n")
 done
-if (( ${#QT_CHANGED[@]} == 0 )); then
+if (( ${#QT_UPSTREAM[@]} == 0 )); then
   echo "REASON no Qt version change pending"; exit 0
 fi
-ref=qt6-base; [[ -n ${NEWV[qt6-base]:-} ]] || ref=${QT_CHANGED[0]}
+
+INSTALLED_CONSUMERS=()
+for c in $CONSUMERS; do
+  if "$PACMAN" -Q "$c" >/dev/null 2>&1; then
+    INSTALLED_CONSUMERS+=("$c")
+  else
+    echo "qt-guard: $c not installed"
+  fi
+done
+if (( ${#INSTALLED_CONSUMERS[@]} == 0 )); then
+  echo "REASON no installed private-API consumer"; exit 0
+fi
+
+# 1b. build the transitive qt6-* dependency closure of installed consumers
+#     (traversing *qt* wrapper packages too); if consumer/dependency info or
+#     a Qt soname cannot be read/resolved, fail closed (check all qt6-*)
+declare -A ABI_QT_DEPS=() SEEN_DEPS=()
+QUEUE=(); DEPS_FALLBACK=0; fallback_why=""; LAST_QT_COUNT=0
+
+for c in "${INSTALLED_CONSUMERS[@]}"; do
+  c_has_qt=0
+  SEEN_DEPS[$c]=1
+  if [[ $c == qt6-* ]]; then
+    c_has_qt=1
+    ABI_QT_DEPS[$c]=1
+  fi
+  line=$(read_ver_deps Q "$c") || line=""
+  IFS='|' read -r _ cdeps <<<"$line"
+  if [[ -z $line || -z $cdeps || $cdeps == __MISSING__ || $cdeps == None ]]; then
+    DEPS_FALLBACK=1; fallback_why="cannot read Depends On for installed $c"; break
+  fi
+  queue_qt_deps "$cdeps"; (( LAST_QT_COUNT > 0 )) && c_has_qt=1
+  (( DEPS_FALLBACK )) && break
+
+  if [[ -n ${NEWV[$c]:-} ]]; then
+    sline=$(read_ver_deps S "$c") || sline=""
+    IFS='|' read -r sver sdeps <<<"$sline"
+    if [[ -z $sline || $sver != "${NEWV[$c]}" || -z $sdeps || $sdeps == __MISSING__ || $sdeps == None ]]; then
+      DEPS_FALLBACK=1; fallback_why="cannot read pending Depends On for $c"; break
+    fi
+    queue_qt_deps "$sdeps"; (( LAST_QT_COUNT > 0 )) && c_has_qt=1
+    (( DEPS_FALLBACK )) && break
+  fi
+
+  if (( ! c_has_qt )); then
+    DEPS_FALLBACK=1; fallback_why="no direct Qt dependencies listed for $c"; break
+  fi
+done
+
+idx=0
+while (( ! DEPS_FALLBACK && idx < ${#QUEUE[@]} )); do
+  q=${QUEUE[$idx]}; idx=$((idx + 1))
+  if [[ -n ${NEWV[$q]:-} ]]; then
+    line=$(read_ver_deps S "$q") || line=""
+    IFS='|' read -r sver qdeps <<<"$line"
+    if [[ -z $line || $sver != "${NEWV[$q]}" || -z $qdeps || $qdeps == __MISSING__ ]]; then
+      DEPS_FALLBACK=1; fallback_why="cannot read pending Depends On for $q"; break
+    fi
+    queue_qt_deps "$qdeps"
+    (( DEPS_FALLBACK )) && break
+    if line=$(read_ver_deps Q "$q"); then
+      IFS='|' read -r _ old_qdeps <<<"$line"
+      queue_qt_deps "$old_qdeps"
+    fi
+  else
+    line=$(read_ver_deps Q "$q") || line=""
+    [[ -n $line ]] || line=$(read_ver_deps S "$q") || line=""
+    IFS='|' read -r _ qdeps <<<"$line"
+    if [[ -z $line || -z $qdeps || $qdeps == __MISSING__ ]]; then
+      DEPS_FALLBACK=1; fallback_why="cannot read Depends On for $q"; break
+    fi
+    queue_qt_deps "$qdeps"
+  fi
+done
+if (( ! DEPS_FALLBACK && ${#ABI_QT_DEPS[@]} == 0 )); then
+  DEPS_FALLBACK=1; fallback_why="no qt6-* dependencies discovered for installed consumers"
+fi
+
+QT_CHANGED=(); QT_IGNORED=()
+if (( DEPS_FALLBACK )); then
+  echo "qt-guard: $fallback_why; falling back to all qt6-*"
+  QT_CHANGED=("${QT_UPSTREAM[@]}")
+else
+  for n in "${QT_UPSTREAM[@]}"; do
+    if [[ -n ${ABI_QT_DEPS[$n]:-} ]]; then
+      QT_CHANGED+=("$n")
+    else
+      QT_IGNORED+=("$n")
+    fi
+  done
+fi
+
+if (( ${#QT_CHANGED[@]} == 0 )); then
+  mapfile -t QT_IGNORED < <(printf '%s\n' "${QT_IGNORED[@]}" | sort)
+  echo "REASON no consumer-linked Qt version change pending (ignored unrelated: ${QT_IGNORED[*]})"
+  exit 0
+fi
+mapfile -t QT_CHANGED < <(printf '%s\n' "${QT_CHANGED[@]}" | sort)
+if (( ${#QT_IGNORED[@]} )); then
+  mapfile -t QT_IGNORED < <(printf '%s\n' "${QT_IGNORED[@]}" | sort)
+  echo "qt-guard: ignoring unrelated qt6-* updates (${QT_IGNORED[*]})"
+fi
+ref=${QT_CHANGED[0]}
+for n in "${QT_CHANGED[@]}"; do
+  [[ $n == qt6-base ]] && { ref=qt6-base; break; }
+done
 QT_OLD=$(upstream "${OLDV[$ref]}"); QT_NEW=$(upstream "${NEWV[$ref]}")
 echo "qt-guard: Qt $QT_OLD -> $QT_NEW pending (${QT_CHANGED[*]})"
 
@@ -99,8 +278,7 @@ fi
 
 # 3. is every installed private-API consumer rebuilt for it?
 STALE=(); HOLD_CONSUMERS=()
-for c in $CONSUMERS; do
-  "$PACMAN" -Q "$c" >/dev/null 2>&1 || { echo "qt-guard: $c not installed"; continue; }
+for c in "${INSTALLED_CONSUMERS[@]}"; do
   if [[ -n ${NEWV[$c]:-} ]]; then
     sv=$(info S "$c" Version)
     if [[ $sv != "${NEWV[$c]}" ]]; then STALE+=("$c ${NEWV[$c]} (build date unknown)"); HOLD_CONSUMERS+=("$c"); continue; fi
@@ -118,7 +296,13 @@ if (( ${#STALE[@]} == 0 )); then
   echo "REASON Qt $QT_OLD -> $QT_NEW pending and every private-API consumer is rebuilt for it"; exit 0
 fi
 WHY="Qt $QT_OLD -> $QT_NEW pending but not rebuilt for it: ${STALE[*]}"
-if [[ $(minor "$QT_OLD") != $(minor "$QT_NEW") ]]; then
+is_minor=0
+for n in "${QT_CHANGED[@]}"; do
+  if [[ $(minor "$(upstream "${OLDV[$n]}")") != $(minor "$(upstream "${NEWV[$n]}")") ]]; then
+    is_minor=1; break
+  fi
+done
+if (( is_minor )); then
   echo "REASON $WHY; a new Qt MINOR release, so the whole update waits"; exit 5
 fi
 
@@ -134,15 +318,12 @@ for n in "${!NEWV[@]}"; do
 done
 if (( ${#OTHERS[@]} )); then
   # one pacman -Si call for all of them; blocks are separated by blank lines
-  while IFS='|' read -r name deps bdate; do
-    [[ -n $name ]] || continue
+  while IFS='|' read -r name _ deps bdate; do
+    [[ -n $name && $deps != __MISSING__ ]] || continue
     grep -qE '(^| )qt6-' <<<"$deps" || continue
     d=$(epoch_of "$bdate") || d=0
     (( ${d:-0} >= QT_DATE )) && HOLD+=("$name")
-  done < <("$PACMAN" -Si "${DBARG[@]}" "${OTHERS[@]}" 2>/dev/null | awk -F' *: ' '
-      /^Name /{n=$2} /^Depends On /{dep=$2} /^Build Date /{b=$2}
-      /^$/{ if(n!="") print n "|" dep "|" b; n=""; dep=""; b="" }
-      END{ if(n!="") print n "|" dep "|" b }')
+  done < <("$PACMAN" -Si "${DBARG[@]}" "${OTHERS[@]}" 2>/dev/null | parse_info_blocks)
 fi
 HOLD_CSV=$(printf '%s\n' "${HOLD[@]}" | sort -u | paste -sd, -)
 

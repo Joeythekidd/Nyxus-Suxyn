@@ -3,38 +3,45 @@
 // plinth). One function per kind, on a 100 x 120 board. Black from the glass: a solid is Jet falling to Onyx (the two
 // named blacks, handed in as k.jet / k.onyx), told apart from the plinth by a light that fades along its edge; white is
 // the only light and it builds toward the reading. `s` is the live state: { v: 0..1 reading, on: bool, n: count, hot }.
-function W(a) { return "rgba(255,255,255," + Math.max(0, Math.min(1, a)) + ")"; }
+// readable-dark-1212: G lifts the faint lines (alpha ^ G; 1 = as drawn), E1 / E2 are how much of an edge's light is left
+// half way round and at its far end. paint() sets all three from the palette it is handed, before anything is drawn.
+var G = 1, E1 = 0.36, E2 = 0.16;
+// MINW: the thinnest a stroke may be, in board units (paint() works it out so that it is about one real pixel at the size
+// drawn: a small room picture scales the board down, and a 1-unit line became half a pixel, which the screen draws dim).
+var MINW = 0;
+function lw(w) { return w < MINW ? MINW : w; }
+function W(a) { var v = Math.max(0, Math.min(1, a)); return "rgba(255,255,255," + (G === 1 ? v : Math.pow(v, G)) + ")"; }
 function P(c, x, y, w, h, r) { c.beginPath(); c.roundedRect(x, y, w, h, r, r); }
 function body(c, k, x, y, w, h, r, a) {
     var g = c.createLinearGradient(0, y, 0, y + h);
     g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx);
     P(c, x, y, w, h, r); c.fillStyle = g; c.fill();
-    edge(c, x, y, w, h, a); c.lineWidth = 1.1; c.stroke();
+    edge(c, x, y, w, h, a); c.lineWidth = lw(1.1); c.stroke();
 }
 // the light along an edge: full at the top left, gone by the bottom right
 function edge(c, x, y, w, h, a) {
     var t = a === undefined ? 0.5 : a, e = c.createLinearGradient(x, y, x + w * 0.45, y + h);
-    e.addColorStop(0, W(t)); e.addColorStop(0.55, W(t * 0.36)); e.addColorStop(1, W(t * 0.16));
+    e.addColorStop(0, W(t)); e.addColorStop(0.55, W(t * E1)); e.addColorStop(1, W(t * E2));
     c.strokeStyle = e;
 }
 function well(c, k, x, y, w, h, r) { P(c, x, y, w, h, r); c.fillStyle = k.onyx; c.fill(); }
-function ln(c, x1, y1, x2, y2, a, w) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineCap = "round"; c.lineWidth = w || 1.2; c.strokeStyle = W(a); c.stroke(); }
+function ln(c, x1, y1, x2, y2, a, w) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineCap = "round"; c.lineWidth = lw(w || 1.2); c.strokeStyle = W(a); c.stroke(); }
 // a line of light that builds from its start to its end
 function lit(c, x1, y1, x2, y2, w) {
     var g = c.createLinearGradient(x1, y1, x2, y2);
     g.addColorStop(0, W(0.08)); g.addColorStop(0.55, W(0.45)); g.addColorStop(1, W(1));
-    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineCap = "round"; c.lineWidth = w || 2; c.strokeStyle = g; c.stroke();
+    c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.lineCap = "round"; c.lineWidth = lw(w || 2); c.strokeStyle = g; c.stroke();
 }
 function dot(c, x, y, r, a) { c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.fillStyle = W(a === undefined ? 1 : a); c.fill(); }
-function ring(c, x, y, r, a, w) { c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.lineWidth = w || 1.1; c.strokeStyle = W(a); c.stroke(); }
-function arc(c, x, y, r, a0, a1, a, w) { c.beginPath(); c.arc(x, y, r, a0, a1, false); c.lineCap = "round"; c.lineWidth = w || 1.2; c.strokeStyle = W(a); c.stroke(); }
+function ring(c, x, y, r, a, w) { c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.lineWidth = lw(w || 1.1); c.strokeStyle = W(a); c.stroke(); }
+function arc(c, x, y, r, a0, a1, a, w) { c.beginPath(); c.arc(x, y, r, a0, a1, false); c.lineCap = "round"; c.lineWidth = lw(w || 1.2); c.strokeStyle = W(a); c.stroke(); }
 // a gauge arc whose light builds from a0 to its reading (drawn as short steps: a canvas has no conic stroke)
 function fade(c, x, y, r, a0, a1, w) {
     var n = 36;
     for (var i = 0; i < n; i++) {
         var t = (i + 1) / n, al = t < 0.55 ? 0.06 + (0.35 - 0.06) * t / 0.55 : 0.35 + 0.65 * (t - 0.55) / 0.45;
         c.beginPath(); c.arc(x, y, r, a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1.04) / n, false);
-        c.lineCap = "butt"; c.lineWidth = w || 2; c.strokeStyle = W(al); c.stroke();
+        c.lineCap = "butt"; c.lineWidth = lw(w || 2); c.strokeStyle = W(al); c.stroke();
     }
     dot(c, x + r * Math.cos(a1), y + r * Math.sin(a1), (w || 2) * 0.95);
 }
@@ -59,6 +66,10 @@ var KIND = {
     monitor: function (c, k, s) {
         body(c, k, 8, 26, 84, 54, 4.5, 0.6); well(c, k, 11, 29, 78, 47, 2.5);
         ln(c, 50, 85, 50, 92, 0.22, 7); lit(c, 70, 95, 30, 95, 1.8);
+        // sound-out-1212: given a volume (a display that is the sound output), a level line along the foot of the screen
+        var mv = Math.max(0, Math.min(1, s.vol || 0));
+        if (s.on !== false && mv > 0.003) lit(c, 16, 71, 16 + 68 * mv, 71, 1.6);
+        else if (s.on === false && s.vol !== undefined) ln(c, 38, 40, 62, 64, 0.9, 1.6);
     },
     tower: function (c, k, s) {
         body(c, k, 30, 18, 40, 84, 5, 0.6); ring(c, 50, 78, 12, 0.3); ring(c, 50, 78, 4, 0.5); ln(c, 37, 30, 63, 30, 0.3); ln(c, 37, 36, 63, 36, 0.18); dot(c, 63, 48, 1.8);
@@ -73,9 +84,12 @@ var KIND = {
         else if (s.on === false) { ln(c, 38, 60, 62, 84, 0.9, 1.6); }
     },
     headphones: function (c, k, s) {
-        c.beginPath(); c.arc(50, 58, 32, PI * 1.02, PI * 1.98, false); c.lineWidth = 7; c.strokeStyle = k.jet; c.stroke();
+        c.beginPath(); c.arc(50, 58, 32, PI * 1.02, PI * 1.98, false); c.lineWidth = lw(7); c.strokeStyle = k.jet; c.stroke();
         arc(c, 50, 58, 35.5, PI * 1.02, PI * 1.98, 0.5, 1.1); arc(c, 50, 58, 28.5, PI * 1.04, PI * 1.96, 0.14, 1);
         body(c, k, 11, 56, 17, 32, 7, 0.6); body(c, k, 72, 56, 17, 32, 7, 0.4); dot(c, 80.5, 81, 1.8, s.on === false ? 0.2 : 1);
+        // sound-out-1212: given a volume, the band carries it (the light builds along the band, left cup to right)
+        var hv = Math.max(0, Math.min(1, s.vol || 0));       // `vol`, not `v`: other pages pass v for "connected"
+        if (s.on !== false && hv > 0.003) fade(c, 50, 58, 35.5, PI * 1.02, PI * 1.02 + PI * 0.96 * hv, 2.2);
     },
     mic: function (c, k, s) {
         body(c, k, 37, 18, 26, 50, 13, 0.6); for (var i = 0; i < 4; i++) ln(c, 43, 30 + i * 6, 57, 30 + i * 6, 0.22);
@@ -87,7 +101,7 @@ var KIND = {
         for (i = 0; i < 3; i++) ring(c, 50, 60, 24 + i * 11, on ? 0.3 - i * 0.09 : 0.07, 1);
         body(c, k, 33, 43, 34, 34, 17, 0.6);
         c.beginPath(); c.moveTo(43.5, 53.5); c.lineTo(56, 66); c.lineTo(50, 71.5); c.lineTo(50, 48.5); c.lineTo(56, 54); c.lineTo(43.5, 66.5);
-        c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = 1.9; c.strokeStyle = W(on ? 1 : 0.4); c.stroke();
+        c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = lw(1.9); c.strokeStyle = W(on ? 1 : 0.4); c.stroke();
         // one point on the rings for each thing connected
         var n = Math.min(6, s.n || 0);
         for (i = 0; i < n; i++) { var a = -0.6 * PI + i * 2 * PI / Math.max(3, n), r = 24 + (i % 3) * 11; dot(c, 50 + r * Math.cos(a), 60 + r * Math.sin(a), 2.4); }
@@ -114,7 +128,7 @@ var KIND = {
         c.save(); c.translate(50, 60); c.rotate(0.25 * PI);
         c.beginPath(); c.moveTo(0, -38); c.lineTo(5, -14); c.lineTo(34, 6); c.lineTo(34, 13); c.lineTo(5, 5); c.lineTo(3.6, 24); c.lineTo(12, 31); c.lineTo(12, 36); c.lineTo(0, 32);
         c.lineTo(-12, 36); c.lineTo(-12, 31); c.lineTo(-3.6, 24); c.lineTo(-5, 5); c.lineTo(-34, 13); c.lineTo(-34, 6); c.lineTo(-5, -14); c.closePath();
-        c.fillStyle = k.jet; c.fill(); edge(c, -34, -38, 68, 74, 0.8); c.lineWidth = 1.3; c.lineJoin = "round"; c.stroke(); c.restore();
+        c.fillStyle = k.jet; c.fill(); edge(c, -34, -38, 68, 74, 0.8); c.lineWidth = lw(1.3); c.lineJoin = "round"; c.stroke(); c.restore();
     },
     // ── the desktop ──
     look: function (c, k, s) {
@@ -154,28 +168,28 @@ var KIND = {
     },
     globe: function (c, k, s) {
         body(c, k, 14, 24, 72, 72, 36, 0.6); c.save(); c.beginPath(); c.arc(50, 60, 35.5, 0, 2 * PI); c.clip();
-        for (var i = 0; i < 3; i++) { c.beginPath(); c.ellipse(50 - 12 * (i + 0.4), 24, 24 * (i + 0.4), 72); c.lineWidth = 1; c.strokeStyle = W(0.3 - i * 0.07); c.stroke(); }
+        for (var i = 0; i < 3; i++) { c.beginPath(); c.ellipse(50 - 12 * (i + 0.4), 24, 24 * (i + 0.4), 72); c.lineWidth = lw(1); c.strokeStyle = W(0.3 - i * 0.07); c.stroke(); }
         ln(c, 14, 60, 86, 60, 0.3, 1); ln(c, 18, 42, 82, 42, 0.18, 1); ln(c, 18, 78, 82, 78, 0.18, 1); c.restore(); dot(c, 62, 47, 2.6); ring(c, 62, 47, 6, 0.4, 1);
     },
     // s.n of s.m segments lit round the shield's mark (3 protections, or on / off)
     shield: function (c, k, s) {
         c.beginPath(); c.moveTo(50, 16); c.bezierCurveTo(60, 24, 72, 27, 84, 28); c.bezierCurveTo(85, 62, 76, 88, 50, 104); c.bezierCurveTo(24, 88, 15, 62, 16, 28); c.bezierCurveTo(28, 27, 40, 24, 50, 16); c.closePath();
-        var g = c.createLinearGradient(0, 16, 0, 104); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 16, 16, 68, 88, 0.7); c.lineWidth = 1.2; c.stroke();
+        var g = c.createLinearGradient(0, 16, 0, 104); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 16, 16, 68, 88, 0.7); c.lineWidth = lw(1.2); c.stroke();
         var m = s.m || 1, n = s.n === undefined ? (s.on === false ? 0 : m) : s.n, i;
         for (i = 0; i < m; i++) { var w = 2 * PI / m, a0 = -PI / 2 + i * w + (m > 1 ? 0.14 : 0), a1 = -PI / 2 + (i + 1) * w - (m > 1 ? 0.14 : 0); if (i < n) fade(c, 50, 56, 20, a0, a1, 2.2); else arc(c, 50, 56, 20, a0, a1, 0.14, 2); }
-        if (n >= m) { c.beginPath(); c.moveTo(42, 56); c.lineTo(48, 62); c.lineTo(59, 50); c.lineWidth = 2; c.lineCap = "round"; c.lineJoin = "round"; c.strokeStyle = W(1); c.stroke(); }
+        if (n >= m) { c.beginPath(); c.moveTo(42, 56); c.lineTo(48, 62); c.lineTo(59, 50); c.lineWidth = lw(2); c.lineCap = "round"; c.lineJoin = "round"; c.strokeStyle = W(1); c.stroke(); }
         else if (n === 0) { ln(c, 44, 50, 56, 62, 1, 2); ln(c, 56, 50, 44, 62, 1, 2); } else word(c, String(n), 50, 57, 17, 1, 300);
     },
     wall: function (c, k, s) {
         for (var r = 0; r < 5; r++) for (var i = 0; i < 4; i++) { var x = 10 + i * 22 - (r % 2 ? 9 : 0), x1 = Math.max(10, x), x2 = Math.min(90, x + 20); if (x2 - x1 > 4) body(c, k, x1, 24 + r * 15, x2 - x1, 13, 2.5, s.on === false ? 0.16 : 0.55 - r * 0.06); }
         if (s.wait) return;                  // not read yet: the wall stands, nothing is claimed
-        if (s.on !== false) { body(c, k, 36, 46, 28, 28, 14, 0.9); c.beginPath(); c.moveTo(43.5, 60); c.lineTo(48, 64.5); c.lineTo(57, 55); c.lineWidth = 2; c.lineCap = "round"; c.strokeStyle = W(1); c.stroke(); }
+        if (s.on !== false) { body(c, k, 36, 46, 28, 28, 14, 0.9); c.beginPath(); c.moveTo(43.5, 60); c.lineTo(48, 64.5); c.lineTo(57, 55); c.lineWidth = lw(2); c.lineCap = "round"; c.strokeStyle = W(1); c.stroke(); }
         else { body(c, k, 36, 46, 28, 28, 14, 0.9); ln(c, 45, 55, 55, 65, 1, 2); ln(c, 55, 55, 45, 65, 1, 2); }
     },
     battery: function (c, k, s) {
         var v = Math.max(0, Math.min(1, s.v || 0)); body(c, k, 41, 14, 18, 8, 3, 0.5); body(c, k, 27, 20, 46, 86, 9, 0.6); well(c, k, 32, 25, 36, 76, 5);
         var h = 72 * v; if (h > 2) { var g = c.createLinearGradient(0, 99, 0, 99 - h); g.addColorStop(0, W(0.05)); g.addColorStop(0.6, W(0.3)); g.addColorStop(1, W(0.95)); P(c, 34, 99 - h, 32, h, 3); c.fillStyle = g; c.fill(); }
-        if (s.on) { c.beginPath(); c.moveTo(53, 48); c.lineTo(43, 66); c.lineTo(50, 66); c.lineTo(47, 80); c.lineTo(58, 60); c.lineTo(51, 60); c.closePath(); c.fillStyle = k.onyx; c.fill(); c.lineWidth = 1.3; c.strokeStyle = W(1); c.stroke(); }
+        if (s.on) { c.beginPath(); c.moveTo(53, 48); c.lineTo(43, 66); c.lineTo(50, 66); c.lineTo(47, 80); c.lineTo(58, 60); c.lineTo(51, 60); c.closePath(); c.fillStyle = k.onyx; c.fill(); c.lineWidth = lw(1.3); c.strokeStyle = W(1); c.stroke(); }
     },
     disk: function (c, k, s) {
         var v = Math.max(0, Math.min(1, s.v || 0)); body(c, k, 20, 14, 60, 92, 7, 0.6); ring(c, 50, 50, 25, 0.14); fade(c, 50, 50, 25, -PI / 2, -PI / 2 + Math.max(0.02, v) * 2 * PI, 2.6); ring(c, 50, 50, 7, 0.4);
@@ -187,7 +201,7 @@ var KIND = {
     // ── change and safety ──
     update: function (c, k, s) {
         body(c, k, 16, 26, 68, 68, 34, 0.5); fade(c, 50, 60, 21, -0.35 * PI, 1.25 * PI, 2.4); var n = s.n || 0;
-        if (n > 0) word(c, n > 99 ? "99+" : String(n), 50, 61, 19, 1, 300); else { c.beginPath(); c.moveTo(42, 60); c.lineTo(48, 66); c.lineTo(59, 54); c.lineWidth = 2; c.lineCap = "round"; c.lineJoin = "round"; c.strokeStyle = W(1); c.stroke(); }
+        if (n > 0) word(c, n > 99 ? "99+" : String(n), 50, 61, 19, 1, 300); else { c.beginPath(); c.moveTo(42, 60); c.lineTo(48, 66); c.lineTo(59, 54); c.lineWidth = lw(2); c.lineCap = "round"; c.lineJoin = "round"; c.strokeStyle = W(1); c.stroke(); }
     },
     vault: function (c, k, s) {
         body(c, k, 12, 22, 76, 76, 9, 0.6); well(c, k, 20, 30, 60, 60, 6); ring(c, 50, 60, 20, 0.16, 1.4); fade(c, 50, 60, 20, -PI / 2, -PI / 2 + 2 * PI * Math.max(0.03, s.v === undefined ? 1 : s.v), 2.4);
@@ -203,18 +217,18 @@ var KIND = {
     },
     pulse: function (c, k, s) {
         body(c, k, 8, 28, 84, 62, 7, 0.6); var g = c.createLinearGradient(12, 0, 88, 0); g.addColorStop(0, W(0.1)); g.addColorStop(0.6, W(0.5)); g.addColorStop(1, W(1));
-        c.beginPath(); c.moveTo(14, 62); c.lineTo(33, 62); c.lineTo(39, 50); c.lineTo(47, 78); c.lineTo(55, 42); c.lineTo(61, 62); c.lineTo(85, 62); c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = 2; c.strokeStyle = g; c.stroke(); dot(c, 85, 62, 2.6);
+        c.beginPath(); c.moveTo(14, 62); c.lineTo(33, 62); c.lineTo(39, 50); c.lineTo(47, 78); c.lineTo(55, 42); c.lineTo(61, 62); c.lineTo(85, 62); c.lineJoin = "round"; c.lineCap = "round"; c.lineWidth = lw(2); c.strokeStyle = g; c.stroke(); dot(c, 85, 62, 2.6);
     },
     // an open eye: lit while something is looking or listening
     eye: function (c, k, s) {
         c.beginPath(); c.moveTo(10, 60); c.bezierCurveTo(26, 34, 74, 34, 90, 60); c.bezierCurveTo(74, 86, 26, 86, 10, 60); c.closePath();
-        var g = c.createLinearGradient(0, 40, 0, 80); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 10, 40, 80, 40, 0.7); c.lineWidth = 1.3; c.stroke();
+        var g = c.createLinearGradient(0, 40, 0, 80); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 10, 40, 80, 40, 0.7); c.lineWidth = lw(1.3); c.stroke();
         well(c, k, 35, 45, 30, 30, 15); ring(c, 50, 60, 15, s.on ? 0.8 : 0.28, 1.3); ring(c, 50, 60, 9.5, 0.18, 1);
         if (s.on) { fade(c, 50, 60, 15, -0.75 * PI, 0.75 * PI, 2.2); dot(c, 50, 60, 4.5, 1); } else dot(c, 50, 60, 3, 0.4);
     },
     cloud: function (c, k, s) {
         c.beginPath(); c.moveTo(28, 82); c.bezierCurveTo(8, 82, 8, 58, 25, 56); c.bezierCurveTo(26, 34, 56, 28, 63, 48); c.bezierCurveTo(88, 46, 94, 82, 72, 82); c.closePath();
-        var g = c.createLinearGradient(0, 34, 0, 82); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 12, 34, 76, 48, 0.7); c.lineWidth = 1.3; c.stroke();
+        var g = c.createLinearGradient(0, 34, 0, 82); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 12, 34, 76, 48, 0.7); c.lineWidth = lw(1.3); c.stroke();
         var n = s.n || 0; if (n > 0) word(c, String(n), 49, 66, 17, 1, 300); else { ln(c, 43, 66, 55, 66, 0.6, 1.8); ln(c, 49, 60, 49, 72, 0.6, 1.8); }
     },
     // the settings file going back to the start
@@ -260,7 +274,7 @@ var KIND = {
     pointer: function (c, k, s) {
         ring(c, 40, 46, 30, 0.1, 1); ring(c, 40, 46, 20, 0.2, 1);
         c.beginPath(); c.moveTo(38, 40); c.lineTo(38, 88); c.lineTo(49, 78); c.lineTo(57, 95); c.lineTo(65, 91); c.lineTo(57, 75); c.lineTo(72, 74); c.closePath();
-        var g = c.createLinearGradient(0, 40, 0, 95); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); c.lineJoin = "round"; c.lineWidth = 1.8; c.strokeStyle = W(0.95); c.stroke();
+        var g = c.createLinearGradient(0, 40, 0, 95); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); c.lineJoin = "round"; c.lineWidth = lw(1.8); c.strokeStyle = W(0.95); c.stroke();
     },
     widgets: function (c, k, s) {
         body(c, k, 14, 20, 34, 34, 6, 0.6); ring(c, 31, 37, 10, 0.35, 1.2); ln(c, 31, 37, 31, 30, 1, 1.3); ln(c, 31, 37, 36, 40, 1, 1.3);
@@ -271,7 +285,7 @@ var KIND = {
     },
     rocket: function (c, k, s) {
         c.beginPath(); c.moveTo(50, 14); c.bezierCurveTo(66, 28, 68, 50, 62, 74); c.lineTo(38, 74); c.bezierCurveTo(32, 50, 34, 28, 50, 14); c.closePath();
-        var g = c.createLinearGradient(0, 14, 0, 74); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 34, 14, 32, 60, 0.8); c.lineWidth = 1.3; c.stroke();
+        var g = c.createLinearGradient(0, 14, 0, 74); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 34, 14, 32, 60, 0.8); c.lineWidth = lw(1.3); c.stroke();
         ring(c, 50, 42, 7, 0.75, 1.5); ln(c, 37, 60, 26, 78, 0.4, 1.5); ln(c, 63, 60, 74, 78, 0.3, 1.5); lit(c, 50, 102, 50, 80, 2.6); lit(c, 43, 94, 43, 80, 1.6); lit(c, 57, 94, 57, 80, 1.6);
     },
     bag: function (c, k, s) {
@@ -285,7 +299,7 @@ var KIND = {
     },
     browser: function (c, k, s) {
         body(c, k, 10, 26, 80, 66, 7, 0.65); well(c, k, 30, 32, 52, 8, 4); dot(c, 17, 36, 1.7, 0.8); dot(c, 23, 36, 1.7, 0.35); ln(c, 12, 45, 88, 45, 0.1, 1);
-        ring(c, 50, 68, 15, 0.8, 1.4); ln(c, 35, 68, 65, 68, 0.4, 1.1); c.beginPath(); c.ellipse(43.5, 53, 13, 30); c.lineWidth = 1.1; c.strokeStyle = W(0.4); c.stroke();
+        ring(c, 50, 68, 15, 0.8, 1.4); ln(c, 35, 68, 65, 68, 0.4, 1.1); c.beginPath(); c.ellipse(43.5, 53, 13, 30); c.lineWidth = lw(1.1); c.strokeStyle = W(0.4); c.stroke();
     },
     note: function (c, k, s) {
         body(c, k, 24, 16, 54, 76, 5, 0.35); body(c, k, 18, 24, 54, 76, 5, 0.7); lit(c, 26, 36, 52, 36, 2); for (var i = 0; i < 5; i++) ln(c, 26, 48 + i * 9, 64 - (i % 2) * 12, 48 + i * 9, 0.2, 1.3);
@@ -304,7 +318,7 @@ var KIND = {
     },
     cloudBody: function (c, k) {
         c.beginPath(); c.moveTo(28, 82); c.bezierCurveTo(8, 82, 8, 58, 25, 56); c.bezierCurveTo(26, 34, 56, 28, 63, 48); c.bezierCurveTo(88, 46, 94, 82, 72, 82); c.closePath();
-        var g = c.createLinearGradient(0, 34, 0, 82); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 12, 34, 76, 48, 0.7); c.lineWidth = 1.3; c.stroke();
+        var g = c.createLinearGradient(0, 34, 0, 82); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 12, 34, 76, 48, 0.7); c.lineWidth = lw(1.3); c.stroke();
     },
     log: function (c, k, s) {
         body(c, k, 14, 20, 72, 82, 7, 0.6); for (var i = 0; i < 7; i++) { var hot = s.n > 0 && i === 3; dot(c, 23, 32 + i * 10, hot ? 2.2 : 1.3, hot ? 1 : 0.3); if (hot) lit(c, 30, 62, 74, 62, 2); else ln(c, 30, 32 + i * 10, 76 - (i * 17) % 30, 32 + i * 10, 0.18, 1.4); }
@@ -331,19 +345,21 @@ var KIND = {
         body(c, k, 8, 26, 84, 58, 5, 0.6); well(c, k, 11, 29, 78, 52, 3); var on = s.on !== false; for (var i = 1; i <= 3; i++) arc(c, 20, 73, 4 + i * 9, -PI / 2, 0, on ? 1.1 - i * 0.26 : 0.16, 2.4); dot(c, 21, 72, 3.2, on ? 1 : 0.3);
     },
     layers: function (c, k, s) {
-        for (var i = 3; i >= 0; i--) { var y = 34 + i * 14; c.beginPath(); c.moveTo(50, y - 14); c.lineTo(86, y); c.lineTo(50, y + 14); c.lineTo(14, y); c.closePath(); var g = c.createLinearGradient(0, y - 14, 0, y + 14); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); c.lineWidth = 1.2; c.lineJoin = "round"; c.strokeStyle = W(0.85 - i * 0.2); c.stroke(); }
+        for (var i = 3; i >= 0; i--) { var y = 34 + i * 14; c.beginPath(); c.moveTo(50, y - 14); c.lineTo(86, y); c.lineTo(50, y + 14); c.lineTo(14, y); c.closePath(); var g = c.createLinearGradient(0, y - 14, 0, y + 14); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); c.lineWidth = lw(1.2); c.lineJoin = "round"; c.strokeStyle = W(0.85 - i * 0.2); c.stroke(); }
     },
     bell: function (c, k, s) {
         c.beginPath(); c.moveTo(22, 82); c.bezierCurveTo(32, 74, 30, 62, 31, 52); c.bezierCurveTo(32, 36, 41, 28, 50, 28); c.bezierCurveTo(59, 28, 68, 36, 69, 52); c.bezierCurveTo(70, 62, 68, 74, 78, 82); c.closePath();
-        var g = c.createLinearGradient(0, 28, 0, 82); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 22, 28, 56, 54, 0.75); c.lineWidth = 1.3; c.stroke(); arc(c, 50, 84, 8, 0.08 * PI, 0.92 * PI, 0.8, 1.6); ln(c, 50, 22, 50, 28, 0.6, 1.6);
+        var g = c.createLinearGradient(0, 28, 0, 82); g.addColorStop(0, k.jet); g.addColorStop(1, k.onyx); c.fillStyle = g; c.fill(); edge(c, 22, 28, 56, 54, 0.75); c.lineWidth = lw(1.3); c.stroke(); arc(c, 50, 84, 8, 0.08 * PI, 0.92 * PI, 0.8, 1.6); ln(c, 50, 22, 50, 28, 0.6, 1.6);
         var n = s.n || 0; if (s.on === false) ln(c, 24, 26, 78, 96, 1, 1.8); else if (n > 0) { dot(c, 71, 35, 10); c.font = "600 11px Inter"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = k.onyx; c.fillText(n > 9 ? "9+" : String(n), 71, 35.5); }
     }
 };
 function has(kind) { return KIND[kind] !== undefined; }
 function paint(c, w, h, kind, k, s) {
     c.reset();
+    G = k.gamma || 1; E1 = k.e1 || 0.36; E2 = k.e2 || 0.16;
     var f = KIND[kind]; if (!f) return;
     var z = Math.min(w / 100, h / 120);
+    MINW = k.minPx > 0 && z > 0 ? k.minPx / z : 0;
     c.translate((w - 100 * z) / 2, (h - 120 * z) / 2); c.scale(z, z);
     f(c, k, s || {});
 }

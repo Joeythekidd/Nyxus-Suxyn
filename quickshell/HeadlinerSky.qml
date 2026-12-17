@@ -73,7 +73,7 @@ Item {
     readonly property var _tierCfg: Theme.swirlTiers[_tier] !== undefined
                                     ? Theme.swirlTiers[_tier]
                                     : Theme.swirlTiers[Theme.swirlTierDefault]
-    readonly property int _hz: Math.max(1, Math.min(25,
+    readonly property int _hz: Math.max(1, Math.min(Math.max(1, Theme.qualityCfg.sky_hz),   // 25 on the full tier
         sky._tierCfg !== undefined ? sky._tierCfg.step_hz : 25))
 
     // ── STILL, ON HOSTS WHERE STILLNESS IS RULED ─────────────────────────────
@@ -101,7 +101,7 @@ Item {
     // the window half supplied by the host through `active`.
     readonly property bool running: visible && active && twinkling && !Prefs.reducedMotion   // M-9: every sky instance rests under Reduce motion
                                     && width > 8 && height > 8
-                                    && !_saving
+                                    && !_saving && Theme.qualityCfg.sky_hz > 0
 
     // ── the look, exposed so a host can tune it WITHOUT a second shader ───────
     // The desktop wants the picture as commissioned. The lock and the

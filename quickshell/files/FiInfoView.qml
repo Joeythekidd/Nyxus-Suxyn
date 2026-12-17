@@ -211,7 +211,11 @@ Item {
                 Layout.fillWidth: true
                 spacing: Theme.s2
                 AppCap { label: qsTr("Disk") }
+                // 12-12 the kit's bar: the light building along a track, turning the hot colour when the disk is nearly full
+                MbBar { visible: Theme.mxBleed; width: ivCol.width; height: 4
+                        value: iv.d ? (iv.d.usedFrac || 0) : 0; full: !!(iv.d && iv.d.usedFrac > 0.9) }
                 Item {
+                    visible: !Theme.mxBleed
                     width: ivCol.width
                     height: 4
                     Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.swaWashDim, 0.18) }

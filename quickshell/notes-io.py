@@ -1456,7 +1456,7 @@ def _create_exclusive(d: Path, stem: str, ext: str, text: str) -> tuple:
     Returns (path | None, error)."""
     tmp = d / f".{stem} (recovered){ext}.tmp{os.getpid()}-{time.monotonic_ns()}"
     try:
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as fh:
             fh.write(text.encode("utf-8"))
             fh.flush()

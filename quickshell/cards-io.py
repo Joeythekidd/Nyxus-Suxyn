@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cards.qml backend — a READ-ONLY view of the owner's card binder.
+"""Cards.qml backend — a READ-ONLY view of Joey's card binder.
 
 The binder (default ~/.local/share/nyxus/cards/cards.json, or $NYXUS_CARDS_JSON) is the source of truth and has its own rules
 (pricing/PRICING_METHOD.md): prices are real sold listings only, and a tier with

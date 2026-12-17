@@ -46,7 +46,7 @@ Item {
     readonly property bool small: g.plain || g.size <= Theme.iconSmallMax
     readonly property var res: SetIcons.resolve(g.name)
     readonly property bool mono: !Qt.colorEqual(g.color, (g.mx ? Theme.swBase : Theme.keepTextBase))
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
     readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
                                             (g.mx ? Theme.tealInk : Theme.keepTealInk), (g.mx ? Theme.indigoLit : Theme.keepIndigoLit), (g.mx ? Theme.violetLit : Theme.keepVioletLit), (g.mx ? Theme.plumLit : Theme.keepPlumLit), (g.mx ? Theme.plumFill : Theme.keepPlumFill),
                                             (g.mx ? Theme.textBase : Theme.keepTextBase), (g.mx ? Theme.okMi : Theme.keepOkMi), Theme.dangerMi, Theme.swWarn,

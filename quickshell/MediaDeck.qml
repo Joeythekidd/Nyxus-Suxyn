@@ -150,8 +150,11 @@ Item {
             Text {
                 Layout.preferredWidth: 42
                 horizontalAlignment: Text.AlignRight
-                text: ML.fmtTime(seek.dragging ? seek.dragFrac * deck.a.lenSec : deck.a.posSec)
-                color: Theme.swaTextLabel; font.family: Theme.swaNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); renderType: Theme.textCrisp
+                // black from the glass: the time under the pointer is read HERE, in the deck's own time label (lit while
+                // it shows it), with its mark on the line. No floating bubble: it sat on top of the transport buttons.
+                readonly property bool peek: Theme.mxBleed && seek.live && seekHov.hovered && !seek.dragging
+                text: ML.fmtTime(seek.dragging ? seek.dragFrac * deck.a.lenSec : peek ? seekHov.hx * deck.a.lenSec : deck.a.posSec)
+                color: seek.dragging || peek ? Theme.swaTextValue : Theme.swaTextLabel; font.family: Theme.swaNum; font.pixelSize: Theme.tCaption; font.features: ({ "tnum": 1 }); renderType: Theme.textCrisp
             }
             Item {
                 id: seek
@@ -161,8 +164,27 @@ Item {
                 property real dragFrac: 0
                 readonly property real frac: seek.dragging ? seek.dragFrac : deck.a.progress
                 readonly property bool live: deck.a.lenSec > 0
+                // black from the glass: the kit's own bar (one track, the light building to the playhead) in place of the
+                // deck's private groove. The mark is the time under the pointer; the point grows when it is held.
+                MbBar {
+                    visible: Theme.mxBleed
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    value: seek.live ? seek.frac : 0
+                    knob: seek.live
+                    knobD: seek.dragging ? 14 : (seekHov.hovered ? 11 : 9)
+                }
+                // where the pointer is on the line: one short stroke of light, so the time in the label has a place
+                Rectangle {
+                    visible: Theme.mxBleed && seek.live && seekHov.hovered && !seek.dragging
+                    x: Math.round(seekHov.hx * parent.width - width / 2)
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 2; height: 11; radius: 1
+                    color: Theme.mbA(0.85)
+                }
                 Rectangle { property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.10); SwaPool {}
                     id: track
+                    visible: !Theme.mxBleed
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width
                     height: seekHov.hovered || seek.dragging ? 6 : 4
@@ -185,7 +207,7 @@ Item {
                     }
                 }
                 Rectangle {
-                    visible: seek.live && (seekHov.hovered || seek.dragging)
+                    visible: !Theme.mxBleed && seek.live && (seekHov.hovered || seek.dragging)
                     anchors.verticalCenter: parent.verticalCenter
                     x: Math.max(0, Math.min(parent.width - width, parent.width * seek.frac - width / 2))
                     width: 14; height: 14; radius: 7
@@ -194,7 +216,7 @@ Item {
                 }
                 // the time under the pointer
                 Rectangle { property color swaInk: Theme.swaFill(Theme.swaElevated, 0.97); SwaPool {}
-                    visible: seek.live && (seekHov.hovered || seek.dragging)
+                    visible: !Theme.mxBleed && seek.live && (seekHov.hovered || seek.dragging)
                     readonly property real f: seek.dragging ? seek.dragFrac : seekHov.hx
                     x: Math.max(-20, Math.min(parent.width - width + 20, parent.width * f - width / 2))
                     y: -height - 6
@@ -259,20 +281,31 @@ Item {
             }
             HoverHandler { id: mHov; cursorShape: Qt.PointingHandCursor }
             TapHandler { onTapped: deck.a.toggleMute() }
-            WheelHandler { onWheel: function (w) { deck.a.setVolume(deck.a.volume + (w.angleDelta.y > 0 ? 5 : -5)); } }
+            WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; property real acc: 0; onWheel: function (w) { acc += w.angleDelta.y; if (Math.abs(acc) < 120) return; var up = acc > 0; acc = 0; deck.a.setVolume(deck.a.volume + (up ? 5 : -5)); } }
         }
         Item {
             id: vol
             width: 96; height: 34
             property bool dragging: false
+            // black from the glass: the same bar as the seek line; muted = the light goes out, the point stays where it was
+            MbBar {
+                visible: Theme.mxBleed
+                anchors.verticalCenter: parent.verticalCenter
+                width: parent.width
+                value: deck.a.muted ? 0 : deck.a.volume / 100
+                knob: !deck.a.muted || vHov.hovered || vol.dragging
+                knobD: vol.dragging ? 14 : (vHov.hovered ? 11 : 9)
+                opacity: deck.a.muted ? 0.6 : 1
+            }
             Rectangle {
+                visible: !Theme.mxBleed
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width; height: 4; radius: 2
                 color: Theme.swaShelfDeep
                 Rectangle { width: parent.width * Math.max(0, Math.min(1, deck.a.volume / 100)); height: parent.height; radius: 2; color: deck.a.muted ? Theme.swaTextLabel : Theme.swaIcePrime }
             }
             Rectangle {
-                visible: vHov.hovered || vol.dragging
+                visible: !Theme.mxBleed && (vHov.hovered || vol.dragging)
                 anchors.verticalCenter: parent.verticalCenter
                 x: Math.max(0, Math.min(parent.width - width, parent.width * deck.a.volume / 100 - width / 2))
                 width: 12; height: 12; radius: 6

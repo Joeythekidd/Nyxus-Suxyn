@@ -101,10 +101,14 @@ class T(unittest.TestCase):
         base.mkdir(parents=True)
         for i in range(1, 20):
             (base / f"202611{i:02d}-120000").mkdir()
+            if i != 2:  # leave 20261102-120000 incomplete: prune must leave it alone
+                (base / f"202611{i:02d}-120000.complete").write_text("ok\n")
         (base / "notes-keep").mkdir(); (base / "20261101-bad").mkdir()
         (base / "latest.txt").write_text("20261119-120000\n")
         gone = self.m.prune_set(t, "home")
         self.assertTrue(gone)
+        self.assertNotIn("20261102-120000", gone)
+        self.assertTrue((base / "20261102-120000").exists())
         self.assertTrue((base / "notes-keep").exists() and (base / "20261101-bad").exists())
         self.assertTrue((base / "20261119-120000").exists())
         self.assertFalse((base / gone[0]).exists())

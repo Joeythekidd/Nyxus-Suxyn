@@ -408,7 +408,8 @@ PanelWindow {
                     border.color: Theme.soften(root.icePeak, 0.45)
                     visible: !Theme.rose && !root.bleed
                 }
-                RimLight { mx: Theme.mx; visible: Theme.rose && !root.bleed; anchors.fill: parent; radius: Theme.rPlate; body: false; spill: 0; still: true; rimRest: 0.56 }
+                Loader { active: Theme.rose && !root.bleed; visible: active; anchors.fill: parent
+                    sourceComponent: RimLight { mx: Theme.mx; radius: Theme.rPlate; body: false; spill: 0; still: true; rimRest: 0.56 } }
 
                 // Progress as a floor hairline on the sleeve, not a ring
                 // that escaped the card. Absent with no known length.
@@ -741,12 +742,10 @@ PanelWindow {
                         color: root.iceInteractive
                         visible: MediaSource.canSeek && !Theme.rose && !root.bleed
                     }
-                    RosePearl {
-                        visible: Theme.rose && MediaSource.canSeek && !root.bleed
-                        x: Math.round(Math.max(0, Math.min(track.width - 16, track.width * root.frac - 8)))
-                        anchors.verticalCenter: parent.verticalCenter
-                        hot: trackMa.containsMouse; held: trackMa.pressed
-                    }
+                    Loader { active: Theme.rose && MediaSource.canSeek && !root.bleed; visible: active; x: Math.round(Math.max(0, Math.min(track.width - 16, track.width * root.frac - 8))); anchors.verticalCenter: parent.verticalCenter
+                        sourceComponent: RosePearl {
+                            hot: trackMa.containsMouse; held: trackMa.pressed
+                        } }
                     MouseArea {
                         id: trackMa
                         hoverEnabled: Theme.rose || root.bleed

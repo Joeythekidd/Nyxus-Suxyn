@@ -28,7 +28,7 @@ Singleton {
     // Quickshell is the notification daemon for the Daily shell (so the flyout
     // shows real notifications and toasts, and there is exactly one daemon on
     // the bus). The daily bake therefore does NOT start swaync.
-    readonly property var notifications: notifServer.trackedNotifications
+    readonly property var notifications: sys.notifServer ? sys.notifServer.trackedNotifications : null
     // Do Not Disturb. The flyout's DND pill used to shell out to
     // `swaync-client`, which does nothing here because swaync is not the
     // daemon — this shell is. DND therefore has to live in this process.
@@ -189,7 +189,7 @@ Singleton {
     property real notifSeq: 0
 
     function trimNotifications() {
-        var model = notifServer.trackedNotifications;
+        var model = sys.notifServer ? sys.notifServer.trackedNotifications : null;
         var list = model ? (model.values || []) : [];
         var now = Date.now();
         var i;
@@ -323,7 +323,7 @@ Singleton {
     readonly property var notifyApps: {
         var seen = [];
         var mark = {};
-        var model = notifServer.trackedNotifications;
+        var model = sys.notifServer ? sys.notifServer.trackedNotifications : null;
         var list = (model && model.values) ? model.values : [];
         for (var i = 0; i < list.length; i++) {
             var a = String(list[i].appName || "");
@@ -460,54 +460,62 @@ Singleton {
         printErrors: false
     }
 
-    NotificationServer {
-        id: notifServer
-        keepOnReload: false
-        bodySupported: true
-        imageSupported: true
-        actionsSupported: true
-        actionIconsSupported: true
-        inlineReplySupported: true
-        onNotification: function (n) {
-            n.tracked = true;
-            sys.recordArrival();
-            sys.recordHistory(n);
-            // WIP-661. The bound lives HERE, on the only path that adds one,
-            // and it runs before anything can return early — DND leaves below
-            // without touching the list, so a silenced session would otherwise
-            // be the one that grows fastest and the one nobody is watching.
-            sys.trimNotifications();
-            var s = n.summary || n.appName || "Notification";
-            var b = n.body || "";
-            var a = n.appName || "";
-            // Tracked above regardless, so DND / Quiet Hours hide the toast,
-            // not the record. Same rule as Sys.announce (TRK-3193).
-            var block = SettingsStore.value("notifications", null);
-            var always = block && typeof block === "object" && block.alarms_always;
-            var crit = n.urgency === NotificationUrgency.Critical;
-            if (sys.holdToasts && !(always && crit))
-                return;
-            // TRK-3217 — an app the user has switched off does not interrupt.
-            // Deliberately AFTER tracking and BEFORE the toast: the record
-            // keeps it, the screen does not.
-            // Critical alerts are never silenced by a per-app switch or Block all
-            // (Q-038 D1): they are the system's way of saying something is wrong.
-            if (!crit && !sys.appNotifyAllowed(a))
-                return;
-            // "FLEET URGENT" from Home Base about THIS machine: the bar's HEALTH line already says it.
-            // Kept in the history above; no toast, no chime.
-            HealthGate.setFleetNames(SettingsStore.stringValue("fleet_names", ""));
-            if (HealthGate.isOwnFleetUrgent(a, s, b, sys.hostName))
-                return;
-            sys.notified(s, b, a);
-            if (crit)
-                sys.urgent(s, b, a);
-            if (crit || sys.appNotifySound(a))
-                sys.playSound(crit ? "alert" : "notification");
+    // proc-isolation: only the MAIN shell may be the desktop's notification service and only it nags. The lock
+    // process (and any app process) loads this file too; if one of them held the bus name after a main-shell
+    // crash, the restarted bar would never show another notification.
+    readonly property bool owner: !Quickshell.env("NYXUS_SHELL_ROLE")
+    readonly property var notifServer: notifHub.item
+    LazyLoader {
+        id: notifHub
+        active: sys.owner
+        NotificationServer {
+            keepOnReload: false
+            bodySupported: true
+            imageSupported: true
+            actionsSupported: true
+            actionIconsSupported: true
+            inlineReplySupported: true
+            onNotification: function (n) {
+                n.tracked = true;
+                sys.recordArrival();
+                sys.recordHistory(n);
+                // WIP-661. The bound lives HERE, on the only path that adds one,
+                // and it runs before anything can return early — DND leaves below
+                // without touching the list, so a silenced session would otherwise
+                // be the one that grows fastest and the one nobody is watching.
+                sys.trimNotifications();
+                var s = n.summary || n.appName || "Notification";
+                var b = n.body || "";
+                var a = n.appName || "";
+                // Tracked above regardless, so DND / Quiet Hours hide the toast,
+                // not the record. Same rule as Sys.announce (TRK-3193).
+                var block = SettingsStore.value("notifications", null);
+                var always = block && typeof block === "object" && block.alarms_always;
+                var crit = n.urgency === NotificationUrgency.Critical;
+                if (sys.holdToasts && !(always && crit))
+                    return;
+                // TRK-3217 — an app the user has switched off does not interrupt.
+                // Deliberately AFTER tracking and BEFORE the toast: the record
+                // keeps it, the screen does not.
+                // Critical alerts are never silenced by a per-app switch or Block all
+                // (Q-038 D1): they are the system's way of saying something is wrong.
+                if (!crit && !sys.appNotifyAllowed(a))
+                    return;
+                // "FLEET URGENT" from Home Base about THIS machine: the bar's HEALTH line already says it.
+                // Kept in the history above; no toast, no chime.
+                HealthGate.setFleetNames(SettingsStore.stringValue("fleet_names", ""));
+                if (HealthGate.isOwnFleetUrgent(a, s, b, sys.hostName))
+                    return;
+                sys.notified(s, b, a);
+                if (crit)
+                    sys.urgent(s, b, a);
+                if (crit || sys.appNotifySound(a))
+                    sys.playSound(crit ? "alert" : "notification");
+            }
         }
     }
     function clearNotifications() {
-        var list = notifServer.trackedNotifications ? notifServer.trackedNotifications.values : [];
+        var list = sys.notifServer && sys.notifServer.trackedNotifications ? notifServer.trackedNotifications.values : [];
         // Dismiss a copy — expiring mutates the model we are iterating.
         var copy = list.slice();
         for (var i = 0; i < copy.length; i++) copy[i].dismiss();
@@ -597,6 +605,7 @@ Singleton {
     Component.onCompleted: {
         if (SettingsStore.loaded)
             sys.hydrateDnd();
+        sys._hadAppRoutes = sys._routesNonEmpty(sys.appRoutes);
     }
 
     function playSound(ev) {
@@ -681,7 +690,7 @@ Singleton {
     // changes, and the DAC does not — EE already captured the stream at
     // unity and plays it out Speakers/Headphones. Volume must follow the
     // hardware (or Bluetooth) sink, not the filter.
-    readonly property var sink: Pipewire.defaultAudioSink
+    readonly property var sink: sys._audTest ? sys._audTestSink : Pipewire.defaultAudioSink
     readonly property var playbackSink: {
         var def = sys.sink;
         if (!def)
@@ -716,11 +725,38 @@ Singleton {
         }
         return analog || def;
     }
-    readonly property real volume: (playbackSink && playbackSink.audio) ? playbackSink.audio.volume : 0
+    // sound-balance-1212: left / right balance belongs to the output itself: it is the output's two channel levels, and the
+    // sound system remembers them per device exactly as it remembers the volume. Nothing is stored here but the lean of an
+    // output whose volume is at zero (two zeros hold no lean). With the balance centred, volume and setVolume are exactly
+    // as they were: one level for the whole output.
+    readonly property var _chan: (playbackSink && playbackSink.audio && playbackSink.audio.volumes) ? playbackSink.audio.volumes : []
+    readonly property bool canBalance: _chan.length === 2
+    readonly property real _loud: canBalance ? Math.max(_chan[0], _chan[1]) : 0
+    property var _leanAtZero: ({})
+    readonly property real balance: {       // -1 all left … 0 centred … +1 all right
+        if (!canBalance) return 0;
+        if (_loud <= 0.0005) return Number(_leanAtZero[String(playbackSink.name || "")]) || 0;
+        var d = (_chan[1] - _chan[0]) / _loud;
+        return Math.abs(d) < 0.02 ? 0 : Math.max(-1, Math.min(1, d));
+    }
+    function _split(v, b) { return [v * (b > 0 ? 1 - b : 1), v * (b < 0 ? 1 + b : 1)]; }
+    function _keepLean(b) { var m = {}, k; for (k in _leanAtZero) m[k] = _leanAtZero[k]; m[String(playbackSink.name || "")] = b; _leanAtZero = m; }
+    function setBalance(b) {
+        if (!canBalance) return;
+        b = Math.max(-1, Math.min(1, Number(b) || 0));
+        if (Math.abs(b) < 0.02) b = 0;
+        var v = balance !== 0 ? _loud : playbackSink.audio.volume;
+        _keepLean(b);
+        playbackSink.audio.volumes = _split(v, b);
+    }
+    readonly property real volume: !(playbackSink && playbackSink.audio) ? 0 : balance !== 0 ? _loud : playbackSink.audio.volume
     readonly property bool muted: (playbackSink && playbackSink.audio) ? playbackSink.audio.muted : false
     function setVolume(v) {
-        if (playbackSink && playbackSink.audio)
-            playbackSink.audio.volume = Math.max(0, Math.min(1, v));
+        if (!(playbackSink && playbackSink.audio)) return;
+        v = Math.max(0, Math.min(1, v));
+        var b = balance;
+        if (b !== 0) { _keepLean(b); playbackSink.audio.volumes = _split(v, b); }
+        else playbackSink.audio.volume = v;
     }
     function toggleMute() {
         if (playbackSink && playbackSink.audio)
@@ -743,7 +779,7 @@ Singleton {
                 o.push(sys.playbackSink);
             if (sys.source)
                 o.push(sys.source);
-            return o;
+            return sys._audTest ? [] : o;
         }
     }
 
@@ -753,6 +789,7 @@ Singleton {
     // system happens to have chosen. Streams are excluded — those are
     // applications playing audio, not devices you can send audio to.
     readonly property var audioSinks: {
+        if (sys._audTest) return sys._audTestSinks;
         var out = [];
         var seen = {};
         var all = Pipewire.nodes ? Pipewire.nodes.values : [];
@@ -813,7 +850,15 @@ Singleton {
             return "Speakers";
         return s;
     }
-    function setSink(n) { if (n) Pipewire.preferredDefaultAudioSink = n; }
+    function setSink(n) {
+        if (!n) return;
+        if (sys._audTest) {                      // harness: flip the fake default, say so in the log (read-back)
+            sys._audTestDefault = String(n.name || "");
+            console.log("[audtest] setSink -> " + sys._audTestDefault);
+            return;
+        }
+        Pipewire.preferredDefaultAudioSink = n;
+    }
 
     // ── per-application volume (WIP-702 · GAP-926) ───────────────────────
     // The flyout could move ONE slider — the master — so turning a video down
@@ -837,6 +882,7 @@ Singleton {
     // its audio interface is bound, and a row whose slider has nothing behind
     // it is a control that lies.
     readonly property var appStreams: {
+        if (sys._audTest) return sys._audTestStreams;
         var out = [];
         var all = Pipewire.nodes ? Pipewire.nodes.values : [];
         for (var i = 0; i < all.length; i++) {
@@ -858,7 +904,7 @@ Singleton {
     // nowhere. The list is bound, so a stream that goes away is untracked in
     // the same evaluation that drops its row: nothing to leak, nothing to
     // clean up on a timer.
-    PwObjectTracker { objects: sys.appStreams }
+    PwObjectTracker { objects: sys._audTest ? [] : sys.appStreams }
 
     // The name a person reads. `application.name` is what the app declares
     // about ITSELF ("Chromium", "mpv"); `media.name` is what is playing and
@@ -885,6 +931,176 @@ Singleton {
         var p = n.properties || ({});
         return String(p["application.icon-name"] || "");
     }
+    // ── per-app output device (Q-023 · aud-devices) ──────────────────────
+    // Which output each app plays on, remembered by the app's own name in the
+    // additive settings key `audio_app_routes` ({ "<app name>": "<sink node.name>" }).
+    // Routing = PipeWire's own `target.object` metadata on the stream node
+    // (`pw-metadata`, a plain user-session tool, no polkit); WirePlumber follows it.
+    // A saved route is re-applied once for every stream that appears. "" = follow
+    // the system default (the route is forgotten and the metadata cleared).
+    readonly property var appRoutes: {
+        var v = SettingsStore.value("audio_app_routes", null);
+        return (v && typeof v === "object") ? v : ({});
+    }
+    property var _routeApplied: ({})
+    property bool _routeWrite: false
+    property bool _hadAppRoutes: false
+    function _routesNonEmpty(v) {
+        if (!v || typeof v !== "object") return false;
+        return Object.keys(v).length > 0;
+    }
+    // Harness only: NYXUS_AUDIO_TEST=<file.json> ({ sinks:[{name,description}], streams:[{id,app,media}] })
+    // stands in for PipeWire, which the sealed fence does not have. Never set on a real session.
+    readonly property string _audTestFile: Quickshell.env("NYXUS_AUDIO_TEST") || ""
+    readonly property bool _audTest: sys._audTestFile !== ""
+    readonly property bool audioTestMode: sys._audTest
+    property var _audTestSinks: []
+    property var _audTestStreams: []
+    property string _audTestDefault: ""          // node.name of the fake default output ("" = none)
+    property string _audTestFileDefault: "\u0000"  // last `default` seen in the file (only a CHANGE there moves the default)
+    property string _audTestRaw: ""
+    property var _audTestCache: ({})             // keeps one object per sink name so identity (===) is stable
+    // The fake default: the chosen one if it is still plugged in, else the first remaining output (what
+    // PipeWire does when the default disappears), else nothing.
+    readonly property var _audTestSink: {
+        const l = sys._audTestSinks;
+        for (let i = 0; i < l.length; i++)
+            if (l[i].name === sys._audTestDefault) return l[i];
+        return l.length > 0 ? l[0] : null;
+    }
+    // The file is re-read every second, so a test can plug / unplug an output, add a stream or drop
+    // the default mid-run by rewriting it (`run` verb). Unchanged text is ignored.
+    Timer {
+        interval: 1000; repeat: true; running: sys._audTest
+        onTriggered: if (!audTestProc.running) audTestProc.running = true
+    }
+    Process {
+        id: audTestProc
+        running: sys._audTest
+        command: ["cat", sys._audTestFile]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (this.text === sys._audTestRaw) return;
+                try {
+                    const d = JSON.parse(this.text);
+                    sys._audTestRaw = this.text;
+                    const cache = sys._audTestCache;
+                    sys._audTestSinks = (d.sinks || []).map(function (x) {
+                        var o = cache[x.name];
+                        if (!o) {
+                            o = { name: x.name, description: x.description, nickname: "", isSink: true, isStream: false, audio: { volume: 1, muted: false } };
+                            cache[x.name] = o;
+                        }
+                        return o;
+                    });
+                    sys._audTestStreams = (d.streams || []).map(function (x) {
+                        return { id: x.id, name: x.app, description: x.app, nickname: "", audio: { volume: 0.6, muted: false },
+                                 properties: { "application.name": x.app, "media.name": x.media || "" } };
+                    });
+                    const fd = d.default === undefined ? "" : String(d.default);
+                    if (fd !== sys._audTestFileDefault) { sys._audTestFileDefault = fd; sys._audTestDefault = fd; }
+                } catch (e) { console.warn("NYXUS_AUDIO_TEST unreadable: " + e); }
+            }
+        }
+    }
+    // Per-STREAM picks (D3): two streams from one app (two browser tabs) can sit on different
+    // outputs, so the row's route is the stream's own pick if it has one, else the app's remembered
+    // route. Stream ids are per-session, so the picks live in memory; the app route is what persists.
+    property var _streamPick: ({})
+    function appRouteFor(n) {
+        if (!n) return "";
+        var pk = sys._streamPick;
+        if (pk[n.id] !== undefined) return String(pk[n.id]);
+        return String(sys.appRoutes[sys.streamLabel(n)] || "");
+    }
+    function sinkByName(name) {
+        if (sys._audTest) {
+            for (let t = 0; t < sys._audTestSinks.length; t++)
+                if (sys._audTestSinks[t].name === name) return sys._audTestSinks[t];
+            return null;
+        }
+        var all = Pipewire.nodes ? Pipewire.nodes.values : [];
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            if (n && n.isSink && !n.isStream && String(n.name || "") === name) return n;
+        }
+        return null;
+    }
+    function _pwTarget(n, name) {
+        if (!n || n.id === undefined || n.id === null || String(n.id) === "") return;
+        Quickshell.execDetached(name !== ""
+            ? ["pw-metadata", String(n.id), "target.object", name]
+            : ["pw-metadata", "-d", String(n.id), "target.object"]);
+    }
+    // Move ONE stream now and remember the choice for the app's next streams. sinkNode null = system default.
+    function routeStream(n, sinkNode) {
+        if (!n) return;
+        var key = sys.streamLabel(n);
+        var pick = {};
+        for (var q in sys._streamPick) pick[q] = sys._streamPick[q];
+        // Siblings of the same app keep the output they have now: pin them before the app route changes.
+        var list = sys.appStreams || [];
+        for (let i = 0; i < list.length; i++) {
+            const o = list[i];
+            if (o.id !== n.id && pick[o.id] === undefined && sys.streamLabel(o) === key)
+                pick[o.id] = sys.appRouteFor(o);
+        }
+        var name = sinkNode && sinkNode.name ? String(sinkNode.name) : "";
+        pick[n.id] = name;
+        sys._streamPick = pick;
+        var next = {};
+        for (var k in sys.appRoutes) next[k] = sys.appRoutes[k];
+        if (name !== "") next[key] = name;
+        else delete next[key];
+        sys._routeWrite = true;
+        if (Object.keys(next).length === 0) SettingsStore.clearValue("audio_app_routes");
+        else SettingsStore.setValue("audio_app_routes", next);
+        sys._routeWrite = false;
+        sys._pwTarget(n, name);
+        var done = sys._routeApplied; if (name !== "") done[n.id] = name; else delete done[n.id]; sys._routeApplied = done;
+    }
+    function resetAppRoutes() {
+        sys._streamPick = ({});
+        Qt.callLater(sys.applyRoutes);
+    }
+    // done[id] = the output name last pushed to that stream. A route whose output is gone is
+    // forgotten, so the same output coming back (re-plugged while the app keeps playing) is pushed again (D2).
+    function applyRoutes() {
+        var list = sys.appStreams || [];
+        var done = sys._routeApplied;
+        var live = {};
+        for (let i = 0; i < list.length; i++) {
+            const n = list[i];
+            live[n.id] = true;
+            const want = sys.appRouteFor(n);
+            if (want === "") {
+                if (done[n.id]) {
+                    sys._pwTarget(n, "");
+                    delete done[n.id];
+                }
+                continue;
+            }
+            if (!sys.sinkByName(want)) { delete done[n.id]; continue; }
+            if (done[n.id] === want) continue;
+            sys._pwTarget(n, want);
+            done[n.id] = want;
+        }
+        for (var id in done) if (!live[id]) delete done[id];     // forget streams that ended
+        sys._routeApplied = done;
+        var pk = sys._streamPick, ch = false, np = {};
+        for (var pid in pk) { if (live[pid]) np[pid] = pk[pid]; else ch = true; }
+        if (ch) sys._streamPick = np;
+    }
+    onAudioSinksChanged: Qt.callLater(sys.applyRoutes)
+    onAppStreamsChanged: Qt.callLater(sys.applyRoutes)
+    onAppRoutesChanged: {
+        var has = sys._routesNonEmpty(sys.appRoutes);
+        if (!has && sys._hadAppRoutes && !sys._routeWrite)
+            sys._streamPick = ({});
+        sys._hadAppRoutes = has;
+        Qt.callLater(sys.applyRoutes);
+    }
+
     function setStreamVolume(n, v) {
         if (n && n.audio) n.audio.volume = Math.max(0, Math.min(1, v));
     }
@@ -987,7 +1203,7 @@ Singleton {
     // Start / flyout SYSTEM rail (owner 2026-08-19). Presence is probed
     // from sysfs once (and again whenever a vitals surface opens) so a
     // machine without fans or a discrete/util GPU does not draw empty
-    // rows. Values ride the SAME `sh` as CPU/RAM — nvidia-smi only while
+    // rows. Values ride the SAME sample as CPU/RAM — nvidia-smi only while
     // vitalsActive, never on the 5 s ambient tick (hyprlock lesson).
     // `lm_sensors` is already on the ISO; this reads hwmon sysfs, not
     // `sensors`. No new package.
@@ -996,6 +1212,8 @@ Singleton {
     // Intel-only laptop does not run the 3060 "full" 60 Hz dye budget.
     property string gpuClass: "unknown"
     readonly property int swirlGpuStep: {
+        if (Prefs.qualityTierSet)      // a chosen quality tier already counts the graphics (Theme § QUALITY TIERS)
+            return 0;
         if (sys.gpuClass === "igpu")
             return 1;
         if (sys.gpuClass === "none")
@@ -1113,96 +1331,15 @@ Singleton {
             sys.urgent(sum, body, "Health");
     }
 
-    readonly property string _vitalsCore:
-        "awk '/^cpu /{print $2+$3+$4+$6+$7+$8, $2+$3+$4+$5+$6+$7+$8}' /proc/stat; "
-        + "awk '/^MemTotal:/{t=$2} /^MemAvailable:/{a=$2} /^SwapTotal:/{st=$2} /^SwapFree:/{sf=$2} END{print t, a, st+0, sf+0}' /proc/meminfo; "
-        + "awk '{print int($1)}' /proc/uptime; "
-        + "df -P / | awk 'NR==2{print $3, $2}'; "
-        + "awk -F'[: ]+' '/:/ && $2 !~ /^(lo|veth|virbr|docker|br-)/ "
-        + "{rx+=$3; tx+=$11} END{print rx+tx}' /proc/net/dev; "
-        + "m=0; for f in /sys/class/hwmon/hwmon*/temp*_input; do "
-        + "[ -r \"$f\" ] || continue; v=$(cat \"$f\" 2>/dev/null || echo 0); "
-        + "[ \"$v\" -ge 15000 ] && [ \"$v\" -le 120000 ] && [ \"$v\" -gt \"$m\" ] && m=$v; "
-        + "done; "
-        + "cpu=0; gpu=0; mem=0; amb=0; "
-        + "for d in /sys/class/hwmon/hwmon*; do "
-        + "[ -r \"$d/name\" ] || continue; nm=$(cat \"$d/name\" 2>/dev/null); "
-        + "case \"$nm\" in "
-        + "k10temp) cpu=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0);; "
-        + "amdgpu) gpu=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0);; "
-        + "spd5118) v=$(cat \"$d/temp1_input\" 2>/dev/null || echo 0); "
-        + "[ \"$v\" -gt \"$mem\" ] 2>/dev/null && mem=$v;; "
-        + "dell_smm) for t in \"$d\"/temp*_input; do "
-        + "[ -r \"$t\" ] || continue; "
-        + "v=$(cat \"$t\" 2>/dev/null || echo 0); "
-        + "lb=$(cat \"${t%_input}_label\" 2>/dev/null); "
-        + "case \"$lb\" in "
-        + "CPU) [ \"$cpu\" -eq 0 ] && cpu=$v;; "
-        + "GPU) [ \"$gpu\" -eq 0 ] && gpu=$v;; "
-        + "Ambient) amb=$v;; "
-        + "esac; done;; "
-        + "coretemp) for t in \"$d\"/temp*_input; do "
-        + "[ -r \"$t\" ] || continue; "
-        + "v=$(cat \"$t\" 2>/dev/null || echo 0); "
-        + "lb=$(cat \"${t%_input}_label\" 2>/dev/null); "
-        + "[ \"$lb\" = \"Package id 0\" ] && [ \"$cpu\" -eq 0 ] && cpu=$v; "
-        + "done;; "
-        + "esac; done; echo $m $cpu $gpu $mem $amb; "
-        + "n=0; up=0; ifn=-; spd=0; knd=-; for d in /sys/class/net/*; do "
-        + "b=$(basename \"$d\"); "
-        + "case \"$b\" in lo|veth*|docker*|br-*|virbr*) continue ;; esac; "
-        + "n=$((n+1)); "
-        + "[ \"$(cat \"$d/operstate\" 2>/dev/null)\" = up ] && up=$((up+1)); "
-        // The LINK the owner is actually using: first carrier-up interface,
-        // preferring a wired one (a laptop with both up should report the
-        // wire). `speed` is the negotiated rate in Mb/s; wifi has no usable
-        // value there, so it reports 0 and the readout says "Wi-Fi".
-        // Only PHYSICAL links count ($d/device exists): tailscale0 / tun / wg
-        // have carrier=1 and no wireless dir, and were named "Wired" (2026-11-20).
-        + "if [ -e \"$d/device\" ] && [ \"$(cat \"$d/carrier\" 2>/dev/null)\" = 1 ]; then "
-        + "  if [ -d \"$d/wireless\" ]; then k=wifi; else k=wired; fi; "
-        + "  s=$(cat \"$d/speed\" 2>/dev/null | tr -dc 0-9); [ -n \"$s\" ] || s=0; "
-        + "  if [ \"$ifn\" = - ] || { [ \"$knd\" = wifi ] && [ \"$k\" = wired ]; }; then "
-        + "    ifn=$b; spd=$s; knd=$k; fi; "
-        + "fi; "
-        + "done; "
-        // Wi-Fi has no usable `speed`, so carry SIGNAL instead: link quality
-        // out of 70 from /proc/net/wireless. A file read, not an `iw` spawn.
-        + "wq=$(awk 'NR>2{gsub(/\\./,\"\",$3); print $3; exit}' /proc/net/wireless 2>/dev/null); "
-        + "[ -n \"$wq\" ] || wq=-1; "
-        + "echo $n $up $ifn $spd $knd $wq"
-    // Lines 6–7 only while Start / flyout SYSTEM is looking.
-    readonly property string _vitalsGpuFans: "; "
-        + "if [ -d /proc/driver/nvidia ] && command -v nvidia-smi >/dev/null 2>&1; then "
-        + "line=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -1); "
-        + "u=$(printf '%s' \"$line\" | awk -F',' '{gsub(/ /,\"\",$1); print $1}' | tr -dc 0-9); "
-        + "gt=$(printf '%s' \"$line\" | awk -F',' '{gsub(/ /,\"\",$2); print $2}' | tr -dc 0-9); "
-        + "if [ -n \"$u\" ]; then echo nv $u ${gt:-0}; else echo none; fi; "
-        + "else g=; "
-        + "for p in /sys/class/drm/card*/device/gpu_busy_percent; do "
-        + "[ -r \"$p\" ] && g=\"amd $(cat \"$p\")\" && break; done; "
-        + "if [ -z \"$g\" ]; then for card in /sys/class/drm/card*; do "
-        + "act=$card/gt/gt0/rps_act_freq_mhz; mx=$card/gt/gt0/rps_max_freq_mhz; "
-        + "[ -r \"$act\" ] && [ -r \"$mx\" ] || continue; "
-        + "a=$(cat \"$act\"); m=$(cat \"$mx\"); "
-        + "[ \"$m\" -gt 0 ] 2>/dev/null && g=\"igpu $((a * 100 / m)) $a\" && break; "
-        + "done; fi; echo ${g:-none}; fi; "
-        + "max=0; n=0; cf=0; gf=0; fmax=0; "
-        + "for d in /sys/class/hwmon/hwmon*; do "
-        + "[ -r \"$d/name\" ] || continue; "
-        + "for f in \"$d\"/fan*_input; do "
-        + "[ -r \"$f\" ] || continue; n=$((n+1)); "
-        + "v=$(cat \"$f\" 2>/dev/null || echo 0); "
-        + "[ \"$v\" -gt \"$max\" ] 2>/dev/null && max=$v; "
-        + "mx=$(cat \"${f%_input}_max\" 2>/dev/null || echo 0); "
-        + "[ \"$mx\" -gt \"$fmax\" ] 2>/dev/null && fmax=$mx; "
-        + "lb=$(cat \"${f%_input}_label\" 2>/dev/null); "
-        + "case \"$lb\" in "
-        + "*rocessor*|*CPU*) cf=$v;; "
-        + "*ideo*|*GPU*|*raphic*) gf=$v;; "
-        + "*) if [ \"$v\" -gt 0 ] 2>/dev/null; then "
-        + "if [ \"$cf\" -eq 0 ]; then cf=$v; elif [ \"$gf\" -eq 0 ]; then gf=$v; fi; fi;; "
-        + "esac; done; done; echo $n $max $cf $gf $fmax"
+    // ── the sampler (Q-002, 2026-12-12) ──────────────────────────────────────────────────────────────────
+    // vitals-io.py: ONE helper that stays up while somebody draws these numbers and prints a block per sample.
+    // It replaces a `sh -c` of ~60 short-lived awk/cat/df children per sample (160 ms of CPU every 2 s). The lines,
+    // their order and the two cadences (2 s with GPU + fans while a vitals surface is open, 5 s ambient without)
+    // are the same; its header lists them.
+    // While nobody is there (AwayWatch, decision #34) it rests; the first input starts it and it reads at once.
+    readonly property string _vitalsMode: AwayWatch.away ? "" : sys.vitalsActive ? "full 2000" : (sys.ambientVitals ? "core 5000" : "")
+    on_VitalsModeChanged: if (vitalsProc.running && sys._vitalsMode !== "") vitalsProc.write(sys._vitalsMode + "\n")
+    property bool _vitalsWant: true      // a helper that died is started again after 5 s; `running` stays one binding
 
     onVitalsActiveChanged: if (sys.vitalsActive) hwProbe.running = true
 
@@ -1250,27 +1387,24 @@ Singleton {
         }
     }
 
-    Timer {
-        interval: 2000
-        repeat: true
-        running: sys.vitalsActive
-        triggeredOnStart: true
-        onTriggered: vitalsProc.running = true
-    }
-    Timer {
-        interval: 5000
-        repeat: true
-        running: sys.ambientVitals && !sys.vitalsActive
-        triggeredOnStart: true
-        onTriggered: vitalsProc.running = true
-    }
+    Timer { id: vitalsRetry; interval: 5000; onTriggered: sys._vitalsWant = true }
     Process {
         id: vitalsProc
-        command: ["sh", "-c",
-            sys.vitalsActive ? (sys._vitalsCore + sys._vitalsGpuFans) : sys._vitalsCore]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var L = this.text.trim().split("\n");
+        running: sys._vitalsMode !== "" && sys._vitalsWant
+        command: ["setpriv", "--pdeathsig", "TERM", "python3", "-I", Quickshell.shellPath("vitals-io.py")]
+        stdinEnabled: true
+        onStarted: vitalsProc.write(sys._vitalsMode + "\n")
+        onExited: code => {
+            if (sys._vitalsMode === "")
+                return;
+            console.warn("[Sys] vitals helper ended (" + code + "), starting it again in 5 s");
+            sys._vitalsWant = false;
+            vitalsRetry.restart();
+        }
+        stdout: SplitParser {
+            splitMarker: "\n.\n"
+            onRead: block => {
+                var L = block.trim().split("\n");
                 if (L.length < 3) return;
                 var c = L[0].split(" ");
                 var busy = parseFloat(c[0]), total = parseFloat(c[1]);
@@ -1735,8 +1869,7 @@ Singleton {
         triggeredOnStart: true
         onTriggered: if (!wifiTestRead.running) wifiTestRead.running = true
     }
-    // Name of the currently-connected network, or a plain On/Off. Recomputes
-    // when the device set changes; good enough for a status sub-label.
+    // Currently-connected Wi-Fi network (null when Wi-Fi is off or disconnected).
     // ⚠ Wi-Fi DEVICES ONLY. `Networking.devices` includes the wired
     // interface, and the first "connected network" on this machine is the
     // Ethernet port — so the Wi-Fi tile proudly reported `enp47s0` as the
@@ -1749,21 +1882,26 @@ Singleton {
                 out.push(devs[i]);
         return out;
     }
-    readonly property string wifiName: {
+    readonly property var _wifiConnectedNet: {
         if (sys._wifiTest) {
             for (var t = 0; t < sys._wifiTestNets.length; t++)
-                if (sys._wifiTestNets[t].connected) return sys._wifiTestNets[t].name;
-            return "On";
+                if (sys._wifiTestNets[t] && sys._wifiTestNets[t].connected
+                        && String(sys._wifiTestNets[t].name || "") !== "")
+                    return sys._wifiTestNets[t];
+            return null;
         }
-        if (!Networking.wifiEnabled) return "Off";
+        if (!Networking.wifiEnabled) return null;
         var devs = sys._wifiDevices;
         for (var i = 0; i < devs.length; i++) {
             var nets = devs[i].networks ? devs[i].networks.values : [];
             for (var j = 0; j < nets.length; j++)
-                if (nets[j] && nets[j].connected) return nets[j].name;
+                if (nets[j] && nets[j].connected && String(nets[j].name || "") !== "")
+                    return nets[j];
         }
-        return "On";
+        return null;
     }
+    readonly property bool wifiConnected: sys._wifiConnectedNet !== null
+    readonly property string wifiName: sys._wifiConnectedNet ? String(sys._wifiConnectedNet.name || "") : ""
 
     // ── Bluetooth ────────────────────────────────────────────────────────
     readonly property var btAdapter: Bluetooth.defaultAdapter
@@ -2058,8 +2196,8 @@ Singleton {
     // so the distinction lives here once rather than being re-derived at
     // every call site the way Widgets.qml / SidePanel.qml / LockMedia.qml
     // each independently re-read Sys.player.trackTitle today.
-    readonly property string playerTitle: player ? (player.trackTitle || "") : ""
-    readonly property string playerArtist: player ? (player.trackArtist || "") : ""
+    readonly property string playerTitle: player ? (player.trackTitle || "").substring(0, 512) : ""     // capped: proc-iso-1212
+    readonly property string playerArtist: player ? (player.trackArtist || "").substring(0, 512) : ""
     // The dial-eligibility test. Gated on a LOADED TRACK, not on playback —
     // see playerPlaying below for why those are two different questions.
     readonly property bool playerHasTrack: hasPlayer && playerTitle.length > 0

@@ -70,17 +70,17 @@ ColumnLayout {
         spacing: Theme.s4
         visible: win.mainFans.length > 0
         Repeater {
-            model: win.mainFans
-            HwLiveTile { win: hw.win;
+            model: win ? win.mainFans : []             // (the window may be let go while a tile is still updating)
+            HwLiveTile { win: hw ? hw.win : null;
                 required property var modelData
                 kicker: String(modelData.name).toUpperCase()
                 value: modelData.pct !== null ? String(Math.round(modelData.pct)) : String(Math.round(modelData.rpm))
                 unit: modelData.pct !== null ? "%" : qsTr("rpm")
                 sub: (modelData.rpm !== null && modelData.pct !== null ? Math.round(modelData.rpm) + qsTr(" rpm · ") : "")
                      + qsTr("from the %1").arg(modelData.src)
-                series: win.sensHist[modelData.id] || []
+                series: win ? win.sensHist[modelData.id] || [] : []
                 lo: 0
-                hi: modelData.pct !== null ? 100 : Math.max(3000, (win.sensHi[modelData.id] || 0) * 1.1)
+                hi: modelData.pct !== null ? 100 : Math.max(3000, (win ? win.sensHi[modelData.id] || 0 : 0) * 1.1)
                 warn: modelData.pct !== null && modelData.pct >= 95
                 tip: modelData.id
             }
@@ -141,8 +141,8 @@ ColumnLayout {
                 SetSpark {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    visible: (win.sensHist[modelData.id] || []).length > 1
-                    values: win.sensHist[modelData.id] || []
+                    visible: values.length > 1
+                    values: win ? win.sensHist[modelData.id] || [] : []        // (as above: the window may be let go first)
                     lo: 0
                     hi: modelData.kind === "pwm" ? 100 : NaN
                     on: modelData.dim ? FaceKit.instLine : FaceKit.instAcc

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# pkexec runs with PATH=/usr/sbin:/usr/bin:/sbin:/bin, which hides /usr/local/bin/nyxus-doh (12-12 head fix:
+# the Encrypted DNS switch silently did nothing). Pin a full PATH here.
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 # ════════════════════════════════════════════════════════════════════
 # nyxus-secure · the opt-in protection engine
 #
@@ -42,7 +45,9 @@ sysctl_off() { systemctl disable "$1" >/dev/null 2>&1; (( SYS_LIVE )) && systemc
 
 st_firewall()  { systemctl is-enabled firewalld >/dev/null 2>&1 && echo on || echo off; }
 st_apparmor()  { systemctl is-enabled apparmor  >/dev/null 2>&1 && echo on || echo off; }
-st_dns()       { nyxus-doh --json 2>/dev/null | grep -q '"mode": *"off"' && echo off || { nyxus-doh --json >/dev/null 2>&1 && echo on || echo off; }; }
+st_dns()       { local j; j="$(nyxus-doh --json 2>/dev/null)" || { echo error; return 0; }
+                 case "$j" in *'"state": "on"'*) echo on ;; *'"state": "error"'*) echo error ;; *) echo off ;; esac; }
+st_dns_err()   { nyxus-doh --json 2>/dev/null | python3 -I -c 'import json,sys; print(json.load(sys.stdin).get("error",""))' 2>/dev/null; }
 st_macrandom() { [[ -f "$NM_MAC" ]] && echo on || echo off; }
 
 # Rewrite the LAST GRUB_CMDLINE_LINUX_DEFAULT assignment in FILE so its lsm=
@@ -128,8 +133,8 @@ en_firewall()  { sysctl_on firewalld; }
 dis_firewall() { sysctl_off firewalld; }
 en_apparmor()  { sysctl_on apparmor; apparmor_cmdline; }
 dis_apparmor() { sysctl_off apparmor; }
-en_dns()       { nyxus-doh --set quad9 >/dev/null 2>&1; }
-dis_dns()      { nyxus-doh --set off   >/dev/null 2>&1; }
+en_dns()       { nyxus-doh --set quad9 >/dev/null; }
+dis_dns()      { nyxus-doh --set off   >/dev/null; }
 en_macrandom() {
   mkdir -p "$(dirname "$NM_MAC")"
   printf '[device]\nwifi.scan-rand-mac-address=yes\n\n[connection]\nwifi.cloned-mac-address=random\n' > "$NM_MAC"
@@ -149,7 +154,10 @@ case "${1:-status}" in
     [[ -n "${2:-}" ]] || { echo "usage: nyxus-secure --lsm-edit <file>" >&2; exit 2; }
     lsm_edit "$2"; exit $? ;;
   status)
-    for f in "${FEATURES[@]}"; do printf '%s=%s\n' "$f" "$("st_$f")"; done ;;
+    for f in "${FEATURES[@]}"; do
+      v="$("st_$f")"; printf '%s=%s\n' "$f" "$v"
+      [[ "$f" == dns && "$v" == error ]] && printf 'dns_error=%s\n' "$(st_dns_err)"
+    done; true ;;
   enable|disable)
     need_root
     valid "${2:-}" || { echo "nyxus-secure: unknown feature '${2:-}'" >&2; exit 2; }

@@ -11,6 +11,7 @@ ColumnLayout {
     id: hp
     property var store: null
     readonly property var s: hp.store
+    readonly property bool loadFailed: !!hp.s && !hp.s.histLoaded && !hp.s.histLoading && hp.s.histLoadError !== ""
     property string kind: "all"
     property string period: "30"
     property string filt: ""
@@ -175,10 +176,19 @@ ColumnLayout {
                 TapHandler { acceptedButtons: Qt.RightButton; onTapped: { lv.currentIndex = row.index; hp.rowMenu(row.modelData.e); } }
             }
         }
+        SetEmpty {
+            visible: hp.loadFailed
+            anchors.fill: parent
+            error: true
+            icon: "warn"
+            title: qsTr("Couldn't read the package log")
+            text: hp.s ? qsTr("%1. Nothing was changed.").arg(hp.s.histLoadError) : ""
+            SetButton { small: true; icon: "refresh"; objectName: "sf-history-retry"; text: qsTr("Try again"); Layout.alignment: Qt.AlignHCenter; onClicked: hp.s.loadHistory() }
+        }
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
-            visible: hp.flat.length === 0
+            visible: hp.flat.length === 0 && !hp.loadFailed
             text: hp.s && !hp.s.histLoaded ? qsTr("Reading the package log…") : qsTr("No changes in this period.")
             color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }

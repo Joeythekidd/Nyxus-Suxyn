@@ -270,59 +270,59 @@ SetPage {
             SetButton { text: qsTr("Storage"); icon: "disk"; onClicked: Bus.openSettings("storage") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Drives")
-        summary: !page.probed ? qsTr("Reading") : page.failed ? "" : page.dryRun ? qsTr("Test mode")
-               : (page.disks.length === 1 ? qsTr("1 disk") : qsTr("%1 disks").arg(page.disks.length))
-        summaryTone: page.dryRun ? "warn" : "dim"
-        tone: page.tone
-        bare: true
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Drives")
+            summary: !page.probed ? qsTr("Reading") : page.failed ? "" : page.dryRun ? qsTr("Test mode")
+                   : (page.disks.length === 1 ? qsTr("1 disk") : qsTr("%1 disks").arg(page.disks.length))
+            summaryTone: page.dryRun ? "warn" : "dim"
+            tone: page.tone
+            bare: true
 
-        SetRow {
-            visible: !page.probed
-            icon: "disk"
-            title: qsTr("Reading the drives…")
-        }
-        SetRow {
-            visible: page.failed
-            icon: "warn"
-            title: qsTr("Could not read the drives")
-            sub: qsTr("The disk list did not answer · nothing was changed")
-        }
-        SetRow {
-            visible: page.dryRun
-            icon: "code"
-            title: qsTr("Test mode")
-            sub: qsTr("Open, eject and format are only described, never run")
-        }
-        // also after a failed read: trying again is the one thing to do then
-        SetRow {
-            visible: page.probed
-            icon: "refresh"
-            title: qsTr("Re-read the drives")
-            sub: page.failed ? qsTr("Try reading the list again")
-                 : page.mountedCount === 1 ? qsTr("1 open · the list also follows plugging in and pulling out")
-                 : qsTr("%1 open · the list also follows plugging in and pulling out").arg(page.mountedCount)
-            SetButton {
-                text: qsTr("Refresh")
-                tone: page.tone
-                busy: listProc.running
-                busyText: qsTr("Reading…")
-                onClicked: page.reload()
+            SetRow {
+                visible: !page.probed
+                icon: "disk"
+                title: qsTr("Reading the drives…")
             }
-        }
-        SetBanner {
-            visible: page.note !== "" && page.noteBad
-            text: page.note
-        }
-        SetRow {
-            visible: page.note !== "" && !page.noteBad
-            icon: "check"
-            title: qsTr("Done")
-            sub: page.note
-        }
-    }
+            SetRow {
+                visible: page.failed
+                icon: "warn"
+                title: qsTr("Could not read the drives")
+                sub: qsTr("The disk list did not answer · nothing was changed")
+            }
+            SetRow {
+                visible: page.dryRun
+                icon: "code"
+                title: qsTr("Test mode")
+                sub: qsTr("Open, eject and format are only described, never run")
+            }
+            // also after a failed read: trying again is the one thing to do then
+            SetRow {
+                visible: page.probed
+                icon: "refresh"
+                title: qsTr("Re-read the drives")
+                sub: page.failed ? qsTr("Try reading the list again")
+                     : page.mountedCount === 1 ? qsTr("1 open · the list also follows plugging in and pulling out")
+                     : qsTr("%1 open · the list also follows plugging in and pulling out").arg(page.mountedCount)
+                SetButton {
+                    text: qsTr("Refresh")
+                    tone: page.tone
+                    busy: listProc.running
+                    busyText: qsTr("Reading…")
+                    onClicked: page.reload()
+                }
+            }
+            SetBanner {
+                visible: page.note !== "" && page.noteBad
+                text: page.note
+            }
+            SetRow {
+                visible: page.note !== "" && !page.noteBad
+                icon: "check"
+                title: qsTr("Done")
+                sub: page.note
+            }
+        } }
 
     // ══ ONE SECTION PER DISK ═══════════════════════════════════════════
     Repeater {

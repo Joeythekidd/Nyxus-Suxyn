@@ -579,8 +579,23 @@ def _list_dir(path: Path, hidden: bool) -> dict:
     files.sort(key=lambda r: r["name"].lower())
     # Item counts in the Size column for folders (Nautilus does the same). Cheap scandirs,
     # skipped for a folder with very many subfolders so a big listing stays fast.
+    # Never count inside another drive or a cloud mount (Music-5TB is rclone over the internet: a cold
+    # count took 20+ s and Files showed an empty window until it finished), and stop counting after a
+    # short budget so a slow disk can never hold up the listing. Explorer/Finder skip these too.
     if len(folders) <= 400:
+        try:
+            base_dev = os.stat(path).st_dev
+        except OSError:
+            base_dev = None
+        deadline = time.monotonic() + 0.4
         for r in folders:
+            if time.monotonic() > deadline:
+                break
+            try:
+                if base_dev is not None and os.stat(r["path"]).st_dev != base_dev:
+                    continue
+            except OSError:
+                continue
             n = _dir_items(r["path"])
             if n >= 0:
                 r["items"] = n

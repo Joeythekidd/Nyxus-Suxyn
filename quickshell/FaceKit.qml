@@ -243,10 +243,10 @@ Singleton {
     function netDetail(S) {
         return S.netIfaces > 0 && S.netUp === 0 ? qsTr("down")
              : (S.netKind === "wired" ? qsTr("Wired")
-                : (S.wifiOn && S.wifiName.length > 0 ? S.wifiName : qsTr("Wired")));
+                : (S.wifiOn && S.wifiConnected && S.wifiName.length > 0 ? S.wifiName : qsTr("Wired")));
     }
     function netOk(S) {
-        return S.netUp > 0 && (S.netKind === "wired" || (S.wifiOn && S.wifiName.length > 0));
+        return S.netUp > 0 && (S.netKind === "wired" || (S.wifiOn && S.wifiConnected));
     }
     function soundName(S) { return S.playbackSink !== null ? S.sinkLabel(S.playbackSink) : ""; }
     function btNames(S) {

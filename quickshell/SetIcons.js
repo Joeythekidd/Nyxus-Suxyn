@@ -156,7 +156,13 @@ function faGlyph(ch) {
 // A word counts where it STARTS a word of the title ("name" in "Computer name", not in "unnamed"),
 // and of the words that do, the one that comes LAST in the title wins: titles are written
 // qualifier-first ("Screen lock", "Night light schedule"), so the last word is the subject.
+var _words = {};     // a title's answer never changes: one search per title, not one per row that shows it
 function wordGlyph(title) {
+    var k = String(title || "");
+    if (_words[k] === undefined) _words[k] = _wordGlyph(k);
+    return _words[k];
+}
+function _wordGlyph(title) {
     var t = " " + String(title || "").toLowerCase().replace(/[^a-z0-9-]+/g, " ") + " ";
     if (t.trim() === "") return "";
     var best = "", at = -1;

@@ -12,7 +12,7 @@ Text {
     property real track: 0
     property bool caps: false
     readonly property real _px: t.px * Theme.typeScale
-    readonly property real _dpi: Screen.logicalPixelDensity > 0 ? Screen.logicalPixelDensity * 25.4 : 96
+    readonly property real _dpi: Theme.fontDpi      // settings-freeze-1212: shared, no per-text Screen attachment
     textFormat: Text.PlainText
     color: t.tone <= 0 ? Theme.mbW : (t.tone === 1 ? Theme.mbT1 : (t.tone === 2 ? Theme.mbT2 : Theme.mbT3))
     font.family: Theme.fUi

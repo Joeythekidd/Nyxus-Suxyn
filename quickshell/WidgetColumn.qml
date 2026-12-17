@@ -59,6 +59,26 @@ Flickable {
     opacity: col.dimmed ? 0.22 : 1
     Behavior on opacity { NumberAnimation { duration: Theme.durBase; easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.curveMove } }
 
+    // ── where the stream runs on past the column's edge, it dissolves there ─────────────────────────
+    // The stream is taller than the space above the bar on a 1200 px screen (Clock + Vitals at medium already
+    // are), and `clip` ended the lowest card on a hard line a gutter above the bar: it read as a card cut off
+    // by the bar (the owner's screen and the 12-12 independent audit). The cards have nothing behind them but the
+    // wallpaper, so nothing can be painted over them; the column's own alpha is eased out instead, with the
+    // widgets' existing edge shader (shaders/edge_fade.frag, the one ChipScroll uses). Only an edge that hides
+    // something fades, and the ramp grows with how much is hidden, so there is no fade at either end of the
+    // stream and none at all when the stream fits.
+    readonly property real moreAbove: Math.max(0, col.contentY + col.topMargin)
+    readonly property real moreBelow: Math.max(0, stream.height + col.bottomMargin - col.contentY - col.height)
+    readonly property int edgeFade: Theme.s10
+    layer.enabled: col.height > 0 && (col.moreAbove > 0.5 || col.moreBelow > 0.5)
+    layer.smooth: false
+    layer.effect: ShaderEffect {
+        property real before: Math.min(col.edgeFade, col.moreAbove) / Math.max(1, col.height)
+        property real after: Math.min(col.edgeFade, col.moreBelow) / Math.max(1, col.height)
+        property real horiz: 0
+        fragmentShader: Qt.resolvedUrl("shaders/edge_fade.frag.qsb")
+    }
+
     // ── what the host window needs ──────────────────────────────────────────────────────────────────
     // The input region: only the part of the column the stream actually covers, so the wallpaper
     // below a short stream stays click-through. (Beside the column is outside the window entirely.)
@@ -306,14 +326,17 @@ Flickable {
 
     // ══ parts (the mockup's preview helpers, on the live tokens) ═════════════════════════════════════
 
+    // DETACHED PARTS (note-bleed-1213): a sticky note borrows T / Link / IconKey / Glass outside any column, where `col` is
+    // undefined. Each `col ? … : <value>` below falls back to what the binding used to leave behind when it threw there (the
+    // property's own default), so the detached note looks exactly as before and the log stays clean.
     // text on a whole-pixel baseline grid (FxT)
     component T: Text {
         textFormat: Text.PlainText
         property bool mono: false
-        color: col.bleed ? Theme.mbT1 : (Theme.mx && Theme.rose && Theme.threeBlacks) ? col.bT1 : col.bVal
+        color: !col ? "black" : col.bleed ? Theme.mbT1 : (Theme.mx && Theme.rose && Theme.threeBlacks) ? col.bT1 : col.bVal
         // BLACK FROM THE GLASS: one typeface - a number is the UI sans with tabular figures, never the monospace face
-        font.family: mono && !col.bleed ? Theme.fNum : Theme.fUi
-        font.features: mono && col.bleed ? ({ "tnum": 1 }) : ({})
+        font.family: !mono ? Theme.fUi : !col ? Qt.application.font.family : !col.bleed ? Theme.fNum : Theme.fUi
+        font.features: col && mono && col.bleed ? ({ "tnum": 1 }) : ({})
         font.pixelSize: Theme.tBody
         lineHeightMode: Text.FixedHeight
         lineHeight: Math.round(font.pixelSize * 1.4)
@@ -396,10 +419,11 @@ Flickable {
         onRoseChanged: requestPaint()
         property bool warm: false         // ROSE: the copper ring (the GPU's, as it was)
         onWarmChanged: requestPaint()
-        readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
         width: 120; height: 120
-        canvasSize: Qt.size(width * dpr, height * dpr)
+        canvasSize: Qt.size(width, height)
         renderTarget: Canvas.Image
+        onDprChanged: requestPaint()      // canvasSize is in item units: the Canvas applies the screen's scale itself (times dpr tore it on a live change)
         onPChanged: requestPaint()
         onArcChanged: requestPaint()
         // a Canvas asked to paint before it is `available` paints nothing, and the rings stayed
@@ -444,7 +468,7 @@ Flickable {
             }
         }
     }
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
     // 12-11 BLACK VALUES (Theme.blackValues): every reading in the column is a black construction - a Raised band in a
     // Deep channel, told by a lit edge and a point of light (LitFill; the painters below are the same thing on a Canvas)
     readonly property bool bv: Theme.blackValues && Theme.threeBlacks && Theme.rose
@@ -537,7 +561,7 @@ Flickable {
         property real radius: Theme.rIn
         property bool hover: false
         property bool on: true
-        active: col.bleed
+        active: col ? col.bleed : true
         visible: bp.active && bp.on
         z: -1                                   // under its neighbours' words: a feather never lies over text
         sourceComponent: Component { MbPool { kind: bp.kind; plain: bp.kind !== "none"; radius: bp.radius; hover: bp.hover; feather: bp.kind === "none" ? Theme.mbRow : null } }
@@ -753,7 +777,7 @@ Flickable {
     readonly property int lhSub: 13
     // the house glyph (SetGlyph: ring-less at <= 20 px, a disc with the look's ring above); ink col.bBase
     component Glyph: SetGlyph {
-        color: col.bBase
+        color: col ? col.bBase : "black"
     }
     // one MACHINE row: label, mono reading, the groove (the mockup's Meter)
     component Meter: Item {
@@ -774,14 +798,14 @@ Flickable {
         id: lk
         signal tapped()
         property bool armed: false        // asking for its second press (popups-safety)
-        color: col.bleed ? (lk.armed || lkArea.pressed || lkArea.containsMouse ? Theme.mbW : Theme.mbT2)
+        color: !col ? "black" : col.bleed ? (lk.armed || lkArea.pressed || lkArea.containsMouse ? Theme.mbW : Theme.mbT2)
                       : (Theme.mx && Theme.rose && Theme.threeBlacks) ? (lk.armed ? col.bEmber : (lkArea.pressed || lkArea.containsMouse ? col.bT1 : col.bT2))
                       : lk.armed ? Theme.dangerMi : (lkArea.pressed || lkArea.containsMouse ? (Theme.rose ? col.bWhite : col.bVal) : col.bSoft)
         font.pixelSize: Theme.tCaption
         signal pointerLeft()              // the pointer moved off it
         // ROSE (PORT.md 3.6): white on hover with a 1 px blush underline 3 px under the baseline
         Rectangle { visible: Theme.rose && !lk.armed && lkArea.containsMouse; x: 0; y: Math.round(lk.baselineOffset) + 3 - 1
-            width: Math.ceil(lk.implicitWidth); height: 1; color: col.bleed ? Theme.mbW : (Theme.mx && Theme.rose && Theme.threeBlacks) ? Theme.mxA(col.bL, 0.85) : Theme.soften(Theme.roseBlush, 0.75) }
+            width: Math.ceil(lk.implicitWidth); height: 1; color: !col ? "white" : col.bleed ? Theme.mbW : (Theme.mx && Theme.rose && Theme.threeBlacks) ? Theme.mxA(col.bL, 0.85) : Theme.soften(Theme.roseBlush, 0.75) }
         MouseArea { id: lkArea; anchors.fill: parent; anchors.margins: -Theme.s2; hoverEnabled: true
             acceptedButtons: Qt.LeftButton; cursorShape: Qt.PointingHandCursor; onClicked: lk.tapped()
             onContainsMouseChanged: if (!containsMouse) lk.pointerLeft() }
@@ -806,17 +830,17 @@ Flickable {
         width: 24; height: 24
         // ROSE (PORT.md 3.1): a small plate, r 6 (the play key round); a transport key's plate shows only on hover
         BPool { anchors.fill: parent; kind: ik.round ? "dish" : "none"; radius: ik.round ? width / 2 : Theme.rIn; hover: !ik.round && (ik.lit || ikArea.containsMouse) }
-        RimLight { mx: (Theme.mx && Theme.rose && Theme.threeBlacks); visible: Theme.rose && !col.bleed && (ik.round || ik.lit || ikArea.containsMouse); anchors.fill: parent; small: true
+        RimLight { mx: (Theme.mx && Theme.rose && Theme.threeBlacks); visible: Theme.rose && (!col || (!col.bleed && (ik.round || ik.lit || ikArea.containsMouse))); anchors.fill: parent; small: true
             radius: ik.round ? width / 2 : Theme.rIn; playKey: ik.round
             heat: ik.lit && Qt.colorEqual(ik.onColor, Theme.dangerMi)      // asking before it deletes: warm, not a lit choice
             on: ik.lit; hot: ikArea.containsMouse; pressed: ikArea.pressed; spill: ik.round ? 1 : 0.55 }
         transform: Translate { y: Theme.rose && ikArea.pressed ? 1 : 0 }
         HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: ikArea.containsMouse; pressed: ikArea.pressed }
         NyxIcon { visible: !ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
-            color: col.bleed ? (ik.on || ikArea.containsMouse ? Theme.mbW : Theme.mbT2) : ik.on ? (Theme.rose && Qt.colorEqual(ik.onColor, (Theme.rose ? Theme.roseBlush : Theme.lookHot)) ? col.bWhite : ik.onColor)
+            color: !col ? "black" : col.bleed ? (ik.on || ikArea.containsMouse ? Theme.mbW : Theme.mbT2) : ik.on ? (Theme.rose && Qt.colorEqual(ik.onColor, (Theme.rose ? Theme.roseBlush : Theme.lookHot)) ? col.bWhite : ik.onColor)
                          : (ikArea.containsMouse ? (Theme.rose ? col.bWhite : col.bVal) : col.bSoft) }
         Glyph { visible: ik.theme; anchors.centerIn: parent; name: ik.name; size: ik.glyph
-            color: Theme.rose && (ik.round || ikArea.containsMouse) ? col.bWhite : col.bBase
+            color: !col ? "black" : Theme.rose && (ik.round || ikArea.containsMouse) ? col.bWhite : col.bBase
             opacity: Theme.rose ? 1 : (ikArea.pressed ? Theme.aStrong : (ikArea.containsMouse ? 1 : Theme.aFocus)) }
         MouseArea { id: ikArea; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton
             cursorShape: Qt.PointingHandCursor; onClicked: ik.tapped() }
@@ -901,7 +925,7 @@ Flickable {
         HueWash {
             anchors.fill: parent
             radius: Theme.r2
-            // 12-09 (the owner): OFF. The per-widget hue bloom (clock/weather/vitals cyan, calendar plum)
+            // 12-09 (the owner, head): OFF. The per-widget hue bloom (clock/weather/vitals cyan, calendar plum)
             // is exactly the "corners are teal / not all the same" he wants gone. Cards keep their neutral
             // Sept glass edges but no colour tint — uniform dark glass like the keyboard/toast OSD.
             visible: false
@@ -1160,9 +1184,10 @@ Flickable {
                     Canvas {
                         id: band
                         y: plate.height + 10; width: parent.width; height: 14
-                        readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                        canvasSize: Qt.size(width * dpr, height * dpr)
+                        readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                        canvasSize: Qt.size(width, height)
                         renderTarget: Canvas.Image
+                        onDprChanged: requestPaint()
                         readonly property real f: stage.f
                         readonly property var dl: stage.dl
                         onFChanged: requestPaint()
@@ -1856,9 +1881,10 @@ Flickable {
                                 y: Theme.rose ? gd.plotY : gd.headH; width: parent.width - x - (Theme.rose ? 6 : 0); height: gd.chartH
                                 readonly property bool rose: Theme.rose
                                 onRoseChanged: requestPaint()
-                                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                                canvasSize: Qt.size(width * dpr, height * dpr)
+                                readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                                canvasSize: Qt.size(width, height)
                                 renderTarget: Canvas.Image
+                                onDprChanged: requestPaint()
                                 property var gs: gd.g
                                 onGsChanged: requestPaint()
                                 onWidthChanged: requestPaint()
@@ -1896,9 +1922,10 @@ Flickable {
                                 y: Theme.rose ? gd.plotY + gd.chartH + 3 : gd.headH + gd.chartH + 2; width: parent.width - x - (Theme.rose ? 6 : 0); height: 14
                                 readonly property bool rose: Theme.rose
                                 onRoseChanged: requestPaint()
-                                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                                canvasSize: Qt.size(width * dpr, height * dpr)
+                                readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                                canvasSize: Qt.size(width, height)
                                 renderTarget: Canvas.Image
+                                onDprChanged: requestPaint()
                                 property var cs: gd.g && gd.g.cores ? gd.g.cores : []
                                 onCsChanged: requestPaint()
                                 onWidthChanged: requestPaint()
@@ -2083,9 +2110,10 @@ Flickable {
                     visible: !vf.hasView
                     width: parent.width; height: 90
                     property var samples: vf.hasView ? [] : col.h("vitTrace", [])
-                    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                    canvasSize: Qt.size(width * dpr, height * dpr)
+                    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                    canvasSize: Qt.size(width, height)
                     renderTarget: Canvas.Image
+                    onDprChanged: requestPaint()
                     onSamplesChanged: requestPaint()
                     onWidthChanged: requestPaint()
                     onAvailableChanged: if (available) requestPaint()
@@ -2344,7 +2372,7 @@ Flickable {
                                 Component.onCompleted: if (tb.on) tabFlick.reveal(tb.x, tb.width)
                                 // ROSE (PORT.md 3.1): a note tab is a small plate, r 6; the open note is ON. The weight never changes.
                                 BPool { anchors.fill: parent; kind: "none"; hover: (tb.on && !Theme.glassRich) || tbArea.containsMouse }
-                                Rectangle { visible: col.bleed && tb.on; x: tb.width - 9; y: Math.round((tb.height - 5) / 2); width: 5; height: 5; radius: 2.5; antialiasing: true; color: Theme.mbW }      // the page shown: the deepest pool and a white point after its name
+                                Rectangle { visible: col.bleed && tb.on; x: tb.width - 9; y: Math.round((tb.height - 5) / 2); width: 5; height: 5; radius: 2.5; antialiasing: true; color: Theme.lmLive }      // the page shown: the deepest pool and a white point after its name
                                 RimLight { mx: col.mx; visible: Theme.rose && !col.bleed; anchors.fill: parent; radius: Theme.rIn; small: true
                                     on: tb.on; hot: tbArea.containsMouse; pressed: tbArea.pressed }
                                 transform: Translate { y: Theme.rose && tbArea.pressed ? 1 : 0 }
@@ -2836,8 +2864,8 @@ Flickable {
                             // BLACK FROM THE GLASS: under the pointer a day is the deep black pool; a picked day is that pool and a white
                             // point at its shoulder; today is the one solid white disc (its numeral black)
                             BPool { on: cell.inMonth && !cell.today; x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12; kind: "none"; hover: (cell.sel && !Theme.glassRich) || dayArea.containsMouse }
-                            Rectangle { visible: col.bleed && cell.sel && !cell.today; x: col.mid(parent.width, 24) + 21; y: 1; width: 5; height: 5; radius: 2.5; antialiasing: true; color: Theme.mbW }
-                            Rectangle { visible: col.bleed && cell.today; x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12; antialiasing: true; color: Theme.mbW }
+                            Rectangle { visible: col.bleed && cell.sel && !cell.today; x: col.mid(parent.width, 24) + 21; y: 1; width: 5; height: 5; radius: 2.5; antialiasing: true; color: Theme.lmLive }
+                            Rectangle { visible: col.bleed && cell.today; x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12; antialiasing: true; color: Theme.lmLive }
                             Rectangle { visible: Theme.rose && !col.bleed && !cell.today && (cell.sel || (cell.inMonth && dayArea.containsMouse))
                                 x: col.mid(parent.width, 24); y: 2; width: 24; height: 24; radius: 12
                                 // 12-11 (the kit): no grey wash - under the pointer a day is the Raised black with a brighter hairline;
@@ -3097,7 +3125,13 @@ Flickable {
                 name: col.h("wxIcon", "weather-overcast-symbolic"); size: wf.headGlyph
             }
             Label { renderType: Theme.textCrisp; visible: !col.h("wxHas", false); title: true; x: col.padCard; y: col.padCard; text: qsTr("Weather") }
-            T { id: wxWait; visible: !col.h("wxHas", false); x: col.padCard; y: col.padCard + Theme.lhLabel + Theme.s4
+            // weather-light-1213 (black look): no forecast yet is the family's cloud picture with its one line centred
+            // under it, not a bare line in the corner of an empty card
+            EmptyArt { id: wxArt; visible: Theme.mxBleed && !col.h("wxHas", false) && wxArt.has; name: "cloud"; size: 132
+                x: col.padCard + Math.max(0, col.mid(wf.cw, wxArt.width)); y: col.padCard + Theme.lhLabel + Theme.s5 }
+            T { id: wxWait; visible: !col.h("wxHas", false)
+                x: wxArt.visible ? col.padCard + Math.max(0, col.mid(wf.cw, wxWait.implicitWidth)) : col.padCard
+                y: wxArt.visible ? wxArt.y + wxArt.height + Theme.s3 : col.padCard + Theme.lhLabel + Theme.s4
                 text: col.h("wxNote", qsTr("Waiting for weather.")); color: col.cT2 }
             Column {
                 id: wxCol
@@ -3173,7 +3207,7 @@ Flickable {
                                     font.pixelSize: Theme.tLabel
                                     color: Theme.rose ? (chip.sel ? col.cT1w : col.cT2) : (chip.sel ? col.bSoft : col.cT2) }
                                 // BLACK FROM THE GLASS: the place shown is the deepest pool and a white point after its name
-                                Rectangle { visible: col.bleed && chip.sel; width: 5; height: 5; radius: 2.5; antialiasing: true; color: Theme.mbW; anchors.verticalCenter: parent.verticalCenter }
+                                Rectangle { visible: col.bleed && chip.sel; width: 5; height: 5; radius: 2.5; antialiasing: true; color: Theme.lmLive; anchors.verticalCenter: parent.verticalCenter }
                             }
                             // 12-11 CRYSTAL OVER: the picked city is the Raised black under a crystal pill with the cream on-rim
                             CrystalCover { mx: col.mx; visible: Theme.rose && Theme.threeBlacks && Theme.crystalCover && chip.sel && !col.bleed; anchors.fill: parent; radius: height / 2
@@ -3490,9 +3524,10 @@ Flickable {
                             property color lineB: Theme.lookLayer[5]
                             property color rainC: col.cTeal
                             property color dotC: col.cT1
-                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                            canvasSize: Qt.size(width, height)
                             renderTarget: Canvas.Image
+                            onDprChanged: requestPaint()
                             onTrChanged: requestPaint()
                             onLineAChanged: requestPaint()
                             onLineBChanged: requestPaint()
@@ -3580,7 +3615,7 @@ Flickable {
                             width: wf.cw; height: 22
                             // ROSE: a row answers like every row (wash + rim); the picked day takes half the light and the copper edge
                             BPool { anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 } kind: "none"; hover: (dr.modelData.sel && !Theme.glassRich) || drArea.containsMouse }
-                            Rectangle { visible: Theme.glassRich && dr.modelData.sel; x: -8; y: Math.round((dr.height - 5) / 2); width: 5; height: 5; radius: 2.5; antialiasing: true; color: Theme.mbW }      // richglass-1212: the picked day is a white point, not a bar
+                            Rectangle { visible: Theme.glassRich && dr.modelData.sel; x: -8; y: Math.round((dr.height - 5) / 2); width: 5; height: 5; radius: 2.5; antialiasing: true; color: Theme.lmLive }      // richglass-1212: the picked day is a white point, not a bar
                             HoverWash { visible: Theme.rose && !dr.modelData.sel && !col.bleed; anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }
                                 rose: Theme.rose; radius: Theme.rIn; hovered: drArea.containsMouse; pressed: drArea.pressed }
                             RimLight { mx: col.mx; visible: Theme.rose && dr.modelData.sel && !col.bleed; anchors { fill: parent; leftMargin: -Theme.s2; rightMargin: -Theme.s2 }

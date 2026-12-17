@@ -278,7 +278,79 @@ earth_slot() {  # $1 = minutes back
 EARTH_GEO_MIN=200000     # real 852-891 KB, blank 22.8 KB
 EARTH_IR_MIN=200000      # real ~1063 KB
 
-earth_update() {
+# ── 2026-12-12 · THE WEATHER, MINUTES OLD ───────────────────────────────────
+# Owner: "i want it updated live so when it rains now here its showing it on
+# there or if a storms rolling in all that".
+#
+# The frames above come through NASA's map services, which run 40 to 170
+# minutes behind. Two sources are far closer to now, both plain HTTPS GETs with
+# no account and no key:
+#
+#   NOAA NESDIS STAR  the GOES-East satellite's own full-disc GeoColor picture,
+#                     a new one every 10 minutes, published about 15 minutes
+#                     after the scan (measured 12-12: the 09:20Z scan was up at
+#                     09:34Z). US Government work, public domain. 1.7-2.6 MB.
+#   Iowa Environmental Mesonet (Iowa State University)
+#                     the NEXRAD base-reflectivity composite of the US, a new
+#                     one every 5 minutes, one minute old when measured. 4.4 MB.
+#
+# The full-disc picture is in the satellite's own projection and LockEarth.qml
+# tells the two apart by SHAPE (it is square; the NASA box is not), so either
+# may be sitting in geo.jpg and both draw correctly.
+#
+# The radar is a 12200x5400 palette picture. The shell never sees that: it is
+# boiled down here to a 2440x1080 grey one (160 KB), grey = (dBZ - 5) / 60.
+EARTH_FD_URL="https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/1808x1808.jpg"
+EARTH_FD_MIN=400000      # real 1.7 MB by night, 2.6 MB by day
+EARTH_RAD_URL="https://mesonet.agron.iastate.edu/data/gis/images/4326/USCOMP/n0q_0.png"
+EARTH_RAD_MIN=100000     # real 2.1-4.5 MB
+
+earth_radar() {
+  mkdir -p "${EARTH_DIR}"
+  local raw out
+  rm -f "${EARTH_DIR}/.rad."?????? 2>/dev/null
+  raw="$(mktemp "${EARTH_DIR}/.rad.XXXXXX")" || return 1
+  out="$(mktemp "${EARTH_DIR}/.rad.XXXXXX")" || { rm -f "${raw}"; return 1; }
+  if curl -fsL -m 90 -o "${raw}" "${EARTH_RAD_URL}" 2>/dev/null \
+     && [[ "$(stat -c%s "${raw}" 2>/dev/null || echo 0)" -ge "${EARTH_RAD_MIN}" ]] \
+     && [[ "$(head -c 4 "${raw}" | od -An -tx1 | tr -d ' ')" == "89504e47" ]] \
+     && python3 -I - "${raw}" "${out}" 2>/dev/null <<'PY'
+import sys
+from PIL import Image
+Image.MAX_IMAGE_PIXELS = 80_000_000
+im = Image.open(sys.argv[1])
+if im.mode != "P" or im.size != (12200, 5400):
+    sys.exit(1)                      # not the picture this was written for: keep the old one
+pal = []
+for i in range(256):                 # index 0 is "nothing there"; then 0.5 dBZ a step from about -32 (IEM: "-32 dBZ through 90 dBZ 0.5 dBZ increment")
+    g = 0 if i == 0 else max(0, min(255, round((i * 0.5 - 32.5 - 5.0) / 60.0 * 255)))
+    pal += [g, g, g]
+im.putpalette(pal)
+im.convert("L").reduce(5).save(sys.argv[2], format="PNG", optimize=True)
+PY
+  then
+    rm -f "${raw}"
+    [[ -s "${out}" ]] && mv -f "${out}" "${EARTH_DIR}/rad.png"      # atomic
+  else
+    rm -f "${raw}" "${out}"; return 1              # keep whatever is already there
+  fi
+}
+
+# The part that is about NOW: his own weather, the newest satellite picture and
+# the radar. A few seconds on a good line. LockEarth.qml loads these the moment
+# this ends and only then asks for the slow part below.
+earth_now() {
+  mkdir -p "${EARTH_DIR}"
+  if earth_fetch geo.jpg "${EARTH_FD_URL}" "${EARTH_FD_MIN}" 90; then
+    printf 'fd %s\n' "$(date -u +%Y-%m-%dT%H:%M:00Z)" > "${EARTH_DIR}/geo.time" 2>/dev/null || true
+  else
+    earth_geo_box || true                          # the older NASA frame, late but real
+  fi
+  earth_radar || true
+  touch "${EARTH_DIR}/stamp" 2>/dev/null || true
+}
+
+earth_geo_box() {
   mkdir -p "${EARTH_DIR}"
   local day; day="$(date -u +%Y-%m-%d)"
   local t got
@@ -301,6 +373,17 @@ earth_update() {
     earth_fetch geo.jpg "${geo_url}${day}" "${EARTH_GEO_MIN}" 90 \
       && printf '%s\n' "${day}" > "${EARTH_DIR}/geo.time" 2>/dev/null || true
   fi
+}
+
+# The rest of the planet: the three-satellite infrared composite. Slow (the
+# snapshot service takes up to a couple of minutes) and it only changes the
+# far side and the night, so it is fetched after the part above.
+earth_ir() {
+  mkdir -p "${EARTH_DIR}"
+  local day; day="$(date -u +%Y-%m-%d)"
+  local t got
+  local ir_pre="${GIBS_SNAP}?REQUEST=GetSnapshot&TIME="
+  local ir_post="&BBOX=-90,-180,90,180&CRS=EPSG:4326&LAYERS=Himawari_AHI_Band13_Clean_Infrared,GOES-West_ABI_Band13_Clean_Infrared,GOES-East_ABI_Band13_Clean_Infrared&WRAP=day,day,day&FORMAT=image/jpeg&WIDTH=4096&HEIGHT=2048"
 
   got=0
   for back in 40 50 60 80 110 170; do
@@ -320,7 +403,9 @@ earth_update() {
 
 case "${1:-scene}" in
   update) update ;;
-  earth)  update; earth_update ;;
+  earth)      update; earth_now; earth_ir ;;     # everything, in that order
+  earth-now)  update; earth_now ;;               # his weather + the newest picture + the radar
+  earth-ir)   earth_ir ;;                        # the slow global infrared
   scene)
     # HOT PATH — no network, no jq, two tiny reads and arithmetic.
     freshen
@@ -340,5 +425,5 @@ case "${1:-scene}" in
     freshen
     header
     ;;
-  *) echo "usage: nyxus-lock-weather [scene|big|line|sub|header|update|earth]" >&2; exit 2 ;;
+  *) echo "usage: nyxus-lock-weather [scene|big|line|sub|header|update|earth|earth-now|earth-ir]" >&2; exit 2 ;;
 esac

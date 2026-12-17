@@ -16,7 +16,7 @@ Item {
 
     Rectangle { anchors.fill: parent; color: Theme.soften(Theme.swaVoid, 0.92) }
     TapHandler { onTapped: lb.s.lightboxAt = -1 }
-    WheelHandler { onWheel: function (ev) { lb.step(ev.angleDelta.y < 0 ? 1 : -1); } }
+    WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; property real acc: 0; onWheel: function (ev) { acc += ev.angleDelta.y; if (Math.abs(acc) < 120) return; var down = acc < 0; acc = 0; lb.step(down ? 1 : -1); } }
 
     Image {
         id: big

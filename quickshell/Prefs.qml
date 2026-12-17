@@ -142,6 +142,9 @@ Singleton {
     // only $9 says rose. Each rose part is used only if it is installed: no NYXUS-Rose icons = NYXUS-Dark, a
     // nyxus-qt-look without a rose arm (it exits 2) = ice.
     function applyHyprLook() {
+        // NYXUS_LOOK_OFF=1: a helper process that only borrows the Theme (the polkit agent) must not repaint
+        // window borders, GTK, icons or Qt; the main shell never sets it (polkit-reapply 12-13)
+        if (Quickshell.env("NYXUS_LOOK_OFF") === "1") return;
         const magma = prefs.lookSet === "magma";
         const rose = !magma && prefs.materialRose;
         const roseGtk3Css = "@define-color accent_color #FFA6D0;\n@define-color accent_bg_color #100b26;\n@define-color theme_selected_bg_color rgba(155, 77, 255, 0.42);";
@@ -179,9 +182,14 @@ Singleton {
         hyprLook.running = false;
         hyprLook.running = true;
     }
-    onLookSetChanged: prefs.applyHyprLook()
-    onMaterialRoseChanged: prefs.applyHyprLook()
-    Component.onCompleted: prefs.applyHyprLook()
+    // proc-isolation (2026-12-05): the lock screen's own Quickshell instance (lock-shell.qml,
+    // NYXUS_SHELL_ROLE=lock) loads Prefs too. Applying the look is the MAIN shell's job; the lock
+    // instance re-running it at every start (and every restart after a crash) would rewrite the
+    // GTK/Qt files and re-send the border colours to Hyprland for nothing.
+    readonly property bool lookWriter: Quickshell.env("NYXUS_SHELL_ROLE") !== "lock"
+    onLookSetChanged: if (prefs.lookWriter) prefs.applyHyprLook()
+    onMaterialRoseChanged: if (prefs.lookWriter) prefs.applyHyprLook()
+    Component.onCompleted: if (prefs.lookWriter) prefs.applyHyprLook()
     Process { id: hyprLook }
 
     // ── THE FROST (Frost.qml; Settings ▸ Windowing ▸ Unfocused windows) ──
@@ -444,6 +452,10 @@ Singleton {
     readonly property real barVizStrength: Math.max(0.5, Math.min(2.0, adapter.bar_viz_strength > 0 ? Number(adapter.bar_viz_strength) : 1.35))
     readonly property real barVizSize: Math.max(0.8, Math.min(3.0, adapter.bar_viz_size > 0 ? Number(adapter.bar_viz_size) : 1.8))
     readonly property real barFogSpeed: Math.max(0.25, Math.min(1.5, Number(adapter.bar_fog_speed) || 1.0))
+    // Q-002b (owner, decision #28): the bar fog holds still on its current frame after 5 min with no input
+    // and no audible music (AwayWatch.away), and carries on from that frame the moment you are back. On by
+    // default; Settings ▸ Appearance ▸ Living paint turns it off.
+    readonly property bool barFogAwayPause: adapter.bar_fog_away_pause
 
     // p-1 (ship audit 12-10) · bar keys WITHOUT a Settings control, on purpose. They are read straight
     // from SettingsStore by the bar files and are hand-editable in settings.json:
@@ -557,6 +569,13 @@ Singleton {
     // own type ladder as well. high_contrast is both a libadwaita fact
     // (SetPageAccess writes gsettings) and a Theme override layer.
     readonly property bool reducedMotion: adapter.reduced_motion
+    // ── graphics quality (other-machines-1212; Settings ▸ Display ▸ Graphics quality) ──
+    // full | balanced | light: how often the moving parts are drawn, never what they look like (Theme § QUALITY
+    // TIERS). `bin/nyxus-hwtier --first-boot` writes it once for a NEW account, from the graphics, processor and
+    // memory it finds; nothing writes it on a computer already in use. Not set, or not one of the three = full,
+    // which is the shell exactly as it was before the key existed.
+    readonly property bool qualityTierSet: ["full", "balanced", "light"].indexOf(adapter.quality_tier) >= 0
+    readonly property string qualityTier: qualityTierSet ? adapter.quality_tier : "full"
     readonly property real textScale: Schema.coerce("font_scale", adapter.font_scale)
     readonly property bool highContrast: adapter.high_contrast
     // reduced_transparency: the second accessibility switch the owner approved on 12-04 (decisions #43, "Reduce
@@ -573,6 +592,13 @@ Singleton {
     // bleed-1211: "black from the glass" on the widget column (Theme.mxBleed), on top of the Theme Master. false = the
     // column exactly as the Theme Master drew it before this look (the one-step undo).
     readonly property bool themeBleed: adapter.theme_bleed
+    // light-meaning-1212 (the owner 12-12 12:55 PM, "give meaning back to it"): under black from the glass three things get a
+    // colour back (Theme.lm*): the ONE accent for on / chosen / playing, hot, and bad. false = white for all three, as before.
+    readonly property bool lightMeaning: adapter.light_meaning
+    // readable-dark-1212: lifted pictures, a finished OFF switch, Settings on the widget plum (Theme.rd*). false = as before.
+    readonly property bool readableDark: adapter.readable_dark
+    // the accent (Settings > Appearance > Accent): "ice" | "orchid" | "copper" | "white" (white = no accent). Anything else reads as white (readable-dark-1212, the owner 7:45 PM: the ice toggles did not go with the theme; white is the default).
+    readonly property string accentTone: ["ice", "orchid", "copper", "white"].indexOf(adapter.accent_tone) >= 0 ? adapter.accent_tone : "white"
     // 12-11 (the owner: "not all solid, let our real glass show through in areas ... like worn out spots"): how worn the
     // black pools of the widget column are. 0 = solid (as before), 1 light, 2 medium, 3 heavy. Read live.
     readonly property int themeWear: adapter.theme_wear
@@ -1143,6 +1169,7 @@ Singleton {
             property string bar_fog_bolt_colors: "moon"
             property bool bar_fog_inlay: true
             property real bar_fog_speed: 1.0
+            property bool bar_fog_away_pause: true
             property real bar_viz_strength: 1.35
             property real bar_viz_size: 1.8   // 'Visualizer size': 1 = hairline field as before; >1 = wider strokes + taller reach (the owner 12-02: 'far away, bring it in close')
             // The RR Starlight headliner over the wallpaper — ON by default:
@@ -1174,6 +1201,7 @@ Singleton {
             property bool widgets_enabled: true
             // TRK-1220 Ease of Access (reader above; SetPageAccess writes)
             property bool reduced_motion: false
+            property string quality_tier: ""       // "" = never chosen = full
             property real font_scale: 1.0
             property bool high_contrast: false
             property bool reduced_transparency: false
@@ -1182,6 +1210,9 @@ Singleton {
             property string light_tone: "gold"
             property bool theme_master: true
             property bool theme_bleed: true
+            property bool light_meaning: true
+            property string accent_tone: "white"
+            property bool readable_dark: true
             property int theme_wear: 2
             property bool theme_black_glass: true
             property bool glass_rich: true

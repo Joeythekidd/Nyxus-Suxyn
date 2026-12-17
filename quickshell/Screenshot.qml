@@ -17,14 +17,17 @@ Scope {
 
     // the two windows, for scripting and tests
     property alias hubWindow: hub
-    property alias editorWindow: editor
+    readonly property var editorWindow: editorSlot.item      // null until a picture is annotated
 
     property var pins: []
     property int pinSeq: 0
+    // AppSlot: pinned pictures, a countdown, a capture or the editor keep this built
+    readonly property bool keepAlive: root.pins.length > 0 || root.editing || hub.busy || hub.counting || hub.scrolling
 
+    readonly property bool editing: root.editorWindow !== null && (root.editorWindow.shown || root.editorWindow.dirty)
     function annotate(path) {
         Bus.screenshotOpen = false;
-        editor.load(path);
+        editorSlot.run(function (ed) { ed.load(path); });
     }
     function pin(path) {
         var n = root.pins.slice();
@@ -44,12 +47,16 @@ Scope {
         onPinRequested: function (path) { root.pin(path); }
         onViewerRequested: function (path) { Quickshell.execDetached(["qs", "ipc", "call", "viewer", "at", path]); }
     }
-    ShotEditor {
-        id: editor
-        onSaved: hub.refresh()
-        onPinRequested: function (path) { root.pin(path); }
-        onViewerRequested: function (path) { Quickshell.execDetached(["qs", "ipc", "call", "viewer", "at", path]); }
-        onRevealRequested: function (path) { hub.reveal(path); }
+    // The editor (a window of its own, some 4,000 objects) is there only while a picture is being annotated (perf-memory-1212).
+    AppSlot {
+        id: editorSlot
+        target: "screenshot editor"
+        ShotEditor {
+            onSaved: hub.refresh()
+            onPinRequested: function (path) { root.pin(path); }
+            onViewerRequested: function (path) { Quickshell.execDetached(["qs", "ipc", "call", "viewer", "at", path]); }
+            onRevealRequested: function (path) { hub.reveal(path); }
+        }
     }
     ShotScroll {
         shown: hub.scrolling
@@ -79,7 +86,10 @@ Scope {
         }
     }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "screenshot"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.screenshotOpen = true; hub.refresh(); return "screenshot"; }
@@ -100,8 +110,8 @@ Scope {
         function dismiss(): string { Bus.screenshotOpen = false; return "hidden"; }
         function state(): string {
             return JSON.stringify({ open: Bus.screenshotOpen, page: hub.page, pending: hub.pending, counting: hub.counting,
-                                    shots: hub.shots.length, pins: root.pins.length, editing: editor.shown,
-                                    marks: editor.items.length, tool: editor.tool });
+                                    shots: hub.shots.length, pins: root.pins.length, editing: root.editorWindow !== null && root.editorWindow.shown,
+                                    marks: root.editorWindow ? root.editorWindow.items.length : 0, tool: root.editorWindow ? root.editorWindow.tool : "pen" });
         }
     }
 }

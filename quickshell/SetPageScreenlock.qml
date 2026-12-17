@@ -138,29 +138,29 @@ SetPage {
             SetButton { text: qsTr("When it locks"); icon: "clock"; onClicked: Bus.openSettings("idle") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Lock")
-        tone: page.tone
-        note: qsTr("The same as the lock option in the menu and in Security. Super+L works too.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Lock")
+            tone: page.tone
+            note: qsTr("The same as the lock option in the menu and in Security. Super+L works too.")
 
-        SetRow {
-            icon: "lock"
-            minH: 70
-            title: qsTr("Lock now")
-            sub: page.lockNote !== "" ? page.lockNote
-                 : qsTr("%1 · notifications %2").arg(page.sceneLabel)
-                       .arg(!page.showNotif ? qsTr("off") : page.hideBody ? qsTr("without their text") : qsTr("in full"))
+            SetRow {
+                icon: "lock"
+                minH: 70
+                title: qsTr("Lock now")
+                sub: page.lockNote !== "" ? page.lockNote
+                     : qsTr("%1 · notifications %2").arg(page.sceneLabel)
+                           .arg(!page.showNotif ? qsTr("off") : page.hideBody ? qsTr("without their text") : qsTr("in full"))
 
-            SetButton {
-                text: qsTr("Lock")
-                tone: page.tone
-                busy: lockNow.running
-                enabled: !lockNow.running
-                onClicked: { page.lockNote = ""; lockNow.running = true; }
+                SetButton {
+                    text: qsTr("Lock")
+                    tone: page.tone
+                    busy: lockNow.running
+                    enabled: !lockNow.running
+                    onClicked: { page.lockNote = ""; lockNow.running = true; }
+                }
             }
-        }
-    }
+        } }
 
     SetCard {
         heading: qsTr("The scene")

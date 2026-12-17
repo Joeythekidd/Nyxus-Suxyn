@@ -19,6 +19,7 @@ pragma Singleton
 // that profile so a dead monitor cannot be pumped into a fake beat.
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import QtQuick
 
 Singleton {
@@ -252,7 +253,9 @@ Singleton {
     // True only while an intentional SIGTERM to `tap` is in flight, so its
     // onExited can tell a restart we asked for from a failure we did not.
     property bool _tapStopping: false
-    property bool _alive: true
+    // NYXUS_BEAT_OFF=1: a helper process that only borrows the Theme (the polkit agent, polkit-agent.qml)
+    // never starts the audio tap / engine; the main shell never sets it (acc-polkit 12-05)
+    property bool _alive: Quickshell.env("NYXUS_BEAT_OFF") !== "1"
     property bool _destroying: false
 
     function _zeroReactiveState(clearSpectrum) {
@@ -303,6 +306,11 @@ Singleton {
         onExited: function (code) {
             if (beat._destroying)
                 return;
+            beat._tapAnswered = true;
+            if (beat._tapAgain) {           // something changed while this run was in flight: look once more
+                beat._tapAgain = false;
+                tapSoon.start();
+            }
             if (beat._tapStopping) {
                 beat._tapStopping = false;
                 return;
@@ -393,12 +401,68 @@ Singleton {
         // running. If a previous run has not finished, this tick is simply
         // skipped: the next one is 500 ms away, and a late answer is better
         // than no answer plus a corpse.
-        interval: 2000
+        // Q-002 (2026-12-12): a run is bash + python3 + pactl x4 + playerctl x2, 56 ms of CPU, and at 2 s it ran
+        // all day for an answer that only changes when something happens. `tapEvents` below now says when
+        // something happened (a pause is seen within 0.4 s instead of within 2 s), so this is only the safety net:
+        // 15 s while those events flow, 2 s as before when they do not (no pactl, or the audio server is down)
+        // and until the first answer.
+        // While nobody is there and nothing plays it rests: an event still starts a look at once.
+        interval: beat._tapEventsLive && beat._tapAnswered ? 15000 : 2000
         repeat: true
         triggeredOnStart: true
-        running: beat.enabled
+        running: beat.enabled && !(AwayWatch.away && beat._tapEventsLive && beat._tapAnswered && !beat.haveAudioCandidate)
         onTriggered: {
             if (!tap.running)
+                tap.running = true;
+        }
+    }
+    // ── everything the tap's answer is made of, as events ──
+    //   pactl subscribe   a playback stream comes, goes, corks or uncorks (sink-input); a sink comes, goes or is
+    //                     muted (sink); the default sink changes (server). Client, source and card lines are not it.
+    //   MPRIS             a player comes, goes, starts or stops (the tap asks playerctl the same two things)
+    property bool _tapEventsLive: false
+    property bool _tapEventsWant: true      // `running` stays one binding; the retry only flips this
+    property bool _tapAnswered: false
+    property bool _tapAgain: false
+    readonly property string _mprisKey: {
+        const v = (Mpris.players && Mpris.players.values) ? Mpris.players.values : [];
+        let k = "";
+        for (let i = 0; i < v.length; i++)
+            if (v[i])
+                k += v[i].dbusName + (v[i].isPlaying === true ? "+" : "-");
+        return k;
+    }
+    on_MprisKeyChanged: tapSoon.start()
+    Process {
+        id: tapEvents
+        running: beat.enabled && beat._tapEventsWant
+        command: ["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"]
+        onExited: {
+            beat._tapEventsLive = false;
+            if (beat._destroying || !beat.enabled)
+                return;
+            beat._tapEventsWant = false;
+            tapEventsRetry.restart();
+        }
+        stdout: SplitParser {
+            onRead: data => {
+                beat._tapEventsLive = true;      // only a line that arrived proves the stream works
+                if (/^Event '(new|change|remove)' on (sink-input|sink|server) #/.test(data))
+                    tapSoon.start();
+            }
+        }
+    }
+    Timer { id: tapEventsRetry; interval: 60000; onTriggered: beat._tapEventsWant = true }
+    Timer {
+        // start(), never restart(): a burst is one look, and a steady trickle cannot push it back for ever
+        id: tapSoon
+        interval: 300
+        onTriggered: {
+            if (!beat.enabled)
+                return;
+            if (tap.running)
+                beat._tapAgain = true;
+            else
                 tap.running = true;
         }
     }
@@ -562,7 +626,7 @@ Singleton {
     property bool _tvListening: false
     Timer {
         interval: 10000; repeat: true; triggeredOnStart: true
-        running: beat.enabled
+        running: beat.enabled && !AwayWatch.away     // nothing plays then, so there is nothing to send a TV
         onTriggered: if (!tvProbe.running) tvProbe.running = true
     }
     Process {
@@ -697,6 +761,9 @@ Singleton {
         beat._destroying = true;
         beat._alive = false;
         tapStart.stop();
+        tapSoon.stop();
+        tapEventsRetry.stop();
+        tapEvents.running = false;
         restartCava.stop();
         feedRestartTap.stop();
         feedRestartReaders.stop();

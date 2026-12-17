@@ -39,31 +39,30 @@ Item {
                                     : [1.0, 0.46, 0.16, 0.10, 0.30, 0.12, 0.20, 0.44, 0.80]
     function _c(f) { return Qt.rgba(lr.ink.r, lr.ink.g, lr.ink.b, Math.min(1, lr.ink.a * f * lr.gain)); }
 
-    Shape {
-        anchors.fill: parent
-        visible: lr.width > 2 && lr.height > 2 && !(lr.mx && Theme.mxBleed)     // black from the glass: no rim
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: "transparent"
-            fillRule: ShapePath.OddEvenFill
-            fillGradient: ConicalGradient {
-                centerX: lr.width / 2; centerY: lr.height / 2
-                // turn 0 = the lit corner; the turn runs anticlockwise: left edge, foot, right edge, top edge
-                angle: (lr.inset ? 360 : 180) - lr._a * 360
-                GradientStop { position: 0.0; color: lr._c(lr._p[0]) }
-                GradientStop { position: lr._t1 * 0.55; color: lr._c(lr._p[1]) }
-                GradientStop { position: lr._t1; color: lr._c(lr._p[2]) }
-                GradientStop { position: (lr._t1 + 0.5) / 2; color: lr._c(lr._p[3]) }
-                GradientStop { position: 0.5; color: lr._c(lr._p[4]) }
-                GradientStop { position: (0.5 + lr._t3) / 2; color: lr._c(lr._p[5]) }
-                GradientStop { position: lr._t3; color: lr._c(lr._p[6]) }
-                GradientStop { position: lr._t3 + (1 - lr._t3) * 0.5; color: lr._c(lr._p[7]) }
-                GradientStop { position: lr._t3 + (1 - lr._t3) * 0.86; color: lr._c(lr._p[8]) }
-                GradientStop { position: 1.0; color: lr._c(lr._p[0]) }
+    Loader { active: lr.width > 2 && lr.height > 2 && !(lr.mx && Theme.mxBleed); visible: active; anchors.fill: parent
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillRule: ShapePath.OddEvenFill
+                fillGradient: ConicalGradient {
+                    centerX: lr.width / 2; centerY: lr.height / 2
+                    // turn 0 = the lit corner; the turn runs anticlockwise: left edge, foot, right edge, top edge
+                    angle: (lr.inset ? 360 : 180) - lr._a * 360
+                    GradientStop { position: 0.0; color: lr._c(lr._p[0]) }
+                    GradientStop { position: lr._t1 * 0.55; color: lr._c(lr._p[1]) }
+                    GradientStop { position: lr._t1; color: lr._c(lr._p[2]) }
+                    GradientStop { position: (lr._t1 + 0.5) / 2; color: lr._c(lr._p[3]) }
+                    GradientStop { position: 0.5; color: lr._c(lr._p[4]) }
+                    GradientStop { position: (0.5 + lr._t3) / 2; color: lr._c(lr._p[5]) }
+                    GradientStop { position: lr._t3; color: lr._c(lr._p[6]) }
+                    GradientStop { position: lr._t3 + (1 - lr._t3) * 0.5; color: lr._c(lr._p[7]) }
+                    GradientStop { position: lr._t3 + (1 - lr._t3) * 0.86; color: lr._c(lr._p[8]) }
+                    GradientStop { position: 1.0; color: lr._c(lr._p[0]) }
+                }
+                PathRectangle { x: 0; y: 0; width: lr.width; height: lr.height; radius: lr._r }
+                PathRectangle { x: lr.weight; y: lr.weight; width: Math.max(0, lr.width - 2 * lr.weight); height: Math.max(0, lr.height - 2 * lr.weight)
+                    radius: Math.max(0, lr._r - lr.weight) }
             }
-            PathRectangle { x: 0; y: 0; width: lr.width; height: lr.height; radius: lr._r }
-            PathRectangle { x: lr.weight; y: lr.weight; width: Math.max(0, lr.width - 2 * lr.weight); height: Math.max(0, lr.height - 2 * lr.weight)
-                radius: Math.max(0, lr._r - lr.weight) }
-        }
-    }
+        } }
 }

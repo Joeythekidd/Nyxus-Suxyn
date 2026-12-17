@@ -18,32 +18,29 @@ Item {
 
     // 12-11 BLACK FROM THE GLASS (sw-shell-1211): a tooltip is a small deep pool (spec .tip): no edge, no pointer
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "deep"; radius: 8; wear: false; reading: false }
-    SetEtch { visible: !Theme.mxBleed; mx: tp.mx
-        anchors.fill: parent
-        cut: 4
-        fill: FaceKit.a(Theme.rose ? (tp.mx ? Theme.matteControl : Theme.keepMatteControl) : (tp.mx ? Theme.elevated : Theme.keepElevated), 0.96)
-        edge: Theme.rose ? (tp.mx ? Theme.matteHairline : Theme.keepMatteHairline) : undefined
-        edgeTop: (tp.mx ? FaceKit.instEdgeSide : FaceKit.keepInstEdgeSide)
-        edgeBottom: (tp.mx ? FaceKit.instEdgeSide : FaceKit.keepInstEdgeSide)
-    }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: SetEtch { mx: tp.mx
+            cut: 4
+            fill: FaceKit.a(Theme.rose ? (tp.mx ? Theme.matteControl : Theme.keepMatteControl) : (tp.mx ? Theme.elevated : Theme.keepElevated), 0.96)
+            edge: Theme.rose ? (tp.mx ? Theme.matteHairline : Theme.keepMatteHairline) : undefined
+            edgeTop: (tp.mx ? FaceKit.instEdgeSide : FaceKit.keepInstEdgeSide)
+            edgeBottom: (tp.mx ? FaceKit.instEdgeSide : FaceKit.keepInstEdgeSide)
+        } }
     // pointer: 8 x 4 triangle in the edge colour
-    Canvas {
-        id: ptr
-        visible: !Theme.mxBleed
-        readonly property bool horiz: tp.side === "right"
-        width: horiz ? 4 : 8; height: horiz ? 8 : 4
-        x: horiz ? -4 : tp.alignEnd && Theme.rose ? tp.width - 20 : 12
-        y: horiz ? 10 : tp.side === "below" ? -4 : tp.height
-        property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
-        onPaint: {
-            var c = getContext("2d"); c.reset(); c.fillStyle = Theme.rose ? (tp.mx ? Theme.matteControl : Theme.keepMatteControl) : (tp.mx ? FaceKit.instEdgeSide : FaceKit.keepInstEdgeSide);
-            c.beginPath();
-            if (horiz) { c.moveTo(width, 0); c.lineTo(width, height); c.lineTo(0, height / 2); }
-            else if (tp.side === "below") { c.moveTo(width / 2, 0); c.lineTo(width, height); c.lineTo(0, height); }
-            else { c.moveTo(0, 0); c.lineTo(width, 0); c.lineTo(width / 2, height); }
-            c.closePath(); c.fill();
-        }
-    }
+    Loader { readonly property bool horiz: tp.side === "right"; active: !Theme.mxBleed; visible: active; width: horiz ? 4 : 8; height: horiz ? 8 : 4; x: horiz ? -4 : tp.alignEnd && Theme.rose ? tp.width - 20 : 12; y: horiz ? 10 : tp.side === "below" ? -4 : tp.height
+        sourceComponent: Canvas {
+            id: ptr
+            readonly property bool horiz: tp.side === "right"
+            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
+            onPaint: {
+                var c = getContext("2d"); c.reset(); c.fillStyle = Theme.rose ? (tp.mx ? Theme.matteControl : Theme.keepMatteControl) : (tp.mx ? FaceKit.instEdgeSide : FaceKit.keepInstEdgeSide);
+                c.beginPath();
+                if (horiz) { c.moveTo(width, 0); c.lineTo(width, height); c.lineTo(0, height / 2); }
+                else if (tp.side === "below") { c.moveTo(width / 2, 0); c.lineTo(width, height); c.lineTo(0, height); }
+                else { c.moveTo(0, 0); c.lineTo(width, 0); c.lineTo(width / 2, height); }
+                c.closePath(); c.fill();
+            }
+        } }
     Row {
         id: row
         anchors.centerIn: parent

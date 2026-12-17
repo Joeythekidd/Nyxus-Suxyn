@@ -19,20 +19,19 @@ Item {
     Layout.fillWidth: true
 
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "tile"; radius: Theme.r2 }
-    StartSlab {
-        visible: !Theme.mxBleed
-        anchors.fill: parent
-        cornerRadius: Theme.r2
-        level: 1
-        floorOn: true
-        ground: Theme.elevated
-    }
-    SmoothRect {
-        visible: !Theme.mxBleed
-        anchors.fill: parent; radius: Theme.r2
-        color: Theme.soften(bn.tone, Theme.gVeil)
-        border.width: 1; border.color: Theme.soften(bn.tone, Theme.aRule)
-    }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: StartSlab {
+            cornerRadius: Theme.r2
+            level: 1
+            floorOn: true
+            ground: Theme.elevated
+        } }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: SmoothRect {
+            radius: Theme.r2
+            color: Theme.soften(bn.tone, Theme.gVeil)
+            border.width: 1; border.color: Theme.soften(bn.tone, Theme.aRule)
+        } }
     SetDisc {
         id: disc
         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter

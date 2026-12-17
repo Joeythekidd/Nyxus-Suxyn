@@ -23,6 +23,11 @@
 #                      one installed kernel, or a systemd-boot loader entry
 #                      points at a file that exists — a menu with no valid
 #                      entry is a machine that stops at the firmware
+#   dkms               every DKMS module registered in `dkms status` is
+#                      "installed" for every installed kernel; nvidia missing/
+#                      broken on the default boot kernel is boot-critical,
+#                      other modules (e.g. v4l2loopback) warn; skipped as
+#                      not-applicable when dkms is absent or no modules exist
 #   greetd             greetd.service is enabled and config.toml has its
 #                      command line (the login path, boot-critical)
 #   shell supervisor   nyxus-shell-supervisor ships executable and the
@@ -32,7 +37,8 @@
 #   ship manifest      /etc/nyxus-build is present with its `source commit`
 #                      line (the build stamp every install carries)
 #
-# BOOT-CRITICAL vs NOT. kernel/initramfs/bootloader/greetd failures set
+# BOOT-CRITICAL vs NOT. kernel/initramfs/bootloader/greetd failures (and
+# missing/broken nvidia DKMS for the default boot kernel) set
 # boot_critical=true in the verdict — those are the cases where the FULL
 # rollback (snapper rollback, discards everything after the snapshot) is a
 # fair offer. Everything else fails the verdict but leaves boot_critical
@@ -72,6 +78,7 @@
 #   NYXUS_SELFCHECK_STATE_DIR   where last.json lives
 #   NYXUS_SELFCHECK_SYSTEMCTL   systemctl replacement ("none" skips)
 #   NYXUS_SELFCHECK_VERIFY      nyxus-verify-installed replacement ("none")
+#   NYXUS_SELFCHECK_DKMS        dkms replacement ("none" skips)
 #   NYXUS_SELFCHECK_SNAPPER     snapper replacement (snapshot discovery)
 #   NYXUS_SELFCHECK_NOTIFY_SEND / NYXUS_SELFCHECK_BUS_WAIT /
 #   NYXUS_SELFCHECK_ROLLBACK_CMD   the --notify path, stubbed for the gate
@@ -79,12 +86,13 @@
 # WHAT IT NEVER DOES: roll anything back, restart anything, write outside
 # the state dir, or abort a pacman transaction.
 set -uo pipefail
-CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+CACHE_HOME="${XDG_CACHE_HOME:-${HOME:-/root}/.cache}"
 
 R="${NYXUS_SELFCHECK_ROOT:-}"
 STATE_DIR="${NYXUS_SELFCHECK_STATE_DIR:-${R}/var/lib/nyxus/update}"
 SYSCTL="${NYXUS_SELFCHECK_SYSTEMCTL:-systemctl}"
 VERIFY="${NYXUS_SELFCHECK_VERIFY:-}"
+DKMS="${NYXUS_SELFCHECK_DKMS:-dkms}"
 SNAPPER="${NYXUS_SELFCHECK_SNAPPER:-snapper}"
 
 MODE="run"
@@ -101,7 +109,7 @@ while (( $# )); do
     --notify)  MODE="notify" ;;
     --source)  shift; SOURCE="${1:-manual}" ;;
     --source=*) SOURCE="${1#--source=}" ;;
-    -h|--help) sed -n '2,86p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,/^set -uo pipefail$/{ /^set -uo pipefail$/d; s/^# \{0,1\}//p; }' "$0"; exit 0 ;;
     *) printf 'nyxus-selfcheck: unknown argument %s (see --help)\n' "$1" >&2; exit 2 ;;
   esac
   shift
@@ -177,7 +185,7 @@ PY
   _body="The last system update left ${_fails} check(s) failing."
   if [[ "${_bc}" == "true" ]]; then
     _title="The last update may stop this machine booting"
-    _body="${_body} A boot-critical piece (kernel, startup image, bootloader or login screen) looks wrong. Rolling back restores the snapshot taken before the update."
+    _body="${_body} A boot-critical piece (kernel, startup image, bootloader, graphics driver or login screen) looks wrong. Rolling back restores the snapshot taken before the update."
   else
     _body="${_body} Rolling back undoes that one update and leaves everything else alone."
   fi
@@ -319,7 +327,532 @@ else
   add bootloader fail 1 "no /boot/grub/grub.cfg and no /boot/loader/entries — no bootloader configuration found"
 fi
 
-# 4 · the login path: greetd enabled + configured
+# 4 · dkms: every registered DKMS module must be installed for every kernel
+if [[ "${DKMS}" != "none" ]]; then
+  read -ra _dkms_cmd <<< "${DKMS}"
+  _dkms_bin="$(command -v "${_dkms_cmd[0]}" 2>/dev/null || true)"
+  if [[ -z "${_dkms_bin}" ]]; then
+    add dkms ok 0 "dkms not installed — skipped (not applicable)"
+  else
+    _dkms_args=(status)
+    if [[ -n "${R}" && -z "${NYXUS_SELFCHECK_DKMS:-}" ]] \
+       && [[ "${_dkms_bin}" == "/usr/bin/dkms" || "${_dkms_bin}" == "/bin/dkms" ]]; then
+      _dkms_args+=(--dkmstree "${R}/var/lib/dkms")
+    fi
+    while IFS=$'\t' read -r _did _dst _dbc _dmsg; do
+      [[ -n "${_did}" ]] || continue
+      add "${_did}" "${_dst}" "${_dbc}" "${_dmsg}"
+    done < <(python3 - "${R}" "${_dkms_cmd[@]}" "${_dkms_args[@]}" -- "${KERNELS[@]+"${KERNELS[@]}"}" <<'PY'
+import fnmatch
+import os
+import re
+import subprocess
+import sys
+
+argv = sys.argv[1:]
+sep = argv.index("--")
+root = argv[0]
+dkms_cmd = argv[1:sep]
+kernels_raw = argv[sep + 1:]
+
+kernels = []
+for item in kernels_raw:
+    if ":" in item:
+        kname, kver = item.split(":", 1)
+        kernels.append((kname, kver))
+
+
+def clean(text):
+    return " ".join(str(text).replace("\t", " ").splitlines()).strip()
+
+
+def emit(cid, status, crit, msg):
+    sys.stdout.write(f"{clean(cid)}\t{status}\t{1 if crit else 0}\t{clean(msg)}\n")
+
+
+def read_text(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def pkgbase_from_linux_line(line):
+    m = re.match(r"^\s*linux(?:16|efi)?\s+(\S+)", line)
+    if not m:
+        m = re.search(r"[;{]\s*linux(?:16|efi)?\s+(\S+)", line)
+    if not m:
+        return None
+    img = os.path.basename(m.group(1).rstrip(";}"))
+    if img.startswith("vmlinuz-"):
+        return img[len("vmlinuz-"):]
+    return None
+
+
+def parse_grub_entries(grub_text, by_name):
+    top_items = []
+    all_entries = []
+    stack = []
+    depth = 0
+    pending = None  # (kind, title, eid)
+
+    entry_re = re.compile(r'^\s*(submenu|menuentry)\s+([\'"])(.*?)\2(.*)$')
+    id_re = re.compile(r'(?:--id|\$menuentry_id_option)\s+[\'"]?([^\s\'"{]+)[\'"]?')
+
+    for line in grub_text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("#"):
+            continue
+        m = entry_re.match(line)
+        if m:
+            kind, _, title, rest = m.groups()
+            idm = id_re.search(rest)
+            eid = idm.group(1) if idm else ""
+            pending = (kind, title, eid)
+
+        # Strip ${var} parameter expansions before counting block braces
+        brace_line = re.sub(r"\$\{[^}]*\}", "", line)
+        opens = brace_line.count("{")
+        closes = brace_line.count("}")
+
+        if pending is not None and opens > 0:
+            kind, title, eid = pending
+            pending = None
+            target_depth = depth
+            depth += opens
+            if kind == "menuentry":
+                stack.append({"kind": "menuentry", "depth": target_depth,
+                              "title": title, "eid": eid, "pkgbase": None})
+            else:
+                stack.append({"kind": "submenu", "depth": target_depth,
+                              "title": title, "eid": eid, "children": []})
+            opens = 0
+        else:
+            depth += opens
+
+        if stack and stack[-1]["kind"] == "menuentry" and stack[-1]["pkgbase"] is None:
+            pb = pkgbase_from_linux_line(line)
+            if pb and pb in by_name:
+                stack[-1]["pkgbase"] = pb
+
+        if closes > 0:
+            depth = max(0, depth - closes)
+            while stack and depth <= stack[-1]["depth"]:
+                done = stack.pop()
+                if done["kind"] == "menuentry":
+                    ent = ("entry", done["title"], done["eid"], done["pkgbase"])
+                    all_entries.append(ent)
+                    if stack and stack[-1]["kind"] == "submenu":
+                        stack[-1]["children"].append(ent)
+                    else:
+                        top_items.append(ent)
+                else:
+                    sub = ("submenu", done["title"], done["eid"], done["children"])
+                    if stack and stack[-1]["kind"] == "submenu":
+                        stack[-1]["children"].append(sub)
+                    else:
+                        top_items.append(sub)
+
+    return top_items, all_entries
+
+
+def resolve_grub_default(root_dir, by_name):
+    grubcfg = read_text(os.path.join(root_dir, "boot/grub/grub.cfg"))
+    if grubcfg is None:
+        return None
+
+    grubenv_raw = read_text(os.path.join(root_dir, "boot/grub/grubenv")) or ""
+    grubenv = {}
+    for line in grubenv_raw.splitlines():
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        grubenv[k.strip()] = v.strip()
+
+    def_grub_raw = read_text(os.path.join(root_dir, "etc/default/grub")) or ""
+    grub_default = ""
+    for line in def_grub_raw.splitlines():
+        m = re.match(r"^\s*GRUB_DEFAULT\s*=\s*(.+?)\s*$", line)
+        if m:
+            val = m.group(1)
+            if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+                val = val[1:-1]
+            grub_default = val
+
+    set_defaults = []
+    uses_saved = False
+    uses_next = False
+    for line in grubcfg.splitlines():
+        m = re.match(r'^\s*set\s+default\s*=\s*(.+?)\s*$', line)
+        if not m:
+            continue
+        val = m.group(1)
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1]
+        if "${saved_entry}" in val:
+            uses_saved = True
+        elif "${next_entry}" in val:
+            uses_next = True
+        elif not val.startswith("${"):
+            set_defaults.append(val)
+
+    next_entry = grubenv.get("next_entry", "")
+    saved_entry = grubenv.get("saved_entry", "")
+    if next_entry:
+        default_spec = next_entry
+    elif uses_saved:
+        default_spec = saved_entry or "0"
+    elif set_defaults:
+        default_spec = set_defaults[-1]
+    elif grub_default == "saved":
+        default_spec = saved_entry or "0"
+    elif grub_default:
+        default_spec = grub_default
+    else:
+        default_spec = "0"
+
+    top_items, all_entries = parse_grub_entries(grubcfg, by_name)
+
+    def first_pkgbase(item):
+        if item[0] == "entry":
+            return item[3]
+        for ch in item[3]:
+            pb = first_pkgbase(ch)
+            if pb:
+                return pb
+        return None
+
+    def pick_from_list(items, key):
+        if key.isdigit():
+            idx = int(key)
+            if 0 <= idx < len(items):
+                return items[idx]
+            return None
+        for it in items:
+            if (it[2] and it[2] == key) or it[1] == key:
+                return it
+        return None
+
+    if ">" in default_spec and top_items:
+        cur_items = top_items
+        chosen = None
+        for part in default_spec.split(">"):
+            chosen = pick_from_list(cur_items, part.strip())
+            if chosen is None:
+                break
+            cur_items = chosen[3] if chosen[0] == "submenu" else []
+        if chosen is not None:
+            pb = first_pkgbase(chosen)
+            if pb:
+                return pb
+
+    if default_spec:
+        for _, title, eid, pb in all_entries:
+            if pb and ((eid and eid == default_spec) or title == default_spec):
+                return pb
+        if default_spec.isdigit() and top_items:
+            chosen = pick_from_list(top_items, default_spec)
+            if chosen is not None:
+                pb = first_pkgbase(chosen)
+                if pb:
+                    return pb
+
+    for _, _, _, pb in all_entries:
+        if pb:
+            return pb
+
+    # Minimal/custom grub.cfg without menuentry blocks
+    for m in re.finditer(r"\bvmlinuz-([A-Za-z0-9._+-]+)", grubcfg):
+        pb = m.group(1)
+        if pb in by_name:
+            return pb
+    return None
+
+
+def resolve_systemd_boot_default(root_dir, by_name, by_ver):
+    entries_dir = os.path.join(root_dir, "boot/loader/entries")
+    if not os.path.isdir(entries_dir):
+        return None
+    loader_conf = read_text(os.path.join(root_dir, "boot/loader/loader.conf")) or ""
+    default_pat = ""
+    for line in loader_conf.splitlines():
+        s = line.split("#", 1)[0].strip()
+        m = re.match(r"^default\s+(\S+)$", s)
+        if m:
+            default_pat = m.group(1)
+
+    parsed = []
+    try:
+        names = sorted(f for f in os.listdir(entries_dir) if f.endswith(".conf"))
+    except OSError:
+        names = []
+    for fname in names:
+        txt = read_text(os.path.join(entries_dir, fname))
+        if not txt:
+            continue
+        pb = None
+        sort_key = ""
+        for line in txt.splitlines():
+            s = line.split("#", 1)[0].strip()
+            if not s:
+                continue
+            if pb is None:
+                pb = pkgbase_from_linux_line(s)
+            mk = re.match(r"^sort-key\s+(\S+)", s)
+            if mk:
+                sort_key = mk.group(1)
+        if pb and pb in by_name:
+            parsed.append((sort_key or fname, fname, pb))
+
+    if not parsed:
+        return None
+
+    if default_pat and not default_pat.startswith("@"):
+        for _, fname, pb in parsed:
+            stem = fname[:-5] if fname.endswith(".conf") else fname
+            if fnmatch.fnmatch(fname, default_pat) or fnmatch.fnmatch(stem, default_pat):
+                return pb
+
+    if root_dir == "":
+        rel = os.uname().release
+        if rel in by_ver:
+            return by_ver[rel]
+
+    parsed_sorted = sorted(parsed, key=lambda x: (x[0], x[1]))
+    non_fallback = [e for e in parsed_sorted if not e[1].endswith("-fallback.conf")]
+    chosen = (non_fallback or parsed_sorted)[0]
+    return chosen[2]
+
+
+def find_default_kernel(root_dir, kernel_list):
+    if not kernel_list:
+        return None, None, False
+    if len(kernel_list) == 1:
+        return kernel_list[0][1], kernel_list[0][0], True
+    by_name = {}
+    by_ver = {}
+    for kname, kver in kernel_list:
+        by_name.setdefault(kname, kver)
+        by_ver[kver] = kname
+
+    pb = resolve_grub_default(root_dir, by_name)
+    if pb is None:
+        pb = resolve_systemd_boot_default(root_dir, by_name, by_ver)
+    if pb and pb in by_name:
+        return by_name[pb], pb, True
+    return None, None, False
+
+
+def parse_dkms_status(stdout):
+    modules = {}
+    unparsed = []
+
+    def ensure_mod(mod, ver):
+        key = (mod, ver)
+        if key not in modules:
+            modules[key] = {"broken": False, "unscoped_state": None, "per_kver": {}}
+        return modules[key]
+
+    for raw in stdout.splitlines():
+        line = raw.strip()
+        if not line:
+            continue
+        low = line.lower()
+        if low.startswith(("error!", "warning:", "deprecated ", "manual intervention",
+                           "if this module", "otherwise, reinstall")):
+            continue
+        if ":" not in line:
+            unparsed.append(line)
+            continue
+
+        lhs, rhs = line.split(":", 1)
+        lhs = lhs.strip()
+        rhs = rhs.strip()
+        if not lhs or not rhs:
+            unparsed.append(line)
+            continue
+
+        parts = [p.strip() for p in lhs.split(",") if p.strip()]
+        if not parts:
+            unparsed.append(line)
+            continue
+
+        kver = None
+        if "/" in parts[0]:
+            mod, modver = [x.strip() for x in parts[0].split("/", 1)]
+            if len(parts) >= 2:
+                kver = parts[1]
+        elif len(parts) >= 2:
+            mod, modver = parts[0], parts[1]
+            if len(parts) >= 3:
+                kver = parts[2]
+        else:
+            unparsed.append(line)
+            continue
+
+        if not mod or not modver:
+            unparsed.append(line)
+            continue
+
+        rhs_low = rhs.lower()
+        state_token = rhs_low.split()[0]
+        if state_token == "installed":
+            if "missing in the kernel modules folder" in rhs_low:
+                norm_state = "incomplete"
+            elif "differences between built and installed" in rhs_low:
+                norm_state = "stale"
+            else:
+                norm_state = "installed"
+        elif state_token in ("built", "added", "broken", "installed-weak"):
+            norm_state = state_token
+        else:
+            norm_state = state_token
+
+        entry = ensure_mod(mod, modver)
+        if kver:
+            prev = entry["per_kver"].get(kver)
+            if prev is None or prev[0] == "installed":
+                entry["per_kver"][kver] = (norm_state, rhs)
+        else:
+            if norm_state == "broken":
+                entry["broken"] = True
+                entry["unscoped_state"] = "broken"
+            elif entry["unscoped_state"] is None:
+                entry["unscoped_state"] = norm_state
+
+    return modules, unparsed
+
+
+def is_nvidia_mod(mod):
+    m = mod.lower()
+    return m == "nvidia" or m.startswith("nvidia-")
+
+
+def safe_id(s):
+    return re.sub(r"[^A-Za-z0-9._+-]+", "-", s).strip("-") or "unknown"
+
+
+env = os.environ.copy()
+env["LC_ALL"] = "C"
+try:
+    proc = subprocess.run(
+        dkms_cmd,
+        capture_output=True,
+        text=True,
+        errors="replace",
+        timeout=15,
+        env=env,
+    )
+except subprocess.TimeoutExpired:
+    emit("dkms", "warn", 0, "dkms status timed out (>15s) — DKMS state not checked; run: dkms status")
+    sys.exit(0)
+except OSError as exc:
+    emit("dkms", "warn", 0, f"could not run dkms status ({exc}) — DKMS state not checked")
+    sys.exit(0)
+
+modules, unparsed = parse_dkms_status(proc.stdout)
+
+if not modules:
+    if proc.returncode != 0:
+        err_lines = (proc.stderr or proc.stdout or "").strip().splitlines()
+        err_msg = err_lines[0][:120] if err_lines else f"exit {proc.returncode}"
+        emit("dkms", "warn", 0, f"dkms status failed ({err_msg}) — check manually with: dkms status")
+    elif unparsed:
+        emit("dkms", "warn", 0, f"dkms status produced unrecognized output ({unparsed[0][:80]}) — check manually with: dkms status")
+    else:
+        emit("dkms", "ok", 0, "no DKMS modules registered — skipped (not applicable)")
+    sys.exit(0)
+
+if not kernels:
+    for (mod, modver), info in sorted(modules.items()):
+        cid = f"dkms-{safe_id(mod)}"
+        if info["broken"]:
+            if is_nvidia_mod(mod):
+                emit(cid, "fail", 1, f"NVIDIA DKMS module {mod}/{modver} is BROKEN (missing or invalid DKMS source) — reinstall nvidia-open-dkms or nvidia-dkms")
+            else:
+                emit(cid, "warn", 0, f"DKMS module {mod}/{modver} is BROKEN (missing or invalid DKMS source)")
+        else:
+            emit(cid, "warn", 0, f"DKMS module {mod}/{modver} registered, but no installed kernels found under /usr/lib/modules")
+    sys.exit(0)
+
+default_kver, default_kname, default_known = find_default_kernel(root, kernels)
+name_counts = {}
+for kname, _ in kernels:
+    name_counts[kname] = name_counts.get(kname, 0) + 1
+mod_counts = {}
+for mod, _ in modules:
+    mod_counts[mod] = mod_counts.get(mod, 0) + 1
+
+for (mod, modver), info in sorted(modules.items()):
+    mod_tag = safe_id(mod if mod_counts[mod] == 1 else f"{mod}-{modver}")
+    nv = is_nvidia_mod(mod)
+
+    if info["broken"]:
+        cid = f"dkms-{mod_tag}"
+        target_kname = default_kname or kernels[0][0]
+        target_kver = default_kver or kernels[0][1]
+        if nv:
+            emit(cid, "fail", 1,
+                 f"NVIDIA DKMS module {mod}/{modver} is BROKEN (missing or invalid DKMS source) — "
+                 f"graphics driver cannot build for default boot kernel {target_kname} ({target_kver}); "
+                 f"reinstall nvidia-open-dkms (or nvidia-dkms) and run: sudo dkms autoinstall -k {target_kver}")
+        else:
+            emit(cid, "warn", 0,
+                 f"DKMS module {mod}/{modver} is BROKEN (missing or invalid DKMS source) — "
+                 f"reinstall its DKMS package or run: sudo dkms autoinstall")
+        continue
+
+    for kname, kver in kernels:
+        k_tag = safe_id(kname if name_counts[kname] == 1 else f"{kname}-{kver}")
+        cid = f"dkms-{mod_tag}-{k_tag}"
+        is_default = (not default_known) or (kver == default_kver)
+        crit = 1 if (nv and is_default) else 0
+        if default_known and kver == default_kver:
+            klabel = "default boot kernel"
+        elif not default_known:
+            klabel = "kernel (default boot unknown)"
+        else:
+            klabel = "kernel"
+
+        if kver in info["per_kver"]:
+            st, _ = info["per_kver"][kver]
+            if st == "installed":
+                emit(cid, "ok", crit, f"{mod}/{modver} is installed for {klabel} {kname} ({kver})")
+                continue
+            reasons = {
+                "built": "is built but NOT installed",
+                "broken": "is BROKEN",
+                "added": "is added only (not built/installed)",
+                "incomplete": "has missing module files in the kernel tree",
+                "stale": "differs between DKMS build and installed kernel module files",
+                "installed-weak": "is weak-installed rather than built for this kernel",
+            }
+            reason = reasons.get(st, f"has status '{st}' (not installed)")
+        else:
+            if info["unscoped_state"] == "added":
+                reason = "is added only (failed to build or never built)"
+            else:
+                reason = "is MISSING (failed to build or not installed)"
+
+        if nv:
+            impact = " — desktop graphics may fail to start (black screen after reboot)" if is_default else ""
+            emit(cid, "fail", crit,
+                 f"NVIDIA DKMS module {mod}/{modver} {reason} for {klabel} {kname} ({kver}){impact}; "
+                 f"fix: sudo dkms autoinstall -k {kver}")
+        else:
+            emit(cid, "warn", 0,
+                 f"DKMS module {mod}/{modver} {reason} for {klabel} {kname} ({kver}); "
+                 f"fix: sudo dkms autoinstall -k {kver}")
+
+if unparsed:
+    emit("dkms-parse", "warn", 0, f"dkms status had unrecognized output ({unparsed[0][:80]}) — check manually with: dkms status")
+PY
+)
+  fi
+fi
+
+# 5 · the login path: greetd enabled + configured
 if [[ "${SYSCTL}" != "none" ]] && command -v "${SYSCTL%% *}" >/dev/null 2>&1; then
   if "${SYSCTL}" is-enabled greetd.service >/dev/null 2>&1; then
     add greetd-enabled ok 1 "greetd.service is enabled"
@@ -336,7 +869,7 @@ else
   add greetd-config fail 1 "greetd config.toml missing or has no command line — no greeter would start"
 fi
 
-# 5 · the shell supervisor is shipped AND wired
+# 6 · the shell supervisor is shipped AND wired
 _sup="${R}/usr/local/bin/nyxus-shell-supervisor"
 if [[ -x "${_sup}" ]]; then
   add shell-supervisor ok 0 "nyxus-shell-supervisor ships executable"
@@ -353,7 +886,7 @@ else
   add shell-supervisor-wired fail 0 "no uncommented exec-once starts nyxus-shell-supervisor in ${_hcfg:-any known hyprland.conf} — the desktop shell would never start"
 fi
 
-# 6 · the build stamp every install carries
+# 7 · the build stamp every install carries
 _stampfile="${R}/etc/nyxus-build"
 if [[ -f "${_stampfile}" ]] && grep -q 'source commit' "${_stampfile}"; then
   add ship-manifest ok 0 "/etc/nyxus-build present ($(sed -n 's/^source commit[[:space:]]*: *//p' "${_stampfile}" | head -1 | cut -c1-24))"
@@ -361,7 +894,7 @@ else
   add ship-manifest fail 0 "/etc/nyxus-build missing or without its source commit line — the install lost its build stamp"
 fi
 
-# 7 · snapshot discovery — informational, best-effort, never a check.
+# 8 · snapshot discovery — informational, best-effort, never a check.
 #     The rollback pair is pre-update-<stamp>/post-update-<stamp>, the
 #     descriptions nyxus-update writes; discovery needs snapper privileges,
 #     so a plain user run records null and says nothing.

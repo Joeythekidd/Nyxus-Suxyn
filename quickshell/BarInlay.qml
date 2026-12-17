@@ -27,11 +27,11 @@ Item {
     anchors.fill: parent
 
     Repeater {
-        model: Tasks.entries
+        model: Tasks.entries.length
         delegate: MatteTile {
             id: tile
-            required property var modelData
             required property int index
+            readonly property var modelData: Tasks.entries[tile.index] || Tasks.noEntry
             readonly property real rvv: {
                 var n = Math.max(1, Tasks.entries.length - 1);
                 var k = Math.min(0.10, 0.5 / n);

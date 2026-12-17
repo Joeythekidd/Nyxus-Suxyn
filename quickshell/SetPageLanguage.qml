@@ -63,6 +63,7 @@ SetPage {
         var t = String(page.sysVars.LC_TIME || "");
         return t === "" || t === page.curLang ? "" : t;
     }
+    readonly property bool slotDirty: page.localeDirty        // AppSlot: a chosen language not applied yet keeps Settings built
     readonly property bool localeDirty: page.draftLang !== ""
         && (page.draftLang !== page.curLang || page.draftFormats !== page.curFormats)
     readonly property string previewName: page.draftFormats !== "" ? page.draftFormats
@@ -426,25 +427,25 @@ SetPage {
             SetButton { text: qsTr("Keyboard"); icon: "kb"; onClicked: Bus.openSettings("keyboard") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Region")
-        tone: page.tone
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Region")
+            tone: page.tone
 
-        SetRow {
-            icon: "globe"
-            minH: 70
-            title: !page.localeProbed ? qsTr("Reading the system language…")
-                 : page.curLang !== "" ? page.localeLabel(page.curLang)
-                 : !page.localectlHere ? qsTr("Language settings are not available")
-                 : qsTr("No system language is set")
-            sub: (page.curFormats !== "" ? qsTr("Formats %1").arg(page.localeLabel(page.curFormats)) + " · " : "")
-                 + (page.kbList.length === 1 ? qsTr("Keyboard %1").arg(page.layoutName(page.kbList[0]))
-                                             : qsTr("%1 keyboard layouts").arg(page.kbList.length))
-            chip: page.localeDirty ? qsTr("Unsaved") : ""
-            chipTone: "warn"
-        }
-    }
+            SetRow {
+                icon: "globe"
+                minH: 70
+                title: !page.localeProbed ? qsTr("Reading the system language…")
+                     : page.curLang !== "" ? page.localeLabel(page.curLang)
+                     : !page.localectlHere ? qsTr("Language settings are not available")
+                     : qsTr("No system language is set")
+                sub: (page.curFormats !== "" ? qsTr("Formats %1").arg(page.localeLabel(page.curFormats)) + " · " : "")
+                     + (page.kbList.length === 1 ? qsTr("Keyboard %1").arg(page.layoutName(page.kbList[0]))
+                                                 : qsTr("%1 keyboard layouts").arg(page.kbList.length))
+                chip: page.localeDirty ? qsTr("Unsaved") : ""
+                chipTone: "warn"
+            }
+        } }
 
     // ══ LANGUAGE AND FORMATS ═══════════════════════════════════════════
     // One control per row (audit H: "Apply" was a greyed bare button under the rows). Apply and

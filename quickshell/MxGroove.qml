@@ -91,7 +91,8 @@ Item {
     Item {
         visible: g.tip && g.fw > 0
         x: g.fw; y: g.height / 2
-        MxGlow { visible: !g.bleed; x: -(13 + 5 * g.breath); y: x; width: 2 * (13 + 5 * g.breath); height: width; tone: g.tone; strength: 0.80 + 0.35 * g.breath }
+        Loader { active: !g.bleed; visible: active; x: -(13 + 5 * g.breath); y: x; width: 2 * (13 + 5 * g.breath); height: width
+            sourceComponent: MxGlow { tone: g.tone; strength: 0.80 + 0.35 * g.breath } }
         Rectangle { x: -5.5; y: -5.5; width: 11; height: 11; radius: 5.5; antialiasing: true; color: g.bleed ? Theme.mbK0 : Theme.mxA(g.tone, 0.25 - 0.07 * g.breath) }
         Rectangle { x: -3.5; y: -3.5; width: 7; height: 7; radius: 3.5; antialiasing: true; color: g.hot ? Qt.lighter(g.tone, 1.5) : Theme.mxLcore }
     }

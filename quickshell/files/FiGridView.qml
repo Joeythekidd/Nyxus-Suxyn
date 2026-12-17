@@ -22,9 +22,10 @@ GridView {
     cellHeight: pn.cellBase + 30
     model: pn.viewMode === "grid" ? pn.shown : []
     WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad   // a touchpad swipe scrolls too (Qt's default is the mouse wheel only)
         target: null
         onWheel: function (ev) {
-            if (ev.modifiers & Qt.ControlModifier) { pn.setZoom(pn.zoom + (ev.angleDelta.y > 0 ? 1 : -1)); return; }
+            if (ev.modifiers & Qt.ControlModifier) { pn.zoomAcc += ev.angleDelta.y; if (Math.abs(pn.zoomAcc) < 120) return; var zu = pn.zoomAcc > 0; pn.zoomAcc = 0; pn.setZoom(pn.zoom + (zu ? 1 : -1)); return; }
             var dy = ev.pixelDelta.y !== 0 ? ev.pixelDelta.y : ev.angleDelta.y / 120 * 66;
             var maxY = Math.max(0, gridView.contentHeight - gridView.height);
             gridView.contentY = Math.max(0, Math.min(maxY, gridView.contentY - dy));

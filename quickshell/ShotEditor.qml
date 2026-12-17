@@ -1303,8 +1303,10 @@ AppWindow {
                         }
                     }
                     WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                         acceptedModifiers: Qt.ControlModifier
-                        onWheel: function (e) { ed.zoomBy(e.angleDelta.y > 0 ? 1.12 : 1 / 1.12); }
+                        property real acc: 0      // touchpad: one zoom step per wheel notch (120)
+                        onWheel: function (e) { acc += e.angleDelta.y; if (Math.abs(acc) < 120) return; var up = acc > 0; acc = 0; ed.zoomBy(up ? 1.12 : 1 / 1.12); }
                     }
                 }
                 ScrollRail {

@@ -10,7 +10,8 @@ Item {
     property bool on: false
     property bool point: false
     default property alias content: inner.data
-    MxRaised { visible: !Theme.mxBleed; anchors.fill: parent; radius: k.radius; hot: k.hot; on: k.on }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: MxRaised { radius: k.radius; hot: k.hot; on: k.on } }
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: k.on ? "deep" : "soft"; radius: k.radius; wear: false
         feather: Theme.mbRow; hover: k.hot && !k.on }
     Item { id: inner; anchors.fill: parent }

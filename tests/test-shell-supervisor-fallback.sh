@@ -84,8 +84,10 @@ wait_for 'fallback card shown' "$LOG" 6 && ok "2 quick crashes -> card shown" ||
 [[ "$(jget phase)" == waiting && "$(jget rc)" == 139 && "$(jget streak)" -ge 2 && "$(jget sup)" == "$SUPPID" ]] \
   && ok "state file: phase=waiting rc=139 streak>=2 sup=$SUPPID" || bad "state file wrong: $(cat "$STATE" 2>&1)"
 
-# Q-010f: the supervised shell gets jemalloc's purge thread (and an explicit MALLOC_CONF is never overridden)
-grep -q 'malloc=background_thread:true$' "$T/shell.events" && ok "shell started with MALLOC_CONF=background_thread:true" \
+# Q-010f + perf-memory-1212: supervised shell gets jemalloc's memory-trimming MALLOC_CONF
+# (and an explicit caller MALLOC_CONF is never overridden — checked in 7d below)
+grep -q 'malloc=background_thread:true,thp:never,narenas:2,tcache_max:4096,lg_tcache_nslots_mul:-1$' "$T/shell.events" \
+  && ok "shell started with default jemalloc MALLOC_CONF" \
   || bad "shell env MALLOC_CONF: $(head -1 "$T/shell.events")"
 
 # ── 2. backoff ladder unchanged (1,2,4,4 capped) and the card is not re-raised ─

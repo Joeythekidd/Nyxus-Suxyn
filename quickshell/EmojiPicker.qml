@@ -322,14 +322,13 @@ PanelWindow {
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 44
-                SeptPane {
-                    visible: !Theme.rose
-                    anchors.fill: parent
-                    elevation: 1
-                    radius: Theme.r2
-                    fill: Theme.soften(Theme.void_, 0.62)
-                    focusLevel: field.activeFocus ? 1.0 : 0.0
-                }
+                Loader { active: !Theme.rose; visible: active; anchors.fill: parent
+                    sourceComponent: SeptPane {
+                        elevation: 1
+                        radius: Theme.r2
+                        fill: Theme.soften(Theme.void_, 0.62)
+                        focusLevel: field.activeFocus ? 1.0 : 0.0
+                    } }
                 RoseFace {
                     visible: Theme.rose
                     anchors.fill: parent

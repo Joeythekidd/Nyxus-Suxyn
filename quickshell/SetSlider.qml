@@ -163,11 +163,11 @@ Item {
         Rectangle { visible: sld.bleed && sld.activeFocus && sld.enabled; width: 26; height: 26; radius: 13; antialiasing: true
             color: "transparent"; border.width: 1.5; border.color: Theme.mbW
             x: bbar.x + bbar.width * sld._frac - 13; y: Math.round((parent.height - 26) / 2) }
-        SmoothRect {
-            id: rail
-            visible: !sld.bleed
-            anchors.verticalCenter: parent.verticalCenter
-            x: 8; width: parent.width - 16; height: 8; radius: 4
+        // settings-freeze-1212: the groove look is built only where it is drawn (a hidden groove was 130 objects a slider);
+        // `rail` and `thumb` stay as plain items, because the pointer's maths reads their places
+        Item { id: rail; visible: !sld.bleed; anchors.verticalCenter: parent.verticalCenter; x: 8; width: parent.width - 16; height: 8
+          Loader { active: !sld.bleed; anchors.fill: parent; sourceComponent: SmoothRect {
+            radius: 4
             color: Theme.rose ? "transparent" : Theme.soften(Theme.void_, 0.9)
             border.width: Theme.rose ? 0 : 1; border.color: Theme.soften(Theme.swText, Theme.aFaint)
             // ROSE (PORT.md 3.3): the carved groove, the ramp across the fill up to the pearl
@@ -176,17 +176,16 @@ Item {
             // THEME ROLLOUT 12-11: a warm hairline names the empty groove on the plum glass (the master well's shade line vanishes there)
             Rectangle { visible: Theme.rose && Theme.mx; anchors.fill: parent; radius: height / 2; antialiasing: true; color: "transparent"; border.width: 1
                 border.color: Theme.mxA(Theme.mxWarm, 0.12) }
-            Rectangle {
-                visible: !Theme.rose
-                x: 1; y: 1; antialiasing: true
-                width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)); height: parent.height - 2
-                radius: height / 2
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: Theme.lookLayer[3] }
-                    GradientStop { position: 1; color: Theme.lookLayer[5] }
-                }
-            }
+            Loader { active: !Theme.rose; visible: active; x: 1; y: 1; width: Math.round(Math.max(parent.height - 2, (parent.width - 2) * sld._frac)); height: parent.height - 2
+                sourceComponent: Rectangle {
+                    antialiasing: true
+                    radius: height / 2
+                    gradient: Gradient {
+                        orientation: Gradient.Horizontal
+                        GradientStop { position: 0; color: Theme.lookLayer[3] }
+                        GradientStop { position: 1; color: Theme.lookLayer[5] }
+                    }
+                } }
             // copper weave: the lit end of the filled track (a thin warm tip, never a fill)
             Rectangle {
                 visible: !Theme.rose && sld._frac > 0.001
@@ -209,25 +208,31 @@ Item {
                     y: 12
                 }
             }
+          } }
         }
-        SmoothRect {
+        Item {
             id: thumb
             visible: !sld.bleed
-            width: 16; height: 16; radius: 8
+            width: 16; height: 16
             anchors.verticalCenter: parent.verticalCenter
             x: Math.round(Math.min(rail.x + rail.width - width, Math.max(rail.x, rail.x + sld._frac * rail.width - width / 2)))
-            color: Theme.rose ? "transparent" : Theme.swText
-            border.width: Theme.rose ? 0 : 1
-            border.color: drag.active || hov.hovered ? Theme.weave : Theme.uiSeam
             scale: !Theme.rose && drag.active ? 1.12 : 1.0
             Behavior on scale { NumberAnimation { duration: Theme.durInstant } }
-            RosePearl { visible: Theme.rose; hot: hov.hovered || sld.activeFocus; held: drag.active }
+            Loader { active: !sld.bleed; anchors.fill: parent; sourceComponent: SmoothRect {
+                radius: 8
+                color: Theme.rose ? "transparent" : Theme.swText
+                border.width: Theme.rose ? 0 : 1
+                border.color: drag.active || hov.hovered ? Theme.weave : Theme.uiSeam
+                RosePearl { visible: Theme.rose; hot: hov.hovered || sld.activeFocus; held: drag.active }
+            } }
         }
 
-        HoverHandler { id: hov; enabled: sld.enabled; cursorShape: Qt.PointingHandCursor }
+        HoverHandler { id: hov; enabled: sld.enabled; cursorShape: Qt.PointingHandCursor
+            onHoveredChanged: if (hovered) sld._pageScrolls = sld._inScrollingPage() }
         TapHandler {
             enabled: sld.enabled
             onTapped: function (point) {
+                sld.forceActiveFocus();     // a click picks this slider: from now on the wheel moves it
                 sld._commit(sld.from + ((point.position.x - rail.x) / rail.width) * sld._span, true);
             }
         }
@@ -244,11 +249,14 @@ Item {
                             + ((drag.centroid.position.x - rail.x) / rail.width) * sld._span,
                             false);
             }
-            onActiveChanged: if (!drag.active) sld._commit(sld._shown, true)
+            onActiveChanged: { if (drag.active) sld.forceActiveFocus(); else sld._commit(sld._shown, true); }
         }
-        // the wheel: one keyboard step a notch, committed at once
+        // the wheel: one keyboard step a notch, committed at once. On a page that scrolls, the wheel belongs to the
+        // page: turning it with the pointer passing over a slider must not change a setting by accident. It moves
+        // this slider only once the slider has been picked (clicked, dragged or reached with Tab), which the white
+        // ring round the knob shows. Where nothing can scroll (a sheet, a panel) the wheel moves it as before.
         WheelHandler {
-            enabled: sld.enabled
+            enabled: sld.enabled && (sld.activeFocus || !sld._pageScrolls)
             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             onWheel: function (event) {
                 var dir = event.angleDelta.y > 0 ? 1 : (event.angleDelta.y < 0 ? -1 : 0);
@@ -256,6 +264,16 @@ Item {
                     sld._commit(sld._shown + dir * sld._kbStep, true);
             }
         }
+    }
+
+    // true while this slider sits in something the wheel can scroll right now (read each time the pointer arrives;
+    // true until then, so an unread state never changes a value)
+    property bool _pageScrolls: true
+    function _inScrollingPage() {
+        for (var p = sld.parent; p; p = p.parent)
+            if (p instanceof Flickable && p.interactive && p.contentHeight > p.height + 1)
+                return true;
+        return false;
     }
 
     activeFocusOnTab: true

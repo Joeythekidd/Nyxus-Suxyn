@@ -37,9 +37,11 @@ Item {
         visible: b.fw > 0
         x: 0; y: b._y; width: b.fw; height: b.trackH; radius: b.trackH / 2; antialiasing: true
         gradient: Gradient { orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Theme.mbA(b.full ? 1 : Theme.mbBarFade[0]) }
-            GradientStop { position: Theme.mbFadeAt; color: Theme.mbA(b.full ? 1 : Theme.mbBarFade[1]) }
-            GradientStop { position: 1; color: Theme.mbW } }
+            // light-meaning-1212: a full bar is a reading that runs hot or low: it takes the hot colour (white when the switch is off)
+            // two-tone-1212: a hot bar is the white light turning the colour: white where it starts, the colour at the reading
+            GradientStop { position: 0; color: !b.full ? Theme.mbA(Theme.mbBarFade[0]) : Theme.lmTwoTone ? Theme.mbA(0.55) : Theme.lmHot }
+            GradientStop { position: Theme.lmTwoTone && b.full ? Theme.lmBlendFrom : Theme.mbFadeAt; color: !b.full ? Theme.mbA(Theme.mbBarFade[1]) : Theme.lmTwoTone ? Theme.mbA(0.92) : Theme.lmHot }
+            GradientStop { position: 1; color: b.full ? Theme.lmHot : Theme.mbW } }
     }
     // the knob: white, with a 3 px ring of black round it (box-shadow 0 0 0 3px #000)
     Item {

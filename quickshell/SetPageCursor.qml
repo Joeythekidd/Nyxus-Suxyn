@@ -151,23 +151,23 @@ SetPage {
             SetButton { text: qsTr("Mouse & touchpad"); icon: "mouse"; onClicked: Bus.openSettings("mouse") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Pointer")
-        tone: page.tone
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Pointer")
+            tone: page.tone
 
-        SetRow {
-            icon: "cur"
-            minH: 70
-            title: page.theme !== "" ? page.theme : qsTr("System default pointer")
-            sub: page.probed
-                 ? (page.themes.length > 2
-                    ? qsTr("%1 px · %2 themes installed").arg(page.cursorSize).arg(page.themes.length - 1)
-                    : page.themes.length === 2 ? qsTr("%1 px · 1 theme installed").arg(page.cursorSize)
-                    : qsTr("%1 px · no other themes installed").arg(page.cursorSize))
-                 : qsTr("%1 px").arg(page.cursorSize)
-        }
-    }
+            SetRow {
+                icon: "cur"
+                minH: 70
+                title: page.theme !== "" ? page.theme : qsTr("System default pointer")
+                sub: page.probed
+                     ? (page.themes.length > 2
+                        ? qsTr("%1 px · %2 themes installed").arg(page.cursorSize).arg(page.themes.length - 1)
+                        : page.themes.length === 2 ? qsTr("%1 px · 1 theme installed").arg(page.cursorSize)
+                        : qsTr("%1 px · no other themes installed").arg(page.cursorSize))
+                     : qsTr("%1 px").arg(page.cursorSize)
+            }
+        } }
 
     // ══ THEME ══════════════════════════════════════════════════════════
     SetCard {

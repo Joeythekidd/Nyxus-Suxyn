@@ -31,52 +31,51 @@ Item {
         sourceComponent: MbPool { kind: k.on ? "deep" : "tile"; plain: k.width >= 120 && k.height >= 64 && !k.on; radius: Math.max(6, k._r); hover: k.hot; reading: false; wear: false; feather: Theme.mbRow } }
     readonly property color _line: k.on ? k.light : Theme.mxWarm
     readonly property real _la: k.on ? 0.55 : (k.hot ? Theme.mxRaisedLineHot : Theme.mxRaisedLine)
-    MxShadow { visible: !k.bleed && k.shadow && !k.pressed && k.width > 4 && k.height > 4; bw: k.width; bh: k.height; radius: k._r; kind: "raised"; cutTL: k.cutTL; cutBR: k.cutBR }
-    Rectangle {
-        visible: !k._cut && !k.bleed
-        anchors.fill: parent; radius: k._r; antialiasing: true
-        gradient: Gradient {
-            GradientStop { position: 0; color: (k.hot || k.on) && !k.pressed ? Theme.mxRaisedHotTop : Theme.mxRaisedTop }
-            GradientStop { position: 1; color: (k.hot || k.on) && !k.pressed ? Theme.mxRaisedHotBot : Theme.mxRaisedBot } }
-    }
-    // the etched plate: the same top-lit fill and lit lip, in the cut outline
-    Shape {
-        visible: !k.bleed && k._cut && k.width > 4 && k.height > 4
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: "transparent"
-            fillGradient: LinearGradient {
-                x1: 0; y1: 0; x2: 0; y2: k.height
+    Loader { active: !k.bleed && k.shadow && !k.pressed && k.width > 4 && k.height > 4; visible: active
+        sourceComponent: MxShadow { bw: k.width; bh: k.height; radius: k._r; kind: "raised"; cutTL: k.cutTL; cutBR: k.cutBR } }
+    Loader { active: !k._cut && !k.bleed; visible: active; anchors.fill: parent
+        sourceComponent: Rectangle {
+            radius: k._r; antialiasing: true
+            gradient: Gradient {
                 GradientStop { position: 0; color: (k.hot || k.on) && !k.pressed ? Theme.mxRaisedHotTop : Theme.mxRaisedTop }
                 GradientStop { position: 1; color: (k.hot || k.on) && !k.pressed ? Theme.mxRaisedHotBot : Theme.mxRaisedBot } }
-            PathSvg { path: k._poly(0) }
-        }
-        ShapePath {
-            strokeColor: "transparent"
-            fillRule: ShapePath.OddEvenFill
-            fillGradient: LinearGradient {
-                x1: 0; y1: 0; x2: 0; y2: Math.max(2, Math.min(k.height, k.cutTL + 3))
-                GradientStop { position: 0.0; color: Theme.mxA(k._line, k._la) }
-                GradientStop { position: 1.0; color: Theme.mxA(k._line, k.on ? 0.16 : 0) } }
-            PathSvg { path: k._poly(0) + " " + k._poly(1) }
-        }
-    }
+        } }
+    // the etched plate: the same top-lit fill and lit lip, in the cut outline
+    Loader { active: !k.bleed && k._cut && k.width > 4 && k.height > 4; visible: active; anchors.fill: parent
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: k.height
+                    GradientStop { position: 0; color: (k.hot || k.on) && !k.pressed ? Theme.mxRaisedHotTop : Theme.mxRaisedTop }
+                    GradientStop { position: 1; color: (k.hot || k.on) && !k.pressed ? Theme.mxRaisedHotBot : Theme.mxRaisedBot } }
+                PathSvg { path: k._poly(0) }
+            }
+            ShapePath {
+                strokeColor: "transparent"
+                fillRule: ShapePath.OddEvenFill
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: Math.max(2, Math.min(k.height, k.cutTL + 3))
+                    GradientStop { position: 0.0; color: Theme.mxA(k._line, k._la) }
+                    GradientStop { position: 1.0; color: Theme.mxA(k._line, k.on ? 0.16 : 0) } }
+                PathSvg { path: k._poly(0) + " " + k._poly(1) }
+            }
+        } }
     // inset 0 1px 0: the lit lip, following the top edge round both corners and dying down the sides
-    Shape {
-        visible: !k.bleed && !k._cut && k.width > 4 && k.height > 4
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath {
-            strokeColor: "transparent"
-            fillRule: ShapePath.OddEvenFill
-            fillGradient: LinearGradient {
-                x1: 0; y1: 0; x2: 0; y2: Math.max(2, Math.min(k.height, k._r + 3))
-                GradientStop { position: 0.0; color: Theme.mxA(k._line, k._la) }
-                GradientStop { position: 1.0; color: Theme.mxA(k._line, k.on ? 0.16 : 0) } }
-            PathRectangle { x: 0; y: 0; width: k.width; height: k.height; radius: k._r }
-            PathRectangle { x: 1; y: 1; width: Math.max(0, k.width - 2); height: Math.max(0, k.height - 2); radius: Math.max(0, k._r - 1) }
-        }
-    }
+    Loader { active: !k.bleed && !k._cut && k.width > 4 && k.height > 4; visible: active; anchors.fill: parent
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeColor: "transparent"
+                fillRule: ShapePath.OddEvenFill
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: Math.max(2, Math.min(k.height, k._r + 3))
+                    GradientStop { position: 0.0; color: Theme.mxA(k._line, k._la) }
+                    GradientStop { position: 1.0; color: Theme.mxA(k._line, k.on ? 0.16 : 0) } }
+                PathRectangle { x: 0; y: 0; width: k.width; height: k.height; radius: k._r }
+                PathRectangle { x: 1; y: 1; width: Math.max(0, k.width - 2); height: Math.max(0, k.height - 2); radius: Math.max(0, k._r - 1) }
+            }
+        } }
     Item { id: inner; anchors.fill: parent }
 }

@@ -95,69 +95,64 @@ ColumnLayout {
 
         // Inner well — the cut inside the glass. 4 px at the top of the
         // groove. Not a 1 px hairline (Calendar: 2 px was invisible).
-        Rectangle {
-            visible: !Theme.rose
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.top: parent.top
-            height: 4
-            radius: 2
-            gradient: Gradient {
-                GradientStop {
-                    position: 0.0
-                    color: Theme.soften(Theme.void_, 0.55)
-                }
-                GradientStop { position: 1.0; color: Theme.shelfNone }
-            }
-        }
-
-        Item {
-            visible: !Theme.rose
-            anchors.fill: parent
-            clip: true
-
-            Rectangle {
-                // whole pixels: a fill that ends on a fraction has a grey end cap
-                width: Math.round(parent.width * Math.max(0, Math.min(1, meter.value)))
-                height: parent.height
-                radius: height / 2
+        Loader { active: !Theme.rose; visible: active; anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top; height: 4
+            sourceComponent: Rectangle {
+                radius: 2
                 gradient: Gradient {
-                    orientation: Gradient.Horizontal
                     GradientStop {
                         position: 0.0
-                        color: Theme.soften(meter.markOn, 0.55)
+                        color: Theme.soften(Theme.void_, 0.55)
                     }
-                    GradientStop { position: 1.0; color: meter.markOn }
+                    GradientStop { position: 1.0; color: Theme.shelfNone }
                 }
-                // 4 px catch-light along the TOP of the fill. Ice is
-                // glacier[6] / tokenAccentPeak; hot is magma[0]. Rides the
-                // FILL rather than the track because §11.1 is that glass marks
-                // what is live -- the empty half of a meter is not. No cap:
-                // a meter is the same groove as a slider without a grip.
+            } }
+
+        Loader { active: !Theme.rose; visible: active; anchors.fill: parent
+            sourceComponent: Item {
+                clip: true
+
                 Rectangle {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    height: 4
-                    radius: 2
-                    visible: parent.width > 3
+                    // whole pixels: a fill that ends on a fraction has a grey end cap
+                    width: Math.round(parent.width * Math.max(0, Math.min(1, meter.value)))
+                    height: parent.height
+                    radius: height / 2
                     gradient: Gradient {
+                        orientation: Gradient.Horizontal
                         GradientStop {
                             position: 0.0
-                            color: Theme.soften(meter.markPeak, 0.90)
+                            color: Theme.soften(meter.markOn, 0.55)
                         }
-                        GradientStop { position: 1.0; color: Theme.shelfNone }
+                        GradientStop { position: 1.0; color: meter.markOn }
                     }
-                }
+                    // 4 px catch-light along the TOP of the fill. Ice is
+                    // glacier[6] / tokenAccentPeak; hot is magma[0]. Rides the
+                    // FILL rather than the track because §11.1 is that glass marks
+                    // what is live -- the empty half of a meter is not. No cap:
+                    // a meter is the same groove as a slider without a grip.
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        height: 4
+                        radius: 2
+                        visible: parent.width > 3
+                        gradient: Gradient {
+                            GradientStop {
+                                position: 0.0
+                                color: Theme.soften(meter.markPeak, 0.90)
+                            }
+                            GradientStop { position: 1.0; color: Theme.shelfNone }
+                        }
+                    }
 
-                Behavior on width {
-                    NumberAnimation {
-                        duration: Theme.durBase
-                        easing.type: Easing.Bezier
-                        easing.bezierCurve: Theme.curveMove
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: Theme.durBase
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: Theme.curveMove
+                        }
                     }
                 }
-            }
-        }
+            } }
     }
 }

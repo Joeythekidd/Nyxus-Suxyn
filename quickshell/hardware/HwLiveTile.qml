@@ -22,6 +22,8 @@ Item {
     property bool warn: false
     property string go: ""
     property string tip: ""
+    property bool lit: false                        // hw-hero-1212: lit from outside (its part in the drawing is pointed at)
+    readonly property alias pointed: ltHov.hovered
     Layout.fillWidth: true
     Layout.fillHeight: true
     Layout.preferredWidth: 1
@@ -32,8 +34,8 @@ Item {
     SetEtch { bleed: Theme.mxBleed; mx: Theme.mx
         anchors.fill: parent
         cut: Theme.instChamfer
-        edge: lt.warn ? win.heat : (ltHov.hovered ? FaceKit.instLine : FaceKit.instLineSoft)
-        fill: ltHov.hovered ? FaceKit.instWash : FaceKit.a(Theme.swaVoid, 0.34)
+        edge: lt.warn ? win.heat : (ltHov.hovered || lt.lit ? FaceKit.instLine : FaceKit.instLineSoft)
+        fill: ltHov.hovered || lt.lit ? FaceKit.instWash : FaceKit.a(Theme.swaVoid, 0.34)
     }
     ColumnLayout {
         anchors.fill: parent
@@ -90,7 +92,7 @@ Item {
             Layout.minimumHeight: 18
             SetSpark {
                 anchors.fill: parent
-                visible: lt.series.length > 1
+                visible: !!lt.series && lt.series.length > 1
                 values: lt.series
                 lo: lt.lo
                 hi: lt.hi
@@ -102,7 +104,7 @@ Item {
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
                 height: Theme.instPipH
-                visible: lt.series.length < 2 && lt.meter >= 0
+                visible: !!lt.series && lt.series.length < 2 && lt.meter >= 0
                 frac: Math.max(0, Math.min(1, lt.meter))
                 hot: lt.warn
             }

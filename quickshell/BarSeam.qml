@@ -24,6 +24,7 @@ import QtQuick.Effects
 import Quickshell.Io
 import Quickshell.Hyprland
 import "FogMusic.js" as FM
+import "AwayRule.js" as Rule
 
 PanelWindow {
     id: seam
@@ -212,7 +213,13 @@ PanelWindow {
     // once it is fully out the solver stops stepping (no work for a fog nobody sees) and the moment the music
     // goes down it runs again, so the fade back in is the living fog, not a frozen frame.
     readonly property bool musicFaded: Bus.barMusicUp && paint.opacity <= 0.001
-    readonly property bool fogHeld: seam.locked || seam.fullscreenOver || seam.musicFaded
+    // away (Q-002b, owner decision #28): after 5 min with no keyboard/mouse input and no audible music
+    // (AwayWatch.away) the fog holds still on the frame it is showing: no fade, no blank, no jump (restOpacity is 1, so a held paint keeps full opacity). Nothing
+    // steps, no frame is asked for, no layer re-renders. Any input or music starting lifts it in the same
+    // turn and the solver carries on from that frame with its own clock (sim time does not advance while
+    // held, so the stirrers and the dye pick up exactly where they stopped). Switch: bar_fog_away_pause.
+    readonly property bool fogHeld: Rule.fogHeld(seam.locked, seam.fullscreenOver, seam.musicFaded,
+                                                 Prefs.barFogAwayPause, AwayWatch.away)
     readonly property var _noSpectrum: []
     // TRK-4214: shell.log's BarSeam loops pointed at the shell.qml delegate
     // lines because this component wrote `onHdmiScreen` from `seam.screen`
@@ -1071,7 +1078,7 @@ PanelWindow {
         // cost for none of the look. 72 is still above the 60 Hz reference
         // the whole solver was tuned at, and above the rate the eye resolves
         // in a soft field, so the smoothness TRK-3473 bought is kept.
-        maxStepHz: 72
+        maxStepHz: Theme.qualityCfg.bar_hz          // 72 on the full tier
         // aw-swirl-lag: step on the panel's own frames, every N = round(panel Hz / 72) (Swirl § THE VSYNC CADENCE)
         vsyncCadence: SettingsStore.stringValue("bar_fog_cadence", "vsync") !== "timer"
         // ── BLACK (BARSWIRL, owner order 2026-08-29) ────────────────────
@@ -1153,7 +1160,7 @@ PanelWindow {
         // and with `paintMode` below also falling through to a non-shadow
         // string the ladder resolves to 0, which is what puts the display on
         // the colour branch. Both halves have to agree or the rung wins.
-        shadowGlow: seam.occluder ? 18 * (1.0 + 1.15 * Beat.kick) : -1
+        shadowGlow: seam.occluder ? 18 * (1.0 + 1.15 * (seam.fogHeld ? 0 : Beat.kick)) : -1
         liquidPoolColor: Theme.mxBleed ? Theme.sbWhite : Theme.keepLookHot
         ribbonFrom: Theme.mxBleed ? Theme.sbWhite : "#5fe0d2"
         ribbonTo: Theme.mxBleed ? Theme.sbWhite : "#ff4638"
@@ -1420,7 +1427,7 @@ PanelWindow {
         decayRate: 0.36           // was 0.50 — strokes live ~40% longer
         shadowNorm: 1.55          // trunk 2.2 — young thin paint reads DARK
                                   // immediately instead of ghost-faint
-        shadowFlowLine: 38 * (1.0 + 1.45 * Beat.kick)        // TRK-3466: the thin glow filament riding
+        shadowFlowLine: 38 * (1.0 + 1.45 * (seam.fogHeld ? 0 : Beat.kick))        // TRK-3466: the thin glow filament riding
                                   // the strokes' T~0.6 isoline; bar only
         // ── TRK-3476 · the SECOND contour · owner 2026-08-30 ────────────
         // "the swirl doesn't read as swirling enough — more visible motion
@@ -1485,7 +1492,7 @@ PanelWindow {
         // occluder already computed. Four ALU ops and one compare per
         // fragment, so the swirl's frame cost is unchanged. Nothing about
         // WHEN the swirl runs moves — this is only how it looks while on.
-        shadowFilament: 30 * (1.0 + 1.45 * Beat.kick)
+        shadowFilament: 30 * (1.0 + 1.45 * (seam.fogHeld ? 0 : Beat.kick))   // Q-002: as audioKick below; a hidden fog's uniform still cost the window a frame per decay step
         shadowFilamentT: 0.30
         shadowFilamentW: 0.08
         // TRK-3478 — the wash on paint-free ground, down from TRK-3475's
@@ -1823,6 +1830,10 @@ PanelWindow {
                          paintMode: p.paintMode, fog: p.fog, openTop: p.openTop, headroom: p.headroom,
                          fogBed: p.fogBed, intensity: p.intensity },
                 glass: { visible: glassBase.visible, h: glassBase.height },
+                hold: { held: w.fogHeld, why: Rule.heldWhy(w.locked, w.fullscreenOver, w.musicFaded,
+                                                           Prefs.barFogAwayPause, AwayWatch.away),
+                        awayPause: Prefs.barFogAwayPause, away: AwayWatch.away, steps: p._stepCount,
+                        time: p.time, stalled: p._stalled },
                 sys: { gpuClass: Sys.gpuClass, gpuStep: Sys.swirlGpuStep,
                        hasBattery: Sys.hasBattery, charging: Sys.batteryCharging }
             };

@@ -17,10 +17,10 @@ Item {
     property string glyph: "gear"  // the house glyph (NyxIcons) when no drawn disc is named
     property int size: 32
     width: size; height: size
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
     // THE palette. Glacier: surface/void, the rose-to-cyan ring, pale ink. Magma: the same tokens
     // are the ember ring and the warm ink.
-    readonly property var pal: SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
+    readonly property var pal: d.asChip ? null : SetIcons.pal(Theme.surfaceBase, Theme.voidBase,
                                             Theme.rose ? Theme.icePrime : Theme.swTealGlow, Theme.indigoLit, Theme.violetLit, Theme.plumLit, Theme.plumFill,
                                             Theme.textBase, Theme.okMi, Theme.dangerMi, Theme.swWarn,
                                             Theme.iconPaletteDot4, Theme.aGlyphFaint, Theme.lookMagma)
@@ -30,6 +30,7 @@ Item {
     // a ring at that size is a faint halo). Same drawings, same Theme colours.
     readonly property bool small: d.size <= 20
     readonly property string src: {
+        if (d.asChip) return "";
         if (d.small) {
             if (d.drawnName !== "" && SetIcons.hasSm(d.drawnName))
                 return SetIcons.smArtUrl(d.drawnName, Theme.textBase, Theme.rose ? Theme.icePrime : Theme.swTealGlow, Theme.okMi, Theme.dangerMi, Theme.swWarn, Theme.aGlyphFaint,
@@ -51,17 +52,20 @@ Item {
     MbPool { visible: d.bleed && d.asChip; anchors.fill: parent; kind: "chip"; radius: width / 2; wear: false
         SetGlyph { mx: true; anchors.centerIn: parent; size: Math.round(d.size * 0.5); color: Theme.mbW
             name: d.asChip ? SetIcons.resolve(d.disc !== "" ? d.disc : d.glyph).glyph : "gear" } }
-    IconChip { mx: Theme.mx; matte: true;
-        visible: d.asChip && !d.bleed
+    // settings-freeze-1212: only the look that is on is built (the flat chip stood hidden behind every disc of every row)
+    Loader {
+        active: d.asChip && !d.bleed; visible: active
         anchors.fill: parent
-        size: d.size
-        inset: 0
-        glyph: d.asChip ? SetIcons.resolve(d.disc !== "" ? d.disc : d.glyph).glyph : ""
+        sourceComponent: IconChip { mx: Theme.mx; matte: true
+            size: d.size
+            inset: 0
+            glyph: SetIcons.resolve(d.disc !== "" ? d.disc : d.glyph).glyph
+        }
     }
     Image {
         visible: !d.asChip
         anchors.fill: parent
-        source: d.asChip ? "" : d.src
+        source: d.src
         sourceSize: Qt.size(Math.round(d.size * d.dpr), Math.round(d.size * d.dpr))
         fillMode: Image.PreserveAspectFit
         smooth: true; mipmap: true

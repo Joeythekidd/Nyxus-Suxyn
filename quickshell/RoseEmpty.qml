@@ -13,8 +13,9 @@ Item {
     width: parent ? parent.width : implicitWidth
     height: 24
     MxRaised { visible: e.mx; x: 1; y: 1; width: 22; height: 22; radius: 7 }
-    CutRectFine { visible: !e.mx; width: 24; height: 24; radius: 6; gradTop: Theme.wellTop; gradMid: Qt.tint(Theme.wellTop, Theme.soften(Theme.wellFoot, 0.5)); gradFoot: Theme.wellFoot
-        borderWidth: 1; borderColor: Theme.soften(Theme.roseLavender, 0.14) }
+    Loader { active: !e.mx; visible: active; width: 24; height: 24
+        sourceComponent: CutRectFine { radius: 6; gradTop: Theme.wellTop; gradMid: Qt.tint(Theme.wellTop, Theme.soften(Theme.wellFoot, 0.5)); gradFoot: Theme.wellFoot
+            borderWidth: 1; borderColor: Theme.soften(Theme.roseLavender, 0.14) } }
     NyxIcon { x: e.mx ? 6 : 5; y: e.mx ? 6 : 5; size: e.mx ? 12 : 14; name: e.icon; color: e.mx ? Theme.mxT2 : Theme.swLabel }
     Text {
         id: eT

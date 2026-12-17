@@ -23,13 +23,12 @@ Item {
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: tab.current ? "deep" : "none"; radius: 10; wear: false
         feather: tab.current ? Theme.mbRow : Theme.mbHover; hover: hh.hovered && !tab.current; focused: tab.activeFocus }
     MbMark { visible: Theme.mxBleed; on: tab.current && Theme.chosenBar; under: true }     // a tab had no point: the bar only
-    SetEtch { mx: Theme.mx
-        visible: !Theme.mxBleed
-        anchors.fill: parent
-        cut: Theme.instChamferSm
-        edge: tab.current ? FaceKit.instLit : hh.hovered ? FaceKit.instLine : FaceKit.instLineSoft
-        fill: tab.current ? FaceKit.instWashHot : "transparent"
-    }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: SetEtch { mx: Theme.mx
+            cut: Theme.instChamferSm
+            edge: tab.current ? FaceKit.instLit : hh.hovered ? FaceKit.instLine : FaceKit.instLineSoft
+            fill: tab.current ? FaceKit.instWashHot : "transparent"
+        } }
     Rectangle {
         visible: tab.current && !Theme.rose && !Theme.mxBleed
         anchors.left: parent.left; anchors.right: parent.right

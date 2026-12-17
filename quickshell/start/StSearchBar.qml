@@ -19,6 +19,10 @@ StGlassChip {
     focusLevel: search.activeFocus ? 1.0 : 0.0
     edging: 0.70
 
+    HoverHandler { id: sbHov; cursorShape: Qt.IBeamCursor }
+    // field-rest-edge-1212: the search field shows its shape at rest (a white hairline); focus lights the chip as before
+    FieldRim { visible: Theme.mxBleed && !search.activeFocus; radius: stRoot.radius; hot: sbHov.hovered; focused: search.activeFocus }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: Theme.s6

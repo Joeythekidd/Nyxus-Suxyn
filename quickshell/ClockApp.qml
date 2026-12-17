@@ -85,6 +85,14 @@ AppWindow {
     property string newLabel: ""
     // stopwatch (in memory: it lives as long as the shell does)
     property bool swRun: false
+    // AppSlot: a focus session chains its phases from here and a running (or stopped, not reset) stopwatch lives here
+    // (alarms and countdown timers are in the Reminders singleton, which fires them with no window; they are not lost with this one)
+    readonly property bool keepAlive: win.focusRun !== null || win.swRun || win.swAcc > 0 || win.laps.length > 0
+    // AppSlot: an alarm or timer being written, a city half typed, a ringing alarm waiting for its answer
+    readonly property bool unsavedWork: win.edOpen || win.zoneDraft !== "" || win.newLabel !== "" || win.ringing.length > 0
+    property bool slotReady: false           // clock.json has been read
+    property bool pageAsked: false           // a page was picked before that: the saved one must not take its place
+    onPageChanged: win.pageAsked = true
     property double swBase: 0
     property double swAcc: 0
     property var laps: []               // [{n, lap, total}] newest first
@@ -167,6 +175,34 @@ AppWindow {
             });
         }
         return out;
+    }
+    // ── clock-world-1212: the World page as a planner. Every city's day is drawn on YOUR clock (ClockDayLine), so the
+    // rows share one axis; these say where that axis sits, which moment is in question, and when everyone is up. ──
+    readonly property real bandK: Theme.mxBleed ? 0.34 : 0.42      // how much of a row the city's name takes
+    function bandX(w) { return w * win.bandK + Theme.s7 + 40; }
+    function bandW(w) { return Math.max(60, w - win.bandX(w) - 150); }
+    readonly property real planAt: { var d = new Date(win.minuteMs + win.compareMin * 60000); return (d.getHours() * 60 + d.getMinutes()) / 1440; }
+    // the stretches of your day when you and every city on the list are up (8:00 to 22:00, each by its own clock)
+    readonly property var planSpans: {
+        var offs = [0], out = [], start = -1;
+        for (var i = 0; i < win.cities.length; i++) offs.push(win.cities[i].utc - win.localOff);
+        for (var s = 0; s <= 96; s++) {
+            var ok = s < 96;
+            for (var j = 0; ok && j < offs.length; j++) {
+                var m = (((s * 15 + offs[j]) % 1440) + 1440) % 1440;
+                if (m < 480 || m >= 1320) ok = false;
+            }
+            if (ok && start < 0) start = s;
+            if (!ok && start >= 0) { out.push([start / 96, s / 96]); start = -1; }
+        }
+        return out;
+    }
+    readonly property string planText: {
+        if (win.planSpans.length === 0) return qsTr("No hour when everyone is up");
+        var b = win.planSpans[0];
+        for (var i = 1; i < win.planSpans.length; i++) if (win.planSpans[i][1] - win.planSpans[i][0] > b[1] - b[0]) b = win.planSpans[i];
+        var t = function (f) { var m = Math.round(f * 1440) % 1440; return win.clockText(Math.floor(m / 60), m % 60); };
+        return qsTr("Everyone is up %1 – %2").arg(t(b[0])).arg(t(b[1]));
     }
     function setZones(z) { win.zones = z; persistSoon.restart(); win.refreshTimes(); }
     function addZone(z) {
@@ -252,6 +288,29 @@ AppWindow {
             if (t >= 0 && (bt < 0 || t < bt)) { bt = t; best = win.alarms[i]; }
         }
         return best ? { a: best, ts: bt } : null;
+    }
+    // ── clock-world-1212: what the Alarms page's day ring and week draw (ClockAlarmDay) ──
+    readonly property var alarmDay: {
+        var out = [];
+        for (var i = 0; i < win.alarms.length; i++) {
+            var d = new Date(win.alarms[i].ts);
+            out.push({ f: (d.getHours() * 60 + d.getMinutes()) / 1440, on: !win.alarms[i].done });
+        }
+        return out;
+    }
+    readonly property var alarmWeek: {
+        var out = [], t = new Date(win.minuteMs), y = t.getFullYear(), mo = t.getMonth(), dd = t.getDate();
+        for (var i = 0; i < 7; i++) {
+            var fs = [];
+            for (var k = 0; k < win.alarms.length; k++) {
+                var a = win.alarms[k];
+                if (a.done || !Reminders.occursOnDay(a, y, mo, dd + i)) continue;
+                var d = new Date(a.ts);
+                fs.push((d.getHours() * 60 + d.getMinutes()) / 1440);
+            }
+            out.push({ name: Qt.formatDate(new Date(y, mo, dd + i), "ddd"), today: i === 0, fs: fs });
+        }
+        return out;
     }
     function repeatText(a) {
         var d = a.days || [];
@@ -356,6 +415,15 @@ AppWindow {
     }
 
     // ══ TIMERS ═════════════════════════════════════════════════════════════
+    // clock-dial-1212: the timer the dial shows: the picked one, else the one that ends soonest, else a paused one;
+    // with none, the dial is the length being set
+    readonly property var dialTimer: {
+        if (win.timerSel >= 0) return win.timers[win.timerSel];
+        var best = null;
+        for (var i = 0; i < win.runningTimers.length; i++) if (!best || win.runningTimers[i].ts < best.ts) best = win.runningTimers[i];
+        return best || (win.timers.length ? win.timers[0] : null);
+    }
+    readonly property int newTotal: win.newH * 3600 + win.newM * 60 + win.newS
     function timerLeft(t) { return t.done ? (t.left || 0) : Math.max(0, t.ts - win.nowMs); }
     function timerFrac(t) { var d = t.dur || 0; return d > 0 ? Math.max(0, Math.min(1, 1 - win.timerLeft(t) / d)) : 0; }
     function startNew(sec, label) {
@@ -400,6 +468,12 @@ AppWindow {
     }
 
     // ══ STOPWATCH ══════════════════════════════════════════════════════════
+    // clock-dial-1212: where on the dial each lap of the last minute fell
+    readonly property var swMarks: {
+        var out = [], now = win.swAcc + (win.swRun ? win.swBase : 0);       // changes when a lap is taken or the watch stops, not every frame
+        for (var i = 0; i < win.laps.length && i < 12; i++) out.push((win.laps[i].total % 60000) / 60000);
+        return now >= 0 ? out : out;
+    }
     function swMs() { return win.swAcc + (win.swRun ? win.swNow - win.swBase : 0); }
     function swToggle() {
         if (win.swRun) { win.swAcc += Date.now() - win.swBase; win.swRun = false; }
@@ -671,12 +745,15 @@ AppWindow {
     // ══ life cycle ═════════════════════════════════════════════════════════
     onOpenChanged: if (open) { win.load(); win.nowMs = Date.now(); win.minuteMs = win.nowMs; Qt.callLater(win.takeKeys); }
     Component.onCompleted: win.load()
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "clockapp"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.clockAppOpen = true; win.load(); return "clock"; }
         function dismiss(): string { Bus.clockAppOpen = false; return "hidden"; }
-        function page(name: string): string { Bus.clockAppOpen = true; win.page = name; return win.page; }
+        function page(name: string): string { Bus.clockAppOpen = true; win.pageAsked = true; win.page = name; return win.page; }
         function state(): string {
             return JSON.stringify({ page: win.page, zones: win.zones, cities: win.cities.length, alarms: win.alarms.length,
                                     timers: win.timers.length, laps: win.laps.length, sw: win.swRun, focus: win.focusRun,
@@ -710,10 +787,11 @@ AppWindow {
                     if (j.focusSessions) win.focusSessions = j.focusSessions;
                     win.pullFocusCfg();
                     if (j.focusRun !== undefined) win.focusRun = j.focusRun;
-                    if (j.page && !win.visible) win.page = j.page;
+                    if (j.page && (!win.visible || (!win.slotReady && !win.pageAsked))) win.page = j.page;
                     if (win.visible) win.refreshTimes();
                     if (win.visible && win.allZones.length === 0) { zonesProc.running = false; zonesProc.running = true; }
                 } catch (e) { }
+                win.slotReady = true;
             }
         }
     }
@@ -804,7 +882,7 @@ AppWindow {
             inputItem.onActiveFocusChanged: if (!inputItem.activeFocus) { var v = parseInt(text, 10); if (!isNaN(v) && v !== st.value) st.set(v); }
             inputItem.Keys.onUpPressed: st.set(st.value + st.step)
             inputItem.Keys.onDownPressed: st.set(st.value - st.step)
-            WheelHandler { onWheel: function (e) { st.set(st.value + (e.angleDelta.y > 0 ? st.step : -st.step)); } }
+            WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; property real acc: 0; onWheel: function (e) { acc += e.angleDelta.y; if (Math.abs(acc) < 120) return; var up = acc > 0; acc = 0; st.set(st.value + (up ? st.step : -st.step)); } }
         }
         Ghost { icon: "plus"; onTapped: st.set(st.value + st.step) }
         Small { visible: st.unit.length > 0; text: st.unit }
@@ -970,15 +1048,17 @@ AppWindow {
                         ColumnLayout {
                             spacing: 0
                             Layout.alignment: Qt.AlignVCenter
+                            Layout.fillWidth: true
                             Text {
+                                Layout.fillWidth: true; elide: Text.ElideRight       // clock-world-1212: the row fits the page; the date gives way first
                                 renderType: Theme.textCrisp
                                 text: (win.h12 ? Qt.formatTime(new Date(win.nowMs + win.compareMin * 60000), "AP") + "  ·  " : "")
-                                      + Qt.formatDate(new Date(win.nowMs + win.compareMin * 60000), "dddd d MMMM")
+                                      + Qt.formatDate(new Date(win.nowMs + win.compareMin * 60000),
+                                                      win.compareMin !== 0 && cityFlick.width < 760 ? "ddd d MMM" : "dddd d MMMM")     // comparing adds "Now": the short date fits whole
                                 color: Theme.swaTextValue; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold
                             }
-                            Small { text: qsTr("Here · %1 · %2").arg(win.localAbbr || "local").arg(CW.utcLabel(win.localOff)) }
+                            Small { Layout.fillWidth: true; elide: Text.ElideRight; text: qsTr("Here · %1 · %2").arg(win.localAbbr || "local").arg(CW.utcLabel(win.localOff)) }
                         }
-                        Item { Layout.fillWidth: true }
                         // compare: plan a call — shift every clock at once
                         ColumnLayout {
                             spacing: Theme.s1
@@ -986,17 +1066,51 @@ AppWindow {
                             Small { Layout.alignment: Qt.AlignRight; text: win.compareMin === 0 ? qsTr("Compare times  ·  [ ]") : qsTr("%1%2 h from now").arg(win.compareMin > 0 ? "+" : "").arg(win.compareMin / 60) }
                             RowLayout {
                                 spacing: Theme.s2
-                                Ghost { icon: "prev"; onTapped: win.compareMin = Math.max(-720, win.compareMin - 60) }
+                                Ghost { icon: "prev"; tip: qsTr("An hour back"); keys: "["; onTapped: win.compareMin = Math.max(-720, win.compareMin - 60) }
                                 SetSlider {
-                                    Layout.preferredWidth: 170
+                                    Layout.preferredWidth: cityFlick.width < 640 ? 110 : 170
                                     from: -12; to: 12; snap: 0.25; defaultValue: 0
                                     value: win.compareMin / 60
                                     suffix: " h"
                                     onMoved: function (v) { win.compareMin = Math.round(v * 4) * 15; }
                                 }
-                                Ghost { icon: "next"; onTapped: win.compareMin = Math.min(720, win.compareMin + 60) }
+                                Ghost { icon: "next"; tip: qsTr("An hour forward"); keys: "]"; tipEnd: true; onTapped: win.compareMin = Math.min(720, win.compareMin + 60) }
                                 Ghost { visible: win.compareMin !== 0; mark: qsTr("Now"); onTapped: win.compareMin = 0 }
                             }
+                        }
+                    }
+
+                    // clock-world-1212: your day, as the axis every city's line is drawn on; lit where everyone is up
+                    Item {
+                        id: planHead
+                        visible: Theme.mxBleed && win.cities.length > 0
+                        Layout.fillWidth: true
+                        implicitHeight: 36
+                        readonly property real bx: win.bandX(cityFlick.width)
+                        Column {
+                            x: Theme.s7 + 34
+                            anchors.bottom: parent.bottom
+                            width: planHead.bx - x - Theme.s6
+                            spacing: Theme.s1
+                            MbT { px: 10; tone: 3; caps: true; track: 0.12; text: win.compareMin === 0 ? qsTr("Your day") : qsTr("Your day · comparing") }
+                            MbT { width: parent.width; elide: Text.ElideRight; px: 11; tone: win.planSpans.length ? 1 : 2; text: win.planText }
+                        }
+                        Repeater {
+                            model: 4
+                            delegate: MbT {
+                                required property int index
+                                visible: planAxis.width >= 230 || index % 2 === 0      // a narrow band names midnight and noon only
+                                x: Math.round(planHead.bx + planAxis.xOf(index / 4))
+                                y: 0
+                                px: 9; tone: 3; text: Qt.formatTime(new Date(2000, 0, 1, index * 6, 0), win.h12 ? "h AP" : "HH:mm")
+                            }
+                        }
+                        ClockDayLine {
+                            id: planAxis
+                            axis: true
+                            x: planHead.bx; width: win.bandW(cityFlick.width); height: 14
+                            anchors.bottom: parent.bottom
+                            at: win.planAt; spans: win.planSpans
                         }
                     }
 
@@ -1047,7 +1161,7 @@ AppWindow {
                                             }
                                             ColumnLayout {
                                                 x: Theme.s7 + 34; anchors.verticalCenter: parent.verticalCenter
-                                                width: parent.width * 0.42
+                                                width: parent.width * win.bandK
                                                 spacing: 0
                                                 Text {
                                                     renderType: Theme.textCrisp; Layout.fillWidth: true; elide: Text.ElideRight
@@ -1064,13 +1178,22 @@ AppWindow {
                                             Item {
                                                 id: dayBar
                                                 anchors.verticalCenter: parent.verticalCenter
-                                                x: parent.width * 0.42 + Theme.s7 + 40
-                                                width: Math.max(60, parent.width - x - 150)
+                                                x: win.bandX(parent.width)
+                                                width: win.bandW(parent.width)
                                                 height: 10
-                                                Rectangle { property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.06); SwaPool {} anchors.fill: parent; radius: 5; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.06); border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aRule) }
-                                                Rectangle { x: 1; y: 1; height: parent.height - 2; width: (parent.width - 2) * 6 / 24; radius: 4; color: Theme.soften(Theme.swaVoid, 0.55) }
-                                                Rectangle { x: 1 + (parent.width - 2) * 20 / 24; y: 1; height: parent.height - 2; width: (parent.width - 2) * 4 / 24; radius: 4; color: Theme.soften(Theme.swaVoid, 0.55) }
+                                                // black look: the city's day drawn on YOUR clock, one axis for every row (clock-world-1212)
+                                                ClockDayLine {
+                                                    visible: Theme.mxBleed
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    width: parent.width; height: 14
+                                                    offsetMin: cy.modelData.utc - win.localOff
+                                                    at: win.planAt
+                                                }
+                                                Rectangle { visible: !Theme.mxBleed; property color swaInk: Theme.swaFill(Theme.swaWashInk, 0.06); SwaPool {} anchors.fill: parent; radius: 5; color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWashInk, 0.06); border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaSeamInk, Theme.aRule) }
+                                                Rectangle { visible: !Theme.mxBleed; x: 1; y: 1; height: parent.height - 2; width: (parent.width - 2) * 6 / 24; radius: 4; color: Theme.soften(Theme.swaVoid, 0.55) }
+                                                Rectangle { visible: !Theme.mxBleed; x: 1 + (parent.width - 2) * 20 / 24; y: 1; height: parent.height - 2; width: (parent.width - 2) * 4 / 24; radius: 4; color: Theme.soften(Theme.swaVoid, 0.55) }
                                                 Rectangle {
+                                                    visible: !Theme.mxBleed
                                                     x: Math.round((parent.width - 4) * cy.modelData.frac); y: -3
                                                     width: 4; height: parent.height + 6; radius: 2
                                                     color: cy.modelData.night ? (Theme.mx ? Theme.swaMxT2 : Theme.lookLayer[3]) : Theme.swaWeaveGlow
@@ -1103,6 +1226,13 @@ AppWindow {
                                     }
                                 }
                             }
+                        }
+                        // the moment in question, read down through every city (clock-world-1212)
+                        Rectangle {
+                            visible: Theme.mxBleed && win.cities.length > 0
+                            x: Math.round(win.bandX(cityFlick.width) + planAxis.xOf(win.planAt))
+                            width: 1; height: Math.min(parent.height, cityCol.height)
+                            color: Theme.mbA(0.14)
                         }
                         ScrollRail { flick: cityFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
                         SetEmpty {
@@ -1175,9 +1305,27 @@ AppWindow {
                 Item {
                     anchors.fill: parent
                     visible: win.page === "alarms"
+                    // clock-world-1212: the day as a ring, the week as seven lines
+                    ClockAlarmDay {
+                        id: alDay
+                        visible: Theme.mxBleed && win.alarms.length > 0
+                        x: Theme.s6
+                        width: parent.width - 2 * Theme.s6
+                        height: 148
+                        alarms: win.alarmDay
+                        week: win.alarmWeek
+                        now: { var d = new Date(win.nowMs); return (d.getHours() * 60 + d.getMinutes()) / 1440; }
+                        nextF: { if (!win.nextAlarm) return -1; var d = new Date(win.nextAlarm.ts); return (d.getHours() * 60 + d.getMinutes()) / 1440; }
+                        nextTime: win.nextAlarm ? Qt.formatTime(new Date(win.nextAlarm.ts), win.fmt) : ""
+                        inText: win.nextAlarm ? win.durWords(win.nextAlarm.ts - win.nowMs) : ""
+                        nextLabel: win.nextAlarm ? String(win.nextAlarm.a.text || "") : ""
+                        nextWhen: win.nextAlarm ? Qt.formatDateTime(new Date(win.nextAlarm.ts), "ddd " + win.fmt) : ""
+                        hours: win.h12 ? [Qt.formatTime(new Date(2000, 0, 1, 0, 0), "h AP"), "6", Qt.formatTime(new Date(2000, 0, 1, 12, 0), "h AP"), "6"] : ["0", "6", "12", "18"]
+                    }
                     Flickable {
                         id: alFlick
                         anchors.fill: parent
+                        anchors.topMargin: alDay.visible ? alDay.height + Theme.s6 : 0
                         anchors.rightMargin: Theme.s4
                         clip: true
                         contentWidth: width
@@ -1247,7 +1395,7 @@ AppWindow {
                             }
                         }
                     }
-                    ScrollRail { flick: alFlick; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                    ScrollRail { flick: alFlick; anchors.right: parent.right; anchors.top: alFlick.top; anchors.bottom: parent.bottom }
                     SetEmpty {
                         visible: win.alarms.length === 0
                         anchors.fill: parent
@@ -1326,6 +1474,66 @@ AppWindow {
                         }
                     }
 
+                    RowLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.s6
+                    // the dial: the picked (or soonest) timer running down, or the length being set: drag the ring
+                    Item {
+                        Layout.preferredWidth: Math.min(280, parent.height, parent.width * 0.46)
+                        Layout.fillHeight: true
+                        ClockDial {
+                            id: tmDial
+                            readonly property var t: win.dialTimer
+                            readonly property double leftMs: tmDial.t ? win.timerLeft(tmDial.t) : 0
+                            anchors.centerIn: parent
+                            width: Math.min(parent.width, parent.height - 44); height: width
+                            anchors.verticalCenterOffset: -22
+                            frac: tmDial.t ? (tmDial.t.dur > 0 ? Math.max(0, Math.min(1, tmDial.leftMs / tmDial.t.dur)) : 1)
+                                           : (win.newTotal >= 3600 && win.newTotal % 3600 === 0 ? 1 : (win.newTotal % 3600) / 3600)
+                            tone: tmDial.t && !tmDial.t.done ? (tmDial.leftMs < 10000 ? "bad" : tmDial.leftMs < 60000 ? "hot" : "plain") : "plain"
+                            dim: tmDial.t !== null && tmDial.t.done === true
+                            settable: tmDial.t === null
+                            tip: tmDial.t === null
+                            label: tmDial.t ? (tmDial.t.text || qsTr("Timer")) + ", " + win.hms(tmDial.leftMs / 1000) : qsTr("Timer length, %1. Arrow keys change the minutes.").arg(win.hms(win.newTotal))
+                            onTurned: function (f) { win.newM = Math.round(f * 60) % 60; win.newS = 0; }
+                            onTapped: { if (tmDial.t) win.toggleTimer(tmDial.t); else win.startComposer(); }
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                width: parent.width
+                                spacing: Theme.s1
+                                Small {
+                                    Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: parent.width
+                                    text: (tmDial.t ? (tmDial.t.text || qsTr("Timer")) : qsTr("Set a timer")).toUpperCase()
+                                    font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
+                                }
+                                Big {
+                                    Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: parent.width
+                                    horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 18
+                                    px: Math.round(tmDial.width * 0.15)
+                                    text: tmDial.t ? win.hms(tmDial.leftMs / 1000) : win.hms(win.newTotal)
+                                    color: tmDial.t && tmDial.t.done ? Theme.swaTextSoft : Theme.swaTextValue
+                                }
+                                Small {
+                                    Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: parent.width
+                                    horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; maximumLineCount: 2
+                                    text: tmDial.t ? (tmDial.t.done ? qsTr("Paused · click to go on") : qsTr("ends %1").arg(Qt.formatTime(new Date(tmDial.t.ts), win.fmt)))
+                                                   : qsTr("Drag the ring · click to start")
+                                }
+                            }
+                        }
+                        // the dial's timer, in the hand: pause, a minute more, again from the top, cancel
+                        RowLayout {
+                            visible: tmDial.t !== null
+                            anchors.horizontalCenter: tmDial.horizontalCenter
+                            anchors.top: tmDial.bottom; anchors.topMargin: Theme.s3
+                            spacing: Theme.s2
+                            Ghost { icon: tmDial.t && tmDial.t.done ? "play" : "pause"; onTapped: if (tmDial.t) win.toggleTimer(tmDial.t) }
+                            Ghost { mark: "+1:00"; onTapped: if (tmDial.t) Reminders.addTimerTime(tmDial.t.id, 60) }
+                            Ghost { icon: "refresh"; onTapped: if (tmDial.t) Reminders.restartTimer(tmDial.t.id) }
+                            Ghost { icon: "x"; onTapped: if (tmDial.t) win.cancelTimer(tmDial.t) }
+                        }
+                    }
                     // running and paused timers
                     Item {
                         Layout.fillWidth: true
@@ -1350,21 +1558,22 @@ AppWindow {
                                         required property int index
                                         readonly property var t: tm.modelData
                                         readonly property double remain: win.timerLeft(tm.t)
+                                        readonly property bool wide: tm.width >= 440      // beside the dial the row is short: it keeps pause and cancel, the dial has the rest
                                         width: tmCol.width
-                                        height: 76
+                                        height: tm.wide ? 76 : 60
                                         Accessible.role: Accessible.ListItem
                                         Accessible.name: (tm.t.text || qsTr("Timer")) + ", " + win.hms(tm.remain / 1000)
                                             + (tm.t.done ? ", " + qsTr("Paused") : "")
                                         RowCard { anchors.fill: parent; sel: win.timerSel === tm.index; lit: tmHov.hovered }
                                         Big {
-                                            x: Theme.s6; y: Theme.s4
-                                            px: 30
+                                            x: tm.wide ? Theme.s6 : Theme.s5; y: tm.wide ? Theme.s4 : Theme.s3
+                                            px: tm.wide ? 30 : 22
                                             text: win.hms(tm.remain / 1000)
                                             color: tm.t.done ? Theme.swaTextSoft : tm.remain < 10000 ? Theme.swaDangerMi : tm.remain < 60000 ? Theme.swaWeaveGlow : Theme.swaTextValue
                                         }
                                         Small {
-                                            x: Theme.s6; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s4
-                                            width: parent.width * 0.5
+                                            x: tm.wide ? Theme.s6 : Theme.s5; anchors.bottom: parent.bottom; anchors.bottomMargin: tm.wide ? Theme.s4 : Theme.s3
+                                            width: tm.wide ? parent.width * 0.5 : tmBtns.x - x - Theme.s3
                                             text: tm.t.text + " · " + (tm.t.done ? qsTr("Paused") : qsTr("ends %1").arg(Qt.formatTime(new Date(tm.t.ts), win.fmt)))
                                                   + (tm.t.dur ? " · " + win.hms(tm.t.dur / 1000) : "")
                                         }
@@ -1374,6 +1583,7 @@ AppWindow {
                                             anchors.right: tmBtns.left; anchors.rightMargin: Theme.s5
                                             anchors.verticalCenter: parent.verticalCenter
                                             height: 6
+                                            visible: width >= 24
                                             Rectangle { anchors.fill: parent; radius: 3; color: Theme.soften(Theme.swaWashInk, 0.08) }
                                             Rectangle {
                                                 height: parent.height; radius: 3
@@ -1390,8 +1600,8 @@ AppWindow {
                                             anchors.verticalCenter: parent.verticalCenter
                                             spacing: Theme.s2
                                             Ghost { icon: tm.t.done ? "play" : "pause"; onTapped: win.toggleTimer(tm.t) }
-                                            Ghost { mark: "+1:00"; onTapped: Reminders.addTimerTime(tm.t.id, 60) }
-                                            Ghost { icon: "refresh"; onTapped: Reminders.restartTimer(tm.t.id) }
+                                            Ghost { visible: tm.wide; mark: "+1:00"; onTapped: Reminders.addTimerTime(tm.t.id, 60) }
+                                            Ghost { visible: tm.wide; icon: "refresh"; onTapped: Reminders.restartTimer(tm.t.id) }
                                             Ghost { icon: "x"; onTapped: win.cancelTimer(tm.t) }
                                         }
                                         HoverHandler { id: tmHov }
@@ -1407,31 +1617,60 @@ AppWindow {
                             anchors.fill: parent
                             icon: "clock"
                             title: qsTr("No timers running")
-                            text: qsTr("Pick a length above or tap a preset. Run as many as you like; each one can be paused, extended and restarted, and they ring with this window closed.")
+                            text: qsTr("Drag the ring, pick a length above or tap a preset. Run as many as you like; each one can be paused, extended and restarted, and they ring with this window closed.")
                         }
+                    }
                     }
                 }
 
                 // ═══ STOPWATCH ═══
-                ColumnLayout {
+                RowLayout {
                     anchors.fill: parent
                     visible: win.page === "stopwatch"
-                    spacing: Theme.s4
+                    spacing: Theme.s6
+                    // the dial: the light is the second hand, once round a minute; each lap of the last minute is marked
                     Item {
-                        Layout.fillWidth: true
-                        implicitHeight: 120
-                        Big {
+                        Layout.preferredWidth: Math.min(340, parent.height - 20, parent.width * 0.54)
+                        Layout.fillHeight: true
+                        ClockDial {
+                            id: swDial
+                            readonly property double ms: win.swMs()
                             anchors.centerIn: parent
-                            px: 72
-                            text: win.swFmt(win.swMs())
-                            color: win.swRun ? Theme.swaTextValue : (win.swMs() > 0 ? Theme.swaTextSoft : Theme.swaTextLabel)
-                        }
-                        Small {
-                            anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom
-                            text: win.laps.length ? qsTr("Lap %1 · %2").arg(win.laps.length + 1).arg(win.swFmt(win.swMs() - win.laps[0].total))
-                                                  : qsTr("Space starts and stops · L laps · R resets")
+                            width: Math.min(parent.width, parent.height); height: width
+                            frac: (swDial.ms % 60000) / 60000
+                            dim: !win.swRun && swDial.ms > 0
+                            tip: true
+                            marks: win.swMarks
+                            label: qsTr("Stopwatch, %1").arg(win.swFmt(swDial.ms))
+                            onTapped: win.swToggle()
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                width: parent.width
+                                spacing: Theme.s1
+                                Small {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: (win.swRun ? qsTr("Running") : swDial.ms > 0 ? qsTr("Stopped") : qsTr("Ready")).toUpperCase()
+                                    font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
+                                }
+                                Big {
+                                    Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: parent.width
+                                    horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 18
+                                    px: Math.round(swDial.width * 0.14)
+                                    text: win.swFmt(swDial.ms)
+                                    color: win.swRun ? Theme.swaTextValue : (swDial.ms > 0 ? Theme.swaTextSoft : Theme.swaTextLabel)
+                                }
+                                Small {
+                                    Layout.alignment: Qt.AlignHCenter; Layout.maximumWidth: parent.width
+                                    text: win.laps.length ? qsTr("Lap %1 · %2").arg(win.laps.length + 1).arg(win.swFmt(swDial.ms - win.laps[0].total))
+                                                          : qsTr("Space · L laps · R resets")
+                                }
+                            }
                         }
                     }
+                    ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: Theme.s4
                     // the lap table
                     RowLayout {
                         Layout.fillWidth: true
@@ -1439,7 +1678,7 @@ AppWindow {
                         spacing: Theme.s4
                         AppCap { label: qsTr("Laps"); Layout.fillWidth: true }
                         Small { text: win.lapStats.best > 0 ? qsTr("Average %1").arg(win.swFmt(win.lapStats.avg)) : "" }
-                        Ghost { icon: "copy"; mark: qsTr("Copy laps"); onTapped: win.copyText(win.lapsText()) }
+                        Ghost { icon: "copy"; mark: lapList.width >= 360 ? qsTr("Copy laps") : ""; onTapped: win.copyText(win.lapsText()) }
                     }
                     Item {
                         Layout.fillWidth: true
@@ -1466,17 +1705,18 @@ AppWindow {
                                 height: 36
                                 readonly property bool best: win.lapStats.best === lp.modelData.n
                                 readonly property bool worst: win.lapStats.worst === lp.modelData.n
+                                readonly property bool wide: lp.width >= 360        // beside the dial: lap, its mark, its time (the running total is in Copy)
                                 RowCard { anchors.fill: parent; lit: lpHov.hovered }
                                 Text { renderType: Theme.textCrisp; x: Theme.s5; anchors.verticalCenter: parent.verticalCenter; text: qsTr("Lap %1").arg(lp.modelData.n); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody }
                                 Text {
-                                    renderType: Theme.textCrisp; x: parent.width * 0.3; anchors.verticalCenter: parent.verticalCenter
+                                    renderType: Theme.textCrisp; x: lp.wide ? parent.width * 0.3 : Theme.s5 + 62; anchors.verticalCenter: parent.verticalCenter
                                     visible: lp.best || lp.worst
                                     text: lp.best ? qsTr("FASTEST") : qsTr("SLOWEST")
                                     color: lp.best ? Theme.swaIcePrime : Theme.swaWeaveGlow
                                     font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tMicro; font.letterSpacing: Theme.trackMicro
                                 }
-                                Big { x: parent.width * 0.48; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.lap); color: lp.best ? Theme.swaIcePrime : lp.worst ? Theme.swaWeaveGlow : Theme.swaTextValue }
-                                Big { anchors.right: parent.right; anchors.rightMargin: Theme.s5; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.total); color: Theme.swaTextSoft }
+                                Big { x: lp.wide ? parent.width * 0.48 : parent.width - width - Theme.s5; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.lap); color: lp.best ? Theme.swaIcePrime : lp.worst ? Theme.swaWeaveGlow : Theme.swaTextValue }
+                                Big { visible: lp.wide; anchors.right: parent.right; anchors.rightMargin: Theme.s5; anchors.verticalCenter: parent.verticalCenter; px: Theme.tBody + 2; text: win.swFmt(lp.modelData.total); color: Theme.swaTextSoft }
                                 HoverHandler { id: lpHov }
                                 TapHandler {
                                     acceptedButtons: Qt.RightButton
@@ -1488,6 +1728,7 @@ AppWindow {
                             }
                         }
                         ScrollRail { flick: lapList; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
+                    }
                     }
                 }
 
@@ -1501,26 +1742,13 @@ AppWindow {
                     Item {
                         Layout.preferredWidth: Math.min(300, parent.height - 20, parent.width * 0.4)
                         Layout.fillHeight: true
-                        Canvas {
+                        ClockDial {
                             id: ring
                             anchors.centerIn: parent
                             width: Math.min(parent.width, parent.height); height: width
-                            property real frac: win.focusTimer ? win.timerFrac(win.focusTimer) : 0
-                            property bool brk: win.focusRun !== null && win.focusRun.phase !== "work"
-                            onFracChanged: requestPaint()
-                            onBrkChanged: requestPaint()
-                            property bool lookRose: Theme.rose; onLookRoseChanged: requestPaint()     // the Settings switch flips it live
-                            onPaint: {
-                                var g = getContext("2d"); g.reset();
-                                var c = width / 2, r = c - 10;
-                                g.lineWidth = 10; g.lineCap = "round";
-                                g.strokeStyle = String(Theme.soften(Theme.swaWashInk, 0.08));
-                                g.beginPath(); g.arc(c, c, r, 0, Math.PI * 2); g.stroke();
-                                if (frac > 0) {
-                                    g.strokeStyle = String(brk ? Theme.swaLitLook[3] : Theme.swaWeaveGlow);
-                                    g.beginPath(); g.arc(c, c, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac); g.stroke();
-                                }
-                            }
+                            frac: win.focusTimer ? win.timerFrac(win.focusTimer) : 0
+                            dim: (win.focusRun !== null && win.focusRun.phase !== "work") || (win.focusTimer !== null && win.focusTimer.done === true)
+                            label: qsTr("Focus")
                         }
                         ColumnLayout {
                             anchors.centerIn: ring

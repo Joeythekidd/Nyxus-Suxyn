@@ -110,6 +110,10 @@ AppWindow {
     readonly property int unreadTotal: { var n = 0; for (var k in win.inboxUnread) n += win.inboxUnread[k] || 0; return n; }
     onUnreadTotalChanged: Bus.mailUnread = win.prefs.badge ? win.unreadTotal : 0
     readonly property bool alive: Bus.mailOpen || (win.booted && win.prefs.background)
+    // AppSlot: with an account and "When Mail is closed" on, push, reminders and scheduled mail work from here all day; a letter
+    // being written, an undo that is still counting, or a check in progress is never cut off either.
+    readonly property bool keepAlive: (win.alive && win.accounts.length > 0) || win.composeOn || win.undoLeft > 0 || win.pendingSend !== null
+                                      || netLane.active || reading.active || localLane.active || dialog.active || authLane.active
 
     function say(m) { win.notice = String(m || ""); noticeT.restart(); }
     Timer { id: noticeT; interval: 5000; onTriggered: win.notice = "" }
@@ -1498,7 +1502,10 @@ AppWindow {
             if (again && win.booted && win.curAcct && !win.serverResults) win.sync();
         }
     }
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "mail"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.mailOpen = true; win.firstOpen(); return "mail"; }

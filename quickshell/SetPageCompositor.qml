@@ -88,45 +88,45 @@ SetPage {
             SetButton { text: qsTr("Display"); icon: "display"; onClicked: Bus.openSettings("display") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Hyprland")
-        summary: page.version !== "" ? qsTr("Running") : (page.versionFailed ? qsTr("Not reporting") : "")
-        summaryTone: page.version !== "" ? "ok" : "dim"
-        tone: page.tone
-        note: qsTr("Tiling is a keyboard shortcut, not the default. This page covers only the basics of Hyprland.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Hyprland")
+            summary: page.version !== "" ? qsTr("Running") : (page.versionFailed ? qsTr("Not reporting") : "")
+            summaryTone: page.version !== "" ? "ok" : "dim"
+            tone: page.tone
+            note: qsTr("Tiling is a keyboard shortcut, not the default. This page covers only the basics of Hyprland.")
 
-        SetRow {
-            icon: "win"
-            title: qsTr("Version")
-            sub: page.versionFailed && page.version === "" ? qsTr("Could not read it · the window manager is not answering")
-                                                           : qsTr("The window manager this desktop runs on")
-            // the short form ("Hyprland 0.57.2"); the build's branch and commit ran off the card
-            valueText: page.version !== "" ? String(page.version).split(" built")[0] : ""
-        }
-
-        SetRow {
-            icon: "refresh"
-            title: qsTr("Reload settings")
-            sub: page.lastNote !== "" ? page.lastNote
-                                      : qsTr("Applies changes without closing your windows")
-
-            SetButton {
-                text: qsTr("Reload")
-                tone: page.tone
-                busy: reload.running
-                onClicked: reload.running = true
+            SetRow {
+                icon: "win"
+                title: qsTr("Version")
+                sub: page.versionFailed && page.version === "" ? qsTr("Could not read it · the window manager is not answering")
+                                                               : qsTr("The window manager this desktop runs on")
+                // the short form ("Hyprland 0.57.2"); the build's branch and commit ran off the card
+                valueText: page.version !== "" ? String(page.version).split(" built")[0] : ""
             }
-        }
 
-        SetRow {
-            icon: "display"
-            title: qsTr("Display")
-            sub: qsTr("Resolution, scale and Night light")
-            navigates: true
-            onActivated: Bus.openSettings("display")
-        }
-    }
+            SetRow {
+                icon: "refresh"
+                title: qsTr("Reload settings")
+                sub: page.lastNote !== "" ? page.lastNote
+                                          : qsTr("Applies changes without closing your windows")
+
+                SetButton {
+                    text: qsTr("Reload")
+                    tone: page.tone
+                    busy: reload.running
+                    onClicked: reload.running = true
+                }
+            }
+
+            SetRow {
+                icon: "display"
+                title: qsTr("Display")
+                sub: qsTr("Resolution, scale and Night light")
+                navigates: true
+                onActivated: Bus.openSettings("display")
+            }
+        } }
 
     // ── SWITCHING, SNAPPING, REMEMBERING (audit batch 3, 2026-12-02) ────
     // The window switcher (AltTab.qml), edge snapping and layouts (WinCtl / SnapLayouts), and the per-app

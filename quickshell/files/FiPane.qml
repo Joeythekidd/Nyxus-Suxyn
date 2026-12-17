@@ -47,6 +47,7 @@ Item {
     property int uid: 0
     property bool touched: false               // its view / sort were changed by hand
     property string currentPath: ""
+    property real zoomAcc: 0          // Ctrl+wheel zoom: a touchpad sends many small deltas — one zoom step per notch (120)
     property string crumb: ""
     property var entries: []
     property int folderCount: 0
@@ -776,4 +777,7 @@ Item {
         }
     }
 
+    // the first time Files opens: the bars and the rail, then the list area on a frame of its own (one piece cost a 24 ms upload,
+    // settings-freeze-1212). Last, so nothing before it changes its place
+    FirstFrame { slot: well; open: win.open }
 }

@@ -308,6 +308,28 @@ Singleton {
         k.push("keyword input:touchpad:disable_while_typing " + applier._b(applier.tpDwt));
         k.push("keyword input:touchpad:scroll_factor " + applier.tpScroll.toFixed(2));
 
+        // touchpad-page-1212: the rest of what a touchpad can be told, and how the workspace swipe feels.
+        // Each is sent ONLY once it has been chosen in Settings (the key is in the store): until then the
+        // compositor keeps its own value, so landing this changes nothing by itself.
+        var opt = function (key, name, kind) {
+            var v = SettingsStore.value(key, null);
+            if (v === null) return;
+            if (kind === "bool") k.push("keyword " + name + " " + applier._b(v === true || v === "true" || v === 1));
+            else if (kind === "int01") k.push("keyword " + name + " " + ((v === true || v === "true" || v === 1) ? 1 : 0));
+            else if (kind === "int") { var n = Math.round(Number(v)); if (!isNaN(n)) k.push("keyword " + name + " " + n); }
+            else if (kind === "map") { if (v === "lrm" || v === "lmr") k.push("keyword " + name + " " + v); }
+        };
+        opt("touchpad_clickfinger",      "input:touchpad:clickfinger_behavior",    "bool");
+        opt("touchpad_tap_map",          "input:touchpad:tap_button_map",          "map");
+        opt("touchpad_tap_drag",         "input:touchpad:tap-and-drag",            "bool");
+        opt("touchpad_drag_lock",        "input:touchpad:drag_lock",               "int01");
+        opt("touchpad_drag_3fg",         "input:touchpad:drag_3fg",                "int01");
+        opt("touchpad_middle_emulation", "input:touchpad:middle_button_emulation", "bool");
+        opt("touchpad_swipe_invert",     "gestures:workspace_swipe_invert",        "bool");
+        opt("touchpad_swipe_distance",   "gestures:workspace_swipe_distance",      "int");
+        opt("touchpad_swipe_forever",    "gestures:workspace_swipe_forever",       "bool");
+        opt("touchpad_swipe_create_new", "gestures:workspace_swipe_create_new",    "bool");
+
         // A layout that does not exist leaves you unable to type, and you
         // cannot type your way out of it. Anything that is not a plain XKB
         // name is refused here rather than handed to the compositor.

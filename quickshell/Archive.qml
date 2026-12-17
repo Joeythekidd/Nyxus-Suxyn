@@ -76,6 +76,7 @@ AppWindow {
     property string sheet: ""               // "" | "make" | "extract" | "props" | "mkdir"
     // the long job (one at a time)
     property string busy: ""
+    readonly property bool unsavedWork: win.sheet !== "" || win.renaming !== ""      // AppSlot: a sheet half filled, a name being typed
     property real prog: -1
     property string progFile: ""
     property var _opCb: null
@@ -1000,7 +1001,10 @@ AppWindow {
     onVisibleChanged: if (visible) Qt.callLater(win.takeKeys)
 
     // ── doors: Files, the desktop, scripts ───────────────────────────────────────────────────
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "archive"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.archiveOpen = true; return "archive"; }
@@ -1719,7 +1723,9 @@ AppWindow {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width - 2 * Theme.s8, 420)
                                 spacing: Theme.s5
+                                EmptyArt { visible: Theme.mxBleed; Layout.alignment: Qt.AlignHCenter; name: "archive" }       // 12-12 the empty-state picture family
                                 Item {
+                                    visible: !Theme.mxBleed
                                     Layout.alignment: Qt.AlignHCenter
                                     Layout.preferredWidth: 64; Layout.preferredHeight: 64
                                     SetEtch { bleed: Theme.mxBleed; mx: Theme.mx; anchors.fill: parent; cut: Theme.instChamfer; edge: FaceKit.instLine; fill: FaceKit.instWashHot }

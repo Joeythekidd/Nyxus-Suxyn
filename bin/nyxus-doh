@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # ============================================================================
-#  /usr/local/bin/nyxus-doh                                 rev 2026-05-14 r1
+#  /usr/local/bin/nyxus-doh                                 rev 2026-12-13 r3 (S-1)
 #
-#  DNS-over-HTTPS toggle. Switches NetworkManager between:
-#    off       — system DNS (whatever DHCP/systemd-resolved hands out)
-#    cloudflare — dnscrypt-proxy → 1.1.1.1 / 1.0.0.1 (DoH)
-#    quad9      — dnscrypt-proxy → 9.9.9.9 / 149.112.112.112 (DoH+DNSSEC)
+#  Encrypted DNS toggle = systemd-resolved STRICT DNS-over-TLS.
+#    off        system DNS (drop-in removed)
+#    cloudflare 1.1.1.1 / 1.0.0.1 over TLS (port 853), strict
+#    quad9      9.9.9.9 / 149.112.112.112 over TLS (port 853), strict
 #
-#  Implementation: dnscrypt-proxy listens on 127.0.0.53:53 with the
-#  selected resolver; nm.conf override pins NetworkManager to that
-#  upstream so all interfaces inherit it.
+#  Writes ONE drop-in, /etc/systemd/resolved.conf.d/99-zz-nyxus-doh.conf
+#  (sorts after 99-nyxus.conf so its DNSOverTLS/DNS win), and restarts
+#  systemd-resolved. Domains=~. sends every lookup to those servers; more
+#  specific per-link routes (Tailscale MagicDNS) still win.
+#  No dnscrypt-proxy, no NetworkManager dns=none, no resolv.conf writes.
+#
+#  "on" is only reported when the drop-in exists AND resolved reports
+#  DNSOverTLS=yes AND a test lookup works. Otherwise "off" or "error".
 #
 #  Usage:
 #    nyxus-doh status                Pretty status
@@ -17,113 +22,180 @@
 #    nyxus-doh --set off|cloudflare|quad9
 #    nyxus-doh --help
 #
-#  Logs to ~/.cache/nyxus/doh.log
+#  Test hooks: NYXUS_DOH_ROOT (prefix for /etc,/run), NYXUS_DOH_SYSTEMCTL,
+#  NYXUS_DOH_RESOLVECTL, NYXUS_DOH_NOROOT_OK=1 (skip the uid check), NYXUS_DOH_PKEXEC.
 #
 #  (c) 2026 JOSEPH SIERENGOWSKI - NYX-J5W-2026-SIERENGOWSKI-LOCKED
 # ============================================================================
 set -euo pipefail
 CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-
 LOG_DIR="${CACHE_HOME}/nyxus"
 LOG="${LOG_DIR}/doh.log"
-mkdir -p "${LOG_DIR}"; touch "${LOG}"
+mkdir -p "${LOG_DIR}" 2>/dev/null || true; touch "${LOG}" 2>/dev/null || LOG=/dev/null
 ts()  { date '+%Y-%m-%dT%H:%M:%S%z'; }
-log() { printf '[%s] %s\n' "$(ts)" "$*" >>"${LOG}"; }
+log() { printf '[%s] %s\n' "$(ts)" "$*" >>"${LOG}" 2>/dev/null || true; }
 die() { log "FATAL: $*"; printf 'nyxus-doh: %s\n' "$*" >&2; exit 1; }
 
-CONF=/etc/dnscrypt-proxy/dnscrypt-proxy.toml
-NM_OV=/etc/NetworkManager/conf.d/99-nyxus-doh.conf
+ROOT="${NYXUS_DOH_ROOT:-}"
+SYSTEMCTL="${NYXUS_DOH_SYSTEMCTL:-systemctl}"
+RESOLVECTL="${NYXUS_DOH_RESOLVECTL:-resolvectl}"
+DROPIN_DIR="${ROOT}/etc/systemd/resolved.conf.d"
+DROPIN="${DROPIN_DIR}/99-zz-nyxus-doh.conf"
+OLD_DROPIN="${DROPIN_DIR}/98-nyxus-doh.conf"      # cleaned if present
+NM_OV="${ROOT}/etc/NetworkManager/conf.d/99-nyxus-doh.conf"
+ERRFILE="${ROOT}/run/nyxus-doh.error"
+LOOKUP_HOST="${NYXUS_DOH_LOOKUP_HOST:-quad9.net}"
+
+drop_mode() {
+  [[ -f "${DROPIN}" ]] || { echo off; return; }
+  if grep -q 'cloudflare-dns.com' "${DROPIN}" 2>/dev/null; then echo cloudflare
+  elif grep -q 'dns.quad9.net' "${DROPIN}" 2>/dev/null; then echo quad9
+  else echo unknown; fi
+}
+
+# Prints "" when healthy, else a one-line reason.
+health_error() {
+  local g
+  g="$("${RESOLVECTL}" status 2>&1)" || { echo "systemd-resolved is not answering"; return 0; }
+  # Global block = text before the first "Link N" header.
+  g="$(printf '%s\n' "${g}" | awk '/^Link [0-9]+/{exit} {print}')"
+  if ! printf '%s\n' "${g}" | grep -qE '(^|[[:space:]])(\+DNSOverTLS|DNSOverTLS=yes)([[:space:]]|$)'; then   # real resolvectl prints +DNSOverTLS for strict
+    echo "resolved is not in strict DNS-over-TLS mode (another drop-in overrides it?)"; return 0
+  fi
+  if ! timeout 8 "${RESOLVECTL}" query --cache=no "${LOOKUP_HOST}" >/dev/null 2>&1; then
+    echo "test lookup of ${LOOKUP_HOST} failed (port 853 blocked or resolver unreachable)"; return 0
+  fi
+  echo ""
+}
+
+# sets globals ST_STATE ST_MODE ST_ERR ST_SVC
+compute() {
+  ST_MODE="$(drop_mode)"; ST_ERR=""
+  ST_SVC="$("${SYSTEMCTL}" is-active systemd-resolved 2>/dev/null || true)"; ST_SVC="${ST_SVC:-inactive}"
+  if [[ "${ST_MODE}" == off ]]; then
+    ST_STATE=off
+    return 0
+  fi
+  ST_ERR="$(health_error)"
+  if [[ -z "${ST_ERR}" ]]; then ST_STATE=on; else ST_STATE=error; fi
+}
 
 cmd_status() {
-  local mode="off" active="inactive"
-  if [[ -f "${NM_OV}" ]]; then
-    if grep -q 'cloudflare' "${NM_OV}" 2>/dev/null; then mode="cloudflare"
-    elif grep -q 'quad9' "${NM_OV}" 2>/dev/null; then mode="quad9"
-    fi
-  fi
-  active="$(systemctl is-active dnscrypt-proxy 2>/dev/null || echo inactive)"
-  printf 'mode:        %s\n' "${mode}"
-  printf 'dnscrypt:    %s\n' "${active}"
+  compute
+  printf 'state:       %s\n' "${ST_STATE}"
+  printf 'mode:        %s\n' "${ST_MODE}"
+  printf 'resolved:    %s\n' "${ST_SVC}"
   printf 'override:    %s\n' "$([[ -f "${NM_OV}" ]] && echo present || echo none)"
+  if [[ -n "${ST_ERR}" ]]; then printf 'error:       %s\n' "${ST_ERR}"; fi
+  return 0
 }
 
 cmd_json() {
-  python3 - <<'PY'
-import json, subprocess, os
-mode = "off"
-ov = "/etc/NetworkManager/conf.d/99-nyxus-doh.conf"
-if os.path.exists(ov):
-    txt = open(ov).read()
-    if "cloudflare" in txt: mode = "cloudflare"
-    elif "quad9" in txt:    mode = "quad9"
-active = subprocess.run(["systemctl","is-active","dnscrypt-proxy"],
-                        capture_output=True, text=True).stdout.strip() or "inactive"
-print(json.dumps({"mode": mode, "service": active,
-                  "override_present": os.path.exists(ov)}))
-PY
+  compute
+  ST_STATE="${ST_STATE}" ST_MODE="${ST_MODE}" ST_ERR="${ST_ERR}" ST_SVC="${ST_SVC}" \
+  OV="$([[ -f "${NM_OV}" ]] && echo 1 || echo 0)" python3 -I -c '
+import json, os
+e = os.environ
+print(json.dumps({"mode": e["ST_MODE"], "service": e["ST_SVC"],
+                  "override_present": e["OV"] == "1",
+                  "state": e["ST_STATE"], "error": e["ST_ERR"]}))'
+}
+
+write_dropin() {
+  local mode="$1" servers tmp
+  case "${mode}" in
+    quad9)      servers='9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net' ;;
+    cloudflare) servers='1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com' ;;
+  esac
+  install -d -m 0755 "${DROPIN_DIR}"
+  tmp="$(mktemp "${DROPIN_DIR}/.nyxus-doh.XXXXXX")"
+  cat > "${tmp}" <<CONF
+# nyxus-doh ${mode} - auto-managed; do not edit by hand
+# Empty DNS=/FallbackDNS= first: clears the plain-DNS lists from 99-nyxus.conf.
+[Resolve]
+DNS=
+DNS=${servers}
+FallbackDNS=
+DNSOverTLS=yes
+Domains=~.
+CONF
+  chmod 0644 "${tmp}"
+  mv -f "${tmp}" "${DROPIN}"
+}
+
+restart_resolved() { "${SYSTEMCTL}" restart systemd-resolved; }
+
+DOH_ELEVATE_TARGET=/usr/local/bin/nyxus-doh
+# Prints the resolved target and succeeds only if it and every path component are
+# owned by uid 0 and not group/other-writable.
+root_owned_target() {
+  local p comp m u
+  p="$(readlink -f -- "${DOH_ELEVATE_TARGET}")" || return 1
+  [[ -f "${p}" ]] || return 1
+  comp="${p}"
+  while :; do
+    read -r u m < <(stat -c '%u %a' -- "${comp}") || return 1
+    [[ "${u}" == 0 ]] || return 1
+    (( (8#${m} & 8#022) == 0 )) || return 1
+    [[ "${comp}" == / ]] && break
+    comp="$(dirname -- "${comp}")"
+  done
+  printf '%s\n' "${p}"
 }
 
 cmd_set() {
-  local mode="$1"
+  local mode="$1" prev=""
   case "${mode}" in off|cloudflare|quad9) ;; *) die "bad mode: ${mode}";; esac
-  log "set mode -> ${mode}"
-  [[ -x /usr/bin/pkexec ]] || die "pkexec not found"
-  if [[ "${mode}" == "off" ]]; then
-    /usr/bin/pkexec /usr/bin/sh -c "
-      set -e
-      systemctl disable --now dnscrypt-proxy 2>/dev/null || true
-      rm -f '${NM_OV}'
-      chattr -i /etc/resolv.conf 2>/dev/null || true
-      systemctl reload NetworkManager 2>/dev/null || systemctl restart NetworkManager
-    " || die "pkexec failed"
-  else
-    local servers
-    case "${mode}" in
-      cloudflare) servers="['cloudflare', 'cloudflare-ipv6']" ;;
-      quad9)      servers="['quad9-doh-ip4-port443-filter-pri', 'quad9-doh-ip6-port443-filter-pri']" ;;
-    esac
-    /usr/bin/pkexec /usr/bin/sh -c "
-      set -e
-      # Drop immutability FIRST so subsequent resolv.conf write doesn't
-      # die under set -e. Architect 2026-05-14.
-      chattr -i /etc/resolv.conf 2>/dev/null || true
-      install -d -m 0755 /etc/dnscrypt-proxy
-      cat > '${CONF}' <<TOML
-listen_addresses = ['127.0.0.53:53']
-server_names = ${servers}
-ipv6_servers = true
-require_dnssec = false
-require_nolog = true
-require_nofilter = false
-cache = true
-cache_size = 4096
-cache_min_ttl = 600
-cache_max_ttl = 86400
-cache_neg_min_ttl = 60
-cache_neg_max_ttl = 600
-[sources]
-[sources.public-resolvers]
-urls = ['https://raw.githubusercontent.com/DNSCrypt/dnscrypt-resolvers/master/v3/public-resolvers.md']
-cache_file = '/var/cache/dnscrypt-proxy/public-resolvers.md'
-minisign_key = 'RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3'
-refresh_delay = 72
-prefix = ''
-TOML
-      systemctl enable --now dnscrypt-proxy
-      cat > '${NM_OV}' <<NM
-# nyxus-doh ${mode} — auto-managed; do not edit by hand
-[main]
-dns=none
-[connection]
-ipv4.dns=127.0.0.53
-ipv4.ignore-auto-dns=true
-ipv6.dns=::1
-ipv6.ignore-auto-dns=true
-NM
-      printf 'nameserver 127.0.0.53\n' > /etc/resolv.conf
-      systemctl reload NetworkManager 2>/dev/null || systemctl restart NetworkManager
-    " || die "pkexec failed"
+  if [[ $EUID -ne 0 && -z "${NYXUS_DOH_NOROOT_OK:-}" ]]; then
+    local pk="${NYXUS_DOH_PKEXEC:-/usr/bin/pkexec}" tgt
+    [[ -x "${pk}" ]] || die "pkexec not found"
+    # S-1: only ever elevate the fixed, root-owned installed copy - never $0 / a user copy.
+    tgt="$(root_owned_target)" || die "refusing to run as administrator: ${DOH_ELEVATE_TARGET} is not a root-owned, non-user-writable copy"
+    exec "${pk}" "${tgt}" --set "${mode}"
   fi
+  log "set mode -> ${mode}"
+  mkdir -p "$(dirname "${ERRFILE}")" 2>/dev/null || true
+
+  if [[ "${mode}" == off ]]; then
+    rm -f "${DROPIN}" "${OLD_DROPIN}"
+    if [[ -f "${NM_OV}" ]]; then
+      rm -f "${NM_OV}"
+      "${SYSTEMCTL}" reload NetworkManager >/dev/null 2>&1 || "${SYSTEMCTL}" restart NetworkManager >/dev/null 2>&1 || true
+    fi
+    # the old code enabled dnscrypt-proxy; never leave it enabled. Its toml is kept.
+    "${SYSTEMCTL}" disable --now dnscrypt-proxy >/dev/null 2>&1 || true
+    restart_resolved || die "could not restart systemd-resolved"
+    rm -f "${ERRFILE}"
+    printf 'mode -> off\n'
+    return 0
+  fi
+
+  if [[ -f "${DROPIN}" ]]; then prev="$(cat "${DROPIN}")"; fi
+  rm -f "${OLD_DROPIN}"
+  write_dropin "${mode}"
+  # stale pieces of the old design: dnscrypt-proxy and the NM dns=none override
+  "${SYSTEMCTL}" disable --now dnscrypt-proxy >/dev/null 2>&1 || true
+  if [[ -f "${NM_OV}" ]]; then
+    rm -f "${NM_OV}"
+    "${SYSTEMCTL}" reload NetworkManager >/dev/null 2>&1 || true
+  fi
+  restart_resolved || die "could not restart systemd-resolved"
+
+  # verify (resolved needs a moment to come up); roll back if DNS would be dead
+  local err="" i
+  for i in 1 2 3 4; do
+    err="$(health_error)"
+    if [[ -z "${err}" ]]; then break; fi
+    sleep 1
+  done
+  if [[ -n "${err}" ]]; then
+    log "verify failed: ${err}; rolling back"
+    if [[ -n "${prev}" ]]; then printf '%s\n' "${prev}" > "${DROPIN}"; else rm -f "${DROPIN}"; fi
+    restart_resolved || true
+    printf '%s\n' "${err}" > "${ERRFILE}" 2>/dev/null || true
+    die "${err} (rolled back)"
+  fi
+  rm -f "${ERRFILE}"
   printf 'mode -> %s\n' "${mode}"
 }
 
@@ -131,6 +203,6 @@ case "${1:-status}" in
   status|"")    cmd_status ;;
   --json|-j)    cmd_json ;;
   --set|-s)     [[ $# -ge 2 ]] || die "usage: --set MODE"; cmd_set "$2" ;;
-  --help|-h)    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+  --help|-h)    sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' ;;
   *)            die "unknown arg: $1" ;;
 esac

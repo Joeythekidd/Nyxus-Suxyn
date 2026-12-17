@@ -99,6 +99,7 @@ AppWindow {
     property int editRot0: 0
     property string editFlip0: ""
     readonly property bool editDirty: win.editing && (win.ed.changed || win.rot !== win.editRot0 || win.flip !== win.editFlip0)
+    readonly property bool unsavedWork: win.editDirty     // AppSlot: never let go with unsaved edits
     property bool editBusy: false
     property bool saveSheetOn: false
     property bool helpOn: false
@@ -1051,7 +1052,10 @@ AppWindow {
     onInfoOnChanged: if (win.infoOn && win.hist === null && !win.isVideo) win.loadHist()
     onModeChanged: if (win.mode === "edit" && win.hist === null) win.loadHist()     // Auto needs the histogram
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "viewer"
         function ready(): string { return "ready"; }
         function engage(): string {

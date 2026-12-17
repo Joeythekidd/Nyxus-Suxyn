@@ -178,6 +178,9 @@ EXIT_SNAPSHOT_FAILED = 18
 EXIT_UNDO_FAILED = 19
 EXIT_INITRAMFS_FAILED = 20
 EXIT_PAIR_MISSING = 21
+EXIT_STATUS_TIMEOUT = 24
+EXIT_STATUS_FAILED = 25
+EXIT_PACMAN_BUSY = 26
 
 # ── the refusals, in the words the page shows ────────────────────────────
 # Each key is a real code path below, each carries its own exit code, and
@@ -238,6 +241,26 @@ REFUSALS = {
         "are not in order. nyxus-update --rollback names the pair the "
         "updater itself took; if snapper has since cleaned one half up, "
         "Settings > System > Backup lists what remains."),
+    "status-timeout": (
+        EXIT_STATUS_TIMEOUT,
+        "Could not finish checking what would change — it took too long.",
+        "Comparing the two snapshots (or a snapshot with the running "
+        "system) did not finish within the time limit, so nothing was "
+        "undone and no plan was made. Try again when the computer is not "
+        "busy; Settings > System > Backup lists the restore points."),
+    "status-failed": (
+        EXIT_STATUS_FAILED,
+        "Could not check what would change — snapper reported an error.",
+        "snapper could not compare the two snapshots, so nothing was "
+        "undone and no plan was made. This is not the same as there being "
+        "nothing to undo."),
+    "pacman-busy": (
+        EXIT_PACMAN_BUSY,
+        "Nothing was undone — a package update is running right now.",
+        "pacman is running right now (the daily automatic update does "
+        "this). Restoring system files underneath a running update could "
+        "leave packages half-installed. Wait for it to finish, then try "
+        "again."),
     "no-consent": (
         EXIT_NO_CONSENT,
         "Nothing was undone — this was not confirmed.",
@@ -292,6 +315,7 @@ PACMAN_LINE_RE = re.compile(
 
 # Snapper's list columns, named on the command line so nothing is read by
 # position. Verified against the shipped binary's own vocabulary.
+STATUS_TIMEOUT = 900          # N..0 compares a snapshot with the live filesystem
 LIST_COLUMNS = "number,type,pre-number,date,description,cleanup,userdata"
 
 
@@ -467,9 +491,12 @@ def status_paths(config: str, pre: int, post: int) -> list:
     here and never estimated from a package count.
     """
     rc, out, err = run([snapper_bin(), "-c", config, "status",
-                        "%d..%d" % (pre, post)], timeout=180)
+                        "%d..%d" % (pre, post)], timeout=STATUS_TIMEOUT)
+    if rc == 124:
+        raise UndoRefused("status-timeout")
     if rc != 0:
-        raise UndoRefused("no-pair")
+        # a failed comparison is not "no update was snapshotted": say so.
+        raise UndoRefused("status-failed")
     rows = []
     for line in (out or "").splitlines():
         if len(line) < 8 or " " not in line:
@@ -607,9 +634,21 @@ def build_plan(pair=None) -> dict:
     if pair is not None:
         by_number = {s["number"]: s for s in snaps}
         pre = by_number.get(pair[0])
-        post = by_number.get(pair[1])
-        if pre is None or post is None or pair[0] >= pair[1]:
-            raise UndoRefused("pair-missing")
+        if pair[1] == 0:
+            # snapper's 0 is "the system as it is now" (the row list_snapshots
+            # skips). PRE..0 puts the system back to restore point PRE, which
+            # is the only way to restore the NEWEST point, since no later
+            # point exists to end the range on. Same guards, same safety
+            # snapshot; only the end of the range is the live system.
+            post = {"number": 0, "type": "single", "pre_number": "",
+                    "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "description": "", "cleanup": "", "userdata": ""}
+            if pre is None or pair[0] <= 0:
+                raise UndoRefused("pair-missing")
+        else:
+            post = by_number.get(pair[1])
+            if pre is None or post is None or pair[0] >= pair[1]:
+                raise UndoRefused("pair-missing")
     else:
         pre, post = find_last_pair(snaps)
     paths = status_paths(config, pre["number"], post["number"])
@@ -629,7 +668,12 @@ def build_plan(pair=None) -> dict:
         else:
             counts["other"] += 1
 
-    label = post["description"] or pre["description"] or "package transaction"
+    if post["number"] == 0:
+        label = "restore point #%d" % pre["number"]
+        if pre["description"]:
+            label += " (%s)" % pre["description"]
+    else:
+        label = post["description"] or pre["description"] or "package transaction"
     return {
         "config": config,
         "pre": pre["number"],
@@ -643,6 +687,7 @@ def build_plan(pair=None) -> dict:
         "package_count": len(packages),
         "kernel": kernel,
         "sample": [{"code": c, "path": p} for c, p in paths[:40]],
+        "stale_lock": os.path.lexists(pacman_lock_path()) and not pacman_running(),
     }
 
 
@@ -681,6 +726,96 @@ def _run_undochange(config: str, pre: int, post: int) -> tuple:
     rc, out, err = run([snapper_bin(), "-c", config, "undochange",
                         "%d..%d" % (pre, post)], timeout=1800)
     return (rc, ((out or "") + (err or "")).strip())
+
+
+def pacman_lock_path() -> str:
+    return os.environ.get("NYXUS_UNDO_PACMAN_LOCK", "/var/lib/pacman/db.lck")
+
+
+def pacman_running() -> bool:
+    """True when any process is named pacman (reads /proc comm)."""
+    proc = os.environ.get("NYXUS_UNDO_PROC", "/proc")
+    try:
+        names = os.listdir(proc)
+    except OSError:
+        return True             # cannot tell -> assume running, leave the lock
+    for n in names:
+        if not n.isdigit():
+            continue
+        try:
+            with open(os.path.join(proc, n, "comm"), encoding="utf-8") as fh:
+                if fh.read().strip() == "pacman":
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def _log_line(text: str) -> None:
+    path = os.environ.get("NYXUS_UNDO_LOG", "/var/log/nyxus/undo.log")
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("%s %s\n" % (datetime.now().isoformat(timespec="seconds"), text))
+    except OSError:
+        pass
+
+
+def _remove_stale_pacman_lock() -> tuple:
+    """(state, error). A db.lck with NO pacman running is the leftover of an
+    interrupted update. Removed right before undochange, after re-checking
+    that no pacman runs; every outcome is logged."""
+    lock = pacman_lock_path()
+    if pacman_running():
+        return ("running", "")
+    try:
+        os.remove(lock)
+    except OSError as e:
+        _log_line("could not remove stale %s before the restore: %s" % (lock, e))
+        return ("failed", str(e))
+    _log_line("removed stale %s left by an interrupted update, before the restore" % lock)
+    return ("removed", "")
+
+
+def _clear_restored_pacman_lock(existed_before: bool) -> tuple:
+    """Remove a pacman db.lck that the restore itself brought back.
+
+    snap-pac pre/post snapshots are taken mid-transaction, so they contain
+    var/lib/pacman/db.lck; restoring them re-creates a stale lock and every
+    later pacman run fails. Removed ONLY when the lock was absent before the
+    undo and no pacman process is running now. Returns "removed", "kept-running"
+    or "" (nothing to do).
+    """
+    lock = pacman_lock_path()
+    if existed_before or not os.path.lexists(lock):
+        return ("", "")
+    if pacman_running():
+        _log_line("restore brought back %s but pacman is running; left alone" % lock)
+        return ("kept-running", "")
+    try:
+        os.remove(lock)
+    except OSError as e:
+        _log_line("could not remove restored %s: %s" % (lock, e))
+        return ("failed", str(e))
+    _log_line("removed stale %s brought back by the restore" % lock)
+    return ("removed", "")
+
+
+def _failed_lock_note(lock_note: str, stale_state: str, err: str) -> str:
+    """What happened to the pacman lock, for a result that did not succeed."""
+    out = ""
+    if stale_state == "removed":
+        out += (" An earlier update had been interrupted; its stale pacman "
+                "lock was removed before the restore.")
+    if lock_note == "removed":
+        out += " A stale pacman lock the restore brought back was removed."
+    elif lock_note == "kept-running":
+        out += (" A pacman lock came back but pacman is running, so it was "
+                "left alone.")
+    if "failed" in (lock_note, stale_state):
+        out += (" Could not remove /var/lib/pacman/db.lck (%s): remove it as "
+                "an administrator before the next package update." % err)
+    return out
 
 
 def _regenerate_initramfs() -> tuple:
@@ -771,8 +906,10 @@ def cmd_preview(args) -> int:
     c = plan["counts"]
     lines = [
         "%s" % plan["label"],
-        "ran %s · snapshots #%d → #%d" % (plan["when"], plan["pre"],
-                                          plan["post"]),
+        ("made %s · snapshot #%d → this computer now" % (plan["when"], plan["pre"])
+         if plan["post"] == 0 else
+         "ran %s · snapshots #%d → #%d" % (plan["when"], plan["pre"],
+                                           plan["post"])),
         "%d package%s changed" % (plan["package_count"],
                                   "" if plan["package_count"] == 1 else "s"),
         "%d file%s would change back "
@@ -822,6 +959,16 @@ def cmd_apply(args) -> int:
         _emit(payload, args.json)
         return payload["exit"]
 
+    # 3b · NO RESTORE UNDER A RUNNING UPDATE. Before anything changes (the
+    #      safety snapshot included): a live pacman, or a live db.lck, means
+    #      an update is mid-transaction and snapper would rewrite its files
+    #      (and delete its lock, which N..0 counts as "created since N").
+    if pacman_running():
+        payload = _refusal_payload("pacman-busy")
+        payload["plan"] = plan
+        _emit(payload, args.json)
+        return payload["exit"]
+
     # 4 · THE PRE-UNDO SNAPSHOT. Undo is a change; this is the way back
     #     from it. If it fails, NOTHING is reverted — a revert with no way
     #     back is worse than the broken update the person came here with.
@@ -839,16 +986,41 @@ def cmd_apply(args) -> int:
         _emit(payload, args.json)
         return EXIT_SNAPSHOT_FAILED
 
+    # 4b · a STALE db.lck (interrupted update, nothing running) must not block
+    #      Recovery forever, and the restore must not start under a pacman that
+    #      began since step 3b: re-check, then clear it, right before the revert.
+    stale_state, stale_err = ("", "")
+    if os.path.lexists(pacman_lock_path()):
+        stale_state, stale_err = _remove_stale_pacman_lock()
+        if stale_state == "running":
+            payload = _refusal_payload("pacman-busy")
+            payload["plan"] = plan
+            payload["safety_snapshot"] = safety
+            _emit(payload, args.json)
+            return payload["exit"]
+
     # 5 · only now, the revert.
+    lock_before = os.path.lexists(pacman_lock_path())
     rc, undo_out = _run_undochange(plan["config"], plan["pre"], plan["post"])
+    lock_note, lock_err = _clear_restored_pacman_lock(lock_before)
     if rc != 0:
+        warn = ""
+        if kernel["is_kernel"]:
+            warn = (" DO NOT REBOOT: this was a kernel restore and it did "
+                    "not complete, and the startup image was NOT rebuilt "
+                    "(mkinitcpio -P was skipped). Restore point #%s holds "
+                    "the state from before the undo." % safety)
         payload = {
             "ok": False, "refusal": "undo-failed",
             "exit": EXIT_UNDO_FAILED,
             "headline": "The undo did not complete.",
             "detail": "snapper undochange exited %d: %s. Restore point #%s "
-                      "was taken before it started." % (rc, undo_out, safety),
-            "safety_snapshot": safety, "plan": plan}
+                      "was taken before it started.%s" % (rc, undo_out, safety, warn)
+                      + _failed_lock_note(lock_note, stale_state,
+                                          lock_err or stale_err),
+            "safety_snapshot": safety, "pacman_lock": lock_note,
+            "stale_lock": stale_state, "lock_error": lock_err or stale_err,
+            "plan": plan}
         _emit(payload, args.json)
         return EXIT_UNDO_FAILED
 
@@ -866,7 +1038,11 @@ def cmd_apply(args) -> int:
                             "could not be rebuilt.",
                 "detail": "DO NOT REBOOT until this is resolved. mkinitcpio "
                           "exited %d: %s. Restore point #%s holds the state "
-                          "from before the undo." % (irc, iout[-400:], safety),
+                          "from before the undo." % (irc, iout[-400:], safety)
+                          + _failed_lock_note(lock_note, stale_state,
+                                              lock_err or stale_err),
+                "pacman_lock": lock_note, "stale_lock": stale_state,
+                "lock_error": lock_err or stale_err,
                 "safety_snapshot": safety, "initramfs": initramfs,
                 "plan": plan}
             _emit(payload, args.json)
@@ -881,6 +1057,9 @@ def cmd_apply(args) -> int:
         "safety_snapshot": safety,
         "undo_output": undo_out,
         "initramfs": initramfs,
+        "pacman_lock": lock_note,
+        "stale_lock": stale_state,
+        "lock_error": lock_err or stale_err,
         "plan": plan,
         "lines": ["Undone: " + plan["label"],
                   undo_out,
@@ -889,6 +1068,16 @@ def cmd_apply(args) -> int:
     }
     if kernel["is_kernel"]:
         payload["lines"].append("startup image rebuilt (mkinitcpio -P)")
+    if lock_note == "removed":
+        payload["lines"].append("removed a stale pacman lock the restore brought back")
+    elif lock_note == "failed" or stale_state == "failed":
+        payload["lines"].append("could not remove /var/lib/pacman/db.lck (%s): "
+                                "remove it as an administrator before the next update"
+                                % (lock_err or stale_err))
+    if stale_state == "removed":
+        payload["lines"].append("an earlier update had been interrupted; its stale pacman lock was removed first")
+    if lock_note == "kept-running":
+        payload["lines"].append("a pacman lock came back but pacman is running, so it was left alone")
     _emit(payload, args.json)
     return EXIT_OK
 

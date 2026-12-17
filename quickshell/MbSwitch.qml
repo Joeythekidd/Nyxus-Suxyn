@@ -19,8 +19,8 @@ Item {
     Rectangle {
         visible: Theme.glassTone
         anchors.fill: parent; radius: height / 2; antialiasing: true
-        color: s.hovered ? "#24101F" : "#1A0C18"
-        border.width: 1; border.color: Qt.rgba(1, 1, 1, s.on ? Theme.swOnRimA : s.hovered || s.focused ? 0.26 : 0.16)
+        color: s.hovered ? Theme.swOffFillHot : Theme.swOffFill
+        border.width: 1; border.color: s.on ? Theme.swOnRim : Theme.mbA(s.hovered || s.focused ? Theme.swOffRimHotA : Theme.swOffRimA)
         Behavior on color { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs } }
         Rectangle {
             anchors.fill: parent; anchors.margins: 1; radius: height / 2; antialiasing: true
@@ -44,8 +44,8 @@ Item {
         id: knob
         width: 14; height: 14; radius: 7; antialiasing: true; y: 4
         x: s.on ? 22 : 4
-        color: s.on ? Theme.mbW : "transparent"
-        border.width: s.on ? 0 : 1.3; border.color: Theme.mbW
+        color: s.on ? Theme.mbW : Theme.swOffKnob
+        border.width: s.on ? 0 : Theme.swOffKnobRim; border.color: Theme.mbW
         Behavior on x { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
         Behavior on color { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs } }
     }

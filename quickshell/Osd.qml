@@ -325,13 +325,15 @@ PanelWindow {
     readonly property var mic: Pipewire.defaultAudioSource
     readonly property bool micMuted: (root.mic && root.mic.audio)
                                      ? root.mic.audio.muted : false
-    property bool micSeen: false
+    // 2026-12-12: the mic reads "unmuted" until PipeWire hands over the real (saved) state, so a mic
+    // that was already muted at logout flashed the "silenced" card a second after login. State
+    // changes in the first seconds after the shell starts are the restore, not a key press.
+    property bool micArmed: false
+    Timer { interval: 6000; running: true; onTriggered: root.micArmed = true }
     PwObjectTracker { objects: root.mic ? [root.mic] : [] }
     onMicMutedChanged: {
-        if (!root.micSeen) {
-            root.micSeen = true;
+        if (!root.micArmed)
             return;
-        }
         root.flash("mic");
     }
 

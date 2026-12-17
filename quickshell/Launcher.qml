@@ -66,7 +66,9 @@ PanelWindow {
     WlrLayershell.namespace: "nyxus-launcher"
     exclusionMode: ExclusionMode.Ignore
     color: "transparent"
-    visible: !Prefs.arcadeMode
+    // Q-010f: mapped again after the compositor closes it with its screen (see SurfaceKeeper.qml)
+    SurfaceKeeper { id: surfKeep; window: root }
+    visible: surfKeep.gen >= 0 && !Prefs.arcadeMode
 
     // The real login name — the same call the Flyout's user card uses, so
     // the two surfaces cannot disagree about who is logged in.
@@ -337,8 +339,15 @@ PanelWindow {
         var i = c.lastIndexOf("/");
         return (i >= 0 ? c.substring(i + 1) : c).toLowerCase();
     }
+    // settings-freeze-1212: quickshell adds the installed apps one at a time, and every one of them rebuilt this whole list, its
+    // twin below and everything made from them (50 times over, 650 ms of standing still just after login). The entries are taken
+    // once the list has settled.
+    readonly property var _deskNow: DesktopEntries.applications ? DesktopEntries.applications.values : []
+    property var deskVals: []
+    on_DeskNowChanged: deskSettle.restart()
+    Timer { id: deskSettle; interval: 50; running: true; onTriggered: root.deskVals = root._deskNow }
     readonly property var desktopApps: {
-        var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [];
+        var vals = root.deskVals;
         var curated = root.allApps;
         var seen = {};
         for (var i = 0; i < root.appRoster.length; i++) {
@@ -410,7 +419,7 @@ PanelWindow {
     }
     // the first word of every installed entry's Exec (checked by the same probe as the roster)
     readonly property var deskBins: {
-        var vals = DesktopEntries.applications ? DesktopEntries.applications.values : [];
+        var vals = root.deskVals;
         var m = {}, out = [];
         for (var i = 0; i < vals.length; i++) {
             var e = vals[i];

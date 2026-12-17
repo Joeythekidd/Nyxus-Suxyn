@@ -25,7 +25,10 @@ Rectangle {
     Accessible.role: Accessible.StaticText
     Accessible.name: pip.stateText
     visible: pip.kind !== "off"
-    color: pip.mx && Theme.mxBleed ? Theme.mbW : pip.kind === "magma" ? Theme.paintLayers.magma[5]
+    // two-tone rule (0fd6398e): under the master look only a state that needs attention is coloured. ice (live / ok) stays
+    // white; amber (waiting or failed) is the hot tone; magma (armed) is the bad tone. No green, no yellow.
+    color: pip.mx && Theme.mxBleed ? (pip.kind === "magma" ? Theme.lmBad : pip.kind === "amber" ? Theme.lmHot : Theme.mbW)
+         : pip.kind === "magma" ? Theme.paintLayers.magma[5]
          : pip.kind === "amber" ? Theme.goldGlow
          : (pip.mx ? Theme.tokenAccentInteractive : Theme.keepTokenAccentInteractive)
     opacity: pip.pulse ? 0.45 : 1.0

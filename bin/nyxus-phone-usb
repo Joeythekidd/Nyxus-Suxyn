@@ -1,0 +1,1022 @@
+#!/usr/bin/env python3
+"""nyxus-phone-usb: phones on the CABLE (iPhone via usbmuxd/libimobiledevice, Android via MTP/adb).
+
+The wireless side (KDE Connect) stays in `nyxus-phone`; this tool never touches D-Bus.
+
+Commands (all print ONE JSON object on stdout unless noted; exit 0 = ok):
+  status                      devices on the cable + remembered phones + jobs; also written to status.json
+  info UDID                   one device in full
+  validate UDID               trust state only (idevicepair validate)
+  pair UDID [--wait S]        ask the phone to trust this computer (the phone shows its own Trust alert)
+  forget UDID                 Nyxus stops trusting it (kept under "forgotten"; the phone is not touched)
+  rename UDID NAME            Nyxus-side label
+  backup UDID [--dest DIR] [--full] [--resume]
+                              full local backup (idevicebackup2); one heavy job at a time (lock);
+                              progress in jobs/<udid>.json; an unplug -> "paused", re-run/--resume carries on
+  stop UDID                   stop a running backup (SIGTERM to the runner's own child; state "stopped")
+  import UDID --vault V --out O [--backup B] [--apply]
+                              organizer plan (default) or plan+apply+verify into vault V; never touches the phone
+  ls UDID PATH                read-only AFC listing (afcclient ls -l)
+  pull UDID REMOTE LOCALDIR   copy one file off the phone (afcclient get); local md5 + size reported
+  watch [--poll S] [--iterations N] [--auto-resume]
+                              event loop: JSON lines on stdout (connected / disconnected / trust / backup-*)
+                              driven by `udevadm monitor` when present, polling `idevice_id -l` as the truth
+
+Safety: there is no command that deletes, renames, moves or writes anything ON a phone. AFC calls go through
+one whitelist (ls / info / get / devinfo). No sudo, no pkexec, no D-Bus. Stdlib only.
+Paths (env overrides, for tests and the shell):
+  NYXUS_CONFIG_DIR      default $XDG_CONFIG_HOME/nyxus           -> phones.json (remembered phones)
+  NYXUS_PHONE_STATE     default $XDG_STATE_HOME/nyxus/phone-usb  -> jobs/, heavy.lock, pair-*.json
+  NYXUS_PHONE_RUN       default $XDG_RUNTIME_DIR/nyxus-phone-usb -> status.json (what the shell reads)
+  NYXUS_PHONE_ORGANIZER default <this dir>/phone-organize.py, then /usr/local/libexec/nyxus/phone-organize.py
+  NYXUS_SYSFS           default /sys  (USB scan for Android MTP/adb)
+  NYXUS_FSTAB           default /etc/fstab (which folders are really another drive's mount point)
+"""
+import argparse, datetime as dt, errno, fcntl, hashlib, json, os, re, select, shutil, signal
+import posixpath, sqlite3, subprocess, sys, time, plistlib
+
+VERSION = 1
+TIMEOUT = 12
+UDID_RE = re.compile(r"^[0-9A-Fa-f]{8}-?[0-9A-Fa-f]{16}$|^[0-9a-fA-F]{40}$")
+SERIAL_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+AFC_ALLOWED = ("ls", "info", "get", "devinfo")
+
+
+# ------------------------------------------------------------------ paths / io
+def _home():
+    return os.environ.get("HOME") or os.path.expanduser("~")
+
+
+def config_dir():
+    return os.environ.get("NYXUS_CONFIG_DIR") or os.path.join(
+        os.environ.get("XDG_CONFIG_HOME") or os.path.join(_home(), ".config"), "nyxus")
+
+
+def state_dir():
+    d = os.environ.get("NYXUS_PHONE_STATE") or os.path.join(
+        os.environ.get("XDG_STATE_HOME") or os.path.join(_home(), ".local/state"), "nyxus/phone-usb")
+    os.makedirs(os.path.join(d, "jobs"), exist_ok=True)
+    return d
+
+
+def run_dir():
+    d = os.environ.get("NYXUS_PHONE_RUN") or os.path.join(
+        os.environ.get("XDG_RUNTIME_DIR") or state_dir(), "nyxus-phone-usb")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def now_iso():
+    return dt.datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def write_json_atomic(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = "%s.tmp-%d" % (path, os.getpid())
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, indent=1, sort_keys=True)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def read_json(path, default):
+    """-> (value, note). A corrupt file is MOVED aside (kept, never deleted) and the default returned."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            v = json.load(f)
+        if not isinstance(v, type(default)):
+            raise ValueError("wrong type")
+        return v, ""
+    except FileNotFoundError:
+        return default, ""
+    except (OSError, ValueError) as e:
+        keep = "%s.corrupt-%s" % (path, dt.datetime.now().strftime("%Y%m%d-%H%M%S"))
+        try:
+            os.replace(path, keep)
+        except OSError:
+            keep = "(could not move: %s)" % path
+        return default, "corrupt %s (%s), kept as %s" % (os.path.basename(path), e.__class__.__name__, keep)
+
+
+def out(obj, code=0):
+    sys.stdout.write(json.dumps(obj, sort_keys=True) + "\n")
+    sys.stdout.flush()
+    return code
+
+
+def tool(name):
+    return shutil.which(name)
+
+
+def run(cmd, timeout=TIMEOUT, inp=None):
+    """-> (rc, text). Never raises for a missing tool or a hang."""
+    if not tool(cmd[0]):
+        return 127, "%s: not installed" % cmd[0]
+    try:
+        p = subprocess.run(cmd, input=inp, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                           timeout=timeout, text=True, errors="replace")
+        return p.returncode, p.stdout
+    except subprocess.TimeoutExpired:
+        return 124, "%s: timed out after %ds" % (cmd[0], timeout)
+    except OSError as e:
+        return 126, "%s: %s" % (cmd[0], e)
+
+
+def drive_away(path):
+    """-> the mount point when `path` is on a drive /etc/fstab knows and that drive is NOT mounted now, else "".
+    A locked vault leaves an ordinary empty folder behind: without this a whole phone backup would land on the home
+    drive, unencrypted, and vanish under the vault the next time it is unlocked."""
+    try:
+        with open(os.environ.get("NYXUS_FSTAB") or "/etc/fstab", encoding="utf-8", errors="replace") as f:
+            rows = [x.split() for x in f if x.strip() and not x.lstrip().startswith("#")]
+    except OSError:
+        return ""
+    for want in {os.path.abspath(path), os.path.realpath(path)}:
+        for row in rows:
+            if len(row) < 2 or not row[1].startswith("/"):
+                continue
+            mp = os.path.normpath(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), row[1]))
+            if mp != "/" and (want == mp or want.startswith(mp + "/")) and not os.path.ismount(mp):
+                return mp
+    return ""
+
+
+def check_udid(u):
+    if not u or not UDID_RE.match(u):
+        raise SystemExit(out({"ok": False, "error": "bad-udid", "udid": u}, 2))
+    return u
+
+
+# ------------------------------------------------------------------ remembered phones (~/.config/nyxus/phones.json)
+class Store:
+    def __init__(self):
+        self.path = os.path.join(config_dir(), "phones.json")
+        os.makedirs(config_dir(), exist_ok=True)
+        self._lockf = open(self.path + ".lock", "a")
+        fcntl.flock(self._lockf, fcntl.LOCK_EX)
+        self.data, self.note = read_json(self.path, {})
+        self.data.setdefault("version", VERSION)
+        if not isinstance(self.data.get("devices"), dict):
+            self.data["devices"] = {}
+        if not isinstance(self.data.get("forgotten"), dict):
+            self.data["forgotten"] = {}
+
+    def close(self, save=True):
+        if save:
+            write_json_atomic(self.path, self.data)
+        fcntl.flock(self._lockf, fcntl.LOCK_UN)
+        self._lockf.close()
+
+    def get(self, udid):
+        return self.data["devices"].get(udid)
+
+    def remember(self, udid, info):
+        d = self.data["devices"].setdefault(udid, {"first_trusted": now_iso()})
+        if udid in self.data["forgotten"]:
+            self.data["forgotten"].pop(udid)
+        for k in ("kind", "name", "product_type", "os_version", "model"):
+            if info.get(k):
+                d[k] = info[k]
+        d["last_seen"] = now_iso()
+        d.setdefault("auto_backup_days", 7)
+        return d
+
+    def seen(self, udid):
+        d = self.get(udid)
+        if d is not None:
+            d["last_seen"] = now_iso()
+
+    def forget(self, udid):
+        d = self.data["devices"].pop(udid, None)
+        if d is None:
+            return False
+        d["forgotten_at"] = now_iso()
+        self.data["forgotten"][udid] = d
+        return True
+
+
+def store_read():
+    s = Store()
+    data, note = s.data, s.note
+    s.close(save=bool(note))      # rewrite only when we had to recover from a corrupt file
+    return data, note
+
+
+# ------------------------------------------------------------------ iPhone (libimobiledevice)
+PAIR_PATTERNS = (
+    (re.compile(r"^SUCCESS: (Paired|Validated pairing) with device", re.M), "trusted"),
+    (re.compile(r"Please accept the trust dialog", re.M), "pending"),
+    (re.compile(r"because a passcode is set", re.M), "locked"),
+    (re.compile(r"said that the user denied the trust dialog", re.M), "refused"),
+    (re.compile(r"is not paired with this host", re.M), "untrusted"),
+    (re.compile(r"^No device found", re.M), "gone"),
+    (re.compile(r"Pairing is not possible over this connection", re.M), "unsupported"),
+)
+
+
+def pair_state(text, rc):
+    for rx, st in PAIR_PATTERNS:
+        if rx.search(text or ""):
+            return st
+    return "unknown" if rc else "trusted"
+
+
+def ios_list():
+    rc, t = run(["idevice_id", "-l"])
+    if rc == 127:
+        return None, t
+    ids = []
+    for line in (t or "").splitlines():
+        u = line.strip().split(" ")[0]
+        if UDID_RE.match(u) and u not in ids:
+            ids.append(u)
+    return ids, ("" if rc == 0 or ids else t.strip())
+
+
+def parse_kv(text):
+    """ideviceinfo 'Key: Value' (top level only; nested dicts are indented and skipped)."""
+    d = {}
+    for line in (text or "").splitlines():
+        if not line or line[0] in " \t":
+            continue
+        m = re.match(r"^([A-Za-z0-9_]+):\s?(.*)$", line)
+        if m:
+            d[m.group(1)] = m.group(2).strip()
+    return d
+
+
+def _int(v):
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def ios_info(udid, trusted):
+    info = {"udid": udid, "kind": "ios"}
+    rc, t = run(["ideviceinfo", "-u", udid] + ([] if trusted else ["-s"]))
+    kv = parse_kv(t) if rc == 0 else {}
+    if rc != 0:
+        info["info_note"] = (t or "").strip()[:200]
+    info["name"] = kv.get("DeviceName") or ""
+    info["product_type"] = kv.get("ProductType") or ""
+    info["os_version"] = kv.get("ProductVersion") or ""
+    info["model"] = kv.get("ModelNumber") or ""
+    info["battery"] = None
+    info["charging"] = None
+    info["storage_total"] = None
+    info["storage_free"] = None
+    if trusted:
+        rc, t = run(["ideviceinfo", "-u", udid, "-q", "com.apple.mobile.battery"])
+        b = parse_kv(t) if rc == 0 else {}
+        cap = _int(b.get("BatteryCurrentCapacity"))
+        info["battery"] = cap if cap is not None and 0 <= cap <= 100 else None
+        if "BatteryIsCharging" in b:
+            info["charging"] = b["BatteryIsCharging"].lower() == "true"
+        rc, t = run(["ideviceinfo", "-u", udid, "-q", "com.apple.disk_usage"])
+        u = parse_kv(t) if rc == 0 else {}
+        tot = _int(u.get("TotalDataCapacity") or u.get("TotalDiskCapacity"))
+        free = _int(u.get("TotalDataAvailable") or u.get("AmountDataAvailable"))
+        if tot and tot > 0:
+            info["storage_total"] = tot
+            info["storage_free"] = free if free is not None and 0 <= free <= tot else None
+    return info
+
+
+def ios_validate(udid):
+    rc, t = run(["idevicepair", "-u", udid, "validate"])
+    return pair_state(t, rc), t.strip()
+
+
+# ------------------------------------------------------------------ Android (sysfs scan; adb only when an ADB interface exists)
+def android_scan():
+    root = os.path.join(os.environ.get("NYXUS_SYSFS") or "/sys", "bus/usb/devices")
+    found = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return found
+    rd = lambda p: (open(p, encoding="utf-8", errors="replace").read().strip() if os.path.isfile(p) else "")
+    for n in names:
+        d = os.path.join(root, n)
+        if ":" in n or not os.path.isfile(os.path.join(d, "idVendor")):
+            continue
+        vid = rd(os.path.join(d, "idVendor")).lower()
+        if vid == "05ac":                       # Apple: handled by usbmuxd (an iPhone also shows a PTP interface)
+            continue
+        mtp = adb = False
+        for itf in sorted(os.listdir(d)):
+            ip = os.path.join(d, itf)
+            if not itf.startswith(n + ":"):
+                continue
+            c, s, p = (rd(os.path.join(ip, x)).lower() for x in ("bInterfaceClass", "bInterfaceSubClass", "bInterfaceProtocol"))
+            label = rd(os.path.join(ip, "interface"))
+            if (c, s, p) == ("06", "01", "01") or "mtp" in label.lower():
+                mtp = True
+            if (c, s, p) == ("ff", "42", "01"):
+                adb = True
+        if not (mtp or adb):
+            continue
+        serial = rd(os.path.join(d, "serial"))
+        found.append({"kind": "android", "udid": serial if SERIAL_RE.match(serial or "") else "usb-" + n,
+                      "name": rd(os.path.join(d, "product")) or "Android phone",
+                      "maker": rd(os.path.join(d, "manufacturer")), "vendor_id": vid,
+                      "mtp": mtp, "adb_interface": adb, "usb_path": n})
+    return found
+
+
+def android_enrich(dev):
+    """adb gives name/battery/storage only when USB debugging is on AND this computer is authorised."""
+    dev.update({"battery": None, "charging": None, "storage_total": None, "storage_free": None,
+                "os_version": "", "trusted": None, "pair": "file-transfer" if dev["mtp"] else "charge-only"})
+    if not dev["adb_interface"] or not tool("adb") or os.environ.get("NYXUS_PHONE_NO_ADB") == "1":
+        return dev
+    rc, t = run(["adb", "devices"])
+    state = ""
+    for line in (t or "").splitlines()[1:]:
+        p = line.split()
+        if len(p) >= 2 and p[0] == dev["udid"]:
+            state = p[1]
+    dev["adb_state"] = state or "absent"
+    if state == "unauthorized":
+        dev["pair"] = "adb-unauthorised"          # the phone shows "Allow USB debugging?"
+    if state != "device":
+        return dev
+    dev["pair"] = "adb"
+    s = dev["udid"]
+    rc, t = run(["adb", "-s", s, "shell", "getprop ro.product.model; getprop ro.build.version.release"])
+    lines = [x.strip() for x in (t or "").splitlines() if x.strip()]
+    if rc == 0 and len(lines) >= 2:
+        dev["name"], dev["os_version"] = lines[0], lines[1]
+    rc, t = run(["adb", "-s", s, "shell", "dumpsys battery"])
+    m = re.search(r"^\s*level:\s*(\d+)", t or "", re.M)
+    if rc == 0 and m:
+        dev["battery"] = min(100, int(m.group(1)))
+        dev["charging"] = bool(re.search(r"^\s*(AC|USB|Wireless) powered:\s*true", t, re.M))
+    rc, t = run(["adb", "-s", s, "shell", "df -k /data"])
+    p = (t or "").strip().splitlines()[-1].split() if rc == 0 and (t or "").strip() else []
+    if len(p) >= 4 and p[1].isdigit() and p[3].isdigit():
+        dev["storage_total"], dev["storage_free"] = int(p[1]) * 1024, int(p[3]) * 1024
+    return dev
+
+
+# ------------------------------------------------------------------ jobs
+def job_path(udid):
+    return os.path.join(state_dir(), "jobs", udid + ".json")
+
+
+def job_read(udid):
+    j, note = read_json(job_path(udid), {})
+    if note:
+        j = {"udid": udid, "state": "unknown", "note": note}
+    return j
+
+
+def jobs_all():
+    d = os.path.join(state_dir(), "jobs")
+    res = {}
+    for f in sorted(os.listdir(d)):
+        if f.endswith(".json"):
+            u = f[:-5]
+            res[u] = job_read(u)
+    return res
+
+
+def pid_alive(pid):
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def heavy_lock():
+    """One heavy job (backup or import) at a time: the vault drive collapses with several writers."""
+    f = open(os.path.join(state_dir(), "heavy.lock"), "a+")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as e:
+        if e.errno in (errno.EAGAIN, errno.EACCES):
+            f.seek(0)
+            holder = f.read().strip()
+            f.close()
+            return None, holder
+        raise
+    f.seek(0)
+    f.truncate()
+    f.write("%d %s\n" % (os.getpid(), " ".join(sys.argv[1:3])))
+    f.flush()
+    return f, ""
+
+
+# ------------------------------------------------------------------ status
+def collect(validate=True):
+    ids, ios_note = ios_list()
+    store, store_note = store_read()
+    devs = []
+    for u in ids or []:
+        st, _ = ios_validate(u) if validate else ("unknown", "")
+        if st == "gone":
+            continue
+        info = ios_info(u, st == "trusted")
+        info["pair"] = st
+        info["trusted"] = st == "trusted"
+        rem = store["devices"].get(u)
+        info["remembered"] = rem is not None
+        if rem:
+            info["label"] = rem.get("label") or ""
+            info["last_backup"] = rem.get("last_backup")
+            info["name"] = info["name"] or rem.get("name", "")
+        devs.append(info)
+    for a in android_scan():
+        a = android_enrich(a)
+        rem = store["devices"].get(a["udid"])
+        a["remembered"] = rem is not None
+        a["trusted"] = rem is not None             # Android has no trust dialog for file transfer: Nyxus's own list decides
+        if rem:
+            a["label"] = rem.get("label") or ""
+            a["last_backup"] = rem.get("last_backup")
+        devs.append(a)
+    jobs = jobs_all()
+    for u, j in jobs.items():                         # a "running" job whose runner died is not running
+        if j.get("state") == "running" and not pid_alive(j.get("pid")):
+            j["state"] = "paused"
+            j["note"] = "runner gone; will carry on when started again"
+    st = {"ok": True, "version": VERSION, "updated": now_iso(), "devices": devs,
+          "remembered": store["devices"], "jobs": jobs,
+          "tools": {t: bool(tool(t)) for t in ("idevice_id", "ideviceinfo", "idevicepair", "idevicebackup2",
+                                              "afcclient", "ifuse", "adb", "simple-mtpfs", "jmtpfs", "udevadm")}}
+    notes = [n for n in (ios_note, store_note) if n]
+    if ids is None:
+        notes.append("libimobiledevice not installed: iPhones can't be seen")
+    if notes:
+        st["notes"] = notes
+    return st
+
+
+def publish(st):
+    write_json_atomic(os.path.join(run_dir(), "status.json"), st)
+    return st
+
+
+# ------------------------------------------------------------------ backup
+PROG_OVERALL = re.compile(r"\]\s+(\d{1,3})%\s+Finished")
+PROG_FILE = re.compile(r"\]\s+(\d{1,3})%\s*\(([^/()]+)/([^/()]+)\)")
+RECEIVED = re.compile(r"Received (\d+) files from device")
+GONE_HINTS = ("No device found", "Could not receive from mobilebackup2", "Could not connect to lockdownd",
+              "Could not start service")
+
+
+def verify_backup(bdir):
+    """Structural check of an idevicebackup2 snapshot: Status.plist finished, Manifest.db readable,
+    every file the manifest lists is on disk. -> (ok, detail)"""
+    try:
+        with open(os.path.join(bdir, "Status.plist"), "rb") as f:
+            stp = plistlib.load(f)
+    except (OSError, plistlib.InvalidFileException, ValueError) as e:
+        return False, "Status.plist unreadable (%s)" % e.__class__.__name__
+    if str(stp.get("SnapshotState", "")).lower() != "finished":
+        return False, "snapshot not finished (%s)" % stp.get("SnapshotState")
+    mpath = os.path.join(bdir, "Manifest.db")
+    try:
+        con = sqlite3.connect("file:%s?mode=ro" % mpath, uri=True)
+        rows = con.execute("SELECT fileID FROM Files WHERE flags=1").fetchall()
+        con.close()
+    except sqlite3.Error as e:
+        return False, "Manifest.db unreadable (%s)" % e
+    missing = [r[0] for r in rows if not os.path.isfile(os.path.join(bdir, r[0][:2], r[0]))]
+    if missing:
+        return False, "%d of %d files missing (e.g. %s)" % (len(missing), len(rows), missing[0])
+    return True, "%d files present, snapshot finished" % len(rows)
+
+
+def dir_size(p):
+    n = 0
+    for r, _, fs in os.walk(p):
+        for f in fs:
+            try:
+                n += os.lstat(os.path.join(r, f)).st_size
+            except OSError:
+                pass
+    return n
+
+
+class Backup:
+    def __init__(self, udid, dest, full):
+        self.udid, self.dest, self.full = udid, dest, full
+        self.child = None
+        self.stopping = False
+        prev = job_read(udid)
+        self.j = {"udid": udid, "dest": dest, "state": "running", "phase": "preparing", "percent": 0,
+                  "file_percent": None, "bytes_done": "", "bytes_total": "", "files_received": None,
+                  "started": now_iso(), "updated": now_iso(), "pid": os.getpid(), "safe_to_unplug": False,
+                  "attempts": (int(prev.get("attempts") or 0) + 1) if prev.get("state") in ("paused", "running", "unknown") else 1,
+                  "error": "", "note": ""}
+        if prev.get("state") in ("paused", "running") and prev.get("percent"):
+            self.j["resumed_from"] = prev.get("percent")
+            self.j["first_started"] = prev.get("first_started") or prev.get("started")
+        self._last = 0.0
+
+    def save(self, force=False):
+        t = time.monotonic()
+        if force or t - self._last > 0.5:
+            self.j["updated"] = now_iso()
+            try:
+                write_json_atomic(job_path(self.udid), self.j)
+            except OSError as e:
+                # HF3 (phone-hub-1211-verify): a full or failing state disk must not kill the helper with a traceback
+                # and leave a "running" job behind. Stop the copy; record the error if any write still gets through.
+                self.j["state"] = "failed"
+                self.j["error"] = "disk full" if getattr(e, "errno", None) == 28 else ("state write failed: " + str(e))[:200]
+                self.stopping = True
+                if self.child and self.child.poll() is None:
+                    self.child.terminate()
+                try:
+                    write_json_atomic(job_path(self.udid), self.j)
+                except OSError:
+                    pass
+            self._last = t
+
+    def on_term(self, *_):
+        self.stopping = True
+        if self.child and self.child.poll() is None:
+            self.child.terminate()
+
+    def feed(self, line, tail):
+        tail.append(line)
+        del tail[:-40]
+        m = PROG_OVERALL.search(line)
+        if m:
+            self.j["percent"] = min(100, int(m.group(1)))
+            if self.j["phase"] == "preparing" and self.j["percent"] > 0:
+                self.j["phase"] = "copying"
+            self.save()
+            return
+        m = PROG_FILE.search(line)
+        if m:
+            self.j["file_percent"] = min(100, int(m.group(1)))
+            self.j["bytes_done"], self.j["bytes_total"] = m.group(2).strip(), m.group(3).strip()
+            self.j["phase"] = "copying"
+            self.save()
+            return
+        m = RECEIVED.search(line)
+        if m:
+            self.j["files_received"] = int(m.group(1))
+        if "Receiving files" in line:
+            self.j["phase"] = "copying"
+        self.save()
+
+    def run(self):
+        os.makedirs(self.dest, exist_ok=True)
+        signal.signal(signal.SIGTERM, self.on_term)
+        signal.signal(signal.SIGINT, self.on_term)
+        self.save(force=True)
+        cmd = ["idevicebackup2", "-u", self.udid, "backup"] + (["--full"] if self.full else []) + [self.dest]
+        tail = []
+        try:
+            self.child = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
+        except OSError as e:
+            self.j.update(state="failed", error="could not start idevicebackup2: %s" % e)
+            self.save(force=True)
+            return self.j
+        buf = b""
+        while True:
+            chunk = self.child.stdout.read(4096)
+            if not chunk:
+                break
+            buf += chunk
+            parts = re.split(rb"[\r\n]", buf)
+            buf = parts.pop()
+            for p in parts:
+                if p.strip():
+                    self.feed(p.decode("utf-8", "replace"), tail)
+        if buf.strip():
+            self.feed(buf.decode("utf-8", "replace"), tail)
+        rc = self.child.wait()
+        text = "\n".join(tail)
+        ok_line = "Backup Successful." in text
+        if self.stopping:
+            self.j.update(state="stopped", note="stopped by you; what was copied is kept")
+        elif rc == 0 and ok_line:
+            self.j.update(phase="verifying")
+            self.save(force=True)
+            ok, detail = verify_backup(os.path.join(self.dest, self.udid))
+            if ok:
+                self.j.update(state="done", phase="done", percent=100, safe_to_unplug=True, finished=now_iso(),
+                              verify=detail, size=dir_size(os.path.join(self.dest, self.udid)))
+            else:
+                self.j.update(state="failed", error="backup check failed: " + detail)
+        else:
+            ids, _ = ios_list()
+            gone = ids is not None and self.udid not in ids
+            if gone or any(h in text for h in GONE_HINTS):
+                self.j.update(state="paused", note="phone unplugged; plug it back in to carry on")
+            else:
+                m = re.search(r"(Backup Failed \(Error Code -?\d+\)|ERROR: .*|Backup Aborted\.)", text)
+                self.j.update(state="failed", error=(m.group(1) if m else "idevicebackup2 exit %d" % rc))
+        self.j["rc"] = rc
+        self.j["pid"] = None
+        self.save(force=True)
+        if self.j["state"] == "done":
+            s = Store()
+            d = s.get(self.udid)
+            if d is not None:
+                d["last_backup"] = {"at": self.j["finished"], "dest": self.dest, "size": self.j.get("size"),
+                                    "files": self.j.get("files_received"), "verify": self.j.get("verify")}
+                d["backup_dest"] = self.dest
+            s.close()
+        return self.j
+
+
+def cmd_backup(a):
+    u = check_udid(a.udid)
+    s = Store()
+    rem = s.get(u)
+    s.close(save=False)
+    if rem is None:
+        return out({"ok": False, "error": "not-trusted", "udid": u,
+                    "note": "trust this phone first (pair); Nyxus never backs up a phone it doesn't trust"}, 3)
+    st, txt = ios_validate(u)
+    if st != "trusted":
+        return out({"ok": False, "error": "pair-" + st, "udid": u, "detail": txt[:200]}, 3)
+    dest = a.dest or rem.get("backup_dest") or os.environ.get("NYXUS_PHONE_BACKUP_DIR")
+    if a.resume and not a.dest:
+        dest = job_read(u).get("dest") or dest
+    if not dest:
+        return out({"ok": False, "error": "no-dest", "note": "give --dest DIR the first time"}, 2)
+    dest = os.path.abspath(dest)
+    away = drive_away(dest)
+    if not away:
+        try:
+            os.makedirs(dest, exist_ok=True)
+        except OSError:                         # a USB drive that was pulled: its folder under /run/media is gone
+            away = os.path.dirname(dest)
+    if away:
+        return out({"ok": False, "error": "no-drive", "udid": u, "path": dest, "drive": away,
+                    "note": "the drive for the backup folder is not there; nothing was copied"}, 2)
+    lk, holder = heavy_lock()
+    if lk is None:
+        return out({"ok": False, "error": "busy", "holder": holder,
+                    "note": "another backup or import is running; one at a time"}, 4)
+    try:
+        j = Backup(u, dest, a.full).run()
+    finally:
+        lk.close()
+    return out({"ok": j["state"] == "done", "job": j}, 0 if j["state"] == "done" else 5)
+
+
+def cmd_stop(a):
+    u = check_udid(a.udid)
+    j = job_read(u)
+    if j.get("state") != "running" or not pid_alive(j.get("pid")):
+        ij, _ = read_json(os.path.join(state_dir(), "jobs", "import-" + u + ".json"), {})
+        if ij.get("state") == "running" and pid_alive(ij.get("pid")):
+            if ij.get("mode") == "apply":
+                return out({"ok": False, "error": "apply-not-stoppable", "job": ij,
+                            "note": "copying into the vault finishes its checked set; nothing is half-done"}, 1)
+            os.kill(int(ij["pid"]), signal.SIGTERM)
+            return out({"ok": True, "signalled": ij["pid"], "import": True})
+        return out({"ok": False, "error": "not-running", "job": j}, 1)
+    # Only the runner pid this tool itself recorded; the runner stops its own child and records "stopped".
+    os.kill(int(j["pid"]), signal.SIGTERM)
+    return out({"ok": True, "signalled": j["pid"]})
+
+
+# ------------------------------------------------------------------ import (organizer)
+def organizer_path():
+    for p in (os.environ.get("NYXUS_PHONE_ORGANIZER"),
+              os.path.join(os.path.dirname(os.path.realpath(__file__)), "phone-organize.py"),
+              "/usr/local/libexec/nyxus/phone-organize.py"):
+        if p and os.path.isfile(p):
+            return p
+    return None
+
+
+def plan_counts(outdir):
+    cats, skipped = {}, 0
+    p = os.path.join(outdir, "plan.tsv")
+    try:
+        with open(p, encoding="utf-8") as f:
+            hdr = f.readline().rstrip("\n").split("\t")
+            ix = {k: i for i, k in enumerate(hdr)}
+            for line in f:
+                c = line.rstrip("\n").split("\t")
+                if len(c) < len(hdr):
+                    continue
+                if not c[ix["dst"]]:
+                    skipped += 1
+                    continue
+                k = c[ix["category"]]
+                e = cats.setdefault(k, {"files": 0, "bytes": 0, "years": {}})
+                e["files"] += 1
+                e["bytes"] += _int(c[ix["size"]]) or 0
+                y = (c[ix["date"]] if "date" in ix else "")[:4]
+                if y.isdigit():
+                    e["years"][y] = e["years"].get(y, 0) + 1
+    except (OSError, KeyError):
+        return None, None
+    return cats, skipped
+
+
+def cmd_import(a):
+    u = check_udid(a.udid)
+    org = organizer_path()
+    if not org:
+        return out({"ok": False, "error": "no-organizer", "note": "set NYXUS_PHONE_ORGANIZER"}, 2)
+    away = drive_away(a.vault)
+    if away:
+        return out({"ok": False, "error": "no-vault", "vault": os.path.abspath(a.vault), "drive": away}, 2)
+    s = Store()
+    rem = s.get(u) or {}
+    s.close(save=False)
+    bk = a.backup or (os.path.join(rem["last_backup"]["dest"], u) if rem.get("last_backup") else None)
+    if not bk or not os.path.isfile(os.path.join(bk, "Manifest.db")):
+        return out({"ok": False, "error": "no-backup", "backup": bk, "note": "back the phone up first"}, 3)
+    vault, outdir = os.path.abspath(a.vault), os.path.abspath(a.out)
+    if not os.path.isdir(vault):
+        return out({"ok": False, "error": "no-vault", "vault": vault}, 2)
+    if os.path.commonpath([outdir, vault]) == vault:
+        return out({"ok": False, "error": "out-inside-vault", "note": "plan/manifest go outside the vault"}, 2)
+    os.makedirs(outdir, exist_ok=True)
+    lk, holder = heavy_lock()
+    if lk is None:
+        return out({"ok": False, "error": "busy", "holder": holder}, 4)
+    ip = os.path.join(state_dir(), "jobs", "import-" + u + ".json")
+    j = {"udid": u, "state": "running", "mode": "apply" if a.apply else "plan", "vault": vault, "out": outdir,
+         "backup": bk, "started": now_iso(), "pid": os.getpid()}
+    write_json_atomic(ip, j)
+    stopped = []
+    child = []
+
+    def on_term(*_):
+        # A PLAN only reads the backup and writes into --out (outside the vault): stopping it is always safe.
+        # An APPLY copies into the vault and writes its manifest at the very end, so it is never cut short:
+        # the request is recorded and the apply finishes its (md5-checked) copy set.
+        if a.apply:
+            j["stop_requested"] = now_iso()
+            write_json_atomic(ip, j)
+            return
+        stopped.append(1)
+        if child and child[0].poll() is None:
+            child[0].terminate()               # our own child only
+    signal.signal(signal.SIGTERM, on_term)
+    signal.signal(signal.SIGINT, on_term)
+    try:
+        cmd = [sys.executable, "-I", org, "apply" if a.apply else "plan", "--vault", vault, "--out", outdir,
+               "--backup", bk, "--scratch", os.path.join(outdir, "scratch")]
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+        child.append(p)
+        if stopped:
+            p.terminate()
+        text, _ = p.communicate()
+    finally:
+        lk.close()
+    text = text or ""
+    if stopped:
+        j.update(state="stopped", finished=now_iso(), rc=p.returncode, pid=None, phone_touched=False,
+                 note="stopped by you before anything was copied; the vault is unchanged")
+        write_json_atomic(ip, j)
+        return out({"ok": False, "error": "stopped", "job": j}, 7)
+    cats, skipped = plan_counts(outdir)
+    m = re.search(r"verify: ok=(\d+) bad=(\d+)", text)
+    j.update(state="done" if p.returncode == 0 else "failed", finished=now_iso(), rc=p.returncode, pid=None,
+             categories=cats, skipped=skipped, tail=text.strip().splitlines()[-12:],
+             verified_ok=int(m.group(1)) if m else None, verified_bad=int(m.group(2)) if m else None,
+             phone_touched=False)
+    if p.returncode != 0:
+        j["error"] = (text.strip().splitlines() or ["organizer exit %d" % p.returncode])[-1][:300]
+    write_json_atomic(ip, j)
+    if p.returncode == 0 and a.apply:
+        s = Store()
+        d = s.get(u)
+        if d is not None:
+            d["last_import"] = {"at": j["finished"], "vault": vault, "verified_ok": j["verified_ok"]}
+        s.close()
+    return out({"ok": p.returncode == 0, "job": j}, 0 if p.returncode == 0 else 5)
+
+
+# ------------------------------------------------------------------ AFC (read-only)
+def afc(udid, *args, timeout=60):
+    if not args or args[0] not in AFC_ALLOWED:
+        raise SystemExit(out({"ok": False, "error": "afc-refused", "cmd": list(args[:1])}, 2))
+    return run(["afcclient", "-u", udid] + list(args), timeout=timeout)
+
+
+def clean_remote(path):
+    """an absolute phone path that can't climb above / (AFC is jailed anyway; this keeps reports honest)"""
+    p = posixpath.normpath("/" + (path or "/").replace("\x00", ""))
+    return "/" + p.lstrip("/")
+
+
+def cmd_ls(a):
+    u = check_udid(a.udid)
+    if validate_or_refuse(u):
+        return 3
+    rc, t = afc(u, "ls", "-l", clean_remote(a.path))
+    if rc:
+        return out({"ok": False, "error": "afc", "detail": t.strip()[:300]}, 5)
+    return out({"ok": True, "path": clean_remote(a.path), "entries": [x for x in t.splitlines() if x.strip()]})
+
+
+def md5_file(p):
+    h = hashlib.md5()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def cmd_pull(a):
+    u = check_udid(a.udid)
+    if validate_or_refuse(u):
+        return 3
+    rp = clean_remote(a.remote)
+    os.makedirs(a.localdir, exist_ok=True)
+    dst = os.path.join(os.path.abspath(a.localdir), os.path.basename(rp) or "file")
+    if os.path.exists(dst):
+        return out({"ok": False, "error": "exists", "dst": dst, "note": "never overwrites"}, 2)
+    rc, t = afc(u, "get", rp, dst, timeout=3600)
+    if rc or not os.path.isfile(dst):
+        return out({"ok": False, "error": "afc", "detail": (t or "").strip()[:300]}, 5)
+    rc2, info = afc(u, "info", rp)
+    m = re.search(r"st_size:\s*(\d+)", info or "")
+    size = os.path.getsize(dst)
+    ok = m is None or int(m.group(1)) == size
+    return out({"ok": ok, "dst": dst, "size": size, "md5": md5_file(dst),
+                "remote_size": int(m.group(1)) if m else None}, 0 if ok else 5)
+
+
+def validate_or_refuse(u):
+    st, txt = ios_validate(u)
+    if st != "trusted":
+        out({"ok": False, "error": "pair-" + st, "udid": u})
+        return True
+    return False
+
+
+# ------------------------------------------------------------------ pair / trust
+def android_remember(serial):
+    """Android: plain file transfer (MTP) has no trust dialog, so trusting is Nyxus's own choice to remember it."""
+    for d in android_scan():
+        if d["udid"] == serial:
+            d = android_enrich(d)
+            s = Store()
+            r = s.remember(serial, {"kind": "android", "name": d.get("name"), "os_version": d.get("os_version"),
+                                    "model": d.get("maker")})
+            s.close()
+            return out({"ok": True, "udid": serial, "state": "trusted", "tries": 1, "remembered": r})
+    return out({"ok": False, "udid": serial, "state": "gone", "tries": 1}, 6)
+
+
+def cmd_pair(a):
+    if not UDID_RE.match(a.udid or "") and SERIAL_RE.match(a.udid or ""):
+        return android_remember(a.udid)
+    u = check_udid(a.udid)
+    pf = os.path.join(state_dir(), "pair-%s.json" % u)
+    deadline = time.monotonic() + max(0.0, a.wait)
+    tries = 0
+    while True:
+        tries += 1
+        rc, t = run(["idevicepair", "-u", u, "pair"])
+        st = pair_state(t, rc)
+        write_json_atomic(pf, {"udid": u, "state": st, "tries": tries, "updated": now_iso(), "detail": t.strip()[:200]})
+        if st in ("trusted", "refused", "gone", "unsupported") or time.monotonic() >= deadline:
+            break
+        time.sleep(min(a.interval, max(0.05, deadline - time.monotonic())))
+    res = {"ok": st == "trusted", "udid": u, "state": st, "tries": tries}
+    if st == "trusted":
+        info = ios_info(u, True)
+        s = Store()
+        res["remembered"] = s.remember(u, info)
+        s.close()
+    return out(res, 0 if st == "trusted" else 6)
+
+
+def cmd_validate(a):
+    u = check_udid(a.udid)
+    st, t = ios_validate(u)
+    return out({"ok": st == "trusted", "udid": u, "state": st, "detail": t[:200]}, 0 if st == "trusted" else 6)
+
+
+def cmd_forget(a):
+    u = check_udid(a.udid) if UDID_RE.match(a.udid) else a.udid
+    s = Store()
+    done = s.forget(u)
+    s.close()
+    return out({"ok": done, "udid": u, "note": "Nyxus no longer trusts it; the phone and existing backups are untouched"},
+               0 if done else 1)
+
+
+def cmd_rename(a):
+    s = Store()
+    d = s.get(a.udid)
+    if d is not None:
+        d["label"] = a.name[:80]
+    s.close()
+    return out({"ok": d is not None, "udid": a.udid}, 0 if d is not None else 1)
+
+
+def cmd_info(a):
+    st = collect()
+    for d in st["devices"]:
+        if d["udid"] == a.udid:
+            return out({"ok": True, "device": d, "job": st["jobs"].get(a.udid)})
+    return out({"ok": False, "error": "not-connected", "udid": a.udid,
+                "remembered": st["remembered"].get(a.udid)}, 1)
+
+
+def cmd_status(a):
+    st = publish(collect())
+    return out(st)
+
+
+# ------------------------------------------------------------------ watch (event loop for the shell)
+def emit(ev, **kw):
+    kw.update(event=ev, at=now_iso())
+    sys.stdout.write(json.dumps(kw, sort_keys=True) + "\n")
+    sys.stdout.flush()
+
+
+def cmd_watch(a):
+    mon = None
+    if tool("udevadm") and not a.no_udev:
+        try:
+            mon = subprocess.Popen(["udevadm", "monitor", "--udev", "--subsystem-match=usb"],
+                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        except OSError:
+            mon = None
+    prev, prev_jobs, i = {}, {}, 0
+    emit("watch-start", udev=mon is not None)
+    try:
+        while True:
+            st = publish(collect())
+            cur = {d["udid"]: d for d in st["devices"]}
+            for u, d in cur.items():
+                if u not in prev:
+                    emit("connected", udid=u, kind=d["kind"], name=d.get("label") or d.get("name"),
+                         trusted=d.get("trusted"), pair=d.get("pair"), remembered=d.get("remembered"),
+                         battery=d.get("battery"))
+                    if d.get("trusted") and d.get("remembered"):
+                        s = Store(); s.seen(u); s.close()
+                    j = st["jobs"].get(u) or {}
+                    if a.auto_resume and d.get("trusted") and j.get("state") == "paused" and drive_away(j.get("dest") or "/"):
+                        emit("backup-waiting-drive", udid=u, path=j.get("dest"), percent=j.get("percent"))
+                    elif a.auto_resume and d.get("trusted") and j.get("state") == "paused":
+                        subprocess.Popen([sys.executable, os.path.realpath(__file__), "backup", u, "--resume"],
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                        emit("backup-resuming", udid=u, from_percent=j.get("percent"))
+                elif prev[u].get("pair") != d.get("pair"):
+                    emit("trust-changed", udid=u, pair=d.get("pair"), trusted=d.get("trusted"))
+            for u in prev:
+                if u not in cur:
+                    emit("disconnected", udid=u, during_backup=(st["jobs"].get(u) or {}).get("state") == "running")
+            for u, j in st["jobs"].items():
+                old = (prev_jobs.get(u) or {}).get("state")
+                if i > 0 and old != j.get("state"):
+                    ev = {"done": "safe-to-unplug", "paused": "backup-paused", "failed": "backup-failed",
+                          "running": "backup-running", "stopped": "backup-stopped"}.get(j.get("state"), "job-changed")
+                    emit(ev, udid=u, percent=j.get("percent"), note=j.get("note") or j.get("error") or "")
+            prev, prev_jobs = cur, st["jobs"]
+            i += 1
+            if a.iterations and i >= a.iterations:
+                break
+            if mon is not None:            # wake on a USB event, or after --poll seconds anyway
+                r, _, _ = select.select([mon.stdout], [], [], a.poll)
+                if r:
+                    mon.stdout.readline()
+                    time.sleep(0.6)        # usbmuxd needs a moment after the kernel event
+            else:
+                time.sleep(a.poll)
+    finally:
+        if mon is not None and mon.poll() is None:
+            mon.terminate()                # our own child only
+    return 0
+
+
+# ------------------------------------------------------------------ main
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="nyxus-phone-usb", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    sp.add_parser("status").set_defaults(fn=cmd_status)
+    for n, fn in (("info", cmd_info), ("validate", cmd_validate), ("forget", cmd_forget), ("stop", cmd_stop)):
+        p = sp.add_parser(n); p.add_argument("udid"); p.set_defaults(fn=fn)
+    p = sp.add_parser("rename"); p.add_argument("udid"); p.add_argument("name"); p.set_defaults(fn=cmd_rename)
+    p = sp.add_parser("pair"); p.add_argument("udid"); p.add_argument("--wait", type=float, default=0)
+    p.add_argument("--interval", type=float, default=2.0); p.set_defaults(fn=cmd_pair)
+    p = sp.add_parser("backup"); p.add_argument("udid"); p.add_argument("--dest"); p.add_argument("--full", action="store_true")
+    p.add_argument("--resume", action="store_true"); p.set_defaults(fn=cmd_backup)
+    p = sp.add_parser("import"); p.add_argument("udid"); p.add_argument("--vault", required=True)
+    p.add_argument("--out", required=True); p.add_argument("--backup"); p.add_argument("--apply", action="store_true")
+    p.set_defaults(fn=cmd_import)
+    p = sp.add_parser("ls"); p.add_argument("udid"); p.add_argument("path", nargs="?", default="/"); p.set_defaults(fn=cmd_ls)
+    p = sp.add_parser("pull"); p.add_argument("udid"); p.add_argument("remote"); p.add_argument("localdir"); p.set_defaults(fn=cmd_pull)
+    p = sp.add_parser("watch"); p.add_argument("--poll", type=float, default=3.0); p.add_argument("--iterations", type=int, default=0)
+    p.add_argument("--auto-resume", action="store_true"); p.add_argument("--no-udev", action="store_true"); p.set_defaults(fn=cmd_watch)
+    a = ap.parse_args(argv)
+    return a.fn(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

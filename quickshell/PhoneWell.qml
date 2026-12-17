@@ -6,7 +6,8 @@ Item {
     id: w
     property real radius: Theme.r1
     default property alias content: inner.data
-    MxWell { visible: !Theme.mxBleed; anchors.fill: parent; radius: w.radius }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: MxWell { radius: w.radius } }
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: w.height <= 40 ? "chip" : "deep"; plain: w.width >= 120 && w.height >= 64; radius: w.radius; wear: w.height > 40 }
     Item { id: inner; anchors.fill: parent }
 }

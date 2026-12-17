@@ -55,7 +55,9 @@ PanelWindow {
                                   || (nw.host ? nw.host.noteSavePending : false)
 
     screen: nw.host ? nw.host.deskScreen : null
-    visible: !!nw.host && nw.host.deskShown && nw.ent !== null && nw.page >= 0
+    // Q-010f: a note is mapped again after an unplug closes it (see SurfaceKeeper.qml)
+    SurfaceKeeper { id: noteKeep; window: nw }
+    visible: noteKeep.gen >= 0 && !!nw.host && nw.host.deskShown && nw.ent !== null && nw.page >= 0
     anchors { top: true; left: true }
     margins { left: nw.ent ? nw.ent.x : 0; top: nw.ent ? nw.ent.y : 0 }
     implicitWidth: nw.sizing ? nw.liveW : (nw.ent ? nw.ent.w : 280)

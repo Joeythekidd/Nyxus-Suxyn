@@ -3603,3 +3603,205 @@ Analog watch or digital numerals	Montre analogique ou chiffres numériques
 Seconds hand	Trotteuse
 Beat (8 a second), sweep, tick or hidden	Mécanique (8 par seconde), continue, par seconde ou masquée
 Hidden	Masquée
+Pause the bar animation when you're away	Mettre en pause l'animation de la barre en votre absence
+Holds still after 5 minutes with no input or music, and carries on when you're back	S'immobilise après 5 minutes sans activité ni musique, et reprend à votre retour
+Off · the swirls keep moving while you're away	Désactivé · les volutes continuent de bouger en votre absence
+Graphics quality	Qualité graphique
+A lower setting draws the moving parts less often, so a slower computer stays quick. The look stays the same.	Un réglage plus bas dessine moins souvent les parties animées, pour qu'un ordinateur lent reste réactif. L'apparence ne change pas.
+Quality	Qualité
+Balanced	Équilibrée
+Still stars, calmer and softer bar fog	Étoiles immobiles, brume de la barre plus calme et plus douce
+Stars and bar fog move at about half the rate	Les étoiles et la brume de la barre sont dessinées deux fois moins souvent
+Everything at its full rate	Tout à plein rythme
+Suggested for this computer	Conseillée pour cet ordinateur
+Draws the desktop	Dessine le bureau
+%1 GB of memory	%1 Go de mémoire
+Below what Nyxus needs	En dessous de ce que Nyxus demande
+It needs 8 GB of memory and has %1	Il faut 8 Go de mémoire, il y en a %1
+Its graphics driver is too old (%1, needs %2)	Son pilote graphique est trop ancien (%1, il faut %2)
+It needs a graphics card with a loaded driver	Il faut une carte graphique avec son pilote chargé
+Could not read the graphics hardware.	Impossible de lire le matériel graphique.
+Graphics, processor and memory all allow it	Les graphismes, le processeur et la mémoire le permettent
+No graphics card was found	Aucune carte graphique trouvée
+This is a virtual machine	Ceci est une machine virtuelle
+The graphics card has no driver loaded	La carte graphique n'a pas de pilote chargé
+The processor is doing the graphics work	Le processeur fait le travail graphique
+The graphics card only has an older driver	La carte graphique n'a qu'un ancien pilote
+The graphics are an older generation	Les graphismes sont d'une génération plus ancienne
+The graphics card has little memory of its own	La carte graphique a peu de mémoire propre
+The built-in graphics are small or a few years old	Les graphismes intégrés sont modestes ou datent de quelques années
+The screens have a lot of pixels for built-in graphics	Les écrans ont beaucoup de pixels pour des graphismes intégrés
+The processor can do few things at once	Le processeur peut faire peu de choses à la fois
+The processor is an early or low-power model	Le processeur est un modèle ancien ou basse consommation
+The processor has few cores	Le processeur a peu de cœurs
+There is little memory	Il y a peu de mémoire
+There is a moderate amount of memory	Il y a une quantité moyenne de mémoire
+Part of the hardware could not be recognised	Une partie du matériel n'a pas été reconnue
+Built-in display	Écran intégré
+the built-in display	l’écran intégré
+the display	l’écran
+These screens do not touch: the pointer cannot cross the gap	Ces écrans ne se touchent pas : le pointeur ne peut pas franchir l’espace
+Two screens are on top of each other	Deux écrans se chevauchent
+%1 shows a copy of %2	%1 affiche une copie de %2
+%1 is to the right of %2	%1 est à droite de %2
+%1 is to the left of %2	%1 est à gauche de %2
+%1 is below %2	%1 est en dessous de %2
+%1 is above %2	%1 est au-dessus de %2
+tops in line	hauts alignés
+bottoms in line	bas alignés
+centres in line	centres alignés
+left edges in line	bords gauches alignés
+right edges in line	bords droits alignés
+%1 screens · drag one to where it stands on your desk	%1 écrans · faites-en glisser un là où il se trouve sur votre bureau
+Screen %1, %2. Arrow keys move it.	Écran %1, %2. Les flèches le déplacent.
+The screens must touch before this can be applied	Les écrans doivent se toucher avant de pouvoir appliquer
+Join the screens	Joindre les écrans
+Drag a screen to where it stands on your desk; screens snap together. Nothing changes until you apply, and a layout you cannot use goes back by itself after 15 seconds.	Faites glisser un écran là où il se trouve sur votre bureau ; les écrans s’aimantent. Rien ne change avant d’appliquer, et une disposition inutilisable revient d’elle-même après 15 secondes.
+Set a timer	Régler un minuteur
+Timer length, %1. Arrow keys change the minutes.	Durée du minuteur, %1. Les flèches changent les minutes.
+Paused · click to go on	En pause · cliquez pour reprendre
+Drag the ring · click to start	Faites glisser l’anneau · cliquez pour démarrer
+Drag the ring, pick a length above or tap a preset. Run as many as you like; each one can be paused, extended and restarted, and they ring with this window closed.	Faites glisser l’anneau, choisissez une durée ci-dessus ou touchez un préréglage. Lancez-en autant que vous voulez ; chacun peut être mis en pause, prolongé et relancé, et ils sonnent même fenêtre fermée.
+Stopwatch, %1	Chronomètre, %1
+Space · L laps · R resets	Espace · L tour · R remet à zéro
+%1 of %2 boards are fine	%1 tableaux sur %2 vont bien
+of %1 fine	sur %1 vont bien
+checking	vérification
+fine · open	tout va bien · ouvrir
+needs you · open	a besoin de vous · ouvrir
+just now	à l’instant
+The battery's day	La journée de la batterie
+No history	Pas d’historique
+Read from the power service's own record. A gap is time the computer was off or asleep.	Lu dans le registre du service d’alimentation. Un vide est un moment où l’ordinateur était éteint ou en veille.
+in this stretch	sur cette période
+Lowest	Minimum
+Last full	Dernière charge complète
+not in this stretch	pas sur cette période
+Once	Une fois
+%1 times	%1 fois
+6 h	6 h
+24 h	24 h
+3 days	3 jours
+full	pleine
+plugged in, not charging	branché, sans charge
+no reading	pas de relevé
+Battery charge over time	Charge de la batterie dans le temps
+Lowest %1% at %2	Minimum %1 % à %2
+No readings yet	Pas encore de relevés
+limit %1%	limite %1 %
+%1 · %2% · %3	%1 · %2 % · %3
+No readings in this stretch yet	Pas encore de relevés sur cette période
+Point at the line for a reading	Pointez la ligne pour lire une valeur
+Airplane mode: every radio is off	Mode avion : toutes les radios sont coupées
+Not joined to a network	Connecté à aucun réseau
+Joined, but the network gave no way out	Connecté, mais le réseau n’a donné aucune sortie
+The network wants a sign-in before it lets you out	Le réseau demande une connexion avant de vous laisser sortir
+The router answers, but nothing reaches the internet	Le routeur répond, mais rien n’atteint Internet
+Online, all the way	En ligne, jusqu’au bout
+Checking the way out…	Vérification de la sortie…
+The way out to the internet	La sortie vers Internet
+radios off	radios coupées
+not joined	non connecté
+Cable	Câble
+online	en ligne
+sign-in needed	connexion requise
+no internet	pas d’Internet
+checking…	vérification…
+no address yet	pas encore d’adresse
+Router	Routeur
+no way out	aucune sortie
+the way out	la sortie
+Reached	Atteint
+Behind a sign-in	Derrière une connexion
+Not reached	Non atteint
+names from %1	noms depuis %1
+The way out	La sortie
+Connected through the router	Connecté par le routeur
+not tested	non testé
+Not tested	Non testé
+%1 Mb/s	%1 Mb/s
+%1 inch	%1 pouces
+%1 Hz	%1 Hz
+Your day	Votre journée
+Your day · comparing	Votre journée · comparaison
+No hour when everyone is up	Aucune heure où tout le monde est éveillé
+Everyone is up %1 – %2	Tout le monde est éveillé %1 – %2
+Next	Suivante
+None set	Aucune réglée
+Rings in	Sonne dans
+Alarms	Alarmes
+All off	Toutes éteintes
+Switch one on, or make a new one, and it shows on the ring.	Activez-en une, ou créez-en une nouvelle, et elle apparaîtra sur l’anneau.
+An hour back	Une heure en arrière
+An hour forward	Une heure en avant
+%1 on	%1 actifs
+Which gestures exist is set in the desktop's own configuration. This shows the ones that are on; how the swipe feels is set here.	Les gestes disponibles sont définis dans la configuration du bureau. On voit ici ceux qui sont actifs ; la sensation du balayage se règle ici.
+This forecast	Ces prévisions
+bars · line	barres · ligne
+What it says	Ce qu'elle dit
+System events	Événements système
+%1 of %2 on	%1 sur %2 activés
+Every hour	Chaque heure
+Morning and evening	Matin et soir
+Jokes	Blagues
+Check-ins	Petits points
+Updates waiting	Mises à jour en attente
+Restart needed	Redémarrage nécessaire
+Heat	Chaleur
+Voice	Voix
+Jokes per hour	Blagues par heure
+Stay quiet while music plays	Se taire pendant la musique
+Which voice speaks on the HomePod	Quelle voix parle sur le HomePod
+Short and useful, spoken once when it happens.	Court et utile, dit une fois quand cela arrive.
+System events is off under What it says, so none of these speak.	Événements système est désactivé dans Ce qu'elle dit, donc aucun de ceux-ci ne parle.
+Personality	Personnalité
+Smart-ass	Petit malin
+Plain	Simple
+How the voice talks to you when it is not an alert. Urgent alerts are always plain and quick. Everything is made on this laptop; nothing it sees or says is saved or sent anywhere.	Comment la voix vous parle quand ce n'est pas une alerte. Les alertes urgentes restent simples et rapides. Tout est fait sur cet ordinateur ; rien de ce qu'elle voit ou dit n'est enregistré ni envoyé ailleurs.
+Attitude	Attitude
+Smart-ass gives you a hard time about the time, the weather and what you are doing. Plain just says it.	Petit malin vous taquine sur l'heure, la météo et ce que vous faites. Simple le dit, sans plus.
+Performing voice	Voix expressive
+Laughs, sighs and sings for real. The first line after a quiet spell takes a few seconds. While a game is using the graphics card the classic voice fills in.	Elle rit, soupire et chante pour de vrai. La première phrase après un moment de silence prend quelques secondes. Quand un jeu utilise la carte graphique, la voix classique prend le relais.
+Performing	Expressive
+Performer	Interprète
+Who the performing voice sounds like	À qui ressemble la voix expressive
+Stock	D'origine
+Swearing	Gros mots
+Roasts, joke reactions and sing-alongs with the gloves off	Vannes, réactions aux blagues et chansons sans retenue
+Keeps it clean	Reste poli
+What it may mention	Ce qu'elle peut mentionner
+App only: just the kind of app in front. Names: the game, song, video or site. Everything: page titles and commands too. Passwords, banking, mail, private chats and private windows are never read.	App seule : seulement le type d'app au premier plan. Noms : le jeu, la chanson, la vidéo ou le site. Tout : aussi les titres de pages et les commandes. Mots de passe, banque, courrier, discussions privées et fenêtres privées ne sont jamais lus.
+App only	App seule
+Names	Noms
+Jokes are unrated and never repeat until the whole bank has been used. Check-ins and sing-alongs follow "What it may mention" above.	Les blagues sont sans filtre et ne se répètent pas avant d'avoir épuisé toute la banque. Les petits mots et les chansons suivent « Ce qu'elle peut mentionner », ci-dessus.
+Sing-alongs	Elle chante
+Now and then it sings a piece of the song playing on this laptop, badly, and cracks up	De temps en temps elle chante un bout de la chanson en cours sur cet ordinateur, mal, et éclate de rire
+Mack (70s smooth)	Mack (velours des années 70)
+Mack, lower	Mack, plus grave
+Alan (British)	Alan (britannique)
+Northern	Du nord
+Deep	Profonde
+Gravel	Rocailleuse
+Cori	Cori
+Amy	Amy
+Who the performing voice sounds like; Mack also talks the 70s talk	À qui ressemble la voix expressive ; Mack parle aussi comme dans les années 70
+Laughs, sighs and sings for real; the first line after a quiet spell takes a few seconds	Elle rit, soupire et chante pour de vrai ; la première phrase après un moment de silence prend quelques secondes
+Passwords, banking, mail, private chats and private windows are never read	Mots de passe, banque, courrier, discussions privées et fenêtres privées ne sont jamais lus
+American 1	Américain 1
+American 1, deeper	Américain 1, plus grave
+American 2	Américain 2
+American 2, deeper	Américain 2, plus grave
+Canadian	Canadien
+Scottish	Écossais
+Indian	Indien
+Copies of real recorded voices, made on this laptop	Copies de vraies voix enregistrées, faites sur cet ordinateur
+Surprise me	Surprends-moi
+Copies of real recorded voices; Surprise me switches between Stock and Indian by the day	Copies de vraies voix enregistrées ; Surprends-moi alterne entre D'origine et Indien selon le jour
+A bit of Polish	Un peu de polonais
+Here and there it says something in Polish, or yells about what you are doing, laughs, and will not tell you what it meant	De temps en temps elle dit quelque chose en polonais, ou crie à propos de ce que vous faites, rit et refuse de dire ce que ça voulait dire
+Still finishing the previous check	Fin de la vérification précédente
+The check for this restore point starts as soon as the earlier one is done.	La vérification de ce point de restauration commence dès que la précédente est terminée.
+Applying - cannot be cancelled	Application en cours, annulation impossible
+Checking what would change…	Vérification de ce qui changerait…
+Stop checking	Arrêter la vérification
+Nothing has been changed.	Rien n’a été modifié.

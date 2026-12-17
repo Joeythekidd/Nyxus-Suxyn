@@ -457,12 +457,42 @@ Singleton {
     }
 
     // ── actions ──────────────────────────────────────────────────────────
+    // winbar-1212 THE JUMP. Raising a window from its bar must not move the pointer: the hand is ON the bar, with a
+    // button down. Hyprland's focuswindow always ends by warping the pointer to the middle of the window it focused
+    // (v0.56.2 src/config/shared/actions/ConfigActions.cpp, Actions::focus: fullWindowFocus(...); window->warpCursor();
+    // only cursor:no_warps stops it, src/pointer/PointerController.cpp). So a press on the bar of a window that was
+    // not in front threw the pointer to the middle of that window, the next motion was far past the drag slop, and
+    // the window was dragged by that jump (and a right-click menu opened where the pointer had been thrown to).
+    // The focus is asked for with warping held off for that one request, and put back as it was in the same
+    // request; nothing in the compositor's config files is touched and nothing stays changed.
+    property int quietFocuses: 0
+    property int warpRestores: 0
+    function _focusQuiet(a) {
+        deco.quietFocuses++;
+        WinCtl.ask("j/getoption cursor:no_warps", function (t) {
+            var o = WinCtl._json(t);
+            var was = (o && typeof o["int"] === "number") ? o["int"] : 0;
+            var go = "dispatch focuswindow address:" + a + ";dispatch alterzorder top,address:" + a;
+            WinCtl.ask("[[BATCH]]" + (was ? go : "keyword cursor:no_warps 1;" + go + ";keyword cursor:no_warps 0"), function () {
+                // safety net: whatever happened to the batch (a window that closed meanwhile, a dropped socket), the option
+                // must end up as it was. Read it back and put it right if it is not; never leave warping off.
+                WinCtl.ask("j/getoption cursor:no_warps", function (t2) {
+                    var o2 = WinCtl._json(t2);
+                    var now = (o2 && typeof o2["int"] === "number") ? o2["int"] : was;
+                    if (now !== was) { deco.warpRestores++; WinCtl.ask("keyword cursor:no_warps " + was, null); }
+                });
+            });
+            WinCtl.touch();
+        });
+    }
+    // true when the window had to be focused (so a pointer jump right after this is the compositor's, not the hand's)
     function raise(a) {
         a = WinCtl.addr(a);
-        if (!a) return;
-        if (WinCtl.activeAddr !== a) WinCtl.d("focuswindow address:" + a);
+        if (!a) return false;
+        if (WinCtl.activeAddr !== a) { deco._focusQuiet(a); return true; }
         WinCtl.d("alterzorder top,address:" + a);
         WinCtl.touch();
+        return false;
     }
     function lower(a) {
         a = WinCtl.addr(a);
@@ -492,24 +522,42 @@ Singleton {
         onTriggered: if (Date.now() - deco._flushedAt > 40) deco.flush()
     }
     readonly property int dragSlop: 5
+    // winbar-1212: no hand moves this far between two pointer events before it has even left the slop. A first
+    // motion further than this from a press that focused its window is the compositor having moved the pointer
+    // after all (a build or a setting the quiet focus above does not cover): the drag is re-based there and the
+    // window stays where it is.
+    readonly property int jumpPx: 64
+    // an edge zone only counts once the bar has really been dragged: a click with a shaky hand on a bar that sits
+    // at the top of the screen is a click, not "maximise" (the pointer is already inside the top zone there)
+    readonly property int zoneArmPx: 24
+    property int jumpsCaught: 0
 
     function press(a, px, py) {
         a = WinCtl.addr(a);
         var w = WinCtl.byAddr[a];
         if (!w) return;
-        deco.raise(a);
+        var focused = deco.raise(a);
         WinCtl._dragOff = true;         // this press is ours (the button's own event may come before or after)
         WinCtl.drag = null;
         deco.drag = { addr: a, px: px, py: py, ox: w.x, oy: w.y, x: w.x, y: w.y, w: w.w, h: w.h,
-                      moved: false, sentX: w.x, sentY: w.y, zone: "", mon: null, pre: null, home: w.mon };
+                      moved: false, sentX: w.x, sentY: w.y, zone: "", mon: null, pre: null, home: w.mon,
+                      settle: focused, armed: false };
     }
     function motion(px, py) {
         if (!deco.drag) return;
         // a NEW object every time: assigning the same object back to a `var` property announces nothing, and
         // `dragging` (and with it the frame-synced sending) would never learn that the drag began
         var d = Object.assign({}, deco.drag);
+        var far = Math.abs(px - d.px) + Math.abs(py - d.py);
         if (!d.moved) {
-            if (Math.abs(px - d.px) + Math.abs(py - d.py) < deco.dragSlop) return;
+            if (d.settle && far > deco.jumpPx) {
+                d.px = px; d.py = py; d.settle = false;
+                deco.jumpsCaught++;
+                deco.drag = d;
+                return;
+            }
+            if (far < deco.dragSlop) return;
+            d.settle = false;
             d.moved = true;
             deco.drags++;
             var w = WinCtl.byAddr[d.addr];
@@ -534,7 +582,8 @@ Singleton {
         if (m && ny - deco.inset < m.wy) ny = m.wy + deco.inset;
         d.x = nx; d.y = ny;
         // screen edges: the same zones as any other window drag
-        var z = (WinCtl.snapDragOn && m) ? WinCtl.zoneAt(px, py, m) : "";
+        if (far >= deco.zoneArmPx) d.armed = true;
+        var z = (WinCtl.snapDragOn && m && d.armed) ? WinCtl.zoneAt(px, py, m) : "";
         if (z !== d.zone || (m && d.mon && m.id !== d.mon.id)) {
             d.zone = z; d.mon = m;
             if (z === "") WinCtl.preview = null;
@@ -663,7 +712,7 @@ Singleton {
                 return { address: b.address, cls: b.cls, title: b.title, x: b.x, y: b.y, w: b.w, h: b.h,
                          active: b.active, zone: b.zone, cuts: b.cuts.length, tucked: b.tucked, mon: b.mon };
             }),
-            inputRects: deco.inputRects.length, probes: deco.probes, roomed: deco.roomed, drags: deco.drags, dragSends: deco.dragSends, swaps: deco.swaps, frames: deco.frames, rebuilds: deco.rebuilds, changes: deco.changes,
+            inputRects: deco.inputRects.length, probes: deco.probes, roomed: deco.roomed, drags: deco.drags, dragSends: deco.dragSends, quietFocuses: deco.quietFocuses, warpRestores: deco.warpRestores, jumpsCaught: deco.jumpsCaught, swaps: deco.swaps, frames: deco.frames, rebuilds: deco.rebuilds, changes: deco.changes,
             dragging: deco.dragging, always: deco.alwaysList, never: deco.neverList,
             moveMs: deco.moveMs, rechecks: WinCtl.rechecks, recheckHits: WinCtl.recheckHits
         });

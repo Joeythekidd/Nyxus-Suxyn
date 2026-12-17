@@ -11,6 +11,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtQuick.Layouts
 
 SetPage {
     id: page
@@ -26,6 +27,72 @@ SetPage {
     property string pollText: ""
 
     readonly property bool follow: SettingsStore.numberValue("mouse_follow", 1) !== 0
+
+    // touchpad-page-1212: the gestures the compositor's config sets up (`gesture = 3, horizontal, workspace`),
+    // read and said in plain words. Read only: this page does not add or remove a gesture.
+    property var gestures: []
+    property bool gesturesRead: false
+    function _gestureWords(line) {
+        var p = String(line).replace(/^[^=]*=/, "").split(",");
+        if (p.length < 3) return null;
+        var n = parseInt(p[0].trim(), 10), dir = p[1].trim().toLowerCase(), act = p[2].trim().toLowerCase();
+        if (isNaN(n) || act === "unset") return null;
+        var how = page._gestureHow(n, dir);
+        var what = act === "workspace" ? qsTr("Switches workspace")
+                 : act === "special" ? qsTr("Shows the scratch workspace")
+                 : act === "fullscreen" ? qsTr("Makes the window full screen")
+                 : act === "float" ? qsTr("Floats the window")
+                 : act === "close" ? qsTr("Closes the window")
+                 : act === "move" ? qsTr("Moves the window")
+                 : act === "resize" ? qsTr("Resizes the window")
+                 : act === "dispatcher" ? qsTr("Runs a shortcut")
+                 : act;
+        return { n: n, dir: dir, title: how, sub: what };
+    }
+    function _gestureHow(n, dir) {
+        return dir === "horizontal" ? qsTr("%1-finger swipe sideways").arg(n)
+             : dir === "vertical" ? qsTr("%1-finger swipe up or down").arg(n)
+             : dir === "left" ? qsTr("%1-finger swipe left").arg(n)
+             : dir === "right" ? qsTr("%1-finger swipe right").arg(n)
+             : dir === "up" ? qsTr("%1-finger swipe up").arg(n)
+             : dir === "down" ? qsTr("%1-finger swipe down").arg(n)
+             : dir === "pinchin" ? qsTr("%1-finger pinch in").arg(n)
+             : dir === "pinchout" ? qsTr("%1-finger pinch out").arg(n)
+             : dir === "pinch" ? qsTr("%1-finger pinch").arg(n)
+             : qsTr("%1-finger swipe").arg(n);
+    }
+    // gestures-board-1212: the usual gestures, each on or off, then any other the config sets (always on)
+    readonly property var gestureBoard: {
+        var std = [[3, "horizontal"], [3, "vertical"], [4, "horizontal"], [4, "vertical"]], out = [], set = {}, i, k;
+        for (i = 0; i < page.gestures.length; ++i) set[page.gestures[i].n + "," + page.gestures[i].dir] = page.gestures[i];
+        for (i = 0; i < std.length; ++i) {
+            k = std[i][0] + "," + std[i][1];
+            out.push({ n: std[i][0], dir: std[i][1], title: page._gestureHow(std[i][0], std[i][1]), sub: set[k] ? set[k].sub : qsTr("Not set up"), on: !!set[k] });
+            delete set[k];
+        }
+        for (i = 0; i < page.gestures.length; ++i) {
+            k = page.gestures[i].n + "," + page.gestures[i].dir;
+            if (set[k]) { out.push({ n: set[k].n, dir: set[k].dir, title: set[k].title, sub: set[k].sub, on: true }); delete set[k]; }
+        }
+        return out;
+    }
+    Process {
+        id: gestureRead
+        running: false
+        command: ["grep", "-hE", "^[[:space:]]*gesture[[:space:]]*=", Quickshell.env("HOME") + "/.config/hypr/hyprland.conf"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var out = [], lines = String(this.text).split("\n");
+                for (var i = 0; i < lines.length; ++i) {
+                    var g = page._gestureWords(lines[i]);
+                    if (g) out.push(g);
+                }
+                page.gestures = out;
+                page.gesturesRead = true;
+            }
+        }
+        onExited: page.gesturesRead = true        // grep exits 1 when there is none: that is an answer, not a failure
+    }
 
     Process {
         id: devices
@@ -74,9 +141,10 @@ SetPage {
     onReshown: {
         devices.running = true;
         polling.running = true;
+        gestureRead.running = true;
     }
 
-    Component.onCompleted: { devices.running = true; polling.running = true; }
+    Component.onCompleted: { devices.running = true; polling.running = true; gestureRead.running = true; }
 
     SetInstGeneric {
         // ── settings-hub-1211: the hero's own drawing, words and readings (black from the glass) ──
@@ -101,6 +169,21 @@ SetPage {
             { label: qsTr("Touchpads"), value: page.probed ? String(page.touchpads.length) : "—" },
             { label: qsTr("Focus follows"), value: page.follow ? qsTr("On") : qsTr("Off") }
         ]
+    }
+
+    // ══ TRY IT (touchpad-page-1212) ═════════════════════════════════════
+    // The page's centre-piece: a drawn pad that gets the real pointer, wheel and buttons, so every choice
+    // below can be felt the moment it is made. Bare: it is drawn on the page's glass, not in a section pool.
+    SetCard {
+        heading: qsTr("Try it")
+        tone: page.tone
+        bare: true
+        SetTouchpadStage {
+            Layout.fillWidth: true
+            Layout.preferredHeight: implicitHeight
+            hasTouchpad: page.touchpads.length > 0
+            cornerZone: !SettingsStore.boolValue("touchpad_clickfinger", false)
+        }
     }
 
     // ══ POINTER ════════════════════════════════════════════════════════
@@ -144,9 +227,19 @@ SetPage {
         }
 
         SetRow {
-            title: qsTr("Natural scrolling")
-            sub: qsTr("Content follows your fingers instead of the wheel")
-            SetSwitch { key: "mouse_natural_scroll"; defaultValue: false; tone: page.tone }
+            icon: "mouse"
+            title: qsTr("Wheel direction")
+            sub: qsTr("Which way the page goes when you roll the wheel up · natural scrolling follows your finger")
+            minH: 120
+            SetPick {
+                key: "mouse_natural_scroll"
+                defaultValue: false
+                tone: page.tone
+                options: [
+                    { value: false, label: qsTr("Traditional"), art: "wheel-classic" },
+                    { value: true,  label: qsTr("Natural"),     art: "wheel-natural" }
+                ]
+            }
         }
 
         SetRow {
@@ -189,18 +282,102 @@ SetPage {
               ? qsTr("Detected: %1").arg(page.touchpads[0].name) : ""
 
         SetRow {
+            icon: "mouse"
+            title: qsTr("Scroll direction")
+            sub: qsTr("Two fingers move up: the page follows them, or goes the other way like a wheel · natural scrolling")
+            minH: 120
+            SetPick {
+                key: "touchpad_natural_scroll"
+                defaultValue: true
+                tone: page.tone
+                options: [
+                    { value: true,  label: qsTr("Natural"),     art: "scroll-natural" },
+                    { value: false, label: qsTr("Traditional"), art: "scroll-classic" }
+                ]
+            }
+        }
+
+        SetRow {
+            icon: "cur"
             title: qsTr("Tap to click")
-            sub: qsTr("A tap counts as a click, without pressing the pad down")
-            SetSwitch { key: "touchpad_tap"; defaultValue: true; tone: page.tone }
+            sub: qsTr("A light tap counts as a click, or only a press of the pad does")
+            minH: 120
+            SetPick {
+                key: "touchpad_tap"
+                defaultValue: true
+                tone: page.tone
+                options: [
+                    { value: true,  label: qsTr("Tap"),   art: "tap-on" },
+                    { value: false, label: qsTr("Press"), art: "tap-off" }
+                ]
+            }
         }
 
         SetRow {
-            title: qsTr("Natural scrolling")
-            sub: qsTr("Content follows your fingers")
-            SetSwitch { key: "touchpad_natural_scroll"; defaultValue: true; tone: page.tone }
+            icon: "cur"
+            title: qsTr("Right click on the pad")
+            sub: qsTr("Press the bottom right corner of the pad, or press anywhere with two fingers")
+            minH: 120
+            SetPick {
+                key: "touchpad_clickfinger"
+                defaultValue: false
+                tone: page.tone
+                options: [
+                    { value: false, label: qsTr("Corner"),      art: "rc-corner" },
+                    { value: true,  label: qsTr("Two fingers"), art: "rc-two" }
+                ]
+            }
         }
 
         SetRow {
+            icon: "mouse"
+            title: qsTr("Two-finger tap")
+            sub: qsTr("What a tap with two fingers does · a three-finger tap does the other")
+            available: SettingsStore.boolValue("touchpad_tap", true)
+            unavailableReason: qsTr("Turn on Tap to click to use two-finger taps")
+            SetChoice {
+                key: "touchpad_tap_map"
+                defaultValue: "lrm"
+                tone: page.tone
+                options: [
+                    { value: "lrm", label: qsTr("Right click") },
+                    { value: "lmr", label: qsTr("Middle click") }
+                ]
+            }
+        }
+
+        SetRow {
+            icon: "mouse"
+            title: qsTr("Tap and drag")
+            sub: qsTr("Tap, then touch again and move to drag something")
+            available: SettingsStore.boolValue("touchpad_tap", true)
+            unavailableReason: qsTr("Turn on Tap to click to drag with a tap")
+            SetSwitch { key: "touchpad_tap_drag"; defaultValue: true; tone: page.tone }
+        }
+
+        SetRow {
+            icon: "lock"
+            title: qsTr("Drag lock")
+            sub: qsTr("A drag keeps hold when you lift your finger for a moment to reposition")
+            SetSwitch { key: "touchpad_drag_lock"; defaultValue: false; tone: page.tone }
+        }
+
+        SetRow {
+            icon: "mouse"
+            title: qsTr("Three-finger drag")
+            sub: qsTr("Moving three fingers drags, as if the button were held · this takes the place of three-finger swipes")
+            SetSwitch { key: "touchpad_drag_3fg"; defaultValue: false; tone: page.tone }
+        }
+
+        SetRow {
+            icon: "mouse"
+            title: qsTr("Middle click with both buttons")
+            sub: qsTr("Pressing left and right together makes a middle click")
+            SetSwitch { key: "touchpad_middle_emulation"; defaultValue: false; tone: page.tone }
+        }
+
+        SetRow {
+            icon: "mouse"
             title: qsTr("Ignore while typing")
             sub: qsTr("Stops the cursor jumping when your palm brushes the pad mid-sentence")
             SetSwitch { key: "touchpad_dwt"; defaultValue: true; tone: page.tone }
@@ -217,6 +394,89 @@ SetPage {
                 from: 0.2; to: 3.0; snap: 0.1; defaultValue: 1.0
                 suffix: "×"
             }
+        }
+    }
+
+    // ══ GESTURES (touchpad-page-1212) ═══════════════════════════════════
+    // What several fingers do. The gestures themselves are set in the compositor's config and are READ here,
+    // one row each, so the page says what is really set up. How the workspace swipe FEELS is set here.
+    SetCard {
+        heading: qsTr("Gestures")
+        tone: page.tone
+        visible: page.touchpads.length > 0
+        summary: Theme.mxBleed && page.gesturesRead ? qsTr("%1 on").arg(page.gestures.length) : ""
+        note: Theme.mxBleed ? qsTr("Which gestures exist is set in the desktop's own configuration. This shows the ones that are on; how the swipe feels is set here.") : ""
+
+        // gestures-board-1212 (black look): every gesture as a picture, lit when it is on, dim when it is not
+        Item {
+            visible: Theme.mxBleed && page.gesturesRead
+            Layout.fillWidth: true
+            implicitHeight: gestureBoardView.implicitHeight + 2 * Theme.s5
+            SetGestureBoard {
+                id: gestureBoardView
+                x: Theme.s5; y: Theme.s5
+                width: parent.width - 2 * Theme.s5
+                items: page.gestureBoard
+            }
+        }
+        Repeater {
+            model: Theme.mxBleed ? [] : page.gestures
+            SetRow {
+                required property var modelData
+                icon: "mouse"
+                title: modelData.title
+                sub: modelData.sub
+                chip: qsTr("On")
+                chipTone: "ok"
+            }
+        }
+        SetRow {
+            visible: !Theme.mxBleed && page.gesturesRead && page.gestures.length === 0
+            icon: "mouse"
+            title: qsTr("No gestures are set up")
+            sub: qsTr("Gestures are read from the compositor's config; none are written there")
+        }
+
+        SetRow {
+            icon: "mouse"
+            title: qsTr("Swipe direction")
+            sub: qsTr("Three fingers slide left: the desktop slides with them, or the other way")
+            minH: 120
+            SetPick {
+                key: "touchpad_swipe_invert"
+                defaultValue: true
+                tone: page.tone
+                options: [
+                    { value: true,  label: qsTr("Follows fingers"), art: "swipe-follow" },
+                    { value: false, label: qsTr("Opposite"),        art: "swipe-opposite" }
+                ]
+            }
+        }
+
+        SetRow {
+            icon: "mouse"
+            title: qsTr("Swipe length")
+            sub: qsTr("How far your fingers travel to cross to the next workspace")
+            SetSlider {
+                key: "touchpad_swipe_distance"
+                tone: page.tone
+                from: 100; to: 600; snap: 25; defaultValue: 300
+                format: function (v) { return Math.round(v) + " px"; }
+            }
+        }
+
+        SetRow {
+            icon: "mouse"
+            title: qsTr("Keep swiping")
+            sub: qsTr("One long swipe can carry on past the next workspace")
+            SetSwitch { key: "touchpad_swipe_forever"; defaultValue: false; tone: page.tone }
+        }
+
+        SetRow {
+            icon: "mouse"
+            title: qsTr("New workspace at the end")
+            sub: qsTr("Swiping past the last workspace opens a new empty one")
+            SetSwitch { key: "touchpad_swipe_create_new"; defaultValue: true; tone: page.tone }
         }
     }
 

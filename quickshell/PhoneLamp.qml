@@ -8,6 +8,7 @@ Item {
     property int quiet: 0                // 0 lit, 1 dim, 2 a ring
     width: 9; height: 9
     implicitWidth: 9; implicitHeight: 9
-    MxLamp { visible: !Theme.mxBleed; hot: lp.hot; quiet: lp.quiet }
+    Loader { active: !Theme.mxBleed; visible: active
+        sourceComponent: MxLamp { hot: lp.hot; quiet: lp.quiet } }
     MbDot { visible: Theme.mxBleed; anchors.centerIn: parent; hollow: lp.quiet >= 2; opacity: lp.quiet === 1 ? 0.6 : 1 }
 }

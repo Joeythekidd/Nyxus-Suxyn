@@ -100,22 +100,20 @@ Item {
         border.color: s.lit ? Theme.soften(Theme.swaUiSeam, Theme.aFocus)
                             : Theme.soften(Theme.swaTextValue, Theme.aWash)
 
-        HoverWash {
-            visible: !Theme.rose
-            anchors.fill: parent
-            radius: face.radius
-            hovered: s.tappable && hov.hovered
-            pressed: s.tappable && tap.pressed
-        }
+        Loader { active: !Theme.rose; visible: active; anchors.fill: parent
+            sourceComponent: HoverWash {
+                radius: face.radius
+                hovered: s.tappable && hov.hovered
+                pressed: s.tappable && tap.pressed
+            } }
         // the tile's own light: the app-icon bloom at tile scale, plus the hue as a rim
-        HueWash {
-            visible: Theme.rose && !Theme.mxBleed
-            anchors.fill: parent
-            radius: face.radius
-            hue: s.hue
-            strength: 0.16
-            edgeA: 0.20
-        }
+        Loader { active: Theme.rose && !Theme.mxBleed; visible: active; anchors.fill: parent
+            sourceComponent: HueWash {
+                radius: face.radius
+                hue: s.hue
+                strength: 0.16
+                edgeA: 0.20
+            } }
     }
 
     AppCap {

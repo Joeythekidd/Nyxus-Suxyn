@@ -503,10 +503,24 @@ Singleton {
     property real   _driftTo:    paintCenter
     property double _driftStart: 0
 
+    // proc-isolation (2026-12-05, carried to live 12-12): the lock screen's own Quickshell instance
+    // (lock-shell.qml, NYXUS_SHELL_ROLE=lock) loads Theme too. There the 4 Hz colour wander is held whenever its
+    // lock surface is down (`lockHostIdle`, set by Lock.qml), so an unlocked lock process does no periodic work,
+    // and the lock screen still wanders exactly as before while it is up. Carried on from where it stopped (the
+    // held time is added to _driftStart, so the curve does not jump). Always false in the main shell.
+    readonly property bool _lockRole: Quickshell.env("NYXUS_SHELL_ROLE") === "lock"
+    property bool lockHostIdle: true
+    readonly property bool _lockHold: theme._lockRole && theme.lockHostIdle
+    property double _lockHeldAt: 0
+    on_LockHoldChanged: {
+        if (theme._lockHold) { theme._lockHeldAt = Date.now(); return; }
+        if (theme._lockHeldAt > 0) theme._driftStart += Date.now() - theme._lockHeldAt;
+        theme._lockHeldAt = 0;
+    }
     Timer {
         id: driftStep
         interval: theme._driftStepMs
-        running: !theme.stillMotion && theme._driftTo !== theme._driftFrom
+        running: !theme.stillMotion && !theme._lockHold && theme._driftTo !== theme._driftFrom
         repeat: true
         onTriggered: {
             var span = Math.max(1, theme._driftMs);
@@ -521,7 +535,7 @@ Singleton {
 
     Timer {
         interval: theme._driftMs
-        running: !theme.stillMotion
+        running: !theme.stillMotion && !theme._lockHold
         repeat: true
         onTriggered: {
             // Re-rolled every hop, so the rhythm never becomes a pattern
@@ -1587,7 +1601,24 @@ Singleton {
         "floor":  ({ "step_hz": 15, "dye_short": 112, "dye_cap": 1024, "freeze": true })
     })
     readonly property var swirlTierOrder: ["full", "high", "medium", "low", "floor"]
-    readonly property string swirlTierDefault: "full"
+    readonly property string swirlTierDefault: qualityCfg.swirl
+
+    // ══ QUALITY TIERS (other-machines-1212, 2026-12-12) ═════════════════
+    // One switch for a slower computer: Prefs.qualityTier (settings `quality_tier`). `full` is every number the
+    // shell shipped with, so the tier that a computer without the key gets changes nothing. A tier only changes
+    // how often a moving part is drawn and how fine the fog's dye is. Glass, colours, sizes, text and which
+    // surfaces exist are the same in all three; nothing here may grow a key that breaks that.
+    //   swirl    the rung of `swirlTiers` every Swirl on "auto" starts from (battery still steps down from it)
+    //   bar_hz   solver steps a second for the bar's fog; on its vsync cadence a 60 Hz panel gives 60 / 30 / 30
+    //   sky_hz   star twinkle redraws a second, a full-screen pass each; 0 = the same stars, still
+    //   viz_ms   the music view's clock
+    //   sweep    the slow light across the clock crystal
+    readonly property var qualityTiers: ({
+        "full":     ({ "swirl": "full",   "bar_hz": 72, "sky_hz": 25, "viz_ms": 13, "sweep": true }),
+        "balanced": ({ "swirl": "medium", "bar_hz": 40, "sky_hz": 12, "viz_ms": 20, "sweep": true }),
+        "light":    ({ "swirl": "low",    "bar_hz": 30, "sky_hz": 0,  "viz_ms": 33, "sweep": false })
+    })
+    readonly property var qualityCfg: qualityTiers[Prefs.qualityTier]
     // On battery the ladder steps DOWN one rung — the same direction
     // Swirl.qml's `_saving` already moves `alwaysAlive`, not a second
     // policy — which lands on `high` at 30 Hz, COMPLETION_SPEC §3.3's
@@ -2819,6 +2850,11 @@ Singleton {
     // machine; HeadlinerSky reads its own per window).
     readonly property real dpr: (Quickshell.screens.length > 0 && Quickshell.screens[0].devicePixelRatio > 0)
                                 ? Quickshell.screens[0].devicePixelRatio : 1.0
+    // settings-freeze-1212: the primary screen's LOGICAL dpi (what `Screen.logicalPixelDensity * 25.4` gave each
+    // MbT). Read once here: a `Screen.` attachment on every text made each page teardown walk every QScreen
+    // connection per item (QObject::disconnect), seconds of frozen shell per Settings page switch.
+    readonly property real fontDpi: (Quickshell.screens.length > 0 && Quickshell.screens[0].logicalPixelDensity > 0)
+                                    ? Quickshell.screens[0].logicalPixelDensity * 25.4 : 96
     readonly property real hair: 1 / dpr
     function px(v) { return Math.round(v * dpr) / dpr; }
     function up4(v) { return Math.ceil(v / 4 - 0.001) * 4; }     // control widths
@@ -3659,7 +3695,7 @@ Singleton {
     // motion: one slow sweep of light across the clock crystal every `mxSweepEvery` ms, and the day tip answers with
     // one breath. Stepped at `mxSweepFps` (a wide, faint band: it needs no more), so the column draws ~4 extra frames
     // a second on average instead of 60. Off under Reduce motion and Reduce transparency; paused hidden / locked.
-    readonly property bool  mxSweep:       !stillMotion && !reducedTransparency
+    readonly property bool  mxSweep:       !stillMotion && !reducedTransparency && qualityCfg.sweep
     readonly property int   mxSweepEvery:  11000
     readonly property int   mxSweepMs:     3300
     readonly property int   mxSweepFps:    20
@@ -3691,7 +3727,7 @@ Singleton {
     readonly property color mbW:           "#FFFFFF"                                  // values, large digits, the light itself
     readonly property color mbT1:          "#F5F2F4"                                  // body
     readonly property color mbT2:          "#E2DCE0"                                  // labels
-    readonly property color mbT3:          "#C6BEC3"                                  // hints
+    readonly property color mbT3:          rd ? "#D4CDD2" : "#C6BEC3"                                  // hints
     // a pool's feather, as the spec's CSS box-shadow `0 0 <B>px <S>px <colour at A>`: [B, S, A]
     readonly property var   mbTile:        [14, 6, 0.90]
     readonly property var   mbDeepF:       [18, 8, 0.92]
@@ -3720,6 +3756,15 @@ Singleton {
     readonly property var   mbBarFade:     [0.08, 0.45]                               // a bar (the day, a share, a slider)
     readonly property real  mbFadeAt:      0.55
     function mbA(a) { return Qt.rgba(1, 1, 1, a); }
+    // FIELD RIM (field-rest-edge-1212, the owner 12-12 10:15 AM: "if i dont click into it its very hard to see"): a text-entry
+    // field is a CONTROL, not a surface, so it keeps a hairline rim at rest, in white at three alphas (FieldRim.qml draws it).
+    // rest: >= 3:1 against the dark glass at every width (measured in the fence, see the job's contact sheet); hover: between;
+    // focus: the white ring the fields already draw (1.0). White only: no grey, no cream, no second hue.
+    readonly property real  fieldRimW:     1
+    readonly property real  fieldRimRest:  0.42
+    readonly property real  fieldRimHover: 0.66
+    readonly property real  fieldRimFocus: 1.0
+    function fieldRimInk(hot, focused) { return Qt.rgba(1, 1, 1, focused ? fieldRimFocus : hot ? fieldRimHover : fieldRimRest); }
     // == sw-bar tokens ==
     // The bar's CONTENT (swirls, visualizer, notes, lyrics) under theme_bleed: white is the only light, it fades up, no hue.
     // The bar's glass is not touched. theme_bleed=false reads none of this.
@@ -3742,6 +3787,56 @@ Singleton {
     // == end sw-bar ==
     // == sw-shell-1211 tokens ==
     // the shell surfaces' words under bleed: white, then the three warm off-white tiers; theme_bleed false = today's token
+    // ══ 12-12 MEANING IN THE LIGHT (light-meaning-1212) ══════════════════════════════════════════════════════════════
+    // the owner 12-12 12:55 PM ("give meaning back to it", his call over the white-only rule of 12-11): under black from the
+    // glass white did every job (words, readings, on, chosen, playing, warnings), so nothing stood out. White STAYS the
+    // light of every reading and every word. Three things get a colour back, and nothing else does:
+    //   live   the ONE accent, with ONE job: this is on / chosen / playing / connected / now
+    //          (Settings > Appearance > Accent: ice, orchid, copper, or white = no accent)
+    //   hot    a reading that runs hot, a warning
+    //   bad    an error, a destructive action
+    // Never a wash, never a surface, never a word that is not itself the state. No yellow anywhere.
+    // ONE-STEP UNDO: the settings key `light_meaning` (default true). false = white for all three, exactly as before.
+    // == readable-dark-1212 (the owner 12-12 7:45 PM: "too dark ... dark places with dark stuff in it", "even though its off it
+    // still looks like an unfinished piece") ==  ONE-STEP UNDO: the settings key `readable_dark` (default true); false = as before.
+    // COLOUR and strength only, every shape stays. Measured on his screenshots: Settings' content sat out in the true-black middle of
+    // its glass while a widget's sits over its plum pool; the room pictures were black solids on that black (1.9:1); an OFF switch was a black track on black.
+    //   rdGlassGain  a large panel (Settings) lets the glass's own plum pools reach further: the same peak colour, never
+    //              brighter (rich.frag). Measured: its ground colour is not the lever, the rich body covers it at 98.5%.
+    //   rdArt*     a drawn picture: its solids are plum glass (not Jet on black), its edge light holds all the way round,
+    //              and every faint line is lifted (alpha ^ gamma: nothing stays nothing, full stays full, the middle rises)
+    //   swOff*     an OFF switch is a finished control: a visible rim, a faint glass track, a soft white knob. ON stays brighter.
+    readonly property bool  rd:           mxBleed && Prefs.readableDark
+    // two-tone-1212 (the owner 12-12 8:30 PM: "two tone where it looks like white fades and blends in to the orange or copper ...
+    // the little things need just as much love"): a state colour is never a flat block. White is the light, and a hot or
+    // failing reading is that light TURNING the colour: an arc or bar starts white and arrives at the colour at the reading;
+    // a tag is white words on glass that blends from white into the colour, with the colour for its rim. One signal per
+    // fact: the Vitals card keeps the tag on the hot gauge and drops its repeats. Off with `readable_dark` or `light_meaning`.
+    readonly property bool  lmTwoTone:    lm && rd
+    readonly property real  lmBlendFrom:  0.12          // along a lit arc or bar: still white up to here ...
+    readonly property real  lmBlendTo:    0.70          // ... and fully the colour from here
+    readonly property real  lmTagFrom:    0.24          // a tag's glass: this much white at its start ...
+    readonly property real  lmTagTo:      0.74          // ... blending into this much of the colour at its end
+    readonly property real  rdGlassGain:  rd ? 2.4 : 1
+    readonly property real  rdArtGamma:   rd ? 0.55 : 1
+    readonly property color rdArtFace:    rd ? "#3A2638" : mbGlassFace
+    readonly property color rdArtFloor:   rd ? "#1C101B" : mbGlassFloor
+    readonly property real  rdArtEdgeMid: rd ? 0.62 : 0.36
+    readonly property real  rdArtEdgeEnd: rd ? 0.42 : 0.16
+    readonly property real  rdArtMinPx:   rd ? 1.15 : 0                     // no stroke of a picture thinner than this many real pixels
+    readonly property color swOffFill:    rd ? mbA(0.07) : "#1A0C18"
+    readonly property color swOffFillHot: rd ? mbA(0.12) : "#24101F"
+    readonly property real  swOffRimA:    rd ? 0.38 : 0.16
+    readonly property real  swOffRimHotA: rd ? 0.56 : 0.26
+    readonly property color swOffKnob:    rd ? mbA(0.62) : "transparent"
+    readonly property real  swOffKnobRim: rd ? 0 : 1.3
+    readonly property bool   lm:         mxBleed && Prefs.lightMeaning
+    readonly property string lmTone:     lm ? Prefs.accentTone : "white"
+    readonly property color  lmLive:     lmTone === "ice" ? "#8FE1F7" : lmTone === "orchid" ? "#E9A0DE" : lmTone === "copper" ? "#F2955F" : mbW
+    readonly property color  lmBad:      lm ? "#FF5C7A" : mbW
+    readonly property color  lmHot:      !lm ? mbW : lmTone === "copper" ? lmBad : mxEmber     // copper is the accent: hot may not look like "on"
+    function lmA(a) { return Qt.rgba(lmLive.r, lmLive.g, lmLive.b, a); }
+    readonly property bool   lmHue:      lm && lmTone !== "white"                 // an accent with a colour is chosen
     readonly property color swText:   mxBleed ? mbW  : textValue    // a title / the value
     readonly property color swBody:   mxBleed ? mbT1 : textSoft     // body
     readonly property color swLabel:  mxBleed ? mbT2 : textLabel    // a label
@@ -3759,9 +3854,9 @@ Singleton {
     readonly property color swWeave:  mxBleed ? mbT2 : weave             // was the copper weave (a quiet mark)
     readonly property color swAccent: mxBleed ? mbW  : accent            // was the gold accent
     readonly property color swAccInk: mxBleed ? mbW  : accInk
-    readonly property color swDanger: mxBleed ? mbW  : dangerMi          // danger is told by a white tag / full white, never by colour
-    readonly property color swOk:     mxBleed ? mbW  : okMi
-    readonly property color swWarn:   mxBleed ? mbW  : warnMi
+    readonly property color swDanger: mxBleed ? lmBad  : dangerMi          // danger is told by a white tag / full white, never by colour
+    readonly property color swOk:     mxBleed ? lmLive  : okMi
+    readonly property color swWarn:   mxBleed ? lmHot  : warnMi
     readonly property color swLit0:   mxBleed ? mbW  : litState[0]
     readonly property color swLit5:   mxBleed ? mbT1 : litState[5]
     readonly property color swLit6:   mxBleed ? mbW  : litState[6]
@@ -3773,9 +3868,9 @@ Singleton {
     // directly, so the remap never reached them and their lettering stayed cream. These are the same inks under the one look.
     readonly property color swKeep:    mxBleed ? mbW  : keepText        // #F4EFE8 -> white
     readonly property color swKeepDim: mxBleed ? mbT3 : keepTextDim     // #B0A89D -> the quiet white
-    readonly property color swKeepIce: mxBleed ? mbW  : keepAccentIce
-    readonly property color swAmber:   mxBleed ? mbW  : amberGlow       // an alert is told by full white, never by colour
-    readonly property color swKeepDanger: mxBleed ? mbW : danger
+    readonly property color swKeepIce: mxBleed ? lmLive  : keepAccentIce
+    readonly property color swAmber:   mxBleed ? lmHot  : amberGlow       // an alert is told by full white, never by colour
+    readonly property color swKeepDanger: mxBleed ? lmBad : danger
     readonly property color swTeal:   mxBleed ? mbK1 : teal
     // == end sw-shell-1211 ==
     // == sw-apps-1211 tokens == (generated by scratch/sw-apps-1211/tools/swagen.py; edit the table there)
@@ -3842,12 +3937,12 @@ Singleton {
     readonly property color swaSeamInk: mxBleed ? swaT3 : seamInk
     readonly property color swaWeave: mxBleed ? swaT3 : weave
     readonly property color swaAccent: mxBleed ? swaW : accent
-    readonly property color swaAccentIce: mxBleed ? swaW : accentIce
+    readonly property color swaAccentIce: mxBleed ? lmLive : accentIce
     readonly property color swaIcePrime: mxBleed ? swaW : icePrime
-    readonly property color swaTealInk: mxBleed ? swaW : tealInk
-    readonly property color swaTokenAccentInteractive: mxBleed ? swaW : tokenAccentInteractive
+    readonly property color swaTealInk: mxBleed ? lmLive : tealInk
+    readonly property color swaTokenAccentInteractive: mxBleed ? lmLive : tokenAccentInteractive
     readonly property color swaAccFill: mxBleed ? swaW : accFill
-    readonly property color swaOkMi: mxBleed ? swaW : okMi
+    readonly property color swaOkMi: mxBleed ? lmLive : okMi
     readonly property color swaWeaveGlow: mxBleed ? swaW : weaveGlow
     readonly property color swaIceCyan: mxBleed ? swaW : iceCyan
     readonly property color swaRoseMagenta: mxBleed ? swaW : roseMagenta
@@ -3856,7 +3951,7 @@ Singleton {
     readonly property color swaAzure: mxBleed ? swaW : azure
     readonly property color swaAzureGlow: mxBleed ? swaW : azureGlow
     readonly property color swaTealGlow: mxBleed ? swaW : tealGlow
-    readonly property color swaAmberGlow: mxBleed ? swaW : amberGlow
+    readonly property color swaAmberGlow: mxBleed ? lmHot : amberGlow
     readonly property color swaPlum: mxBleed ? swaW : plum
     readonly property color swaTeal: mxBleed ? swaW : teal
     readonly property color swaCopper: mxBleed ? swaW : copper
@@ -3868,10 +3963,10 @@ Singleton {
     readonly property color swaLookPeak: mxBleed ? swaW : lookPeak
     readonly property color swaTokenAccentPrimary: mxBleed ? swaW : tokenAccentPrimary
     readonly property color swaTokenAccentPeak: mxBleed ? swaW : tokenAccentPeak
-    readonly property color swaWarnMi: mxBleed ? swaW : warnMi
-    readonly property color swaDangerMi: mxBleed ? swaW : dangerMi
-    readonly property color swaStatusWarn: mxBleed ? swaW : statusWarn
-    readonly property color swaStatusDanger: mxBleed ? swaW : statusDanger
+    readonly property color swaWarnMi: mxBleed ? lmHot : warnMi
+    readonly property color swaDangerMi: mxBleed ? lmBad : dangerMi
+    readonly property color swaStatusWarn: mxBleed ? lmHot : statusWarn
+    readonly property color swaStatusDanger: mxBleed ? lmBad : statusDanger
     readonly property color swaWaterInk: mxBleed ? swaW : waterInk
     readonly property color swaCalGeneral: mxBleed ? swaW : calGeneral
     readonly property color swaCalWork: mxBleed ? swaW : calWork
@@ -3881,7 +3976,7 @@ Singleton {
     readonly property color swaCalBirthday: mxBleed ? swaW : calBirthday
     readonly property color swaRingInk: mxBleed ? swaW : ringInk
     readonly property color swaFocusRing: mxBleed ? swaW : focusRing
-    readonly property color swaTbOnMark: mxBleed ? swaW : tbOnMark
+    readonly property color swaTbOnMark: mxBleed ? lmLive : tbOnMark
     readonly property color swaAccentInk: mxBleed ? swaOnyx : accentInk
     readonly property color swaAccentIceDim: mxBleed ? swaLow : accentIceDim
     readonly property color swaPlumFill: mxBleed ? swaLow : plumFill
@@ -3950,7 +4045,7 @@ Singleton {
     // the phone hub's own marks: the Theme Master's under theme_bleed=false, black and white under bleed (no gold, no ember)
     readonly property color phLight:     mxBleed ? mbW  : mxL          // the one light
     readonly property color phLight2:    mxBleed ? mbA(mbBarFade[1]) : mxL2      // its root
-    readonly property color phWarn:      mxBleed ? mbW  : mxEmber      // told by its words, never by a colour
+    readonly property color phWarn:      mxBleed ? lmHot  : mxEmber      // told by its words, never by a colour
     readonly property color phT1:        mxBleed ? mbW  : mxT1
     readonly property color phT2:        mxBleed ? mbT2 : mxT2
     readonly property color phT3:        mxBleed ? mbT3 : mxT3
@@ -4477,9 +4572,11 @@ Singleton {
     // corners-1212: the pale glow DeepShadow used to lay around floating panels. Off under the look: every host cut it
     // into a square (see DeepShadow.qml). One number brings it back.
     readonly property real dsGlowA: mxBleed ? 0 : 0.10
-    readonly property color swOnFoot: mbA(0.05)
-    readonly property color swOnHead: mbA(0.30)
-    readonly property real swOnRimA: 0.40
+    // light-meaning-1212: with an accent the ON track is the accent itself (the knob stays the white light)
+    readonly property color swOnFoot: lmHue ? lmA(0.46) : mbA(0.05)
+    readonly property color swOnHead: lmHue ? lmA(0.92) : mbA(0.30)
+    readonly property color swOnRim:  lmHue ? lmA(0.90) : mbA(swOnRimA)
+    readonly property real swOnRimA: rd ? 0.66 : 0.40
     // the Start tile when it carries the mark: larger than the app tiles (40) so it reads as the button it is, inside the
     // bar's 52; and how far it stands off from the rail and the first app, on each side
     readonly property int startTile: 48
@@ -4487,7 +4584,7 @@ Singleton {
     // LoginCurtain (login -> desktop as one flow): how young the session must be to show it, how long the shell gets to
     // draw after its settings arrive, how long to wait for the desktop icons, and the hard limit after which it lifts anyway
     readonly property int loginCurtainFreshS: 25
-    readonly property int loginCurtainSettleMs: 900
+    readonly property int loginCurtainSettleMs: 500     // 12-13: was 900. The sky now reports its own first frame (Bus.skyPainted), so this is only the bar/widgets' moment to draw
     readonly property int loginCurtainIconsMs: 2600
     readonly property int loginCurtainCapMs: 7000
     readonly property int openRisePx: 6              // how far an opening surface rises

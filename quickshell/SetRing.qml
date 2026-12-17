@@ -107,7 +107,7 @@ Item {
             ctx.scale(1 / d, 1 / d);
             var t = Math.max(2, Math.round(rg.stroke * d));
             // one-graph-style-1212: under the one look every ring gauge is the Vitals widget's gauge (same painter, same tokens)
-            if (Theme.mxBleed) { MbPaint.ring(ctx, S, rg._f, rg.hot, { trk: Theme.mbTrk, arc: Theme.mbArcFade, at: Theme.mbFadeAt }); return; }
+            if (Theme.mxBleed) { MbPaint.ring(ctx, S, rg._f, rg.hot, { hot: Theme.lmHot, blend: Theme.lmTwoTone ? [Theme.lmBlendFrom, Theme.lmBlendTo] : null, trk: Theme.mbTrk, arc: Theme.mbArcFade, at: Theme.mbFadeAt }); return; }
             if (Theme.rose) { if (rg.bv) rg._bvPaint(ctx, S, d, t); else rg._rosePaint(ctx, S, d, t); return; }
             var N = rg.segments;
             var Ro = S / 2 - Math.round(1 * d), Rm = Ro - t / 2;

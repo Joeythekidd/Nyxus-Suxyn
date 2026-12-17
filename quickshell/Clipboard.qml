@@ -523,7 +523,8 @@ AppWindow {
                                             radius: Theme.r1
                                             color: row.modelData.kind === "color" ? row.modelData.color : Theme.soften(Theme.washDim, 0.08)
                                             border.width: Theme.hair
-                                            border.color: Theme.swSoft(Theme.seamInk, 0.6)
+                                            // clip-swatch-1213: a copied dark colour is still a swatch: under the black look it gets a rim of light
+                                            border.color: Theme.mxBleed && row.modelData.kind === "color" ? Theme.mbA(0.30) : Theme.swSoft(Theme.seamInk, 0.6)
                                         }
                                         Image {
                                             anchors.fill: parent
@@ -668,7 +669,7 @@ AppWindow {
                                     radius: Theme.r1
                                     color: win.curEntry && win.curEntry.kind === "color" ? win.curEntry.color : Theme.soften(Theme.void_, 0.4)
                                     border.width: Theme.hair
-                                    border.color: Theme.swSoft(Theme.seamInk, Theme.aRule)
+                                    border.color: Theme.mxBleed && win.curEntry && win.curEntry.kind === "color" ? Theme.mbA(0.30) : Theme.swSoft(Theme.seamInk, Theme.aRule)
                                 }
                                 Image {
                                     anchors.fill: parent

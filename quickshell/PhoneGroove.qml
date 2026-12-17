@@ -9,7 +9,8 @@ Item {
     property bool tip: false
     property bool dim: false             // paused: the reading holds, the light steps back
     implicitHeight: 4
-    MxGroove { visible: !Theme.mxBleed; width: g.width; height: g.height; value: g.value; hot: g.hot; tip: g.tip
-        tone: g.hot ? Theme.mxEmber : g.dim ? Theme.mxL2 : Theme.mxL }
+    Loader { active: !Theme.mxBleed; visible: active; width: g.width; height: g.height
+        sourceComponent: MxGroove { value: g.value; hot: g.hot; tip: g.tip
+            tone: g.hot ? Theme.mxEmber : g.dim ? Theme.mxL2 : Theme.mxL } }
     MbBar { visible: Theme.mxBleed; width: g.width; height: g.height; value: g.value; full: g.hot; knob: g.tip; opacity: g.dim ? 0.55 : 1 }
 }

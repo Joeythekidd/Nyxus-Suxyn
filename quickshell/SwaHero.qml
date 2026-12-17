@@ -66,7 +66,7 @@ Item {
                 RowLayout {
                     visible: h.chip !== "" && h.level !== 2
                     spacing: Theme.s3
-                    MbDot { hollow: h.level < 0; Layout.alignment: Qt.AlignVCenter }
+                    MbDot { hollow: h.level < 0; tone: h.level === 1 ? "hot" : "live"; Layout.alignment: Qt.AlignVCenter }
                     Text { text: h.chip; textFormat: Text.PlainText; color: h.level > 0 ? Theme.swaW : Theme.swaT1; font.family: Theme.fUi; font.pixelSize: Theme.tCaption
                         font.weight: Font.Medium; renderType: Theme.textCrisp }
                 }

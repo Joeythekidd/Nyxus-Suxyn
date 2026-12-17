@@ -28,22 +28,23 @@ Item {
         feather: nav.selected ? [14, 6, 1] : Theme.mbHover; hover: hov.hovered && !nav.selected; focused: nav.activeFocus }
     MbMark { visible: nav.bleed; on: nav.selected }
     // Midnight Ink: the selected item is a brighter matte tile with a thin ice marker on its left edge
-    SmoothRect { visible: !nav.bleed && Theme.rose && nav.selected; anchors.fill: parent; radius: Theme.rPlate      // C1: analytic edge
-        color: Theme.matteControlHover; border.width: 1; border.color: Theme.threeBlacks ? Theme.tbEdgeRaised : Theme.matteHairline
-        Rectangle { x: 0; y: 9; width: 2; height: parent.height - 18; radius: 1; color: Theme.threeBlacks ? Theme.tbOnMark : Theme.accentIceDim } }   // 12-11: chosen = Raised + the cream mark
-    HoverWash { visible: Theme.rose && !nav.bleed; rose: Theme.rose; anchors.fill: parent; radius: Theme.rPlate; hovered: hov.hovered && !nav.selected }
-    Rectangle {
-        anchors.fill: parent
-        radius: Theme.r1
-        visible: !nav.bleed && !Theme.rose && (nav.selected || hov.hovered)
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Theme.soften(nav.iceWash, nav.selected ? 0.42 : 0.22) }
-            GradientStop { position: 1.0; color: Theme.soften(nav.iceWash, nav.selected ? 0.16 : 0.04) }
-        }
-        border.width: nav.selected ? 1 : 0
-        border.color: Theme.soften(Theme.uiSeam, 0.35)
-    }
+    Loader { active: !nav.bleed && Theme.rose && nav.selected; visible: active; anchors.fill: parent
+        sourceComponent: SmoothRect { radius: Theme.rPlate      // C1: analytic edge
+            color: Theme.matteControlHover; border.width: 1; border.color: Theme.threeBlacks ? Theme.tbEdgeRaised : Theme.matteHairline
+            Rectangle { x: 0; y: 9; width: 2; height: parent.height - 18; radius: 1; color: Theme.threeBlacks ? Theme.tbOnMark : Theme.accentIceDim } } }   // 12-11: chosen = Raised + the cream mark
+    Loader { active: Theme.rose && !nav.bleed; visible: active; anchors.fill: parent
+        sourceComponent: HoverWash { rose: Theme.rose; radius: Theme.rPlate; hovered: hov.hovered && !nav.selected } }
+    Loader { active: !nav.bleed && !Theme.rose && (nav.selected || hov.hovered); visible: active; anchors.fill: parent
+        sourceComponent: Rectangle {
+            radius: Theme.r1
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Theme.soften(nav.iceWash, nav.selected ? 0.42 : 0.22) }
+                GradientStop { position: 1.0; color: Theme.soften(nav.iceWash, nav.selected ? 0.16 : 0.04) }
+            }
+            border.width: nav.selected ? 1 : 0
+            border.color: Theme.soften(Theme.uiSeam, 0.35)
+        } }
 
     Rectangle {
         visible: nav.selected && !Theme.rose && !nav.bleed
@@ -133,10 +134,11 @@ Item {
     Keys.onReturnPressed: nav.activated()
     Keys.onEnterPressed: nav.activated()
     Keys.onSpacePressed: nav.activated()
-    SmoothRect {
-        anchors.fill: parent; radius: Theme.r2; visible: nav.activeFocus && !nav.bleed; color: "transparent"
-        border.width: Theme.focusW; border.color: Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
-    }
+    Loader { active: nav.activeFocus && !nav.bleed; visible: active; anchors.fill: parent
+        sourceComponent: SmoothRect {
+            radius: Theme.r2; color: "transparent"
+            border.width: Theme.focusW; border.color: Theme.rose ? Theme.ringInk : Theme.soften(Theme.tokenAccentInteractive, Theme.focusA)
+        } }
     HoverHandler { id: hov; cursorShape: Qt.PointingHandCursor }
     TapHandler { onTapped: nav.activated() }
 }

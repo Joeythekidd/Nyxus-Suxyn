@@ -113,12 +113,18 @@ def pick(kind: str = "open", title: str = "", accept: str = "", name: str = "", 
         out.unlink()
     except FileNotFoundError:
         pass
-    try:
-        r = subprocess.run([qs, "ipc", "call", "files", "pickx", str(out), json.dumps(spec)],
-                           capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
-        said = (r.stdout or "").strip()
-    except (OSError, subprocess.TimeoutExpired) as e:
-        said = "error: %s" % e
+    for n in range(7):   # Files still compiling just after login: ask again, 6 x 0.5 s
+        if n:
+            time.sleep(0.5)
+        try:
+            r = subprocess.run([qs, "ipc", "call", "files", "pickx", str(out), json.dumps(spec)],
+                               capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL)
+            said = (r.stdout or "").strip()
+        except (OSError, subprocess.TimeoutExpired) as e:
+            said = "error: %s" % e
+            break
+        if said.startswith("pick") or "not found" not in (said + (r.stderr or "")).lower():
+            break
     if said == "busy":
         return {"ok": False, "cancelled": False, "path": "", "paths": [], "filter": 0,
                 "error": "Another file dialog is already open. Finish that one first."}

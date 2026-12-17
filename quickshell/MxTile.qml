@@ -31,43 +31,44 @@ Item {
     readonly property bool bleed: Theme.mxBleed
     Loader { active: t.bleed; anchors.fill: parent
         sourceComponent: MbPool { kind: t.lit ? "deep" : "tile"; radius: Math.max(6, t._r); hover: t.hot; reading: false; wear: t.width >= 160 && t.height >= 64; feather: t.height < 72 ? Theme.mbRow : null } }
-    MxShadow { visible: !t.bleed && t.shadow && t.width > 4 && t.height > 4; bw: t.width; bh: t.height; radius: t._r; kind: "tile" }
-    Rectangle {
-        visible: !t.bleed; anchors.fill: parent; radius: t._r; antialiasing: true
-        gradient: Gradient {
-            GradientStop { position: 0; color: t.fillTop }
-            GradientStop { position: 1; color: t.fillBot } }
-    }
+    Loader { active: !t.bleed && t.shadow && t.width > 4 && t.height > 4; visible: active
+        sourceComponent: MxShadow { bw: t.width; bh: t.height; radius: t._r; kind: "tile" } }
+    Loader { active: !t.bleed; visible: active; anchors.fill: parent
+        sourceComponent: Rectangle {
+            radius: t._r; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0; color: t.fillTop }
+                GradientStop { position: 1; color: t.fillBot } }
+        } }
     // the foot's inner shade (inset 0 -1px 0 rgba(0,0,0,.6)): the rim's return light sits on it
     Rectangle { visible: !t.bleed && t.width > 2 * t._r + 2; x: t._r; y: t.height - 1; width: t.width - 2 * t._r; height: 1; color: Theme.mxA(Theme.mxShade, 0.6) }
-    Shape {
-        visible: !t.bleed && t.width > 4 && t.height > 4
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-        // the sheen: radial-gradient(120% 55% at 50% -12%, warm, transparent 62%), inside the tile's own shape
-        ShapePath {
-            strokeColor: "transparent"
-            fillGradient: RadialGradient {
-                centerX: 0; centerY: 0; focalX: 0; focalY: 0; centerRadius: 1
-                GradientStop { position: 0.0; color: Theme.mxA(Theme.mxWarm, t.sheen ? Theme.mxSheen : 0) }
-                GradientStop { position: 0.31; color: Theme.mxA(Theme.mxWarm, t.sheen ? Theme.mxSheen * 0.5 : 0) }
-                GradientStop { position: 0.62; color: Theme.mxA(Theme.mxWarm, 0) }
-                GradientStop { position: 1.0; color: Theme.mxA(Theme.mxWarm, 0) } }
-            fillTransform: PlanarTransform.fromAffineMatrix(t.width * 1.2, 0, 0, Math.max(1, t.height * 0.55), t.width * 0.5, -t.height * 0.12)
-            PathRectangle { x: 0; y: 0; width: t.width; height: t.height; radius: t._r }
-        }
-        // the rim
-        ShapePath {
-            strokeColor: "transparent"
-            fillRule: ShapePath.OddEvenFill
-            fillGradient: LinearGradient {
-                x1: 0; y1: 0; x2: 0; y2: t.height
-                GradientStop { position: 0.0; color: t._c(Theme.mxRimTop.a) }
-                GradientStop { position: 0.55; color: t._c(Theme.mxRimMid.a) }
-                GradientStop { position: 1.0; color: t._c(Theme.mxRimBot.a) } }
-            PathRectangle { x: 0; y: 0; width: t.width; height: t.height; radius: t._r }
-            PathRectangle { x: 1; y: 1; width: Math.max(0, t.width - 2); height: Math.max(0, t.height - 2); radius: Math.max(0, t._r - 1) }
-        }
-    }
+    Loader { active: !t.bleed && t.width > 4 && t.height > 4; visible: active; anchors.fill: parent
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer
+            // the sheen: radial-gradient(120% 55% at 50% -12%, warm, transparent 62%), inside the tile's own shape
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: RadialGradient {
+                    centerX: 0; centerY: 0; focalX: 0; focalY: 0; centerRadius: 1
+                    GradientStop { position: 0.0; color: Theme.mxA(Theme.mxWarm, t.sheen ? Theme.mxSheen : 0) }
+                    GradientStop { position: 0.31; color: Theme.mxA(Theme.mxWarm, t.sheen ? Theme.mxSheen * 0.5 : 0) }
+                    GradientStop { position: 0.62; color: Theme.mxA(Theme.mxWarm, 0) }
+                    GradientStop { position: 1.0; color: Theme.mxA(Theme.mxWarm, 0) } }
+                fillTransform: PlanarTransform.fromAffineMatrix(t.width * 1.2, 0, 0, Math.max(1, t.height * 0.55), t.width * 0.5, -t.height * 0.12)
+                PathRectangle { x: 0; y: 0; width: t.width; height: t.height; radius: t._r }
+            }
+            // the rim
+            ShapePath {
+                strokeColor: "transparent"
+                fillRule: ShapePath.OddEvenFill
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: t.height
+                    GradientStop { position: 0.0; color: t._c(Theme.mxRimTop.a) }
+                    GradientStop { position: 0.55; color: t._c(Theme.mxRimMid.a) }
+                    GradientStop { position: 1.0; color: t._c(Theme.mxRimBot.a) } }
+                PathRectangle { x: 0; y: 0; width: t.width; height: t.height; radius: t._r }
+                PathRectangle { x: 1; y: 1; width: Math.max(0, t.width - 2); height: Math.max(0, t.height - 2); radius: Math.max(0, t._r - 1) }
+            }
+        } }
     Item { id: inner; anchors.fill: parent }
 }

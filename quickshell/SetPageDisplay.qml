@@ -80,6 +80,8 @@ SetPage {
     property bool probed: false
     property string lastError: ""
     property var arrangeDraft: ({})
+    // AppSlot: a staged layout, mirror or colour profile not applied yet keeps Settings built
+    readonly property bool slotDirty: page.arrangementDirty() || page.mirrorDirty() || page.iccDirty()
     property var arrangeFrame: ({ minX: 0, minY: 0, w: 1, h: 1 })
     property string arrangePicked: ""
     property string mirrorPicked: ""
@@ -119,12 +121,29 @@ SetPage {
         probeIccProfiles.running = true;
     }
 
-    function probe() { if (!mon.running) mon.running = true; }
+    function probe() { if (!mon.running) mon.running = true; else page.probeAgain = true; }
+    property bool probeAgain: false
+
+    // Q-010: a screen plugged in or pulled while this page is open. The list, the pickers and the
+    // arrangement canvas are re-read at once (they were only read when the page opened).
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { page.probe(); }
+    }
+    // ... and again once the new-screen scale rule has run (decision 37), which changes a screen's
+    // scale without adding or removing one
+    Connections {
+        target: WinCtl
+        function onScreensSettled() { page.probe(); }
+    }
 
     Process {
         id: mon
         running: false
-        command: ["hyprctl", "monitors", "-j"]
+        // `monitors all`, not `monitors`: the plain list leaves out a screen that is showing a copy of
+        // another, so the moment a mirror was applied that screen vanished from this page and nothing here
+        // could un-mirror it (Q-010). `all` also lists screens that are switched off; those are dropped below.
+        command: ["hyprctl", "-j", "monitors", "all"]
         stdout: StdioCollector {
             onStreamFinished: {
                 var d;
@@ -135,7 +154,7 @@ SetPage {
                     page.probed = true;
                     return;
                 }
-                page.monitors = Array.isArray(d) ? d : [];
+                page.monitors = (Array.isArray(d) ? d : []).filter(function (m) { return m && !m.disabled; });
                 page.resetArrangement();
                 page.resetMirrorDraft();
                 page.probed = true;
@@ -148,7 +167,10 @@ SetPage {
                     console.warn("Display: " + m);
             }
         }
-        onExited: function (code) { page.problem(code, qsTr("Could not read the list of screens.")); }
+        onExited: function (code) {
+            page.problem(code, qsTr("Could not read the list of screens."));
+            if (page.probeAgain) { page.probeAgain = false; page.probe(); }   // a change arrived mid-read
+        }
     }
 
     Process {
@@ -202,21 +224,34 @@ SetPage {
                          page.transformOf(m));
     }
 
+    // The NAME of the screen `m` shows a copy of, or "". Hyprland reports the source as its numeric
+    // id ("mirrorOf": "0") while the monitor keyword takes a name, so an id is looked up in the list
+    // (Q-010: read as a name, "0" matched no screen, so a mirrored screen looked un-mirrored here and
+    // the next layout change was refused for "mirrors unknown output '0'").
     function mirrorOf(m) {
         var s = String((m && m.mirrorOf !== undefined && m.mirrorOf !== null) ? m.mirrorOf : "").trim();
         if (s === "" || s.toLowerCase() === "none" || s.toLowerCase() === "false")
             return "";
-        return s;
+        for (var i = 0; i < page.monitors.length; ++i) {
+            var o = page.monitors[i];
+            if (o !== m && String(o.name || "") !== String(m.name || "")
+                && (s === String(o.name || "") || s === String(o.id)))
+                return String(o.name || "");
+        }
+        return "";
     }
 
+    // a screen's size on the desk: its pixels over its scale, turned when the screen is turned a quarter, in whole
+    // pixels (what the compositor lays out)
+    function _turned(m) { return (page.transformOf(m) % 2) === 1; }
     function logicalW(m) {
         var s = Number(m.scale);
-        return Math.max(1, Number(m.width) / (isFinite(s) && s > 0 ? s : 1));
+        return Math.max(1, Math.round(Number(page._turned(m) ? m.height : m.width) / (isFinite(s) && s > 0 ? s : 1)));
     }
 
     function logicalH(m) {
         var s = Number(m.scale);
-        return Math.max(1, Number(m.height) / (isFinite(s) && s > 0 ? s : 1));
+        return Math.max(1, Math.round(Number(page._turned(m) ? m.width : m.height) / (isFinite(s) && s > 0 ? s : 1)));
     }
 
     function draftPos(m) {
@@ -236,6 +271,88 @@ SetPage {
             y: Math.round(Number(y) / 20) * 20
         };
         page.arrangeDraft = next;
+    }
+
+    // display-stage-1212: the stage places a screen to the pixel (a docked edge must meet exactly); the 20 px grid
+    // above stays for the keyboard
+    function setDraftExact(name, x, y) {
+        var next = {};
+        for (var k in page.arrangeDraft)
+            next[k] = page.arrangeDraft[k];
+        next[String(name)] = { x: Math.round(Number(x)), y: Math.round(Number(y)) };
+        page.arrangeDraft = next;
+    }
+
+    function draftRect(m) {
+        var p = page.draftPos(m);
+        return { x: p.x, y: p.y, w: page.logicalW(m), h: page.logicalH(m) };
+    }
+    function _overlap(a, b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+    function _touch(a, b) {
+        var v = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y), h = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+        return ((a.x + a.w === b.x || b.x + b.w === a.x) && v > 0) || ((a.y + a.h === b.y || b.y + b.h === a.y) && h > 0);
+    }
+    // the screens that have a place of their own (one that shows a copy of another has none)
+    function placedMonitors() {
+        var out = [];
+        for (var i = 0; i < page.monitors.length; ++i)
+            if (page.mirrorOf(page.monitors[i]) === "") out.push(page.monitors[i]);
+        return out;
+    }
+    // "" when every screen touches another and none overlap; "overlap" or "gap" otherwise. A gap is not a matter of
+    // taste: the pointer cannot cross it. (`_draft` only makes a binding follow the staged layout.)
+    function layoutProblem(_draft) {
+        var ms = page.placedMonitors(), rs = [], i, j;
+        for (i = 0; i < ms.length; ++i) rs.push(page.draftRect(ms[i]));
+        if (rs.length < 2) return "";
+        for (i = 0; i < rs.length; ++i)
+            for (j = i + 1; j < rs.length; ++j)
+                if (page._overlap(rs[i], rs[j])) return "overlap";
+        var seen = [0], q = [0];
+        while (q.length > 0) {
+            i = q.pop();
+            for (j = 0; j < rs.length; ++j)
+                if (seen.indexOf(j) < 0 && page._touch(rs[i], rs[j])) { seen.push(j); q.push(j); }
+        }
+        return seen.length < rs.length ? "gap" : "";
+    }
+    // Put one screen against the nearest free side of another: no gap, no overlap, and it keeps as much of where it
+    // was dropped as it can. Does nothing when it already touches a screen and overlaps none.
+    function dockDraft(name) {
+        var ms = page.placedMonitors(), me = null, others = [], i;
+        for (i = 0; i < ms.length; ++i) {
+            if (String(ms[i].name || "") === String(name)) me = ms[i];
+            else others.push(page.draftRect(ms[i]));
+        }
+        if (!me || others.length === 0) return;
+        var r = page.draftRect(me), free = true, joined = false;
+        for (i = 0; i < others.length; ++i) {
+            if (page._overlap(r, others[i])) free = false;
+            if (page._touch(r, others[i])) joined = true;
+        }
+        if (free && joined) return;
+        var best = null;
+        function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+        for (i = 0; i < others.length; ++i) {
+            var o = others[i], ky = Math.min(40, r.h, o.h), kx = Math.min(40, r.w, o.w);
+            var yy = clamp(r.y, o.y - r.h + ky, o.y + o.h - ky), xx = clamp(r.x, o.x - r.w + kx, o.x + o.w - kx);
+            var cands = [{ x: o.x - r.w, y: yy }, { x: o.x + o.w, y: yy }, { x: xx, y: o.y - r.h }, { x: xx, y: o.y + o.h }];
+            for (var c = 0; c < cands.length; ++c) {
+                var t = { x: cands[c].x, y: cands[c].y, w: r.w, h: r.h }, ok = true;
+                for (var n = 0; n < others.length; ++n) if (page._overlap(t, others[n])) ok = false;
+                if (!ok) continue;
+                var d = (t.x - r.x) * (t.x - r.x) + (t.y - r.y) * (t.y - r.y);
+                if (!best || d < best.d) best = { x: t.x, y: t.y, d: d };
+            }
+        }
+        if (best) page.setDraftExact(name, best.x, best.y);
+    }
+    // join every screen that stands apart or on another (the keyboard can leave them so)
+    function dockAll() {
+        var ms = page.placedMonitors();
+        for (var pass = 0; pass < ms.length && page.layoutProblem(page.arrangeDraft) !== ""; ++pass)
+            for (var i = 1; i < ms.length; ++i) page.dockDraft(ms[i].name);
+        page.arrangeFrame = page.draftBounds();
     }
 
     function draftBounds() {
@@ -273,27 +390,6 @@ SetPage {
             page.arrangePicked = String(page.monitors[0].name || "");
     }
 
-    function arrangeScale(canvas) {
-        var w = Math.max(1, canvas.width - 2 * Theme.s6);
-        var h = Math.max(1, canvas.height - 2 * Theme.s6);
-        return Math.max(0.01, Math.min(w / page.arrangeFrame.w, h / page.arrangeFrame.h));
-    }
-
-    function canvasX(m, canvas) {
-        return Theme.s6 + (page.draftPos(m).x - page.arrangeFrame.minX) * page.arrangeScale(canvas);
-    }
-
-    function canvasY(m, canvas) {
-        return Theme.s6 + (page.draftPos(m).y - page.arrangeFrame.minY) * page.arrangeScale(canvas);
-    }
-
-    function stageCanvasPosition(m, canvas, x, y) {
-        var s = page.arrangeScale(canvas);
-        page.setDraft(m.name,
-                      page.arrangeFrame.minX + (Number(x) - Theme.s6) / s,
-                      page.arrangeFrame.minY + (Number(y) - Theme.s6) / s);
-    }
-
     function arrangementDirty() {
         for (var i = 0; i < page.monitors.length; ++i) {
             var m = page.monitors[i];
@@ -315,6 +411,7 @@ SetPage {
                 row[k] = m[k];
             row.x = p.x;
             row.y = p.y;
+            row.mirrorOf = page.mirrorOf(m) !== "" ? page.mirrorOf(m) : "none";   // by name (see mirrorOf)
             out.push(row);
         }
         return out;
@@ -426,9 +523,23 @@ SetPage {
             for (var k in m)
                 row[k] = m[k];
             var name = String(row.name || "");
-            if (name === picked)
+            var was = page.mirrorOf(m);                                  // by name (see mirrorOf)
+            row.mirrorOf = was !== "" ? was : "none";
+            if (name === picked) {
                 row.mirrorOf = source !== "" ? source : "none";
-            else if (source !== "" && name === source && page.mirrorOf(row) === picked)
+                if (source === "" && was !== "") {
+                    // back to a desktop of its own: to the right of the others. While it mirrored it
+                    // sat at its source's position, and extending it there would lay one over the other.
+                    var right = 0, top = null, placed = page.placedMonitors();
+                    for (var j = 0; j < placed.length; ++j) {
+                        var o = placed[j];
+                        right = Math.max(right, Math.round(Number(o.x) + page.logicalW(o)));
+                        top = top === null ? Math.round(Number(o.y)) : Math.min(top, Math.round(Number(o.y)));
+                    }
+                    row.x = right;
+                    row.y = top === null ? 0 : top;
+                }
+            } else if (source !== "" && name === source && was === picked)
                 row.mirrorOf = "none";
             out.push(row);
         }
@@ -1241,131 +1352,18 @@ SetPage {
         tone: page.tone
         // one screen has nothing to arrange (the canvas showed a lone tile)
         visible: page.probed && page.monitors.length > 1
-        note: qsTr("Drag each output to match the desk. The command is staged and then confirmed, exactly like a resolution change, so a bad layout rolls back instead of becoming the next boot.")
+        note: qsTr("Drag a screen to where it stands on your desk; screens snap together. Nothing changes until you apply, and a layout you cannot use goes back by itself after 15 seconds.")
 
-        Item {
-            id: arrangeCanvas
+        // display-stage-1212: the screens drawn as they stand on the desk (SetDisplayStage): snap, dock, lit shared
+        // edges, the arrangement in plain words. The staged layout and its maths stay on this page.
+        SetDisplayStage {
             Layout.fillWidth: true
             Layout.margins: Theme.s4
-            Layout.preferredHeight: 210
-            clip: true
-
-            RoseFace {
-                plain: true; asWell: true; roseRadius: Theme.rPlate
-                anchors.fill: parent
-                radius: Theme.r2
-                color: Theme.soften(Theme.void_, Theme.gSunk)
-                border.width: Theme.mxBleed ? 0 : Theme.hair
-                border.color: Theme.seamInk
-            }
-
-            Rectangle {
-                visible: !Theme.mxBleed
-                anchors.centerIn: parent
-                width: Math.max(1, parent.width - 2 * Theme.s6)
-                height: Theme.hair
-                color: Theme.soften(Theme.seamInk, Theme.aRule)  // GRAMMAR 6c
-            }
-
-            Rectangle {
-                visible: !Theme.mxBleed
-                anchors.centerIn: parent
-                width: Theme.hair
-                height: Math.max(1, parent.height - 2 * Theme.s6)
-                color: Theme.soften(Theme.seamInk, Theme.gWell)
-            }
-
-            Repeater {
-                model: page.monitors
-
-                delegate: RoseFace {
-                    id: tile
-                    required property var modelData
-                    readonly property bool picked: String(modelData.name || "") === page.arrangePicked
-                    plain: true; sink: false; on: picked; pressed: rfTap1.pressed; hot: tile.activeFocus
-
-                    x: page.canvasX(modelData, arrangeCanvas)
-                    y: page.canvasY(modelData, arrangeCanvas)
-                    width: Math.max(64, page.logicalW(modelData) * page.arrangeScale(arrangeCanvas))
-                    height: Math.max(42, page.logicalH(modelData) * page.arrangeScale(arrangeCanvas))
-                    z: picked ? 2 : 1
-                    radius: Theme.r1
-                    color: Theme.mxBleed ? (picked ? Theme.mbK0 : Theme.mbK1)
-                         : picked ? Theme.soften(Theme.tokenAccentGround, Theme.gSwatchOn)
-                                  : Theme.soften(Theme.void_, Theme.gSwatch)
-                    border.width: Theme.mxBleed ? ((picked || tile.activeFocus) ? 1.5 : 0) : (picked || tile.activeFocus) ? 2 * Theme.hair : Theme.hair
-                    border.color: Theme.mxBleed ? Theme.mbW : (picked || tile.activeFocus) ? Theme.ringInk
-                                         : Theme.seamInk
-                    antialiasing: true
-
-                    // Keyboard: Tab reaches each screen, the arrow keys move it
-                    // one grid step (20), Shift moves it five. Same staged
-                    // layout as dragging, confirmed with "Apply layout".
-                    activeFocusOnTab: true
-                    Accessible.role: Accessible.Button
-                    Accessible.name: qsTr("Screen %1. Arrow keys move it.").arg(String(tile.modelData.name || ""))
-                    Keys.onPressed: function (ev) {
-                        var step = (ev.modifiers & Qt.ShiftModifier) ? 100 : 20;
-                        var dx = 0, dy = 0;
-                        if (ev.key === Qt.Key_Left) dx = -step;
-                        else if (ev.key === Qt.Key_Right) dx = step;
-                        else if (ev.key === Qt.Key_Up) dy = -step;
-                        else if (ev.key === Qt.Key_Down) dy = step;
-                        else return;
-                        var q = page.draftPos(tile.modelData);
-                        page.arrangePicked = String(tile.modelData.name || "");
-                        page.arrangeFrame = page.draftBounds();
-                        page.setDraft(tile.modelData.name, q.x + dx, q.y + dy);
-                        page.arrangeFrame = page.draftBounds();
-                        ev.accepted = true;
-                    }
-
-                    Text {
-                        renderType: Theme.textCrisp
-                        anchors.centerIn: parent
-                        width: parent.width - 2 * Theme.s4
-                        textFormat: Text.PlainText
-                        text: String(tile.modelData.name || "DISPLAY") + "\n"
-                              + tile.modelData.width + "×" + tile.modelData.height
-                        color: Theme.swText
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.family: Theme.fUi
-                        font.pixelSize: Theme.tCaption
-                        font.weight: Font.DemiBold
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                    }
-
-                    MouseArea {
-                        id: rfTap1
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                        property real startX: 0
-                        property real startY: 0
-                        property real pressSceneX: 0
-                        property real pressSceneY: 0
-
-                        onPressed: function (mouse) {
-                            page.arrangePicked = String(tile.modelData.name || "");
-                            page.arrangeFrame = page.draftBounds();
-                            startX = tile.x;
-                            startY = tile.y;
-                            pressSceneX = tile.x + mouse.x;
-                            pressSceneY = tile.y + mouse.y;
-                        }
-                        onPositionChanged: function (mouse) {
-                            if (!pressed)
-                                return;
-                            page.stageCanvasPosition(tile.modelData, arrangeCanvas,
-                                startX + (tile.x + mouse.x - pressSceneX),
-                                startY + (tile.y + mouse.y - pressSceneY));
-                        }
-                        onReleased: page.arrangeFrame = page.draftBounds()
-                    }
-                }
-            }
+            Layout.preferredHeight: implicitHeight
+            host: page
+            monitors: page.monitors
+            picked: page.arrangePicked
+            onPick: function (name) { page.arrangePicked = name; }
         }
 
         SetRow {
@@ -1388,12 +1386,22 @@ SetPage {
         SetRow {
             icon: "grid"         // "layout" picked the keyboard
             title: qsTr("Layout")
-            sub: page.arrangementDirty()
+            sub: page.layoutProblem(page.arrangeDraft) === "gap" ? qsTr("The screens must touch before this can be applied")
+               : page.layoutProblem(page.arrangeDraft) === "overlap" ? qsTr("Two screens are on top of each other")
+               : page.arrangementDirty()
                  ? qsTr("Ready to apply · you can undo it for 15 seconds")
                  : qsTr("Matches the current layout")
 
             SetButton {
-                visible: page.arrangementDirty()
+                visible: page.layoutProblem(page.arrangeDraft) !== ""
+                width: visible ? implicitWidth : 0
+                text: qsTr("Join the screens")
+                tone: page.tone
+                onClicked: page.dockAll()
+            }
+
+            SetButton {
+                visible: page.arrangementDirty() && page.layoutProblem(page.arrangeDraft) === ""
                 width: visible ? implicitWidth : 0   // a hidden control takes no room (the row's trailing slot measures it)
                 text: qsTr("Apply layout")
                 tone: page.tone
@@ -1662,7 +1670,7 @@ SetPage {
     // settings-hub-1211: what the screen says about itself (Windows: Advanced display). Read-only, from the compositor.
     Loader {
         Layout.fillWidth: true
-        active: Theme.mxBleed && page.instMon !== null; visible: active
+        active: Theme.mxBleed && page.instMon !== null; visible: active; asynchronous: true
         sourceComponent: SetCard {
             readonly property var m: page.instMon || ({})
             heading: qsTr("About this display")
@@ -1671,6 +1679,96 @@ SetPage {
             SetRow { icon: "drop"; title: qsTr("Colour"); sub: m.colorManagementPreset ? qsTr("Managed as %1").arg(String(m.colorManagementPreset).toUpperCase()) : qsTr("No colour profile in use"); valueText: /2101010/.test(String(m.currentFormat)) ? qsTr("10-bit") : /8888/.test(String(m.currentFormat)) ? qsTr("8-bit") : String(m.currentFormat || "") }
             SetRow { icon: "refresh"; title: qsTr("Adaptive sync right now"); sub: qsTr("The screen waits for each frame instead of the other way round"); valueText: m.vrr ? qsTr("Active") : qsTr("Not active") }
             SetRow { icon: "list"; title: qsTr("Modes it offers"); sub: (m.availableModes || []).slice(0, 4).map(function (x) { return String(x).replace(/x/, " × ").replace(/@([\d.]+)Hz/, function (a, b) { return " at " + Math.round(Number(b)) + " Hz"; }); }).join(" · "); valueText: String((m.availableModes || []).length) }
+        }
+    }
+
+    // ── GRAPHICS QUALITY (other-machines-1212) ──────────────────────────
+    // `bin/nyxus-hwtier` looks at the graphics, the processor and the memory (read-only, no password, a sleeping
+    // card stays asleep) and says which tier suits them. A new account gets that tier at its first start; here it
+    // can be changed, and Theme § QUALITY TIERS applies it at once. The page only words the tool's answer.
+    property var hw: null
+    function tierName(t) { return t === "light" ? qsTr("Light") : t === "balanced" ? qsTr("Balanced") : qsTr("Full"); }
+    // the part that holds the suggestion down, in words (its `code`); "" when everything allows Full
+    function tierWhy() {
+        if (!page.hw || page.hw.tier === "full") return qsTr("Graphics, processor and memory all allow it");
+        var part = page.hw.reasons.filter(function (r) { return r.allows === page.hw.tier; })[0];
+        var words = {
+            gpu_none: qsTr("No graphics card was found"),
+            gpu_virtual: qsTr("This is a virtual machine"),
+            gpu_no_driver: qsTr("The graphics card has no driver loaded"),
+            gpu_software: qsTr("The processor is doing the graphics work"),
+            gpu_legacy: qsTr("The graphics card only has an older driver"),
+            gpu_old_gl: qsTr("The graphics are an older generation"),
+            gpu_old: qsTr("The graphics are an older generation"),
+            gpu_vram: qsTr("The graphics card has little memory of its own"),
+            gpu_builtin: qsTr("The built-in graphics are small or a few years old"),
+            gpu_pixels: qsTr("The screens have a lot of pixels for built-in graphics"),
+            cpu_few: qsTr("The processor can do few things at once"),
+            cpu_old: qsTr("The processor is an early or low-power model"),
+            cpu_small: qsTr("The processor has few cores"),
+            ram_low: qsTr("There is little memory"),
+            ram_mid: qsTr("There is a moderate amount of memory")
+        };
+        return (part && words[part.code]) || qsTr("Part of the hardware could not be recognised");
+    }
+    Process {
+        id: hwProbe
+        running: true
+        command: ["python3", "-I", Quickshell.shellPath("bin/nyxus-hwtier"), "--json"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try { page.hw = JSON.parse(String(this.text)); }
+                catch (e) { page.hw = null; }
+            }
+        }
+        onExited: function (code) { page.problem(code, qsTr("Could not read the graphics hardware.")); }
+    }
+
+    SetCard {
+        heading: qsTr("Graphics quality")
+        tone: page.tone
+        note: qsTr("A lower setting draws the moving parts less often, so a slower computer stays quick. The look stays the same.")
+
+        SetRow {
+            icon: "display"
+            title: qsTr("Quality")
+            sub: Prefs.qualityTier === "light" ? qsTr("Still stars, calmer and softer bar fog")
+               : Prefs.qualityTier === "balanced" ? qsTr("Stars and bar fog move at about half the rate")
+               : qsTr("Everything at its full rate")
+            SetChoice {
+                key: "quality_tier"
+                defaultValue: "full"
+                tone: page.tone
+                options: [
+                    { value: "full",     label: page.tierName("full") },
+                    { value: "balanced", label: page.tierName("balanced") },
+                    { value: "light",    label: page.tierName("light") }
+                ]
+            }
+        }
+        SetRow {
+            available: page.hw !== null
+            icon: "refresh"
+            title: qsTr("Suggested for this computer")
+            sub: page.tierWhy()
+            valueText: page.hw ? page.tierName(page.hw.tier) : ""
+            chip: page.hw && page.hw.tier === Prefs.qualityTier ? qsTr("In use") : ""
+        }
+        SetRow {
+            available: page.hw !== null && page.hw.graphics !== null
+            icon: "win"
+            title: qsTr("Draws the desktop")
+            sub: page.hw ? String(page.hw.processor.name) + (page.hw.memory.gib ? " · " + qsTr("%1 GB of memory").arg(page.hw.memory.gib) : "") : ""
+            valueText: page.hw && page.hw.graphics ? String((page.hw.gl && page.hw.gl.renderer.replace(/\s*\(.*$/, "")) || page.hw.graphics.name || page.hw.graphics.vendor) : ""
+        }
+        SetRow {
+            available: page.hw !== null && !page.hw.minimum.ok
+            icon: "warn"
+            title: qsTr("Below what Nyxus needs")
+            sub: page.hw ? page.hw.minimum.missing.map(function (x) {
+                     return x.code === "memory" ? qsTr("It needs 8 GB of memory and has %1").arg(x.have)
+                          : x.code === "opengl" ? qsTr("Its graphics driver is too old (%1, needs %2)").arg(x.have).arg(x.need)
+                          : qsTr("It needs a graphics card with a loaded driver"); }).join(" · ") : ""
         }
     }
 
@@ -1726,6 +1824,9 @@ SetPage {
     // with it — or hand-editing settings.json. `keys` is exactly what the
     // page writes; gate 13r81 fails on a key listed here that the page does
     // not write, and on a key the page writes that is not listed.
+    //
+    // `quality_tier` is left out on purpose: cleared, it would mean Full, the wrong answer on a slow computer.
+    // The card above shows the suggested tier beside the choice instead.
     //
     // Two of these five have a backend that has to be told, and they are told
     // in opposite ways, which is the point of the `cleared` hook:

@@ -596,7 +596,8 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: Theme.durBase } }
 
         Repeater {
-            model: root.shown
+            // settings-freeze-1212: matched by id, so "Update and restart / shut down" coming or going makes those two, not all of them
+            model: ScriptModel { values: root.shown; objectProp: "id" }
             delegate: Item {
                 id: act
                 required property var modelData
@@ -736,34 +737,27 @@ PanelWindow {
                     }
                     // 1 px glacier[4] seam (widget chips). glacier[0] is the
                     // hover rim, never a fill. Theme.dangerMi only while armed.
-                    SeptCutRect {
-                        visible: (!Theme.rose || act.armed) && !Theme.mxBleed
-                        z: 7
-                        anchors.fill: parent
-                        radius: Theme.r2
-                        color: "transparent"
-                        borderWidth: 1
-                        borderColor: act.armed
-                            ? Theme.dangerMi
-                            : Theme.soften(hov.hovered || tap.pressed
-                                           ? Theme.weave            // copper weave: the hover rim is warm
-                                           : root.iceHairline,
-                                           hov.hovered || tap.pressed ? 0.85 : 0.45)
-                        Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-                    }
+                    Loader { active: (!Theme.rose || act.armed) && !Theme.mxBleed; visible: active; z: 7; anchors.fill: parent
+                        sourceComponent: SeptCutRect {
+                            radius: Theme.r2
+                            color: "transparent"
+                            borderWidth: 1
+                            borderColor: act.armed
+                                ? Theme.dangerMi
+                                : Theme.soften(hov.hovered || tap.pressed
+                                               ? Theme.weave            // copper weave: the hover rim is warm
+                                               : root.iceHairline,
+                                               hov.hovered || tap.pressed ? 0.85 : 0.45)
+                            Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
+                        } }
 
-                    StatusPip { mx: Theme.mx
+                    Loader { active: !Theme.rose && act.pipKind !== "off"; visible: active; anchors.right: parent.right; anchors.top: parent.top; anchors.rightMargin: Theme.s3; anchors.topMargin: Theme.s3; z: 8
+                        sourceComponent: StatusPip { mx: Theme.mx
 
-                        tip: true
-                        visible: !Theme.rose && act.pipKind !== "off"
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.rightMargin: Theme.s3
-                        anchors.topMargin: Theme.s3
-                        kind: act.pipKind
-                        pulse: false
-                        z: 8
-                    }
+                            tip: true
+                            kind: act.pipKind
+                            pulse: false
+                        } }
 
                     Column {
                         z: 8

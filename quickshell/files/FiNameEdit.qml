@@ -35,6 +35,7 @@ SmoothRect { property color swaInk: Theme.swaFill(Theme.swaVoid, 0.92); SwaPool 
         else if (pn.editFresh) neInput.selectAll();
         pn.editFresh = false;
     }
+    // field-rest-ok: the inline rename box is only open while editing and draws its own ring (border.color swaRing) the whole time
     TextInput {
         id: neInput
         anchors.fill: parent

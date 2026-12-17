@@ -33,14 +33,6 @@ Item {
     default property alias content: inner.data
     readonly property real _r: Math.max(0, Math.min(p.radius, Math.min(p.width, p.height) / 2))
     property var feather: null                   // a caller's own [blur, spread, alpha] (a pool in a tight list: Theme.mbRow)
-    readonly property var _f: p.feather ? p.feather : (p.hover || p.pressed) ? Theme.mbHover
-                            : p.kind === "deep" ? Theme.mbDeepF
-                            : p.kind === "dish" ? Theme.mbDish
-                            : p.kind === "soft" ? Theme.mbSoft
-                            : p.kind === "chip" ? Theme.mbChip : Theme.mbTile
-    readonly property color _fill: (p.hover || p.pressed) ? Theme.mbK0
-                                 : p.kind === "tile" ? Theme.mbK1
-                                 : p.kind === "soft" ? Theme.mbK2 : Theme.mbK0
     // richglass-1212: `plain` = this pool only stands behind a reading or a glyph. On the rich glass it is not drawn at rest (it
     // showed as a ghost box); under the pointer, pressed or chosen it is the plum lift. A tile, chip or dish is plain unless told.
     // one-surface-1212 (the owner 12-12, "one glass surface per panel"): the same holds on EVERY glass under Theme.oneSurface. A
@@ -51,17 +43,7 @@ Item {
     readonly property bool _rich: Theme.glassRich && Theme.mbGlass
     readonly property bool _bare: p.plain && (p._rich || Theme.oneSurface)
     readonly property bool _on: p.hover || p.pressed || (p.kind !== "none" && !p._bare)
-    property color fill: p._fill
-    property real blurB: p._f[0]
-    property real spreadS: p._f[1]
     readonly property real _rest: p._rich && p.kind === "soft" && !p.hover && !p.pressed ? 0.55 : 1     // a resting button: half the lift
-    property real featherA: p._on ? p._f[2] * p._rest : 0
-    property real bodyA: p._on ? p._rest : 0
-    Behavior on fill { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
-    Behavior on blurB { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
-    Behavior on spreadS { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
-    Behavior on featherA { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
-    Behavior on bodyA { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
     // WORN (Theme.mbWear 1-3): the fill AND its feather are drawn into one layer, and that layer's alpha is thinned
     // in soft seeded patches (shaders/mbwear.frag) so the real glass shows through - one mask over both, so no darker
     // ring is left round a lighter middle. Static: the layer is redrawn only when the pool changes. At wear 0 there is
@@ -72,69 +54,141 @@ Item {
     readonly property int _wl: p.wear && !p._rich && p._on && p.width > 0 && p.height > 0 ? Theme.mbWear : 0
     readonly property int _pad: Theme.mbWearPad
     property int _seed: 0
-    Component.onCompleted: {
+    // settings-freeze-1212: the walk up the tree runs only for a pool that can wear
+    property bool _ready: false
+    property bool _seeded: false
+    readonly property bool _wears: p.wear && !p._rich && Theme.mbWear > 0
+    Component.onCompleted: { p._wake(false); p._ready = true; if (p._wears) p._plant(); }
+    on_WearsChanged: if (p._ready && p._wears && !p._seeded) p._plant()
+    onSeedChanged: if (p._seeded) p._plant()
+    function _plant() {
+        p._seeded = true;
         if (p.seed !== 0) { p._seed = p.seed; return; }
         // where it stands: its place among its siblings, and its parents' places, ten levels up (no geometry: a
         // layout that shifts must not move the pattern)
         var h = 17, it = p;
         for (var d = 0; d < 10 && it && it.parent; d++) {
+            if (it.parent.seedPass === 1 && it.parent.parent) it = it.parent;          // a Loader standing where its item stood
             var ch = it.parent.children, ix = 0;
-            for (var i = 0; i < ch.length; i++) if (ch[i] === it) { ix = i; break; }
+            if (it.seedSlot !== undefined) ix = it.seedSlot;
+            else for (var i = 0; i < ch.length; i++) if (ch[i] === it) { ix = i; break; }
             h = (h * 31 + ix * 7 + 3) % 65521;
             it = it.parent;
+            if (it.parent && it.parent.seedPass === 2) it = it.parent.parent;      // CardLoader: its Item and itself do not count
         }
         p._seed = h + 1;
     }
-    Image { id: wearNoise; visible: false; source: p._wl > 0 || Theme.mbGlass ? Qt.resolvedUrl("textures/mbwear-noise.png") : "" }
-    // BLACK GLASS: the pool as a body of glass (one static shader over the pool and its feather; no layer)
+    // sink 0 = a body .. 1 = a recess; inset = px drawn in (a caller may bind them)
     property real sink: (p.hover || p.pressed || p.kind === "deep" || p.kind === "dish" || p.kind === "chip" || p.kind === "none") ? 1 : 0
     property real inset: p.pressed ? 1 : 0
-    Behavior on sink { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
-    Behavior on inset { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.durHover; easing.type: Easing.OutQuad } }
-    Item {
-        id: ink
-        visible: !Theme.mbGlass
-        x: -p._pad; y: -p._pad; width: p.width + 2 * p._pad; height: p.height + 2 * p._pad
-        layer.enabled: p._wl > 0 && !Theme.mbGlass
-        layer.smooth: true
-        layer.effect: ShaderEffect {
-            property var grain: wearNoise
-            property real e0: Theme.mbWearEdge[p._wl]
-            property real base: p.reading ? 0 : Theme.mbWearBase[p._wl]
-            property real cut: Theme.mbWearCut[p._wl]
-            property real depth: Theme.mbWearDepth[p._wl]
-            property real rim: p.reading ? 1 : 0
-            property real pad: p._pad
-            property vector2d size: Qt.vector2d(ink.width, ink.height)
-            property vector2d seed: Qt.vector2d((p._seed * 37) % 256, (p._seed * 101 + 59) % 256)
-            fragmentShader: Qt.resolvedUrl("shaders/mbwear.frag.qsb")
-        }
-        RectangularShadow {
-            visible: p.featherA * p.strength > 0.004 && p.width > 0 && p.height > 0
-            x: p._pad; y: p._pad; width: p.width; height: p.height
-            radius: p._r
-            spread: p.spreadS + p.blurB * Theme.mbSpreadK
-            blur: p.blurB * Theme.mbBlurK
-            color: Qt.rgba(p.fill.r, p.fill.g, p.fill.b, p.featherA * p.strength)
-        }
-        Rectangle { visible: p.bodyA * p.strength > 0.004; x: p._pad; y: p._pad; width: p.width; height: p.height; radius: p._r; antialiasing: true
-            color: Qt.rgba(p.fill.r, p.fill.g, p.fill.b, p.bodyA * p.strength) }
-    }
+
+    // settings-freeze-1212 (the owner 12-12, "instant"): THE INK IS BUILT WHEN IT IS FIRST DRAWN. A pool that draws nothing at
+    // rest (a plain tile on the one glass, kind "none") is two items and no shader, no feather, no image, no animation: a
+    // Settings page held 250 of them. The first time it is asked to draw (the pointer, a press, a choice) its ink is built
+    // AT REST and then told the state, so it eases in exactly as it did when it stood there hidden.
+    property bool _late: false                   // the ink was asked for after the pool was made: it starts at rest and eases in
+    property bool _inked: false                  // once drawn it stays (it eases out again, and the next hover costs nothing)
+    on_OnChanged: p._wake(p._ready)
+    onStrengthChanged: p._wake(false)            // (a pool held at strength 0 is not drawn either: the switch's own pill covers it)
+    function _wake(late: bool) { if (p._on && p.strength > 0 && !p._inked) { p._late = late; p._inked = true; } }
     // keyboard focus: outline 1.5px solid #fff, offset 3px
-    Rectangle { visible: p.focused; anchors.fill: parent; anchors.margins: -4.5; radius: p._r + 4.5; antialiasing: true
-        color: "transparent"; border.width: 1.5; border.color: Theme.mbW }
-    Item { id: inner; anchors.fill: parent }
-    // the glass itself. Declared LAST and drawn first (z -1): a pool's wear pattern is seeded from each item's place
-    // among its siblings, so nothing may be added in front of `inner` (a pool inside a pool would get another pattern)
+    Loader { active: p.focused; visible: active; anchors.fill: parent; anchors.margins: -4.5
+        sourceComponent: Rectangle { radius: p._r + 4.5; antialiasing: true; color: "transparent"; border.width: 1.5; border.color: Theme.mbW } }
+    // `seedSlot`: a pool's wear pattern is seeded from each item's place among its siblings. `inner` was the fourth item before
+    // settings-freeze-1212, and the pattern of a pool inside a pool must not change.
+    Item { id: inner; readonly property int seedSlot: 3; anchors.fill: parent }
+    // the ink itself, under the content
     Loader {
+        id: inkLoad
         z: -1
         anchors.fill: parent
-        active: Theme.mbGlass
-        sourceComponent: MbGlass {
-            radius: p._r; sink: p.sink; inset: p.inset
-            bodyA: p.bodyA * p.strength; featherA: p.featherA * p.strength
-            blurB: p.blurB; spreadS: p.spreadS
-            wearLevel: p._wl; reading: p.reading; seed: p._seed; grain: wearNoise
+        active: p._inked
+        sourceComponent: Theme.mbGlass ? glassInk : flatInk
+        onLoaded: item.live = true
+    }
+    // what the ink goes to: the pool's own state, or (until a late ink has been built: `live` false) the pool at rest
+    function _fOf(hot: bool): var {
+        return p.feather ? p.feather : hot ? Theme.mbHover
+             : p.kind === "deep" ? Theme.mbDeepF
+             : p.kind === "dish" ? Theme.mbDish
+             : p.kind === "soft" ? Theme.mbSoft
+             : p.kind === "chip" ? Theme.mbChip : Theme.mbTile;
+    }
+    // BLACK GLASS: the pool as a body of glass (one static shader over the pool and its feather; no layer)
+    Component {
+        id: glassInk
+        Item {
+            id: gk
+            property bool live: !p._late
+            readonly property var f: p._fOf(gk.live && (p.hover || p.pressed))
+            property real blurB: gk.f[0]
+            property real spreadS: gk.f[1]
+            property real featherA: gk.live && p._on ? gk.f[2] * p._rest : 0
+            property real bodyA: gk.live && p._on ? p._rest : 0
+            property real sink: gk.live ? p.sink : (p.kind === "tile" || p.kind === "soft") ? 0 : 1
+            property real inset: gk.live ? p.inset : 0
+            Behavior on blurB { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on spreadS { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on featherA { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on bodyA { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on sink { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on inset { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.durHover; easing.type: Easing.OutQuad } }
+            Image { id: glassNoise; visible: false; source: Qt.resolvedUrl("textures/mbwear-noise.png") }
+            MbGlass {
+                anchors.fill: parent
+                radius: p._r; sink: gk.sink; inset: gk.inset
+                bodyA: gk.bodyA * p.strength; featherA: gk.featherA * p.strength
+                blurB: gk.blurB; spreadS: gk.spreadS
+                wearLevel: p._wl; reading: p.reading; seed: p._seed; grain: glassNoise
+            }
+        }
+    }
+    // without the black glass: the flat fill and its feather, worn through one layer
+    Component {
+        id: flatInk
+        Item {
+            id: fk
+            property bool live: !p._late
+            readonly property var f: p._fOf(fk.live && (p.hover || p.pressed))
+            property real blurB: fk.f[0]
+            property real spreadS: fk.f[1]
+            property real featherA: fk.live && p._on ? fk.f[2] * p._rest : 0
+            property real bodyA: fk.live && p._on ? p._rest : 0
+            property color fill: fk.live && (p.hover || p.pressed) ? Theme.mbK0 : p.kind === "tile" ? Theme.mbK1 : p.kind === "soft" ? Theme.mbK2 : Theme.mbK0
+            Behavior on fill { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on blurB { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on spreadS { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on featherA { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Behavior on bodyA { enabled: Theme.mbHoverMs > 0; NumberAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } }
+            Image { id: wearNoise; visible: false; source: p._wl > 0 ? Qt.resolvedUrl("textures/mbwear-noise.png") : "" }
+            Item {
+                id: ink
+                x: -p._pad; y: -p._pad; width: p.width + 2 * p._pad; height: p.height + 2 * p._pad
+                layer.enabled: p._wl > 0
+                layer.smooth: true
+                layer.effect: ShaderEffect {
+                    property var grain: wearNoise
+                    property real e0: Theme.mbWearEdge[p._wl]
+                    property real base: p.reading ? 0 : Theme.mbWearBase[p._wl]
+                    property real cut: Theme.mbWearCut[p._wl]
+                    property real depth: Theme.mbWearDepth[p._wl]
+                    property real rim: p.reading ? 1 : 0
+                    property real pad: p._pad
+                    property vector2d size: Qt.vector2d(ink.width, ink.height)
+                    property vector2d seed: Qt.vector2d((p._seed * 37) % 256, (p._seed * 101 + 59) % 256)
+                    fragmentShader: Qt.resolvedUrl("shaders/mbwear.frag.qsb")
+                }
+                RectangularShadow {
+                    visible: fk.featherA * p.strength > 0.004 && p.width > 0 && p.height > 0
+                    x: p._pad; y: p._pad; width: p.width; height: p.height
+                    radius: p._r
+                    spread: fk.spreadS + fk.blurB * Theme.mbSpreadK
+                    blur: fk.blurB * Theme.mbBlurK
+                    color: Qt.rgba(fk.fill.r, fk.fill.g, fk.fill.b, fk.featherA * p.strength)
+                }
+                Rectangle { visible: fk.bodyA * p.strength > 0.004; x: p._pad; y: p._pad; width: p.width; height: p.height; radius: p._r; antialiasing: true
+                    color: Qt.rgba(fk.fill.r, fk.fill.g, fk.fill.b, fk.bodyA * p.strength) }
+            }
         }
     }
 }

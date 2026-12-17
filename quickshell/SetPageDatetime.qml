@@ -264,22 +264,22 @@ SetPage {
             SetButton { text: qsTr("Language & region"); icon: "globe"; onClicked: Bus.openSettings("language") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Clock")
-        tone: page.tone
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Clock")
+            tone: page.tone
 
-        SetRow {
-            icon: "clock"
-            minH: 70
-            title: page.timeText
-            sub: (page.sysTz !== "" ? page.sysTz.replace(/_/g, " ") + " · " : "") + page.offsetText
-                 + " · " + (page.h24 ? qsTr("24-hour") : qsTr("12-hour"))
-                 + (page.ntpFailed ? " · " + qsTr("automatic time could not be read") : "")
-            chip: page.ntpFailed ? qsTr("Not readable") : (!page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual")))
-            chipTone: page.ntpFailed ? "warn" : (!page.ntpProbed ? "dim" : (page.ntpOn ? "ok" : "warn"))
-        }
-    }
+            SetRow {
+                icon: "clock"
+                minH: 70
+                title: page.timeText
+                sub: (page.sysTz !== "" ? page.sysTz.replace(/_/g, " ") + " · " : "") + page.offsetText
+                     + " · " + (page.h24 ? qsTr("24-hour") : qsTr("12-hour"))
+                     + (page.ntpFailed ? " · " + qsTr("automatic time could not be read") : "")
+                chip: page.ntpFailed ? qsTr("Not readable") : (!page.ntpProbed ? qsTr("Reading") : (page.ntpOn ? qsTr("Synced") : qsTr("Manual")))
+                chipTone: page.ntpFailed ? "warn" : (!page.ntpProbed ? "dim" : (page.ntpOn ? "ok" : "warn"))
+            }
+        } }
 
     // ══ TIME ZONE AND TIME ═════════════════════════════════════════════
     // One control per row (audit P1 / P11): the zone search field and the zone menu were two

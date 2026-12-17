@@ -78,12 +78,16 @@ AppWindow {
                     if (job.cb) {
                         try { job.cb(j); } catch (e2) { console.log("Media: job callback: " + e2); }
                     }
+                    win.jobsOn--;
                     job.destroy();
                 }
             }
         }
     }
-    function run(args, cb) { jobComp.createObject(win, { command: ["python3", win.io()].concat(args), cb: cb || null }); }
+    property int jobsOn: 0
+    // AppSlot: the mini player, a job still going, or a song loaded in our own player (playing, or paused with its queue)
+    readonly property bool keepAlive: win.mini || win.jobsOn > 0 || win.enriching || win.viaIpc || win.isPlaying
+    function run(args, cb) { win.jobsOn++; jobComp.createObject(win, { command: ["python3", win.io()].concat(args), cb: cb || null }); }
 
     function refresh() {
         if (win.loading) { win.reloadAgain = true; return; }
@@ -987,7 +991,10 @@ AppWindow {
     Component.onCompleted: { if (win.open) win.refresh(); }
     property string nowTab: "lyrics"
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "media"
         function ready(): string { return "ready"; }
         function engage(): string { win.mini = false; Bus.mediaOpen = true; win.refresh(); return "media"; }
@@ -1191,15 +1198,15 @@ AppWindow {
                 TapHandler { acceptedButtons: Qt.BackButton; onTapped: win.back() }
                 TapHandler { acceptedButtons: Qt.ForwardButton; onTapped: win.forward() }
 
-                Loader { anchors.fill: parent; active: !!win.visited.home; visible: win.shown && win.page === "home"; sourceComponent: MediaHome { app: win; mode: "home" } }
-                Loader { id: searchPage; anchors.fill: parent; active: win.page === "search"; visible: active && win.shown; sourceComponent: MediaHome { app: win; mode: "search" } }
-                Loader { anchors.fill: parent; active: ["songs", "recent", "loved", "history", "kept", "queue", "detail"].indexOf(win.page) >= 0; visible: active && win.shown
+                PageLoader { anchors.fill: parent; active: !!win.visited.home; visible: win.shown && win.page === "home"; sourceComponent: MediaHome { app: win; mode: "home" } }
+                PageLoader { id: searchPage; anchors.fill: parent; active: win.page === "search"; visible: active && win.shown; sourceComponent: MediaHome { app: win; mode: "search" } }
+                PageLoader { anchors.fill: parent; active: ["songs", "recent", "loved", "history", "kept", "queue", "detail"].indexOf(win.page) >= 0; visible: active && win.shown
                          sourceComponent: MediaDetail { app: win } }
-                Loader { anchors.fill: parent; active: ["albums", "artists", "genres", "playlists"].indexOf(win.page) >= 0; visible: active && win.shown
+                PageLoader { anchors.fill: parent; active: ["albums", "artists", "genres", "playlists"].indexOf(win.page) >= 0; visible: active && win.shown
                          sourceComponent: MediaShelf { app: win } }
-                Loader { anchors.fill: parent; active: !!win.visited.now; visible: win.page === "now"; sourceComponent: MediaNow { app: win } }
-                Loader { anchors.fill: parent; active: win.page === "sound"; visible: active; sourceComponent: MediaTone { app: win } }
-                Loader { anchors.fill: parent; active: ["radio", "sources", "care"].indexOf(win.page) >= 0; visible: active; sourceComponent: MediaSources { app: win } }
+                PageLoader { anchors.fill: parent; active: !!win.visited.now; visible: win.page === "now"; sourceComponent: MediaNow { app: win } }
+                PageLoader { anchors.fill: parent; active: win.page === "sound"; visible: active; sourceComponent: MediaTone { app: win } }
+                PageLoader { anchors.fill: parent; active: ["radio", "sources", "care"].indexOf(win.page) >= 0; visible: active; sourceComponent: MediaSources { app: win } }
 
                 // first open: say it is looking, never a blank stage
                 Column {

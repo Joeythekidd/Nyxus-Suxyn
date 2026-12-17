@@ -1,3 +1,10 @@
+//@ pragma DefaultEnv QT_FFMPEG_DECODING_HW_DEVICE_TYPES=vaapi
+//@ pragma DefaultEnv QT_FFMPEG_ENCODING_HW_DEVICE_TYPES=vaapi
+// ↑ Q-002 / S04-06: Quickshell reads `//@ pragma` lines before the first import and sets these in its own
+// environment before Qt starts (DefaultEnv = only if the session has not set them). Without them Qt Multimedia's
+// FFmpeg backend probes every hardware decoder it knows, CUDA included, and the live shell then holds /dev/nvidia0,
+// nvidia-uvm and libcuda for its whole life: one of the holders that keep the NVIDIA card from runtime-suspending.
+// VA-API is the AMD iGPU (Mesa), which plays the shell's video previews anyway.
 // NYXUS Daily Driver — Quickshell shell entry point.
 //
 // This is the file `qs` loads (default config, ~/.config/quickshell/shell.qml).
@@ -28,7 +35,14 @@ ShellRoot {
     // destroy the held lock: "the lockscreen app died" on screen, and this qs
     // process unable to lock again until it restarts (2026-11-20, MSI).
     // Never put anything above this line.
-    Lock { id: nyxLock }
+    //
+    // proc-isolation (2026-12-05, decision #82): the lock SCREEN no longer lives in this process.
+    // It is its own Quickshell instance (lock-shell.qml → Lock.qml) under `nyxus-lock-shell`, so a
+    // crash of this shell cannot take the lock surface with it. What stays here is LockState: a
+    // read-only mirror of the lock process's engaged marker, so `nyxLock.locked` below still
+    // means what it meant. It cannot lock or unlock anything. Kept first so the reload-by-position
+    // order of everything after it is unchanged.
+    LockState { id: nyxLock }
 
     // login-handoff-1212: the login picture held over the assembling desktop, then one fade (LoginCurtain.qml).
     // SECOND on purpose. The lock stays first (above). This comes straight after it because windows reach the
@@ -567,8 +581,8 @@ ShellRoot {
     // audit G1: Log out / Restart / Shut down close apps first (the card that lists what is still open)
     SessionEnd {}
     SecurityScreen {}
-    // audit B1: the Nyxus password prompt (polkit agent; registers only when polkit_nyxus_agent is on)
-    PolkitSheet {}
+    // audit B1 / acc-polkit: the Nyxus password prompt runs in its OWN process (polkit-agent.qml, started and
+    // watched by scripts/nyxus-polkit-agent-start), so a busy or restarting shell never swallows an admin request.
     // audit B2: Bluetooth pairing codes / PIN / authorize (bt-agent.py behind it; setting bt_pair_agent)
     BtPair {}
     Welcome {}
@@ -710,30 +724,42 @@ ShellRoot {
     // header of `Settings.qml` for why a control center is a FloatingWindow
     // and everything else here is not.
     //
-    // Declared here rather than behind a Loader because a FloatingWindow costs
-    // nothing while `visible` is false: no surface, no buffer, no frames. The
-    // Loader would only move where the same object is built.
-    Settings {}
-    Condition {}
-    Notes {}
-    Cards {}
-    Calculator {}
-    Media {}
-    Files {}
-    Store {}
-    Reader {}
-    Editor {}
-    Mail {}
-    CalendarApp {}
-    Viewer {}
-    Archive {}
-    Weather {}
-    ClockApp {}
-    Screenshot {}
-    Help {}
-    Brain {}
-    Hardware {}
-    Sysmon {}
+    // Each app is in an AppSlot (perf-memory-1212): a FloatingWindow that is not visible still costs its whole object tree, and once shown it keeps its
+    // scene graph, GL context and textures. 22 windows built at login were two thirds of the shell's memory. An AppSlot builds the
+    // app when it is first opened and keeps it until memory is short or it has sat closed for 15 min (AppPolicy.qml); the everyday set (warm) is built at login. AppDoors answers the IPC targets meanwhile. One line each: gen-app-doors.py
+    // reads them. Named by `src`, never written `App {}` (login-speed-1213): an app written inline is compiled before the first frame
+    // can be drawn (1.7 s of 4 s at every start; AppSlot.qml, COMPILED LATE); by `src` it is compiled after the desktop is up.
+    AppSlot { id: qmlsettingsSlot; target: "qmlsettings"; flag: "settingsOpen"; warm: true; bootMs: 16000; src: "Settings.qml" }
+    AppSlot { id: conditionSlot; target: "condition"; flag: "conditionOpen"; src: "Condition.qml" }
+    AppSlot { id: notesSlot; target: "notes"; flag: "notesOpen"; warm: true; bootMs: 7000; src: "Notes.qml" }
+    AppSlot { id: cardsSlot; target: "cards"; flag: "cardsOpen"; src: "Cards.qml" }
+    AppSlot { id: calculatorSlot; target: "calculator"; flag: "calculatorOpen"; src: "Calculator.qml" }
+    AppSlot { id: mediaSlot; target: "media"; flag: "mediaOpen"; warm: true; bootMs: 13000; src: "Media.qml" }
+    AppSlot { id: filesSlot; target: "files"; flag: "filesOpen"; warm: true; bootMs: 10000; src: "Files.qml" }
+    AppSlot { id: storeSlot; target: "store"; flag: "storeOpen"; src: "Store.qml" }
+    AppSlot { id: readerSlot; target: "reader"; flag: "readerOpen"; src: "Reader.qml" }
+    AppSlot { id: editorSlot; target: "editor"; flag: "editorOpen"; src: "Editor.qml" }
+    AppSlot { id: mailSlot; target: "mail"; flag: "mailOpen"; boot: mailAccounts.text().length > 4; bootMs: 12000; src: "Mail.qml" }
+    AppSlot { id: calendarSlot; target: "calendar"; flag: "calendarOpen"; warm: true; bootMs: 11500; src: "CalendarApp.qml" }
+    AppSlot { id: viewerSlot; target: "viewer"; flag: "viewerOpen"; src: "Viewer.qml" }
+    AppSlot { id: archiveSlot; target: "archive"; flag: "archiveOpen"; src: "Archive.qml" }
+    AppSlot { id: weatherSlot; target: "weather"; flag: "weatherOpen"; src: "Weather.qml" }
+    AppSlot { id: clockappSlot; target: "clockapp"; flag: "clockAppOpen"; warm: true; bootMs: 8500; src: "ClockApp.qml" }
+    AppSlot { id: screenshotSlot; target: "screenshot"; flag: "screenshotOpen"; stay: true; bootMs: 4000; src: "Screenshot.qml" }
+    AppSlot { id: helpSlot; target: "help"; flag: "helpOpen"; src: "Help.qml" }
+    AppSlot { id: brainSlot; target: "brain"; flag: "brainOpen"; src: "Brain.qml" }
+    AppSlot { id: hardwareSlot; target: "hardware"; flag: "hardwareOpen"; src: "Hardware.qml" }
+    AppSlot { id: sysmonSlot; target: "sysmon"; flag: "sysmonOpen"; src: "Sysmon.qml" }
+    AppDoors { slots: ({ qmlsettings: qmlsettingsSlot, condition: conditionSlot, notes: notesSlot, cards: cardsSlot, calculator: calculatorSlot, media: mediaSlot, files: filesSlot, store: storeSlot, reader: readerSlot, editor: editorSlot, mail: mailSlot, calendar: calendarSlot, viewer: viewerSlot, archive: archiveSlot, weather: weatherSlot, clockapp: clockappSlot, screenshot: screenshotSlot, help: helpSlot, brain: brainSlot, hardware: hardwareSlot, sysmon: sysmonSlot }) }
+    // Mail works in the background only once there is an account (mail-io.py's list of them); without one it is never built.
+    FileView { id: mailAccounts; path: (Quickshell.env("HOME") || "") + "/.config/nyxus/mail/accounts.json"; printErrors: false; blockLoading: true }
+    // The focus session's buttons in the flyout and on its toasts: the session itself lives in the Clock app.
+    Connections {
+        target: Bus
+        // Bus.openSettings(page): Settings maps its own window when it hears this; not built yet, it hears it once it is
+        function onSettingsRequested(key) { if (!qmlsettingsSlot.ready) qmlsettingsSlot.run(function () { Bus.settingsRequested(key); }); }
+        function onFocusCommand(cmd) { if (!clockappSlot.ready) clockappSlot.run(function () { Bus.focusCommand(cmd); }); }
+    }
 
     // ── the two settings singletons that must be ALIVE, not merely present ──
     // A QML singleton is constructed on FIRST USE. Both of these do their work
@@ -759,6 +785,7 @@ ShellRoot {
         visible: false
         Component.onCompleted: {
             HyprApply.apply();
+            CalSync.start();       // event alerts and subscribed calendars, window or no window
             UsbWatch.refresh();
             PhoneHub.start();      // phone-hub-1211: the cable watch (one idle helper; off with phone_hub = false)
             BatteryWatch.start();
@@ -883,18 +910,16 @@ ShellRoot {
     }
 
     // ── THE LOCK SCREEN ──────────────────────────────────────────────────
-    // The animated lock surface (`Lock.qml`). It is INERT until something
-    // calls `engage` — declaring it costs a PAM context and nothing else, and
-    // it cannot lock the session on its own.
+    // The animated lock surface (`Lock.qml`) runs in its OWN process since
+    // 2026-12-05 (lock-shell.qml, supervised by `nyxus-lock-shell`); this shell
+    // only mirrors its state (LockState, top of ShellRoot).
     //
-    // Nothing in this build talks to it directly except `nyxus-lock-guard`,
-    // which is still the single choke point for every lock route (Super+L,
-    // hypridle's timer, before-sleep, the desktop menu) and still refuses to
-    // lock an account with no password — the WIP-114 trap that cost the owner
-    // a session. The guard PRE-FLIGHTS `ready` below and falls back to
-    // `hyprlock` if this handler does not answer, so a shell that failed to
-    // load costs the eye candy and never the session.
-    // (Lock { id: nyxLock } moved to the top of ShellRoot — see LOCK057-FIRST.)
+    // `nyxus-lock-guard` is still the single choke point for every lock route
+    // (Super+L, hypridle's timer, before-sleep, the desktop menu) and still
+    // refuses to lock an account with no password — the WIP-114 trap that cost
+    // the owner a session. The guard PRE-FLIGHTS `ready` on the LOCK process and
+    // falls back to `hyprlock` if it does not answer, so a lock process that
+    // failed to load costs the eye candy and never the session.
 
     // ── THE SCREENSAVER (owner commission, 2026-08-17) ───────────────────
     // "set a screensaver as well that really works and then goes to login
@@ -1000,28 +1025,16 @@ ShellRoot {
     IpcHandler {
         target: "lock"
 
-        // ⚠ EVERY function here returns a STRING, and that is not decoration.
-        // `qs ipc call` exits 0 even when the target does not exist — it prints
-        // "Target not found." and reports success. Measured 2026-08-10:
+        // proc-isolation (2026-12-05): the lock screen is its own process now, and IT answers
+        // ready / engage (`qs -p …/lock-shell.qml ipc call lock …`, which is what
+        // nyxus-lock-guard calls). This shell keeps only `state`, mirrored from the lock
+        // process's marker, because nyxus-shell-restart asks THIS instance before it restarts
+        // it. `ready` is deliberately absent here: a caller that reaches this instance by
+        // mistake must never be told it can lock.
         //
-        //     $ qs ipc call lock release   # with no shell running
-        //     Target not found.
-        //     $ echo $?
-        //     0
-        //
-        // So the guard cannot use the exit status to tell "the lock engaged"
-        // from "there is no lock". It has to match the OUTPUT, which means
-        // every call needs a distinctive one — including the ones that would
-        // naturally have been `void`.
-        function ready(): string { return "ready"; }
-        function engage(): string { nyxLock.engage(); return "engaged"; }
-
-        // The documented way back in from a TTY WITHOUT killing this process.
-        // Under ext-session-lock a lock client that dies leaves the compositor
-        // locked with no surface at all, so `pkill` is the wrong instinct here
-        // and this is the right one. HANDOFF.md's escape hatch points at it.
-        function release(): string { nyxLock.release(); return "released"; }
-
+        // ⚠ Every function returns a STRING: `qs ipc call` exits 0 even when the target does
+        // not exist ("Target not found."), so callers match the OUTPUT, never the exit code.
         function state(): string { return nyxLock.locked ? "locked" : "open"; }
+        function role(): string { return "main-shell"; }
     }
 }

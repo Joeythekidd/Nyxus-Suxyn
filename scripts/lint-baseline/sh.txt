@@ -5,6 +5,7 @@
 1	bin/nyxus-chromium	SC2088
 1	bin/nyxus-chromium	SC2178
 2	bin/nyxus-clipboard	SC2034
+1	bin/nyxus-doh	SC2034
 1	bin/nyxus-dream	SC2034
 3	bin/nyxus-hibernate	SC2034
 5	bin/nyxus-house	SC2034
@@ -39,6 +40,7 @@
 3	packaging/common.sh	SC2154
 3	quickshell/scripts/nyxus-mono-audio	SC1087
 2	quickshell/scripts/nyxus-mono-audio	SC2034
+14	quickshell/scripts/run-tests.sh	SC2190
 1	quickshell/tests/test-mono-audio.sh	SC1007
 1	scripts/install-q023-hwcaps-fn-lock.sh	SC2034
 1	scripts/install-root-scripts.sh	SC2034

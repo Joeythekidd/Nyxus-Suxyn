@@ -143,7 +143,12 @@ ColumnLayout {
                     required property int index
                     Layout.fillWidth: true
                     implicitHeight: 24
-                    readonly property real metric: win.topKind === 0 ? (Number(tr.modelData.cpu) || 0) / Math.max(1, win.ncpu)
+                    // monitor-topbars-1213: the processor bar now agrees with the number beside it. The figure is a share of
+                    // ONE core ("42.5%"), but the bar was drawn as a share of every core (42.5 / 20 = a 2 px tick), so on a
+                    // many-core machine the bars were always empty. Full bar = one whole core, or the busiest row when a
+                    // process uses more than one.
+                    readonly property real cpuTop: Math.max(100, win.topRows.length > 0 ? Number(win.topRows[0].cpu) || 0 : 0)
+                    readonly property real metric: win.topKind === 0 ? (Number(tr.modelData.cpu) || 0) / tr.cpuTop * 100
                                                   : win.topKind === 1 ? (Number(tr.modelData.rssKb) || 0) / Math.max(1, Number(win.mem.totalKb) || 1) * 100
                                                   : win.topKind === 3 ? Number(tr.modelData.gpu) || 0 : 0
                     SmRowBg { win: smRoot.win; anchors.fill: parent; lit: trHov.hovered }
@@ -153,8 +158,14 @@ ColumnLayout {
                         spacing: Theme.s3
                         SmCellText { Layout.preferredWidth: 16; text: String(tr.index + 1); dim: true; mono: true }
                         SmCellText { Layout.fillWidth: true; text: String(tr.modelData.name || "?") }
+                        // black look: the kit's reading bar (a track that can be seen, white light building along it)
+                        MbBar {
+                            visible: Theme.mxBleed && win.topKind !== 2
+                            Layout.preferredWidth: 90; Layout.preferredHeight: 4
+                            value: Math.min(1, tr.metric / 100)
+                        }
                         Rectangle {
-                            visible: win.topKind !== 2
+                            visible: !Theme.mxBleed && win.topKind !== 2
                             Layout.preferredWidth: 90; Layout.preferredHeight: 4; radius: 2
                             // polish-1207 P3: the one track token, so the consumer bars read like every other
                             // groove in the system instead of a flat line of their own

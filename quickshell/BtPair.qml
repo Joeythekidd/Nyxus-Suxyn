@@ -337,7 +337,8 @@ PanelWindow {
                         font.pixelSize: Theme.tMicro
                         font.weight: Font.Medium
                         font.letterSpacing: Theme.trackMicro * 2
-                        color: Theme.weave
+                        // btpair-light-1213: under the black look the eyebrow is a hint in white light, not warm graphite
+                        color: Theme.mxBleed ? Theme.mbT3 : Theme.weave
                     }
                     Text {
                         renderType: Theme.textCrisp
@@ -536,12 +537,13 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 3
                     radius: 1.5
-                    color: Theme.soften(Theme.seamInk, 0.25)
+                    color: Theme.mxBleed ? Theme.mbTrk : Theme.soften(Theme.seamInk, 0.25)
                     Rectangle {
                         height: parent.height
                         radius: 1.5
                         width: parent.width * bp.frac
-                        color: bp.secsLeft <= 10 ? Theme.swWarn : Theme.weave
+                        // the time left is white light on the track; the last ten seconds run hot
+                        color: bp.secsLeft <= 10 ? Theme.swWarn : Theme.mxBleed ? Theme.mbW : Theme.weave
                     }
                 }
                 Text {

@@ -175,33 +175,33 @@ SetPage {
             SetButton { text: qsTr("Privacy"); icon: "shield"; onClicked: Bus.openSettings("privacy") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        tone: page.tone
-        SetRow {
-            icon: "shield"
-            title: !page.read ? qsTr("Reading…")
-                   : page.error !== "" ? page.error
-                   : page.st.running ? qsTr("App permissions are enforced")
-                   : qsTr("The permission guard is not running")
-            sub: !page.read || page.error !== "" ? ""
-                 : page.st.running ? qsTr("Apps you switch off below hear silence or get no picture, from the moment they start")
-                 : qsTr("Your choices are saved but nothing enforces them until it runs: it starts at sign-in (nyxus-permguard.service)")
-            chip: !page.read || page.error !== "" ? "" : (page.st.running ? qsTr("On") : qsTr("Off"))
-            chipTone: page.st.running ? "ok" : "warn"
-            SetButton {
-                small: true; ghost: true; icon: "refresh"
-                text: qsTr("Check again")
-                busy: statusProc.running && page.asked
-                onClicked: { page.asked = true; page.load(); }
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            tone: page.tone
+            SetRow {
+                icon: "shield"
+                title: !page.read ? qsTr("Reading…")
+                       : page.error !== "" ? page.error
+                       : page.st.running ? qsTr("App permissions are enforced")
+                       : qsTr("The permission guard is not running")
+                sub: !page.read || page.error !== "" ? ""
+                     : page.st.running ? qsTr("Apps you switch off below hear silence or get no picture, from the moment they start")
+                     : qsTr("Your choices are saved but nothing enforces them until it runs: it starts at sign-in (nyxus-permguard.service)")
+                chip: !page.read || page.error !== "" ? "" : (page.st.running ? qsTr("On") : qsTr("Off"))
+                chipTone: page.st.running ? "ok" : "warn"
+                SetButton {
+                    small: true; ghost: true; icon: "refresh"
+                    text: qsTr("Check again")
+                    busy: statusProc.running && page.asked
+                    onClicked: { page.asked = true; page.load(); }
+                }
             }
-        }
-        SetRow {
-            visible: page.note !== ""
-            icon: "info"
-            title: page.note
-        }
-    }
+            SetRow {
+                visible: page.note !== ""
+                icon: "info"
+                title: page.note
+            }
+        } }
 
     // ── one card per kind ──────────────────────────────────────────────
     Repeater {

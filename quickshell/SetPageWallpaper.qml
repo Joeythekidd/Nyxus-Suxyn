@@ -439,137 +439,137 @@ SetPage {
             SetButton { visible: !page.previewing && page.all.length > 1; text: qsTr("Surprise me"); icon: "star"; onClicked: { var pool = page.all.filter(function (r) { return r.path !== page.currentPath; }); if (pool.length > 0) page.applyPath(pool[Math.floor(Math.random() * pool.length)].path); } }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: page.previewing ? qsTr("Preview") : qsTr("On your desktop")
-        tone: page.tone
-        summary: page.previewing ? qsTr("Not set yet") : (page.currentPath !== "" ? qsTr("Current") : "")
-        summaryTone: page.previewing ? "warn" : "ok"
-        note: page.lastError !== "" ? page.lastError
-              : qsTr("Click a picture below to preview it here; Set wallpaper puts it on the desktop.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: page.previewing ? qsTr("Preview") : qsTr("On your desktop")
+            tone: page.tone
+            summary: page.previewing ? qsTr("Not set yet") : (page.currentPath !== "" ? qsTr("Current") : "")
+            summaryTone: page.previewing ? "warn" : "ok"
+            note: page.lastError !== "" ? page.lastError
+                  : qsTr("Click a picture below to preview it here; Set wallpaper puts it on the desktop.")
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.margins: Theme.s4
-            spacing: Theme.s6
-
-            Rectangle {
-                Layout.preferredWidth: 300
-                Layout.preferredHeight: 169
-                Layout.alignment: Qt.AlignTop
-                radius: Theme.r2
-                color: Theme.void_
-                border.width: Theme.mxBleed ? (page.previewing ? 1.5 : 0) : page.previewing ? 2 : Theme.hair
-                border.color: page.previewing ? page.copper : Theme.seamInk
-                clip: true
-
-                Image {
-                    id: heroImg
-                    anchors.fill: parent
-                    anchors.margins: 2
-                    source: page.shownPath !== "" ? "file://" + page.shownPath : ""
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: true
-                    sourceSize.width: 640
-                    sourceSize.height: 360
-                    opacity: status === Image.Ready ? 1 : 0
-                    Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
-                }
-                Text {
-                    anchors.centerIn: parent
-                    visible: page.shownPath === ""
-                    text: qsTr("Nothing set yet")
-                    color: Theme.swLabel
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    renderType: Theme.textCrisp
-                }
-            }
-
-            ColumnLayout {
+            RowLayout {
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignTop
-                spacing: Theme.s3
+                Layout.margins: Theme.s4
+                spacing: Theme.s6
 
-                Text {
-                    Layout.fillWidth: true
-                    text: page.labelFor(page.shownPath) !== "" ? page.labelFor(page.shownPath) : qsTr("No wallpaper")
-                    color: Theme.swText
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tBody + 3
-                    font.weight: Font.DemiBold
-                    elide: Text.ElideRight
-                    renderType: Theme.textCrisp
+                Rectangle {
+                    Layout.preferredWidth: 300
+                    Layout.preferredHeight: 169
+                    Layout.alignment: Qt.AlignTop
+                    radius: Theme.r2
+                    color: Theme.void_
+                    border.width: Theme.mxBleed ? (page.previewing ? 1.5 : 0) : page.previewing ? 2 : Theme.hair
+                    border.color: page.previewing ? page.copper : Theme.seamInk
+                    clip: true
+
+                    Image {
+                        id: heroImg
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        source: page.shownPath !== "" ? "file://" + page.shownPath : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        sourceSize.width: 640
+                        sourceSize.height: 360
+                        opacity: status === Image.Ready ? 1 : 0
+                        Behavior on opacity { NumberAnimation { duration: Theme.durQuick } }
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: page.shownPath === ""
+                        text: qsTr("Nothing set yet")
+                        color: Theme.swLabel
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tLabel
+                        renderType: Theme.textCrisp
+                    }
                 }
-                RowLayout {
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignTop
                     spacing: Theme.s3
-                    SetChip { text: page.sourceLabel(page.shownPath); visible: page.shownPath !== "" }
-                    SetChip {
-                        text: page.previewing ? qsTr("Preview") : qsTr("In use")
-                        tone: page.previewing ? "warn" : "ok"
-                        visible: page.shownPath !== ""
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.labelFor(page.shownPath) !== "" ? page.labelFor(page.shownPath) : qsTr("No wallpaper")
+                        color: Theme.swText
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tBody + 3
+                        font.weight: Font.DemiBold
+                        elide: Text.ElideRight
+                        renderType: Theme.textCrisp
                     }
-                }
-                Text {
-                    Layout.fillWidth: true
-                    text: page.shownPath
-                    color: Theme.swLabel
-                    font.family: Theme.fNum
-                    font.pixelSize: Theme.tCaption
-                    elide: Text.ElideMiddle
-                    renderType: Theme.textCrisp
-                }
-                Text {
-                    Layout.fillWidth: true
-                    visible: page.liveOn
-                    text: qsTr("The live Starlight sky is covering the picture. Setting a picture switches the sky to Picture so you can see it; turn Live wallpaper back on any time.")
-                    color: Theme.swLabel
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tCaption
-                    wrapMode: Text.WordWrap
-                    renderType: Theme.textCrisp
-                }
-                Item { Layout.fillHeight: true; Layout.preferredHeight: Theme.s2 }
-                RowLayout {
-                    spacing: Theme.s4
-                    SetButton {
-                        text: qsTr("Set wallpaper")
-                        primary: true
-                        tone: page.tone
-                        visible: page.previewing
-                        busy: applyProc.running
-                        onClicked: page.applyPath(page.previewPath)
+                    RowLayout {
+                        spacing: Theme.s3
+                        SetChip { text: page.sourceLabel(page.shownPath); visible: page.shownPath !== "" }
+                        SetChip {
+                            text: page.previewing ? qsTr("Preview") : qsTr("In use")
+                            tone: page.previewing ? "warn" : "ok"
+                            visible: page.shownPath !== ""
+                        }
                     }
-                    SetButton {
-                        text: qsTr("Cancel preview")
-                        ghost: true
-                        tone: page.tone
-                        visible: page.previewing
-                        onClicked: page.previewPath = ""
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.shownPath
+                        color: Theme.swLabel
+                        font.family: Theme.fNum
+                        font.pixelSize: Theme.tCaption
+                        elide: Text.ElideMiddle
+                        renderType: Theme.textCrisp
                     }
-                    SetButton {
-                        text: qsTr("Back to previous")
-                        ghost: true
-                        tone: page.tone
-                        visible: !page.previewing && page.previousPath !== "" && page.previousPath !== page.currentPath
-                        onClicked: page.applyPath(page.previousPath)
+                    Text {
+                        Layout.fillWidth: true
+                        visible: page.liveOn
+                        text: qsTr("The live Starlight sky is covering the picture. Setting a picture switches the sky to Picture so you can see it; turn Live wallpaper back on any time.")
+                        color: Theme.swLabel
+                        font.family: Theme.fUi
+                        font.pixelSize: Theme.tCaption
+                        wrapMode: Text.WordWrap
+                        renderType: Theme.textCrisp
                     }
-                    SetButton {
-                        text: qsTr("Surprise me")
-                        ghost: true
-                        tone: page.tone
-                        visible: !page.previewing
-                        onClicked: {
-                            var pool = page.all.filter(function (r) { return r.path !== page.currentPath; });
-                            if (pool.length > 0)
-                                page.applyPath(pool[Math.floor(Math.random() * pool.length)].path);
+                    Item { Layout.fillHeight: true; Layout.preferredHeight: Theme.s2 }
+                    RowLayout {
+                        spacing: Theme.s4
+                        SetButton {
+                            text: qsTr("Set wallpaper")
+                            primary: true
+                            tone: page.tone
+                            visible: page.previewing
+                            busy: applyProc.running
+                            onClicked: page.applyPath(page.previewPath)
+                        }
+                        SetButton {
+                            text: qsTr("Cancel preview")
+                            ghost: true
+                            tone: page.tone
+                            visible: page.previewing
+                            onClicked: page.previewPath = ""
+                        }
+                        SetButton {
+                            text: qsTr("Back to previous")
+                            ghost: true
+                            tone: page.tone
+                            visible: !page.previewing && page.previousPath !== "" && page.previousPath !== page.currentPath
+                            onClicked: page.applyPath(page.previousPath)
+                        }
+                        SetButton {
+                            text: qsTr("Surprise me")
+                            ghost: true
+                            tone: page.tone
+                            visible: !page.previewing
+                            onClicked: {
+                                var pool = page.all.filter(function (r) { return r.path !== page.currentPath; });
+                                if (pool.length > 0)
+                                    page.applyPath(pool[Math.floor(Math.random() * pool.length)].path);
+                            }
                         }
                     }
                 }
             }
-        }
-    }
+        } }
 
     // ══ LIVE ══════════════════════════════════════════════════════════════
     SetCard {
@@ -785,6 +785,7 @@ SetPage {
                     TapHandler { onTapped: { starTile.forceActiveFocus(); page.applyStarlight(); } }
                 }
 
+                BuildPace { id: tilePace; on: tilePace.want > 0 }      // the tiles fill in a few ms per frame (settings-freeze-1212)
                 Repeater {
                     model: page.shown
 
@@ -809,6 +810,7 @@ SetPage {
                         Keys.onSpacePressed: page.previewPath = tile.modelData.path
                         Keys.onDeletePressed: page.askDelete(tile.modelData)
 
+                        CardLoader { anchors.fill: parent; pace: tilePace; sourceComponent: Item {
                         // the well the picture sits in: sunk, lifts a rung on hover
                         Rectangle {
                             anchors.fill: parent
@@ -908,6 +910,7 @@ SetPage {
                             onTapped: { tile.forceActiveFocus(); page.previewPath = tile.modelData.path; }
                             onDoubleTapped: page.applyPath(tile.modelData.path)
                         }
+                        } }
                     }
                 }
             }

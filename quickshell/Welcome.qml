@@ -19,6 +19,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 
 PanelWindow {
@@ -222,34 +223,34 @@ PanelWindow {
             anchors.centerIn: parent
             width: Math.min(880, parent.width - Theme.s10 * 2)
             height: Math.min(600, parent.height - Theme.s10 * 2)
-            radius: Theme.r3
-            color: Theme.soften(Theme.surface, 0.94)
-            border.width: 1
-            border.color: Theme.swSoft(Theme.seamInk, 0.55)
+            radius: Theme.r2
+            color: "transparent"
             opacity: root.shown ? 1 : 0
             scale: root.shown ? 1 : 0.97
             Behavior on opacity { NumberAnimation { duration: Theme.openMs(root.shown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.shown) } }
             Behavior on scale { NumberAnimation { duration: Theme.openMs(root.shown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.shown) } }
 
-            // the copper hairline along the top: the one accent, the way every Nyxus slab carries it
-            Rectangle {
-                anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: Theme.r3; rightMargin: Theme.r3 }
-                height: 1
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 0.5; color: Theme.swSoft(Theme.swWeave, 0.9) }
-                    GradientStop { position: 1; color: "transparent" }
-                }
+            // THE GLASS · one recipe: StartSlab { cornerRadius: Theme.r2; seam: true }, the same slab AppWindow stands on
+            StartSlab {
+                anchors.fill: parent
+                cornerRadius: Theme.r2
+                seam: true
+                floorOn: true      // floats over a dimmed screen with windows behind: opaque floor like AppWindow
             }
 
             ColumnLayout {
                 anchors { fill: parent; margins: Theme.s9 }
                 spacing: Theme.s6
 
-                // header: step eyebrow + title
+                // header: step eyebrow + title, and the step's drawn picture beside them (EmptyArt.js, the w- pictures:
+                // the same hand as every empty state). Beside the title, not above it, so no step loses height to it.
+                // The manifesto has none: its wordmark is its picture.
+                RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s6
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
                     spacing: Theme.s2
                     Text {
                         renderType: Theme.textCrisp
@@ -269,6 +270,14 @@ PanelWindow {
                         font.pixelSize: Theme.tDisplay
                         elide: Text.ElideRight
                     }
+                }
+                EmptyArt {
+                    id: welcomePicture
+                    visible: has && root.stepKey !== "manifesto" && !(Theme.mxBleed && root.stepKey === "hello")     // hello shows its picture large, in the body
+                    Layout.alignment: Qt.AlignVCenter
+                    name: "w-" + root.stepKey
+                    size: 144
+                }
                 }
 
                 // body
@@ -353,6 +362,10 @@ PanelWindow {
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
+                // the words run past the page: they fade out where there is more to read (below, and above once it
+                // has been scrolled) instead of being cut by the card's edge; the rail on the right shows how far
+                layer.enabled: mf.contentHeight > mf.height + 1
+                layer.effect: MultiEffect { maskEnabled: true; maskSource: mfMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
                 Behavior on contentY { enabled: !mf.moving && !mf.dragging; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                 ColumnLayout {
                     id: mcol
@@ -393,6 +406,22 @@ PanelWindow {
                     }
                 }
             }
+            Item {
+                id: mfMask
+                anchors.fill: mf
+                visible: false
+                layer.enabled: true
+                readonly property real edge: Math.min(0.2, 56 / Math.max(1, height))
+                Rectangle {
+                    anchors.fill: parent
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: mf.atYBeginning ? Theme.mbW : "transparent" }
+                        GradientStop { position: mfMask.edge; color: Theme.mbW }
+                        GradientStop { position: 1 - mfMask.edge; color: Theme.mbW }
+                        GradientStop { position: 1; color: mf.atYEnd ? Theme.mbW : "transparent" }
+                    }
+                }
+            }
             ScrollRail { flick: mf; anchors.right: parent.right; anchors.top: parent.top; anchors.bottom: parent.bottom }
         }
     }
@@ -404,7 +433,10 @@ PanelWindow {
                 anchors.centerIn: parent
                 width: parent.width
                 spacing: Theme.s9
-                SigilMark { Layout.preferredWidth: 150; Layout.preferredHeight: 150; Layout.alignment: Qt.AlignVCenter }
+                // black from the glass: white is the only light, so the step's own drawn picture stands here, large, in place of
+                // the old mark and its warm halo (the mark is kept for the other look)
+                SigilMark { visible: !Theme.mxBleed; Layout.preferredWidth: 150; Layout.preferredHeight: 150; Layout.alignment: Qt.AlignVCenter }
+                EmptyArt { visible: Theme.mxBleed && has; name: "w-hello"; size: 232; Layout.alignment: Qt.AlignVCenter }
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Theme.s5

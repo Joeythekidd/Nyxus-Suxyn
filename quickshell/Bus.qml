@@ -301,6 +301,18 @@ Singleton {
     // login-handoff-1212: true while the login picture is still held over the assembling desktop (LoginCurtain sets it).
     // Surfaces that sit ABOVE that picture and may appear during it (the toasts) stay unseen until it starts to lift.
     property bool loginHold: false
+    // login-sky-handoff-1213: the sky's own report to the login curtain. skyWindows = Headliner windows that exist, skyPainted = how many
+    // of them have put their finished galaxy (stars, glass, layers) on screen. The curtain lifts only when they match, so the login
+    // picture never fades onto a bare starting sky. loginSkyWait = the curtain is up and still waiting for that: apps built at login hold
+    // their start (AppSlot) so the GUI thread is the sky's alone until its first frames are out.
+    property int skyWindows: 0
+    property int skyPainted: 0
+    // multimon-skin-1213: bumped each time an opaque sky ground (Headliner, LiveWall) maps; SkyForeground restacks on it.
+    property int skyGroundStamp: 0
+    property bool loginSkyWait: false
+    // login-speed-1213: desktop parts loaded by URL after the shell's first build (so they compile on Qt's loader thread while the rest
+    // is built) and not yet drawn. The curtain also waits for this to be 0, so a part never pops in after the lift (Widgets.qml).
+    property int loginPending: 0
     signal emojiPicked(string glyph)
     // TRK-1804. Condition is the console half of Settings.
     property bool conditionOpen: false

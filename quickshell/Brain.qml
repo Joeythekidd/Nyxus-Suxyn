@@ -33,6 +33,7 @@ AppWindow {
     property var messages: []
     property string draft: ""
     property bool busy: false
+    readonly property bool unsavedWork: win.draft.length > 0        // AppSlot: a typed, unsent question is kept
     property string status: qsTr("Ask this machine.")
     readonly property color ice: Theme.swaIcePrime
     readonly property color iceHair: Theme.swaLitLook[4]
@@ -205,7 +206,10 @@ AppWindow {
     Shortcut { sequences: ["F2"]; enabled: win.visible && win.chatId.length > 0; onActivated: win.startRename() }
     Shortcut { sequences: ["Escape"]; enabled: win.visible && (win.busy || win.renaming) && !ask.shown; onActivated: { if (win.renaming) win.renaming = false; else win.stop(); } }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "brain"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.brainOpen = true; return "brain"; }

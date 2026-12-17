@@ -592,7 +592,12 @@ AppWindow {
         target: Bus
         function onEditorOpenChanged() { if (Bus.editorOpen) win.firstOpen(); }
     }
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
+    // AppSlot: a tab with unsaved text (a changed file, or an untitled one with words in it) keeps the window built, whatever the pressure
+    function slotUnsaved() { for (var i = 0; i < tabsModel.count; i++) { var p = stack.paneAt(i); if (p && (p.dirty || (p.untitled && p.textLength() > 0))) return true; } return false; }
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "editor"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.editorOpen = true; win.firstOpen(); return "editor"; }
@@ -717,7 +722,7 @@ AppWindow {
                 flickableDirection: Flickable.HorizontalFlick
                 boundsBehavior: Flickable.StopAtBounds
                 clip: true
-                WheelHandler { onWheel: function (ev) { tabFlick.contentX = Math.max(0, Math.min(tabFlick.contentWidth - tabFlick.width, tabFlick.contentX - ev.angleDelta.y - ev.angleDelta.x)); } }
+                WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: function (ev) { tabFlick.contentX = Math.max(0, Math.min(tabFlick.contentWidth - tabFlick.width, tabFlick.contentX - ev.angleDelta.y - ev.angleDelta.x)); } }
                 Row {
                     id: tabRow
                     spacing: Theme.s1
@@ -951,7 +956,8 @@ AppWindow {
                     anchors.centerIn: parent
                     width: Math.min(560, parent.width - Theme.s8 * 2)
                     spacing: Theme.s4
-                    NyxIcon { Layout.alignment: Qt.AlignHCenter; name: "note"; size: 40; color: Theme.swaAccInk }
+                    EmptyArt { visible: Theme.mxBleed; Layout.alignment: Qt.AlignHCenter; name: "doc" }       // 12-12 the empty-state picture family
+                    NyxIcon { visible: !Theme.mxBleed; Layout.alignment: Qt.AlignHCenter; name: "note"; size: 40; color: Theme.swaAccInk }
                     Text { textFormat: Text.PlainText;
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
@@ -1734,17 +1740,22 @@ AppWindow {
                         onHeightChanged: rowsT.restart()
                         onWidthChanged: rowsT.restart()
                         WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad   // touchpad swipes scroll too
                             acceptedModifiers: Qt.NoModifier | Qt.ShiftModifier
                             onWheel: function (ev) {
-                                var dy = ev.angleDelta.y, dx = ev.angleDelta.x;
+                                var dy = ev.pixelDelta.y !== 0 ? ev.pixelDelta.y : ev.angleDelta.y,
+                                    dx = ev.pixelDelta.x !== 0 ? ev.pixelDelta.x : ev.angleDelta.x;
                                 if (ev.modifiers & Qt.ShiftModifier) { dx = dy; dy = 0; }
                                 flick.contentY = Math.max(0, Math.min(flick.contentHeight - flick.height, flick.contentY - dy));
                                 if (!win.prefs.wrap) flick.contentX = Math.max(0, Math.min(flick.contentWidth - flick.width, flick.contentX - dx));
                             }
                         }
                         WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                             acceptedModifiers: Qt.ControlModifier
-                            onWheel: function (ev) { win.setPref("fontSize", Math.max(8, Math.min(40, win.prefs.fontSize + (ev.angleDelta.y > 0 ? 1 : -1)))); }
+                            property real acc: 0      // a touchpad sends many small deltas: one step per wheel notch (120)
+                            onWheel: function (ev) { acc += ev.angleDelta.y; if (Math.abs(acc) < 120) return; var up = acc > 0; acc = 0;
+                                win.setPref("fontSize", Math.max(8, Math.min(40, win.prefs.fontSize + (up ? 1 : -1)))); }
                         }
 
                         // the current line

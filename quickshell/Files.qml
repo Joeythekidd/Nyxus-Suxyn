@@ -123,6 +123,10 @@ AppWindow {
 
     // ── pick mode (other apps ask Files for a file) ──────────────────
     property bool pickMode: false
+    readonly property bool keepAlive: win.pickMode          // AppSlot: an app is waiting for this dialog's answer
+    // AppSlot: a copy / move / rename / delete on its way, a sheet open (a name half typed, a question not answered), or files cut
+    // and not yet pasted (the move is only done at the paste)
+    readonly property bool busy: win.opBusy || win.opQueue.length > 0 || win.sheet !== "" || win.sheetBusy || (win.clipPaths.length > 0 && win.clipOp === "cut")
     property bool pickMultiple: true
     property string pickOut: ""
     property var picked: []
@@ -2325,7 +2329,10 @@ AppWindow {
         if (win.ap && win.ap.currentPath.length === 0 && !win.ap.listing) win.ap.go(win.homePath);
     }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "files"
         function ready(): string { return "ready"; }
         function engage(): string {
@@ -2540,6 +2547,7 @@ AppWindow {
     // visible; an event triggers a single debounced re-read. No polling.
     Process {
         id: udisksWatch
+        property bool slotIgnore: true
         running: win.visible
         command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.UDisks2"]
         stdout: SplitParser {

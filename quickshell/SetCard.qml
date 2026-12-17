@@ -88,7 +88,8 @@ Item {
             // Midnight Ink: ONE matte well per section (grouped list); the rows inside are told apart by hairlines
             // 12-11 BLACK FROM THE GLASS: the section is ONE tile pool (rows sit in it, told apart by a faint fade)
             MbPool { visible: Theme.mxBleed && !card.bare && rowColumn.implicitHeight > 0; anchors.fill: rowColumn; kind: "tile"; radius: Theme.r2 }
-            MatteWell { mx: Theme.mx; visible: !Theme.mxBleed && !card.bare && rowColumn.implicitHeight > 0; anchors.fill: rowColumn; radius: Theme.r2; role: "body" }
+            Loader { active: !Theme.mxBleed && !card.bare && rowColumn.implicitHeight > 0; visible: active; anchors.fill: rowColumn
+                sourceComponent: MatteWell { mx: Theme.mx; radius: Theme.r2; role: "body" } }
             ColumnLayout {
                 id: rowColumn
                 width: parent.width

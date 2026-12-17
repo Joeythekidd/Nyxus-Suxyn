@@ -105,7 +105,7 @@ AppWindow {
 
     function io() { return Quickshell.shellPath("screenshot-io.py"); }   // the running tree, wherever it is installed
     function refresh() { recProc.running = false; recProc.running = true; }
-    onOpenChanged: if (open) hub.refresh()
+    onOpenChanged: if (open) hub.refresh(); else uiLinger.restart()
 
     function dayLabel(d) {
         var t = new Date(), y = new Date(t.getTime() - 86400000);
@@ -234,7 +234,7 @@ AppWindow {
     property bool scrolling: false
     property var scrollInfo: ({ frames: 0, height: 0, region: "" })
     property string scrollRegion: ""
-    function ocrOpen(path) { Bus.screenshotOpen = true; ocrSheet.open(path, ""); }
+    function ocrOpen(path) { Bus.screenshotOpen = true; hub.ocr(path); }
     function scrollStop() { Quickshell.execDetached(["python3", hub.io(), "scrollstop"]); hub.status = qsTr("Stitching…"); }
     Process {
         id: scrollProc
@@ -262,7 +262,7 @@ AppWindow {
         } else if (j.ok && j.ocrPath) {
             hub.status = qsTr("Reading the text…");
             Bus.screenshotOpen = true;
-            ocrSheet.open(j.ocrPath, "");
+            hub.ocr(j.ocrPath);
             return;
         } else if (j.ok && j.text !== undefined) {
             hub.status = qsTr("Copied %1 characters of text").arg(j.chars);
@@ -313,7 +313,7 @@ AppWindow {
             { label: qsTr("Open in Photos"), icon: "img", hint: "Space", action: function () { hub.viewerRequested(s.path); } },
             { separator: true },
             { label: qsTr("Copy image"), icon: "copy", hint: "Ctrl+C", action: function () { hub.copyShot(s); } },
-            { label: qsTr("Copy text from the picture"), icon: "shot-ocr", action: function () { ocrSheet.open(s.path, ""); } },
+            { label: qsTr("Copy text from the picture"), icon: "shot-ocr", action: function () { hub.ocr(s.path); } },
             { label: qsTr("Copy path"), icon: "clip", hint: "Ctrl+Shift+C", action: function () { hub.copyPath(s); } },
             { label: qsTr("Pin to screen"), icon: "shot-pin", action: function () { hub.pinRequested(s.path); } },
             { label: qsTr("Share to folder"), icon: "share", action: function () { hub.shareShot(s); } },
@@ -360,7 +360,7 @@ AppWindow {
         if (k === Qt.Key_Menu || (k === Qt.Key_F10 && shift)) { Menu.openAtPointer(hub.shotEntries(s), null, s.name, 0, 0); return true; }
         return false;
     }
-    function takeKeys() { keyHost.forceActiveFocus(); }
+    function takeKeys() { if (ui.item) ui.item.keys(); }
     function fileUri(p) { return "file://" + encodeURI(String(p)).replace(/#/g, "%23").replace(/\?/g, "%3F"); }
 
     // ══════════════════════════════════════════════════════════════
@@ -506,369 +506,388 @@ AppWindow {
         }
     }
 
-    ColumnLayout {
-        id: keyHost
+    // ── the window's content ─────────────────────────────────────────
+    // Built when the window opens and let go half a minute after it closes: the hotkeys need only what stands above, and these
+    // 5,000 objects stood there from login to log out (perf-memory-1212). `ocr()` waits until it is there.
+    property var ocrAsked: null
+    function ocr(path) { hub.ocrAsked = path; hub.ocrGo(); }
+    function ocrGo() { if (hub.ocrAsked !== null && ui.item) { var p = hub.ocrAsked; hub.ocrAsked = null; ui.item.ocr(p); } }
+    Timer { id: uiLinger; interval: 30000 }
+    PageLoader {
+        id: ui
+        seedPass: 2
         anchors.fill: parent
-        spacing: Theme.s4
         focus: true
-        Keys.onPressed: function (ev) { ev.accepted = hub.onKey(ev); }
-
-        Item {
-            Layout.fillWidth: true
-            Layout.preferredHeight: Theme.instBtnH
-            AppSeg {
-                x: Math.round((parent.width - width) / 2)
-                options: [{ value: "capture", label: qsTr("Capture") },
-                          { value: "recents", label: qsTr("Recents") + (hub.libToday > 0 ? "  " + hub.libToday : "") },
-                          { value: "options", label: qsTr("Options") }]
-                value: hub.page
-                onSelected: function (v) { hub.page = v; }
-            }
-        }
-
-        StackLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            currentIndex: hub.page === "capture" ? 0 : hub.page === "recents" ? 1 : 2
-
-            // ── CAPTURE ─────────────────────────────────────────────
-            Item {
-                Flickable {
-                    id: capFlick
-                    anchors.fill: parent
-                    anchors.rightMargin: capFlick.contentHeight > capFlick.height + 1 ? Theme.s4 : 0
-                    clip: true
-                    contentWidth: width
-                    contentHeight: capCol.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
-                    ColumnLayout {
-                        id: capCol
-                        width: capFlick.width
-                        spacing: Theme.s4
-
-                        SetRow {
-                            id: head
-                            readonly property bool rec: RecordWatch.active
-                            title: hub.counting ? qsTr("%1 in %2…").arg(hub.modeNames[hub.pending] || "").arg(hub.remaining)
-                                 : hub.busy ? qsTr("Waiting for your %1…").arg((hub.modeNames[hub.pending] || "").toLowerCase())
-                                 : head.rec ? qsTr("Recording the screen") : qsTr("Ready to capture")
-                            sub: hub.status !== "" ? hub.status
-                               : hub.latest ? qsTr("Latest  ·  %1").arg(hub.info(hub.latest))
-                               : qsTr("Pictures go to %1").arg(hub.pref("folder").replace(hub.home, "~"))
-                            chip: hub.counting ? qsTr("Counting") : hub.busy ? qsTr("Armed") : head.rec ? qsTr("Recording") : qsTr("Ready")
-                            chipTone: hub.counting || hub.busy ? "warn" : head.rec ? "hot" : "ok"
-                            lead: [
-                                Rectangle {
-                                    id: lth
-                                    anchors.fill: parent
-                                    radius: Theme.r1
-                                    color: Theme.swaVoid
-                                    border.width: Theme.hair
-                                    border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
-                                    clip: true
-                                    Image {
-                                        anchors.fill: parent
-                                        source: hub.latest ? "file://" + hub.latest.path : ""
-                                        sourceSize.width: 128
-                                        sourceSize.height: 96
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        visible: hub.latest !== null
-                                    }
-                                    SetGlyph { mx: Theme.mx
-                                        visible: hub.latest === null
-                                        anchors.centerIn: parent
-                                        name: "cam"
-                                        size: 16
-                                    }
-                                }
-                            ]
-                            AppGhost {
-                                visible: hub.latest !== null && !hub.busy
-                                text: qsTr("Annotate")
-                                icon: "pen"
-                                ghost: true
-                                onClicked: hub.annotateRequested(hub.latest.path)
-                            }
-                            AppGhost {
-                                visible: hub.busy
-                                text: qsTr("Cancel")
-                                ghost: true
-                                danger: true
-                                onClicked: hub.cancelPending()
-                            }
-                        }
-
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.s4
-                            ModeTile { mode: "region"; glyph: "shot-region"; label: qsTr("Region") }
-                            ModeTile { mode: "window"; glyph: "win"; label: qsTr("Window") }
-                            ModeTile { mode: "fullscreen"; glyph: "display"; label: qsTr("Screen") }
-                        }
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: Theme.s4
-                            MiniTile { mode: "lastregion"; glyph: "shot-lastregion"; label: qsTr("Last region") }
-                            MiniTile { mode: "text"; glyph: "shot-ocr"; label: qsTr("Copy text") }
-                            MiniTile { mode: "scroll"; glyph: "shot-scroll"; label: qsTr("Scrolling") }
-                            MiniTile { mode: "eyedrop"; glyph: "brush"; label: qsTr("Colour") }
-                        }
-
-                        SetRow {
-                            title: qsTr("Delay")
-                            icon: "clock"
-                            AppSeg {
-                                options: [{ value: 0, label: qsTr("Off") }, { value: 3, label: "3 s" }, { value: 5, label: "5 s" }, { value: 10, label: "10 s" }]
-                                value: hub.delay
-                                onSelected: function (v) { hub.setPref("delay", v); }
-                            }
-                        }
-                        SetRow {
-                            title: qsTr("After a capture")
-                            icon: "img"
-                            AppSeg {
-                                options: [{ value: false, label: qsTr("Save and copy") }, { value: true, label: qsTr("Open editor") }]
-                                value: hub.pref("edit")
-                                onSelected: function (v) { hub.setPref("edit", v); }
-                            }
-                        }
-                        SetRow {
-                            title: qsTr("Record")
-                            icon: "play"
-                            Row {
-                                spacing: Theme.s3
-                                AppGhost { text: qsTr("Region"); ghost: true; onClicked: hub.rec("region") }
-                                AppGhost { text: qsTr("Window"); ghost: true; onClicked: hub.rec("window") }
-                                AppGhost { text: qsTr("Screen"); ghost: true; onClicked: hub.rec("fullscreen") }
-                                AppGhost { text: qsTr("Stop"); icon: "pause"; danger: true; enabled: RecordWatch.active; onClicked: hub.rec("stop") }
-                            }
-                        }
-                    }
-                }
-                ScrollRail {
-                    flick: capFlick
-                    visible: capFlick.contentHeight > capFlick.height + 1
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                }
-            }
-
-            // ── RECENTS ─────────────────────────────────────────────
-            Item {
-              ColumnLayout {
+        active: hub.open || uiLinger.running || hub.busy
+        onLoaded: { ui.item.keys(); hub.ocrGo(); }
+        sourceComponent: Item {
+            function keys() { keyHost.forceActiveFocus(); }
+            function ocr(path) { ocrSheet.open(path, ""); }
+            ColumnLayout {
+                id: keyHost
                 anchors.fill: parent
                 spacing: Theme.s4
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.s5
-                    AppSeg {
-                        options: [{ value: "today", label: qsTr("Today") }, { value: "all", label: qsTr("All") }]
-                        value: hub.scope
-                        onSelected: function (v) { hub.scope = v; }
-                    }
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        text: qsTr("%1 shots").arg(hub.view.length) + "  ·  " + hub.human(hub.viewBytes)
-                              + (hub.scope === "today" && hub.libCount > hub.view.length ? "  ·  " + qsTr("%1 in all").arg(hub.libCount) : "")
-                        color: Theme.swaTextSoft
-                        font.family: Theme.swaNum
-                        font.pixelSize: Theme.tLabel
-                        font.features: ({ "tnum": 1 })
-                        renderType: Theme.textCrisp
-                    }
-                    AppGhost {
-                        icon: "folder"
-                        ghost: true
-                        text: qsTr("Folder")
-                        onClicked: Quickshell.execDetached(NyxOpen.open(hub.libDir))
-                    }
-                }
+                focus: true
+                Keys.onPressed: function (ev) { ev.accepted = hub.onKey(ev); }
 
                 Item {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: Theme.instBtnH
+                    AppSeg {
+                        x: Math.round((parent.width - width) / 2)
+                        options: [{ value: "capture", label: qsTr("Capture") },
+                                  { value: "recents", label: qsTr("Recents") + (hub.libToday > 0 ? "  " + hub.libToday : "") },
+                                  { value: "options", label: qsTr("Options") }]
+                        value: hub.page
+                        onSelected: function (v) { hub.page = v; }
+                    }
+                }
+
+                StackLayout {
+                    Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Flickable {
-                        id: libFlick
+                    currentIndex: hub.page === "capture" ? 0 : hub.page === "recents" ? 1 : 2
+
+                    // ── CAPTURE ─────────────────────────────────────────────
+                    Item {
+                        Flickable {
+                            id: capFlick
+                            anchors.fill: parent
+                            anchors.rightMargin: capFlick.contentHeight > capFlick.height + 1 ? Theme.s4 : 0
+                            clip: true
+                            contentWidth: width
+                            contentHeight: capCol.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ColumnLayout {
+                                id: capCol
+                                width: capFlick.width
+                                spacing: Theme.s4
+
+                                SetRow {
+                                    id: head
+                                    readonly property bool rec: RecordWatch.active
+                                    title: hub.counting ? qsTr("%1 in %2…").arg(hub.modeNames[hub.pending] || "").arg(hub.remaining)
+                                         : hub.busy ? qsTr("Waiting for your %1…").arg((hub.modeNames[hub.pending] || "").toLowerCase())
+                                         : head.rec ? qsTr("Recording the screen") : qsTr("Ready to capture")
+                                    sub: hub.status !== "" ? hub.status
+                                       : hub.latest ? qsTr("Latest  ·  %1").arg(hub.info(hub.latest))
+                                       : qsTr("Pictures go to %1").arg(hub.pref("folder").replace(hub.home, "~"))
+                                    chip: hub.counting ? qsTr("Counting") : hub.busy ? qsTr("Armed") : head.rec ? qsTr("Recording") : qsTr("Ready")
+                                    chipTone: hub.counting || hub.busy ? "warn" : head.rec ? "hot" : "ok"
+                                    lead: [
+                                        Rectangle {
+                                            id: lth
+                                            anchors.fill: parent
+                                            radius: Theme.r1
+                                            color: Theme.swaVoid
+                                            border.width: Theme.hair
+                                            border.color: Theme.soften(Theme.swaWashInk, Theme.aWash)
+                                            clip: true
+                                            Image {
+                                                anchors.fill: parent
+                                                source: hub.latest ? "file://" + hub.latest.path : ""
+                                                sourceSize.width: 128
+                                                sourceSize.height: 96
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                visible: hub.latest !== null
+                                            }
+                                            SetGlyph { mx: Theme.mx
+                                                visible: hub.latest === null
+                                                anchors.centerIn: parent
+                                                name: "cam"
+                                                size: 16
+                                            }
+                                        }
+                                    ]
+                                    AppGhost {
+                                        visible: hub.latest !== null && !hub.busy
+                                        text: qsTr("Annotate")
+                                        icon: "pen"
+                                        ghost: true
+                                        onClicked: hub.annotateRequested(hub.latest.path)
+                                    }
+                                    AppGhost {
+                                        visible: hub.busy
+                                        text: qsTr("Cancel")
+                                        ghost: true
+                                        danger: true
+                                        onClicked: hub.cancelPending()
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.s4
+                                    ModeTile { mode: "region"; glyph: "shot-region"; label: qsTr("Region") }
+                                    ModeTile { mode: "window"; glyph: "win"; label: qsTr("Window") }
+                                    ModeTile { mode: "fullscreen"; glyph: "display"; label: qsTr("Screen") }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: Theme.s4
+                                    MiniTile { mode: "lastregion"; glyph: "shot-lastregion"; label: qsTr("Last region") }
+                                    MiniTile { mode: "text"; glyph: "shot-ocr"; label: qsTr("Copy text") }
+                                    MiniTile { mode: "scroll"; glyph: "shot-scroll"; label: qsTr("Scrolling") }
+                                    MiniTile { mode: "eyedrop"; glyph: "brush"; label: qsTr("Colour") }
+                                }
+
+                                SetRow {
+                                    title: qsTr("Delay")
+                                    icon: "clock"
+                                    AppSeg {
+                                        options: [{ value: 0, label: qsTr("Off") }, { value: 3, label: "3 s" }, { value: 5, label: "5 s" }, { value: 10, label: "10 s" }]
+                                        value: hub.delay
+                                        onSelected: function (v) { hub.setPref("delay", v); }
+                                    }
+                                }
+                                SetRow {
+                                    title: qsTr("After a capture")
+                                    icon: "img"
+                                    AppSeg {
+                                        options: [{ value: false, label: qsTr("Save and copy") }, { value: true, label: qsTr("Open editor") }]
+                                        value: hub.pref("edit")
+                                        onSelected: function (v) { hub.setPref("edit", v); }
+                                    }
+                                }
+                                SetRow {
+                                    title: qsTr("Record")
+                                    icon: "play"
+                                    Row {
+                                        spacing: Theme.s3
+                                        AppGhost { text: qsTr("Region"); ghost: true; onClicked: hub.rec("region") }
+                                        AppGhost { text: qsTr("Window"); ghost: true; onClicked: hub.rec("window") }
+                                        AppGhost { text: qsTr("Screen"); ghost: true; onClicked: hub.rec("fullscreen") }
+                                        AppGhost { text: qsTr("Stop"); icon: "pause"; danger: true; enabled: RecordWatch.active; onClicked: hub.rec("stop") }
+                                    }
+                                }
+                            }
+                        }
+                        ScrollRail {
+                            flick: capFlick
+                            visible: capFlick.contentHeight > capFlick.height + 1
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                        }
+                    }
+
+                    // ── RECENTS ─────────────────────────────────────────────
+                    Item {
+                      ColumnLayout {
                         anchors.fill: parent
-                        anchors.rightMargin: libFlick.contentHeight > libFlick.height + 1 ? Theme.s5 : 0
-                        clip: true
-                        contentWidth: width
-                        contentHeight: libCol.implicitHeight
-                        boundsBehavior: Flickable.StopAtBounds
-                        visible: hub.view.length > 0
-                        Column {
-                            id: libCol
-                            width: libFlick.width
-                            spacing: Theme.s4
-                            Repeater {
-                                model: hub.groups
-                                delegate: Column {
-                                    id: grp
-                                    required property var modelData
-                                    width: libCol.width
-                                    spacing: Theme.s3
-                                    AppCap { label: grp.modelData.label; width: parent.width }
-                                    Flow {
-                                        id: flow
-                                        width: parent.width
-                                        spacing: Theme.s4
-                                        readonly property real cw: Math.floor((width - 2 * Theme.s4) / 3)
-                                        Repeater {
-                                            model: grp.modelData.shots
-                                            delegate: Cell {
-                                                required property var modelData
-                                                s: modelData
-                                                width: flow.cw
-                                                height: implicitHeight
+                        spacing: Theme.s4
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.s5
+                            AppSeg {
+                                options: [{ value: "today", label: qsTr("Today") }, { value: "all", label: qsTr("All") }]
+                                value: hub.scope
+                                onSelected: function (v) { hub.scope = v; }
+                            }
+                            Item { Layout.fillWidth: true }
+                            Text {
+                                text: qsTr("%1 shots").arg(hub.view.length) + "  ·  " + hub.human(hub.viewBytes)
+                                      + (hub.scope === "today" && hub.libCount > hub.view.length ? "  ·  " + qsTr("%1 in all").arg(hub.libCount) : "")
+                                color: Theme.swaTextSoft
+                                font.family: Theme.swaNum
+                                font.pixelSize: Theme.tLabel
+                                font.features: ({ "tnum": 1 })
+                                renderType: Theme.textCrisp
+                            }
+                            AppGhost {
+                                icon: "folder"
+                                ghost: true
+                                text: qsTr("Folder")
+                                onClicked: Quickshell.execDetached(NyxOpen.open(hub.libDir))
+                            }
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Flickable {
+                                id: libFlick
+                                anchors.fill: parent
+                                anchors.rightMargin: libFlick.contentHeight > libFlick.height + 1 ? Theme.s5 : 0
+                                clip: true
+                                contentWidth: width
+                                contentHeight: libCol.implicitHeight
+                                boundsBehavior: Flickable.StopAtBounds
+                                visible: hub.view.length > 0
+                                Column {
+                                    id: libCol
+                                    width: libFlick.width
+                                    spacing: Theme.s4
+                                    Repeater {
+                                        model: hub.groups
+                                        delegate: Column {
+                                            id: grp
+                                            required property var modelData
+                                            width: libCol.width
+                                            spacing: Theme.s3
+                                            AppCap { label: grp.modelData.label; width: parent.width }
+                                            Flow {
+                                                id: flow
+                                                width: parent.width
+                                                spacing: Theme.s4
+                                                readonly property real cw: Math.floor((width - 2 * Theme.s4) / 3)
+                                                Repeater {
+                                                    model: grp.modelData.shots
+                                                    delegate: Cell {
+                                                        required property var modelData
+                                                        s: modelData
+                                                        width: flow.cw
+                                                        height: implicitHeight
+                                                    }
+                                                }
                                             }
                                         }
                                     }
                                 }
                             }
-                        }
-                    }
-                    SetEmpty {
-                        visible: hub.view.length === 0
-                        anchors.fill: parent
-                        icon: "cam"
-                        title: hub.scope === "today" ? qsTr("No shots today") : qsTr("No shots yet")
-                        text: qsTr("Pick a mode on the Capture page, or press Print.")
-                    }
-                    ScrollRail {
-                        flick: libFlick
-                        visible: hub.view.length > 0 && libFlick.contentHeight > libFlick.height + 1
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.bottom: parent.bottom
-                    }
-                }
-
-                AppBar {
-                    minH: Theme.gramRowBase
-                    AppGhost {
-                        text: qsTr("Annotate")
-                        icon: "pen"
-                        primary: true
-                        enabled: hub.selShot !== null
-                        onClicked: hub.annotateRequested(hub.selShot.path)
-                    }
-                    AppGhost { text: hub.narrow ? "" : qsTr("Copy"); icon: "copy"; ghost: true; enabled: hub.selShot !== null; onClicked: hub.copyShot(hub.selShot) }
-                    AppGhost { text: hub.narrow ? "" : qsTr("Pin"); icon: "shot-pin"; ghost: true; enabled: hub.selShot !== null; onClicked: hub.pinRequested(hub.selShot.path) }
-                    AppGhost { text: hub.narrow ? "" : qsTr("Share"); icon: "share"; ghost: true; enabled: hub.selShot !== null; onClicked: hub.shareShot(hub.selShot) }
-                    trailing: [
-                        AppGhost { icon: "more"; ghost: true; enabled: hub.selShot !== null
-                            onClicked: Menu.openAtPointer(hub.shotEntries(hub.selShot), null, hub.selShot.name, 0, 0) }
-                    ]
-                }
-            }
-            }
-
-            // ── OPTIONS ─────────────────────────────────────────────
-            Item {
-                Flickable {
-                    id: optFlick
-                    anchors.fill: parent
-                    anchors.rightMargin: Theme.s4
-                    clip: true
-                    contentWidth: width
-                    contentHeight: optCol.implicitHeight
-                    boundsBehavior: Flickable.StopAtBounds
-                    ColumnLayout {
-                        id: optCol
-                        width: optFlick.width
-                        spacing: Theme.s6
-
-                        SetCard {
-                            Layout.fillWidth: true
-                            heading: qsTr("Saving")
-                            SetRow {
-                                title: qsTr("Save to")
-                                icon: "folder"
-                                SetField {
-                                    width: 232
-                                    text: hub.pref("folder").replace(hub.home, "~")
-                                    onAccepted: hub.setPref("folder", text.replace(/^~/, hub.home))
-                                }
+                            SetEmpty {
+                                visible: hub.view.length === 0
+                                anchors.fill: parent
+                                icon: "cam"
+                                title: hub.scope === "today" ? qsTr("No shots today") : qsTr("No shots yet")
+                                text: qsTr("Pick a mode on the Capture page, or press Print.")
                             }
-                            SetRow {
-                                title: qsTr("File name")
-                                sub: qsTr("Next: %1").arg(hub.nextName())
-                                icon: "type"
-                                SetField {
-                                    width: 232
-                                    text: hub.pref("template")
-                                    onAccepted: hub.setPref("template", text)
-                                }
-                            }
-                            SetRow {
-                                title: qsTr("Format")
-                                icon: "img"
-                                AppSeg {
-                                    options: [{ value: "png", label: "PNG" }, { value: "jpg", label: "JPG" }]
-                                    value: hub.pref("format")
-                                    onSelected: function (v) { hub.setPref("format", v); }
-                                }
-                            }
-                            SetRow {
-                                title: qsTr("Quick-share folder")
-                                sub: qsTr("Share copies a shot here")
-                                icon: "share"
-                                SetField {
-                                    width: 232
-                                    text: hub.pref("share").replace(hub.home, "~")
-                                    onAccepted: hub.setPref("share", text.replace(/^~/, hub.home))
-                                }
+                            ScrollRail {
+                                flick: libFlick
+                                visible: hub.view.length > 0 && libFlick.contentHeight > libFlick.height + 1
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.bottom: parent.bottom
                             }
                         }
-                        SetCard {
-                            Layout.fillWidth: true
-                            heading: qsTr("When you capture")
-                            SetRow {
-                                title: qsTr("Copy to the clipboard")
-                                icon: "clip"
-                                SetSwitch { checked: hub.pref("copy"); onToggled: function (v) { hub.setPref("copy", v); } }
-                            }
-                            SetRow {
-                                title: qsTr("Open the editor afterwards")
+
+                        AppBar {
+                            minH: Theme.gramRowBase
+                            AppGhost {
+                                text: qsTr("Annotate")
                                 icon: "pen"
-                                SetSwitch { checked: hub.pref("edit"); onToggled: function (v) { hub.setPref("edit", v); } }
+                                primary: true
+                                enabled: hub.selShot !== null
+                                onClicked: hub.annotateRequested(hub.selShot.path)
                             }
-                            SetRow {
-                                title: qsTr("Include the pointer")
-                                icon: "mouse"
-                                SetSwitch { checked: hub.pref("cursor"); onToggled: function (v) { hub.setPref("cursor", v); } }
+                            AppGhost { text: hub.narrow ? "" : qsTr("Copy"); icon: "copy"; ghost: true; enabled: hub.selShot !== null; onClicked: hub.copyShot(hub.selShot) }
+                            AppGhost { text: hub.narrow ? "" : qsTr("Pin"); icon: "shot-pin"; ghost: true; enabled: hub.selShot !== null; onClicked: hub.pinRequested(hub.selShot.path) }
+                            AppGhost { text: hub.narrow ? "" : qsTr("Share"); icon: "share"; ghost: true; enabled: hub.selShot !== null; onClicked: hub.shareShot(hub.selShot) }
+                            trailing: [
+                                AppGhost { icon: "more"; ghost: true; enabled: hub.selShot !== null
+                                    onClicked: Menu.openAtPointer(hub.shotEntries(hub.selShot), null, hub.selShot.name, 0, 0) }
+                            ]
+                        }
+                    }
+                    }
+
+                    // ── OPTIONS ─────────────────────────────────────────────
+                    Item {
+                        Flickable {
+                            id: optFlick
+                            anchors.fill: parent
+                            anchors.rightMargin: Theme.s4
+                            clip: true
+                            contentWidth: width
+                            contentHeight: optCol.implicitHeight
+                            boundsBehavior: Flickable.StopAtBounds
+                            ColumnLayout {
+                                id: optCol
+                                width: optFlick.width
+                                spacing: Theme.s6
+
+                                SetCard {
+                                    Layout.fillWidth: true
+                                    heading: qsTr("Saving")
+                                    SetRow {
+                                        title: qsTr("Save to")
+                                        icon: "folder"
+                                        SetField {
+                                            width: 232
+                                            text: hub.pref("folder").replace(hub.home, "~")
+                                            onAccepted: hub.setPref("folder", text.replace(/^~/, hub.home))
+                                        }
+                                    }
+                                    SetRow {
+                                        title: qsTr("File name")
+                                        sub: qsTr("Next: %1").arg(hub.nextName())
+                                        icon: "type"
+                                        SetField {
+                                            width: 232
+                                            text: hub.pref("template")
+                                            onAccepted: hub.setPref("template", text)
+                                        }
+                                    }
+                                    SetRow {
+                                        title: qsTr("Format")
+                                        icon: "img"
+                                        AppSeg {
+                                            options: [{ value: "png", label: "PNG" }, { value: "jpg", label: "JPG" }]
+                                            value: hub.pref("format")
+                                            onSelected: function (v) { hub.setPref("format", v); }
+                                        }
+                                    }
+                                    SetRow {
+                                        title: qsTr("Quick-share folder")
+                                        sub: qsTr("Share copies a shot here")
+                                        icon: "share"
+                                        SetField {
+                                            width: 232
+                                            text: hub.pref("share").replace(hub.home, "~")
+                                            onAccepted: hub.setPref("share", text.replace(/^~/, hub.home))
+                                        }
+                                    }
+                                }
+                                SetCard {
+                                    Layout.fillWidth: true
+                                    heading: qsTr("When you capture")
+                                    SetRow {
+                                        title: qsTr("Copy to the clipboard")
+                                        icon: "clip"
+                                        SetSwitch { checked: hub.pref("copy"); onToggled: function (v) { hub.setPref("copy", v); } }
+                                    }
+                                    SetRow {
+                                        title: qsTr("Open the editor afterwards")
+                                        icon: "pen"
+                                        SetSwitch { checked: hub.pref("edit"); onToggled: function (v) { hub.setPref("edit", v); } }
+                                    }
+                                    SetRow {
+                                        title: qsTr("Include the pointer")
+                                        icon: "mouse"
+                                        SetSwitch { checked: hub.pref("cursor"); onToggled: function (v) { hub.setPref("cursor", v); } }
+                                    }
+                                    SetRow {
+                                        title: qsTr("Shutter sound")
+                                        sub: qsTr("Off unless you want it")
+                                        icon: "sound"
+                                        SetSwitch { checked: hub.pref("sound"); onToggled: function (v) { hub.setPref("sound", v); } }
+                                    }
+                                }
                             }
-                            SetRow {
-                                title: qsTr("Shutter sound")
-                                sub: qsTr("Off unless you want it")
-                                icon: "sound"
-                                SetSwitch { checked: hub.pref("sound"); onToggled: function (v) { hub.setPref("sound", v); } }
-                            }
+                        }
+                        ScrollRail {
+                            flick: optFlick
+                            visible: optFlick.contentHeight > optFlick.height + 1
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
                         }
                     }
                 }
-                ScrollRail {
-                    flick: optFlick
-                    visible: optFlick.contentHeight > optFlick.height + 1
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                }
+            }
+
+            OcrSheet { id: ocrSheet; onCopied: hub.status = qsTr("Copied the text"); onClosed: keyHost.forceActiveFocus() }
+            AppSheet {
+                shown: hub.askTrash !== ""
+                title: qsTr("Move to the Trash?")
+                body: qsTr("“%1” will go to the Trash. You can put it back from there.").arg(hub.askTrash.replace(/^.*\//, ""))
+                primaryText: qsTr("Move to Trash")
+                primaryDanger: true
+                onPrimary: { var p = hub.askTrash; hub.askTrash = ""; hub.trashShot(p); }
+                onCancelled: hub.askTrash = ""
             }
         }
-    }
-
-    OcrSheet { id: ocrSheet; onCopied: hub.status = qsTr("Copied the text"); onClosed: keyHost.forceActiveFocus() }
-    AppSheet {
-        shown: hub.askTrash !== ""
-        title: qsTr("Move to the Trash?")
-        body: qsTr("“%1” will go to the Trash. You can put it back from there.").arg(hub.askTrash.replace(/^.*\//, ""))
-        primaryText: qsTr("Move to Trash")
-        primaryDanger: true
-        onPrimary: { var p = hub.askTrash; hub.askTrash = ""; hub.trashShot(p); }
-        onCancelled: hub.askTrash = ""
     }
 }

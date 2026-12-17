@@ -47,3 +47,7 @@ docs/internal/history/*	.*	history log
 scripts/run-tests.known-failures.txt	machines/alienware/	the test id is a repo path under the owner overlay; the runner matches by path
 quickshell/SetLive.qml	homepod	HomePod is an Apple product name; the row is shown only when the optional helper exists
 quickshell/SettingsIndex.qml	homepod	search index entries for the optional HomePod card in Sound (Apple product name; the card is hidden unless the optional helper exists)
+quickshell/SettingsIndex.qml	homepod|party	generated search index of SetPageSound (HomePod card hidden unless the optional helper exists)
+quickshell/SettingsIndex.qml	cerberus	generated search index of SetPageSecurity (optional third-party EDR card, hidden unless installed)
+quickshell/LockNotes.qml	cerberus	icon map for notifications from the optional third-party EDR app
+quickshell/SetTopicBoard.qml	homepod	comment: the work-item tag the picture board was built under

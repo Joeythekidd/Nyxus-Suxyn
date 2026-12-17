@@ -127,15 +127,13 @@ Item {
     // is the finished brand art — matte black head, white eyes — so it is
     // shown as drawn, never recoloured. `engaged` is the 1.06 confirmation
     // scale; crisp at 28 px via smooth + mipmap.
-    CrystalGem {
-        visible: Theme.lookMagma
-        clip: false
-        z: 1
-        anchors.fill: parent
-        markUrl: Qt.resolvedUrl("sigil-mark.png")
-        hot: sigil.lit
-        on: sigil.engaged
-    }
+    Loader { active: Theme.lookMagma; visible: active; z: 1; anchors.fill: parent
+        sourceComponent: CrystalGem {
+            clip: false
+            markUrl: Qt.resolvedUrl("sigil-mark.png")
+            hot: sigil.lit
+            on: sigil.engaged
+        } }
 
     Image {
         id: face

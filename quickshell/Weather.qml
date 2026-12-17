@@ -419,7 +419,10 @@ AppWindow {
         onTriggered: win.skyPhase = (win.skyPhase + 0.0028) % 1
     }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "weather"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.weatherOpen = true; return "weather"; }
@@ -628,7 +631,7 @@ AppWindow {
                     if (j.ok === false) { win.found = []; win.findNote = j.error || qsTr("Could not search."); return; }
                     win.found = j.results || [];
                     win.findNote = win.found.length ? ""
-                        : qsTr("No place called “%1”. Try the town and state, like Denver, CO, or a ZIP code.").arg(j.query || win.query);
+                        : qsTr("No place called “%1”. Try the town and state, like Gaylord, MI, or a ZIP code.").arg(j.query || win.query);
                 } catch (e) { win.finding = false; win.found = []; win.findNote = qsTr("Could not search. Try again."); }
             }
         }
@@ -790,8 +793,10 @@ AppWindow {
             height: 6; radius: 3
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Theme.soften(Theme.swaWaterFill, 0.85) }
-                GradientStop { position: 1; color: Theme.soften(Theme.swaWarnMi, 0.95) }
+                // weather-light-1213: under the black look the range is white light, dim at the cold end and full at
+                // the warm end; the hot tone stays for readings that need attention (it used to colour every bar)
+                GradientStop { position: 0; color: Theme.mxBleed ? Theme.mbA(0.30) : Theme.soften(Theme.swaWaterFill, 0.85) }
+                GradientStop { position: 1; color: Theme.mxBleed ? Theme.mbA(0.95) : Theme.soften(Theme.swaWarnMi, 0.95) }
             }
         }
     }
@@ -846,14 +851,13 @@ AppWindow {
 
         // bleed: the sky is the deepest pool in the window; only the light in it (sun, stars, rain) is drawn
         MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "deep"; radius: Theme.r2; wear: false }
-        Rectangle {
-            visible: !Theme.mxBleed
-            anchors.fill: parent
-            gradient: Gradient {
-                GradientStop { position: 0; color: sky.day ? Theme.soften(Theme.swaWaterFill, 0.62 - sky.gray * 0.30) : Theme.soften(Theme.swaVoid, 0.96) }
-                GradientStop { position: 1; color: sky.day ? Theme.soften(Theme.swaSeamInk, 0.40 - sky.gray * 0.10) : Theme.soften(Theme.swaAccFill, 0.20) }
-            }
-        }
+        Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+            sourceComponent: Rectangle {
+                gradient: Gradient {
+                    GradientStop { position: 0; color: sky.day ? Theme.soften(Theme.swaWaterFill, 0.62 - sky.gray * 0.30) : Theme.soften(Theme.swaVoid, 0.96) }
+                    GradientStop { position: 1; color: sky.day ? Theme.soften(Theme.swaSeamInk, 0.40 - sky.gray * 0.10) : Theme.soften(Theme.swaAccFill, 0.20) }
+                }
+            } }
         // stars, crisp, a few brighter and slowly twinkling
         Repeater {
             model: !sky.day && sky.gray < 1 ? 46 : (!sky.day ? 12 : 0)
@@ -1182,7 +1186,7 @@ AppWindow {
                 onSelected: function (v) { win.setUnits(v); }
             }
 
-            AppNav { cap: qsTr("About this forecast") }
+            AppNav { cap: Theme.mxBleed ? qsTr("This forecast") : qsTr("About this forecast") }
             AppNav { cap: qsTr("Alerts"); visible: win.has }
             Dim {
                 visible: win.has
@@ -1565,9 +1569,9 @@ AppWindow {
                                 spacing: Theme.s3
                                 Repeater {
                                     model: [
-                                        { t: qsTr("Time"), w: 64 }, { t: "", w: 24 }, { t: qsTr("Temp"), w: 44 }, { t: qsTr("Feels"), w: 44 },
-                                        { t: qsTr("Rain"), w: 84 }, { t: qsTr("Amount"), w: 58 }, { t: qsTr("Wind"), w: 82 },
-                                        { t: qsTr("Humid"), w: 44 }, { t: qsTr("UV"), w: 28 }
+                                        { t: qsTr("Time"), w: 64 }, { t: "", w: 24 }, { t: qsTr("Temp"), w: 44 }, { t: qsTr("Feels"), w: 54 },
+                                        { t: qsTr("Rain"), w: 84 }, { t: qsTr("Amount"), w: 70 }, { t: qsTr("Wind"), w: 82 },
+                                        { t: qsTr("Humid"), w: 56 }, { t: qsTr("UV"), w: 28 }
                                     ]
                                     AppCap {
                                         required property var modelData
@@ -1607,11 +1611,11 @@ AppWindow {
                                         Text { Layout.preferredWidth: 64; text: hrow.index === 0 ? qsTr("Now") : win.tShort(hrow.modelData.t); color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         NyxIcon { Layout.preferredWidth: 24; name: win.glyph(hrow.modelData.kind, hrow.modelData.day); size: 18; color: Theme.swaTextSoft }
                                         Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.temp); color: Theme.swaTextValue; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; font.weight: Font.Bold; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 44; text: win.deg(hrow.modelData.feel); color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 54; text: win.deg(hrow.modelData.feel); color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         PopBar { Layout.preferredWidth: 84; pop: hrow.modelData.pop }
-                                        Text { Layout.preferredWidth: 58; text: hrow.modelData.precip > 0 ? win.amt(hrow.modelData.precip) : "—"; color: hrow.modelData.precip > 0 ? Theme.swaWaterInk : Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 70; text: hrow.modelData.precip > 0 ? win.amt(hrow.modelData.precip) : "—"; color: hrow.modelData.precip > 0 ? Theme.swaWaterInk : Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         Text { Layout.preferredWidth: 82; text: win.n(hrow.modelData.wind) + " " + (hrow.modelData.dir || ""); color: Theme.swaTextSoft; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
-                                        Text { Layout.preferredWidth: 44; text: win.n(hrow.modelData.hum) + "%"; color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
+                                        Text { Layout.preferredWidth: 56; text: win.n(hrow.modelData.hum) + "%"; color: Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         Text { Layout.preferredWidth: 28; text: hrow.modelData.uv > 0 ? win.n(hrow.modelData.uv) : "—"; color: hrow.modelData.uv >= 6 ? Theme.swaWarnMi : Theme.swaTextLabel; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                         Item { Layout.fillWidth: true }
                                     }
@@ -1815,7 +1819,7 @@ AppWindow {
                                     Layout.fillHeight: true
                                     stretch: true
                                     title: qsTr("Chance and amount")
-                                    note: qsTr("bars: chance, line: amount")
+                                    note: Theme.mxBleed ? qsTr("bars · line") : qsTr("bars: chance, line: amount")     // the long note pushed the heading off the panel
                                     RainChart { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 120; hh: rnFlick.hh }
                                 }
                             }
@@ -1927,7 +1931,7 @@ AppWindow {
                                     Text { y: Theme.s3; text: qsTr("now, peak %1 today").arg(win.f1(win.today.uv)); color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tBody; renderType: Theme.textCrisp }
                                 }
                                 UvScale { Layout.fillWidth: true; Layout.preferredHeight: 26; uv: Number(win.now.uv || 0) }
-                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.slice(0, 24).map(function (r) { return r.uv; }); line: Theme.swaWarnMi }
+                                Spark { Layout.fillWidth: true; Layout.preferredHeight: 36; values: dtFlick.hh.slice(0, 24).map(function (r) { return r.uv; }); line: Theme.mxBleed ? Theme.mbW : Theme.swaWarnMi }
                                 Dim { text: qsTr("Next 24 hours. From 3 on, sunscreen; from 8, shade at midday.") }
                             }
                             Panel {
@@ -2015,13 +2019,18 @@ AppWindow {
             var steps = 60, i, kk;
             ctx.moveTo(px(0), py(0));
             for (i = 1; i <= steps; i++) { kk = i / steps; if (kk > Math.min(1, Math.max(0, k))) break; ctx.lineTo(px(kk), py(kk)); }
-            ctx.strokeStyle = Theme.swaWarnMi; ctx.lineWidth = 2; ctx.stroke();
+            // weather-light-1213 (black look): the sun's path is light. The part travelled is a full white stroke, the
+            // part to come a dotted white one that can be SEEN (the wash ink it used is black on black here), the sun a
+            // white point in a faint ring. Before sunrise and after sunset the whole path stays dotted.
+            var bl = Theme.mxBleed;
+            ctx.strokeStyle = bl ? Theme.mbA(0.92) : Theme.swaWarnMi; ctx.lineWidth = 2; ctx.stroke();
             ctx.beginPath();
             for (i = 0; i <= steps; i++) { kk = i / steps; if (i === 0) ctx.moveTo(px(kk), py(kk)); else ctx.lineTo(px(kk), py(kk)); }
-            ctx.strokeStyle = Theme.soften(Theme.swaWashInk, 0.22); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
+            ctx.strokeStyle = bl ? Theme.mbA(0.34) : Theme.soften(Theme.swaWashInk, 0.22); ctx.lineWidth = 1; ctx.setLineDash([2, 3]); ctx.stroke(); ctx.setLineDash([]);
             if (k >= 0 && k <= 1) {
+                if (bl) { ctx.beginPath(); ctx.arc(px(k), py(k), 9, 0, Math.PI * 2); ctx.strokeStyle = Theme.mbA(0.28); ctx.lineWidth = 1; ctx.stroke(); }
                 ctx.beginPath(); ctx.arc(px(k), py(k), 5, 0, Math.PI * 2);
-                ctx.fillStyle = Theme.swaWarnMi; ctx.fill();
+                ctx.fillStyle = bl ? Theme.mbW : Theme.swaWarnMi; ctx.fill();
             } else {
                 ctx.beginPath(); ctx.arc(px(k < 0 ? 0 : 1), base, 4, 0, Math.PI * 2);
                 ctx.fillStyle = Theme.mxBleed ? Theme.swaW : Theme.swaTextLabel; ctx.fill();
@@ -2322,9 +2331,12 @@ AppWindow {
             width: parent.width; height: 6; radius: 3
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0.0; color: Theme.soften(Theme.swaWaterFill, 0.85) }
-                GradientStop { position: 0.45; color: Theme.soften(Theme.swaWarnMi, 0.85) }
-                GradientStop { position: 1.0; color: Theme.soften(Theme.swaDangerMi, 0.95) }
+                // weather-light-1213 (black look): low to high is dim to full white; only the far end (very high and
+                // extreme, 8 and up) carries the hot tone
+                GradientStop { position: 0.0; color: Theme.mxBleed ? Theme.mbA(0.22) : Theme.soften(Theme.swaWaterFill, 0.85) }
+                GradientStop { position: 0.45; color: Theme.mxBleed ? Theme.mbA(0.70) : Theme.soften(Theme.swaWarnMi, 0.85) }
+                GradientStop { position: 0.72; color: Theme.mxBleed ? Theme.mbA(0.95) : Theme.soften(Theme.swaWarnMi, 0.90) }
+                GradientStop { position: 1.0; color: Theme.mxBleed ? Theme.lmHot : Theme.soften(Theme.swaDangerMi, 0.95) }
             }
         }
         Rectangle {

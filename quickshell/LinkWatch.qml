@@ -182,12 +182,6 @@ Singleton {
         }
     }
 
-    function _ssidOf(name) {
-        if (!name || name === "Off" || name === "On")
-            return "";
-        return String(name);
-    }
-
     function _connectingName() {
         var d = watch.wifiDev;
         if (!d || !d.networks)
@@ -222,7 +216,7 @@ Singleton {
 
     function _evaluateWifi() {
         var on = Sys.wifiOn;
-        var ssid = watch._ssidOf(Sys.wifiName);
+        var ssid = Sys.wifiConnected ? String(Sys.wifiName || "") : "";
         var st = watch.wifiState;
 
         if (st === ConnectionState.Connecting) {
@@ -355,6 +349,7 @@ Singleton {
 
     Connections {
         target: Sys
+        function onWifiConnectedChanged() { wifiSettle.restart(); }
         function onWifiNameChanged() { wifiSettle.restart(); }
         function onWifiOnChanged() { wifiSettle.restart(); }
         function onBtOnChanged() { btSettle.restart(); }

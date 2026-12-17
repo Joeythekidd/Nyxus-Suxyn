@@ -204,6 +204,10 @@ Singleton {
                                   ? Hyprland.toplevels.values.length : 0
 
     readonly property var entries: _assemble(_live, active, tasks._hyprN, pinned)
+    // settings-freeze-1212: the bar's tiles are counted, not listed (model: Tasks.entries.length) and each reads its own entry.
+    // `entries` is a new list on every open, close and focus change, so a Repeater over it threw away and rebuilt every tile on
+    // the bar each time any window came or went. This stands in for the last tile while it goes.
+    readonly property var noEntry: ({ key: "", name: "", icon: "", exec: "", appId: "", windows: [], pinned: false, running: false, focused: false })
 
     // lastIpcObject is stale until Hyprland.refreshToplevels() (13pu3 / Frame
     // WIP-117). Event-driven debounce, not a heartbeat: one fetch per burst.

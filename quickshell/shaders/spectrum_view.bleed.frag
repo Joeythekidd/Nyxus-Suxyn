@@ -149,8 +149,10 @@ layout(std140, binding = 0) uniform buf {
     vec4 rU1;     // stop positions 4..7
     vec4 rU2;     // x,y = stop positions 8,9 · z,w spare
     vec4 viz;     // x = VISUALIZER STRENGTH (bar_viz_strength); y = height reach from Visualizer size (bar_viz_size); 1.0 = as it was
+    float specN;  // columns in the spectrum: 384 from the engine, 12 from the fallback
+    mat4 sp0; mat4 sp1; mat4 sp2; mat4 sp3; mat4 sp4; mat4 sp5; mat4 sp6; mat4 sp7;   // the levels, three bytes to a float
+    mat4 sp8; mat4 sp9; mat4 spA; mat4 spB; mat4 spC; mat4 spD; mat4 spE; mat4 spF;   // the peak holds, the same way
 };
-layout(binding = 1) uniform sampler2D spec;
 
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 
@@ -187,6 +189,25 @@ float shape(float v) {
     return pow(v, 1.85);
 }
 
+// Column i (0..383) of the levels (row 0) or the peak holds (row 1), 0..1 in steps of 1/255. Written by BarSpectrum._upload.
+float specAt(int i, int row) {
+    int k = i / 3, m = k / 16 + row * 8, j = k - (k / 16) * 16;
+    mat4 q = m < 8 ? (m < 4 ? (m < 2 ? (m == 0 ? sp0 : sp1) : (m == 2 ? sp2 : sp3))
+                            : (m < 6 ? (m == 4 ? sp4 : sp5) : (m == 6 ? sp6 : sp7)))
+                   : (m < 12 ? (m < 10 ? (m == 8 ? sp8 : sp9) : (m == 10 ? spA : spB))
+                             : (m < 14 ? (m == 12 ? spC : spD) : (m == 14 ? spE : spF)));
+    int v = int(q[j - (j / 4) * 4][j / 4]);   // whole already, up to 2^24; adding 0.5 would round the odd ones up
+    return float((v >> (16 - 8 * (i - k * 3))) & 255) / 255.0;
+}
+// One row at x, linear between columns (what a linear-filtered texture of the same bytes returns, weights in 1/256).
+float specRow(float x, int row) {
+    float p = x * specN - 0.5;
+    float i = floor(p);
+    float w = floor((p - i) * 256.0 + 0.5) / 256.0;
+    int n1 = int(specN) - 1, a = int(i);
+    return mix(specAt(clamp(a, 0, n1), row), specAt(clamp(a + 1, 0, n1), row), w);
+}
+
 void main() {
     vec2 uv = qt_TexCoord0;
     float t    = size.z;
@@ -197,13 +218,13 @@ void main() {
     float col = floor(uv.x * NC);
     float cc  = (col + 0.5) / NC;
 
-    // The level: one texel fetch; the filter interpolates bands → columns.
+    // The level: one specRow read, linear between bands → columns.
     // ROW 0 of a 2-row texture is the level, ROW 1 is the CPU-decayed peak
     // hold. Texel centres of a 2-row texture are v = 0.25 and v = 0.75, so
     // sampling exactly there returns each row unmixed under linear
     // filtering — which is why the peak row does not bleed into the level.
-    float lv = texture(spec, vec2(cc, 0.25)).r;
-    float pk = texture(spec, vec2(cc, 0.75)).r;
+    float lv = specRow(cc, 0);
+    float pk = specRow(cc, 1);
     // Smoothstep shaping — the measured winner (+29.4% frame travel,
     // +39.3% neighbour contrast against identity, for +2.8% height) —
     // then a gamma ON TOP. The smoothstep measurement was made on a
@@ -523,8 +544,8 @@ void main() {
     // bridged, and only genuinely dead stretches of the spectrum go dark.
     // Two extra texture fetches, on a surface whose fill-rate test moved
     // under one point for a 2x change.
-    float pkL = texture(spec, vec2(clamp(cc - 1.5 / NC, 0.0, 1.0), 0.75)).r;
-    float pkR = texture(spec, vec2(clamp(cc + 1.5 / NC, 0.0, 1.0), 0.75)).r;
+    float pkL = specRow(clamp(cc - 1.5 / NC, 0.0, 1.0), 1);
+    float pkR = specRow(clamp(cc + 1.5 / NC, 0.0, 1.0), 1);
     // ⚠ THE FIRST CUT OF THIS GATE DID NOTHING, AND THE NUMBER IS WHY IT IS
     // WRITTEN DOWN. It read the peak-hold row alone through
     // `smoothstep(0.0, 0.04, …)`, on the reasoning that the axis should be

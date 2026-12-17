@@ -177,9 +177,7 @@ PanelWindow {
             width: 400
             height: cardCol.implicitHeight + Theme.s8 * 2
             radius: Theme.r2
-            color: Theme.soften(Theme.surface, 0.96)
-            border.width: 1
-            border.color: Theme.swSoft(Theme.seamInk, 0.6)
+            color: "transparent"
             opacity: root.shown ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.openMs(root.shown); easing.type: Easing.BezierSpline; easing.bezierCurve: Theme.openCurve(root.shown) } }
 
@@ -206,22 +204,20 @@ PanelWindow {
             Behavior on x { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
             Behavior on y { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.OutCubic } }
 
-            // the copper hairline on the top edge
-            Rectangle {
-                anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: Theme.r2; rightMargin: Theme.r2 }
-                height: 1
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0; color: "transparent" }
-                    GradientStop { position: 0.5; color: Theme.swSoft(Theme.swWeave, 0.9) }
-                    GradientStop { position: 1; color: "transparent" }
-                }
+            // THE GLASS · one recipe: StartSlab { cornerRadius: Theme.r2; seam: true }, the same slab AppWindow stands on
+            StartSlab {
+                anchors.fill: parent
+                cornerRadius: Theme.r2
+                seam: true
+                floorOn: true      // floats over a dimmed screen with windows behind: opaque floor like AppWindow
             }
 
             ColumnLayout {
                 id: cardCol
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s8 }
                 spacing: Theme.s4
+                // the stop's drawn picture (EmptyArt.js, the t- pictures: the same hand as every empty state)
+                EmptyArt { id: tourPicture; visible: has; name: "t-" + root.cur.key; size: 144 }
                 Text {
                     renderType: Theme.textCrisp
                     text: qsTr("TOUR · %1 OF %2").arg(root.at + 1).arg(root.count)

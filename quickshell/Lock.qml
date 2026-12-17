@@ -33,14 +33,15 @@
 //      the build has always done. A broken redesign costs the eye candy, not
 //      the session.
 //   3. `locked` is set only from `engage()`, and cleared only by a PAM Success
-//      or an explicit `release()`. There is no path where a rendering error
-//      sets it.
-//   4. `release()` is on the shell's IPC handler, so the documented TTY
-//      recovery works WITHOUT killing this client. That matters more here than
-//      it did for hyprlock: under ext-session-lock a lock client that DIES
-//      leaves the compositor locked with no surface at all, by protocol
-//      design. `nyxus-lock-guard --release` is the safe way out, and it is
-//      what HANDOFF.md's escape hatch now points at.
+//      (`unlockProven()`, called from the two PamContexts in this file and
+//      from nowhere else). There is no path where a rendering error sets it.
+//   4. The documented TTY recovery, `nyxus-lock-guard --release`, works
+//      WITHOUT killing this client. That matters more here than it did for
+//      hyprlock: under ext-session-lock a lock client that DIES leaves the
+//      compositor locked with no surface at all, by protocol design. Since
+//      lock-ipc-release-1212 it asks for the password and hands it to this
+//      lock over a private socket ("the way back in from a console", below).
+//      IPC cannot unlock: any process of this user can make that call.
 //
 // ── the 2026-08-17 redesign · what moved and what did not ────────────────
 // This surface is the one the user SEES: `nyxus-lock-guard`'s pre-flight
@@ -232,8 +233,9 @@ Scope {
         lockPersist.engaged = true;
     }
 
-    // The way out that does not involve killing this process. See safety 4.
-    function release(): void {
+    // The ONLY way out. Called by a PamContext of this file on Success, and by nothing else: never
+    // put it behind an IpcHandler, a shortcut or a timer (tests/test_lock_release.py enforces that).
+    function unlockProven(): void {
         lock.authMessage = "";
         lock.authError = false;
         lock.busy = false;
@@ -1494,6 +1496,8 @@ Scope {
                                             focused: fieldPane.focused
                                             strength: fieldPane.disabled ? 0.7 : 1
                                         }
+                                        // field-rest-edge-1212: the password field shows its shape at rest (look only; no auth or state code)
+                                        FieldRim { visible: lock.bleed && !fieldPane.focused; radius: 12; hot: fieldPane.hovered }
 
                                         MouseArea {
                                             id: fieldHover
@@ -1920,6 +1924,7 @@ Scope {
                                 MbHot {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: qsTr("REFUSED")
+                                    color: Theme.lmBad   // wrong = red (the owner 12-12 via head); white when meaning is off
                                 }
                                 MbT {
                                     anchors.verticalCenter: parent.verticalCenter
@@ -2113,7 +2118,7 @@ Scope {
         onCompleted: (result) => {
             lock.busy = false;
             lock.secret = "";
-            if (result === PamResult.Success) { lock.release(); return; }
+            if (result === PamResult.Success) { lock.unlockProven(); return; }
             lock.authFailed();
             lock.authError = true;
             lock.authMessage = (result === PamResult.MaxTries)
@@ -2128,6 +2133,75 @@ Scope {
             lock.authError = true;
             lock.authMessage = (err === PamError.StartFailed)
                 ? lock.stuckHint : "authentication error";
+        }
+    }
+
+    // ── the way back in from a console (lock-ipc-release-1212) ───────────
+    // When this screen is up but cannot be used (no keyboard focus, a drawing bug, a fingerprint
+    // reader that blocks the stack), the owner logs in on Ctrl+Alt+F2 and runs
+    // `nyxus-lock-guard --release`. That used to be one IPC call without a password, so every program
+    // running as this user could drop the lock. Now the password is the proof, and PAM checks it HERE:
+    //   · the socket exists only while the session is locked, in $XDG_RUNTIME_DIR (0700);
+    //   · one line in, one word out: "ready" on connect, then accepted / refused / busy / error;
+    //   · its own PamContext on `system-auth`: the stack a TTY login uses, so it has the same password
+    //     and the same lock-out counter, waits for no fingerprint, and still works when
+    //     /etc/pam.d/hyprlock or the conversation behind the password field is stuck;
+    //   · the password is never an argument, never in a file and never logged.
+    // If this process is hung or dead nobody answers, and the guard puts hyprlock over the lock instead.
+    readonly property string proofPath: {
+        const rd = Quickshell.env("XDG_RUNTIME_DIR") || "";
+        const wl = Quickshell.env("WAYLAND_DISPLAY") || "";
+        return (rd !== "" && wl !== "") ? rd + "/nyxus-lock-release-" + wl.replace(/\//g, "_") + ".sock" : "";
+    }
+    property string _proof: ""
+    property Socket _prover: null
+
+    function _answer(to: Socket, word: string): void {
+        if (to && to.connected) { to.write(word + "\n"); to.flush(); }
+    }
+    function _prove(from: Socket, line: string): void {
+        if (line === "" || line.length > 1024) { lock._answer(from, "refused"); return; }
+        if (proofPam.active || lock._proof !== "") { lock._answer(from, "busy"); return; }
+        lock._proof = line;
+        lock._prover = from;
+        if (proofPam.start()) proofLimit.restart();
+        else lock._proofEnds("error");
+    }
+    function _proofEnds(word: string): void {
+        proofLimit.stop();
+        lock._proof = "";
+        console.info("Lock: password from a console: " + word);
+        lock._answer(lock._prover, word);      // before the unlock: that closes the socket
+        lock._prover = null;
+        if (word === "accepted") lock.unlockProven();
+    }
+
+    PamContext {
+        id: proofPam
+        configDirectory: "/etc/pam.d"
+        config: "system-auth"
+        user: lock.userName
+        onPamMessage: if (proofPam.responseRequired) proofPam.respond(lock._proof)
+        onCompleted: (result) => {
+            if (lock._proof === "") return;    // given up on already
+            lock._proofEnds(result === PamResult.Success ? "accepted"
+                            : result === PamResult.Error ? "error" : "refused");
+        }
+        onError: if (lock._proof !== "") lock._proofEnds("error")
+    }
+    Timer {
+        id: proofLimit
+        interval: 15000
+        onTriggered: { lock._proofEnds("error"); proofPam.abort(); }
+    }
+    SocketServer {
+        active: lock.proofPath !== "" && (lock.engaged || lock.locked)
+        path: lock.proofPath
+        handler: Socket {
+            id: prover
+            parser: SplitParser { onRead: (line) => lock._prove(prover, line) }
+            onConnectedChanged: lock._answer(prover, "ready")
+            Component.onCompleted: lock._answer(prover, "ready")
         }
     }
 
@@ -2198,4 +2272,85 @@ Scope {
         return String(t.charAt(0)).toUpperCase();
     }
     onLockedChanged: if (lock.locked && lock.capsPath === "") findCaps.running = true
+
+    // ── proc-isolation · the ENGAGED MARKER (2026-12-05, decision #82) ───
+    // This file now runs in its own Quickshell instance (lock-shell.qml), supervised by
+    // `nyxus-lock-shell`. If that process dies while the session is locked, the compositor
+    // keeps the session locked with nothing drawing it (ext-session-lock, by design). The
+    // supervisor starts this process again; this marker is how the new process knows that the
+    // session is SUPPOSED to be locked, so it locks again by itself, at once.
+    //
+    //   · Written ONLY here, from `lockPersist.engaged` (engage() → "1"; PAM success
+    //     or a compositor refusal → "0"). One writer.
+    //   · Per display (nested test sessions never share it), in $XDG_RUNTIME_DIR (0700, tmpfs:
+    //     gone at logout and reboot, so a stale "1" cannot outlive the session).
+    //   · Coalesced with callLater: engage() re-arms false → true in one turn, and that
+    //     transient must never reach the file (the main shell mirrors it, LockState.qml).
+    //   · Fail-safe direction: if this process dies between a PAM success and the "0" write,
+    //     the next start locks again and asks for the password once more. Never the reverse.
+    //   · The WIP-114 rule still holds: only engage() writes "1", and only nyxus-lock-guard
+    //     calls engage(), after its password check. A re-lock repeats a lock the guard made.
+    readonly property string markerPath: {
+        const rd = Quickshell.env("XDG_RUNTIME_DIR") || "";
+        const wl = Quickshell.env("WAYLAND_DISPLAY") || "";
+        return (rd !== "" && wl !== "") ? rd + "/nyxus-lock-engaged-" + wl : "";
+    }
+    FileView {
+        id: engagedMarker
+        path: lock.markerPath
+        blockLoading: true
+        blockWrites: true
+        atomicWrites: true
+        printErrors: false
+    }
+    function _syncMarker(): void {
+        if (lock.markerPath === "")
+            return;
+        engagedMarker.setText(lockPersist.engaged ? "1\n" : "0\n");
+    }
+    Connections {
+        target: lockPersist
+        function onEngagedChanged() { Qt.callLater(lock._syncMarker); }
+    }
+    // ── the HEARTBEAT (proc-iso-1212) ────────────────────────────────────
+    // A lock process that DIES is seen by its supervisor at once. One that HANGS (a stuck GUI
+    // thread) still holds the lock and still looks alive, and nobody could type a password into
+    // it. So while the session is locked this writes a new number to
+    // $XDG_RUNTIME_DIR/nyxus-lock-beat-<display> every 2 s from the GUI thread. nyxus-lock-shell
+    // watches the number CHANGE (never its age, so a suspend is not mistaken for a hang), and
+    // when it stops and the process does not answer IPC either, it replaces the process; the
+    // compositor keeps the session locked meanwhile. Nothing is written while unlocked.
+    readonly property string beatPath: lock.markerPath === "" ? ""
+        : lock.markerPath.replace("nyxus-lock-engaged-", "nyxus-lock-beat-")
+    property int _beat: 0
+    FileView {
+        id: beatFile
+        path: lock.beatPath
+        preload: false
+        blockWrites: true
+        atomicWrites: true
+        printErrors: false
+    }
+    Timer {
+        running: lock.beatPath !== "" && lock.engaged
+        interval: 2000
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: { lock._beat++; beatFile.setText(Date.now() + "." + lock._beat + "\n"); }
+    }
+    // In the lock instance Theme's colour wander runs only while this surface is up (Theme.qml,
+    // `lockHostIdle`): an unlocked lock process does no periodic work at all.
+    Binding {
+        target: Theme
+        property: "lockHostIdle"
+        value: !lock.locked
+    }
+    Component.onCompleted: {
+        if (lock.markerPath === "")
+            return;
+        if (String(engagedMarker.text()).trim() === "1") {
+            console.info("Lock: the session was locked when the last lock process ended — locking again");
+            lock.engage();
+        }
+    }
 }

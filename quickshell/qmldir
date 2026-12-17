@@ -29,6 +29,7 @@ singleton Prefs 1.0 Prefs.qml
 singleton TapeState 1.0 TapeState.qml
 singleton Tasks 1.0 Tasks.qml
 singleton Reminders 1.0 Reminders.qml
+singleton CalSync 1.0 CalSync.qml
 singleton Holidays 1.0 Holidays.qml
 singleton Menu  1.0 Menu.qml
 singleton SettingsStore   1.0 SettingsStore.qml
@@ -91,6 +92,10 @@ BarSeam       1.0 BarSeam.qml
 BarSpectrum   1.0 BarSpectrum.qml
 BarUnderlay   1.0 BarUnderlay.qml
 BorderPulse   1.0 BorderPulse.qml
+BuildPace   1.0 BuildPace.qml
+singleton FacePace 1.0 FacePace.qml
+CardLoader  1.0 CardLoader.qml
+FirstFrame  1.0 FirstFrame.qml
 ContextMenu   1.0 ContextMenu.qml
 SidePanel     1.0 SidePanel.qml
 FlipPlate     1.0 FlipPlate.qml
@@ -179,6 +184,8 @@ SkyBehind     1.0 SkyBehind.qml
 Screensaver   1.0 Screensaver.qml
 SkyConstellations 1.0 SkyConstellations.qml
 Lock          1.0 Lock.qml
+# proc-isolation 2026-12-05: the main shell's read-only mirror of the lock process (lock-shell.qml).
+LockState     1.0 LockState.qml
 GlyphTrack    1.0 GlyphTrack.qml
 StarTrack     1.0 StarTrack.qml
 LockWeather   1.0 LockWeather.qml
@@ -205,6 +212,7 @@ TogglePill    1.0 TogglePill.qml
 Swirl         1.0 Swirl.qml
 SwirlChip     1.0 SwirlChip.qml
 Pane          1.0 Pane.qml
+PageLoader    1.0 PageLoader.qml
 StatusPip     1.0 StatusPip.qml
 LiveMark      1.0 LiveMark.qml
 AppCard       1.0 AppCard.qml
@@ -235,7 +243,7 @@ Reflection    1.0 Reflection.qml
 # in qmldir is a promise the build cannot keep, so the promise goes.
 # audit-0914 · TRK-4123 — MagmaSlab.qml shipped in the tree, compiled
 # against a shader that is built and present (shaders/magma.frag.qsb), and
-# docs/internal/FLOOR-BUILD.md names it as half of what a kiosk or a marquee is made
+# docs/FLOOR-BUILD.md names it as half of what a kiosk or a marquee is made
 # of — but it was never listed here, so `MagmaSlab { }` was "not a type" and
 # no surface could ever have used it. A component that only a document knows
 # about is not a component. Listed, so the design note is true.
@@ -353,6 +361,9 @@ SkyForeground 1.0 SkyForeground.qml
 
 # Next Cut — one FloatingWindow chrome for migrated GTK apps.
 AppWindow     1.0 AppWindow.qml
+AppSlot       1.0 AppSlot.qml
+singleton AppPolicy 1.0 AppPolicy.qml
+AppDoors      1.0 AppDoors.qml
 Notes         1.0 Notes.qml
 Cards         1.0 Cards.qml
 singleton CardsTheme 1.0 cards/Theme.qml
@@ -523,7 +534,11 @@ NyxIcon         1.0 NyxIcon.qml
 KitTip          1.0 KitTip.qml
 SetTooltip      1.0 SetTooltip.qml
 SetEmpty        1.0 SetEmpty.qml
+EmptyArt        1.0 EmptyArt.qml
+SetBatteryDay   1.0 SetBatteryDay.qml
+SetNetPath      1.0 SetNetPath.qml
 SetBanner       1.0 SetBanner.qml
+SetDisplayStage 1.0 SetDisplayStage.qml
 AppPlate        1.0 AppPlate.qml
 AppRow          1.0 AppRow.qml
 AppNav          1.0 AppNav.qml
@@ -532,6 +547,7 @@ AppField        1.0 AppField.qml
 SetChromeBtn    1.0 SetChromeBtn.qml
 SetTab          1.0 SetTab.qml
 SurfaceFloor 1.0 SurfaceFloor.qml
+SurfaceKeeper 1.0 SurfaceKeeper.qml
 # icon tiers: AppPlate (app tier, also the old slab) + GlyphIcon (system tier)
 GlyphIcon       1.0 GlyphIcon.qml
 # SmoothRect: SDF rounded rect (needs SmoothBorder + shaders/smooth.frag.qsb); AppPlate/GlyphIcon draw with it
@@ -560,7 +576,16 @@ SetHeroArt           1.0 SetHeroArt.qml
 SetRead              1.0 SetRead.qml
 SetLive              1.0 SetLive.qml
 SetPartBar           1.0 SetPartBar.qml
+SetPick         1.0 SetPick.qml
+SetGestureBoard 1.0 SetGestureBoard.qml
+SetTopicBoard 1.0 SetTopicBoard.qml
 SetStateTile         1.0 SetStateTile.qml
+SetMachinePortrait   1.0 SetMachinePortrait.qml
+SetSecuritySetup 1.0 SetSecuritySetup.qml
+SetTypeSpecimen 1.0 SetTypeSpecimen.qml
+SetFacePick 1.0 SetFacePick.qml
+SetSpeakerStage      1.0 SetSpeakerStage.qml
+SetBalance           1.0 SetBalance.qml
 SetClockFace         1.0 SetClockFace.qml
 SetIdleLine          1.0 SetIdleLine.qml
 SetStorageBar        1.0 SetStorageBar.qml
@@ -570,6 +595,7 @@ SetNavTile           1.0 SetNavTile.qml
 SetRoomHero          1.0 SetRoomHero.qml
 SetRoomTile          1.0 SetRoomTile.qml
 SetTileField         1.0 SetTileField.qml
+SetTouchpadStage 1.0 SetTouchpadStage.qml
 SetIndexRow          1.0 SetIndexRow.qml
 SetInstClassic       1.0 SetInstClassic.qml
 StartSlab            1.0 StartSlab.qml
@@ -591,6 +617,8 @@ ShotCountdownCard 1.0 ShotCountdownCard.qml
 NoteRender      1.0 NoteRender.qml
 NotesTasks      1.0 NotesTasks.qml
 singleton BarGeo 1.0 BarGeo.qml
+# Q-002b — is anybody there (idle + audible music): ONE source for the samplers that rest while nobody is (the bar fog's away pause reads it too, once landed).
+singleton AwayWatch 1.0 AwayWatch.qml
 BarInlay 1.0 BarInlay.qml
 FlatInset 1.0 FlatInset.qml
 RimLight 1.0 RimLight.qml
@@ -644,6 +672,8 @@ MxClockFace 1.0 MxClockFace.qml
 MxVitalsFace 1.0 MxVitalsFace.qml
 MxEase 1.0 MxEase.qml
 MbPool 1.0 MbPool.qml
+SoftShadow 1.0 SoftShadow.qml
+FieldRim 1.0 FieldRim.qml
 MbGlass 1.0 MbGlass.qml
 MbT 1.0 MbT.qml
 MbDot 1.0 MbDot.qml
@@ -657,6 +687,9 @@ MbHot 1.0 MbHot.qml
 MbBar 1.0 MbBar.qml
 MbLink 1.0 MbLink.qml
 MbClockFace 1.0 MbClockFace.qml
+ClockDial 1.0 ClockDial.qml
+ClockDayLine 1.0 ClockDayLine.qml
+ClockAlarmDay 1.0 ClockAlarmDay.qml
 MbVitalsFace 1.0 MbVitalsFace.qml
 MbWatchFace 1.0 MbWatchFace.qml
 MbButton 1.0 MbButton.qml
@@ -666,3 +699,4 @@ SwaPlate 1.0 SwaPlate.qml
 SwaSlab 1.0 SwaSlab.qml
 SwaMark 1.0 SwaMark.qml
 SwaHero 1.0 SwaHero.qml
+ConditionRing 1.0 ConditionRing.qml

@@ -137,7 +137,18 @@ PanelWindow {
     onArtworkChanged: root.artBroken = false
 
     readonly property bool onTv: root.screen && String(root.screen.name || "").indexOf("HDMI") === 0
-    visible: root.artEnabled && root.artwork !== "" && !root.artBroken
+    // multimon-skin-1213: the plate is on the same layer as the opaque sky under it (Headliner or LiveWall),
+    // where the surface made LAST is on top, and no order in shell.qml decides which is made first (the sky
+    // waits for settings; a plugged-in screen's windows are made in reverse). So when a ground maps, the
+    // plate unmaps and maps again, above it. Without this the planet was hidden under the sky.
+    property bool restacking: false
+    Connections {
+        target: Bus
+        function onSkyGroundStampChanged() { root.restacking = true; restack.restart(); }
+    }
+    Timer { id: restack; interval: 60; onTriggered: root.restacking = false }
+
+    visible: !root.restacking && root.artEnabled && root.artwork !== "" && !root.artBroken
              && root.screenW > 0 && root.screenH > 0
 
     // ONE full-screen Image. Same origin and same Crop as LiveWall, so the

@@ -25,3 +25,4 @@ command:nyxus-board-say      bin/nyxus-bake-watch: guarded by `command -v nyxus-
 
 # --- B-1 resync 12-11 (live fa95a9b1 brought into quickshell/) ---
 command:nyxus-accesskeys     m-42 key filter: quickshell/scripts/nyxus_accesskeys.py names itself; the command only exists once quickshell/scripts/install-a11y-input.sh (owner step, not yet applied live or baked into the image) installs it AND writes its exec-once. Nothing in the shipped image runs it until then. Follow-up: bake the a11y service into the ISO.
+command:nyxus-ping           bin/nyxus-backup: guarded by have("nyxus-ping"); optional owner phone notifier, skipped when absent

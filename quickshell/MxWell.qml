@@ -34,38 +34,37 @@ Item {
     Rectangle { visible: !w.bleed && w.lip && !w._cut; x: 0; y: 1; width: w.width; height: w.height; radius: w._r; antialiasing: true; color: Theme.mxA(Theme.mxWarm, Theme.mxLip) }
     Rectangle { visible: !w.bleed && !w._cut; anchors.fill: parent; radius: w._r; antialiasing: true; color: w.fill }
     // inset 0 2px 6px rgba(0,0,0,.95): the shade under the top edge (in the well's own shape)
-    Rectangle {
-        visible: !w.bleed && !w._cut && w.height >= 6
-        anchors.fill: parent; radius: w._r; antialiasing: true
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.mxA(Theme.mxShade, 0.95) }
-            GradientStop { position: Math.min(0.5, 3 / Math.max(6, w.height)); color: Theme.mxA(Theme.mxShade, 0.55) }
-            GradientStop { position: Math.min(1.0, 8 / Math.max(8, w.height)); color: Theme.mxA(Theme.mxShade, 0) }
-            GradientStop { position: 1.0; color: Theme.mxA(Theme.mxShade, 0) } }
-    }
+    Loader { active: !w.bleed && !w._cut && w.height >= 6; visible: active; anchors.fill: parent
+        sourceComponent: Rectangle {
+            radius: w._r; antialiasing: true
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.mxA(Theme.mxShade, 0.95) }
+                GradientStop { position: Math.min(0.5, 3 / Math.max(6, w.height)); color: Theme.mxA(Theme.mxShade, 0.55) }
+                GradientStop { position: Math.min(1.0, 8 / Math.max(8, w.height)); color: Theme.mxA(Theme.mxShade, 0) }
+                GradientStop { position: 1.0; color: Theme.mxA(Theme.mxShade, 0) } }
+        } }
     // inset 0 0 0 1px rgba(0,0,0,.7): the mouth
     Rectangle { visible: !w.bleed && !w._cut; anchors.fill: parent; radius: w._r; antialiasing: true; color: "transparent"; border.width: 1
         border.color: w.focused ? Theme.mxA(Theme.mxL, 0.85) : w.edge > 0 ? Theme.mxA(Theme.mxWarm, w.edge) : Theme.mxA(Theme.mxShade, 0.7) }
     // the etched plate: lip, fill, top shade and mouth, in the cut outline
-    Shape {
-        visible: !w.bleed && w._cut && w.width > 2 && w.height > 2
-        anchors.fill: parent
-        preferredRendererType: Shape.CurveRenderer
-        ShapePath { strokeColor: "transparent"; fillColor: w.lip ? Theme.mxA(Theme.mxWarm, Theme.mxLip) : "transparent"; PathSvg { path: w._poly(0, 1) } }
-        ShapePath { strokeColor: "transparent"; fillColor: w.fill; PathSvg { path: w._poly(0, 0) } }
-        ShapePath {
-            strokeColor: "transparent"
-            fillGradient: LinearGradient {
-                x1: 0; y1: 0; x2: 0; y2: Math.max(8, w.height)
-                GradientStop { position: 0.0; color: w.height >= 6 ? Theme.mxA(Theme.mxShade, 0.95) : "transparent" }
-                GradientStop { position: Math.min(0.5, 3 / Math.max(6, w.height)); color: w.height >= 6 ? Theme.mxA(Theme.mxShade, 0.55) : "transparent" }
-                GradientStop { position: Math.min(1.0, 8 / Math.max(8, w.height)); color: Theme.mxA(Theme.mxShade, 0) }
-                GradientStop { position: 1.0; color: Theme.mxA(Theme.mxShade, 0) } }
-            PathSvg { path: w._poly(0, 0) }
-        }
-        ShapePath { strokeColor: "transparent"; fillRule: ShapePath.OddEvenFill
-            fillColor: w.focused ? Theme.mxA(Theme.mxL, 0.85) : w.edge > 0 ? Theme.mxA(Theme.mxWarm, w.edge) : Theme.mxA(Theme.mxShade, 0.7)
-            PathSvg { path: w._poly(0, 0) + " " + w._poly(1, 0) } }
-    }
+    Loader { active: !w.bleed && w._cut && w.width > 2 && w.height > 2; visible: active; anchors.fill: parent
+        sourceComponent: Shape {
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath { strokeColor: "transparent"; fillColor: w.lip ? Theme.mxA(Theme.mxWarm, Theme.mxLip) : "transparent"; PathSvg { path: w._poly(0, 1) } }
+            ShapePath { strokeColor: "transparent"; fillColor: w.fill; PathSvg { path: w._poly(0, 0) } }
+            ShapePath {
+                strokeColor: "transparent"
+                fillGradient: LinearGradient {
+                    x1: 0; y1: 0; x2: 0; y2: Math.max(8, w.height)
+                    GradientStop { position: 0.0; color: w.height >= 6 ? Theme.mxA(Theme.mxShade, 0.95) : "transparent" }
+                    GradientStop { position: Math.min(0.5, 3 / Math.max(6, w.height)); color: w.height >= 6 ? Theme.mxA(Theme.mxShade, 0.55) : "transparent" }
+                    GradientStop { position: Math.min(1.0, 8 / Math.max(8, w.height)); color: Theme.mxA(Theme.mxShade, 0) }
+                    GradientStop { position: 1.0; color: Theme.mxA(Theme.mxShade, 0) } }
+                PathSvg { path: w._poly(0, 0) }
+            }
+            ShapePath { strokeColor: "transparent"; fillRule: ShapePath.OddEvenFill
+                fillColor: w.focused ? Theme.mxA(Theme.mxL, 0.85) : w.edge > 0 ? Theme.mxA(Theme.mxWarm, w.edge) : Theme.mxA(Theme.mxShade, 0.7)
+                PathSvg { path: w._poly(0, 0) + " " + w._poly(1, 0) } }
+        } }
     Item { id: inner; anchors.fill: parent }
 }

@@ -91,18 +91,17 @@ SetRow {
     // glowing outline round half the rows of some pages). `attention` drew a pulsing dot in the
     // corner; the approved rows have none.
     // 12-11 BLACK FROM THE GLASS (Theme.mxBleed): the chosen one = the deepest pool + a white point
-    MbPool { parent: face; z: 5; anchors.fill: parent; visible: Theme.mxBleed && face.selected && face.interactive; kind: "deep"; radius: Theme.r2; wear: false; feather: Theme.mbRow }
-    MbDot { parent: face; z: 6; visible: Theme.mxBleed && face.selected && face.interactive; anchors.verticalCenter: parent.verticalCenter; x: parent.width - Theme.s6 - 5 }
-    SmoothRect {
-        parent: face
-        anchors.fill: parent
-        z: 5
-        visible: face.selected && face.interactive && !Theme.mxBleed
-        radius: Theme.r2
-        color: Theme.rose ? "transparent" : Theme.soften(Theme.accent, 0.10)
-        // ROSE: the chosen one is lit from below (light only: the row's glass stays its body)
-        RimLight { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; radius: Theme.r2; body: false; on: parent.visible; spill: 0; ignite: false; opacity: 0.55 }
-    }
+    Loader { active: Theme.mxBleed && face.selected && face.interactive; visible: active; parent: face; z: 5; anchors.fill: parent
+        sourceComponent: MbPool { kind: "deep"; radius: Theme.r2; wear: false; feather: Theme.mbRow } }
+    Loader { active: Theme.mxBleed && face.selected && face.interactive; visible: active; parent: face; z: 6; anchors.verticalCenter: parent.verticalCenter; x: parent.width - Theme.s6 - 5
+        sourceComponent: MbDot { } }
+    Loader { active: face.selected && face.interactive && !Theme.mxBleed; visible: active; parent: face; z: 5; anchors.fill: parent
+        sourceComponent: SmoothRect {
+            radius: Theme.r2
+            color: Theme.rose ? "transparent" : Theme.soften(Theme.accent, 0.10)
+            // ROSE: the chosen one is lit from below (light only: the row's glass stays its body)
+            RimLight { mx: Theme.mx; visible: Theme.rose; anchors.fill: parent; radius: Theme.r2; body: false; on: true; spill: 0; ignite: false; opacity: 0.55 }
+        } }
     Rectangle {
         parent: face
         z: 6

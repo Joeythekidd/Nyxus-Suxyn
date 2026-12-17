@@ -47,7 +47,8 @@ PhoneTile {
                 android: hero.android
             }
             // the warm floor light under the phone while it is on the cable
-            MxGlow { visible: hero.cable && !Theme.mxBleed; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 26; width: 88; height: 16; strength: 0.5 }
+            Loader { active: hero.cable && !Theme.mxBleed; visible: active; anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 26; width: 88; height: 16
+                sourceComponent: MxGlow { strength: 0.5 } }
         }
         ColumnLayout {
             Layout.fillWidth: true
@@ -233,7 +234,7 @@ PhoneTile {
                         delegate: RowLayout {
                             required property var modelData
                             required property int index
-                            readonly property int at: ["preparing", "copying", "verifying", "done"].indexOf(hero.job ? String(hero.job.phase || "preparing") : "preparing")
+                            readonly property int at: ["preparing", "copying", "verifying", "done"].indexOf(hero && hero.job ? String(hero.job.phase || "preparing") : "preparing")
                             spacing: Theme.s3
                             Rectangle { visible: index > 0; Layout.preferredWidth: 18; Layout.preferredHeight: 1; color: Theme.mxA(Theme.phInk, 0.12) }
                             NyxIcon { visible: index < parent.at; name: "check"; size: 11; color: Theme.phT2 }

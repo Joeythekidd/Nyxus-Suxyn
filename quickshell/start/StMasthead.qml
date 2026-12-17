@@ -126,7 +126,7 @@ RowLayout {
                     Text {
                         renderType: Theme.textCrisp
                         textFormat: Text.PlainText
-                        text: Sys.wifiName.toUpperCase()
+                        text: (!Sys.wifiOn ? qsTr("Off") : (Sys.wifiConnected ? Sys.wifiName : qsTr("On"))).toUpperCase()
                         color: Theme.swDim
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tMicro

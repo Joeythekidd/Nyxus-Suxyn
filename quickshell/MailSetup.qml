@@ -207,14 +207,18 @@ ColumnLayout {
         visible: su.mode === "setup"
         Layout.fillWidth: true
         spacing: Theme.s3
+        // mail-setup-1213 (black look): the first step opens with the family's envelope picture, and its groups get
+        // room between them (they sat 6 px apart: title, text, label, field, label, field, note, buttons in one block)
+        readonly property int gap: Theme.mxBleed && su.step === "address" ? Theme.s4 : 0
+        EmptyArt { id: suArt; visible: Theme.mxBleed && su.step === "address" && suArt.has; name: "mail"; size: 132; Layout.alignment: Qt.AlignHCenter }
         Title { text: su.step === "signin" && su.preset ? qsTr("Sign in to %1").arg(su.preset.name) : su.step === "provider" ? qsTr("Pick your provider") : qsTr("Add a mail account") }
         Lbl {
             visible: su.step === "address"
             text: qsTr("Type your name and address. Nyxus Mail works out the rest and talks to your provider directly — nothing goes through anyone else.")
         }
-        Lbl { text: qsTr("Your name (people see this)"); visible: su.step !== "provider" }
+        Lbl { text: qsTr("Your name (people see this)"); visible: su.step !== "provider"; Layout.topMargin: parent.gap }
         SetField { id: sName; visible: su.step !== "provider"; Layout.fillWidth: true; placeholder: qsTr("Sam Sample"); onAccepted: sEmail.focusField() }
-        Lbl { text: qsTr("Email address"); visible: su.step !== "provider" }
+        Lbl { text: qsTr("Email address"); visible: su.step !== "provider"; Layout.topMargin: parent.gap / 2 }
         SetField {
             id: sEmail
             visible: su.step !== "provider"
@@ -228,6 +232,7 @@ ColumnLayout {
         RowLayout {
             visible: su.step === "address"
             Layout.fillWidth: true
+            Layout.topMargin: parent.gap / 2
             spacing: Theme.s2
             NyxIcon { name: "shield"; size: 14; color: Theme.swaAccInk; Layout.alignment: Qt.AlignTop }
             Lbl { color: Theme.swaTextLabel; text: qsTr("For iCloud, Gmail, Outlook, Yahoo, AOL, Fastmail and Proton nothing is looked up. For any other address Mail asks about that address's domain only: its DNS mail records, Mozilla's public list of providers and the domain's own setup file.") }
@@ -235,6 +240,7 @@ ColumnLayout {
         RowLayout {
             visible: su.step === "address"
             Layout.fillWidth: true
+            Layout.topMargin: parent.gap
             spacing: Theme.s2
             AppGhost { visible: su.app.accounts.length > 0; mark: qsTr("Cancel"); onTapped: su.app.closeSheet() }
             AppGhost { mark: qsTr("Pick the provider myself"); onTapped: { su.step = "provider"; su.err = ""; } }
@@ -423,7 +429,7 @@ ColumnLayout {
         }
         Lbl { text: qsTr("Signature") }
         RoseFace {
-            plain: true; asWell: true; roseRadius: Theme.rPlate; edgeInk: aSig.activeFocus ? Theme.swaRingInk : "transparent"
+            plain: true; asField: true; roseRadius: Theme.rPlate; edgeInk: aSig.activeFocus ? Theme.swaRingInk : "transparent"
             Layout.fillWidth: true
             Layout.preferredHeight: 96
             radius: Theme.r1

@@ -85,7 +85,7 @@ Item {
         width: wf.dia; height: wf.dia
         readonly property real c: width / 2
         readonly property real rr: dial.c - 24             // the minute track's outer radius
-        readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+        readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
         readonly property real hDeg: ((wf.hh % 12) + wf.mm / 60) * 30
         readonly property real mDeg: wf.mm * 6
         function near(a, at) { var d = Math.abs(((a - at) % 360 + 540) % 360 - 180); return d < 18; }
@@ -97,7 +97,7 @@ Item {
             id: marks
             anchors.fill: parent
             renderTarget: Canvas.Image
-            canvasSize: Qt.size(Math.round(width * dial.dpr), Math.round(height * dial.dpr))
+            canvasSize: Qt.size(Math.round(width), Math.round(height))
             readonly property string key: wf.mm + "|" + width + "|" + dial.dpr + "|" + Theme.mbTrk + "|" + Theme.mbT2
             onKeyChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
@@ -127,7 +127,7 @@ Item {
             id: moon
             x: Math.round(dial.c - 7); y: Math.round(dial.c + dial.rr * 0.52 - 7); width: 14; height: 14
             renderTarget: Canvas.Image
-            canvasSize: Qt.size(Math.round(width * dial.dpr), Math.round(height * dial.dpr))
+            canvasSize: Qt.size(Math.round(width), Math.round(height))
             readonly property string key: wf.moonTurn + "|" + dial.dpr      // no ring round it: a new moon is simply not there
             onKeyChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()

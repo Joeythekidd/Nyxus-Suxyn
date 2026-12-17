@@ -10,15 +10,13 @@ Item {
     Behavior on _a { NumberAnimation { duration: Theme.durQuick; easing.type: Easing.Bezier; easing.bezierCurve: Theme.curveMove } }
     visible: _a > 0.001
     opacity: _a
-    SmoothRect {
-        anchors.fill: parent
-        anchors.margins: -Theme.focusRingGap
-        radius: fr.radius + Theme.focusRingGap
-        color: "transparent"
-        border.width: Theme.focusRingW
-        border.color: Theme.focusRingHalo
-        visible: !Theme.rose
-    }
+    Loader { active: !Theme.rose; visible: active; anchors.fill: parent; anchors.margins: -Theme.focusRingGap
+        sourceComponent: SmoothRect {
+            radius: fr.radius + Theme.focusRingGap
+            color: "transparent"
+            border.width: Theme.focusRingW
+            border.color: Theme.focusRingHalo
+        } }
     SmoothRect {
         anchors.fill: parent
         anchors.margins: Theme.rose ? -2 : 0          // ROSE: one copper ring, just outside the rim

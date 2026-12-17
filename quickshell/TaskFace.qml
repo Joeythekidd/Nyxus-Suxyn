@@ -55,15 +55,14 @@ Item {
     // 12-11 black from the glass: the desktop you are on is the deepest pool + a white point, no rim light
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; anchors.margins: 1; z: 1; kind: face.lit ? "deep" : "tile"; plain: false; radius: 16; hover: face.hovered && !face.lit; feather: Theme.mbRow; wear: false }
     MbDot { visible: Theme.mxBleed && face.lit; z: 2; x: parent.width - 14; y: 8 }
-    RimLight { mx: Theme.mx; visible: Theme.rose && !Theme.mxBleed; anchors.fill: parent; anchors.margins: 1; radius: 16; z: 1; body: false; on: face.lit; hot: face.hovered; ignite: false; spill: 0.6 }
-    SeptSlab {
-        visible: !Theme.mxBleed
-        anchors.fill: parent
-        anchors.margins: 1.5
-        cornerRadius: 16
-        lifted: face.hovered
-        seam: false
-    }
+    Loader { active: Theme.rose && !Theme.mxBleed; visible: active; anchors.fill: parent; anchors.margins: 1; z: 1
+        sourceComponent: RimLight { mx: Theme.mx; radius: 16; body: false; on: face.lit; hot: face.hovered; ignite: false; spill: 0.6 } }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent; anchors.margins: 1.5
+        sourceComponent: SeptSlab {
+            cornerRadius: 16
+            lifted: face.hovered
+            seam: false
+        } }
 
     Canvas {
         id: plate

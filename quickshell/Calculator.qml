@@ -33,6 +33,8 @@ AppWindow {
                 : win.mode === "programmer" ? Pg.baseName(win.pgBase) + " \u00B7 " + Pg.wordName(win.pgWord) : ""
     open: Bus.calculatorOpen
     onDismissed: Bus.calculatorOpen = false
+    // AppSlot: a sum that is still being typed is not in the state file, so the window is kept while there is one
+    readonly property bool unsavedWork: (win.expr !== "" && !win.awaiting) || win.pgToks.length > 0 || win.pgHasCur
 
     implicitWidth: 400
     implicitHeight: 720
@@ -1065,7 +1067,10 @@ AppWindow {
     Timer { id: flashTimer; interval: 140; onTriggered: win.flashKey = "" }
     Timer { id: noticeTimer; interval: 1400; onTriggered: win.notice = "" }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "calculator"
         function ready(): string { return "ready"; }
         function engage(): string {
@@ -1159,13 +1164,12 @@ AppWindow {
                         : Theme.soften(Theme.swaSeamInk, key.hot ? Theme.aFocus : Theme.aStrong)
             opacity: key.dim ? 0.4 : 1
         }
-        HoverWash {
-            visible: !Theme.rose
-            anchors.fill: parent
-            radius: key.rad
-            hovered: keyHov.hovered && !key.dim
-            pressed: tap.pressed || key.lit
-        }
+        Loader { active: !Theme.rose; visible: active; anchors.fill: parent
+            sourceComponent: HoverWash {
+                radius: key.rad
+                hovered: keyHov.hovered && !key.dim
+                pressed: tap.pressed || key.lit
+            } }
         Text {
             anchors.centerIn: parent
             textFormat: Text.PlainText
@@ -1263,7 +1267,8 @@ AppWindow {
             border.color: chip.on ? Theme.soften(Theme.swaAccFill, 0.9)
                         : chip.quiet ? "transparent" : Theme.soften(Theme.swaSeamInk, chipHov.hovered ? Theme.aFocus : 0.6)
         }
-        HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r1; hovered: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed }
+        Loader { active: !Theme.rose; visible: active; anchors.fill: parent
+            sourceComponent: HoverWash { radius: Theme.r1; hovered: chipHov.hovered && !chip.quiet; pressed: chipTap.pressed } }
         Text {
             id: label
             anchors.centerIn: parent
@@ -2104,7 +2109,8 @@ AppWindow {
                                     color: card.picked ? Theme.soften(Theme.swaAccFill, Theme.aHover) : Theme.soften(Theme.swaWashInk, Theme.aFaint)
                                     border.width: win.faceBorder
                                     border.color: card.picked ? Theme.soften(Theme.swaSeamInk, Theme.aFocus) : Theme.soften(Theme.swaWashInk, Theme.aWash)
-                                    HoverWash { visible: !Theme.rose; anchors.fill: parent; radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed }
+                                    Loader { active: !Theme.rose; visible: active; anchors.fill: parent
+                                        sourceComponent: HoverWash { radius: Theme.r2; hovered: cardHov.hovered; pressed: cardTap.pressed } }
                                 }
                                 Rectangle {
                                     visible: !Theme.rose && (card.picked)

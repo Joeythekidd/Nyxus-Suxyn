@@ -166,6 +166,7 @@ Item {
     // otherwise the glyph's own name from the table below, so every bare icon in the apps explains itself.
     property string tip: ""
     property string keys: ""
+    property bool tipEnd: false          // the button sits at the right edge of a clipped area: right-align its tip with it
     readonly property string _tipText: btn.tip !== "" ? btn.tip
         : (btn.text === "" && btn.icon !== "" ? (btn._iconNames[btn.icon] || "") : "")
     readonly property var _iconNames: ({
@@ -284,6 +285,9 @@ Item {
     // second click); danger is told by its words and a HOT tag, never a colour; selected = the deepest pool.
     readonly property bool bleed: Theme.mxBleed
     readonly property bool _bSolid: (btn._primaryRest && !btn._off) || btn._armed     // disabled = never the solid white: the normal pool with lower white text
+    // two-tone-1212 (the owner: "this touch with a different color"): RED is "this destroys something", as copper is "this runs
+    // hot". A destructive button carries a red point at rest; ARMED (the second click) it is the white light turning red.
+    readonly property bool _dangerTwo: btn.bleed && btn.danger && !btn._off && Theme.lmTwoTone
 
     RoseFace {
         id: face
@@ -312,91 +316,99 @@ Item {
                     : Theme.soften(Theme.uiSeam, Theme.aStrong)
 
         // (bleed pools)
-        Item {
-            id: bface
-            visible: btn.bleed
-            z: -1
-            anchors.fill: parent
-            transform: Translate { y: btn._down && !btn._bSolid ? 1 : 0 }
-            MbPool { anchors.fill: parent; visible: !btn._bSolid; kind: btn._on ? "deep" : (Theme.glassRich ? "soft" : "tile"); plain: false; radius: Theme.r1; wear: false
-                feather: Theme.mbRow; hover: btn._lit || btn._down; focused: btn.activeFocus && !btn._off }
-            Rectangle { anchors.fill: parent; visible: btn._bSolid; radius: Theme.r1; antialiasing: true
-                color: btn._lit && !btn._down ? Theme.mbT1 : Theme.mbW
-                Behavior on color { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } } }
-            Rectangle { visible: btn._bSolid && btn.activeFocus && !btn._off; anchors.fill: parent; anchors.margins: -4.5; radius: Theme.r1 + 4.5; antialiasing: true
-                color: "transparent"; border.width: 1.5; border.color: Theme.mbW }
-            MbDot { visible: btn._on && !btn._bSolid; x: parent.width - 11; y: 5 }
-        }
-        HoverWash {
-            visible: !Theme.rose && !btn.bleed
-            anchors.fill: parent
-            radius: face.radius
-            hovered: btn._lit
-            pressed: btn._down
-        }
+        Loader { active: btn.bleed; visible: active; z: -1; anchors.fill: parent
+            sourceComponent: Item {
+                id: bface
+                transform: Translate { y: btn._down && !btn._bSolid ? 1 : 0 }
+                MbPool { anchors.fill: parent; visible: !btn._bSolid; kind: btn._on ? "deep" : (Theme.glassRich ? "soft" : "tile"); plain: false; radius: Theme.r1; wear: false
+                    feather: Theme.mbRow; hover: btn._lit || btn._down; focused: btn.activeFocus && !btn._off }
+                // two-tone: an armed destructive button is the white light turning red (never a flat red block); at rest it
+                // carries one small red point. Both are built only for a destructive button.
+                Loader { active: btn._bSolid && btn._dangerTwo; visible: active; anchors.fill: parent
+                    sourceComponent: Rectangle { radius: Theme.r1; antialiasing: true
+                        gradient: Gradient { orientation: Gradient.Horizontal
+                            GradientStop { position: 0; color: Theme.mbW }
+                            GradientStop { position: Theme.lmBlendFrom; color: Theme.mbW }
+                            GradientStop { position: 1; color: Theme.lmBad } } } }
+                Loader { active: btn._dangerTwo && !btn._bSolid; visible: active; x: parent.width - 11; y: 5
+                    sourceComponent: MbDot { tone: "bad" } }
+                Rectangle { anchors.fill: parent; visible: btn._bSolid && !btn._dangerTwo; radius: Theme.r1; antialiasing: true
+                    color: btn._lit && !btn._down ? Theme.mbT1 : Theme.mbW
+                    Behavior on color { enabled: Theme.mbHoverMs > 0; ColorAnimation { duration: Theme.mbHoverMs; easing.type: Easing.InOutQuad } } }
+                Loader { active: btn._bSolid && btn.activeFocus && !btn._off; visible: active; anchors.fill: parent; anchors.margins: -4.5
+                    sourceComponent: Rectangle { radius: Theme.r1 + 4.5; antialiasing: true
+                        color: "transparent"; border.width: 1.5; border.color: Theme.mbW } }
+                Loader { active: btn._on && !btn._bSolid; visible: active; x: parent.width - 11; y: 5
+                    sourceComponent: MbDot { } }
+            } }
+        Loader { active: !Theme.rose && !btn.bleed; visible: active; anchors.fill: parent
+            sourceComponent: HoverWash {
+                radius: face.radius
+                hovered: btn._lit
+                pressed: btn._down
+            } }
 
         // .btn.second = control fill + the top sheen + the CONTROL hairline (polish-1207 P1: it was wearing the
         // big-well .07 line and had no sheen, so a Reset / Discard button read as a flat patch)
-        SmoothRect { visible: !btn.bleed && Theme.rose && btn.second && !btn.primary && !btn.danger && !Theme.threeBlacks; anchors.fill: parent; radius: face.radius
-            color: Theme.threeBlacks ? (btn._lit ? Theme.tbRaisedHotTop : Theme.tbRaisedTop) : btn._lit ? Theme.matteControlHover : Theme.matteControl; border.width: 1
-            border.color: Theme.threeBlacks ? (btn._lit ? Theme.tbEdgeHot : Theme.tbEdgeRaised) : btn._lit ? Qt.rgba(200/255, 220/255, 255/255, 0.20) : Theme.matteHairStrong
-            opacity: btn._off ? 0.4 : 1
-            Rectangle { x: face.radius; y: 1; width: Math.max(0, parent.width - 2 * face.radius); height: 1
-                color: btn._lit ? Theme.matteSheenHi : Theme.matteSheen } }
+        Loader { active: !btn.bleed && Theme.rose && btn.second && !btn.primary && !btn.danger && !Theme.threeBlacks; visible: active; anchors.fill: parent
+            sourceComponent: SmoothRect { radius: face.radius
+                color: Theme.threeBlacks ? (btn._lit ? Theme.tbRaisedHotTop : Theme.tbRaisedTop) : btn._lit ? Theme.matteControlHover : Theme.matteControl; border.width: 1
+                border.color: Theme.threeBlacks ? (btn._lit ? Theme.tbEdgeHot : Theme.tbEdgeRaised) : btn._lit ? Qt.rgba(200/255, 220/255, 255/255, 0.20) : Theme.matteHairStrong
+                opacity: btn._off ? 0.4 : 1
+                Rectangle { x: face.radius; y: 1; width: Math.max(0, parent.width - 2 * face.radius); height: 1
+                    color: btn._lit ? Theme.matteSheenHi : Theme.matteSheen } } }
         // 12-11 CRYSTAL (owner ~2:05 AM): a Raised button wears the sapphire crystal over its Raised black base (the label
         // keeps its contrast on the black): the bevelled pearl rim, one specular line, the faint foot; ON = cream light.
-        CrystalCap {
-            visible: !btn.bleed && Theme.threeBlacks && Theme.rose && !btn.danger && !Theme.mx     // THEME ROLLOUT: the master's Raised key is a plain lit-lip black (MxRaised via the face), no crystal rim
-            anchors.fill: parent; radius: face.radius
-            on: btn._on; hot: btn._lit; pressed: btn._down; solid: false
-            opacity: btn._off ? 0.4 : 1
-        }
+        Loader { active: !btn.bleed && Theme.threeBlacks && Theme.rose && !btn.danger && !Theme.mx; visible: active; anchors.fill: parent
+            sourceComponent: CrystalCap {
+    radius: face.radius
+                on: btn._on; hot: btn._lit; pressed: btn._down; solid: false
+                opacity: btn._off ? 0.4 : 1
+            } }
         // Midnight Ink: the primary button carries the top highlight (a lit 1 px line) and an ice-dim edge
         Rectangle { visible: !btn.bleed && Theme.rose && btn.primary && !btn._off && !btn.danger && !Theme.threeBlacks; x: Theme.r1; y: 1; width: parent.width - 2 * Theme.r1; height: 1
             color: Qt.rgba(1, 1, 1, 0.30) }
-        SmoothRect { visible: !btn.bleed && Theme.rose && btn.primary && !btn._off && !btn.danger && !Theme.threeBlacks; anchors.fill: parent; radius: face.radius; color: "transparent"
-            border.width: 1; border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.55) }
+        Loader { active: !btn.bleed && Theme.rose && btn.primary && !btn._off && !btn.danger && !Theme.threeBlacks; visible: active; anchors.fill: parent
+            sourceComponent: SmoothRect { radius: face.radius; color: "transparent"
+                border.width: 1; border.color: Qt.rgba(Theme.accentIceDim.r, Theme.accentIceDim.g, Theme.accentIceDim.b, 0.55) } }
 
         Row {
             anchors.centerIn: parent
             spacing: btn._gap
             // the shared glyph (SetGlyph: the same drawing, weight and ink as the menus and the rows;
             // it was NyxIcon's pixel-snapped painter, a second rendering of the same glyphs)
-            SetGlyph { mx: Theme.mx
-                visible: btn.icon !== "" && !btn.busy
-                anchors.verticalCenter: parent.verticalCenter
-                name: btn.icon !== "" ? btn.icon : "gear"
-                size: btn._glyphPx
-                color: label.color
-            }
+            Loader { active: btn.icon !== "" && !btn.busy; visible: active; anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: SetGlyph { mx: Theme.mx
+                    name: btn.icon !== "" ? btn.icon : "gear"
+                    size: btn._glyphPx
+                    color: label.color
+                } }
             // a legacy Font Awesome glyph is drawn as its house-glyph twin, never as the font
-            SetGlyph { mx: Theme.mx
-                visible: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""
-                anchors.verticalCenter: parent.verticalCenter
-                name: SetIcons.faGlyph(btn.glyph) || "gear"
-                size: btn._glyphPx
-                color: label.color
-            }
-            Row {
-                id: spinner
-                anchors.verticalCenter: parent.verticalCenter
-                visible: btn.busy
-                spacing: Theme.s1
-                property int step: 0
-                Timer {
-                    interval: 160; repeat: true
-                    running: spinner.visible && btn.Window.window !== null && btn.Window.window.visible
-                    onTriggered: spinner.step = (spinner.step + 1) % 3
-                }
-                Repeater {
-                    model: 3
-                    Rectangle {
-                        required property int index
-                        width: 4; height: 4; radius: 2
-                        color: btn.bleed ? (index === spinner.step ? (btn._bSolid ? Theme.mbK0 : Theme.mbW) : Theme.mbT3) : index === spinner.step ? (Theme.rose ? Theme.roseBlush : Theme.textValue) : Theme.soften(Theme.washDim, Theme.aRule)
+            Loader { active: btn.glyph !== "" && btn.icon === "" && !btn.busy && SetIcons.faGlyph(btn.glyph) !== ""; visible: active; anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: SetGlyph { mx: Theme.mx
+                    name: SetIcons.faGlyph(btn.glyph) || "gear"
+                    size: btn._glyphPx
+                    color: label.color
+                } }
+            Loader { active: btn.busy; visible: active; anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: Row {
+                    id: spinner
+                    spacing: Theme.s1
+                    property int step: 0
+                    Timer {
+                        interval: 160; repeat: true
+                        running: spinner.visible && btn.Window.window !== null && btn.Window.window.visible
+                        onTriggered: spinner.step = (spinner.step + 1) % 3
                     }
-                }
-            }
+                    Repeater {
+                        model: 3
+                        Rectangle {
+                            required property int index
+                            width: 4; height: 4; radius: 2
+                            color: btn.bleed ? (index === spinner.step ? (btn._bSolid ? Theme.mbK0 : Theme.mbW) : Theme.mbT3) : index === spinner.step ? (Theme.rose ? Theme.roseBlush : Theme.textValue) : Theme.soften(Theme.washDim, Theme.aRule)
+                        }
+                    }
+                } }
             Text {
                 renderType: Theme.textCrisp
                 id: label
@@ -430,7 +442,7 @@ Item {
         }
     }
 
-    KitTip { mx: Theme.mx; hovered: hov.hovered; text: btn._tipText; kbd: btn.keys }
+    KitTip { mx: Theme.mx; hovered: hov.hovered; text: btn._tipText; kbd: btn.keys; alignEnd: btn.tipEnd }
 
     activeFocusOnTab: btn.enabled
     // B7: the visible label, else (icon-only) the title of the row it sits in

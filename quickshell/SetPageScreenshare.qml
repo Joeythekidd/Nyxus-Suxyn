@@ -110,37 +110,37 @@ SetPage {
             SetButton { text: qsTr("App permissions"); icon: "shield"; onClicked: Bus.openSettings("permissions") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Screen sharing")
-        tone: page.tone
-        note: qsTr("There is no always-open chooser here. It only appears when an app asks to share a screen or window.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Screen sharing")
+            tone: page.tone
+            note: qsTr("There is no always-open chooser here. It only appears when an app asks to share a screen or window.")
 
-        SetRow {
-            icon: "screen"
-            implicitHeight: Theme.gramRowHero
-            title: !page.checked ? qsTr("Checking screen sharing")
-                 : (page.ok ? qsTr("Ready to share") : qsTr("Sharing is not set up"))
-            sub: page.message !== "" ? page.message
-                 : qsTr("When an app asks to share your screen, a chooser appears")
-            chip: !page.checked ? qsTr("Checking") : (page.ok ? qsTr("Ready") : qsTr("Missing"))
-            chipTone: !page.checked ? "dim" : (page.ok ? "ok" : "warn")
-        }
-
-        SetRow {
-            icon: "search"
-            title: qsTr("Check the setup again")
-            sub: qsTr("Reads what is installed · changes nothing")
-
-            SetButton {
-                text: qsTr("Check")
-                tone: page.tone
-                busy: check.running
-                busyText: qsTr("Checking…")
-                onClicked: page.refresh()
+            SetRow {
+                icon: "screen"
+                implicitHeight: Theme.gramRowHero
+                title: !page.checked ? qsTr("Checking screen sharing")
+                     : (page.ok ? qsTr("Ready to share") : qsTr("Sharing is not set up"))
+                sub: page.message !== "" ? page.message
+                     : qsTr("When an app asks to share your screen, a chooser appears")
+                chip: !page.checked ? qsTr("Checking") : (page.ok ? qsTr("Ready") : qsTr("Missing"))
+                chipTone: !page.checked ? "dim" : (page.ok ? "ok" : "warn")
             }
-        }
-    }
+
+            SetRow {
+                icon: "search"
+                title: qsTr("Check the setup again")
+                sub: qsTr("Reads what is installed · changes nothing")
+
+                SetButton {
+                    text: qsTr("Check")
+                    tone: page.tone
+                    busy: check.running
+                    busyText: qsTr("Checking…")
+                    onClicked: page.refresh()
+                }
+            }
+        } }
 
     SetCard {
         heading: qsTr("What is installed")

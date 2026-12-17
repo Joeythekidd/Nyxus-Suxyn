@@ -197,7 +197,7 @@ SeptPane {
             alwaysAlive: true
             batterySaver: false
             restOpacity: 1.0
-            maxStepHz: 72
+            maxStepHz: Theme.qualityCfg.bar_hz          // 72 on the full tier
             // Exact bar recipe (BarSeam.qml). impulseRadius is a fraction
             // of THIS item's height, so the bar's 0.10 is ~17 px on a
             // 168 px strip and ~58 px on Start — that is why the first

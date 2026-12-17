@@ -399,6 +399,9 @@ SetPage {
                        ? qsTr("The last sleep record could not be read · the next wake writes a new one")
                        : qsTr("Nothing recorded yet · after each wake the sleep check writes down what came back");
         var parts = [];
+        // The verdict first: the row is one line and cuts its end off, and figures can be cut, the answer cannot.
+        var noted = !!r.notes && r.notes.length > 0;
+        if (r.ok && !noted) parts.push(qsTr("Everything came back"));
         var when = r.woke_epoch ? new Date(r.woke_epoch * 1000).toLocaleString(Qt.locale(), Locale.ShortFormat) : "";
         if (r.kind === "lost") parts.push(qsTr("Restarted instead of waking"));
         else if (r.kind === "aborted") parts.push(qsTr("Did not go to sleep"));
@@ -410,8 +413,7 @@ SetPage {
                                                 : qsTr("battery −%1 %").arg(b.drop_pct.toFixed(1)));
         if (r.deep_sleep && r.deep_sleep.share !== null && r.deep_sleep.share !== undefined)
             parts.push(qsTr("deep sleep %1 %").arg(Math.round(r.deep_sleep.share * 100)));
-        if (r.notes && r.notes.length > 0) parts.push(String(r.notes[0]));
-        else if (r.ok) parts.push(qsTr("everything came back"));
+        if (noted) parts.push(String(r.notes[0]));
         return parts.join(" · ");
     }
 
@@ -573,6 +575,138 @@ SetPage {
                 { label: qsTr("Sleep"), value: page.canSuspend === "" ? "" : page.sleepAllowed ? qsTr("Ready") : qsTr("Off"), note: page.lastSleep ? page.lastSleepSub : qsTr("no sleep recorded yet") } ])
             SetButton { text: qsTr("Keep awake"); icon: "eye"; onClicked: Bus.openSettings("idle") }
             SetButton { text: qsTr("This computer's hardware"); icon: "chip"; onClicked: Bus.openSettings("hardware") }
+        }
+    }
+    // ══ power-day-1212 · THE BATTERY'S DAY: the charge over the last hours, from the power service's own history ══
+    // UPower keeps it (GetHistory on the battery's device); nothing is recorded by the shell and nothing is guessed:
+    // a stretch with no reading is an empty stretch. Read when the page shows, on a range change, and every 2 minutes
+    // while the page is in view.
+    property var dayPoints: []
+    property int daySpan: 86400
+    property real dayNow: 0
+    property string dayDevice: ""
+    property bool dayFailed: false
+    function dayRead() {
+        if (!Sys.hasBattery || !Theme.mxBleed) return;
+        if (page.dayDevice === "") { if (!dayFind.running) dayFind.running = true; }
+        else if (!dayProbe.running) dayProbe.running = true;
+    }
+    function daySpanText(sec) {
+        var m = Math.round(sec / 60), h = Math.floor(m / 60);
+        return h >= 48 ? qsTr("%1 days").arg(Math.round(h / 24)) : h > 0 ? qsTr("%1 h %2 min").arg(h).arg(m % 60) : qsTr("%1 min").arg(m);
+    }
+    function dayAgo(t) {
+        var d = page.dayNow - t;
+        return d < 90 ? qsTr("just now") : d < 86400 ? Qt.formatDateTime(new Date(t * 1000), Prefs.timeFmt)
+             : Qt.formatDateTime(new Date(t * 1000), "ddd ") + Qt.formatDateTime(new Date(t * 1000), Prefs.timeFmt);
+    }
+    Process {
+        id: dayFind
+        running: false
+        command: ["busctl", "--system", "--json=short", "call", "org.freedesktop.UPower", "/org/freedesktop/UPower",
+                  "org.freedesktop.UPower", "EnumerateDevices"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var best = "";
+                try {
+                    var l = JSON.parse(String(this.text)).data[0];
+                    for (var i = 0; i < l.length; i++) {
+                        var p = String(l[i]);
+                        if (/\/battery_BAT\d+$/.test(p)) { best = p; break; }
+                        if (best === "" && /\/battery_/.test(p)) best = p;
+                    }
+                } catch (e) { best = ""; }
+                page.dayDevice = best;
+                page.dayFailed = best === "";
+                if (best !== "") dayProbe.running = true;
+            }
+        }
+        onExited: function (code) { if (code !== 0) page.dayFailed = true; }
+    }
+    Process {
+        id: dayProbe
+        running: false
+        command: ["busctl", "--system", "--json=short", "call", "org.freedesktop.UPower", page.dayDevice,
+                  "org.freedesktop.UPower.Device", "GetHistory", "suu", "charge", String(page.daySpan), "180"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var out = [];
+                try {
+                    var l = JSON.parse(String(this.text)).data[0];
+                    for (var i = 0; i < l.length; i++)
+                        out.push({ t: Number(l[i][0]), v: Number(l[i][1]), s: Number(l[i][2]) });
+                    out.sort(function (a, b) { return a.t - b.t; });
+                    page.dayFailed = false;
+                } catch (e) { out = []; page.dayFailed = true; }
+                page.dayNow = Date.now() / 1000;
+                page.dayPoints = out;
+            }
+        }
+        onExited: function (code) { if (code !== 0) page.dayFailed = true; }
+    }
+    Timer { interval: 120000; repeat: true; triggeredOnStart: true; running: page.visible && Sys.hasBattery && Theme.mxBleed; onTriggered: page.dayRead() }
+
+    SetCard {
+        visible: Theme.mxBleed && Sys.hasBattery
+        heading: qsTr("The battery's day")
+        summary: page.dayFailed ? qsTr("No history") : ""
+        tone: page.tone
+        note: qsTr("Read from the power service's own record. A gap is time the computer was off or asleep.")
+
+        Item {
+            Layout.fillWidth: true
+            implicitHeight: dayCol.implicitHeight + 2 * Theme.s5
+            ColumnLayout {
+                id: dayCol
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.s5 }
+                spacing: Theme.s5
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.s8
+                    Repeater {
+                        model: [
+                            { k: qsTr("On battery"), v: day.has ? page.daySpanText(day.facts.onBatt) : "", n: qsTr("in this stretch") },
+                            { k: qsTr("Lowest"), v: day.has && day.facts.low >= 0 ? qsTr("%1%").arg(Math.round(day.facts.low)) : "", n: day.has && day.facts.low >= 0 ? page.dayAgo(day.facts.lowT) : "" },
+                            { k: qsTr("Last full"), v: day.has ? (day.facts.lastFull > 0 ? page.dayAgo(day.facts.lastFull) : qsTr("Not here")) : "", n: day.has && day.facts.lastFull <= 0 ? qsTr("not in this stretch") : "" },
+                            { k: qsTr("Plugged in"), v: day.has ? (day.facts.plugs === 1 ? qsTr("Once") : qsTr("%1 times").arg(day.facts.plugs)) : "", n: qsTr("in this stretch") }
+                        ]
+                        delegate: Column {
+                            id: fact
+                            required property var modelData
+                            Layout.alignment: Qt.AlignTop       // every fact starts on the same line, with or without a note
+                            spacing: Theme.s1
+                            MbT { px: 10; tone: 3; caps: true; track: 0.12; text: fact.modelData.k }
+                            MbT { px: 15; tone: fact.modelData.v === "" ? 3 : 0; text: fact.modelData.v === "" ? "—" : fact.modelData.v }
+                            MbT { px: 10; tone: 3; text: fact.modelData.n; visible: text !== "" }
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    SetChoice {
+                        id: dayRange
+                        Layout.alignment: Qt.AlignTop
+                        tone: page.tone
+                        value: String(page.daySpan)
+                        options: [ { value: "21600", label: qsTr("6 h") }, { value: "86400", label: qsTr("24 h") },
+                                   { value: "259200", label: qsTr("3 days") }, { value: "604800", label: qsTr("Week") } ]
+                        onChosen: function (v) {
+                            dayRange.value = Qt.binding(function () { return String(page.daySpan); });
+                            if (Number(v) === page.daySpan) return;
+                            page.daySpan = Number(v);
+                            page.dayRead();
+                        }
+                    }
+                }
+                SetBatteryDay {
+                    id: day
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 196
+                    points: page.dayPoints
+                    span: page.daySpan
+                    now: page.dayNow
+                    limit: HardwareCaps.hasChargeLimit && !HardwareCaps.chargeLimitIsZero ? HardwareCaps.chargeLimit : 0
+                    timeFmt: Prefs.timeFmt
+                }
+            }
         }
     }
     SetCard {
@@ -801,16 +935,14 @@ SetPage {
         }
 
         SetRow {
-            visible: !!page.lastSleep && !!page.lastSleep.recent && page.lastSleep.recent.count > 1
+            // Always there: Settings search lists this row, and a search result must not lead to nothing.
+            readonly property var recent: page.lastSleep && page.lastSleep.recent && page.lastSleep.recent.count > 1 ? page.lastSleep.recent : null
             icon: "check-circle"
             title: qsTr("Recent sleeps")
-            sub: page.lastSleep && page.lastSleep.recent
-                 ? qsTr("%1 of the last %2 came back without a problem").arg(page.lastSleep.recent.ok).arg(page.lastSleep.recent.count)
-                 : ""
-            chip: page.lastSleep && page.lastSleep.recent
-                  ? page.lastSleep.recent.ok + "/" + page.lastSleep.recent.count : ""
-            chipTone: page.lastSleep && page.lastSleep.recent && page.lastSleep.recent.ok === page.lastSleep.recent.count
-                      ? "ok" : "warn"
+            sub: recent ? qsTr("%1 of the last %2 came back without a problem").arg(recent.ok).arg(recent.count)
+                        : qsTr("Counts how many sleeps came back without a problem, from the second one on")
+            chip: recent ? recent.ok + "/" + recent.count : ""
+            chipTone: !recent ? "dim" : recent.ok === recent.count ? "ok" : "warn"
         }
 
         SetRow {

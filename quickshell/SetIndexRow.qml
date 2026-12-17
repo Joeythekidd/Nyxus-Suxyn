@@ -55,22 +55,21 @@ Item {
     Rectangle { visible: !Theme.mxBleed && Theme.rose && nav.current; anchors.fill: parent; radius: Theme.rPlate; antialiasing: true; color: Theme.matteControlHover
         border.width: Theme.threeBlacks ? 1 : 0; border.color: Theme.tbOnFlat   // 12-11 Gate 2: Raised + the cream on-rim, like every chosen item (was tbEdgeRaised)
         LitRim { mx: Theme.mx; visible: Theme.threeBlacks && Theme.litRims; anchors.fill: parent; radius: parent.radius; on: true } }   // the kit: chosen = lit, not outlined
-    SmoothRect {
-        visible: !Theme.rose && !Theme.mxBleed
-        anchors.fill: parent; radius: Theme.r2
-        color: nav.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
-        border.width: nav.current ? 1 : 0
-        border.color: Theme.soften(Theme.weave, 0.7)
-    }
+    Loader { active: !Theme.rose && !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: SmoothRect {
+            radius: Theme.r2
+            color: nav.current ? Theme.soften(Theme.accent, 0.20) : "transparent"
+            border.width: nav.current ? 1 : 0
+            border.color: Theme.soften(Theme.weave, 0.7)
+        } }
     Rectangle { visible: nav.current && !Theme.rose && !Theme.mxBleed; x: 0; anchors.verticalCenter: parent.verticalCenter
         width: 4; height: 20; radius: 2; color: Theme.weave }
-    HoverWash {
-        visible: !Theme.mxBleed
-        anchors.fill: parent
-        radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
-        hovered: nav.hot
-        pressed: tap.pressed && !nav.current
-    }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: HoverWash {
+            radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
+            hovered: nav.hot
+            pressed: tap.pressed && !nav.current
+        } }
     SetDisc { x: Theme.s6; anchors.verticalCenter: parent.verticalCenter; disc: nav.disc; glyph: nav.glyph; size: 22 }
     Text { x: Theme.s6 + 22 + Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
         width: parent.width - x - cnt.width - Theme.s6 - Theme.s4; elide: Text.ElideRight

@@ -115,9 +115,25 @@ OOM_FLOOR=0
 # A shell script has no such parser, so the variable means what it says.
 WL="$(printenv WAYLAND_DISPLAY 2>/dev/null || true)"
 
+#
+# proc-isolation (2026-12-05): the LOCK SCREEN is now its own Quickshell instance on the same
+# display (lock-shell.qml, under nyxus-lock-shell). It is not a shell: counting it here would make
+# a supervisor that restarts after a main-shell crash see "a shell already serves" and exit —
+# leaving the session with a lock and no bar for good. So only instances whose config is NOT a
+# lock-shell.qml count.
+#
+# polkit-prereq-1213: the same goes for the polkit agent (polkit-agent.qml) and any other helper
+# instance. Only an instance whose config file is named shell.qml (the user copy or the system
+# /usr/share/nyxus/quickshell one) is "the shell". The path is taken as everything after
+# "Config path:" so a directory with spaces still parses.
 serves_this_display() {
   [[ -n "${WL}" ]] || return 1
-  qs list --all 2>/dev/null | grep -qw "wayland/${WL}"
+  qs list --all 2>/dev/null | awk -v wl="wayland/${WL}" '
+    /^Instance /          { c = "" }
+    /Config path:/        { c = $0; sub(/^[ \t]*Config path:[ \t]*/, "", c); sub(/[ \t]+$/, "", c) }
+    /Display connection:/ { d = $0; sub(/^[ \t]*Display connection:[ \t]*/, "", d); sub(/[ \t]+$/, "", d)
+                            if (d == wl && c ~ /(^|\/)shell\.qml$/) found = 1 }
+    END                   { exit !found }'
 }
 
 # The session is over when the compositor's socket is gone. Checked once per
@@ -198,7 +214,7 @@ fi
 # default +100 MiB; with this -90 MiB (back below where it started).
 # Set only when nothing else has chosen allocator options.
 if [[ -z "${MALLOC_CONF:-}" ]]; then
-  export MALLOC_CONF="${NYXUS_SHELL_MALLOC_CONF:-background_thread:true}"
+  export MALLOC_CONF="${NYXUS_SHELL_MALLOC_CONF:-background_thread:true,thp:never,narenas:2,tcache_max:4096,lg_tcache_nslots_mul:-1}"
 fi
 
 # ── the crash-storm brake ────────────────────────────────────────────────────
@@ -254,6 +270,37 @@ else
 fi
 STATE_DIR="${XDG_RUNTIME_DIR:-${CACHE_DIR}}"
 STATE_FILE="${STATE_DIR}/nyxus-shell-state-${WL}.json"
+
+# ── a HUNG shell (proc-isolation, 2026-12-12) ────────────────────────────────────────────────────────
+# `wait` only sees an exit. A shell stuck in a loop, or in a call that never returns, kept its frozen bar on
+# the screen until somebody killed it by hand. This asks the shell one tiny question every HANG_EVERY s;
+# no answer for HANG_SECS in a row = hung: log what it was doing, kill -9, and the normal restart follows.
+# The time is counted from the questions themselves, so a suspend in the middle adds nothing. The longest
+# freeze the live shell came back from by itself in 19 hours was 8.6 s. 0 switches the check off.
+HANG_SECS=$(_int "${NYXUS_SHELL_HANG_SECS:-}" 40)
+HANG_EVERY=$(_int "${NYXUS_SHELL_HANG_EVERY:-}" 15)
+watcher=0
+answers() { [[ "$(timeout 5 qs ipc --pid "$1" call nyxus ping 2>/dev/null)" == pong ]]; }
+watch_hang() {   # pid
+  local pid=$1 nap=0 silent t0 d
+  trap - INT HUP USR1; trap '(( nap > 0 )) && kill "${nap}" 2>/dev/null; exit 0' TERM   # never kill 0: that is the whole group
+  snooze() { sleep "$1" & nap=$!; wait "${nap}"; nap=0; }
+  until answers "${pid}"; do kill -0 "${pid}" 2>/dev/null || exit 0; snooze 3; done   # still loading is not hung
+  while snooze "${HANG_EVERY}"; kill -0 "${pid}" 2>/dev/null; do
+    silent=0
+    while t0=${EPOCHREALTIME/[.,]/}; ! answers "${pid}"; do
+      kill -0 "${pid}" 2>/dev/null || exit 0
+      d=$(( ( ${EPOCHREALTIME/[.,]/} - t0 ) / 1000 )); (( d < 0 || d > 6000 )) && d=6000
+      silent=$(( silent + d + 1000 ))
+      if (( silent >= HANG_SECS * 1000 )); then
+        log "shell ${pid} HUNG: no answer for $(( silent / 1000 ))s ($(awk '/^State:/{print $2,$3}' "/proc/${pid}/status" 2>/dev/null), wchan $(cat "/proc/${pid}/wchan" 2>/dev/null)) — killing it, the restart follows"
+        kill -KILL "${pid}" 2>/dev/null; exit 0
+      fi
+      snooze 1
+    done
+    (( silent > 0 )) && log "shell ${pid} was silent for about $(( silent / 1000 ))s and answers again"
+  done
+}
 
 child=0
 napper=0
@@ -313,6 +360,7 @@ fallback_hide() {   # reason
 }
 
 cleanup() {
+  [[ "${watcher}" -gt 0 ]] && kill "${watcher}" 2>/dev/null
   [[ "${child}" -gt 0 ]] && kill "${child}" 2>/dev/null
   [[ "${napper}" -gt 0 ]] && kill "${napper}" 2>/dev/null
   [[ "${hide_timer}" -gt 0 ]] && kill "${hide_timer}" 2>/dev/null
@@ -368,6 +416,9 @@ while :; do
   # pid reported; that is not an exit, so wait again. While the card is up a
   # timer runs beside the shell: if the shell outlives it, the shell is
   # healthy again and the card goes away.
+  watcher=0
+  if (( HANG_SECS > 0 )); then watch_hang "${child}" & watcher=$!; fi
+
   hide_timer=0
   # Collect a card the user closed during the wait FIRST: until it is reaped,
   # fb_dismissed is still 0 and fb_pid is stale, so no timer would run and the
@@ -404,6 +455,7 @@ while :; do
   if (( hide_timer > 0 )); then
     kill "${hide_timer}" 2>/dev/null; wait "${hide_timer}" 2>/dev/null; hide_timer=0
   fi
+  if (( watcher > 0 )); then kill "${watcher}" 2>/dev/null; wait "${watcher}" 2>/dev/null; watcher=0; fi
   ended_at=$(date +%s)
   ran=$(( ended_at - started_at ))
   child=0

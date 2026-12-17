@@ -113,9 +113,10 @@ Item {
                         MxEase { id: rgE; to: rgw.pv }
                         readonly property bool hot: rgw.pv >= vf.ringHotAt
                         readonly property var bag: rgRing.hot ? vf.bagHot : vf.bag
-                        readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                        canvasSize: Qt.size(width * dpr, height * dpr)
+                        readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                        canvasSize: Qt.size(width, height)
                         renderTarget: Canvas.Image
+                        onDprChanged: requestPaint()      // canvasSize is in item units: the Canvas applies the screen's scale itself (times dpr tore it on a live change)
                         onPChanged: requestPaint()
                         onBagChanged: requestPaint()
                         onWidthChanged: requestPaint()
@@ -191,9 +192,10 @@ Item {
                         Canvas {
                             id: ch
                             x: 1; y: 0; width: parent.width - 2; height: gd.chartH
-                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                            canvasSize: Qt.size(width, height)
                             renderTarget: Canvas.Image
+                            onDprChanged: requestPaint()
                             property var gs: gd.g
                             readonly property var bag: gd.hot ? vf.bagHot : vf.bag
                             onGsChanged: requestPaint()
@@ -209,9 +211,10 @@ Item {
                             id: cr
                             visible: gd.hasCores
                             x: 6; y: gd.chartH + 2; width: parent.width - 12; height: 12
-                            readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                            canvasSize: Qt.size(width * dpr, height * dpr)
+                            readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                            canvasSize: Qt.size(width, height)
                             renderTarget: Canvas.Image
+                            onDprChanged: requestPaint()
                             property var cs: gd.g && gd.g.cores ? gd.g.cores : []
                             readonly property var bag: vf.bag
                             onCsChanged: requestPaint()
@@ -350,9 +353,10 @@ Item {
                 x: 1; width: parent.width - 2; height: parent.height
                 property var samples: vf.hasView ? [] : vf.wc.h("vitTrace", [])
                 readonly property var bag: vf.bag
-                readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-                canvasSize: Qt.size(width * dpr, height * dpr)
+                readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+                canvasSize: Qt.size(width, height)
                 renderTarget: Canvas.Image
+                onDprChanged: requestPaint()
                 onSamplesChanged: requestPaint()
                 onBagChanged: requestPaint()
                 onWidthChanged: requestPaint()

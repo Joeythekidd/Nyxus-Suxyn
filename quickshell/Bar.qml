@@ -1472,11 +1472,11 @@ PanelWindow {
             }
 
             Repeater {
-                model: Tasks.entries
+                model: Tasks.entries.length
                 delegate: Item {
                     id: slot
-                    required property var modelData
                     required property int index
+                    readonly property var modelData: Tasks.entries[slot.index] || Tasks.noEntry
                     readonly property string entryKey: modelData.key
                     width: Theme.dockSlot
                     height: row.height
@@ -2434,8 +2434,8 @@ PanelWindow {
                             text: crest.mode === 1 ? Sys.batteryPercent + "% remaining"
                                 : crest.mode === 2 ? crest.noticeSummary
                                 : crest.mode === 4 ? qsTr("Wi-Fi is on, not connected")
-                                : crest.mode === 3 ? ((Sys.player.trackTitle || "Unknown track")
-                                                      + (Sys.player.trackArtist ? "  ·  " + Sys.player.trackArtist : ""))
+                                : crest.mode === 3 ? ((Sys.playerTitle || "Unknown track")
+                                                      + (Sys.playerArtist ? "  ·  " + Sys.playerArtist : ""))
                                 : ""
                             font.family: Theme.fUi
                             font.pixelSize: Theme.tCaption

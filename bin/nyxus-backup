@@ -48,6 +48,7 @@ Layout on the target:
 
     <target>/NyxusBackup/<host>-<user>/<set>/<YYYYmmdd-HHMMSS>/   (history mode)
     <target>/NyxusBackup/<host>-<user>/<set>/mirror/              (mirror mode)
+    <target>/NyxusBackup/<host>-<user>/<set>/<stamp>.complete     written last: this one finished
     <target>/NyxusBackup/<host>-<user>/<set>/latest.txt           name of the newest
     <target>/NyxusBackup/.nyxus-backup-target                     marker (json)
 
@@ -58,6 +59,21 @@ backup.json: "bwlimit" (KiB/s) and "prune": true. With prune on, after a good
 run the tool deletes ONLY its own dated version folders
 (<set>/YYYYmmdd-HHMMSS) that fall outside the newest 7 days plus 4 weeks, never
 the one named in latest.txt, and logs each removal.
+
+What is mounted INSIDE the source is never copied: a network drive, a USB disk
+or an unlocked vault under $HOME is another disk, with its own rules (a vault
+copied from its mount point would land on the target unencrypted). rsync runs
+with --one-file-system, and every mount point findmnt lists is excluded by
+name as well. A folder on another disk that SHOULD be backed up is named in
+config `extra_sources`; naming it is the only way in.
+
+A version counts only once <stamp>.complete exists beside it. A stopped or
+failed run is never linked against, never restored from by default, never
+counted by prune and never removed by it. Versions from before this marker:
+the one latest.txt names is complete (it was only written after a good run).
+
+Before copying, rsync's own dry run says how much would be sent. If that plus
+15 % does not fit on the target the set is refused, logged and pinged.
 
 Restore never deletes a live file unless `--mirror` is passed; by default it
 puts the backed-up files back over the top and leaves everything else.
@@ -89,7 +105,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-VERSION = "2026.11.20"
+VERSION = "2026.12.12"
 HOME = Path.home()
 XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
 XDG_STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state")
@@ -159,7 +175,8 @@ DEFAULT_SETS = ["home", "packages"]
 def log(msg: str) -> None:
     try:
         LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
-        with LOG_FILE.open("a") as fh:
+        # backslashreplace: a file name need not be valid UTF-8
+        with LOG_FILE.open("a", encoding="utf-8", errors="backslashreplace") as fh:
             fh.write(f"{datetime.now().isoformat(timespec='seconds')} {msg}\n")
     except OSError:
         pass
@@ -335,6 +352,33 @@ def d_listdir(t: dict, path: str) -> list:
     return sorted(x.name for x in p.iterdir() if x.is_dir()) if p.is_dir() else []
 
 
+def d_names(t: dict, path: str) -> list:
+    """Every name in `path`; [] when the folder is not there. Raises OSError
+    when it could not look: "could not check" must not read as "nothing there"."""
+    if t.get("remote"):
+        q = shlex.quote(path)
+        r = rexec(t["host"], f"if test -d {q}; then ls -1A -- {q}; else echo absent >&2; exit 44; fi")
+        if r.returncode == 44:
+            return []
+        if r.returncode != 0:
+            raise OSError(f"cannot list {path}: {(r.stderr or 'ssh failed').strip()[-200:]}")
+        return [n for n in r.stdout.split("\n") if n]
+    return sorted(os.listdir(path)) if os.path.isdir(path) else []
+
+
+def target_free(t: dict) -> int | None:
+    """Bytes free on the target right now, None when it cannot be read."""
+    if t.get("remote"):
+        r = rexec(t["host"], f"df -PB1 {shlex.quote(t['base'])} | tail -1 | awk '{{print $4}}'")
+        out = r.stdout.strip()
+        return int(out) if r.returncode == 0 and out.isdigit() else None
+    try:
+        stv = os.statvfs(t["mountpoint"])
+    except OSError:
+        return None
+    return stv.f_bavail * stv.f_frsize
+
+
 def target_root(tname: str, tdef: dict, mount: bool = True) -> dict:
     """Where this target is right now. mountpoint == '' means unreachable."""
     out = {"name": tname, "kind": tdef.get("kind"), "mountpoint": "",
@@ -435,8 +479,38 @@ def rsync_base(mode: str) -> list:
         # times (2 s window for FAT) and special files are skipped by rsync.
         return ["rsync", "-rt", "--modify-window=2", "--no-perms", "--no-owner",
                 "--no-group", "--no-links", "--omit-dir-times", "--delete",
-                "--delete-excluded"]
-    return ["rsync", "-a", "--hard-links", "--delete", "--delete-excluded"]
+                "--delete-excluded", "--one-file-system"]
+    return ["rsync", "-a", "--hard-links", "--delete", "--delete-excluded",
+            "--one-file-system"]
+
+
+def rsync_literal(path: str) -> str:
+    """`path` as an rsync pattern that matches only itself. rsync reads a
+    backslash as an escape only when the pattern holds a wildcard, so a name
+    with none must be left alone."""
+    if not re.search(r"[*?\[]", path):
+        return path
+    return re.sub(r"([*?\[\\])", r"\\\1", path)
+
+
+def mounts_under(root) -> list:
+    """Mount points below `root`, relative to it. Raises OSError when the
+    mount table cannot be read: not knowing is not the same as none."""
+    try:
+        r = subprocess.run(["findmnt", "-rn", "-o", "TARGET"], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise OSError(f"cannot read the mount table: {e}") from e
+    if r.returncode != 0 or not r.stdout.strip():
+        raise OSError(f"cannot read the mount table: findmnt exit {r.returncode}")
+    top = os.path.realpath(root).rstrip("/") + "/"
+    found = set()
+    for line in r.stdout.splitlines():
+        # -r writes a space, a backslash and other unsafe bytes as \xHH
+        raw = re.sub(rb"\\x([0-9a-fA-F]{2})", lambda m: bytes([int(m[1], 16)]), line)
+        path = os.fsdecode(raw)
+        if path.startswith(top) and len(path) > len(top):
+            found.add(path[len(top):])
+    return sorted(found)
 
 
 def set_rules(setname: str, cfg: dict) -> list:
@@ -470,13 +544,40 @@ def snapshots_in(setdir, t: dict | None = None) -> list:
     return out
 
 
+COMPLETE = ".complete"
+
+
+def complete_in(setdir, t: dict | None = None) -> list:
+    """The dated versions that finished, oldest first (see the module notes).
+    Raises OSError when the target could not be read."""
+    t = t or {}
+    names = set(d_names(t, str(setdir)))
+    done = {n for n in names if SNAP_RE.match(n) and n + COMPLETE in names}
+    if "latest.txt" in names:
+        n = d_read(t, f"{setdir}/latest.txt").strip()
+        if SNAP_RE.match(n) and n in names:
+            done.add(n)
+    return sorted(done)
+
+
+def mark_complete(t: dict, setdir: str, snap: str, info: dict) -> None:
+    body = {"finished": datetime.now().isoformat(timespec="seconds"), "version": VERSION}
+    d_write(t, f"{setdir}/{snap}{COMPLETE}", json.dumps({**body, **info}, sort_keys=True) + "\n")
+
+
 def latest_of(setdir, t: dict | None = None) -> str:
+    """The newest version that finished, "mirror" on a mirror target, or ""."""
     t = t or {}
     try:
-        return d_read(t, f"{setdir}/latest.txt").strip()
-    except OSError:
-        snaps = snapshots_in(setdir, t)
-        return snaps[-1] if snaps else ""
+        names = d_names(t, str(setdir))
+        if "mirror" in names and ("latest.txt" not in names or
+                                  d_read(t, f"{setdir}/latest.txt").strip() == "mirror"):
+            return "mirror"
+        done = complete_in(setdir, t)
+    except OSError as e:
+        log(f"latest_of {setdir}: {e}")
+        return ""
+    return done[-1] if done else ""
 
 
 def prune_plan(snaps: list, latest: str, daily: int = 7, weekly: int = 4) -> list:
@@ -506,7 +607,9 @@ def prune_plan(snaps: list, latest: str, daily: int = 7, weekly: int = 4) -> lis
 def prune_set(t: dict, setname: str, dry: bool = False) -> list:
     """Remove this tool's own old version folders. Returns what was removed."""
     base = f"{t['root']}/{setname}"
-    snaps = snapshots_in(base, t)
+    # Only versions that finished are counted, so a broken run can neither
+    # take a good one's place in the plan nor be removed by it.
+    snaps = complete_in(base, t)
     try:
         latest = d_read(t, f"{base}/latest.txt").strip()
     except OSError:
@@ -521,11 +624,14 @@ def prune_set(t: dict, setname: str, dry: bool = False) -> list:
         if dry:
             gone.append(n)
             continue
+        # the marker goes first: a version removed halfway is not complete
         if t.get("remote"):
-            r = rexec(t["host"], f"chmod -R u+w -- {shlex.quote(path)}; rm -rf -- {shlex.quote(path)}", timeout=3600)
+            r = rexec(t["host"], f"rm -f -- {shlex.quote(path + COMPLETE)} && "
+                                 f"{{ chmod -R u+w -- {shlex.quote(path)}; rm -rf -- {shlex.quote(path)}; }}", timeout=3600)
             ok = r.returncode == 0
         else:
             try:
+                Path(path + COMPLETE).unlink(missing_ok=True)
                 for dp, dns, fns in os.walk(path):
                     os.chmod(dp, 0o700)
                 shutil.rmtree(path)
@@ -564,6 +670,45 @@ def rsync_jobs(setname: str, cfg: dict) -> list:
     return [(str(HOME) + "/", "", set_rules(setname, cfg))]
 
 
+SPACE_MARGIN_PCT = 15
+
+
+def preflight(troot: dict, dry_cmds: list, res: dict) -> str:
+    """Ask rsync (dry run) how much it would send and compare that, plus the
+    margin, with what is free on the target. "" = go, else why not."""
+    need = 0
+    for cmd in dry_cmds:
+        r = sh(cmd, timeout=None)
+        n = parse_stats(r.stdout).get("bytes_transferred")
+        if r.returncode not in (0, 23, 24) or n is None:
+            return (f"could not work out the size first: rsync exit {r.returncode}: "
+                    + (r.stderr or r.stdout).strip()[-300:])
+        need += n
+    free = target_free(troot)
+    res["preflight"] = {"need_bytes": need, "free_bytes": free, "margin_pct": SPACE_MARGIN_PCT}
+    if free is None:
+        return f"could not read the free space on {troot['name']}"
+    log(f"preflight set={res['set']} target={troot['name']} need={human(need)} "
+        f"free={human(free)} margin={SPACE_MARGIN_PCT}%")
+    if need * (100 + SPACE_MARGIN_PCT) > free * 100:
+        return (f"not enough room on {troot['name']}: {human(need)} to copy plus "
+                f"{SPACE_MARGIN_PCT}% needs {human(need * (100 + SPACE_MARGIN_PCT) // 100)}, {human(free)} free")
+    return ""
+
+
+def _refuse(res: dict, why: str, dry: bool) -> dict:
+    """Nothing was copied. Say so in the log and, for a real run, out loud."""
+    res["error"] = "refused: " + why
+    log(f"REFUSED set={res['set']} target={res['target']} dry={dry}: {why}")
+    if not dry and have("nyxus-ping"):
+        # the ping leaves the house: sizes only, never rsync's words (file names)
+        say = why if why.startswith("not enough room") else "details are in the backup log"
+        r = sh(["nyxus-ping", f"Backup of '{res['set']}' did NOT run: {say}"], timeout=30)
+        if r.returncode != 0:
+            log(f"nyxus-ping rc={r.returncode} {r.stderr.strip()[:200]}")
+    return res
+
+
 def run_set(setname: str, troot: dict, cfg: dict, dry: bool, quiet: bool) -> dict:
     """One set -> one target (a folder or host:folder). Never raises."""
     res = {"set": setname, "target": troot["name"], "ok": False, "dry_run": dry,
@@ -589,6 +734,8 @@ def run_set(setname: str, troot: dict, cfg: dict, dry: bool, quiet: bool) -> dic
             d_mkdir(troot, dest)
             d_write(troot, f"{dest}/packages.txt", manifest)
             d_write(troot, f"{dest}/host.json", json.dumps(hostj, indent=2, sort_keys=True) + "\n")
+            if troot["mode"] != "mirror":
+                mark_complete(troot, base, stamp, {})
             d_write(troot, f"{base}/latest.txt", os.path.basename(dest) + "\n")
             res["ok"] = True
         except OSError as e:
@@ -603,13 +750,59 @@ def run_set(setname: str, troot: dict, cfg: dict, dry: bool, quiet: bool) -> dic
         return res
     mirror = troot["mode"] == "mirror"
     dest = f"{base}/mirror" if mirror else f"{base}/{stamp}"
-    prev = "" if mirror else latest_of(base, troot)
-    if prev and not d_isdir(troot, f"{base}/{prev}"):
-        prev = ""
     res["dest"] = (f"{host}:" if remote else "") + dest
     res["snapshot"] = os.path.basename(dest)
+    try:
+        names = [] if mirror else d_names(troot, base)
+        done = [] if mirror else complete_in(base, troot)
+        skips = {src: mounts_under(src) for src, _, _ in jobs}
+    except OSError as e:
+        return _refuse(res, str(e), dry)
+    prev = done[-1] if done else ""
+    res["linked_to"] = prev
+    res["incomplete"] = [n for n in names if SNAP_RE.match(n) and n not in done]
+    res["skipped_mounts"] = [src + m for src, ms in skips.items() for m in ms]
+    for m in res["skipped_mounts"]:
+        log(f"set={setname}: not copied, another disk is mounted there: {m}")
+    if res["incomplete"]:
+        log(f"set={setname}: unfinished versions on {troot['name']}, not used and not removed: "
+            + " ".join(res["incomplete"]))
+    if not mirror:
+        log(f"set={setname}: " + (f"linking unchanged files to {prev}" if prev
+                                  else "no finished version there yet, this is a full copy"))
+
+    def rsync_cmd(src, sub, rules, dry_run):
+        cmd = rsync_base(troot["mode"])
+        for m in skips[src]:         # first match wins, so ahead of every other rule
+            cmd += ["--exclude", "/" + rsync_literal(m)]
+        cmd += rules + ["--stats"]
+        if troot.get("bwlimit"):
+            cmd += [f"--bwlimit={int(troot['bwlimit'])}"]
+        if remote:
+            cmd += rsync_e()
+        if prev:
+            cmd += ["--link-dest", f"{base}/{prev}" + (f"/{sub}" if sub else "")]
+        if not remote and not sub:
+            # never back the target into itself when it lives under $HOME
+            try:
+                rel = Path(troot["mountpoint"]).resolve().relative_to(HOME.resolve())
+                cmd += ["--exclude", "/" + rsync_literal(str(rel)) + "/"]
+            except ValueError:
+                pass
+        if dry_run:
+            cmd += ["--dry-run"]
+        jdest = f"{dest}/{sub}" if sub else dest
+        return cmd + [src, (f"{host}:" if remote else "") + jdest + "/"]
+
     if not dry:
+        why = preflight(troot, [rsync_cmd(*j, True) for j in jobs], res)
+        if why:
+            return _refuse(res, why, dry)
         try:
+            # a base from before the markers is named only by latest.txt, which
+            # moves on after this run: mark it now so it stays a finished one
+            if prev and prev + COMPLETE not in names:
+                mark_complete(troot, base, prev, {"adopted_from": "latest.txt"})
             d_mkdir(troot, dest)
         except OSError as e:
             res["error"] = str(e)
@@ -624,23 +817,7 @@ def run_set(setname: str, troot: dict, cfg: dict, dry: bool, quiet: bool) -> dic
     worst = 0
     errtxt = ""
     for src, sub, rules in jobs:
-        cmd = rsync_base(troot["mode"]) + rules + ["--stats"]
-        if troot.get("bwlimit"):
-            cmd += [f"--bwlimit={int(troot['bwlimit'])}"]
-        if remote:
-            cmd += rsync_e()
         jdest = f"{dest}/{sub}" if sub else dest
-        if prev:
-            cmd += ["--link-dest", f"{base}/{prev}" + (f"/{sub}" if sub else "")]
-        if not remote and not sub:
-            # never back the target into itself when it lives under $HOME
-            try:
-                rel = Path(troot["mountpoint"]).resolve().relative_to(HOME.resolve())
-                cmd += ["--exclude", "/" + str(rel) + "/"]
-            except ValueError:
-                pass
-        if dry:
-            cmd += ["--dry-run"]
         if remote and sub and not dry:
             try:
                 d_mkdir(troot, jdest)
@@ -648,13 +825,13 @@ def run_set(setname: str, troot: dict, cfg: dict, dry: bool, quiet: bool) -> dic
                 pass
         elif not remote and sub and not dry:
             Path(jdest).mkdir(parents=True, exist_ok=True)
-        cmd += [src, (f"{host}:" if remote else "") + jdest + "/"]
-        r = sh(cmd, timeout=None)
+        r = sh(rsync_cmd(src, sub, rules, dry), timeout=None)
         for k, v in parse_stats(r.stdout).items():
             totals[k] = totals.get(k, 0) + v
         if r.returncode not in (0, 23, 24):
             worst = r.returncode
-            errtxt = (r.stderr or r.stdout).strip()[:400]
+            # the end, not the start: rsync names the fatal error last
+            errtxt = (r.stderr or r.stdout).strip()[-400:]
         elif r.returncode:
             res["warning"] = f"rsync exit {r.returncode}: some files were skipped (see log)"
         if not quiet and not dry and r.stderr.strip():
@@ -663,6 +840,11 @@ def run_set(setname: str, troot: dict, cfg: dict, dry: bool, quiet: bool) -> dic
     res["stats"] = totals
     # rsync 23/24 = some files vanished or could not be read (a browser cache
     # mid-write, a socket) - the copy is still good; anything else is a fail.
+    if not worst and not dry and not mirror:
+        try:
+            mark_complete(troot, base, stamp, {"stats": totals})
+        except OSError as e:
+            worst, errtxt = -1, f"copied, but could not be marked finished: {e}"
     if not worst:
         res["ok"] = True
         if not dry:
@@ -671,7 +853,7 @@ def run_set(setname: str, troot: dict, cfg: dict, dry: bool, quiet: bool) -> dic
             except OSError:
                 pass
     else:
-        res["error"] = f"rsync exit {worst}: {errtxt}"
+        res["error"] = errtxt if worst == -1 else f"rsync exit {worst}: {errtxt}"
     log(f"run set={setname} target={troot['name']} dry={dry} ok={res['ok']} "
         f"dest={res['dest']} stats={res['stats']} {res['error']}")
     _maybe_prune(troot, setname, res, dry)
@@ -907,8 +1089,15 @@ def cmd_list(a) -> int:
     out = {"source": src["name"], "root": root, "mode": src["mode"], "sets": {}}
     for s in SETS:
         sd = f"{root}/{s}"
-        snaps = snapshots_in(sd, src)
-        out["sets"][s] = {"snapshots": snaps, "latest": latest_of(sd, src) if snaps else ""}
+        found = snapshots_in(sd, src)
+        try:
+            done = complete_in(sd, src) if found else []
+        except OSError as e:
+            emit({"error": str(e)}, a.json, str(e))
+            return 1
+        snaps = [n for n in found if n in done or n == "mirror"]
+        out["sets"][s] = {"snapshots": snaps, "latest": latest_of(sd, src) if snaps else "",
+                          "incomplete": [n for n in found if n not in snaps]}
     emit(out, a.json)
     if not a.json:
         print(f"{root}  ({src['mode']} mode)")
@@ -916,6 +1105,8 @@ def cmd_list(a) -> int:
             print(f"  {s:<9} {len(v['snapshots'])} snapshot(s)" + (f", latest {v['latest']}" if v["latest"] else ""))
             for n in v["snapshots"][-5:]:
                 print(f"             {n}")
+            for n in v["incomplete"]:
+                print(f"             {n}  (not marked finished)")
     return 0
 
 
@@ -982,7 +1173,20 @@ def cmd_restore(a) -> int:
     if src["mode"] == "mirror":
         cmd = ["rsync", "-rt", "--modify-window=2", "--stats"]
     if a.mirror:
-        cmd += ["--delete"]
+        # A version holds nothing from disks mounted inside the folder, so to
+        # rsync their files look deleted. Keep --delete off them, and off
+        # everything when the version itself is unfinished.
+        try:
+            if snap != "mirror" and snap not in complete_in(sd, src):
+                raise OSError(f"{snap} is not marked finished; --mirror would delete what it is missing")
+            keep = mounts_under(dest_path)
+        except OSError as e:
+            res["error"] = f"refused: {e}"
+            emit(res, a.json, res["error"])
+            return 1
+        cmd += ["--delete", "--one-file-system"]
+        for m in keep:
+            cmd += ["--filter", "protect /" + rsync_literal(m)]
     if a.dry_run:
         cmd += ["--dry-run", "--itemize-changes"]
     is_dir = d_isdir(src, str(src_path))

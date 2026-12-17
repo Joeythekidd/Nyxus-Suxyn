@@ -60,18 +60,14 @@ Item {
     // Mix at the call site. Both args are already `property color`.
     readonly property color swirlPeak: Theme.mix(Theme.icePeak, Theme.tealInk, 0.30)
 
-    Pool {
-        visible: !Theme.rose && strength > 0.005
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: parent.width
-        height: 22
-        tone: pill.active ? pill.markOn : pill.markFocus
-        focusRatio: 0.55
-        strength: !pill.enabled ? 0
-                : (tap.pressed ? 1.0
-                : (pill.active ? 0.8 : (hov.hovered ? 0.3 : 0)))
-    }
+    Loader { active: !Theme.rose && strength > 0.005; visible: active; anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width; height: 22
+        sourceComponent: Pool {
+            tone: pill.active ? pill.markOn : pill.markFocus
+            focusRatio: 0.55
+            strength: !pill.enabled ? 0
+                    : (tap.pressed ? 1.0
+                    : (pill.active ? 0.8 : (hov.hovered ? 0.3 : 0)))
+        } }
 
     SeptPane {
         anchors.fill: parent

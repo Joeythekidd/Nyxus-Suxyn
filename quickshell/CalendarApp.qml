@@ -195,6 +195,7 @@ AppWindow {
         }
     }
     readonly property bool use12h: Prefs.timeFmt.indexOf("AP") >= 0 || Prefs.timeFmt.indexOf("ap") >= 0
+    property var gridAt: ({ days: null, y: -1 })      // where the week / day view was last scrolled to, and for which days
     readonly property var weekDays: CL.weekOf(win.selYear, win.selMonth, win.selDay, win.weekStart)
     readonly property var dayCols: [{ y: win.selYear, m: win.selMonth, d: win.selDay,
                                       iso: win.iso(win.selYear, win.selMonth, win.selDay),
@@ -230,7 +231,10 @@ AppWindow {
         if (win.view === "agenda") return [addDays(win.selYear, win.selMonth, win.selDay, -1), addDays(win.selYear, win.selMonth, win.selDay, 92)];
         return win.padRange();
     }
-    function refresh() {
+    // asked for three times in one go when the window opens (open, visible, the opener): read once, when they are all through
+    // (settings-freeze-1212: it was three rounds of helpers, the first two killed or thrown away)
+    function refresh() { Qt.callLater(win._refreshNow); }
+    function _refreshNow() {
         var r = win.needRange();
         win.loadedA = r[0]; win.loadedB = r[1];
         rangeProc.command = ["python3", win.io(), "range", r[0], r[1]];
@@ -946,72 +950,11 @@ AppWindow {
     // repeating alert; anything else ("every 2 weeks", skipped days, an end date, a count, another zone) keeps
     // ONE one-off alert armed for the next time and is moved on after it fires. Existing alerts are matched by
     // the event they belong to (`ref`), so an alert that is already right is never rewritten.
-    property bool alertBusy: false
-    Timer { id: alertLater; interval: 2500; onTriggered: win.syncAlerts() }
-    // While the window is open the plan is re-checked every 15 min; closed, nothing runs on a clock here: an alert
-    // that fires re-arms the next one (Reminders.fired below), and the plan is re-checked on every open and close.
+    // The work is CalSync's (a headless singleton): it goes on while this window does not exist (AppSlot builds the
+    // window only while it is open). While the window is open the plan is also re-checked every 15 min.
     Timer { interval: 900000; repeat: true; running: win.visible; onTriggered: win.syncAlerts() }
-    Connections {
-        target: Reminders
-        function onFired(item) { if (item && item.ref) alertLater.restart(); }
-    }
-    function syncAlerts() {
-        if (win.alertBusy) { alertLater.restart(); return; }
-        win.alertBusy = true;
-        win.job(["alerts"], function (j) { win.alertBusy = false; win.applyAlertPlan(j); });
-    }
-    function sameAlert(h, t) {
-        return h.ts === t.ts && (h.recur || "none") === t.recur && JSON.stringify(h.days || []) === JSON.stringify(t.days || [])
-               && h.text === t.text && h.kind === "event";
-    }
-    function applyAlertPlan(j) {
-        if (!j || !j.ok) return;
-        if (j.remDisk === -2 || (Reminders.items.length === 0 && j.remDisk > 0)) { alertLater.restart(); return; }   // still loading / being repaired
-        var now = Date.now(), grace = 600000, known = {}, want = {}, have = {}, refs = {}, i, k;
-        for (i = 0; i < j.ids.length; i++) known[j.ids[i]] = true;
-        for (i = 0; i < j.alerts.length; i++) { (want[j.alerts[i].ref] = want[j.alerts[i].ref] || []).push(j.alerts[i]); refs[j.alerts[i].ref] = true; }
-        for (i = 0; i < Reminders.items.length; i++) {
-            var it = Reminders.items[i];
-            if (it && it.ref && (it.kind === "event")) { (have[it.ref] = have[it.ref] || []).push(it); refs[it.ref] = true; }
-        }
-        var changes = 0;
-        for (var ref in refs) {
-            if (!known[ref] && !j.complete) continue;            // no full picture: leave what we do not know alone
-            var ds = want[ref] || [], hs = (have[ref] || []).slice(), targets = [], keepPast = 0;
-            for (i = 0; i < ds.length; i++) {
-                var d = ds[i];
-                if (d.mode === "recur") { targets.push({ ts: d.ts, recur: d.recur, days: d.days || [], text: d.text }); continue; }
-                var ts = -1;
-                for (k = 0; k < d.cands.length; k++) {
-                    var c = d.cands[k];
-                    if (c > now) { ts = c; break; }
-                    var pending = hs.some(function (h) { return h.ts === c && (h.recur || "none") === "none" && (h.lastFired || 0) < c; });
-                    if (c > now - grace && pending) { ts = c; break; }
-                }
-                if (ts < 0) { keepPast++; continue; }            // nothing ahead: an old fired one may stay as it is
-                targets.push({ ts: ts, recur: "none", days: [], text: d.text });
-            }
-            var free = [];
-            for (i = 0; i < targets.length; i++) {
-                var hit = -1;
-                for (k = 0; k < hs.length; k++) if (win.sameAlert(hs[k], targets[i])) { hit = k; break; }
-                if (hit >= 0) hs.splice(hit, 1); else free.push(targets[i]);
-            }
-            for (i = 0; i < free.length; i++) {
-                var t = free[i];
-                if (hs.length) { var h = hs.shift(); Reminders.update(h.id, { ts: t.ts, recur: t.recur, days: t.days, text: t.text, kind: "event" }); }
-                else Reminders.add(t.ts, t.text, "event", t.recur, { ref: ref, days: t.days });
-                changes++;
-            }
-            for (i = 0; i < hs.length; i++) {
-                if (keepPast > 0 && (hs[i].recur || "none") === "none" && hs[i].ts <= now) { keepPast--; continue; }
-                Reminders.remove(hs[i].id);
-                changes++;
-            }
-        }
-        win.alertChanges = changes;
-    }
-    property int alertChanges: 0
+    function syncAlerts() { CalSync.syncAlerts(); }
+    readonly property int alertChanges: CalSync.alertChanges
     // A plain message the person must see (a failed save, a damaged file).
     function tell(title, body, onOk) {
         ask.show({ title: title, body: body, choices: onOk ? [{ id: "ok", label: qsTr("Got it") }] : [],
@@ -1032,6 +975,8 @@ AppWindow {
     // ── dialog close rules: Esc/scrim/Cancel close the DIALOG, and ask first
     // when there are unsaved edits (never the whole window).
     property string edSnap: ""
+    property int jobsOn: 0
+    readonly property bool unsavedWork: (win.dlg && win.snapEd() !== win.edSnap) || win.jobsOn > 0   // AppSlot: an event being written, a save on its way
     function snapEd() {
         return JSON.stringify([win.edSource, win.edTitle, win.edLocation, win.edNotes, win.edInvitees, win.edY, win.edM, win.edD,
                                win.edEY, win.edEMo, win.edED, win.edAllDay, win.edSH, win.edSM, win.edEH, win.edEM,
@@ -1456,6 +1401,7 @@ AppWindow {
     // (null when it said nothing parseable). One short-lived Process per call, so two calls never
     // share a result and nothing has to be declared per command.
     function job(args, cb) {
+        win.jobsOn++;
         var p = jobC.createObject(win, { command: ["python3", win.io()].concat(args), cb: cb || null });
         p.running = true;
     }
@@ -1644,37 +1590,16 @@ AppWindow {
                      });
                  });
     }
-    // Subscribed and account calendars: refreshed when they are due (their own interval) while the window is
-    // open, and ONCE shortly after the shell starts (the desktop widget shows them too). With the window closed
-    // no clock runs here: a single one-shot is armed for the next due refresh, never a repeating poll.
+    // Subscribed and account calendars are refreshed when they are due, by CalSync (window open or not); an open window
+    // also asks every 20 min, and shows what came in.
     Timer {
         interval: 20 * 60 * 1000; running: win.visible; repeat: true
         onTriggered: win.refreshDue()
     }
-    Timer {
-        id: subStart
-        interval: 9000; running: true; repeat: false
-        onTriggered: win.refreshDue()
-    }
-    Timer { id: subNext; repeat: false; onTriggered: win.refreshDue() }
-    function refreshDue() {
-        win.job(["sub-refresh", "due"], function (j) {
-            if (j && j.changed) win.refresh();
-            win.armNextSub();
-        });
-    }
-    // the soonest a subscription is due again (minutes left of its interval), as ONE one-shot timer
-    function armNextSub() {
-        var now = Date.now(), best = -1;
-        for (var i = 0; i < win.calendars.length; i++) {
-            var sb = win.calendars[i].sub;
-            if (!sb) continue;
-            var t = Date.parse(sb.tried || "") || 0, due = t + Math.max(15, sb.interval || 1440) * 60000;
-            if (best < 0 || due < best) best = due;
-        }
-        if (best < 0) { subNext.stop(); return; }
-        subNext.interval = Math.max(60000, Math.min(best - now + 5000, 24 * 3600000));
-        subNext.restart();
+    function refreshDue() { CalSync.refreshDue(); }
+    Connections {
+        target: CalSync
+        function onChanged() { if (win.visible) win.refresh(); }
     }
 
     function calendarMenu(id) {
@@ -1918,16 +1843,17 @@ AppWindow {
     readonly property bool sheetOpen: win.subSheet || win.calSheet || win.exOpen || win.imOpen || win.prefSheet || win.keysSheet || win.quickOpen
 
     onOpenChanged: if (open) { win.refresh(); Qt.callLater(win.takeKeys); }
-    // The window object lives for the whole session (shell.qml), so the alerts are put right at start-up too,
-    // a little after the reminder store has read its file.
-    Component.onCompleted: alertLater.restart()
+    // (The alerts are put right at start-up by CalSync, whether or not this window is ever opened.)
     onVisibleChanged: {
         if (visible) { win.refresh(); Qt.callLater(win.takeKeys); win.refreshDue(); }
         win.syncAlerts();                    // on open and on close: the alert plan is current without a clock
     }
     onSelDayChanged: win.evCur = -1
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "calendar"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.calendarOpen = true; win.refresh(); return "calendar"; }
@@ -2063,6 +1989,7 @@ AppWindow {
                     try { j = JSON.parse(String(this.text)); } catch (e) { j = null; }
                     var f = jp.cb;
                     jp.cb = null;
+                    win.jobsOn--;
                     if (f) f(j);
                     Qt.callLater(jp.destroy);
                 }
@@ -2491,6 +2418,7 @@ AppWindow {
         }
 
         RowLayout {
+            id: midRow
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: Theme.s4
@@ -2565,6 +2493,7 @@ AppWindow {
 
             // ── the centre: month grid, time grid, year, agenda / search results ──
             Item {
+                id: midHost
                 Layout.fillWidth: true
                 Layout.fillHeight: true
 
@@ -2859,10 +2788,15 @@ AppWindow {
                 }
 
                 // WEEK and DAY
-                CalTimeGrid {
-                    id: timeGrid
+                // built when it is shown (settings-freeze-1212); the hours it was scrolled to are kept for the same days
+                PageLoader {
+                    seedPass: 1
                     anchors.fill: parent
-                    visible: (win.view === "week" || win.view === "day") && !win.searching
+                    active: (win.view === "week" || win.view === "day") && !win.searching; visible: active
+                    sourceComponent: CalTimeGrid {
+                    id: timeGrid
+                    Component.onCompleted: if (win.gridAt.days === timeGrid.days) timeGrid.startAt = win.gridAt.y
+                    onScrollYChanged: win.gridAt = { days: timeGrid.days, y: timeGrid.scrollY }
                     days: win.view === "week" ? win.weekDays : win.dayCols
                     events: win.gridEvents()
                     todayIso: win.todayIso
@@ -2903,12 +2837,37 @@ AppWindow {
                     onEventResized: function (ev, endMin) { win.reschedule(ev, ev.iso, CL.minutesOf(ev.start), endMin); }
                     onEventMovedDay: function (ev, iso) { var p = win.isoParts(iso); win.moveEvent(ev, p[0], p[1], p[2]); }
                 }
+                }
 
                 // YEAR: twelve months, each day washed by how busy it is
                 GridLayout {
                     id: yearGrid
-                    anchors.fill: parent
+                    // as big as the centre, but only while it shows: the day panel comes and goes with the view, and each time the hidden
+                    // year (500 days) was laid out again at the new size, 50 to 100 ms in one frame (settings-freeze-1212)
+                    function fit() {
+                        if (!yearGrid.visible) return;
+                        midRow.ensurePolished();                 // the panel's place first, so the year takes its size once
+                        yearGrid.width = midHost.width; yearGrid.height = midHost.height;
+                    }
+                    onVisibleChanged: { yearGrid.shown = 0; Qt.callLater(yearGrid.fit); }
+                    // and drawn two months per frame: all twelve in one frame held the next one up for 80 ms each time the year came back
+                    property int shown: 0
+                    FrameAnimation { running: yearGrid.visible && yearGrid.shown < 12; onTriggered: yearGrid.shown += 2 }
+                    Connections { target: midHost; function onWidthChanged() { Qt.callLater(yearGrid.fit); } function onHeightChanged() { Qt.callLater(yearGrid.fit); } }
                     visible: win.view === "year" && !win.searching
+                    property int built: 0
+                    // what the twelve months show. It follows the calendar only while the year is on screen: hidden, every step to
+                    // another year re-did all 504 days of it for nothing (settings-freeze-1212)
+                    property int year: 0
+                    property string day: ""
+                    property var counts: ({})
+                    property int most: 1
+                    readonly property bool follow: yearGrid.visible
+                    Binding { target: yearGrid; property: "year"; value: win.selYear; when: yearGrid.follow; restoreMode: Binding.RestoreNone }
+                    Binding { target: yearGrid; property: "day"; value: win.selIso; when: yearGrid.follow; restoreMode: Binding.RestoreNone }
+                    Binding { target: yearGrid; property: "counts"; value: win.yearCounts; when: yearGrid.follow; restoreMode: Binding.RestoreNone }
+                    Binding { target: yearGrid; property: "most"; value: win.yearMax; when: yearGrid.follow; restoreMode: Binding.RestoreNone }
+                    BuildPace { id: yearPace; on: yearGrid.visible && yearGrid.built < 12 }
                     columns: width > 900 ? 4 : 4
                     rowSpacing: Theme.s4
                     columnSpacing: Theme.s5
@@ -2924,24 +2883,35 @@ AppWindow {
                     }
                     Repeater {
                         model: 12
-                        CalMiniMonth {
-                            id: ym
+                        Loader {
+                            id: ymHost
+                            readonly property int seedPass: 1
+                            asynchronous: true
                             required property int index
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.preferredWidth: 10
-                            viewYear: win.selYear
+                            Layout.preferredHeight: 10
+                            // one month after the other, and kept once built (settings-freeze-1212)
+                            active: ymHost.index < yearGrid.built || (ymHost.index === yearGrid.built && yearGrid.visible && yearPace.up)
+                            onLoaded: if (ymHost.index === yearGrid.built) yearGrid.built++
+                            sourceComponent: CalMiniMonth {
+                            id: ym
+                            readonly property int index: ymHost.index
+                            visible: ym.index < yearGrid.shown
+                            viewYear: yearGrid.year
                             viewMonth: ym.index
                             showNav: false
                             titleBig: true
                             weekStart: win.weekStart
                             todayIso: win.todayIso
-                            selIso: win.selIso
-                            heat: function (iso) { return win.yearCounts[iso] || 0; }
-                            heatMax: win.yearMax
+                            selIso: yearGrid.day
+                            heat: function (iso) { return yearGrid.counts[iso] || 0; }
+                            heatMax: yearGrid.most
                             onPicked: function (y, m, d) { win.pickDay(y, m, d); }
                             onDoublePicked: function (y, m, d) { win.pickDay(y, m, d); win.view = "day"; }
                             onTitleTapped: { win.pickDay(win.selYear, ym.index, 1); win.view = "month"; }
+                        }
                         }
                     }
                 }
@@ -2996,6 +2966,7 @@ AppWindow {
 
             // ── the chosen day + what is next (month and year views: the other views ARE the day) ──
             Item {
+                id: dayHost
                 visible: (win.view === "month" || win.view === "year") && !win.searching && win.width >= 900
                 Layout.preferredWidth: win.width < 1100 ? 222 : 256
                 Layout.maximumWidth: win.width < 1100 ? 222 : 256
@@ -3867,4 +3838,8 @@ AppWindow {
     PrintSheet { id: prn; anchors.fill: parent; z: 91
         onPrinted: function (m) { Quickshell.execDetached(["notify-send", "-a", "Calendar", qsTr("Print"), m]); win.takeKeys(); }
         onCancelled: win.restoreKeys() }
+    // the first time the window opens: the bars and the list, then the month, then the day panel, each on its own frame. They went in
+    // as one piece, which was 50 ms in one go (settings-freeze-1212). Last, so nothing before them changes its place
+    FirstFrame { slot: midHost; open: win.open }
+    FirstFrame { slot: dayHost; open: win.open }
 }

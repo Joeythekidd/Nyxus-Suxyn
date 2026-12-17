@@ -109,54 +109,51 @@ Item {
     // the window's close key under the pointer (the caller's danger line)
     readonly property bool _dangerEdge: et.edge !== undefined && Qt.color(et.edge).r === Theme.dangerMi.r && Qt.color(et.edge).g === Theme.dangerMi.g && Qt.color(et.edge).b === Theme.dangerMi.b
 
-    Item {
-        visible: (!Theme.rose || et._etched) && !et._pool
-        x: et._dx; y: et._dy
-        width: et._w; height: et._ht
-
-        Shape {
-            anchors.fill: parent
-            preferredRendererType: Shape.CurveRenderer
-            ShapePath {                                   // fill
-                fillColor: et.gradient ? "transparent" : et.fill
-                strokeColor: "transparent"
-                fillGradient: et.gradient ? grad : null
-                startX: et._c;        startY: 0
-                PathLine { x: et._w;      y: 0 }
-                PathLine { x: et._w;      y: et._ht - et._cb }
-                PathLine { x: et._w - et._cb; y: et._ht }
-                PathLine { x: 0;          y: et._ht }
-                PathLine { x: 0;          y: et._c }
-                PathLine { x: et._c;      y: 0 }
+    Loader { active: (!Theme.rose || et._etched) && !et._pool; visible: active; x: et._dx; y: et._dy; width: et._w; height: et._ht
+        sourceComponent: Item {
+            Shape {
+                anchors.fill: parent
+                preferredRendererType: Shape.CurveRenderer
+                ShapePath {                                   // fill
+                    fillColor: et.gradient ? "transparent" : et.fill
+                    strokeColor: "transparent"
+                    fillGradient: et.gradient ? grad : null
+                    startX: et._c;        startY: 0
+                    PathLine { x: et._w;      y: 0 }
+                    PathLine { x: et._w;      y: et._ht - et._cb }
+                    PathLine { x: et._w - et._cb; y: et._ht }
+                    PathLine { x: 0;          y: et._ht }
+                    PathLine { x: 0;          y: et._c }
+                    PathLine { x: et._c;      y: 0 }
+                }
+                ShapePath {                                   // the two 45-degree cuts
+                    strokeColor: et._edge ? et._eS : "transparent"
+                    strokeWidth: et._e; fillColor: "transparent"
+                    capStyle: ShapePath.FlatCap
+                    startX: et._c;                startY: et._e / 2
+                    PathLine { x: et._e / 2;      y: et._c }
+                }
+                ShapePath {
+                    strokeColor: et._edge && et._cb > 0 ? et._eS : "transparent"
+                    strokeWidth: et._e; fillColor: "transparent"
+                    capStyle: ShapePath.FlatCap
+                    startX: et._w - et._e / 2;    startY: et._ht - et._cb
+                    PathLine { x: et._w - et._cb; y: et._ht - et._e / 2 }
+                }
+                LinearGradient {
+                    id: grad
+                    x1: 0; y1: 0; x2: 0; y2: et._ht
+                    GradientStop { position: 0; color: et.fillTop }
+                    GradientStop { position: 1; color: et.fill }
+                }
             }
-            ShapePath {                                   // the two 45-degree cuts
-                strokeColor: et._edge ? et._eS : "transparent"
-                strokeWidth: et._e; fillColor: "transparent"
-                capStyle: ShapePath.FlatCap
-                startX: et._c;                startY: et._e / 2
-                PathLine { x: et._e / 2;      y: et._c }
-            }
-            ShapePath {
-                strokeColor: et._edge && et._cb > 0 ? et._eS : "transparent"
-                strokeWidth: et._e; fillColor: "transparent"
-                capStyle: ShapePath.FlatCap
-                startX: et._w - et._e / 2;    startY: et._ht - et._cb
-                PathLine { x: et._w - et._cb; y: et._ht - et._e / 2 }
-            }
-            LinearGradient {
-                id: grad
-                x1: 0; y1: 0; x2: 0; y2: et._ht
-                GradientStop { position: 0; color: et.fillTop }
-                GradientStop { position: 1; color: et.fill }
-            }
-        }
-        // top / bottom / side runs
-        Rectangle { visible: et._edge; x: et._c; y: 0; width: et._w - et._c; height: et._e; color: et._eT }
-        Rectangle { visible: et._edge; x: 0; y: et._ht - et._e; width: et._w - et._cb; height: et._e; color: et._eB }
-        Rectangle { visible: et._edge; x: 0; y: et._c; width: et._e; height: et._ht - et._c; color: et._eS }
-        Rectangle { visible: et._edge; x: et._w - et._e; y: 0; width: et._e; height: et._ht - et._cb; color: et._eS }
-        // inner highlight one hair under the top edge, ember lip one hair above the foot
-        Rectangle { visible: et._edge; x: et._c + et._e; y: et._e; width: et._w - et._c - 2 * et._e; height: et._e; color: et.hi }
-        Rectangle { visible: et._edge; x: 2 * et._e; y: et._ht - 2 * et._e; width: et._w - et._cb - 3 * et._e; height: et._e; color: et.lip }
-    }
+            // top / bottom / side runs
+            Rectangle { visible: et._edge; x: et._c; y: 0; width: et._w - et._c; height: et._e; color: et._eT }
+            Rectangle { visible: et._edge; x: 0; y: et._ht - et._e; width: et._w - et._cb; height: et._e; color: et._eB }
+            Rectangle { visible: et._edge; x: 0; y: et._c; width: et._e; height: et._ht - et._c; color: et._eS }
+            Rectangle { visible: et._edge; x: et._w - et._e; y: 0; width: et._e; height: et._ht - et._cb; color: et._eS }
+            // inner highlight one hair under the top edge, ember lip one hair above the foot
+            Rectangle { visible: et._edge; x: et._c + et._e; y: et._e; width: et._w - et._c - 2 * et._e; height: et._e; color: et.hi }
+            Rectangle { visible: et._edge; x: 2 * et._e; y: et._ht - 2 * et._e; width: et._w - et._cb - 3 * et._e; height: et._e; color: et.lip }
+        } }
 }

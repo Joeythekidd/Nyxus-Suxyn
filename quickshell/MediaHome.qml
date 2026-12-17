@@ -203,8 +203,14 @@ Item {
                             TapHandler { id: rfTap1; onTapped: home.a.playRows(home.a.historyRows, 0, qsTr("Recently played")) }
                         }
                         // progress
+                        MbBar {
+                            visible: Theme.mxBleed && home.a.lenSec > 0
+                            x: Theme.s5; y: nowTop.y + 104 + Theme.s4
+                            width: parent.width - 2 * Theme.s5; height: 3
+                            value: home.a.progress
+                        }
                         Rectangle {
-                            visible: home.a.lenSec > 0
+                            visible: !Theme.mxBleed && home.a.lenSec > 0
                             x: Theme.s5; y: nowTop.y + 104 + Theme.s4
                             width: parent.width - 2 * Theme.s5; height: 3; radius: 1.5
                             color: Theme.swaShelfDeep

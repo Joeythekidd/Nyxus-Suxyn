@@ -381,7 +381,10 @@ AppWindow {
 
     onOpenChanged: if (open) { win.refresh(); win.takeTopic(); }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "help"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.helpOpen = true; win.refresh(); return "help"; }

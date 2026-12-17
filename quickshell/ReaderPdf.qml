@@ -654,6 +654,7 @@ Item {
                     border.color: Theme.mxBleed ? Theme.swaRing(inp.activeFocus ? Theme.swaIcePrime : Qt.alpha(Theme.swaIcePrime, 0.6)) : inp.activeFocus ? Theme.swaIcePrime : Qt.alpha(Theme.swaIcePrime, 0.6)
                 }
                 // text
+                // field-rest-ok: a PDF form field is drawn ON the page: it carries its own 1 px ring (border.width: ff.live) and is a document control, not a shell field
                 TextInput {
                     renderType: Theme.textCrisp
                     id: inp

@@ -84,9 +84,10 @@ SetPage {
         command: ["sh", "-c",
             'out="${XDG_RUNTIME_DIR:-/tmp}/nyxus-settings-pick"; : > "$out" || exit 3; '
           + 'start="$HOME/Downloads"; [ -d "$start" ] || start="$HOME"; '
-          + 'qs ipc call files pick "$out" "$start" 0 >/dev/null 2>&1 || { '
-          + '  qs ipc call nyxus files >/dev/null 2>&1; sleep 0.4; '
-          + '  qs ipc call files pick "$out" "$start" 0 >/dev/null 2>&1 || { echo __NOPICKER__; exit 0; }; }; '
+          + 'n=0; while :; do r=$(qs ipc call files pick "$out" "$start" 0 2>&1); rc=$?; '
+          + '  [ $rc -eq 0 ] && [ "${r#*not found}" = "$r" ] && break; '
+          + '  n=$((n+1)); [ $n -ge 6 ] && { echo __NOPICKER__; exit 0; }; '
+          + '  [ $n -eq 1 ] && qs ipc call nyxus files >/dev/null 2>&1; sleep 0.5; done; '
           + 'i=0; while [ $i -lt 4000 ]; do [ -s "$out" ] && { head -n 1 "$out"; : > "$out"; exit 0; }; '
           + 'sleep 0.15; i=$((i+1)); done; echo __CANCEL__']
         stdout: StdioCollector {

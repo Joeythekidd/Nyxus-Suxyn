@@ -1526,6 +1526,11 @@ def _shell_pick(start: str, multiple: bool) -> list | None:
         _run(["qs", "ipc", "call", "nyxus", "files"], timeout=5)
         time.sleep(0.4)
         rc, so, se = _run(args, timeout=10)
+    for _ in range(6):   # Files still compiling just after login: ask again, 6 x 0.5 s
+        if so.startswith("pick") or "not found" not in (so + se).lower():
+            break
+        time.sleep(0.5)
+        rc, so, se = _run(args, timeout=10)
     if rc != 0 or "pick" not in so:
         return None
     deadline = time.time() + 900

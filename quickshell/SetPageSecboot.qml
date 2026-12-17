@@ -79,26 +79,26 @@ SetPage {
             SetButton { text: qsTr("About"); icon: "info"; onClicked: Bus.openSettings("about") }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Secure Boot")
-        tone: page.tone
-        note: qsTr("Adding keys and turning Secure Boot on or off are done in the firmware setup screen, not here.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Secure Boot")
+            tone: page.tone
+            note: qsTr("Adding keys and turning Secure Boot on or off are done in the firmware setup screen, not here.")
 
-        SetRow {
-            disc: page.sb === "1" ? "security-high" : (page.sb === "0" ? "security-low" : "security-medium")
-            icon: "shield"
-            implicitHeight: Theme.gramRowHero
-            title: qsTr("Secure Boot")
-            sub: page.lastNote !== "" ? page.lastNote
-                 : page.efi !== "1" ? qsTr("This computer starts with legacy BIOS, which has no Secure Boot")
-                 : (page.sb === "1" ? qsTr("The firmware reports it is on · only signed start-up code runs")
-                    : (page.sb === "0" ? qsTr("The firmware reports it is off · it is turned on in the firmware setup screen")
-                       : qsTr("Could not read Secure Boot status from the firmware")))
-            chip: page.efi !== "1" ? qsTr("Not available") : (page.sb === "1" ? qsTr("On") : (page.sb === "0" ? qsTr("Off") : qsTr("Unknown")))
-            chipTone: page.sb === "1" ? "ok" : (page.sb === "0" ? "warn" : "dim")
-        }
-    }
+            SetRow {
+                disc: page.sb === "1" ? "security-high" : (page.sb === "0" ? "security-low" : "security-medium")
+                icon: "shield"
+                implicitHeight: Theme.gramRowHero
+                title: qsTr("Secure Boot")
+                sub: page.lastNote !== "" ? page.lastNote
+                     : page.efi !== "1" ? qsTr("This computer starts with legacy BIOS, which has no Secure Boot")
+                     : (page.sb === "1" ? qsTr("The firmware reports it is on · only signed start-up code runs")
+                        : (page.sb === "0" ? qsTr("The firmware reports it is off · it is turned on in the firmware setup screen")
+                           : qsTr("Could not read Secure Boot status from the firmware")))
+                chip: page.efi !== "1" ? qsTr("Not available") : (page.sb === "1" ? qsTr("On") : (page.sb === "0" ? qsTr("Off") : qsTr("Unknown")))
+                chipTone: page.sb === "1" ? "ok" : (page.sb === "0" ? "warn" : "dim")
+            }
+        } }
 
     SetCard {
         heading: qsTr("Firmware")

@@ -68,6 +68,7 @@ AppWindow {
     property string query: ""
     property string savedAt: ""
     property bool dirty: false
+    readonly property bool unsavedWork: win.dirty || win.recovering !== "" || win.opBusy || win.opQueue.length > 0   // AppSlot: never let go with words not yet in the file
     property string saveError: ""
     property string bakDone: ""
     property string pendingOpen: ""
@@ -1139,7 +1140,7 @@ AppWindow {
                                filters: [{ name: qsTr("Pictures"), globs: ["*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp", "*.bmp", "*.tif", "*.tiff"] }] })
             : JSON.stringify({ kind: "open", title: qsTr("Attach a file"), accept: qsTr("Attach"), multiple: true });
         pickProc.command = ["sh", "-c",
-            'out="$1"; rm -f "$out"; r=$(qs ipc call files pickx "$out" "$2"); case "$r" in "pick open") ;; *) echo "__ERR__ $r"; exit 0;; esac; ' +
+            'out="$1"; rm -f "$out"; n=0; while :; do r=$(qs ipc call files pickx "$out" "$2"); case "$r" in "not found"*) n=$((n+1)); [ $n -ge 6 ] && break; sleep 0.5;; *) break;; esac; done; case "$r" in "pick open") ;; *) echo "__ERR__ $r"; exit 0;; esac; ' +
             'n=0; while [ ! -s "$out" ] && [ $n -lt 4500 ]; do sleep 0.2; n=$((n+1)); done; cat "$out"; rm -f "$out"', "sh", out, spec];
         pickProc.running = false;
         pickProc.running = true;
@@ -1560,7 +1561,10 @@ AppWindow {
         }
     }
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "notes"
         function ready(): string { return "ready"; }
         function engage(): string {
@@ -2330,7 +2334,10 @@ AppWindow {
                     anchors.centerIn: parent
                     width: parent.width - Theme.s8
                     spacing: Theme.s4
+                    EmptyArt { id: listArt; visible: Theme.mxBleed && parent.width >= 150; anchors.horizontalCenter: parent.horizontalCenter       // 12-12 the empty-state picture family
+                        name: win.query.length > 0 ? "search" : "note"; size: 120 }
                     SetGlyph { mx: Theme.mx
+                        visible: !listArt.visible
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: win.query.length > 0 ? "search" : "note"
                         size: 24
@@ -2961,7 +2968,9 @@ AppWindow {
                     visible: win.selectedPath.length === 0
                     anchors.centerIn: parent
                     spacing: Theme.s5
+                    EmptyArt { visible: Theme.mxBleed; anchors.horizontalCenter: parent.horizontalCenter; name: "note" }       // 12-12 the empty-state picture family
                     SetGlyph { mx: Theme.mx
+                        visible: !Theme.mxBleed
                         anchors.horizontalCenter: parent.horizontalCenter
                         name: "note"
                         size: 32

@@ -46,6 +46,8 @@
 #                  offered only when the recorded self-check verdict is
 #                  boot-critical (the WIP-730 "sledgehammer" ruling); needs
 #                  a reboot. Clear refusals when no pair exists (exit 13/14).
+#                  Refused (22) on a pinned subvol=@ layout like this one:
+#                  use Settings > System > Recovery or nyxus-undo --pair N..0.
 #   --selfcheck    run the self-check now, elevated, and record the verdict
 #
 # MACHINE MODES (for the page and the timer)
@@ -135,7 +137,8 @@ Usage: nyxus-update [--check | --json | --changelog [--json]] [--yes] [--no-snap
                  pair around a pacman system upgrade such as the daily
                  automatic update) through nyxus-undo (one transaction, work
                  since survives). --dry-run shows the plan; --full is the
-                 boot-critical-only snapper rollback; --expect PRE..POST
+                 boot-critical-only snapper rollback (refused on a fixed
+                 subvol=@ install: use Settings > System > Recovery); --expect PRE..POST
                  refuses (23) unless that is still the last update; refuses
                  plainly when no update has a snapshot pair
   --selfcheck    run nyxus-selfcheck elevated and RECORD the verdict

@@ -9,6 +9,11 @@
 //   3. the moment this shell can draw, it lays that same picture over the whole screen (this file), so nothing
 //      appears to change while the sky, the bar and the widgets assemble underneath, unseen;
 //   4. when they are up, the picture fades away once and the finished desktop is simply there.
+//   login-sky-handoff-1213 (the owner 12-13: the picture stayed on after login, even over a terminal he opened, and then his galaxy
+//   appeared): step 4 now also waits for the galaxy itself. Headliner.qml reports `Bus.skyPainted` when it has put its finished
+//   frame (stars, glass, layers) on screen; the picture fades away only onto that, never onto a bare sky or onto the login still
+//   under it, and it goes as soon as that and the settle/icons rules below are met. Apps built at login (AppSlot warm set) hold
+//   their start until then (Bus.loginSkyWait) so the GUI thread is the sky's alone while it comes up.
 //
 // It only exists in the first seconds of a session: the compositor's own start time is in
 // HYPRLAND_INSTANCE_SIGNATURE (<hash>_<epoch>_<n>). A shell restart later in the day never shows it.
@@ -44,9 +49,20 @@ Scope {
     property bool iconsSeen: false    // the desktop icons (a separate program) are on screen
     property bool iconsWaited: false
 
-    function lift() { if (cur.up && !cur.lifting) { cur.lifting = true; done.start(); } }
+    function lift() { if (cur.up && !cur.lifting) { cur.lifting = true; done.start(); console.info("[LoginCurtain] lift at " + Date.now() + " sky=" + Bus.skyPainted + "/" + Bus.skyWindows + " icons=" + cur.iconsSeen); } }
     function drop() { cur.up = false; }
-    function check() { if (cur.settled && (cur.iconsSeen || cur.iconsWaited)) cur.lift(); }
+    // the sky is painted: every Headliner window that exists has put its finished galaxy on screen. No Headliner window at all (another
+    // sky_mode, the living wallpaper) = nothing to wait for once the shell has settled (by then the windows are made if there are any).
+    readonly property bool skyOk: cur.loaded && (Bus.skyWindows > 0 ? Bus.skyPainted >= Bus.skyWindows : cur.settled)
+    function check() { if (cur.settled && cur.skyOk && cur.partsOk && (cur.iconsSeen || cur.iconsWaited)) cur.lift(); }
+    // login-speed-1213: the parts loaded after the first build (the widget column) are drawn too
+    readonly property bool partsOk: Bus.loginPending <= 0
+    onPartsOkChanged: if (cur.partsOk) cur.check()
+    // (checked from skyOk's own change: a handler on Bus.skyPainted can run before this binding has been re-evaluated)
+    onSkyOkChanged: { console.info("[LoginCurtain] sky ok=" + cur.skyOk + " at " + Date.now()); cur.check(); }
+    // told to the rest of the shell: waiting for the sky (see Bus.loginSkyWait)
+    readonly property bool skyWait: cur.up && !cur.lifting && !cur.skyOk
+    onSkyWaitChanged: Bus.loginSkyWait = cur.skyWait
 
     // the setting can only be read once the settings have arrived; off = gone at once (the bridge's picture is under it)
     readonly property bool allowed: !SettingsStore.loaded || Prefs.loginCurtain
@@ -54,9 +70,9 @@ Scope {
 
     readonly property bool loaded: SettingsStore.loaded
     onLoadedChanged: if (cur.loaded && cur.up) { settle.start(); iconsWait.start(); }
-    Component.onCompleted: { Bus.loginHold = cur.held; if (cur.loaded && cur.up) { settle.start(); iconsWait.start(); } }
+    Component.onCompleted: { Bus.loginHold = cur.held; Bus.loginSkyWait = cur.skyWait; console.info("[LoginCurtain] up=" + cur.up + " at " + Date.now()); if (cur.loaded && cur.up) { settle.start(); iconsWait.start(); } }
 
-    Timer { id: settle; interval: Theme.loginCurtainSettleMs; onTriggered: { cur.settled = true; cur.check(); } }
+    Timer { id: settle; interval: Theme.loginCurtainSettleMs; onTriggered: { cur.settled = true; console.info("[LoginCurtain] settled at " + Date.now()); cur.check(); } }
     Timer { id: iconsWait; interval: Theme.loginCurtainIconsMs; onTriggered: { cur.iconsWaited = true; cur.check(); } }
     Timer { id: cap; interval: Theme.loginCurtainCapMs; running: cur.up; onTriggered: cur.lift() }
     Timer { id: done; interval: Theme.durCeremony + 120; onTriggered: cur.drop() }
@@ -71,7 +87,7 @@ Scope {
         id: look
         command: ["hyprctl", "layers"]
         stdout: SplitParser {
-            onRead: function (line) { if (String(line).indexOf("namespace: nyxus-desktop") >= 0) { cur.iconsSeen = true; cur.check(); } }
+            onRead: function (line) { if (String(line).indexOf("namespace: nyxus-desktop") >= 0) { cur.iconsSeen = true; console.info("[LoginCurtain] icons seen at " + Date.now()); cur.check(); } }
         }
     }
 

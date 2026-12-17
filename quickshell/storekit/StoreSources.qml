@@ -14,6 +14,7 @@ Flickable {
     id: so
     property var store: null
     readonly property var s: so.store
+    readonly property bool loadFailed: !!so.s && !so.s.srcLoaded && !so.s.srcLoading && so.s.srcLoadError !== ""
     readonly property var d: so.s ? so.s.sources : ({})
     readonly property var au: so.s ? so.s.autoupdate : ({})
     clip: true
@@ -23,8 +24,19 @@ Flickable {
     ScrollRail { flick: so }
     Connections { target: so.s; function onPvScrollYChanged() { if (so.s.pvScrollY >= 0) so.contentY = Math.min(so.s.pvScrollY, Math.max(0, so.contentHeight - so.height)); } }
 
+    SetEmpty {
+        visible: so.loadFailed
+        width: so.width - Theme.s5; height: 300
+        error: true
+        icon: "warn"
+        title: qsTr("Couldn't read the sources")
+        text: so.s ? qsTr("%1. Nothing was changed.").arg(so.s.srcLoadError) : ""
+        SetButton { small: true; icon: "refresh"; objectName: "sf-sources-retry"; text: qsTr("Try again"); Layout.alignment: Qt.AlignHCenter; onClicked: so.s.loadSources() }
+    }
+
     RowLayout {
         id: body
+        visible: !so.loadFailed
         width: so.width - Theme.s5
         spacing: Theme.s7
 
@@ -113,7 +125,7 @@ Flickable {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 0
-                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.name + "  ·  " + qsTr("%1 apps").arg(modelData.apps)
+                            Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.name + "  ·  " + (modelData.appsError ? qsTr("apps could not be counted") : qsTr("%1 apps").arg(modelData.apps))
                                    color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold }
                             Text { renderType: Theme.textCrisp; textFormat: Text.PlainText; text: modelData.url + (modelData.options ? "  (" + modelData.options + ")" : "")
                                    color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; elide: Text.ElideRight; Layout.fillWidth: true }
@@ -183,7 +195,7 @@ Flickable {
                 minTileW: 100
                 model: so.s && so.s.srcLoaded ? [
                     { label: qsTr("Package cache"), value: so.s.fmtBytes(so.d.cacheBytes) || "0 B", level: (so.d.cacheBytes || 0) > 5e9 ? 1 : 0 },
-                    { label: qsTr("Unneeded"), value: String((so.d.orphans || []).length), level: (so.d.orphans || []).length ? 1 : 0 },
+                    { label: qsTr("Unneeded"), value: so.d.orphansError ? "—" : String((so.d.orphans || []).length), level: (so.d.orphans || []).length ? 1 : 0 },
                     { label: qsTr("Free on /"), value: so.s.fmtBytes(so.d.diskFree), meter: so.d.diskTotal ? 1 - so.d.diskFree / so.d.diskTotal : -1 }
                 ] : []
             }
@@ -215,7 +227,7 @@ Flickable {
                             spacing: 0
                             Text { renderType: Theme.textCrisp; text: qsTr("Unneeded packages"); color: Theme.swaText; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; font.weight: Font.DemiBold }
                             Text { renderType: Theme.textCrisp; Layout.fillWidth: true
-                                   text: (so.d.orphans || []).length ? (so.d.orphans || []).slice(0, 5).join(", ") + ((so.d.orphans || []).length > 5 ? " …" : "") : qsTr("None — everything installed is in use.")
+                                   text: so.d.orphansError ? qsTr("Could not be checked.") : (so.d.orphans || []).length ? (so.d.orphans || []).slice(0, 5).join(", ") + ((so.d.orphans || []).length > 5 ? " …" : "") : qsTr("None — everything installed is in use.")
                                    color: Theme.swaTextMuted; font.family: Theme.swaNum; font.features: Theme.swaTnum; font.pixelSize: Theme.tCaption; wrapMode: Text.WordWrap }
                         }
                         SetButton { small: true; icon: "trash"; text: qsTr("Uninstall…"); enabled: (so.d.orphans || []).length > 0; onClicked: so.s.askOrphans() }

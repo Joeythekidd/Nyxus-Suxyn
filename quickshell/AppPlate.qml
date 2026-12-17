@@ -67,43 +67,39 @@ Item {
     readonly property bool bleed: Theme.mxBleed
     MbPool { visible: pl.bleed && pl.iconMode; anchors.fill: parent; kind: "chip"; radius: pl.rad; wear: false; reading: false }
     // contact shadow
-    SmoothRect {
-        visible: pl.iconMode && !pl.bleed
-        x: 0; y: Math.max(1, Math.round(pl.size / 20)); width: pl.size; height: pl.size
-        radius: pl.rad
-        color: Theme.soften(Qt.darker(pl.body, 4), Theme.aStrong)
-        opacity: Theme.aStrong
-    }
+    Loader { active: pl.iconMode && !pl.bleed; visible: active; x: 0; y: Math.max(1, Math.round(pl.size / 20)); width: pl.size; height: pl.size
+        sourceComponent: SmoothRect {
+            radius: pl.rad
+            color: Theme.soften(Qt.darker(pl.body, 4), Theme.aStrong)
+            opacity: Theme.aStrong
+        } }
     // body + faint edge
-    SmoothRect {
-        id: plate
-        visible: pl.iconMode && !pl.bleed
-        width: pl.size; height: pl.size
-        radius: pl.rad
-        color: pl.body
-        border.width: 1
-        border.color: Theme.soften(pl.lit, Theme.aWash)
-    }
+    Loader { active: pl.iconMode && !pl.bleed; visible: active; width: pl.size; height: pl.size
+        sourceComponent: SmoothRect {
+            id: plate
+            radius: pl.rad
+            color: pl.body
+            border.width: 1
+            border.color: Theme.soften(pl.lit, Theme.aWash)
+        } }
     // glow wash falling from the top edge (inset by the radius: stays inside the curve)
-    Rectangle {
-        visible: pl.iconMode && !pl.bleed
-        x: pl.rad * 1.3; y: 1; width: pl.size - 2.6 * pl.rad; height: pl.size * 0.36
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: Theme.soften(pl.lit, Theme.aWash) }
-            GradientStop { position: 1.0; color: Theme.soften(pl.lit, 0) }
-        }
-    }
+    Loader { active: pl.iconMode && !pl.bleed; visible: active; x: pl.rad * 1.3; y: 1; width: pl.size - 2.6 * pl.rad; height: pl.size * 0.36
+        sourceComponent: Rectangle {
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Theme.soften(pl.lit, Theme.aWash) }
+                GradientStop { position: 1.0; color: Theme.soften(pl.lit, 0) }
+            }
+        } }
     // the coloured top rule, fading at both ends
-    Rectangle {
-        visible: pl.iconMode && !pl.bleed
-        x: pl.rad * 0.6; y: 0; width: pl.size - pl.rad * 1.2; height: 1
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: Theme.soften(pl.lit, 0) }
-            GradientStop { position: 0.5; color: Theme.soften(pl.lit, Theme.aFocus) }
-            GradientStop { position: 1.0; color: Theme.soften(pl.lit, 0) }
-        }
-    }
+    Loader { active: pl.iconMode && !pl.bleed; visible: active; x: pl.rad * 0.6; y: 0; width: pl.size - pl.rad * 1.2; height: 1
+        sourceComponent: Rectangle {
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0.0; color: Theme.soften(pl.lit, 0) }
+                GradientStop { position: 0.5; color: Theme.soften(pl.lit, Theme.aFocus) }
+                GradientStop { position: 1.0; color: Theme.soften(pl.lit, 0) }
+            }
+        } }
     // the fine highlight just under it
     Rectangle {
         visible: pl.iconMode && !pl.bleed

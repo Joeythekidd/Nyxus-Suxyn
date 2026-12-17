@@ -19,7 +19,7 @@ Item {
     property real bottomLeftRadius: radius
     property color color: "transparent"
     readonly property SmoothBorder border: SmoothBorder {}
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
     function snap(v) { return Math.round(v * sr.dpr) / sr.dpr }
     ShaderEffect {
         x: 0; y: 0

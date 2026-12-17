@@ -199,9 +199,51 @@ SetPage {
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
         collector.running = true;
+        scrProbe.running = true;
     }
 
-    Component.onCompleted: collector.running = true
+    Component.onCompleted: { collector.running = true; scrProbe.running = true; }
+
+    // about-more-1212: what the compositor knows about each screen that Quickshell's own screen list does not carry:
+    // its size on the desk and how often it redraws. Asked once when the page opens (and again with Refresh).
+    property var scrInfo: ({})          // output name -> { hz, inch }
+    Process {
+        id: scrProbe
+        command: ["hyprctl", "monitors", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                var o = {};
+                try {
+                    var a = JSON.parse(String(this.text));
+                    for (var i = 0; i < a.length; i++) {
+                        var w = Number(a[i].physicalWidth || 0), h = Number(a[i].physicalHeight || 0);
+                        var sc = Number(a[i].scale) > 0 ? Number(a[i].scale) : 1;
+                        o[String(a[i].name)] = { hz: Number(a[i].refreshRate) || 0, inch: w > 0 && h > 0 ? Math.sqrt(w * w + h * h) / 25.4 : 0,
+                                                 lw: Math.round(Number(a[i].width || 0) / sc), lh: Math.round(Number(a[i].height || 0) / sc) };
+                    }
+                } catch (e) { o = {}; }      // no compositor answer: the line simply stays without size and rate
+                page.scrInfo = o;
+            }
+        }
+    }
+    readonly property string screenLine: { var scr = Quickshell.screens; return scr && scr.length > 0 ? scr[0].width + " × " + scr[0].height : ""; }
+    readonly property string screenSub: {
+        var scr = Quickshell.screens;
+        if (!scr || scr.length === 0) return "";
+        return page._join([page._panelName(scr[0]), page._panelFacts(scr[0]), scr.length > 1 ? qsTr("and %1 more").arg(scr.length - 1) : ""]);
+    }
+    // "16.0 inch · 165 Hz", or whichever half is known; "" when neither
+    function _panelFacts(s) {
+        var k = page.scrInfo[String((s && s.name) || "")];
+        if (!k && s) {      // the output goes by another name here: the ONE screen of the same size on the desktop, or none
+            var hit = null, n = 0;
+            for (var nm in page.scrInfo)
+                if (page.scrInfo[nm].lw === s.width && page.scrInfo[nm].lh === s.height) { hit = page.scrInfo[nm]; n++; }
+            if (n === 1) k = hit;
+        }
+        if (!k) return "";
+        return page._join([k.inch > 0 ? qsTr("%1 inch").arg(k.inch.toFixed(1)) : "", k.hz > 0 ? qsTr("%1 Hz").arg(Math.round(k.hz)) : ""]);
+    }
 
     // ── the report, as text ─────────────────────────────────────────────
     // Built from the same map the rows show, so what lands on the clipboard is
@@ -224,6 +266,7 @@ SetPage {
         for (var i = 0; i < order.length; ++i)
             out += order[i][0] + ": " + page.fact(order[i][1]).split(";").join(" · ") + "\n";
         out += "Storage: " + (AboutModel.storageLine(page.facts) || page.unknownText) + "\n";
+        if (page.screenLine !== "") out += "Display: " + page._join([page.screenLine, page.screenSub]) + "\n";
         return out;
     }
 
@@ -401,6 +444,57 @@ SetPage {
         }
     }
 
+    // ══ settings-centrepieces-1212 · THE PORTRAIT: the machine drawn with its parts, and what each is doing now ══
+    readonly property bool isTower: page.fact("chassis") === "desktop" || page.fact("chassis") === "server"
+    function _chip(s) {      // "…: Advanced Micro Devices, Inc. [AMD/ATI] Phoenix3 (rev c2)" → the name people know it by
+        var t = String(s).replace(/^[^:]*:\s*/, "").replace(/\s*\(rev [0-9a-f]+\)\s*$/i, "");
+        var m = t.match(/\[([^\]\/]{4,})\]\s*$/);
+        if (m) return m[1];
+        return t.replace(/^(Advanced Micro Devices, Inc\.|Intel Corporation|NVIDIA Corporation)\s*/i, "").replace(/\[[^\]]*\]\s*/g, "").trim();
+    }
+    function _join(a) { return a.filter(function (x) { return x !== ""; }).join(" · "); }
+    // the panel's own name when it gives one; a panel that reports nothing useful ("Unknown", a bare hex id, or only
+    // its connector) gets no second line at all: the drawing never prints a placeholder word
+    function _panelName(s) {
+        var model = String((s && s.model) || "").trim();
+        return model === "" || /^(unknown|n\/a|none|default)$/i.test(model) || /^0x[0-9a-f]+$/i.test(model) ? "" : model;
+    }
+    readonly property var portraitParts: {
+        var o = {};
+        var scr = Quickshell.screens;
+        if (scr && scr.length > 0)
+            o.display = { value: scr[0].width + " × " + scr[0].height,
+                          sub: page._join([page._panelFacts(scr[0]), scr.length > 1 ? qsTr("and %1 more").arg(scr.length - 1) : page._panelName(scr[0])]), frac: -1, link: "display" };
+        if (page.known("cpu"))
+            o.cpu = { value: page.fact("cpu").replace(/\(R\)|\(TM\)| CPU.*$| w\/.*$| with .*$|\d+-Core.*$/g, "").trim(),
+                      sub: page._join([page.known("cores") ? page.fact("cores") : "", qsTr("%1% busy").arg(Sys.cpuPercent), Sys.cpuTempC > 0 ? Sys.cpuTempC + " °C" : ""]),
+                      frac: Sys.cpuPercent / 100 };
+        if (page.known("gpu")) {
+            var g = page.fact("gpu").split(";").map(function (x) { return page._chip(x); }).filter(function (x) { return x !== ""; });
+            if (g.length > 0)
+                o.gpu = { value: g[g.length - 1], sub: page._join([g.length > 1 ? qsTr("and %1").arg(g.slice(0, g.length - 1).join(", ")) : "", Sys.gpuTempC > 0 ? Sys.gpuTempC + " °C" : ""]), frac: -1 };
+        }
+        if (page.known("memory"))
+            o.mem = { value: page.fact("memory"), sub: qsTr("%1% in use").arg(Sys.memPercent), frac: Sys.memPercent / 100 };
+        var used = AboutModel.percentUsed(page.facts.storage_total, page.facts.storage_used);
+        if (used >= 0)
+            o.disk = { value: qsTr("%1% used").arg(used), sub: qsTr("%1 free").arg(AboutModel.bytes(page.facts.storage_free)), frac: used / 100, link: "storage" };
+        o.net = { value: Sys.netIface === "" ? qsTr("Not connected") : Sys.netKind === "wifi" ? qsTr("Wi-Fi") : qsTr("Ethernet"),
+                  sub: Sys.netIface === "" ? "" : page._join([Sys.netKind === "wifi" ? qsTr("signal %1").arg(Sys.netLinkText) : Sys.netLinkText, Sys.netIface]), frac: -1, link: "network" };
+        if (Sys.hasBattery)
+            o.battery = { value: Sys.batteryPercent + "%", sub: String(Sys.batteryStatusWord || ""), frac: Sys.batteryPercent / 100, link: "power" };
+        return o;
+    }
+    SetCard {
+        visible: Theme.mxBleed && page.collected
+        heading: qsTr("Inside"); bare: true
+        SetMachinePortrait {
+            tower: page.isTower
+            parts: page.portraitParts
+            onOpened: function (link) { Bus.openSettings(link); }
+        }
+    }
+
     SetCard {
         heading: qsTr("This machine")
         tone: page.tone
@@ -453,6 +547,17 @@ SetPage {
                 SetButton { text: qsTr("Welcome"); small: true; onClicked: Bus.openWelcome() }
                 SetButton { text: qsTr("Take the tour"); small: true; onClicked: Bus.openTour() }
             }
+        }
+
+        // about-more-1212: the screen this is shown on: its pixels, its size on the desk, how often it redraws
+        SetRow {
+            visible: page.screenLine !== ""
+            icon: "display"
+            title: qsTr("Display")
+            sub: page.screenSub
+            valueText: page.screenLine
+            navigates: true
+            onActivated: Bus.openSettings("display")
         }
 
         // one adapter per sentence: the caption shows the first, the hover text and Copy all of them

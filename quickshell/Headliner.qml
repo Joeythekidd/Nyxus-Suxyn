@@ -141,6 +141,7 @@ PanelWindow {
                   "s=\"${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/nyxus-desktop.sock\"; "
                   + "[ -S \"$s\" ] && printf 'CLEAR\\n' | socat -T1 - UNIX-CONNECT:\"$s\" >/dev/null 2>&1; true"]
     }
+    Process { id: deskDrop }
     TapHandler {
         acceptedButtons: Qt.RightButton
         gesturePolicy: TapHandler.ReleaseWithinBounds
@@ -155,14 +156,58 @@ PanelWindow {
         acceptedButtons: Qt.LeftButton
         onTapped: { deskClear.running = false; deskClear.running = true; }
     }
+    // Bare-desktop file drops (parity with LiveWall.qml): forwards local paths to nyxus-desktop --drop.
+    DropArea {
+        id: deskDropArea
+        anchors.fill: parent
+        visible: root.visible
+        enabled: root.visible && root.backingWindowVisible
+        function _decodeFileUrl(url) {
+            const m = /^file:\/\/(?:localhost)?(\/.*)$/.exec(String(url));
+            if (!m) return "";
+            const raw = m[1];
+            try {
+                return decodeURIComponent(raw);
+            } catch (_e) {
+                return raw.replace(/(?:%[0-9A-Fa-f]{2})+/g, (seq) => {
+                    try { return decodeURIComponent(seq); } catch (_e2) { return seq; }
+                });
+            }
+        }
+        onEntered: (drag) => {
+            if (!drag.hasUrls) drag.accepted = false;
+        }
+        onDropped: (drop) => {
+            if (!root.visible || !root.backingWindowVisible || !drop.hasUrls) return;
+            const files = [];
+            for (let i = 0; i < drop.urls.length; i++) {
+                const path = deskDropArea._decodeFileUrl(drop.urls[i]);
+                if (path !== "") files.push(path);
+            }
+            if (!files.length) return;
+            const mv = drop.proposedAction === Qt.MoveAction;
+            drop.acceptProposedAction();
+            deskDrop.command = ["nyxus-desktop", "--drop", mv ? "move" : "copy"].concat(files);
+            deskDrop.running = false;
+            deskDrop.running = true;
+        }
+    }
 
     // ── the two-stage window gate (WIP-245/249), Starlight.qml's exactly ─────
     property bool windowExposed: false
     onBackingWindowVisibleChanged: {
+        if (backingWindowVisible) Bus.skyGroundStamp += 1;             // multimon-skin-1213: SkyForeground restacks above
         if (backingWindowVisible) expose.restart();
         else { expose.stop(); windowExposed = false; }
     }
-    Component.onCompleted: if (root.backingWindowVisible) expose.restart()
+    Component.onCompleted: {
+        Bus.skyWindows += 1;                                           // login-sky-handoff-1213: the curtain waits for this window's first full frame
+        if (root.backingWindowVisible) expose.restart();
+    }
+    Component.onDestruction: {
+        if (root._paintedDone) Bus.skyPainted = Math.max(0, Bus.skyPainted - 1);
+        Bus.skyWindows = Math.max(0, Bus.skyWindows - 1);
+    }
     Timer {
         id: expose
         interval: 250
@@ -235,6 +280,28 @@ PanelWindow {
     // can, and so nothing has two definitions.
     readonly property bool _saving: skyItem._saving
     readonly property bool running: skyItem.running
+
+    // login-sky-handoff-1213: THE GALAXY IS PAINTED once the window is exposed (stars running), every picture the setting names (the four
+    // layers, the glass picture, the backdrop) has loaded (or failed: a missing file must never hold the login curtain), and two frames
+    // have been handed to the compositor after that (the first draws the pictures' textures, the second the layers over them). Then, once,
+    // this window tells Bus.skyPainted. LoginCurtain lifts on that; nothing else reads it.
+    property bool _paintedDone: false
+    property int _picsSettled: 0
+    property int _framesSince: 0
+    readonly property int _picsWanted: (root.skyLayers !== "" ? 4 : 0) + (root.skyGlassImage !== "" ? 1 : 0) + (root.backdrop !== "" ? 1 : 0)
+    readonly property bool _paintReady: root.windowExposed && root._picsSettled >= root._picsWanted
+    function _pic(st) { if (st === Image.Ready || st === Image.Error) root._picsSettled += 1; }
+    Connections {
+        target: (root._paintReady && !root._paintedDone) ? skyItem.Window.window : null
+        function onFrameSwapped() {
+            root._framesSince += 1;
+            if (root._framesSince >= 2 && !root._paintedDone) {
+                root._paintedDone = true;
+                Bus.skyPainted += 1;
+                console.info("[Headliner] galaxy painted at " + Date.now());
+            }
+        }
+    }
 
     HeadlinerSky {
         id: skyItem
@@ -318,6 +385,7 @@ PanelWindow {
             visible: root.skyGlassImage !== ""
             anchors.fill: parent
             source: root.skyGlassImage !== "" ? ("file://" + root.skyGlassImage) : ""
+            onStatusChanged: root._pic(status)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: false
@@ -352,8 +420,10 @@ PanelWindow {
                 asynchronous: true
                 cache: false
                 smooth: true
-                sourceSize.width: root.width
-                sourceSize.height: root.height
+                onStatusChanged: root._pic(status)
+                // perf-memory-1212: no sourceSize. Setting it stretches a small layer to the whole screen in RAM,
+                // and an empty layer is an 8x5 file: three of them cost 9 MB each for nothing. The GPU stretches
+                // them instead. Author a full layer at the screen's own size (the haze is 1920x1200).
             }
         }
     }
@@ -361,6 +431,7 @@ PanelWindow {
         anchors.fill: parent
         visible: root.backdrop !== "" && status === Image.Ready
         source: root.backdrop !== "" ? ("file://" + root.backdrop) : ""
+        onStatusChanged: root._pic(status)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: false

@@ -23,9 +23,9 @@ Item {
     readonly property real fallDrop: ds.fit ? Math.round(ds.room / 3) : 26
     readonly property real fallBlur: ds.fit ? Math.max(0, ds.room - ds.fallDrop) : 60
     readonly property real fallSide: ds.fit ? 0 : 18
-    RectangularShadow { visible: Theme.dsGlowA > 0; anchors.fill: parent; radius: ds.radius; spread: 0; blur: 28
+    SoftShadow { visible: Theme.dsGlowA > 0; anchors.fill: parent; radius: ds.radius; spread: 0; blur: 28
         color: Qt.rgba(Theme.accentIce.r, Theme.accentIce.g, Theme.accentIce.b, Theme.dsGlowA) }
-    RectangularShadow { visible: !ds.fit || ds.room > 0
+    SoftShadow { visible: !ds.fit || ds.room > 0
         anchors.fill: parent; anchors.topMargin: ds.fallDrop; anchors.leftMargin: ds.fallSide; anchors.rightMargin: ds.fallSide; anchors.bottomMargin: -ds.fallDrop
         radius: ds.radius; blur: ds.fallBlur; color: Qt.rgba(0, 0, 0, 0.8) }
     SmoothRect { visible: ds.crit; anchors.fill: parent; anchors.margins: -1; radius: ds.radius + 1; color: "transparent"

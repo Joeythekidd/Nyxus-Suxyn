@@ -108,17 +108,18 @@ Item {
         MbPool { visible: n.bleed; anchors.fill: parent; anchors.topMargin: tap.pressed && !n.current ? 1 : 0; kind: n.current ? "deep" : "none"; radius: 12; wear: false; reading: false
             feather: n.current ? [14, 6, 1] : Theme.mbHover; hover: n.hot; focused: n.focusRing || n.activeFocus }
         MbMark { visible: n.bleed; on: n.current }
-        SmoothRect { visible: !n.bleed && Theme.rose && n.current; anchors.fill: parent; radius: Theme.rPlate     // C1: analytic edge
-            color: Theme.mxBleed ? "transparent" : Theme.swaMatteControlHover; border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.threeBlacks ? Theme.swaTbOnFlat : Theme.swaMatteHairline }   // 12-11 Gate 2: the cream on-rim (was tbEdgeRaised)
-        LitRim { mx: Theme.mx; visible: !n.bleed && Theme.rose && n.current && Theme.threeBlacks && Theme.litRims; anchors.fill: parent; radius: Theme.rPlate; on: true }   // the kit: chosen = lit, not outlined
-        SmoothRect { 
-            visible: !Theme.rose
-            anchors.fill: parent
-            radius: Theme.r2
-            color: Theme.mxBleed ? "transparent" : n.current ? Theme.soften(Theme.swaAccent, 0.20) : "transparent"
-            border.width: n.current ? 1 : 0
-            border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWeave, 0.7)     // copper weave: the current entry's edge + tick, as in the Settings index
-        }
+        Loader { active: !n.bleed && Theme.rose && n.current; visible: active; anchors.fill: parent
+            sourceComponent: SmoothRect { radius: Theme.rPlate     // C1: analytic edge
+                color: Theme.mxBleed ? "transparent" : Theme.swaMatteControlHover; border.width: 1; border.color: Theme.mxBleed ? "transparent" : Theme.threeBlacks ? Theme.swaTbOnFlat : Theme.swaMatteHairline } }   // 12-11 Gate 2: the cream on-rim (was tbEdgeRaised)
+        Loader { active: !n.bleed && Theme.rose && n.current && Theme.threeBlacks && Theme.litRims; visible: active; anchors.fill: parent
+            sourceComponent: LitRim { mx: Theme.mx; radius: Theme.rPlate; on: true } }   // the kit: chosen = lit, not outlined
+        Loader { active: !Theme.rose; visible: active; anchors.fill: parent
+            sourceComponent: SmoothRect {
+                radius: Theme.r2
+                color: Theme.mxBleed ? "transparent" : n.current ? Theme.soften(Theme.swaAccent, 0.20) : "transparent"
+                border.width: n.current ? 1 : 0
+                border.color: Theme.mxBleed ? "transparent" : Theme.soften(Theme.swaWeave, 0.7)     // copper weave: the current entry's edge + tick, as in the Settings index
+            } }
         Rectangle {
             visible: n.current && !n.bleed
             x: 0
@@ -131,13 +132,12 @@ Item {
             // every app. Identity in the accent, unity in the material.
             color: Theme.rose ? (Theme.threeBlacks ? Theme.swaTbOnMark : n.winAccent) : Theme.swaWeave     // 12-11: the cream mark
         }
-        HoverWash {
-            visible: !n.bleed
-            anchors.fill: parent
-            radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
-            hovered: n.hot
-            pressed: tap.pressed && !n.current
-        }
+        Loader { active: !n.bleed; visible: active; anchors.fill: parent
+            sourceComponent: HoverWash {
+                radius: Theme.rose ? Theme.rPlate : Theme.r2; rose: Theme.rose
+                hovered: n.hot
+                pressed: tap.pressed && !n.current
+            } }
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: Theme.s5
@@ -192,14 +192,13 @@ Item {
                 renderType: Theme.textCrisp
             }
         }
-        SmoothRect {
-            anchors.fill: parent
-            radius: Theme.r2
-            visible: (n.focusRing || n.activeFocus) && !n.bleed
-            color: "transparent"
-            border.width: Theme.focusW
-            border.color: Theme.mxBleed ? Theme.swaRing(Theme.rose ? Theme.swaRingInk : Theme.soften(Theme.swaTokenAccentInteractive, Theme.focusA)) : Theme.rose ? Theme.swaRingInk : Theme.soften(Theme.swaTokenAccentInteractive, Theme.focusA)
-        }
+        Loader { active: (n.focusRing || n.activeFocus) && !n.bleed; visible: active; anchors.fill: parent
+            sourceComponent: SmoothRect {
+                radius: Theme.r2
+                color: "transparent"
+                border.width: Theme.focusW
+                border.color: Theme.mxBleed ? Theme.swaRing(Theme.rose ? Theme.swaRingInk : Theme.soften(Theme.swaTokenAccentInteractive, Theme.focusA)) : Theme.rose ? Theme.swaRingInk : Theme.soften(Theme.swaTokenAccentInteractive, Theme.focusA)
+            } }
         HoverHandler { id: hh; cursorShape: Qt.PointingHandCursor }
         TapHandler { id: tap; onTapped: n.tapped() }
     }

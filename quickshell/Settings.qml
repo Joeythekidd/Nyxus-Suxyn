@@ -558,7 +558,10 @@ FloatingWindow {
     // Click door is `Bus.openSettings` (flyout gear, `qs ipc call nyxus
     // settings`). This handler is the stills / preview door. Verb is
     // `engage`, not `show` — `qs ipc` eats `show` (see Screensaver.qml).
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "qmlsettings"
         function ready(): string { return "ready"; }
         // ALIGNMENT AND OVERFLOW of the open page, measured, not judged by eye: every row reports its
@@ -742,6 +745,7 @@ FloatingWindow {
             level: 1
             floorOn: true
             ground: Theme.surface
+            richGain: Theme.rdGlassGain      // readable-dark-1212: a panel this large lets its plum reach further (same peak)
         }
 
         RowLayout {
@@ -790,14 +794,15 @@ FloatingWindow {
                     // 12-11 BLACK FROM THE GLASS: the search field is a deep black pool, hover deepens, focus = a white ring
                     MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "deep"; radius: 12; wear: false; feather: [12, 5, 1]
                         hover: searchBoxHov.hovered || search.activeFocus; focused: search.activeFocus }
-                    RoseFace { visible: Theme.rose && !Theme.mxBleed; asField: true; anchors.fill: parent; roseRadius: Theme.rPlate; hot: searchBoxHov.hovered || search.activeFocus }
+                    Loader { active: Theme.rose && !Theme.mxBleed; visible: active; anchors.fill: parent
+                        sourceComponent: RoseFace { asField: true; roseRadius: Theme.rPlate; hot: searchBoxHov.hovered || search.activeFocus } }
                     HoverHandler { id: searchBoxHov }
-                    StartSlab {
-                        visible: !Theme.rose && !Theme.mxBleed
-                        anchors.fill: parent
-                        cornerRadius: Theme.r2; level: 1
-                        floorOn: true; ground: Theme.elevated
-                    }
+                    FieldRim { visible: Theme.mxBleed && !search.activeFocus; radius: 12; hot: searchBoxHov.hovered; focused: search.activeFocus }   // field-rest-edge-1212
+                    Loader { active: !Theme.rose && !Theme.mxBleed; visible: active; anchors.fill: parent
+                        sourceComponent: StartSlab {
+                            cornerRadius: Theme.r2; level: 1
+                            floorOn: true; ground: Theme.elevated
+                        } }
                     SetDisc {
                         x: Theme.s4 + 2; anchors.verticalCenter: parent.verticalCenter
                         disc: "edit-find"; glyph: "search"; size: 18
@@ -1092,7 +1097,7 @@ FloatingWindow {
                     anchors.fill: parent
 
                     // Home
-                    Loader {
+                    PageLoader {
                         anchors.fill: parent
                         active: win.currentCategory === ""
                         visible: active
@@ -1100,7 +1105,7 @@ FloatingWindow {
                     }
 
                     // a category's landing
-                    Loader {
+                    PageLoader {
                         anchors.fill: parent
                         active: win.currentCategory !== "" && win.currentKey === ""
                         visible: active
@@ -1147,6 +1152,8 @@ FloatingWindow {
                                              + pageLoader.source + ")");
                         }
                     }
+
+                    BuildPace { on: pageLoader.status === Loader.Loading }
 
                     Text {
                         renderType: Theme.textCrisp
@@ -1250,16 +1257,15 @@ FloatingWindow {
 
                         MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: hit.on ? "deep" : "none"; radius: Theme.r1; wear: false
                             feather: Theme.mbRow; hover: hitHov.hovered && !hit.on }
-                        RoseFace {
-                            bare: Theme.mxBleed
-                            plain: true; asRow: true; on: hit.on; pressed: rfTap2.pressed; hot: hitHov.hovered
-                            anchors.fill: parent
-                            radius: Theme.r1
-                            visible: (hit.on || hitHov.hovered) && !Theme.mxBleed
-                            color: Theme.soften(Theme.litLook[3], hit.on ? 0.35 : 0.2)
-                            border.width: hit.on ? 1 : 0
-                            border.color: Theme.soften(Theme.iceInk, 0.5)
-                        }
+                        Loader { active: (hit.on || hitHov.hovered) && !Theme.mxBleed; visible: active; anchors.fill: parent
+                            sourceComponent: RoseFace {
+                                bare: Theme.mxBleed
+                                plain: true; asRow: true; on: hit.on; pressed: rfTap2.pressed; hot: hitHov.hovered
+                                radius: Theme.r1
+                                color: Theme.soften(Theme.litLook[3], hit.on ? 0.35 : 0.2)
+                                border.width: hit.on ? 1 : 0
+                                border.color: Theme.soften(Theme.iceInk, 0.5)
+                            } }
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: Theme.s5
@@ -1349,6 +1355,10 @@ FloatingWindow {
             open: win.drawer === "notify"
             onCloseRequested: win.drawer = ""
         }
+
+        // the first time Settings opens, the page goes in on the frames after the first one, not all in it (settings-freeze-1212).
+        // Last in the surface: an item in front of the others would move the wear seeds
+        FirstFrame { slot: pageSlot; open: win.visible }
 
         // ══ keyboard ════════════════════════════════════════════════════
         // Ctrl+F search · Esc one level up (then close from Home) ·
@@ -1533,7 +1543,7 @@ FloatingWindow {
                         sub: qsTr("Anything on your network can reach this computer"); navigates: true; onActivated: win.openKey("firewall") }
                     SetRow { id: nDisk; available: homeFlick.diskKnown && Sys.diskPercent >= 90; icon: "disk"; title: qsTr("The disk is nearly full")
                         sub: homeFlick.diskKnown ? qsTr("%1 used").arg(Sys.diskText) : ""; navigates: true; onActivated: win.openKey("storage") }
-                    SetRow { id: nNet; available: NetWatch.portal; icon: "wifi"; title: qsTr("This network wants you to sign in"); sub: Sys.wifiName; navigates: true; onActivated: win.openKey("network") }
+                    SetRow { id: nNet; available: NetWatch.portal; icon: "wifi"; title: qsTr("This network wants you to sign in"); sub: Sys.wifiConnected ? Sys.wifiName : ""; navigates: true; onActivated: win.openKey("network") }
                 } }
                 // the things people flip most: the switch flips it here, the tile opens its page
                 Loader { Layout.fillWidth: true; active: Theme.mxBleed; visible: active; sourceComponent: SetCard {
@@ -1559,144 +1569,142 @@ FloatingWindow {
                     }
                 } }
 
-                SetCard {
-                    visible: !Theme.mxBleed
-                    heading: qsTr("Account")
-                    SetRow {
-                        // the machine facts arrive a moment after the window is made: a plain name until then,
-                        // never a blank title
-                        title: win.machineFact("realname") !== "" ? win.machineFact("realname")
-                               : (win.machineFact("user") !== "" ? win.machineFact("user") : qsTr("Your account"))
-                        sub: win.machineFact("admin") === "yes"
-                             ? qsTr("Local account · Administrator") : qsTr("Local account")
-                        implicitHeight: Theme.gramRowHero
-                        navigates: true
-                        onActivated: win.openKey("account")
-                        lead: SetAvatar {
-                            anchors.centerIn: parent
-                            size: 32
-                            source: win.machineFact("avatar")
-                            initials: win.initialsOf(win.machineFact("user"))
-                        }
-                    }
-                    SetRow {
-                        disc: "computer-laptop"
-                        title: win.machineFact("host") !== "" ? win.machineFact("host") : qsTr("This computer")
-                        sub: win.machineFact("model")
-                        valueText: qsTr("Rename")
-                        navigates: true
-                        onActivated: win.openKey("about")
-                    }
-                }
-
-                SetCard {
-                    visible: !Theme.mxBleed
-                    heading: qsTr("Status")
-                    SetRow {
-                        disc: win.protDisc
-                        icon: "shield"
-                        title: qsTr("Protection")
-                        // ONE LINE IN EVERY STATE (round 2): it was cut with an ellipsis whenever the
-                        // firewall was off. Short words, the Security page's own (Firewall on/off, an
-                        // encrypted volume, Secure Boot on/off); the detail is on that page.
-                        sub: !win.protProbed ? qsTr("Checking…")
-                             : (win.protFw ? qsTr("Firewall on") : qsTr("Firewall off"))
-                               + " · " + (win.protEnc ? qsTr("Encrypted volume") : qsTr("No encrypted volume"))
-                               + " · " + (win.protSb ? qsTr("Secure Boot on") : qsTr("Secure Boot off"))
-                        chip: !win.protProbed ? "" : (win.protScore === 3 ? qsTr("Secured")
-                                                                          : qsTr("%1 of 3 on").arg(win.protScore))
-                        chipTone: win.protScore === 3 ? "ok" : (win.protScore === 0 ? "hot" : "warn")
-                        implicitHeight: Theme.gramRowHero
-                        navigates: true
-                        chevron: false
-                        onActivated: win.openKey(!win.protFw ? "firewall" : (!win.protSb ? "secboot" : "security"))
-                    }
-                    SetRow {
-                        disc: "drive-harddisk"
-                        title: qsTr("Storage")
-                        sub: homeFlick.diskKnown ? Sys.diskText + qsTr(" used") : qsTr("Checking…")
-                        meter: homeFlick.diskKnown ? Sys.diskPercent / 100 : 0
-                        meterWarm: true
-                        valueText: homeFlick.diskKnown ? Sys.diskPercent + "%" : ""
-                        // the slot keeps the width of the widest value in both states (round 3): the
-                        // meter's track is the same length while "Checking…" and with the figures
-                        valueReserve: "100%"
-                        navigates: true
-                        onActivated: win.openKey("storage")
-                    }
-                    SetRow {
-                        disc: "system-software-update"
-                        title: qsTr("Updates")
-                        // "Up to date" only after a check has run (UpdateWatch.checkedAt, the same rule as
-                        // SetInstHome); a machine that never checked says so
-                        sub: UpdateWatch.count > 0 ? UpdateWatch.label
-                             : (UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked"))
-                        chip: UpdateWatch.count > 0 ? String(UpdateWatch.count) : ""
-                        chipTone: "warn"
-                        navigates: true
-                        onActivated: win.openKey("updates")
-                    }
-                }
-
-                SetCard {
-                    visible: !Theme.mxBleed
-                    heading: qsTr("Quick")
-                    SetRow {
-                        disc: "network-wireless"
-                        title: qsTr("Wi-Fi")
-                        // Sys.wifiName is "On" / "Off" when no network is joined: those are states, not names
-                        sub: !Sys.wifiOn ? qsTr("The wireless radio is off")
-                             : (Sys.wifiName && Sys.wifiName !== "On" && Sys.wifiName !== "Off" ? Sys.wifiName
-                                                                                                 : qsTr("Not connected"))
-                        chip: Sys.wifiOn ? qsTr("On") : qsTr("Off")
-                        chipTone: Sys.wifiOn ? "ok" : "dim"
-                        navigates: true
-                        onActivated: win.openKey("network")
-                    }
-                    SetRow {
-                        disc: "preferences-system-bluetooth"
-                        title: qsTr("Bluetooth")
-                        sub: !Sys.btOn ? qsTr("Off")
-                             : homeFlick.btConnected > 0 ? qsTr("On \u00b7 %1 connected").arg(homeFlick.btConnected)
-                                                         : qsTr("On · nothing connected")
-                        chip: Sys.btOn ? qsTr("On") : qsTr("Off")
-                        chipTone: Sys.btOn ? "ok" : "dim"
-                        navigates: true
-                        onActivated: win.openKey("bluetooth")
-                    }
-                    SetRow {
-                        disc: "preferences-desktop-theme"
-                        title: qsTr("Look")
-                        sub: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
-                        navigates: true
-                        onActivated: win.openKey("appearance")
-                    }
-                }
-
-                SetCard {
-                    visible: !Theme.mxBleed
-                    heading: qsTr("Rooms")
-                    Repeater {
-                        model: SettingsCatalog.categories
-                        delegate: SetRow {
-                            id: room
-                            required property var modelData
-                            readonly property int pages: SettingsCatalog.inCategory(room.modelData.id).length
-                            // Privacy & security wears the protection state's shield (round 2)
-                            disc: room.modelData.id === "privacy" ? win.protDisc
-                                                                  : (SetIcons.CATEGORY_DISC[room.modelData.id] || "")
-                            icon: SetIcons.CATEGORY_GLYPH[room.modelData.id] || "gear"
-                            title: room.modelData.title
-                            // System's caption is the approved Home's (round 2); the catalog's blurb for
-                            // it ends "power and storage" and is left as it is for its other readers
-                            sub: room.modelData.id === "system" ? qsTr("Display, sound, notifications, power and more")
-                                                                : room.modelData.blurb
-                            valueText: room.pages > 0 ? String(room.pages) : ""
+                Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+                    sourceComponent: SetCard {
+                        heading: qsTr("Account")
+                        SetRow {
+                            // the machine facts arrive a moment after the window is made: a plain name until then,
+                            // never a blank title
+                            title: win.machineFact("realname") !== "" ? win.machineFact("realname")
+                                   : (win.machineFact("user") !== "" ? win.machineFact("user") : qsTr("Your account"))
+                            sub: win.machineFact("admin") === "yes"
+                                 ? qsTr("Local account · Administrator") : qsTr("Local account")
+                            implicitHeight: Theme.gramRowHero
                             navigates: true
-                            onActivated: win.openCategory(room.modelData.id)
+                            onActivated: win.openKey("account")
+                            lead: SetAvatar {
+                                anchors.centerIn: parent
+                                size: 32
+                                source: win.machineFact("avatar")
+                                initials: win.initialsOf(win.machineFact("user"))
+                            }
                         }
-                    }
-                }
+                        SetRow {
+                            disc: "computer-laptop"
+                            title: win.machineFact("host") !== "" ? win.machineFact("host") : qsTr("This computer")
+                            sub: win.machineFact("model")
+                            valueText: qsTr("Rename")
+                            navigates: true
+                            onActivated: win.openKey("about")
+                        }
+                    } }
+
+                Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+                    sourceComponent: SetCard {
+                        heading: qsTr("Status")
+                        SetRow {
+                            disc: win.protDisc
+                            icon: "shield"
+                            title: qsTr("Protection")
+                            // ONE LINE IN EVERY STATE (round 2): it was cut with an ellipsis whenever the
+                            // firewall was off. Short words, the Security page's own (Firewall on/off, an
+                            // encrypted volume, Secure Boot on/off); the detail is on that page.
+                            sub: !win.protProbed ? qsTr("Checking…")
+                                 : (win.protFw ? qsTr("Firewall on") : qsTr("Firewall off"))
+                                   + " · " + (win.protEnc ? qsTr("Encrypted volume") : qsTr("No encrypted volume"))
+                                   + " · " + (win.protSb ? qsTr("Secure Boot on") : qsTr("Secure Boot off"))
+                            chip: !win.protProbed ? "" : (win.protScore === 3 ? qsTr("Secured")
+                                                                              : qsTr("%1 of 3 on").arg(win.protScore))
+                            chipTone: win.protScore === 3 ? "ok" : (win.protScore === 0 ? "hot" : "warn")
+                            implicitHeight: Theme.gramRowHero
+                            navigates: true
+                            chevron: false
+                            onActivated: win.openKey(!win.protFw ? "firewall" : (!win.protSb ? "secboot" : "security"))
+                        }
+                        SetRow {
+                            disc: "drive-harddisk"
+                            title: qsTr("Storage")
+                            sub: homeFlick.diskKnown ? Sys.diskText + qsTr(" used") : qsTr("Checking…")
+                            meter: homeFlick.diskKnown ? Sys.diskPercent / 100 : 0
+                            meterWarm: true
+                            valueText: homeFlick.diskKnown ? Sys.diskPercent + "%" : ""
+                            // the slot keeps the width of the widest value in both states (round 3): the
+                            // meter's track is the same length while "Checking…" and with the figures
+                            valueReserve: "100%"
+                            navigates: true
+                            onActivated: win.openKey("storage")
+                        }
+                        SetRow {
+                            disc: "system-software-update"
+                            title: qsTr("Updates")
+                            // "Up to date" only after a check has run (UpdateWatch.checkedAt, the same rule as
+                            // SetInstHome); a machine that never checked says so
+                            sub: UpdateWatch.count > 0 ? UpdateWatch.label
+                                 : (UpdateWatch.checkedAt > 0 ? qsTr("Up to date") : qsTr("Not checked"))
+                            chip: UpdateWatch.count > 0 ? String(UpdateWatch.count) : ""
+                            chipTone: "warn"
+                            navigates: true
+                            onActivated: win.openKey("updates")
+                        }
+                    } }
+
+                Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+                    sourceComponent: SetCard {
+                        heading: qsTr("Quick")
+                        SetRow {
+                            disc: "network-wireless"
+                            title: qsTr("Wi-Fi")
+                            sub: !Sys.wifiOn ? qsTr("The wireless radio is off")
+                                 : (Sys.wifiConnected ? Sys.wifiName : qsTr("Not connected"))
+                            chip: Sys.wifiOn ? qsTr("On") : qsTr("Off")
+                            chipTone: Sys.wifiOn ? "ok" : "dim"
+                            navigates: true
+                            onActivated: win.openKey("network")
+                        }
+                        SetRow {
+                            disc: "preferences-system-bluetooth"
+                            title: qsTr("Bluetooth")
+                            sub: !Sys.btOn ? qsTr("Off")
+                                 : homeFlick.btConnected > 0 ? qsTr("On \u00b7 %1 connected").arg(homeFlick.btConnected)
+                                                             : qsTr("On · nothing connected")
+                            chip: Sys.btOn ? qsTr("On") : qsTr("Off")
+                            chipTone: Sys.btOn ? "ok" : "dim"
+                            navigates: true
+                            onActivated: win.openKey("bluetooth")
+                        }
+                        SetRow {
+                            disc: "preferences-desktop-theme"
+                            title: qsTr("Look")
+                            sub: Theme.lookMagma ? qsTr("Magma") : qsTr("Glacier")
+                            navigates: true
+                            onActivated: win.openKey("appearance")
+                        }
+                    } }
+
+                Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+                    sourceComponent: SetCard {
+                        heading: qsTr("Rooms")
+                        Repeater {
+                            model: SettingsCatalog.categories
+                            delegate: SetRow {
+                                id: room
+                                required property var modelData
+                                readonly property int pages: SettingsCatalog.inCategory(room.modelData.id).length
+                                // Privacy & security wears the protection state's shield (round 2)
+                                disc: room.modelData.id === "privacy" ? win.protDisc
+                                                                      : (SetIcons.CATEGORY_DISC[room.modelData.id] || "")
+                                icon: SetIcons.CATEGORY_GLYPH[room.modelData.id] || "gear"
+                                title: room.modelData.title
+                                // System's caption is the approved Home's (round 2); the catalog's blurb for
+                                // it ends "power and storage" and is left as it is for its other readers
+                                sub: room.modelData.id === "system" ? qsTr("Display, sound, notifications, power and more")
+                                                                    : room.modelData.blurb
+                                valueText: room.pages > 0 ? String(room.pages) : ""
+                                navigates: true
+                                onActivated: win.openCategory(room.modelData.id)
+                            }
+                        }
+                    } }
             }
         }
     }

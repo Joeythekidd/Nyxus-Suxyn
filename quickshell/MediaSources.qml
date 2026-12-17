@@ -237,7 +237,7 @@ Item {
                         width: parent.width - x - 120
                         Text { width: parent.width; textFormat: Text.PlainText; text: (pl.p ? (pl.p.identity || pl.p.dbusName) : "") + (pl.ours ? qsTr(" (this app)") : ""); color: pl.p && pl.p.isPlaying ? Theme.swaTealInk : Theme.swaTextValue
                                font.family: Theme.fUi; font.pixelSize: Theme.tBody; font.weight: Font.DemiBold; elide: Text.ElideRight; renderType: Theme.textCrisp }
-                        Text { width: parent.width; textFormat: Text.PlainText; text: pl.p ? ([pl.p.trackTitle, pl.p.trackArtist].filter(function (x) { return !!x; }).join(" — ") || qsTr("No track details")) : ""
+                        Text { width: parent.width; textFormat: Text.PlainText; text: pl.p ? ([pl.p.trackTitle, pl.p.trackArtist].filter(function (x) { return !!x; }).join(" — ").substring(0, 512) || qsTr("No track details")) : ""
                                color: Theme.swaTextSoft; font.family: Theme.fUi; font.pixelSize: Theme.tLabel; elide: Text.ElideRight; renderType: Theme.textCrisp }
                     }
                     Row {

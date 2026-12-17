@@ -64,6 +64,12 @@ Singleton {
     // One file: the shell, the control center and this surface all describe
     // the same machine, so they must not each keep their own truth.
     readonly property string dir:  Quickshell.env("HOME") + "/.config/nyxus"
+
+    // proc-isolation (2026-12-05): the lock screen runs as its own Quickshell instance
+    // (lock-shell.qml, NYXUS_SHELL_ROLE=lock) and loads this store to READ its few settings.
+    // That instance is never a writer: no migration write, no backup, no save. The main shell
+    // stays the one writer, and the lock instance follows its writes through the file watch.
+    readonly property bool readOnly: Quickshell.env("NYXUS_SHELL_ROLE") === "lock"
     readonly property string path: dir + "/settings.json"
 
     // The whole parsed document. Read it through `value()`; do not mutate it
@@ -403,6 +409,15 @@ Singleton {
     }
 
     function _write() {
+        // The lock instance never writes (see `readOnly`). Drop the pending set so the file
+        // watch keeps following the main shell's writes instead of guarding a write that will
+        // never happen.
+        if (store.readOnly) {
+            store.dirty = false;
+            store._pendingValues = ({});
+            store.status = "";
+            return;
+        }
         // First write of the session goes the long way round, through mkdir.
         // Every later one is direct: the directory does not stop existing.
         if (!store._mkdirDone) {
@@ -500,7 +515,7 @@ Singleton {
                 // says so, and only after the backup is on disk.
                 var mig = Schema.migrate(parsed);
                 store.schemaVersion = mig.from;
-                if (mig.needed) {
+                if (mig.needed && !store.readOnly) {
                     var raw = "";
                     try { raw = String(file.text()); } catch (e2) { raw = ""; }
                     if (store._backup(raw, "bak-" + mig.from)) {

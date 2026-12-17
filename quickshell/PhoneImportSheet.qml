@@ -159,10 +159,10 @@ PhoneSheet {
                 anchors.fill: parent; anchors.margins: Theme.s5
                 spacing: Theme.s2
                 PhoneT { Layout.fillWidth: true; px: 11; mono: true; tone: 1; wrapMode: Text.WordWrap
-                      text: qsTr("Photos/") + "  " + is.cats.filter(function (c) { return c.key !== "Videos"; }).map(function (c) { return c.key; }).join(" · ") }
+                      text: qsTr("Phone/Photos & Videos/") + "  " + is.cats.filter(function (c) { return c.key !== "Videos"; }).map(function (c) { return c.key; }).join(" · ") }
                 PhoneT { px: 11; mono: true; tone: 2; text: "  └ " + qsTr("<category>/<year>/<year-month>/") }
-                PhoneT { px: 11; mono: true; tone: 1; text: qsTr("Videos/") + "  " + qsTr("<year>/<year-month>/") }
-                PhoneT { visible: !!is.msgs; Layout.fillWidth: true; wrapMode: Text.WordWrap; px: 11; mono: true; tone: 1; text: qsTr("Messages/") + "  " + qsTr("one folder per number, then one file per month") }
+                PhoneT { px: 11; mono: true; tone: 1; text: qsTr("Phone/Videos/") + "  " + qsTr("<year>/<year-month>/") }
+                PhoneT { visible: !!is.msgs; Layout.fillWidth: true; wrapMode: Text.WordWrap; px: 11; mono: true; tone: 1; text: qsTr("Phone/Messages/") + "  " + qsTr("one folder per number, then one file per month") }
                 PhoneT { visible: !!is.msgs; px: 11; mono: true; tone: 3
                       text: is.msgs ? qsTr("Messages: %1 month files").arg(PhoneHub.count(is.msgs.files)) : "" }
             }
@@ -248,13 +248,13 @@ PhoneSheet {
             visible: is.applied && !!is.msgs
             text: qsTr("Open Messages")
             icon: "mail"
-            onClicked: PhoneHub.openFolder(PhoneHub.vaultDir + "/Messages")
+            onClicked: PhoneHub.openFolder(PhoneHub.vaultDir + "/Phone/Messages")
         },
         SetButton {
             visible: is.applied
             text: qsTr("Open Photos")
             icon: "folder"
-            onClicked: PhoneHub.openFolder(PhoneHub.vaultDir + "/Photos")
+            onClicked: PhoneHub.openFolder(PhoneHub.vaultDir + "/Phone/Photos & Videos")
         },
         SetButton {
             visible: is.st === "failed" || is.st === "stopped" || (is.err !== "" && !is.running)

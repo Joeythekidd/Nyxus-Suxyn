@@ -26,7 +26,20 @@ function ring(g, S, p0, hot, k) {
     if (p > 0.0005) {
         g.lineCap = "butt"; g.lineWidth = 2 * u;
         if (hot) {
-            g.strokeStyle = white(1); g.beginPath(); g.arc(c, c, R, a0, ae); g.stroke();
+            if (k.hot && k.blend) {
+                // two-tone-1212: the white light turning the colour along its own length: white at the start (a little
+                // soft, as every arc starts), blending into the hot colour, which it has fully reached by the reading.
+                // Short steps, each its own colour (a canvas has no conic stroke); the white point at the tip stays white.
+                var m = Math.max(10, Math.min(48, Math.ceil(p * 56))), f0 = k.blend[0], f1 = k.blend[1];
+                for (var j = 0; j < m; j++) {
+                    var tj = (j + 0.5) / m, s = Math.max(0, Math.min(1, (tj - f0) / (f1 - f0))); s = s * s * (3 - 2 * s);
+                    var al = 0.55 + 0.45 * Math.min(1, tj / f0);
+                    g.strokeStyle = "rgba(" + Math.round(255 + (k.hot.r * 255 - 255) * s) + "," + Math.round(255 + (k.hot.g * 255 - 255) * s) + "," + Math.round(255 + (k.hot.b * 255 - 255) * s) + "," + al + ")";
+                    g.beginPath(); g.arc(c, c, R, a0 + sweep * p * j / m, a0 + sweep * p * Math.min(1, (j + 1.06) / m)); g.stroke();
+                }
+            } else {
+                g.strokeStyle = k.hot ? css(k.hot, 1) : white(1); g.beginPath(); g.arc(c, c, R, a0, ae); g.stroke();   // light-meaning-1212: hot has its colour
+            }
         } else {
             // target alpha along the lit length t (0..1): arc[0] -> arc[1] at `at` -> 1
             var n = Math.max(8, Math.min(40, Math.ceil(p * 48))), prev = 0;
@@ -74,8 +87,12 @@ function graph(c, w, h, g, k, x0) {
         }
         c.lineJoin = "round";
         if (s.tone === 0) {
-            var lg = c.createLinearGradient(xl, 0, xr, 0);
-            lg.addColorStop(0, white(k.line[0])); lg.addColorStop(k.at, white(k.line[1])); lg.addColorStop(1, white(1));
+            var lg = c.createLinearGradient(xl, 0, xr, 0), gHot = false;
+            if (k.blend && k.hot && g.legend)       // two-tone-1212: a reading that runs hot: its line turns the colour as it reaches now
+                for (var li = 0; li < g.legend.length; li++) if (g.legend[li].tone === 0 && (g.legend[li].band || 0) >= 1) gHot = true;
+            lg.addColorStop(0, white(k.line[0])); lg.addColorStop(k.at, white(gHot ? Math.max(k.line[1], 0.85) : k.line[1]));
+            if (gHot) lg.addColorStop(0.82, white(1));      // white for most of its length: the colour arrives over the last stretch only
+            lg.addColorStop(1, gHot ? css(k.hot, 1) : white(1));
             c.setLineDash([]); c.lineCap = "butt"; c.lineWidth = 1.3; c.strokeStyle = lg; c.stroke();
         } else {
             c.setLineDash(s.tone === 1 ? [1, 3] : [1, 6]); c.lineCap = "round"; c.lineWidth = 1; c.strokeStyle = css(k.t2, 1); c.stroke();
@@ -99,7 +116,11 @@ function spark(c, P, W, H, hot, k, d) {
         c.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6, p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6, p2[0], p2[1]);
     }
     var lg = c.createLinearGradient(P[0][0], 0, P[n - 1][0], 0);
-    lg.addColorStop(0, white(hot ? 1 : k.line[0])); lg.addColorStop(k.at, white(hot ? 1 : k.line[1])); lg.addColorStop(1, white(1));
+    if (hot && k.hot) {     // two-tone-1212: hot is the white line turning the colour as it reaches the newest reading
+        lg.addColorStop(0, white(0.70)); lg.addColorStop(k.at, white(1)); lg.addColorStop(0.82, white(1)); lg.addColorStop(1, css(k.hot, 1));
+    } else {
+        lg.addColorStop(0, white(hot ? 1 : k.line[0])); lg.addColorStop(k.at, white(hot ? 1 : k.line[1])); lg.addColorStop(1, white(1));
+    }
     c.lineJoin = "round"; c.lineCap = "butt"; c.lineWidth = 1.3 * d; c.strokeStyle = lg; c.stroke();
     var ex = P[n - 1][0], ey = P[n - 1][1];
     c.fillStyle = "#000000"; c.beginPath(); c.arc(ex, ey, 4.5 * d, 0, 2 * Math.PI); c.fill();
@@ -131,7 +152,13 @@ function cores(c, w, h, cs, k) {
             rrect(c, mx, 0, mw, h, mr); c.fill();
             var mv = Math.max(0, Math.min(1, cs[m])), mh = Math.max(2, Math.round(mv * h));
             var mg = c.createLinearGradient(0, h, 0, h - mh);
-            mg.addColorStop(0, white(0.55)); mg.addColorStop(1, white(0.95));
+            if (k.coreHot > 0 && k.hot && mv >= k.coreHot) {
+                // two-tone-1212 (the owner: "when they're used should those change color as well?"): a core that runs flat
+                // out is the same white light turning the colour, foot to top; a core that is only busy stays white.
+                mg.addColorStop(0, white(0.55)); mg.addColorStop(0.30, white(0.95)); mg.addColorStop(1, css(k.hot, 1));
+            } else {
+                mg.addColorStop(0, white(0.55)); mg.addColorStop(1, white(0.95));
+            }
             c.fillStyle = mg; rrect(c, mx, h - mh, mw, mh, Math.min(mr, mh / 2)); c.fill();
         }
         return;
@@ -216,4 +243,69 @@ function eclipse(g, S, p0, k) {
     var tx = c + R * Math.cos(tip), ty = c + R * Math.sin(tip);
     g.fillStyle = white(0.16 * (1 - full)); g.beginPath(); g.arc(tx, ty, lw * 2.1, 0, 2 * Math.PI); g.fill();
     g.fillStyle = white(1); g.beginPath(); g.arc(tx, ty, lw * (1.05 - 0.55 * full), 0, 2 * Math.PI); g.fill();
+}
+
+// clock-dial-1212: THE DIAL - a full watch face on `S` px, in two layers so that a running clock repaints little.
+// dialBezel: the minute ticks (the majors longer and brighter) and the thin track. The ticks the light has passed
+//   are lit, so the face reads even at a glance. o = { frac, ticks (60), majors (12), dim, marks: [fractions] };
+//   a mark is a short stroke outside the track (a lap, an alarm).
+// dialArc: the lit arc, clockwise from 12 o'clock for o.frac of the circle, built as every arc in this kit is
+//   built (faint where it starts, solid white at the reading, a white point ringed in black at the tip). With
+//   o.tone "hot" or "bad" and k.blend, the white turns the colour along its own length (two-tone-1212).
+//   k = { trk, hot, bad (colours), blend: [from, to] | null, arc: [a0, aMid], at }
+function dialR(S) { return S / 2 - 13 * (S / 240) - 2; }
+function dialBezel(g, S, o, k) {
+    var c = S / 2, u = S / 240, R = dialR(S), a0 = -Math.PI / 2, T = 2 * Math.PI, i, a;
+    var p = Math.max(0, Math.min(1, o.frac || 0)), dimA = o.dim ? 0.6 : 1;
+    var n = o.ticks || 60, per = Math.max(1, Math.round(n / (o.majors || 12)));
+    g.lineCap = "butt";
+    for (i = 0; i < n; i++) {
+        var major = (i % per) === 0, lit = p > 0 && i / n <= p + 1e-6;
+        a = a0 + T * i / n;
+        var r0 = R - (major ? 15 : 11) * u, r1 = R - 6 * u;
+        g.lineWidth = Math.max(1, (major ? 1.6 : 1) * u);
+        g.strokeStyle = white((major ? (lit ? 0.92 : 0.44) : (lit ? 0.56 : 0.20)) * dimA);
+        g.beginPath(); g.moveTo(c + r0 * Math.cos(a), c + r0 * Math.sin(a)); g.lineTo(c + r1 * Math.cos(a), c + r1 * Math.sin(a)); g.stroke();
+    }
+    g.lineWidth = 2.4 * u; g.strokeStyle = css(k.trk, 1); g.beginPath(); g.arc(c, c, R, 0, T); g.stroke();
+    var ms = o.marks || [];
+    g.lineCap = "round"; g.lineWidth = Math.max(1.5, 1.8 * u); g.strokeStyle = white(0.9 * dimA);
+    for (i = 0; i < ms.length; i++) {
+        a = a0 + T * ms[i];
+        g.beginPath(); g.moveTo(c + (R + 5 * u) * Math.cos(a), c + (R + 5 * u) * Math.sin(a)); g.lineTo(c + (R + 10 * u) * Math.cos(a), c + (R + 10 * u) * Math.sin(a)); g.stroke();
+    }
+}
+function dialArc(g, S, o, k) {
+    var c = S / 2, u = S / 240, R = dialR(S), a0 = -Math.PI / 2, T = 2 * Math.PI;
+    var p = Math.max(0, Math.min(1, o.frac || 0)), dimA = o.dim ? 0.6 : 1, ae = a0 + T * p;
+    var col = o.tone === "bad" ? k.bad : o.tone === "hot" ? k.hot : null;
+    if (p > 0.0005) {
+        g.lineCap = "butt"; g.lineWidth = 3 * u;
+        var n = Math.max(10, Math.min(56, Math.ceil(p * 72))), i;
+        if (col && k.blend) {
+            var f0 = k.blend[0], f1 = k.blend[1];
+            for (i = 0; i < n; i++) {
+                var tj = (i + 0.5) / n, s = Math.max(0, Math.min(1, (tj - f0) / (f1 - f0))); s = s * s * (3 - 2 * s);
+                var al = (0.55 + 0.45 * Math.min(1, tj / f0)) * dimA;
+                g.strokeStyle = "rgba(" + Math.round(255 + (col.r * 255 - 255) * s) + "," + Math.round(255 + (col.g * 255 - 255) * s) + "," + Math.round(255 + (col.b * 255 - 255) * s) + "," + al + ")";
+                g.beginPath(); g.arc(c, c, R, a0 + T * p * i / n, a0 + T * p * Math.min(1, (i + 1.06) / n)); g.stroke();
+            }
+        } else if (col) {
+            g.strokeStyle = css(col, dimA); g.beginPath(); g.arc(c, c, R, a0, ae); g.stroke();
+        } else {
+            var prev = 0;
+            for (i = 0; i < n; i++) {
+                var t = i / n, tm = (i + 0.5) / n;
+                var A = (tm <= k.at ? k.arc[0] + (k.arc[1] - k.arc[0]) * (tm / k.at) : k.arc[1] + (1 - k.arc[1]) * ((tm - k.at) / (1 - k.at))) * dimA;
+                var al2 = prev >= 0.999 ? 1 : 1 - (1 - A) / (1 - prev);
+                if (al2 > 0.0005) { g.strokeStyle = white(al2); g.beginPath(); g.arc(c, c, R, a0 + T * p * t, ae); g.stroke(); }
+                prev = A;
+            }
+        }
+    }
+    if (p > 0.0005 || o.tip) {
+        var tx = c + R * Math.cos(ae), ty = c + R * Math.sin(ae);
+        g.fillStyle = "rgb(0,0,0)"; g.beginPath(); g.arc(tx, ty, 6.2 * u, 0, T); g.fill();
+        g.fillStyle = white(o.dim ? 0.75 : 1); g.beginPath(); g.arc(tx, ty, 4 * u, 0, T); g.fill();
+    }
 }

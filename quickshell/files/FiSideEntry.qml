@@ -105,9 +105,12 @@ Item {
         anchors.rightMargin: Theme.s5
         anchors.bottomMargin: Theme.s3
         height: 3
+        // 12-12 the kit's bar: a drive that is nearly full turns the hot colour, the same as every other reading
+        MbBar { visible: Theme.mxBleed; anchors.fill: parent; value: Math.min(1, se.meter); full: se.meter > 0.9 }
         // polish-1207 P3: the one track token (was soften(washDim, .18), a line you could not see the fill in)
-        Rectangle { anchors.fill: parent; radius: 1.5; color: Theme.swaMatteTrackOff }
+        Rectangle { visible: !Theme.mxBleed; anchors.fill: parent; radius: 1.5; color: Theme.swaMatteTrackOff }
         Rectangle {
+            visible: !Theme.mxBleed
             width: Math.max(2, Math.round(parent.width * Math.min(1, se.meter)))
             height: parent.height
             radius: 1.5

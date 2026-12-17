@@ -246,18 +246,44 @@ SetPage {
             SetButton { text: qsTr("Appearance"); icon: "brush"; onClicked: Bus.openSettings("appearance") }
         }
     }
+    // ══ settings-centrepieces-1212 · the specimen, and choosing a face by eye ══
+    property string faceKind: "ui"          // which face the tiles choose: "ui" (interface) | "mono" (code)
     SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Type")
-        tone: page.tone
-
-        SetRow {
-            icon: "type"
-            minH: 70
-            title: qsTr("%1 · %2 pt").arg(page.family).arg(page.size)
-            sub: qsTr("Monospace %1 · scale %2%").arg(page.mono).arg(Math.round(page.textScale * 100))
+        visible: Theme.mxBleed
+        heading: qsTr("Specimen"); bare: true
+        SetTypeSpecimen {
+            family: page.family; mono: page.mono
+            basePx: Math.round(page.size * 1.333 * page.textScale)
         }
     }
+    SetCard {
+        visible: Theme.mxBleed && page.probed && page.families.length > 0
+        heading: qsTr("Choose by eye"); bare: true
+        SetChoice {
+            Layout.leftMargin: Theme.s6
+            options: [ { value: "ui", label: qsTr("Interface") }, { value: "mono", label: qsTr("Code") } ]
+            defaultValue: "ui"
+            onChosen: function (v) { page.faceKind = String(v); }
+        }
+        SetFacePick {
+            key: page.faceKind === "mono" ? "ui_font_mono" : "ui_font_family"
+            defaultValue: page.faceKind === "mono" ? "JetBrainsMono Nerd Font" : "Inter"
+            options: page.faceKind === "mono" ? page.monoFamilies : page.families
+            sample: page.faceKind === "mono" ? "0O 1lI {} => !=" : "Aa Bb Cc 0123"
+        }
+    }
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Type")
+            tone: page.tone
+
+            SetRow {
+                icon: "type"
+                minH: 70
+                title: qsTr("%1 · %2 pt").arg(page.family).arg(page.size)
+                sub: qsTr("Monospace %1 · scale %2%").arg(page.mono).arg(Math.round(page.textScale * 100))
+            }
+        } }
 
     // ══ TYPEFACE ═══════════════════════════════════════════════════════
     // Each family is ONE row with its picker in the row (audit fonts H2: the pickers sat under

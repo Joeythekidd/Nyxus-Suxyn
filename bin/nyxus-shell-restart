@@ -79,11 +79,17 @@ for _ in $(seq 1 100); do
   new=""
 done
 [[ -n "$new" ]] || { say "no new qs after 20 s — check ~/.cache/nyxus/shell.log"; exit 1; }
-wl="$(envof "$new" WAYLAND_DISPLAY)"
 for _ in $(seq 1 60); do
-  [[ "$(WAYLAND_DISPLAY="$wl" timeout 3 qs -p "$QS_CONFIG" ipc call lock ready 2>/dev/null | tail -n1)" == "ready" ]] \
-    && { say "new qs $new is up and its lock answers ready"; exit 0; }
+  # Look again every time: just before it starts the shell the supervisor runs a short `qs list`, which is a
+  # qs under it too. Taken for the new shell it left an empty display here and a false "did not answer".
+  new="$(live_qs_pid)" || { sleep 0.5; continue; }
+  wl="$(envof "$new" WAYLAND_DISPLAY)"
+  # proc-isolation (2026-12-05): the lock lives in its own process now; the main shell keeps
+  # only `lock state` (a mirror). Either answer proves the new shell is up and serving IPC.
+  st="$(WAYLAND_DISPLAY="$wl" timeout 3 qs -p "$QS_CONFIG" ipc call lock state 2>/dev/null | tail -n1)"
+  [[ "$st" == "open" || "$st" == "locked" ]] \
+    && { say "new qs $new is up and answers IPC (lock state: $st)"; exit 0; }
   sleep 0.5
 done
-say "new qs $new started but the lock IPC did not answer ready in 30 s (guard will fall back to hyprlock)"
+say "new qs ${new:-(gone)} started but did not answer IPC in 30 s — check ~/.cache/nyxus/shell.log"
 exit 1

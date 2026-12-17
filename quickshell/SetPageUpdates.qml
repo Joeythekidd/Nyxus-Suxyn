@@ -522,74 +522,74 @@ SetPage {
     }
 
     // ══ UPDATES ════════════════════════════════════════════════════════
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Updates")
-        tone: page.tone
-        note: page.checkNote !== "" ? page.checkNote
-              : qsTr("Checking changes nothing on your computer. A snapshot is taken automatically before anything is installed.")
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Updates")
+            tone: page.tone
+            note: page.checkNote !== "" ? page.checkNote
+                  : qsTr("Checking changes nothing on your computer. A snapshot is taken automatically before anything is installed.")
 
-        SetRow {
-            disc: "system-software-update"
-            icon: "refresh"
-            implicitHeight: Theme.gramRowHero
-            title: page.updating ? qsTr("Installing updates")
-                 : !page.checked ? qsTr("Checking for updates")
-                 : page.checkNote !== "" ? qsTr("Updates could not be checked")
-                 : page._pendingTotal === 0 ? qsTr("Everything is up to date")
-                 : page.plural(page._pendingTotal, qsTr("1 update is waiting"), qsTr("%1 updates are waiting"))
-            sub: page.updating ? qsTr("The installer's output is shown below")
-                 : !page.checked ? qsTr("Looking at what is waiting · nothing is changed")
-                 : page.checkNote !== "" ? qsTr("Nothing has been checked or changed")
-                 : qsTr("%1 · %2 · checked at %3")
-                       .arg(page.plural(page.archPending.length, qsTr("1 system package"), qsTr("%1 system packages")))
-                       .arg(page.plural(page.nyxPending, qsTr("1 Nyxus update"), qsTr("%1 Nyxus updates")))
-                       .arg(page.checkedAt)
-            chip: page.updating ? qsTr("Installing")
-                : !page.checked ? qsTr("Checking")
-                : page.checkNote !== "" ? qsTr("Not checked")
-                : page._pendingTotal === 0 ? qsTr("Up to date") : qsTr("%1 waiting").arg(page._pendingTotal)
-            chipTone: page.updating || !page.checked ? "dim" : (page.checkNote !== "" || page._pendingTotal > 0 ? "warn" : "ok")
-        }
+            SetRow {
+                disc: "system-software-update"
+                icon: "refresh"
+                implicitHeight: Theme.gramRowHero
+                title: page.updating ? qsTr("Installing updates")
+                     : !page.checked ? qsTr("Checking for updates")
+                     : page.checkNote !== "" ? qsTr("Updates could not be checked")
+                     : page._pendingTotal === 0 ? qsTr("Everything is up to date")
+                     : page.plural(page._pendingTotal, qsTr("1 update is waiting"), qsTr("%1 updates are waiting"))
+                sub: page.updating ? qsTr("The installer's output is shown below")
+                     : !page.checked ? qsTr("Looking at what is waiting · nothing is changed")
+                     : page.checkNote !== "" ? qsTr("Nothing has been checked or changed")
+                     : qsTr("%1 · %2 · checked at %3")
+                           .arg(page.plural(page.archPending.length, qsTr("1 system package"), qsTr("%1 system packages")))
+                           .arg(page.plural(page.nyxPending, qsTr("1 Nyxus update"), qsTr("%1 Nyxus updates")))
+                           .arg(page.checkedAt)
+                chip: page.updating ? qsTr("Installing")
+                    : !page.checked ? qsTr("Checking")
+                    : page.checkNote !== "" ? qsTr("Not checked")
+                    : page._pendingTotal === 0 ? qsTr("Up to date") : qsTr("%1 waiting").arg(page._pendingTotal)
+                chipTone: page.updating || !page.checked ? "dim" : (page.checkNote !== "" || page._pendingTotal > 0 ? "warn" : "ok")
+            }
 
-        SetRow {
-            icon: "search"
-            title: qsTr("Check for updates")
-            sub: page.autoCheck ? (page.checkEvery !== "" ? qsTr("Also checked in the background %1").arg(page.checkEvery)
-                                                        : qsTr("Also checked in the background"))
-                                : qsTr("Background checking is off · check here when you want")
+            SetRow {
+                icon: "search"
+                title: qsTr("Check for updates")
+                sub: page.autoCheck ? (page.checkEvery !== "" ? qsTr("Also checked in the background %1").arg(page.checkEvery)
+                                                            : qsTr("Also checked in the background"))
+                                    : qsTr("Background checking is off · check here when you want")
 
-            Row {   // a hidden control takes no room in the row (batch 4)
-                SetButton {
-                    visible: !page.updating
-                    text: qsTr("Check now")
-                    tone: page.tone
-                    busy: checker.running || nyxChecker.running
-                    busyText: qsTr("Checking…")
-                    onClicked: { page.check(); fw.running = true; }
+                Row {   // a hidden control takes no room in the row (batch 4)
+                    SetButton {
+                        visible: !page.updating
+                        text: qsTr("Check now")
+                        tone: page.tone
+                        busy: checker.running || nyxChecker.running
+                        busyText: qsTr("Checking…")
+                        onClicked: { page.check(); fw.running = true; }
+                    }
                 }
             }
-        }
 
-        // Shown only when there is something to install (it was a red button with nothing behind it)
-        SetRow {
-            visible: page.canInstall || page.updating
-            icon: "dl"
-            title: qsTr("Install updates")
-            sub: page.snapBefore ? qsTr("Takes a snapshot first, then installs everything listed below · asks for your password")
-                                 : qsTr("Installs everything listed below · Snapshot first is off · asks for your password")
+            // Shown only when there is something to install (it was a red button with nothing behind it)
+            SetRow {
+                visible: page.canInstall || page.updating
+                icon: "dl"
+                title: qsTr("Install updates")
+                sub: page.snapBefore ? qsTr("Takes a snapshot first, then installs everything listed below · asks for your password")
+                                     : qsTr("Installs everything listed below · Snapshot first is off · asks for your password")
 
-            SetButton {
-                text: qsTr("Install")
-                tone: page.tone
-                danger: true
-                confirmText: page.snapBefore ? qsTr("Install now · snapshot first") : qsTr("Install now · no snapshot")
-                busy: page.updating
-                busyText: qsTr("Installing…")
-                onClicked: page.runUpdate()
+                SetButton {
+                    text: qsTr("Install")
+                    tone: page.tone
+                    danger: true
+                    confirmText: page.snapBefore ? qsTr("Install now · snapshot first") : qsTr("Install now · no snapshot")
+                    busy: page.updating
+                    busyText: qsTr("Installing…")
+                    onClicked: page.runUpdate()
+                }
             }
-        }
-    }
+        } }
 
     SetCard {
         heading: qsTr("System packages")

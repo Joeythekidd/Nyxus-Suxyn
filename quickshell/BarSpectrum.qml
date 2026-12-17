@@ -358,19 +358,30 @@ Item {
     property bool _texDirty: false
     Timer {
         id: clock
-        interval: 13
+        interval: root._flipping ? Math.max(26, Theme.qualityCfg.viz_ms) : Theme.qualityCfg.viz_ms   // 26 / 13 on the full tier
         repeat: true
         running: root.liveT > 0.004
         onRunningChanged: if (running) root._tickAt = Date.now()
         onTriggered: {
-            const now = Date.now();
-            root.time += Math.min(0.1, Math.max(0, (now - root._tickAt) / 1000));
-            root._tickAt = now;
-            if (root.kickS !== Beat.kick) root.kickS = Beat.kick;
-            if (root.pulseS !== Beat.pulse) root.pulseS = Beat.pulse;
-            if (root.energyS !== Beat.energy) root.energyS = Beat.energy;
-            if (root._texDirty) { root._texDirty = false; specTex.requestPaint(); }
+            root._flipping = false;
+            root._tick();
         }
+    }
+    // ── ONE FRAME PER FLIP (Q-002, 2026-12-12) ──
+    // While the two feeds take turns every flip is drawn at once (~92 a second), and the 13 ms clock beside them
+    // asked for ~55 more frames that only moved the wobble: together the bar window presented at the panel's 165.
+    // Now a flip IS a tick, so the motion rides on frames that are drawn anyway, and the timer only fills in when
+    // no flip came for 26 ms. Every flip is still shown. ⚠ Do not cap this to one feed's rate: ~47 and ~45 a second
+    // sampled on one clock shows only the one, then only the other, about twice a second.
+    property bool _flipping: false
+    function _tick() {
+        const now = Date.now();
+        root.time += Math.min(0.1, Math.max(0, (now - root._tickAt) / 1000));
+        root._tickAt = now;
+        if (root.kickS !== Beat.kick) root.kickS = Beat.kick;
+        if (root.pulseS !== Beat.pulse) root.pulseS = Beat.pulse;
+        if (root.energyS !== Beat.energy) root.energyS = Beat.energy;
+        if (root._texDirty) { root._texDirty = false; root._upload(); }
     }
     Connections {
         target: Beat
@@ -380,37 +391,13 @@ Item {
         }
     }
 
-    // ── the spectrum texture · the CPU's whole per-frame job ────────────
-    // levels → one row of grey pixels. The shader's linear filter turns
-    // 384 texels (or the cava fallback's 12 — TRK-3716 closes here) into
-    // however many columns the width affords, with no second constant.
-    // ⚠ THREE TRAPS LIVE IN THIS ONE CANVAS, ALL MEASURED IN THE NESTED
-    // HARNESS (dbg probes, 2026-09-02), so the next lane does not re-run
-    // the hour:
-    //   1. `putImageData` paints NOTHING in this Canvas implementation —
-    //      its own on-screen strip rendered empty while the identical
-    //      levels drawn with fillRect rendered fine. fillRect only.
-    //   2. A hidden Canvas (`visible: false`, and `opacity: 0` too) never
-    //      RASTERIZES — the paint pipeline is gated on visibility,
-    //      separately from scene-graph rendering — so any sampler over it
-    //      reads all zero. It must stay `visible: true`, parked OUTSIDE
-    //      the item so the surface clips it away; an off-window item
-    //      still rasterizes (proven in the same probe).
-    //   3. The texture crosses via an explicit ShaderEffectSource. (A
-    //      `layer.enabled` canvas also worked on-screen, but the SES is
-    //      the arrangement proven off-screen.)
-    // The 256 grey fill styles, built once — Qt.rgba per column per frame
-    // was 384 QColor allocations 47 times a second, and the canvas raster
-    // is CPU work (measured: the display path, canvas included, was the
-    // bulk of the feature's cost; the engine feed itself is 5.7 pp).
-    readonly property var _greys: {
-        const out = new Array(256);
-        for (let i = 0; i < 256; i++) {
-            const h = i.toString(16).padStart(2, "0");
-            out[i] = "#" + h + h + h;
-        }
-        return out;
-    }
+    // ── the spectrum upload · the CPU's whole per-frame job ─────────────
+    // levels + peaks → 2 × 384 bytes, three to a float, in sixteen mat4 uniforms (`sp0`..`spF` on the effect below).
+    // Q-002, 2026-12-12: until then a 384×2 Canvas was painted with 768 one-pixel fillRects per update and read as a
+    // texture (0.9 ms of CPU each, measured; this is 0.2). The bytes are the same ones those pixels held, and the
+    // shader's specRow() blends between columns with the weights the sampler used, so the picture is the same.
+    // ⚠ If a texture ever comes back here: a live ShaderEffectSource makes Qt present every update twice, a Canvas
+    // hands its own texture over UNFILTERED, and `putImageData` paints nothing in this Canvas.
 
     // ── THE PEAK HOLD · one extra row, and it is the CPU's only new job ──
     //                                                          TRK-3778
@@ -532,35 +519,30 @@ Item {
     readonly property real _spCurve: 0.62
     property var _disp: []
 
-    Canvas {
-        id: specTex
-        x: -width - 16
-        y: 0
-        width: Math.max(1, root.levels.length)
-        // TWO rows: 0 = level, 1 = peak hold. Texel centres of a 2-row
-        // texture are v = 0.25 / 0.75, and the shader samples exactly there,
-        // so linear filtering returns each row unmixed — the rows cannot
-        // bleed into each other however the sampler is configured.
-        height: 2
-        visible: true
-        onPaint: {
-            const ctx = getContext("2d");
-            ctx.clearRect(0, 0, width, height);
-            const n = root.levels.length;
-            const g = root._greys;
-            const pk = root._peaks;
-            const ds = root._disp;
-            for (let i = 0; i < n; i++) {
-                const raw = i < ds.length ? ds[i] : root.levels[i];
-                const v = Math.min(1, Math.max(0, raw));
-                ctx.fillStyle = g[Math.round(v * 255)];
-                ctx.fillRect(i, 0, 1, 1);
-                const p = i < pk.length ? pk[i] : 0;
-                ctx.fillStyle = g[Math.round(Math.min(1, Math.max(0, p)) * 255)];
-                ctx.fillRect(i, 1, 1, 1);
+    // With music up, `levels` alternates between the engine's 384 columns and the fallback's 12, ~80 times a second.
+    // A changed width is uploaded at once, the same width on the clock's tick.
+    property bool _wide: false
+    property int _specN: 1           // columns in the upload the shader holds
+    function _upload() {
+        const n = Math.min(384, root.levels.length);
+        for (let row = 0; row < 2; row++) {
+            const a = row === 0 ? root._disp : root._peaks;
+            for (let i = 0, m = row * 8; i < Math.max(1, n); m++) {
+                const f = [];
+                for (let k = 0; k < 16; k++) {
+                    let v = 0;
+                    for (let e = i + 3; i < e; i++)
+                        v = v * 256 + (i < n ? Math.round(Math.min(1, Math.max(0, a[i])) * 255) : 0);
+                    f.push(v);
+                }
+                fx[root._spNames[m]] = Qt.matrix4x4(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7],
+                                                    f[8], f[9], f[10], f[11], f[12], f[13], f[14], f[15]);
             }
         }
+        root._specN = Math.max(1, n);
     }
+    readonly property var _spNames: ["sp0", "sp1", "sp2", "sp3", "sp4", "sp5", "sp6", "sp7",
+                                     "sp8", "sp9", "spA", "spB", "spC", "spD", "spE", "spF"]
     // Every SECOND wire frame (23.4 Hz level updates). The wire is already
     // half the analysis rate for the same reason (TRK-3697's measured
     // 41→22 pp); the eye's sense of rate comes from the shader's own 60 fps
@@ -601,19 +583,18 @@ Item {
         }
         root._disp = ds;
         root._peaks = pk;
-        // the texture is repainted on the clock's next tick (every other spectrum, as before)
+        const wide = n >= 64, w = Math.max(1, n);
+        const turned = wide !== root._wide || w !== root._specN;
+        root._wide = wide;
+        if (turned) {
+            root._upload();
+            if (clock.running) { root._flipping = true; root._tick(); clock.restart(); }
+        }
+        // uploaded on the clock's next tick (every other spectrum, as before)
         if (n === 0 || (root._paintGate++ & 1) === 0) {
             if (clock.running) root._texDirty = true;
-            else specTex.requestPaint();
+            else root._upload();
         }
-    }
-
-    ShaderEffectSource {
-        id: specSrc
-        sourceItem: specTex
-        live: true
-        smooth: true
-        visible: false
     }
 
     // Tokens cross to the GPU as vec4s, the same shape GlassEdge uses.
@@ -852,7 +833,24 @@ Item {
         visible: root.liveT > 0.004
         fragmentShader: Qt.resolvedUrl(Theme.mxBleed ? "shaders/spectrum_view.bleed.frag.qsb" : "shaders/spectrum_view.frag.qsb")
 
-        property variant spec: specSrc
+        // the spectrum itself: `_upload` writes these (three bytes to a float; 0-7 = levels, 8-F = peaks)
+        property real specN: root._specN
+        property matrix4x4 sp0
+        property matrix4x4 sp1
+        property matrix4x4 sp2
+        property matrix4x4 sp3
+        property matrix4x4 sp4
+        property matrix4x4 sp5
+        property matrix4x4 sp6
+        property matrix4x4 sp7
+        property matrix4x4 sp8
+        property matrix4x4 sp9
+        property matrix4x4 spA
+        property matrix4x4 spB
+        property matrix4x4 spC
+        property matrix4x4 spD
+        property matrix4x4 spE
+        property matrix4x4 spF
 
         property vector4d size: Qt.vector4d(fx.width, fx.height,
                                             root.time, root.liveT)
@@ -1414,6 +1412,13 @@ Item {
                 return note._peak * (1 - q * q);
             }
             visible: opacity > 0.01 && root.liveT > 0.004
+            // a note that has faded out goes back to rest (Q-002, 2026-12-12): at rest the bindings above never read the
+            // clock. Left in flight, all 28 slots worked out an invisible note on every tick, for as long as music played.
+            onOpacityChanged: if (note.opacity <= 0 && note._t0 >= 0) Qt.callLater(note._land)
+            function _land() {
+                if (note._t0 < 0 || note.opacity > 0 || root.time - note._t0 < 0.11) return;   // 0.11: a new flight also starts at 0
+                note._t0 = -1; note._r0 = -1;
+            }
             font.family: Theme.fUi
             font.pixelSize: Theme.typePx(16)
             // ⚠ OUTLINE FOR A WORD, RAISED FOR A NOTE, and it is the one

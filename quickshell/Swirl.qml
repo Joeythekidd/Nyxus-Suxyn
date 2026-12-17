@@ -1109,9 +1109,11 @@ Item {
             if (root._stalled) root._stalled = false;
         }
     }
+    // Not while `hold` is up (Q-002b): a held field asks for no frames at all, and the probe comes back by
+    // itself if the gate is still stalled when the hold lifts.
     Timer {
         interval: 400; repeat: true
-        running: root._stalled
+        running: root._stalled && !root.hold
         onTriggered: if (root._win) root._win.update()
     }
     function _stallCheck() {
@@ -1517,6 +1519,7 @@ Item {
     property double _vsStepMs: 0
     property int _vsSortTick: 0
     property var _vsIv: []               // recent frame intervals, ms
+    property var _vsTally: new Array(50).fill(0)   // how many of them are 0, 1 .. 49 ms
     on_VsRunChanged: {
         root._vsCount = 0; root._vsLastMs = 0; root._vsStepMs = Date.now();
         if (root._vsRun) { if (root._win) root._win.update(); }
@@ -1531,10 +1534,12 @@ Item {
         if (_vsLastMs > 0) {
             const iv = now - _vsLastMs;
             if (iv > 0 && iv < 50) {
-                const a = _vsIv; a.push(iv); if (a.length > 24) a.shift();
+                const a = _vsIv, c = _vsTally; a.push(iv); c[iv]++; if (a.length > 24) c[a.shift()]--;
                 if (a.length >= 12 && (_vsCount === 0 || (a.length === 24 && ++_vsSortTick % 12 === 0))) {   // perf2 12-06: re-sort every 12th frame, not every frame (165 slice+sorts a second)
-                    const srt = a.slice().sort(function (x, y) { return x - y; });
-                    const per = srt[srt.length >> 1] / 1000;
+                    // the middle one, read off the tally (Q-002: the sort it replaces made ~4300 script calls a second)
+                    let mid = 0, upTo = c[0];
+                    while (upTo <= (a.length >> 1)) upTo += c[++mid];
+                    const per = mid / 1000;
                     if (Math.abs(per - _vsPeriod) > 0.0004) _vsPeriod = per;
                 }
             }
@@ -1740,6 +1745,24 @@ Item {
     // feedback buffer, those reads come from a cleared texture instead.
     property int _primeSteps: 0
     readonly property bool _primed: _primeSteps >= 2
+
+    // 0b ── UNPRIME WHEN THE WINDOW GOES (Q-010d: the unplug crash).
+    // The four feedback reads above are reference CYCLES as far as Qt is
+    // concerned: a ShaderEffect pins the window of every texture it reads
+    // (refWindow), and a ShaderEffectSource pins its sourceItem's — so
+    // velSplat → velBuf → velAdvFx → … → velSplatBuf → velSplat holds itself.
+    // When the window is torn down (a screen unplugged, a delete-on-hide
+    // popup closed) Qt's derefWindow walk can't drop a cycle to zero: every
+    // item in it keeps a raw pointer to the QQuickWindow after that window
+    // is freed. Quickshell deletes the window before the items, and the late
+    // derefWindow then writes into freed memory — heap corruption that crashed
+    // qs on unplug with a different stack every time.
+    // `_win` changes to null while the window is still alive (it is part of
+    // that very walk), so dropping the prime here re-points all four reads at
+    // zeroBuf and the cycles unwind cleanly, inside the window's lifetime.
+    // It is also correct on its own terms: a new window means new, unwritten
+    // layer textures, which is exactly what priming is for.
+    on_WinChanged: if (_win === null) _primeSteps = 0
     Item { id: zeroSrc; width: 4; height: 4 }
     ShaderEffectSource {
         id: zeroBuf
@@ -1886,20 +1909,33 @@ Item {
         format: ShaderEffectSource.RGBA16F
     }
 
-    // 6 ── the Jacobi chain. 22 links, each one layer.
+    // 6 ── the Jacobi chain. 22 iterations, up to FOUR per layer (4+4+4+4+4+2 = 6 links, was 22).
+    // IDLE COST (Q-002): swirl_pressure2/4.frag do 2/4 iterations in one layer and give the same bits as that many
+    // single links: they redo the neighbours' iterations and round each as the RGBA16F layer between two links did
+    // (proved texel for texel: tests/swirl_pressure_bits.py). A layer pass is mostly CPU, and the bar's fog steps
+    // ~82 times a second, so this is ~1300 fewer passes a second for the same solve.
+    readonly property var _pPlan: {
+        const plan = [];
+        for (let left = Math.max(0, pressureIterations); left > 0; left -= plan[plan.length - 1])
+            plan.push(left >= 4 ? 4 : left >= 2 ? 2 : 1);
+        return plan;
+    }
     Repeater {
         id: pChain
-        model: root.pressureIterations
+        model: root._pPlan.length
         delegate: Item {
             id: link
             required property int index
+            readonly property int iterations: root._pPlan[link.index] || 1
             readonly property ShaderEffectSource out: pBuf
             readonly property ShaderEffect fx: pFx
             ShaderEffect {
                 id: pFx
                 width: root._simW; height: root._simH
                 blending: false
-                fragmentShader: Qt.resolvedUrl("shaders/swirl_pressure.frag.qsb")
+                fragmentShader: Qt.resolvedUrl(link.iterations === 4 ? "shaders/swirl_pressure4.frag.qsb"
+                                             : link.iterations === 2 ? "shaders/swirl_pressure2.frag.qsb"
+                                                                     : "shaders/swirl_pressure.frag.qsb")
                 property variant uPressure: link.index === 0 ? pClearBuf
                                                              : pChain.itemAt(link.index - 1).out
                 property variant uDivergence: divBuf

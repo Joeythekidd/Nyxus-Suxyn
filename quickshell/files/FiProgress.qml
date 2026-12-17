@@ -50,7 +50,13 @@ Item {
                     renderType: Theme.textCrisp
                 }
             }
+            // 12-12 the kit's bar (the caller eases the value)
+            MbBar { id: xferBar; visible: Theme.mxBleed; Layout.fillWidth: true; Layout.preferredHeight: 4
+                    property real eased: Math.min(1, win.xferProgress)
+                    Behavior on eased { enabled: Theme.durQuick > 0; NumberAnimation { duration: Theme.durQuick } }
+                    value: xferBar.eased }
             Item {
+                visible: !Theme.mxBleed
                 Layout.fillWidth: true
                 Layout.preferredHeight: 4
                 Rectangle { anchors.fill: parent; radius: 2; color: Theme.soften(Theme.swaWashDim, 0.18) }

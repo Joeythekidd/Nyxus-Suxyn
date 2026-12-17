@@ -80,7 +80,9 @@ Item {
     readonly property color _c2: Qt.hsla(((_h % 360) + 38) % 360 / 360, 0.08, 0.10, 1)
 
     readonly property string _initial: {
-        var s = (seed || "").replace(/^\s+/, "");
+        // a file named "01 - Low Hum" is "L", not "0": a leading track number and its dash are not the name
+        var s = (seed || "").replace(/^\s+/, ""), t = s.replace(/^[\d\s._\-–—()\[\]]+/, "");
+        if (t.length) s = t;
         return s.length ? s.charAt(0).toUpperCase() : "\u266a";
     }
 

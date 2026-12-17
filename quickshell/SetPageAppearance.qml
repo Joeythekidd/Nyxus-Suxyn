@@ -69,6 +69,8 @@ SetPage {
     readonly property real paintStrength: SettingsStore.numberValue("swirl_intensity", 1.0)
     // Swirl speed of the living-fog bar. Default MUST match Prefs.qml's adapter (1.0).
     readonly property real fogSpeed: SettingsStore.numberValue("bar_fog_speed", 1.0)
+    // Q-002b · pause when away. Default MUST match Prefs.qml's adapter (true).
+    readonly property bool awayPause: SettingsStore.boolValue("bar_fog_away_pause", true)
     // TRK-3361/3312 · the control paint. Defaults here MUST match Prefs.qml's
     // adapter defaults, or the page reads OFF on a fresh HOME while the shell
     // paints — the page and the shell are two readers of one file.
@@ -194,7 +196,8 @@ SetPage {
             art: "look"
             title: qsTr("Black from the glass")
             status: qsTr("In use")
-            sub: qsTr("Black pools bleed out of the plum glass, and white is the only light. The bar, the lock screen and sign-in keep their own look.")
+            sub: Theme.lmHue ? qsTr("Black pools bleed out of the plum glass and white is the light. One accent marks what is on, a warm colour means hot, red means something is wrong.")
+                            : qsTr("Black pools bleed out of the plum glass, and white is the only light. The bar, the lock screen and sign-in keep their own look.")
             reads: [
                 { label: qsTr("Blacks"), value: Theme.mbGlass ? qsTr("Onyx + Jet") : qsTr("Flat"), note: Theme.mbGlass ? qsTr("built as real black glass") : qsTr("solid pools, no depth") },
                 { label: qsTr("Worn spots"), value: Prefs.reducedTransparency ? qsTr("None") : [qsTr("None"), qsTr("A little"), qsTr("Some"), qsTr("A lot")][Math.max(0, Math.min(3, Prefs.themeWear))], pips: 3, pipsOn: Prefs.reducedTransparency ? 0 : Math.max(0, Math.min(3, Prefs.themeWear)), note: Prefs.reducedTransparency ? qsTr("off: Reduce transparency") : qsTr("where the glass shows") },
@@ -221,7 +224,8 @@ SetPage {
         }
     }
 
-    SetInstLook { visible: !Theme.mxBleed }
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true
+        sourceComponent: SetInstLook { } }
 
     SetCard {
         heading: qsTr("Look")
@@ -313,6 +317,39 @@ SetPage {
                 options: [{ value: "gold", label: qsTr("GOLD") },
                           { value: "cream", label: qsTr("CREAM") }]
                 tone: page.tone
+            }
+        }
+
+        // light-meaning-1212 (the owner 12-12): the ONE accent. It marks what is on, chosen, connected or playing, and nothing
+        // else: words and readings stay white. One token (Theme.lmLive). WHITE = no accent, the look as it was before.
+        SetRow {
+            icon: "drop"
+            title: qsTr("Accent")
+            sub: Prefs.lightMeaning ? qsTr("The colour of what is on, chosen or playing") : qsTr("Off \u00b7 states are shown in white")
+            visible: Theme.mxBleed
+            available: Prefs.lightMeaning
+            unavailableReason: qsTr("Turn on status colours below to choose an accent")
+            SetChoice {
+                key: "accent_tone"
+                defaultValue: "ice"
+                options: [{ value: "ice", label: qsTr("ICE") },
+                          { value: "orchid", label: qsTr("ORCHID") },
+                          { value: "copper", label: qsTr("COPPER") },
+                          { value: "white", label: qsTr("WHITE") }]
+                tone: page.tone
+            }
+        }
+
+        // the one switch behind all of it: off = white for on, hot and error alike, exactly as before 12-12
+        SetRow {
+            icon: "gauge"
+            title: qsTr("Status colours")
+            sub: qsTr("An accent for what is on, a warm colour for hot, red for errors")
+            visible: Theme.mxBleed
+            SetSwitch {
+                tone: page.tone
+                checked: Prefs.lightMeaning
+                onToggled: function (v) { SettingsStore.setValue("light_meaning", !Prefs.lightMeaning); }
             }
         }
 
@@ -488,6 +525,24 @@ SetPage {
                     });
                     SettingsStore.setValue("bar_fog_speed", v === "slow" ? 0.4 : v === "gentle" ? 0.65 : 1.0);
                 }
+            }
+        }
+
+        // Q-002b (owner, decision #28). The fog holds still on the frame it is showing after 5 minutes with no
+        // keyboard or mouse input and no music playing (AwayWatch: the same rule the window glow uses; a video
+        // that keeps the screen awake counts as being there), and carries on from that frame the moment you
+        // are back. While it is held it costs nothing. Writes key: "bar_fog_away_pause" (default true).
+        SetRow {
+            icon: "sleep"
+            title: qsTr("Pause the bar animation when you're away")
+            available: page.paintOn
+            sub: page.awayPause
+                 ? qsTr("Holds still after 5 minutes with no input or music, and carries on when you're back")
+                 : qsTr("Off · the swirls keep moving while you're away")
+            SetSwitch {
+                tone: page.tone
+                checked: page.awayPause
+                onToggled: function (v) { SettingsStore.setValue("bar_fog_away_pause", !page.awayPause); }
             }
         }
 
@@ -920,7 +975,7 @@ SetPage {
         keys: ["material_rose", "panel_chamfer", "mark_theme", "look_set",
                "swirl_enabled", "swirl_motion", "swirl_music", "swirl_mode",
                "swirl_intensity", "bar_spectrum", "bar_viz_strength", "bar_viz_size", "lyrics_online",
-               "swirl_controls", "swirl_control_speed",
+               "swirl_controls", "swirl_control_speed", "bar_fog_away_pause",
                "media_bar_pop", "settings_help"]
         onCleared: {
             soundTheme.command = ["env", page.execPath, "nyxus-sound",

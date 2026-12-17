@@ -37,7 +37,7 @@ Item {
     // and its window are both up) and then kept: thousands of plates for windows nobody opened cost 200 MB.
     readonly property bool _onScreen: f.visible && f.Window.window !== null && f.Window.window.visible
     property bool _made: false
-    on_OnScreenChanged: if (f._onScreen) f._made = true
+    on_OnScreenChanged: if (f._onScreen && !f._made) FacePace.make(f)      // many at once: a few ms per frame (settings-freeze-1212)
 
     transform: Translate { y: Theme.rose && f.sink && !f.asField && f.pressed && !f.still ? 1 : 0 }
     // asWell: a surface that HOLDS data (a list, a page, a log): the carved well, light pooled on its floor
@@ -85,6 +85,10 @@ Item {
             wear: f.asWell; feather: f.asWell ? null : Theme.mbRow
             hover: (f.asRow || chip) ? (f.hot && !f.on) : (f.hot && !f.asWell); focused: f.asField && f.edgeInk.a > 0 }
     }
+    // field-rest-edge-1212: a box you type in shows its shape at REST: a white hairline (Theme.fieldRimRest), more under the
+    // pointer, and none while the focus / error / chosen line (`edgeInk`) is drawn - that ring is the field's focus look, unchanged.
+    Loader { active: f._bleedFace && f.asField && !f.bare && f.edgeInk.a <= 0; visible: active; anchors.fill: parent
+        sourceComponent: FieldRim { radius: f.radius > 0 ? f.radius : f.roseRadius; hot: f.hot; focused: false } }
     Component { id: smoothFace
         SmoothRect { radius: f.radius; color: f.color; border.width: f.border.width; border.color: f.border.color } }
     Component { id: plainFace

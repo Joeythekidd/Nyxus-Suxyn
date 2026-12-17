@@ -114,7 +114,7 @@ SetPage {
         page.lastNote = "";
         // TRK-3435: pkexec resolves the program through the caller's PATH.
         secureApply.command = ["env", page.rootPath,
-                               "/usr/bin/pkexec", "nyxus-secure", "apply", spec];
+                               "/usr/bin/pkexec", "nyxus-secure", "apply"].concat(String(spec).split(" "));      // one ask for one change or several (the walk-through)
         secureApply.running = true;
     }
 
@@ -391,6 +391,7 @@ SetPage {
             page.lastNote = code === 0
                 ? qsTr("Protection updated.")
                 : qsTr("Could not change protection. It was cancelled or a tool is missing.");
+            if (page.setupPending) page.setupApplied(code === 0);
             page.refresh();
         }
     }
@@ -404,6 +405,7 @@ SetPage {
             page.lastNote = code === 0
                 ? qsTr("Quick scan finished. Findings, if any, wait in Quarantine.")
                 : qsTr("Quick scan did not run. The scanner is missing, or has no virus definitions yet.");
+            page.setupAfter = "later";
             page.refresh();
         }
     }
@@ -417,6 +419,9 @@ SetPage {
             page.lastNote = code === 0
                 ? qsTr("Virus definitions updated.")
                 : qsTr("The download did not finish. It needs your consent and is about 300 MB.");
+            // the walk-through asked for "download, then scan": the scan follows a finished download
+            if (code === 0 && page.setupAfter === "defs") scanProc.running = true;
+            page.setupAfter = "later";
             page.refresh();
         }
     }
@@ -465,6 +470,155 @@ SetPage {
     property string openVault: ""
     function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
+    // ══ security-home-1212 · the front page: every protection at a glance, the fix beside it, and a walk-through ══
+    // Nothing here starts, stops or changes the endpoint protection engine: its tile and its step only read.
+    property bool setupOpen: false
+    property bool setupPending: false
+    property string setupAfter: "later"        // what follows a finished walk-through: "scan" | "defs" (download, then scan) | "later"
+    property string setupProblem: ""
+    readonly property bool setupDone: SettingsStore.boolValue("security_setup_done", false)
+    readonly property bool defsPresent: (page.hemera.defs || {}).present === true
+    readonly property int lockMins: Math.round(Number(Prefs.lockSecs || 0) / 60)
+    function busyOn(k) { return secureApply.running && (" " + page.applySpec).indexOf(" " + k + "=") >= 0; }
+
+    // The tiles are built ONCE (this list never changes); what each one says comes from `tileData` and is re-bound in
+    // place. A list that changed with every reading would tear all the tiles down and build them again each time.
+    readonly property var areaIds: ({ net: ["firewall", "dns", "macrandom"], dev: ["apparmor", "disk", "secboot"],
+                                      thr: ["scan", "quarantine", "third"], keep: ["updates", "snapshots", "lock"] })
+    // the four rows' captions, and each tile's `what` (what it is for): captions and prose, not controls to search by name
+    readonly property var areaNames: ({ net: qsTr("Network"), dev: qsTr("This computer"), thr: qsTr("Threats"), keep: qsTr("Upkeep") })
+    readonly property var tileData: {
+        var d = page.posture, h = page.hemera, on = page.ringOn;
+        var scanLine = !page.hemeraPresent ? qsTr("The scanner is not running")
+            : !page.defsPresent ? qsTr("No virus definitions yet")
+            : typeof h.scanDays === "number" ? (h.scanDays === 0 ? qsTr("Scanned today") : h.scanDays === 1 ? qsTr("Scanned yesterday") : qsTr("Scanned %1 days ago").arg(h.scanDays))
+            : qsTr("Never scanned");
+        var upLine = d.upgradeDays === "" ? qsTr("Not known") : Number(d.upgradeDays) === 0 ? qsTr("Updated today")
+            : Number(d.upgradeDays) === 1 ? qsTr("Updated yesterday") : qsTr("Updated %1 days ago").arg(d.upgradeDays);
+        var net = [
+            { id: "firewall", glyph: "shield", title: qsTr("Firewall"), what: qsTr("Blocks connections nobody asked for"),
+              state: page.fwState === "on" ? "on" : page.fwState === "stopped" ? "attention" : "off",
+              line: page.fwState === "on" ? qsTr("On") : page.fwState === "stopped" ? qsTr("Set on, but not running") : qsTr("Off"),
+              link: page.fwState === "on" ? "firewall" : "", action: page.fwState === "on" ? "" : page.fwState === "stopped" ? qsTr("Start") : qsTr("Turn on"),
+              busy: page.busyOn("firewall"), run: "firewall=on" },
+            { id: "dns", glyph: "globe", title: qsTr("Encrypted DNS"), what: qsTr("Hides which sites you look up"),
+              state: d.dns === "on" ? "on" : "idle", line: d.dns === "on" ? qsTr("On") : qsTr("Off · optional"),
+              link: "", action: d.dns === "on" ? "" : qsTr("Turn on"), busy: page.busyOn("dns"), run: "dns=on" },
+            { id: "macrandom", glyph: "eye", title: qsTr("Address hiding"), what: qsTr("Networks cannot recognise this computer"),
+              state: d.mac === "on" ? "on" : "idle", line: d.mac === "on" ? qsTr("On") : qsTr("Off · optional"),
+              link: "", action: d.mac === "on" ? "" : qsTr("Turn on"), busy: page.busyOn("macrandom"), run: "macrandom=on" } ];
+        var dev = [
+            { id: "apparmor", glyph: "lock", title: qsTr("System Shield"), what: qsTr("Keeps an app inside what it needs"),
+              state: page.shieldOn ? "on" : "off", line: page.shieldOn ? qsTr("On") : qsTr("Off"),
+              link: "", action: page.shieldOn ? "" : qsTr("Turn on"), busy: page.busyOn("apparmor"), run: "apparmor=on" },
+            { id: "disk", glyph: "key", title: qsTr("Disk encryption"), what: qsTr("Unreadable without your key if the computer is taken"),
+              state: Number(d.luks) > 0 ? "on" : "idle", line: Number(d.luks) > 0 ? qsTr("Encrypted") : qsTr("Not encrypted · chosen when installing"),
+              link: "", action: "", busy: false, run: "" },
+            { id: "secboot", glyph: "shieldok", title: qsTr("Secure Boot"), what: qsTr("Only signed systems may start this computer"),
+              state: d.sb === "1" ? "on" : "idle", line: d.sb === "1" ? qsTr("On") : d.sb === "0" ? qsTr("Off") : qsTr("Not reported"),
+              link: "secboot", action: "", busy: false, run: "" } ];
+        var thr = [
+            { id: "scan", glyph: "search", title: qsTr("Virus scan"), what: qsTr("Looks through downloads and temporary files"),
+              state: !page.hemeraPresent ? "idle" : on.scan ? "on" : "attention", line: scanLine,
+              link: "", action: !page.hemeraPresent || on.scan ? "" : page.defsPresent ? qsTr("Scan now") : page.idsInstalled ? qsTr("Download") : "",
+              busy: scanProc.running || defsProc.running, busyText: scanProc.running ? qsTr("Scanning…") : qsTr("Downloading…"), run: page.defsPresent ? "scan" : "defs" },
+            { id: "quarantine", glyph: "box", title: qsTr("Quarantine"), what: qsTr("Where found files are held until you decide"),
+              state: !page.hemeraPresent ? "idle" : Number(h.awaiting || 0) === 0 ? "on" : "attention",
+              line: !page.hemeraPresent ? qsTr("The scanner is not running") : Number(h.awaiting || 0) === 0 ? qsTr("Empty") : qsTr("%1 waiting for you").arg(h.awaiting),
+              link: "", action: "", busy: false, run: "" } ];
+        // the third place: the owner's endpoint protection where it is installed, the scanner's definitions where it is not
+        if (!page.idsInstalled)
+            thr.push({ id: "defs", glyph: "dl", title: qsTr("Virus definitions"), what: qsTr("What the scanner knows to look for"),
+                       state: !page.hemeraPresent ? "idle" : page.defsPresent ? "on" : "attention",
+                       line: !page.hemeraPresent ? qsTr("The scanner is not running") : page.defsPresent ? qsTr("Present") : qsTr("None yet · about 300 MB"),
+                       link: "", action: page.hemeraPresent && !page.defsPresent ? qsTr("Download") : "", busy: defsProc.running, run: "defs" });
+        if (page.idsInstalled)
+            thr.push({ id: "cerberus", glyph: "shieldok", title: qsTr("Cerberus"), what: qsTr("Only you start it · this page only reads it"),
+                       state: page.idsGreen ? "on" : "attention", line: page.idsGreen ? qsTr("Protecting this computer") : qsTr("Not fully running"),
+                       link: "", action: "", busy: false, run: "" });
+        var keep = [
+            { id: "updates", glyph: "dl", title: qsTr("Updates"), what: qsTr("Security fixes arrive with them"),
+              state: d.upgradeDays === "" ? "idle" : on.updates ? "on" : "attention", line: upLine, link: "updates", action: "", busy: false, run: "" },
+            { id: "snapshots", glyph: "refresh", title: qsTr("Restore points"), what: qsTr("A way back when an update goes wrong"),
+              state: d.snapKnown !== "1" ? "idle" : on.snapshots ? "on" : "attention",
+              line: d.snapKnown !== "1" ? qsTr("Not readable from here") : d.snapLatest !== "" ? qsTr("Ready") : qsTr("None yet"), link: "backup", action: "", busy: false, run: "" },
+            { id: "lock", glyph: "moon", title: qsTr("Screen lock"), what: qsTr("Stops someone at the keyboard"),
+              state: page.lockMins > 0 ? "on" : "idle",
+              line: page.lockMins > 0 ? page.plural(page.lockMins, qsTr("Locks after 1 minute"), qsTr("Locks after %1 minutes")) : qsTr("Does not lock by itself"),
+              link: "idle", action: "", busy: false, run: "" } ];
+        var out = {};
+        [net, dev, thr, keep].forEach(function (l) { l.forEach(function (t) { out[t.id] = t; }); });
+        out.third = out.cerberus !== undefined ? out.cerberus : out.defs;      // the third place under Threats
+        return out;
+    }
+    function runFix(run) {
+        if (run === "scan") scanProc.running = true;
+        else if (run === "defs") defsProc.running = true;
+        else if (run !== "") page.applySecure(run);
+    }
+
+    readonly property var setupSteps: {
+        var s = [
+            { id: "firewall", glyph: "shield", kind: "switch", title: qsTr("Firewall"), now: page.fwState === "on", rec: true,
+              why: qsTr("Other computers on a network can try to connect to yours. The firewall refuses the ones nobody asked for, at home and on any Wi-Fi you join."),
+              onLine: qsTr("Uninvited connections are refused"), offLine: qsTr("Anything on the network may connect") },
+            { id: "apparmor", glyph: "lock", kind: "switch", title: qsTr("System Shield"), now: page.shieldOn, rec: true,
+              why: qsTr("Each app is kept inside what it needs. If one is ever broken into, it cannot reach your files or the rest of the system."),
+              onLine: qsTr("Apps are kept apart"), offLine: qsTr("A broken app can reach what you can") },
+            { id: "dns", glyph: "globe", kind: "switch", optional: true, title: qsTr("Encrypted DNS"), now: page.posture.dns === "on", rec: true,
+              why: qsTr("Before a site opens, your computer asks where it lives. Anyone on the network can normally read that question. Encrypting it keeps the list of sites you visit to yourself."),
+              onLine: qsTr("Lookups are hidden from the network"), offLine: qsTr("The network can see which sites you look up") },
+            { id: "macrandom", glyph: "eye", kind: "switch", optional: true, title: qsTr("Address hiding"), now: page.posture.mac === "on", rec: true,
+              why: qsTr("Every Wi-Fi card has a fixed address that shops, airports and cafes can use to recognise you on each visit. Hiding it shows every network a different one. A home router may list this computer as a new device once."),
+              onLine: qsTr("Each network sees a different address"), offLine: qsTr("Networks can recognise this computer") } ];
+        if (page.hemeraPresent)
+            s.push({ id: "scan", glyph: "search", kind: "pick", title: qsTr("Virus scan"), def: page.defsPresent ? "scan" : "later",
+                     why: qsTr("The scanner looks through Downloads, the Desktop and temporary files for known bad files. Anything it finds is held in Quarantine until you decide."),
+                     options: page.defsPresent
+                         ? [ { value: "scan", label: qsTr("Scan when I finish"), more: qsTr("A quick scan, no password needed") },
+                             { value: "later", label: qsTr("Not now"), more: qsTr("The weekly check still runs on its own") } ]
+                         : [ { value: "defs", label: qsTr("Download virus definitions, then scan"), more: qsTr("About 300 MB, once") },
+                             { value: "later", label: qsTr("Not now"), more: qsTr("A scan cannot find anything without them") } ] });
+        s.push({ id: "lock", glyph: "moon", kind: "info", title: qsTr("Screen lock"),
+                 why: qsTr("A locked screen is what stops someone who is at your keyboard. Nothing is changed in this step."),
+                 lines: [ page.lockMins > 0 ? page.plural(page.lockMins, qsTr("The screen locks by itself after 1 minute"), qsTr("The screen locks by itself after %1 minutes"))
+                                            : qsTr("The screen does not lock by itself right now"),
+                          qsTr("Super+L locks it at once"),
+                          page.fpState === "enrolled" ? qsTr("A saved fingerprint unlocks it, or your password") : qsTr("Your password unlocks it") ],
+                 link: "idle", linkText: qsTr("Open Keep awake") });
+        if (page.idsInstalled)
+            s.push({ id: "cerberus", glyph: "shieldok", kind: "info", title: qsTr("Cerberus"),
+                     why: qsTr("Your own endpoint protection watches programs and the network for attacks."),
+                     lines: [ page.idsGreen ? qsTr("It is running now") : qsTr("It is not fully running now"),
+                              qsTr("Only you start it. This set-up never starts, stops or changes it.") ] });
+        return s;
+    }
+    function finishSetup(p) {
+        var now = { firewall: page.fwState === "on", apparmor: page.shieldOn, dns: page.posture.dns === "on", macrandom: page.posture.mac === "on" };
+        var specs = [];
+        for (var k in now)
+            if (p[k] !== undefined && p[k] !== now[k]) specs.push(k + "=" + (p[k] ? "on" : "off"));
+        page.setupAfter = p.scan !== undefined ? String(p.scan) : "later";
+        page.setupProblem = "";
+        if (specs.length > 0) {
+            console.log("Security set-up: asking for " + specs.join(" ") + " · then " + page.setupAfter);
+            page.setupPending = true;
+            page.applySecure(specs.join(" "));
+        } else {
+            console.log("Security set-up: no protection change · then " + page.setupAfter);
+            page.setupApplied(true);
+        }
+    }
+    function setupApplied(ok) {
+        page.setupPending = false;
+        if (!ok) { page.setupProblem = page.lastNote; return; }
+        SettingsStore.setValue("security_setup_done", true);
+        page.setupOpen = false;
+        if (page.setupAfter === "defs") defsProc.running = true;          // a finished download starts the scan
+        else if (page.setupAfter === "scan") scanProc.running = true;
+        else { page.lastOk = true; page.lastNote = qsTr("Protection is set up."); }
+    }
+
     // ══ settings-hub-1211 · THE HERO (black from the glass) ══
     Loader {
         Layout.fillWidth: true
@@ -480,69 +634,121 @@ SetPage {
                 { label: qsTr("Disk"), value: Number(page.posture.luks) > 0 ? qsTr("Encrypted") : qsTr("Open"), note: Number(page.posture.luks) > 0 ? qsTr("unreadable without the key") : qsTr("chosen when installing") },
                 { label: qsTr("Secure Boot"), value: page.posture.sb === "1" ? qsTr("On") : page.posture.sb === "0" ? qsTr("Off") : "", note: page.posture.sb === "1" ? qsTr("only signed systems start") : page.posture.sb === "0" ? qsTr("any system can start") : qsTr("not reported"), go: function () { Bus.openSettings("secboot"); } },
                 { label: qsTr("Last scan"), value: typeof page.hemera.scanDays === "number" ? (page.hemera.scanDays === 0 ? qsTr("Today") : String(page.hemera.scanDays)) : "", unit: typeof page.hemera.scanDays === "number" && page.hemera.scanDays > 0 ? (page.hemera.scanDays === 1 ? qsTr("day ago") : qsTr("days ago")) : "", note: !page.hemeraPresent ? qsTr("The scanner is not running") : typeof page.hemera.scanDays === "number" ? (Number(page.hemera.awaiting || 0) > 0 ? qsTr("%1 waiting for you").arg(page.hemera.awaiting) : qsTr("nothing waiting")) : qsTr("No finished scan yet") } ]
-            problem: page.lastNote !== "" && !page.lastOk ? page.lastNote : ""
+            problem: page.lastNote !== "" && !page.lastOk && !page.setupOpen ? page.lastNote : ""      // the walk-through says its own
             note: page.lastNote !== "" && page.lastOk ? page.lastNote : ""
+            SetButton { visible: page.postureRead && !page.setupOpen; primary: !page.setupDone; icon: "shield"
+                        text: page.setupDone ? qsTr("Run set-up again") : qsTr("Set up protection"); onClicked: page.setupOpen = true }
             SetButton { visible: page.hemeraPresent; text: qsTr("Scan now"); icon: "search"; busy: scanProc.running; busyText: qsTr("Scanning…"); onClicked: scanProc.running = true }
             SetButton { text: qsTr("Firewall"); icon: "shield"; onClicked: Bus.openSettings("firewall") }
             SetButton { text: qsTr("Privacy"); icon: "eye"; onClicked: Bus.openSettings("privacy") }
         }
     }
-    // the six protections, each with its own state and the place to change it
+    // the walk-through, in place of the tiles while it is open
     Loader {
         Layout.fillWidth: true
-        active: Theme.mxBleed && page.postureRead; visible: active
+        active: Theme.mxBleed && page.setupOpen; visible: active
         sourceComponent: SetCard {
-            heading: qsTr("Protections"); bare: true
-            summary: qsTr("%1 of %2").arg(page.ringStanding).arg(page.ringTotal)
-            summaryTone: page.ringStanding === page.ringTotal ? "ok" : "warn"
-            GridLayout {
-                id: pg
-                Layout.fillWidth: true
-                columns: Theme.typeScale >= 1.5 ? 1 : pg.width >= 900 ? 3 : 2; columnSpacing: Theme.s5; rowSpacing: Theme.s4
-                readonly property var how: ({
-                    firewall: ["shield", qsTr("Blocks connections nobody asked for"), page.fwState === "on" ? qsTr("On") : page.fwState === "stopped" ? qsTr("Set on, but not running") : qsTr("Off"), "firewall"],
-                    apparmor: ["lock", qsTr("Keeps an app inside what it needs"), page.shieldOn ? qsTr("On") : qsTr("Off"), ""],
-                    snapshots: ["refresh", qsTr("A way back when an update goes wrong"), page.posture.snapKnown !== "1" ? qsTr("Not readable from here") : page.posture.snapLatest !== "" ? qsTr("Ready") : qsTr("None yet"), "backup"],
-                    updates: ["dl", qsTr("Security fixes arrive with them"), page.posture.upgradeDays === "" ? qsTr("Not known") : Number(page.posture.upgradeDays) === 0 ? qsTr("Updated today") : Number(page.posture.upgradeDays) === 1 ? qsTr("Updated yesterday") : qsTr("Updated %1 days ago").arg(page.posture.upgradeDays), "updates"],
-                    scan: ["search", qsTr("Looks through downloads and temporary files"), !page.hemeraPresent ? qsTr("The scanner is not running") : typeof page.hemera.scanDays === "number" ? (page.hemera.scanDays === 0 ? qsTr("Today") : page.hemera.scanDays === 1 ? qsTr("Yesterday") : qsTr("%1 days ago").arg(page.hemera.scanDays)) : qsTr("Never"), ""],
-                    quarantine: ["box", qsTr("Where found files are held"), !page.hemeraPresent ? qsTr("The scanner is not running") : Number(page.hemera.awaiting || 0) === 0 ? qsTr("Empty") : qsTr("%1 waiting for you").arg(page.hemera.awaiting), ""]
-                })
-                Repeater {
-                    model: page.ringNames
-                    delegate: SetStateTile { required property var modelData
-                        readonly property var h: pg.how[modelData.id] || ["shield", "", "", ""]
-                        glyph: h[0]; blurb: h[1]; line: h[2]; title: modelData.label; on: page.ringOn[modelData.id] === true; links: h[3] !== ""; onActivated: Bus.openSettings(h[3]) }
-                }
+            heading: qsTr("Set up protection"); bare: true
+            SetSecuritySetup {
+                steps: page.setupSteps
+                busy: secureApply.running
+                problem: page.setupProblem
+                onFinished: function (p) { page.finishSetup(p); }
+                onClosed: { page.setupOpen = false; page.setupProblem = ""; }
+                onLinked: function (key) { Bus.openSettings(key); }
             }
         }
     }
-    SetCard {
-        visible: !Theme.mxBleed
-        heading: qsTr("Protection")
-        tone: page.tone
-
-        SetRow {
-            disc: page.postureDisc
-            icon: "shield"
-            implicitHeight: Theme.gramRowHero
-            title: !page.postureRead ? qsTr("Reading this computer's protection")
-                 : (page.ringStanding === page.ringTotal ? qsTr("Every protection is on")
-                    : qsTr("%1 of %2 protections are on").arg(page.ringStanding).arg(page.ringTotal))
-            sub: !page.postureRead ? qsTr("Firewall, System Shield, restore points, updates, scan and quarantine")
-                 : (page.ringOff.length === 0 ? qsTr("Firewall, System Shield, restore points, updates, a recent scan and an empty quarantine")
-                    : qsTr("Needs attention: %1").arg(page.ringOff.join(", ")))
-            chip: page.postureRead ? qsTr("%1 of %2").arg(page.ringStanding).arg(page.ringTotal) : ""
-            chipTone: page.ringStanding >= page.ringTotal - 1 ? "ok" : (page.ringStanding >= Math.ceil(page.ringTotal / 2) ? "warn" : "hot")
-        }
-
-        // what the last change here did (one row, named by its outcome)
-        SetRow {
-            visible: page.lastNote !== ""
-            icon: page.lastOk ? "check" : "warn"
-            title: page.lastOk ? qsTr("Done") : qsTr("Not done")
-            sub: page.lastNote
+    // every protection at a glance: its state, what it is for, and the fix or the place to change it
+    // The tiles fill in over a few frames the first time the page opens. Until all twelve stand, the card keeps its
+    // room and stays unseen, so nothing is drawn half-built over the sections below.
+    property int tilesBuilt: 0
+    readonly property bool glanceReady: page.tilesBuilt >= 12
+    Loader {
+        Layout.fillWidth: true
+        Layout.minimumHeight: page.glanceReady ? 0 : 452
+        active: Theme.mxBleed && page.postureRead && !page.setupOpen; visible: active
+        sourceComponent: SetCard {
+            opacity: page.glanceReady ? 1 : 0
+            Behavior on opacity { enabled: !Theme.stillMotion; NumberAnimation { duration: Theme.durHover } }
+            heading: qsTr("At a glance"); bare: true
+            summary: qsTr("%1 of %2").arg(page.ringStanding).arg(page.ringTotal)
+            summaryTone: page.ringStanding === page.ringTotal ? "ok" : "warn"
+            // one tile, built once; what it says is re-bound from page.tileData
+            Component {
+                id: tileC
+                SetStateTile {
+                    id: tl
+                    required property var modelData
+                    readonly property var d: page.tileData[String(tl.modelData)] || ({})
+                    glyph: tl.d.glyph || "shield"; title: tl.d.title || ""; blurb: tl.d.what || ""; line: tl.d.line || ""
+                    state: tl.d.state || "idle"
+                    links: (tl.d.link || "") !== "" && (tl.d.action || "") === ""
+                    action: tl.d.action || ""; actionBusy: tl.d.busy === true
+                    actionBusyText: tl.d.busyText !== undefined ? tl.d.busyText : qsTr("Working…")
+                    onActivated: Bus.openSettings(tl.d.link)
+                    onActed: page.runFix(tl.d.run)
+                    Component.onCompleted: page.tilesBuilt++
+                    Component.onDestruction: page.tilesBuilt--
+                }
+            }
+            MbT { Layout.leftMargin: Theme.s3; Layout.topMargin: Theme.s3; px: 10.5; tone: 2; track: 0.14; caps: true; text: page.areaNames.net }
+            GridLayout {
+                id: g_net
+                Layout.fillWidth: true
+                columns: Theme.typeScale >= 1.5 ? 1 : g_net.width >= 720 ? 3 : 2; columnSpacing: Theme.s5; rowSpacing: Theme.s4
+                Repeater { model: page.areaIds.net; delegate: tileC }
+            }
+            MbT { Layout.leftMargin: Theme.s3; Layout.topMargin: Theme.s3; px: 10.5; tone: 2; track: 0.14; caps: true; text: page.areaNames.dev }
+            GridLayout {
+                id: g_dev
+                Layout.fillWidth: true
+                columns: Theme.typeScale >= 1.5 ? 1 : g_dev.width >= 720 ? 3 : 2; columnSpacing: Theme.s5; rowSpacing: Theme.s4
+                Repeater { model: page.areaIds.dev; delegate: tileC }
+            }
+            MbT { Layout.leftMargin: Theme.s3; Layout.topMargin: Theme.s3; px: 10.5; tone: 2; track: 0.14; caps: true; text: page.areaNames.thr }
+            GridLayout {
+                id: g_thr
+                Layout.fillWidth: true
+                columns: Theme.typeScale >= 1.5 ? 1 : g_thr.width >= 720 ? 3 : 2; columnSpacing: Theme.s5; rowSpacing: Theme.s4
+                Repeater { model: page.areaIds.thr; delegate: tileC }
+            }
+            MbT { Layout.leftMargin: Theme.s3; Layout.topMargin: Theme.s3; px: 10.5; tone: 2; track: 0.14; caps: true; text: page.areaNames.keep }
+            GridLayout {
+                id: g_keep
+                Layout.fillWidth: true
+                columns: Theme.typeScale >= 1.5 ? 1 : g_keep.width >= 720 ? 3 : 2; columnSpacing: Theme.s5; rowSpacing: Theme.s4
+                Repeater { model: page.areaIds.keep; delegate: tileC }
+            }
         }
     }
+    Loader { active: !Theme.mxBleed; visible: active; Layout.fillWidth: true; Layout.alignment: Qt.AlignTop
+        sourceComponent: SetCard {
+            heading: qsTr("Protection")
+            tone: page.tone
+
+            SetRow {
+                disc: page.postureDisc
+                icon: "shield"
+                implicitHeight: Theme.gramRowHero
+                title: !page.postureRead ? qsTr("Reading this computer's protection")
+                     : (page.ringStanding === page.ringTotal ? qsTr("Every protection is on")
+                        : qsTr("%1 of %2 protections are on").arg(page.ringStanding).arg(page.ringTotal))
+                sub: !page.postureRead ? qsTr("Firewall, System Shield, restore points, updates, scan and quarantine")
+                     : (page.ringOff.length === 0 ? qsTr("Firewall, System Shield, restore points, updates, a recent scan and an empty quarantine")
+                        : qsTr("Needs attention: %1").arg(page.ringOff.join(", ")))
+                chip: page.postureRead ? qsTr("%1 of %2").arg(page.ringStanding).arg(page.ringTotal) : ""
+                chipTone: page.ringStanding >= page.ringTotal - 1 ? "ok" : (page.ringStanding >= Math.ceil(page.ringTotal / 2) ? "warn" : "hot")
+            }
+
+            // what the last change here did (one row, named by its outcome)
+            SetRow {
+                visible: page.lastNote !== ""
+                icon: page.lastOk ? "check" : "warn"
+                title: page.lastOk ? qsTr("Done") : qsTr("Not done")
+                sub: page.lastNote
+            }
+        } }
 
     SetCard {
         // Optional integration: shown only on a machine where that endpoint-protection daemon is installed

@@ -262,13 +262,16 @@ AppWindow {
     }
     Connections {
         target: Bus
-        function onConditionGoChanged() {
-            if (Bus.conditionGo === "") return;
-            for (var i = 0; i < win.tabs.length; i++)
-                if (win.tabs[i].id === Bus.conditionGo) { win.tab = win.tabs[i].id; break; }
-            Bus.conditionGo = "";
-        }
+        function onConditionGoChanged() { win.takeGo(); }
     }
+    function takeGo() {
+        if (Bus.conditionGo === "") return;
+        for (var i = 0; i < win.tabs.length; i++)
+            if (win.tabs[i].id === Bus.conditionGo) { win.tab = win.tabs[i].id; break; }
+        Bus.conditionGo = "";
+    }
+    // built on demand (AppSlot): Bus.openCondition(page) named the page before this window existed
+    Component.onCompleted: win.takeGo()
     function settings(key) {
         if (!key)
             return;
@@ -849,21 +852,32 @@ AppWindow {
                 anchors.fill: parent
                 visible: win.tab === "Overview"
                 spacing: Theme.s4
+                // cond-ring-1212: the centre-piece: the six boards as one ring, beside the summary
+                RowLayout {
+                Layout.fillWidth: true
+                spacing: Theme.s6
+                ConditionRing {
+                    id: condRing
+                    Layout.preferredWidth: 176; Layout.preferredHeight: 176
+                    Layout.alignment: Qt.AlignVCenter
+                    Layout.leftMargin: Theme.s4
+                    boards: win.boards
+                    checked: win.checked && !win.probing
+                    onOpened: function (i) { win.tab = win.boards[i].go; }
+                }
                 AppInst {
                     Layout.fillWidth: true
                     label: qsTr("Overall")
                     status: win.probing ? qsTr("Checking") : (!win.checked ? qsTr("Not checked") : (win.okBoards === win.boards.length ? qsTr("Healthy") : qsTr("Needs you")))
                     level: win.probing ? 1 : (!win.checked ? -1 : (win.okBoards === win.boards.length ? 0 : 1))
-                    ringFrac: win.checked ? win.okBoards / win.boards.length : 0
-                    ringHot: win.checked && win.okBoards < win.boards.length
-                    ringValue: win.checked ? String(win.okBoards) : "—"
-                    ringUnit: qsTr("/%1 ok").arg(win.boards.length)
+                    // (the count of boards is the ring beside this now: no second "3 / 6" here)
                     readouts: [
                         { label: qsTr("Updates"), value: win.updatesUnavailable ? "n/a" : (win.updateCount < 0 ? "—" : String(win.updateCount)), level: win.updateCount > 0 ? 1 : 0 },
                         { label: qsTr("Checks"), value: String(win.healthFail + win.healthWarn), unit: qsTr("to look at"), level: win.healthFail > 0 ? 2 : (win.healthWarn > 0 ? 1 : 0) },
                         { label: qsTr("Storage"), value: String(Sys.diskPercent), unit: "%", level: Sys.diskPercent >= 90 ? 2 : (Sys.diskPercent >= 75 ? 1 : 0) },
                         { label: qsTr("Stability"), value: win.today ? String(win.today.score) : "—", unit: "/10", level: win.today && win.today.score < 5 ? 2 : (win.today && win.today.score < 8 ? 1 : 0) }
                     ]
+                }
                 }
                 RowLayout {
                     Layout.fillWidth: true
@@ -953,10 +967,12 @@ AppWindow {
                         Item {
                             id: board
                             required property var modelData
+                            required property int index
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             Layout.minimumHeight: 104
-                            HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor }
+                            HoverHandler { id: bHov; cursorShape: Qt.PointingHandCursor
+                                           onHoveredChanged: { if (hovered) condRing.point = board.index; else if (condRing.point === board.index) condRing.point = -1; } }
                             TapHandler { onTapped: win.tab = board.modelData.go }
                             TapHandler {
                                 acceptedButtons: Qt.RightButton
@@ -2413,7 +2429,10 @@ AppWindow {
     Shortcut { sequences: ["Ctrl+F"]; enabled: win.visible && win.tab === "Protection"; onActivated: vaultField.focusField() }
 
     // `qs ipc call condition at <page>` — open on a page from a keybind, a notification or a test
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "condition"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.conditionOpen = true; return "open"; }

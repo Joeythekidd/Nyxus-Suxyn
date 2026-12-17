@@ -224,50 +224,51 @@ SetPage {
             title: qsTr("Try it")
             sub: qsTr("Hold a key down to test the settings above")
 
-            SeptPane {
-                visible: !Theme.mxBleed
-                implicitWidth: 200
-                implicitHeight: 28
-                elevation: 1
-                radius: Theme.r1
-                fill: Theme.soften(Theme.void_, Theme.gDeep)
-                focusLevel: tester.activeFocus ? 1.0 : 0.0
-
-                Rectangle {
-                    anchors.fill: parent
+            Loader { active: !Theme.mxBleed; visible: active
+                sourceComponent: SeptPane {
+                    implicitWidth: 200
+                    implicitHeight: 28
+                    elevation: 1
                     radius: Theme.r1
-                    color: "transparent"
-                    border.width: Theme.mxBleed ? (tester.activeFocus ? 1.5 : 0) : Theme.hair
-                    border.color: Theme.mxBleed ? Theme.mbW : tester.activeFocus
-                                  ? (Theme.rose ? Theme.ringInk : Theme.litLook[0])
-                                  : Theme.soften(Theme.washInk, Theme.gVeil)
-                    Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
-                }
+                    fill: Theme.soften(Theme.void_, Theme.gDeep)
+                    focusLevel: tester.activeFocus ? 1.0 : 0.0
 
-                TextInput {
-                    renderType: Theme.textCrisp
-                    id: tester
-                    anchors.fill: parent
-                    anchors.leftMargin: Theme.s4
-                    anchors.rightMargin: Theme.s4
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.swText
-                    font.family: Theme.fUi
-                    font.pixelSize: Theme.tLabel
-                    selectByMouse: true
-                    clip: true
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: Theme.r1
+                        color: "transparent"
+                        border.width: Theme.mxBleed ? (tester.activeFocus ? 1.5 : 0) : Theme.hair
+                        border.color: Theme.mxBleed ? Theme.mbW : tester.activeFocus
+                                      ? (Theme.rose ? Theme.ringInk : Theme.litLook[0])
+                                      : Theme.soften(Theme.washInk, Theme.gVeil)
+                        Behavior on border.color { ColorAnimation { duration: Theme.durQuick } }
+                    }
 
-                    Text {
+                    // field-rest-ok: old-look else-branch only (visible: !Theme.mxBleed, hairline already drawn above); the live look shows the SetField below
+                    TextInput {
                         renderType: Theme.textCrisp
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: tester.text === "" && !tester.activeFocus
-                        text: qsTr("Hold a key…")
-                        color: Theme.swLabel
+                        id: tester
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.s4
+                        anchors.rightMargin: Theme.s4
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: Theme.swText
                         font.family: Theme.fUi
                         font.pixelSize: Theme.tLabel
+                        selectByMouse: true
+                        clip: true
+
+                        Text {
+                            renderType: Theme.textCrisp
+                            anchors.verticalCenter: parent.verticalCenter
+                            visible: tester.text === "" && !tester.activeFocus
+                            text: qsTr("Hold a key…")
+                            color: Theme.swLabel
+                            font.family: Theme.fUi
+                            font.pixelSize: Theme.tLabel
+                        }
                     }
-                }
-            }
+                } }
             Loader { active: Theme.mxBleed; visible: active; sourceComponent: SetField { implicitWidth: 200; placeholder: qsTr("Hold a key…") } }
         }
     }

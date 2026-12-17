@@ -530,7 +530,7 @@ Item {
     // menus (right-click and the Menu key)
     function pointMenu(p) {
         var rows = [{ label: qsTr("Open"), icon: "folder", action: function () { br.openPoint(p); } }];
-        if (p.config === "root" && p.num < br.latest)
+        if (p.config === "root")
             rows.push({ label: qsTr("Restore all system files to this point…"), icon: "refresh", action: function () { br.systemRestore(p.num); } });
         rows.push({ separator: true });
         rows.push({ label: qsTr("Copy its number (#%1)").arg(p.num), icon: "copy", action: function () { Run.copy(String(p.num), null, null); } });
@@ -731,7 +731,7 @@ Item {
             spacing: Theme.s4
             Item { Layout.fillWidth: true }
             SetButton {
-                visible: !!br.shown[br.cur] && br.shown[br.cur].config === "root" && br.shown[br.cur].num < br.latest
+                visible: !!br.shown[br.cur] && br.shown[br.cur].config === "root"
                 text: qsTr("Restore system to this point…"); icon: "refresh"; ghost: true; tone: br.tone
                 tip: qsTr("All system files go back to how they were then; your home folder is not touched. Restart needed.")
                 onClicked: br.systemRestore(br.shown[br.cur].num)
@@ -931,7 +931,7 @@ Item {
                       : qsTr("Whole folders: mark them and choose Restore → Replace. Each folder’s current contents are kept, so Undo puts them back. Nothing else in your home folder changes.")
                 color: Theme.swBody; font.family: Theme.fUi; font.pixelSize: Theme.tLabel
             }
-            SetButton { visible: br.isSystem && br.openPt !== null && br.openPt.num < br.latest; text: qsTr("Restore system…"); icon: "refresh"; ghost: true; tone: br.tone
+            SetButton { visible: br.isSystem && br.openPt !== null; text: qsTr("Restore system…"); icon: "refresh"; ghost: true; tone: br.tone
                         Layout.alignment: Qt.AlignTop; onClicked: br.systemRestore(br.openPt.num) }
         }
 

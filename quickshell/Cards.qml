@@ -156,7 +156,10 @@ AppWindow {
     Timer { id: noteClear; interval: 7000; onTriggered: win.note = "" }
     onNoteChanged: if (win.note.length) noteClear.restart()
 
+    readonly property var ipcDoor: ipcH      // AppDoors.qml holds the target and calls in here (AppSlot.qml)
     IpcHandler {
+        id: ipcH
+        enabled: false
         target: "cards"
         function ready(): string { return "ready"; }
         function engage(): string { Bus.cardsOpen = true; win.refresh(); return "cards"; }

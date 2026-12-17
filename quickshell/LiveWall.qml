@@ -107,6 +107,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: WlrLayer.Background
     WlrLayershell.namespace: "nyxus-livewall"
+    onBackingWindowVisibleChanged: if (backingWindowVisible) Bus.skyGroundStamp += 1     // multimon-skin-1213
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     color: "black"
 

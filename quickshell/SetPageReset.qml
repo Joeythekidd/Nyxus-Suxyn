@@ -186,27 +186,19 @@ SetPage {
     SetCard {
         heading: qsTr("Everything")
         tone: page.tone
-        note: qsTr("Saves a backup, then starts again with the standard settings. Takes two taps.")
+        note: qsTr("Done on Recovery: your settings are saved in an archive first, so a reset can be undone.")
 
-        // the button is there only when there is something to reset; otherwise the row says so
+        // one way to reset everything (keep/hide verdict 12-12): this row used to reset on the spot with no undo, while
+        // Recovery archives first and can undo. It now leads there, so there is a single reset and it is the safe one.
         SetRow {
             icon: "undo"
             title: qsTr("Reset all settings")
             sub: page.keyCount === 0
                  ? qsTr("Nothing has been changed from the standard settings")
-                 : page.plural(page.keyCount, qsTr("1 setting will be reset after a backup is saved · this cannot be undone from here"),
-                               qsTr("%1 settings will be reset after a backup is saved · this cannot be undone from here"))
-
-            Row {   // a hidden control takes no room in the row (batch 4)
-                SetButton {
-                    visible: page.keyCount > 0 && page.loaded
-                    text: qsTr("Reset all")
-                    second: true
-                    danger: true
-                    confirmText: qsTr("Reset everything")
-                    onClicked: SettingsStore.resetAll()
-                }
-            }
+                 : page.plural(page.keyCount, qsTr("1 setting would go back to standard · opens Recovery, where it can be undone"),
+                               qsTr("%1 settings would go back to standard · opens Recovery, where it can be undone"))
+            navigates: true
+            onActivated: Bus.openSettings("recovery")
         }
 
         // the system's restore points are not settings: a reset leaves them alone

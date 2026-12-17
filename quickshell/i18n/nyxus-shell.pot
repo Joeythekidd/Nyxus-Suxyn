@@ -4866,6 +4866,30 @@ msgctxt "Clock|"
 msgid "Time settings  ›"
 msgstr ""
 
+msgctxt "ClockAlarmDay|"
+msgid "Next"
+msgstr ""
+
+msgctxt "ClockAlarmDay|"
+msgid "None set"
+msgstr ""
+
+msgctxt "ClockAlarmDay|"
+msgid "Rings in"
+msgstr ""
+
+msgctxt "ClockAlarmDay|"
+msgid "Alarms"
+msgstr ""
+
+msgctxt "ClockAlarmDay|"
+msgid "All off"
+msgstr ""
+
+msgctxt "ClockAlarmDay|"
+msgid "Switch one on, or make a new one, and it shows on the ring."
+msgstr ""
+
 msgctxt "ClockApp|"
 msgid "Clock"
 msgstr ""
@@ -4936,6 +4960,15 @@ msgstr ""
 
 msgctxt "ClockApp|"
 msgid "Same time"
+msgstr ""
+
+msgctxt "ClockApp|"
+msgid "No hour when everyone is up"
+msgstr ""
+
+#, qt-format
+msgctxt "ClockApp|"
+msgid "Everyone is up %1 – %2"
 msgstr ""
 
 #, qt-format
@@ -5336,7 +5369,23 @@ msgid "%1%2 h from now"
 msgstr ""
 
 msgctxt "ClockApp|"
+msgid "An hour back"
+msgstr ""
+
+msgctxt "ClockApp|"
+msgid "An hour forward"
+msgstr ""
+
+msgctxt "ClockApp|"
 msgid "Now"
+msgstr ""
+
+msgctxt "ClockApp|"
+msgid "Your day"
+msgstr ""
+
+msgctxt "ClockApp|"
+msgid "Your day · comparing"
 msgstr ""
 
 msgctxt "ClockApp|"
@@ -5419,8 +5468,17 @@ msgctxt "ClockApp|"
 msgid "Remove preset"
 msgstr ""
 
+#, qt-format
 msgctxt "ClockApp|"
-msgid "Paused"
+msgid "Timer length, %1. Arrow keys change the minutes."
+msgstr ""
+
+msgctxt "ClockApp|"
+msgid "Set a timer"
+msgstr ""
+
+msgctxt "ClockApp|"
+msgid "Paused · click to go on"
 msgstr ""
 
 #, qt-format
@@ -5429,13 +5487,27 @@ msgid "ends %1"
 msgstr ""
 
 msgctxt "ClockApp|"
+msgid "Drag the ring · click to start"
+msgstr ""
+
+msgctxt "ClockApp|"
+msgid "Paused"
+msgstr ""
+
+msgctxt "ClockApp|"
 msgid "No timers running"
 msgstr ""
 
 msgctxt "ClockApp|"
 msgid ""
-"Pick a length above or tap a preset. Run as many as you like; each one can "
-"be paused, extended and restarted, and they ring with this window closed."
+"Drag the ring, pick a length above or tap a preset. Run as many as you like; "
+"each one can be paused, extended and restarted, and they ring with this "
+"window closed."
+msgstr ""
+
+#, qt-format
+msgctxt "ClockApp|"
+msgid "Stopwatch, %1"
 msgstr ""
 
 #, qt-format
@@ -5444,7 +5516,7 @@ msgid "Lap %1 · %2"
 msgstr ""
 
 msgctxt "ClockApp|"
-msgid "Space starts and stops · L laps · R resets"
+msgid "Space · L laps · R resets"
 msgstr ""
 
 msgctxt "ClockApp|"
@@ -6198,11 +6270,6 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Needs you"
-msgstr ""
-
-#, qt-format
-msgctxt "Condition|"
-msgid "/%1 ok"
 msgstr ""
 
 msgctxt "Condition|"
@@ -7141,6 +7208,32 @@ msgstr ""
 
 msgctxt "Condition|"
 msgid "Event"
+msgstr ""
+
+#, qt-format
+msgctxt "ConditionRing|"
+msgid "%1 of %2 boards are fine"
+msgstr ""
+
+msgctxt "ConditionRing|"
+msgid "Checking"
+msgstr ""
+
+#, qt-format
+msgctxt "ConditionRing|"
+msgid "of %1 fine"
+msgstr ""
+
+msgctxt "ConditionRing|"
+msgid "checking"
+msgstr ""
+
+msgctxt "ConditionRing|"
+msgid "fine · open"
+msgstr ""
+
+msgctxt "ConditionRing|"
+msgid "needs you · open"
 msgstr ""
 
 msgctxt "ContextMenu|"
@@ -11604,23 +11697,11 @@ msgid "Show %1"
 msgstr ""
 
 msgctxt "Greeter|"
-msgid "WELCOME BACK"
+msgid "name"
 msgstr ""
 
 msgctxt "Greeter|"
-msgid "username"
-msgstr ""
-
-msgctxt "Greeter|"
-msgid "Password"
-msgstr ""
-
-msgctxt "Greeter|"
-msgid "Enter your password"
-msgstr ""
-
-msgctxt "Greeter|"
-msgid "Caps Lock is on"
+msgid "password"
 msgstr ""
 
 msgctxt "Greeter|"
@@ -11628,11 +11709,11 @@ msgid "Checking…"
 msgstr ""
 
 msgctxt "Greeter|"
-msgid "Sign in  →"
+msgid "Not that one"
 msgstr ""
 
 msgctxt "Greeter|"
-msgid "Not that one"
+msgid "Caps Lock is on"
 msgstr ""
 
 msgctxt "Greeter|"
@@ -11640,15 +11721,11 @@ msgid "enter a username"
 msgstr ""
 
 msgctxt "GreeterChrome|"
-msgid "Session"
+msgid "Offline"
 msgstr ""
 
 msgctxt "GreeterChrome|"
-msgid "Switch user"
-msgstr ""
-
-msgctxt "GreeterChrome|"
-msgid "Shut down"
+msgid "Power off"
 msgstr ""
 
 msgctxt "GreeterChrome|"
@@ -11657,10 +11734,6 @@ msgstr ""
 
 msgctxt "GreeterChrome|"
 msgid "Sleep"
-msgstr ""
-
-msgctxt "GreeterChrome|"
-msgid "Offline"
 msgstr ""
 
 msgctxt "Hardware|"
@@ -13809,12 +13882,37 @@ msgid "%1 GPUs"
 msgstr ""
 
 msgctxt "HwOverview|"
+msgid "HOTTEST"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "no sensors"
+msgstr ""
+
+#, qt-format
+msgctxt "HwOverview|"
+msgid "Sensor %1"
+msgstr ""
+
+msgctxt "HwOverview|"
 msgid "MEMORY"
 msgstr ""
 
 #, qt-format
 msgctxt "HwOverview|"
 msgid "%1% of %2"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "BATTERY"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "AC"
+msgstr ""
+
+msgctxt "HwOverview|"
+msgid "no battery"
 msgstr ""
 
 msgctxt "HwOverview|"
@@ -13829,31 +13927,6 @@ msgstr ""
 #, qt-format
 msgctxt "HwOverview|"
 msgid "%1 free of %2"
-msgstr ""
-
-msgctxt "HwOverview|"
-msgid "HOTTEST"
-msgstr ""
-
-msgctxt "HwOverview|"
-msgid "no sensors"
-msgstr ""
-
-#, qt-format
-msgctxt "HwOverview|"
-msgid "Sensor %1"
-msgstr ""
-
-msgctxt "HwOverview|"
-msgid "BATTERY"
-msgstr ""
-
-msgctxt "HwOverview|"
-msgid "AC"
-msgstr ""
-
-msgctxt "HwOverview|"
-msgid "no battery"
 msgstr ""
 
 msgctxt "HwOverview|"
@@ -15332,6 +15405,22 @@ msgstr ""
 
 msgctxt "LockOcular|"
 msgid "The Ocular"
+msgstr ""
+
+msgctxt "MagmaPreview|"
+msgid "Magma"
+msgstr ""
+
+msgctxt "MagmaPreview|"
+msgid "August 13 — molten rock, not orange fluid"
+msgstr ""
+
+msgctxt "MagmaPreview|"
+msgid "Bar-height strip (how it would sit on the Line)"
+msgstr ""
+
+msgctxt "MagmaPreview|"
+msgid "Full slab — crust, melt rivers, heat shimmer"
 msgstr ""
 
 msgctxt "Mail|"
@@ -23357,7 +23446,7 @@ msgid ""
 msgstr ""
 
 msgctxt "PhoneImportSheet|"
-msgid "Photos/"
+msgid "Phone/Photos & Videos/"
 msgstr ""
 
 msgctxt "PhoneImportSheet|"
@@ -23365,7 +23454,7 @@ msgid "<category>/<year>/<year-month>/"
 msgstr ""
 
 msgctxt "PhoneImportSheet|"
-msgid "Videos/"
+msgid "Phone/Videos/"
 msgstr ""
 
 msgctxt "PhoneImportSheet|"
@@ -23373,7 +23462,7 @@ msgid "<year>/<year-month>/"
 msgstr ""
 
 msgctxt "PhoneImportSheet|"
-msgid "Messages/"
+msgid "Phone/Messages/"
 msgstr ""
 
 msgctxt "PhoneImportSheet|"
@@ -25341,6 +25430,14 @@ msgctxt "PolkitSheet|"
 msgid "Approved"
 msgstr ""
 
+msgctxt "PolkitSheet|"
+msgid "Timed out"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "Request withdrawn"
+msgstr ""
+
 #, qt-format
 msgctxt "PolkitSheet|"
 msgid "Allow %1 to make changes?"
@@ -25352,6 +25449,16 @@ msgstr ""
 
 msgctxt "PolkitSheet|"
 msgid "ADMINISTRATOR PERMISSION"
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid ""
+"Nobody answered for a while, so the request was cancelled. Nothing was "
+"changed."
+msgstr ""
+
+msgctxt "PolkitSheet|"
+msgid "The app stopped asking. Nothing was changed."
 msgstr ""
 
 msgctxt "PolkitSheet|"
@@ -28491,6 +28598,73 @@ msgctxt "SessionRestore|"
 msgid "Not now"
 msgstr ""
 
+msgctxt "SetBalance|"
+msgid "Balance"
+msgstr ""
+
+msgctxt "SetBalance|"
+msgid "L"
+msgstr ""
+
+msgctxt "SetBalance|"
+msgid "R"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "charging"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "on battery"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "full"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "plugged in, not charging"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "plugged in"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "no reading"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "Battery charge over time"
+msgstr ""
+
+#, qt-format
+msgctxt "SetBatteryDay|"
+msgid "Lowest %1% at %2"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "No readings yet"
+msgstr ""
+
+#, qt-format
+msgctxt "SetBatteryDay|"
+msgid "limit %1%"
+msgstr ""
+
+#, qt-format
+msgctxt "SetBatteryDay|"
+msgid "%1 · %2% · %3"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "No readings in this stretch yet"
+msgstr ""
+
+msgctxt "SetBatteryDay|"
+msgid "Point at the line for a reading"
+msgstr ""
+
 msgctxt "SetButton|"
 msgid "Close"
 msgstr ""
@@ -28636,6 +28810,111 @@ msgctxt "SetDeviceTile|"
 msgid "LOW"
 msgstr ""
 
+msgctxt "SetDisplayStage|"
+msgid "Built-in display"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "Display"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "the built-in display"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "the display"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "These screens do not touch: the pointer cannot cross the gap"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "Two screens are on top of each other"
+msgstr ""
+
+#, qt-format
+msgctxt "SetDisplayStage|"
+msgid "%1 shows a copy of %2"
+msgstr ""
+
+#, qt-format
+msgctxt "SetDisplayStage|"
+msgid "%1 is to the right of %2"
+msgstr ""
+
+#, qt-format
+msgctxt "SetDisplayStage|"
+msgid "%1 is to the left of %2"
+msgstr ""
+
+#, qt-format
+msgctxt "SetDisplayStage|"
+msgid "%1 is below %2"
+msgstr ""
+
+#, qt-format
+msgctxt "SetDisplayStage|"
+msgid "%1 is above %2"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "tops in line"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "bottoms in line"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "centres in line"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "left edges in line"
+msgstr ""
+
+msgctxt "SetDisplayStage|"
+msgid "right edges in line"
+msgstr ""
+
+#, qt-format
+msgctxt "SetDisplayStage|"
+msgid "%1 screens · drag one to where it stands on your desk"
+msgstr ""
+
+#, qt-format
+msgctxt "SetDisplayStage|"
+msgid "Screen %1, %2. Arrow keys move it."
+msgstr ""
+
+#, qt-format
+msgctxt "SetFacePick|"
+msgid "Search %1 typefaces"
+msgstr ""
+
+#, qt-format
+msgctxt "SetFacePick|"
+msgid "Page %1 of %2"
+msgstr ""
+
+msgctxt "SetFacePick|"
+msgid "Previous"
+msgstr ""
+
+msgctxt "SetFacePick|"
+msgid "Next"
+msgstr ""
+
+msgctxt "SetFacePick|"
+msgid "No typefaces were listed"
+msgstr ""
+
+msgctxt "SetFacePick|"
+msgid "No typeface has that in its name"
+msgstr ""
+
 msgctxt "SetField|"
 msgid "Cut"
 msgstr ""
@@ -28650,6 +28929,14 @@ msgstr ""
 
 msgctxt "SetField|"
 msgid "Select all"
+msgstr ""
+
+msgctxt "SetGestureBoard|"
+msgid "On"
+msgstr ""
+
+msgctxt "SetGestureBoard|"
+msgid "Off"
 msgstr ""
 
 msgctxt "SetHero|"
@@ -30077,6 +30364,38 @@ msgctxt "SetLive|"
 msgid "Bluetooth: %1"
 msgstr ""
 
+msgctxt "SetMachinePortrait|"
+msgid "Display"
+msgstr ""
+
+msgctxt "SetMachinePortrait|"
+msgid "Processor"
+msgstr ""
+
+msgctxt "SetMachinePortrait|"
+msgid "Graphics"
+msgstr ""
+
+msgctxt "SetMachinePortrait|"
+msgid "Network"
+msgstr ""
+
+msgctxt "SetMachinePortrait|"
+msgid "Memory"
+msgstr ""
+
+msgctxt "SetMachinePortrait|"
+msgid "Storage"
+msgstr ""
+
+msgctxt "SetMachinePortrait|"
+msgid "Battery"
+msgstr ""
+
+msgctxt "SetMachinePortrait|"
+msgid "This machine, drawn with its parts"
+msgstr ""
+
 msgctxt "SetMeter|"
 msgid "Sound level"
 msgstr ""
@@ -30087,6 +30406,125 @@ msgstr ""
 
 msgctxt "SetNavTile|"
 msgid "Copy"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Airplane mode: every radio is off"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Not joined to a network"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Joined, but the network gave no way out"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "The network wants a sign-in before it lets you out"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "The router answers, but nothing reaches the internet"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Online, all the way"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Connected through the router"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "The way out to the internet"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "radios off"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "not joined"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Cable"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Wi-Fi"
+msgstr ""
+
+#, qt-format
+msgctxt "SetNetPath|"
+msgid "%1%"
+msgstr ""
+
+#, qt-format
+msgctxt "SetNetPath|"
+msgid "%1 Mb/s"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "online"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "sign-in needed"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "no internet"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "not tested"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "This computer"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "no address yet"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Router"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "no way out"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "the way out"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Internet"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Reached"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Behind a sign-in"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Not reached"
+msgstr ""
+
+msgctxt "SetNetPath|"
+msgid "Not tested"
+msgstr ""
+
+#, qt-format
+msgctxt "SetNetPath|"
+msgid "names from %1"
 msgstr ""
 
 msgctxt "SetNotifyFlyout|"
@@ -30165,6 +30603,21 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "and %1 more"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "%1 inch"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "%1 Hz"
 msgstr ""
 
 msgctxt "SetPageAbout|"
@@ -30261,11 +30714,6 @@ msgctxt "SetPageAbout|"
 msgid "chips"
 msgstr ""
 
-#, qt-format
-msgctxt "SetPageAbout|"
-msgid "and %1 more"
-msgstr ""
-
 msgctxt "SetPageAbout|"
 msgid "Copy the details"
 msgstr ""
@@ -30278,6 +30726,47 @@ msgctxt "SetPageAbout|"
 msgid "Take the tour"
 msgstr ""
 
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "%1% busy"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "and %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "%1% in use"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "%1% used"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Not connected"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Wi-Fi"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Ethernet"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageAbout|"
+msgid "signal %1"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Inside"
+msgstr ""
+
 msgctxt "SetPageAbout|"
 msgid "This machine"
 msgstr ""
@@ -30286,11 +30775,6 @@ msgctxt "SetPageAbout|"
 msgid ""
 "Nyxus Suxyn is the name of this edition. The details below describe this "
 "computer."
-msgstr ""
-
-#, qt-format
-msgctxt "SetPageAbout|"
-msgid "%1% used"
 msgstr ""
 
 msgctxt "SetPageAbout|"
@@ -30307,6 +30791,10 @@ msgstr ""
 
 msgctxt "SetPageAbout|"
 msgid "Welcome"
+msgstr ""
+
+msgctxt "SetPageAbout|"
+msgid "Display"
 msgstr ""
 
 msgctxt "SetPageAbout|"
@@ -31833,6 +32321,12 @@ msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid ""
+"Black pools bleed out of the plum glass and white is the light. One accent "
+"marks what is on, a warm colour means hot, red means something is wrong."
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid ""
 "Black pools bleed out of the plum glass, and white is the only light. The "
 "bar, the lock screen and sign-in keep their own look."
 msgstr ""
@@ -32083,6 +32577,46 @@ msgid "CREAM"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
+msgid "Accent"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "The colour of what is on, chosen or playing"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "Off · states are shown in white"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "Turn on status colours below to choose an accent"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "ICE"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "ORCHID"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "COPPER"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "WHITE"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "Status colours"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "An accent for what is on, a warm colour for hot, red for errors"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
 msgid "Mark"
 msgstr ""
 
@@ -32223,6 +32757,20 @@ msgstr ""
 
 msgctxt "SetPageAppearance|"
 msgid "GENTLE"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "Pause the bar animation when you're away"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid ""
+"Holds still after 5 minutes with no input or music, and carries on when "
+"you're back"
+msgstr ""
+
+msgctxt "SetPageAppearance|"
+msgid "Off · the swirls keep moving while you're away"
 msgstr ""
 
 msgctxt "SetPageAppearance|"
@@ -36944,14 +37492,9 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid ""
-"Drag each output to match the desk. The command is staged and then "
-"confirmed, exactly like a resolution change, so a bad layout rolls back "
-"instead of becoming the next boot."
-msgstr ""
-
-#, qt-format
-msgctxt "SetPageDisplay|"
-msgid "Screen %1. Arrow keys move it."
+"Drag a screen to where it stands on your desk; screens snap together. "
+"Nothing changes until you apply, and a layout you cannot use goes back by "
+"itself after 15 seconds."
 msgstr ""
 
 msgctxt "SetPageDisplay|"
@@ -36972,11 +37515,23 @@ msgid "Layout"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
+msgid "The screens must touch before this can be applied"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Two screens are on top of each other"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
 msgid "Ready to apply · you can undo it for 15 seconds"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Matches the current layout"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Join the screens"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
@@ -37126,6 +37681,147 @@ msgstr ""
 
 msgctxt "SetPageDisplay|"
 msgid "Modes it offers"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Light"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Balanced"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Full"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Graphics, processor and memory all allow it"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "No graphics card was found"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "This is a virtual machine"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The graphics card has no driver loaded"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The processor is doing the graphics work"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The graphics card only has an older driver"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The graphics are an older generation"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The graphics card has little memory of its own"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The built-in graphics are small or a few years old"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The screens have a lot of pixels for built-in graphics"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The processor can do few things at once"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The processor is an early or low-power model"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "The processor has few cores"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "There is little memory"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "There is a moderate amount of memory"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Part of the hardware could not be recognised"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Could not read the graphics hardware."
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Graphics quality"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid ""
+"A lower setting draws the moving parts less often, so a slower computer "
+"stays quick. The look stays the same."
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Quality"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Still stars, calmer and softer bar fog"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Stars and bar fog move at about half the rate"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Everything at its full rate"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Suggested for this computer"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "In use"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Draws the desktop"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageDisplay|"
+msgid "%1 GB of memory"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "Below what Nyxus needs"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageDisplay|"
+msgid "It needs 8 GB of memory and has %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageDisplay|"
+msgid "Its graphics driver is too old (%1, needs %2)"
+msgstr ""
+
+msgctxt "SetPageDisplay|"
+msgid "It needs a graphics card with a loaded driver"
 msgstr ""
 
 msgctxt "SetPageDisplay|"
@@ -38425,6 +39121,22 @@ msgid "Appearance"
 msgstr ""
 
 msgctxt "SetPageFonts|"
+msgid "Specimen"
+msgstr ""
+
+msgctxt "SetPageFonts|"
+msgid "Choose by eye"
+msgstr ""
+
+msgctxt "SetPageFonts|"
+msgid "Interface"
+msgstr ""
+
+msgctxt "SetPageFonts|"
+msgid "Code"
+msgstr ""
+
+msgctxt "SetPageFonts|"
 msgid "Type"
 msgstr ""
 
@@ -38451,10 +39163,6 @@ msgstr ""
 msgctxt "SetPageFonts|"
 msgid ""
 "Applies to apps straight away. Some apps pick it up the next time they start."
-msgstr ""
-
-msgctxt "SetPageFonts|"
-msgid "Interface"
 msgstr ""
 
 msgctxt "SetPageFonts|"
@@ -41162,6 +41870,92 @@ msgid "How the pointer moves, how it scrolls, and which buttons do what."
 msgstr ""
 
 msgctxt "SetPageMouse|"
+msgid "Switches workspace"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Shows the scratch workspace"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Makes the window full screen"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Floats the window"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Closes the window"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Moves the window"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Resizes the window"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Runs a shortcut"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger swipe sideways"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger swipe up or down"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger swipe left"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger swipe right"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger swipe up"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger swipe down"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger pinch in"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger pinch out"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger pinch"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1-finger swipe"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Not set up"
+msgstr ""
+
+msgctxt "SetPageMouse|"
 msgid "Reading your mouse"
 msgstr ""
 
@@ -41291,6 +42085,10 @@ msgid "Off"
 msgstr ""
 
 msgctxt "SetPageMouse|"
+msgid "Try it"
+msgstr ""
+
+msgctxt "SetPageMouse|"
 msgid "No mouse is connected. These settings still apply to any you plug in."
 msgstr ""
 
@@ -41319,11 +42117,21 @@ msgid "Flat"
 msgstr ""
 
 msgctxt "SetPageMouse|"
-msgid "Natural scrolling"
+msgid "Wheel direction"
 msgstr ""
 
 msgctxt "SetPageMouse|"
-msgid "Content follows your fingers instead of the wheel"
+msgid ""
+"Which way the page goes when you roll the wheel up · natural scrolling "
+"follows your finger"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Traditional"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Natural"
 msgstr ""
 
 msgctxt "SetPageMouse|"
@@ -41356,15 +42164,104 @@ msgid "Detected: %1"
 msgstr ""
 
 msgctxt "SetPageMouse|"
+msgid "Scroll direction"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid ""
+"Two fingers move up: the page follows them, or goes the other way like a "
+"wheel · natural scrolling"
+msgstr ""
+
+msgctxt "SetPageMouse|"
 msgid "Tap to click"
 msgstr ""
 
 msgctxt "SetPageMouse|"
-msgid "A tap counts as a click, without pressing the pad down"
+msgid "A light tap counts as a click, or only a press of the pad does"
 msgstr ""
 
 msgctxt "SetPageMouse|"
-msgid "Content follows your fingers"
+msgid "Tap"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Press"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Right click on the pad"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid ""
+"Press the bottom right corner of the pad, or press anywhere with two fingers"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Corner"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Two fingers"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Two-finger tap"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "What a tap with two fingers does · a three-finger tap does the other"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Turn on Tap to click to use two-finger taps"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Right click"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Middle click"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Tap and drag"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Tap, then touch again and move to drag something"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Turn on Tap to click to drag with a tap"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Drag lock"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "A drag keeps hold when you lift your finger for a moment to reposition"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Three-finger drag"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid ""
+"Moving three fingers drags, as if the button were held · this takes the "
+"place of three-finger swipes"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Middle click with both buttons"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Pressing left and right together makes a middle click"
 msgstr ""
 
 msgctxt "SetPageMouse|"
@@ -41377,6 +42274,70 @@ msgstr ""
 
 msgctxt "SetPageMouse|"
 msgid "Touchpad scroll speed"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Gestures"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageMouse|"
+msgid "%1 on"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid ""
+"Which gestures exist is set in the desktop's own configuration. This shows "
+"the ones that are on; how the swipe feels is set here."
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "No gestures are set up"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Gestures are read from the compositor's config; none are written there"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Swipe direction"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid ""
+"Three fingers slide left: the desktop slides with them, or the other way"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Follows fingers"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Opposite"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Swipe length"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "How far your fingers travel to cross to the next workspace"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Keep swiping"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "One long swipe can carry on past the next workspace"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "New workspace at the end"
+msgstr ""
+
+msgctxt "SetPageMouse|"
+msgid "Swiping past the last workspace opens a new empty one"
 msgstr ""
 
 msgctxt "SetPageMouse|"
@@ -41800,6 +42761,10 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "File sharing"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "The way out"
 msgstr ""
 
 msgctxt "SetPageNetwork|"
@@ -44725,6 +45690,10 @@ msgid ""
 msgstr ""
 
 msgctxt "SetPagePower|"
+msgid "Everything came back"
+msgstr ""
+
+msgctxt "SetPagePower|"
 msgid "Restarted instead of waking"
 msgstr ""
 
@@ -44755,10 +45724,6 @@ msgstr ""
 #, qt-format
 msgctxt "SetPagePower|"
 msgid "deep sleep %1 %"
-msgstr ""
-
-msgctxt "SetPagePower|"
-msgid "everything came back"
 msgstr ""
 
 msgctxt "SetPagePower|"
@@ -44907,6 +45872,79 @@ msgstr ""
 
 msgctxt "SetPagePower|"
 msgid "This computer's hardware"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1 days"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "just now"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "The battery's day"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "No history"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid ""
+"Read from the power service's own record. A gap is time the computer was off "
+"or asleep."
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "in this stretch"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Lowest"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1%"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Last full"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Not here"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "not in this stretch"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Once"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePower|"
+msgid "%1 times"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "6 h"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "24 h"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "3 days"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid "Week"
 msgstr ""
 
 msgctxt "SetPagePower|"
@@ -45089,6 +46127,11 @@ msgstr ""
 #, qt-format
 msgctxt "SetPagePower|"
 msgid "%1 of the last %2 came back without a problem"
+msgstr ""
+
+msgctxt "SetPagePower|"
+msgid ""
+"Counts how many sleeps came back without a problem, from the second one on"
 msgstr ""
 
 msgctxt "SetPagePower|"
@@ -46226,17 +47269,47 @@ msgid "It stopped (%1). Nothing was changed."
 msgstr ""
 
 msgctxt "SetPageRecovery|"
-msgid "This is the newest restore point"
+msgid "Still finishing the previous check"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
 msgid ""
-"Nothing has changed on this computer since it was made, so there is nothing "
-"to put back."
+"The check for this restore point starts as soon as the earlier one is done."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Checking what would change…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"This compares the restore point with the running system, so it can take a "
+"few minutes."
 msgstr ""
 
 msgctxt "SetPageRecovery|"
 msgid "Ready to restore"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"Every system file goes back to how it was when this restore point was made. "
+"System files changed since then are replaced."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "1 file added since then will be removed."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageRecovery|"
+msgid "%1 files added since then will be removed."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"An earlier package update was interrupted and left its lock file behind; the "
+"restore clears it first."
 msgstr ""
 
 msgctxt "SetPageRecovery|"
@@ -46253,6 +47326,18 @@ msgstr ""
 
 msgctxt "SetPageRecovery|"
 msgid "Restart the computer to finish the restore."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"The lock file /var/lib/pacman/db.lck could not be removed; remove it as an "
+"administrator before the next package update."
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid ""
+"A package update was running, so its lock file was left in place; if package "
+"updates fail after the restart, remove /var/lib/pacman/db.lck."
 msgstr ""
 
 msgctxt "SetPageRecovery|"
@@ -46463,11 +47548,19 @@ msgid ""
 msgstr ""
 
 msgctxt "SetPageRecovery|"
+msgid "Stop checking"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
 msgid "Restart to finish"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
 msgid "Restore system files to this point"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Nothing has been changed."
 msgstr ""
 
 msgctxt "SetPageRecovery|"
@@ -46492,6 +47585,10 @@ msgstr ""
 
 msgctxt "SetPageRecovery|"
 msgid "Restart now…"
+msgstr ""
+
+msgctxt "SetPageRecovery|"
+msgid "Applying - cannot be cancelled"
 msgstr ""
 
 msgctxt "SetPageRecovery|"
@@ -46913,7 +48010,8 @@ msgstr ""
 
 msgctxt "SetPageReset|"
 msgid ""
-"Saves a backup, then starts again with the standard settings. Takes two taps."
+"Done on Recovery: your settings are saved in an archive first, so a reset "
+"can be undone."
 msgstr ""
 
 msgctxt "SetPageReset|"
@@ -46926,23 +48024,14 @@ msgstr ""
 
 msgctxt "SetPageReset|"
 msgid ""
-"1 setting will be reset after a backup is saved · this cannot be undone from "
-"here"
+"1 setting would go back to standard · opens Recovery, where it can be undone"
 msgstr ""
 
 #, qt-format
 msgctxt "SetPageReset|"
 msgid ""
-"%1 settings will be reset after a backup is saved · this cannot be undone "
-"from here"
-msgstr ""
-
-msgctxt "SetPageReset|"
-msgid "Reset all"
-msgstr ""
-
-msgctxt "SetPageReset|"
-msgid "Reset everything"
+"%1 settings would go back to standard · opens Recovery, where it can be "
+"undone"
 msgstr ""
 
 msgctxt "SetPageReset|"
@@ -47787,6 +48876,398 @@ msgid "Could not lock (missing or refused)."
 msgstr ""
 
 msgctxt "SetPageSecurity|"
+msgid "Network"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "This computer"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Threats"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Upkeep"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "The scanner is not running"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "No virus definitions yet"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Scanned today"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Scanned yesterday"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "Scanned %1 days ago"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Never scanned"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Not known"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Updated today"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Updated yesterday"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "Updated %1 days ago"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Blocks connections nobody asked for"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "On"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Set on, but not running"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Off"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Start"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Turn on"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Encrypted DNS"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Hides which sites you look up"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Off · optional"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Address hiding"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Networks cannot recognise this computer"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Keeps an app inside what it needs"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Disk encryption"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Unreadable without your key if the computer is taken"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Encrypted"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Not encrypted · chosen when installing"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Secure Boot"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Only signed systems may start this computer"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Not reported"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Virus scan"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Looks through downloads and temporary files"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Scan now"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Download"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Scanning…"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Downloading…"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Where found files are held until you decide"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Empty"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "%1 waiting for you"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Virus definitions"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "What the scanner knows to look for"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Present"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "None yet · about 300 MB"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Cerberus"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Only you start it · this page only reads it"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Protecting this computer"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Not fully running"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Security fixes arrive with them"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "A way back when an update goes wrong"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Not readable from here"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Ready"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "None yet"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Screen lock"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Stops someone at the keyboard"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Locks after 1 minute"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "Locks after %1 minutes"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Does not lock by itself"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"Other computers on a network can try to connect to yours. The firewall "
+"refuses the ones nobody asked for, at home and on any Wi-Fi you join."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Uninvited connections are refused"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Anything on the network may connect"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"Each app is kept inside what it needs. If one is ever broken into, it cannot "
+"reach your files or the rest of the system."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Apps are kept apart"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "A broken app can reach what you can"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"Before a site opens, your computer asks where it lives. Anyone on the "
+"network can normally read that question. Encrypting it keeps the list of "
+"sites you visit to yourself."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Lookups are hidden from the network"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "The network can see which sites you look up"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"Every Wi-Fi card has a fixed address that shops, airports and cafes can use "
+"to recognise you on each visit. Hiding it shows every network a different "
+"one. A home router may list this computer as a new device once."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Each network sees a different address"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Networks can recognise this computer"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"The scanner looks through Downloads, the Desktop and temporary files for "
+"known bad files. Anything it finds is held in Quarantine until you decide."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Scan when I finish"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "A quick scan, no password needed"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Not now"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "The weekly check still runs on its own"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Download virus definitions, then scan"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "About 300 MB, once"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "A scan cannot find anything without them"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"A locked screen is what stops someone who is at your keyboard. Nothing is "
+"changed in this step."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "The screen locks by itself after 1 minute"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSecurity|"
+msgid "The screen locks by itself after %1 minutes"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "The screen does not lock by itself right now"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Super+L locks it at once"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "A saved fingerprint unlocks it, or your password"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Your password unlocks it"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Open Keep awake"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid ""
+"Your own endpoint protection watches programs and the network for attacks."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "It is running now"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "It is not fully running now"
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Only you start it. This set-up never starts, stops or changes it."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
+msgid "Protection is set up."
+msgstr ""
+
+msgctxt "SetPageSecurity|"
 msgid "Reading this computer's protection"
 msgstr ""
 
@@ -47827,15 +49308,7 @@ msgid "Look at: %1"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "On"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Stopped"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Off"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -47855,10 +49328,6 @@ msgid "Disk"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Encrypted"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Open"
 msgstr ""
 
@@ -47868,10 +49337,6 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "chosen when installing"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Secure Boot"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -47903,15 +49368,6 @@ msgid "days ago"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "The scanner is not running"
-msgstr ""
-
-#, qt-format
-msgctxt "SetPageSecurity|"
-msgid "%1 waiting for you"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "nothing waiting"
 msgstr ""
 
@@ -47920,11 +49376,11 @@ msgid "No finished scan yet"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Scan now"
+msgid "Run set-up again"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Scanning…"
+msgid "Set up protection"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -47932,7 +49388,7 @@ msgid "Privacy"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Protections"
+msgid "At a glance"
 msgstr ""
 
 #, qt-format
@@ -47941,77 +49397,7 @@ msgid "%1 of %2"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Blocks connections nobody asked for"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Set on, but not running"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Keeps an app inside what it needs"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "A way back when an update goes wrong"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Not readable from here"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Ready"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "None yet"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Security fixes arrive with them"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Not known"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Updated today"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Updated yesterday"
-msgstr ""
-
-#, qt-format
-msgctxt "SetPageSecurity|"
-msgid "Updated %1 days ago"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Looks through downloads and temporary files"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Yesterday"
-msgstr ""
-
-#, qt-format
-msgctxt "SetPageSecurity|"
-msgid "%1 days ago"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Never"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Where found files are held"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Empty"
+msgid "Working…"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -48216,10 +49602,6 @@ msgid "No security chip found"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Present"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Not found"
 msgstr ""
 
@@ -48298,14 +49680,6 @@ msgid "Turn off"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Start"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Turn on"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Click again · connections from outside open"
 msgstr ""
 
@@ -48322,15 +49696,7 @@ msgid "Click again · apps are no longer kept apart"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Encrypted DNS"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Website lookups are encrypted · optional"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Address hiding"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -48404,8 +49770,9 @@ msgctxt "SetPageSecurity|"
 msgid "1 day ago"
 msgstr ""
 
+#, qt-format
 msgctxt "SetPageSecurity|"
-msgid "Virus definitions"
+msgid "%1 days ago"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -48419,10 +49786,6 @@ msgstr ""
 
 msgctxt "SetPageSecurity|"
 msgid "Update"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Download"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -50245,6 +51608,36 @@ msgid ""
 msgstr ""
 
 msgctxt "SetPageSound|"
+msgid "Could not play the test sound."
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Speaker test"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Balance"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Centred · both sides play at the same level"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSound|"
+msgid "Leaning left · the right side plays at %1%"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSound|"
+msgid "Leaning right · the left side plays at %1%"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Centre"
+msgstr ""
+
+msgctxt "SetPageSound|"
 msgid "On"
 msgstr ""
 
@@ -50379,32 +51772,236 @@ msgid ""
 msgstr ""
 
 msgctxt "SetPageSound|"
-msgid "Every hour"
+msgid "Voice"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Which voice speaks on the HomePod"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Ryan"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "John"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Bryce"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Norman"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Kusal (calmer pace)"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Joe"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "HFC"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Lessac"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Stay quiet while music plays"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Only urgent alerts speak while music is playing on the HomePod"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Test the voice"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Says a line on the HomePod now"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Test"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Speaking…"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Personality"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Smart-ass"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Plain"
 msgstr ""
 
 msgctxt "SetPageSound|"
 msgid ""
-"The time, the weather where you are right now, and how many emails came in"
+"How the voice talks to you when it is not an alert. Urgent alerts are always "
+"plain and quick. Everything is made on this laptop; nothing it sees or says "
+"is saved or sent anywhere."
 msgstr ""
 
 msgctxt "SetPageSound|"
-msgid "Morning briefing and evening wrap-up"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid ""
-"A short spoken briefing the first time you are at the computer each morning, "
-"and a wrap-up in the evening"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Jokes"
+msgid "Attitude"
 msgstr ""
 
 msgctxt "SetPageSound|"
 msgid ""
-"2 to 3 an hour, around the clock · NYX's 155,000-joke bank, unrated: dark, "
-"dirty, all kinds · never twice"
+"Smart-ass gives you a hard time about the time, the weather and what you are "
+"doing. Plain just says it."
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Performing voice"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Laughs, sighs and sings for real; the first line after a quiet spell takes a "
+"few seconds"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Performing"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Classic"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Performer"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Copies of real recorded voices; Surprise me switches between Stock and "
+"Indian by the day"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Surprise me"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Stock"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "American 1"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "American 1, deeper"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "American 2"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "American 2, deeper"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Canadian"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Scottish"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Indian"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Swearing"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Roasts, joke reactions and sing-alongs with the gloves off"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Keeps it clean"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "What it may mention"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Passwords, banking, mail, private chats and private windows are never read"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "App only"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Names"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Everything"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "What it says"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageSound|"
+msgid "%1 of %2 on"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Jokes are unrated and never repeat until the whole bank has been used. "
+"Check-ins and sing-alongs follow \"What it may mention\" above."
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Jokes per hour"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "About how many, at most one line every 5 minutes"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "1"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "2"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "3"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "4"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "6"
 msgstr ""
 
 msgctxt "SetPageSound|"
@@ -50432,19 +52029,19 @@ msgid "Dirty"
 msgstr ""
 
 msgctxt "SetPageSound|"
-msgid "Test the voice"
+msgid "System events"
 msgstr ""
 
 msgctxt "SetPageSound|"
-msgid "Says a line on the HomePod now"
+msgid "Off"
 msgstr ""
 
 msgctxt "SetPageSound|"
-msgid "Test"
+msgid "Short and useful, spoken once when it happens."
 msgstr ""
 
 msgctxt "SetPageSound|"
-msgid "Speaking…"
+msgid "System events is off under What it says, so none of these speak."
 msgstr ""
 
 msgctxt "SetPageSound|"
@@ -50512,6 +52109,14 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Muted · right-click to unmute"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Output not connected · using default"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "System default"
 msgstr ""
 
 msgctxt "SetPageSound|"
@@ -50764,6 +52369,115 @@ msgstr ""
 
 msgctxt "SetPageSound|"
 msgid "Could not open the media keeps."
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Every hour"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"The time, the weather where you are right now, and how many emails came in"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Morning and evening"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"A short briefing the first time you are at the computer each morning, and a "
+"wrap-up in the evening"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Jokes"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"A few an hour while you are at the computer, from NYX's 155,000-joke bank: "
+"dark, dirty, all kinds"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Check-ins"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Every 30 to 60 minutes while you are at the computer: a short \"what are you "
+"up to\" and the time of night"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Sing-alongs"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Now and then it sings a piece of the song playing on this laptop, badly, and "
+"cracks up"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "A bit of Polish"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Here and there it says something in Polish, or yells about what you are "
+"doing, laughs, and will not tell you what it meant"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Wi-Fi, Bluetooth, storage, updates, a restart needed, heat: pick which in "
+"the card below"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "\"Wi-Fi connected to your network\" when it connects or comes back"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "\"JBL connected\" when a device connects or leaves"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Storage"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Warns at 90 percent, again at 95, then not for 12 hours"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Updates waiting"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "How many system and Flatpak updates are waiting, once a day"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Restart needed"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"When the running kernel is older than the installed one, or a core library "
+"was updated"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid "Heat"
+msgstr ""
+
+msgctxt "SetPageSound|"
+msgid ""
+"Only when truly unusual: hot with nothing running, a throttle, or the hard "
+"limit"
 msgstr ""
 
 msgctxt "SetPageSound|"
@@ -55849,6 +57563,201 @@ msgctxt "SetRow|"
 msgid "Copy"
 msgstr ""
 
+msgctxt "SetSecuritySetup|"
+msgid "On"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Off"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Last step"
+msgstr ""
+
+#, qt-format
+msgctxt "SetSecuritySetup|"
+msgid "Step %1 of %2"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Close"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Optional"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "It is on now"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "It is off now"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Recommended"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Nothing needs to change"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Here is what will change"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Your choices match how this computer is set already."
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid ""
+"Nothing has been changed yet. Protection changes ask for your password once."
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Nothing has been changed yet. This needs no password."
+msgstr ""
+
+#, qt-format
+msgctxt "SetSecuritySetup|"
+msgid "%1 to %2"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Back"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Next"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Click again · this turns a protection off"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Finish"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Apply"
+msgstr ""
+
+msgctxt "SetSecuritySetup|"
+msgid "Applying…"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Speaker test: play a sound from the left or the right speaker"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Left"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Right"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Speaker"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Play on the left speaker"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Play on the right speaker"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Play the test sound"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "You"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Play left"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Playing…"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Both"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Play right"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "No output device, so there is nothing to test"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Playing on the left"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Playing on the right"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Playing on both sides"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Playing"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "The output is muted, so a test would be silent"
+msgstr ""
+
+#, qt-format
+msgctxt "SetSpeakerStage|"
+msgid "The volume is at %1%, so a test will be very quiet"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Click a speaker. The sound should come from that side only."
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Click the speaker to hear a short bell."
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "Unmute"
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid ""
+"Wrong side: the headphones or the cables are swapped. Nothing at all: check "
+"the output chosen below."
+msgstr ""
+
+#, qt-format
+msgctxt "SetSpeakerStage|"
+msgid "%1 plays one channel, so there is no left and right to tell apart."
+msgstr ""
+
+msgctxt "SetSpeakerStage|"
+msgid "This output"
+msgstr ""
+
+msgctxt "SetStateTile|"
+msgid "Working…"
+msgstr ""
+
 msgctxt "SetStorageBar|"
 msgid "Everything else"
 msgstr ""
@@ -55866,6 +57775,141 @@ msgstr ""
 #, qt-format
 msgctxt "SetStorageBar|"
 msgid "%1% free"
+msgstr ""
+
+msgctxt "SetTopicBoard|"
+msgid "On"
+msgstr ""
+
+msgctxt "SetTopicBoard|"
+msgid "Off"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Try it: a pad that shows how the pointer, scrolling and clicks behave"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Right click"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Move, scroll, tap and click here"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Move, scroll and click here"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "The page moved down"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "The page moved up"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Middle click"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Left click"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid ""
+"This pad gets the same pointer, scroll and clicks your apps get. Change a "
+"setting below, then try it again here."
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Pointer"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "On the pad"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Off the pad"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Scroll"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Not tried yet"
+msgstr ""
+
+msgctxt "SetTouchpadStage|"
+msgid "Click"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "The quick brown fox jumps over the lazy dog"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Title"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Heading"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Body"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Small"
+msgstr ""
+
+#, qt-format
+msgctxt "SetTypeSpecimen|"
+msgid "%1 px"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Weights"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Light"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Regular"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Medium"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Semibold"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Bold"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Look-alikes"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Code"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Your words"
+msgstr ""
+
+msgctxt "SetTypeSpecimen|"
+msgid "Type anything to see it in this face"
 msgstr ""
 
 msgctxt "Settings|"
@@ -59329,6 +61373,14 @@ msgid "Account settings"
 msgstr ""
 
 msgctxt "StMasthead|"
+msgid "Off"
+msgstr ""
+
+msgctxt "StMasthead|"
+msgid "On"
+msgstr ""
+
+msgctxt "StMasthead|"
 msgid "Lock"
 msgstr ""
 
@@ -59879,6 +61931,27 @@ msgid "in %1 h"
 msgstr ""
 
 msgctxt "Store|"
+msgid "View full size"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Copy picture address"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Open in the browser"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Copy caption"
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Screenshot %1"
+msgstr ""
+
+msgctxt "Store|"
 msgid "The catalog could not be read."
 msgstr ""
 
@@ -59903,6 +61976,10 @@ msgid "Couldn't check for updates — %1."
 msgstr ""
 
 msgctxt "Store|"
+msgid "Couldn't check for updates"
+msgstr ""
+
+msgctxt "Store|"
 msgid "1 update is ready."
 msgstr ""
 
@@ -59913,6 +61990,51 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Everything is up to date."
+msgstr ""
+
+msgctxt "Store|"
+msgid "the package helper did not answer"
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid ""
+"Couldn't refresh the installed list — %1. The list shown may be out of date."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't read the unneeded packages — %1."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't read the Flathub apps — %1."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't refresh the history — %1. The list shown may be out of date."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't read the Flathub history — %1."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't refresh the sources — %1. The page shown may be out of date."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't read the sources — %1."
+msgstr ""
+
+#, qt-format
+msgctxt "Store|"
+msgid "Couldn't read the Flathub sources — %1."
 msgstr ""
 
 msgctxt "Store|"
@@ -60464,7 +62586,7 @@ msgid "test mode"
 msgstr ""
 
 msgctxt "Store|"
-msgid "Stopped. Nothing more was changed."
+msgid "Stopped."
 msgstr ""
 
 msgctxt "Store|"
@@ -60490,6 +62612,10 @@ msgstr ""
 
 msgctxt "Store|"
 msgid "Look again"
+msgstr ""
+
+msgctxt "Store|"
+msgid "Review it again"
 msgstr ""
 
 msgctxt "Store|"
@@ -60668,6 +62794,12 @@ msgid ""
 "simulated. Nothing on this computer changes."
 msgstr ""
 
+msgctxt "Store|"
+msgid ""
+"You are offline. Installed apps and this computer's lists still work; "
+"installing, updating and searching the AUR or Flathub need the internet."
+msgstr ""
+
 msgctxt "StoreAction|"
 msgid "Checking…"
 msgstr ""
@@ -60779,6 +62911,86 @@ msgstr ""
 
 msgctxt "StoreBrowse|"
 msgid "Searching the package lists…"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "From the Nyxus channel, signed with the Nyxus key."
+msgstr ""
+
+#, qt-format
+msgctxt "StoreDetail|"
+msgid "From the official Arch Linux repositories (%1)."
+msgstr ""
+
+#, qt-format
+msgctxt "StoreDetail|"
+msgid ""
+"Signed by its packager, %1. pacman checks the signature before anything is "
+"installed."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid ""
+"Signed by its packager. pacman checks the signature before anything is "
+"installed."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Its signature was checked when it was installed."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid ""
+"Runs with your normal user rights, like any desktop program (no sandbox)."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid ""
+"From Flathub. Runs in its own sandbox: it only reaches what is listed below."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Flathub signs every download; flatpak checks it before installing."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid ""
+"Its permissions could not be read just now (offline?), so they are not shown."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "It asks for no extra permissions."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Made by the community: AUR recipes (PKGBUILD) are not checked by Arch."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid ""
+"You read the recipe before it builds. Only that exact recipe is built: if it "
+"changes afterwards, the build is refused."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid ""
+"Built on this computer and signed with this computer's own build key, so "
+"pacman accepts it."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid ""
+"Runs with your normal user rights (no sandbox). Prefer the official or "
+"Flathub version when there is one."
+msgstr ""
+
+#, qt-format
+msgctxt "StoreDetail|"
+msgid "Maintained by %1; %2 votes."
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Flagged out of date by its users."
 msgstr ""
 
 msgctxt "StoreDetail|"
@@ -61138,18 +63350,19 @@ msgid ""
 msgstr ""
 
 msgctxt "StoreDetail|"
-msgid "Made by the community"
+msgid "Trust & permissions"
 msgstr ""
 
 msgctxt "StoreDetail|"
-msgid ""
-"AUR packages are built on this computer from a recipe (PKGBUILD) someone "
-"shared. Arch does not check them. Read the recipe before installing, and "
-"prefer the official or Flathub version when there is one."
+msgid "outside the sandbox"
 msgstr ""
 
 msgctxt "StoreDetail|"
-msgid "Read the PKGBUILD"
+msgid "some of your data"
+msgstr ""
+
+msgctxt "StoreDetail|"
+msgid "Read the PKGBUILD online"
 msgstr ""
 
 msgctxt "StoreDetail|"
@@ -61323,11 +63536,36 @@ msgid "pacman"
 msgstr ""
 
 msgctxt "StoreHistory|"
+msgid "Couldn't read the package log"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreHistory|"
+msgid "%1. Nothing was changed."
+msgstr ""
+
+msgctxt "StoreHistory|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "StoreHistory|"
 msgid "Reading the package log…"
 msgstr ""
 
 msgctxt "StoreHistory|"
 msgid "No changes in this period."
+msgstr ""
+
+msgctxt "StoreHome|"
+msgid "Read it on archlinux.org"
+msgstr ""
+
+msgctxt "StoreHome|"
+msgid "Copy the link"
+msgstr ""
+
+msgctxt "StoreHome|"
+msgid "Arch news"
 msgstr ""
 
 msgctxt "StoreHome|"
@@ -61347,6 +63585,10 @@ msgid "Checking for updates…"
 msgstr ""
 
 msgctxt "StoreHome|"
+msgid "Couldn't check for updates"
+msgstr ""
+
+msgctxt "StoreHome|"
 msgid "1 update ready"
 msgstr ""
 
@@ -61357,6 +63599,15 @@ msgstr ""
 
 msgctxt "StoreHome|"
 msgid "Up to date"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreHome|"
+msgid "last good check: %1"
+msgstr ""
+
+msgctxt "StoreHome|"
+msgid "never"
 msgstr ""
 
 #, qt-format
@@ -61553,7 +63804,24 @@ msgid "Working…"
 msgstr ""
 
 msgctxt "StoreInstalled|"
+msgid "Couldn't read what is installed"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreInstalled|"
+msgid "%1. Nothing was changed."
+msgstr ""
+
+msgctxt "StoreInstalled|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "StoreInstalled|"
 msgid "Reading what is installed…"
+msgstr ""
+
+msgctxt "StoreInstalled|"
+msgid "Couldn't check for unneeded packages"
 msgstr ""
 
 #, qt-format
@@ -61573,6 +63841,10 @@ msgctxt "StoreInstalled|"
 msgid ""
 "Nothing on this computer is in this list. Pick another one above, or find "
 "something on Home."
+msgstr ""
+
+msgctxt "StoreInstalled|"
+msgid "Could not be checked."
 msgstr ""
 
 #, qt-format
@@ -61655,6 +63927,11 @@ msgstr ""
 
 #, qt-format
 msgctxt "StoreSearch|"
+msgid "%1 results for “%2” · %3 shown"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreSearch|"
 msgid "%1 results for “%2”"
 msgstr ""
 
@@ -61723,7 +64000,12 @@ msgstr ""
 
 #, qt-format
 msgctxt "StoreSearch|"
-msgid "showing %1 of %2 — type more to narrow it"
+msgid "showing %1 of %2"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreSearch|"
+msgid "Show %1 more"
 msgstr ""
 
 msgctxt "StoreSearch|"
@@ -61741,6 +64023,19 @@ msgstr ""
 
 msgctxt "StoreSearch|"
 msgid "Nothing found. Try another word, or fewer words."
+msgstr ""
+
+msgctxt "StoreSources|"
+msgid "Couldn't read the sources"
+msgstr ""
+
+#, qt-format
+msgctxt "StoreSources|"
+msgid "%1. Nothing was changed."
+msgstr ""
+
+msgctxt "StoreSources|"
+msgid "Try again"
 msgstr ""
 
 msgctxt "StoreSources|"
@@ -61804,6 +64099,10 @@ msgstr ""
 
 msgctxt "StoreSources|"
 msgid "Flatpak"
+msgstr ""
+
+msgctxt "StoreSources|"
+msgid "apps could not be counted"
 msgstr ""
 
 #, qt-format
@@ -61901,6 +64200,10 @@ msgid "Unneeded packages"
 msgstr ""
 
 msgctxt "StoreSources|"
+msgid "Could not be checked."
+msgstr ""
+
+msgctxt "StoreSources|"
 msgid "None — everything installed is in use."
 msgstr ""
 
@@ -61974,11 +64277,19 @@ msgid "Open %1"
 msgstr ""
 
 msgctxt "StoreTx|"
+msgid "Try again"
+msgstr ""
+
+msgctxt "StoreTx|"
 msgid "Hide details"
 msgstr ""
 
 msgctxt "StoreTx|"
 msgid "Details"
+msgstr ""
+
+msgctxt "StoreTx|"
+msgid "Cannot stop now"
 msgstr ""
 
 msgctxt "StoreTx|"
@@ -65425,7 +67736,8 @@ msgstr ""
 #, qt-format
 msgctxt "Weather|"
 msgid ""
-"No place called “%1”. Try the town and state, like Denver, CO, or a ZIP code."
+"No place called “%1”. Try the town and state, like Gaylord, MI, or a ZIP "
+"code."
 msgstr ""
 
 msgctxt "Weather|"
@@ -65511,6 +67823,10 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "°C · km/h"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "This forecast"
 msgstr ""
 
 msgctxt "Weather|"
@@ -65877,6 +68193,10 @@ msgstr ""
 
 msgctxt "Weather|"
 msgid "Chance and amount"
+msgstr ""
+
+msgctxt "Weather|"
+msgid "bars · line"
 msgstr ""
 
 msgctxt "Weather|"

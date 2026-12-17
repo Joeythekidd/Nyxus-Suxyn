@@ -9,7 +9,7 @@ import QtQuick.Layouts
 SetCard {
     id: inst
 
-    readonly property bool linked: Sys.wifiOn && Sys.wifiName !== ""
+    readonly property bool linked: Sys.wifiOn && Sys.wifiConnected
     // nl80211 link quality is 0..70. Without it (no reading yet), the joined network's own scan
     // signal, from the same list the page's OTHER NETWORKS rows read (Sys.wifiNetworks), so the
     // joined row and the list never disagree about the same network; 0.6 only when neither is known.
@@ -92,7 +92,8 @@ SetCard {
         property bool secured: false
         implicitWidth: 32; implicitHeight: 32
         width: 32; height: 32
-        SetDisc { visible: !Theme.mxBleed; anchors.fill: parent; disc: "wifi-" + Math.max(1, Math.min(4, wd.level)); size: 32 }
+        Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+            sourceComponent: SetDisc { disc: "wifi-" + Math.max(1, Math.min(4, wd.level)); size: 32 } }
         // settings-hub-1211: the gold-rimmed disc becomes a black one with the same four steps in white
         MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "chip"; radius: 16; wear: false }
         Loader { active: Theme.mxBleed; x: 6; y: 3; width: 20; height: 24; 

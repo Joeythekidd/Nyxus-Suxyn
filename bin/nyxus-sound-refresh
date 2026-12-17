@@ -27,9 +27,16 @@ stale() {   # prints the parts whose running program was replaced on disk
 playing() { pactl list sink-inputs 2>/dev/null | grep -q 'Corked: no'; }   # something is really playing (a paused tab does not count)
 bt_audio() { bluetoothctl devices Connected 2>/dev/null | awk '{print $2}' | while read -r mac; do
                bluetoothctl info "$mac" 2>/dev/null | grep -q 'UUID: Audio Sink' && echo "$mac"; done; }
+shell_pid() {  # pid of the main shell (config named shell.qml, not a polkit-agent / lock / fenced scratch one)
+  qs list --all | awk '
+    /^Instance /        { pid = ""; c = "" }
+    /Process ID:/       { pid = $NF }
+    /Config path:/      { c = $0; sub(/^[ \t]*Config path:[ \t]*/, "", c); sub(/[ \t]+$/, "", c)
+                          if (c ~ /(^|\/)shell\.qml$/ && c !~ /scratch\// && pid != "") { print pid; exit } }'
+}
 hypr_env() {  # the live session's Hyprland, taken from the running shell (never "newest instance")
-  local q="" p
-  for p in $(pgrep -x qs); do tr '\0' ' ' < "/proc/$p/cmdline" | grep -q 'scratch/' || { q=$p; break; }; done
+  local q
+  q=$(shell_pid)
   [ -n "$q" ] && tr '\0' '\n' < "/proc/$q/environ" | grep -E '^(HYPRLAND_INSTANCE_SIGNATURE|WAYLAND_DISPLAY)='
 }
 

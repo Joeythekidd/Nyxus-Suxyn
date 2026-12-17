@@ -11,13 +11,15 @@ Canvas {
     id: mk
     property real p: Theme.startArcRest
     readonly property var bag: ({ limb: Theme.startLimbA, arc: Theme.mbArcFade, at: Theme.mbFadeAt })
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
-    canvasSize: Qt.size(Math.round(width * dpr), Math.round(height * dpr))
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
+    canvasSize: Qt.size(Math.round(width), Math.round(height))
     renderTarget: Canvas.Image
+    onDprChanged: requestPaint()      // canvasSize is in item units: the Canvas applies the screen's scale itself (times dpr tore it on a live change)
     onPChanged: requestPaint()
     onBagChanged: requestPaint()
     onWidthChanged: requestPaint()
     onAvailableChanged: if (available) requestPaint()
     Component.onCompleted: requestPaint()
-    onPaint: { var g = getContext("2d"); MbPaint.eclipse(g, Math.round(width * dpr), mk.p, mk.bag); }
+    // in item units: the Canvas applies the screen's ratio itself (times dpr here drew it twice too big on a 2x screen)
+    onPaint: { var g = getContext("2d"); MbPaint.eclipse(g, Math.round(width), mk.p, mk.bag); }
 }

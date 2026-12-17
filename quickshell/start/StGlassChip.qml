@@ -23,31 +23,28 @@ SeptPane {
     property real edging: 0.70
     readonly property real seamA: gchip.focusLevel > 0.3 ? 0.85 : 0.45
 
-    SeptCutRect {
-        visible: !Theme.mxBleed
-        anchors.fill: parent
-        radius: gchip.radius
-        gradTop:  Theme.swellGroundTop
-        gradMid:  Theme.swellGroundMid
-        gradFoot: Theme.swellGroundFoot
-    }
-    SeptGlassEdge {
-        visible: !Theme.mxBleed
-        anchors.fill: parent
-        radiusTL: gchip.radius; radiusTR: gchip.radius
-        radiusBR: gchip.radius; radiusBL: gchip.radius
-        body: 0
-        wash: 0
-        edging: gchip.edging
-    }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: SeptCutRect {
+            radius: gchip.radius
+            gradTop:  Theme.swellGroundTop
+            gradMid:  Theme.swellGroundMid
+            gradFoot: Theme.swellGroundFoot
+        } }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: SeptGlassEdge {
+            radiusTL: gchip.radius; radiusTR: gchip.radius
+            radiusBR: gchip.radius; radiusBL: gchip.radius
+            body: 0
+            wash: 0
+            edging: gchip.edging
+        } }
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; z: -1; kind: "tile"; radius: gchip.radius; hover: gchip.focusLevel > 0.3; feather: Theme.mbRow; wear: false }
-    SeptCutRect {
-        visible: !Theme.mxBleed
-        anchors.fill: parent
-        radius: gchip.radius
-        color: "transparent"
-        borderWidth: Theme.lookOutlineW
-        borderColor: Theme.soften(Theme.seamInk, gchip.seamA)
-        Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
-    }
+    Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: SeptCutRect {
+            radius: gchip.radius
+            color: "transparent"
+            borderWidth: Theme.lookOutlineW
+            borderColor: Theme.soften(Theme.seamInk, gchip.seamA)
+            Behavior on borderColor { ColorAnimation { duration: Theme.durQuick } }
+        } }
 }

@@ -689,7 +689,7 @@ Singleton {
             Bus.announceWith(qsTr("%1 new photos and videos imported").arg(hub.count(n)),
                 qsTr("Sorted into the vault from %1. %2 copies checked, %3 bad.").arg(hub.nameOf(u)).arg(hub.count(j.verified_ok)).arg(hub.count(j.verified_bad || 0)),
                 "Phone", "notification",
-                [{ text: qsTr("Open Photos"), invoke: function () { hub.openFolder(hub.vaultDir + "/Photos"); } },
+                [{ text: qsTr("Open Photos"), invoke: function () { hub.openFolder(hub.vaultDir + "/Phone/Photos & Videos"); } },
                  { text: qsTr("See summary"), invoke: function () { hub.openPage(u); hub.sheetRequested("import", u); } }], false);
         } else if (j.state === "failed" && hub.wantToast) {
             Bus.announceWith(qsTr("Import didn't finish"), String(j.error || j.note || ""), "Phone", "notification",

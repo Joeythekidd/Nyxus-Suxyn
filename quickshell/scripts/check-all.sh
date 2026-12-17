@@ -41,8 +41,8 @@ echo "== 3. linters"
 # stated reason; they are run every time and the gate FAILS if one starts passing (ratchet: take it off the list).
 # The other linters named in older notes (assets, exec-bits, image-dns, part6, settings-index, sudoers-order, sysmon-app,
 # theme-switch) live in the Nyxus-Suxyn build source, not in this tree, so they are not run here.
-GATED="check-i18n check-settings-index check-esc-tooltips check-deps check-display-features check-gtk-css check-live-ssh check-readout-labels check-resolver"
-STEP4="check-plaintext check-one-surface check-scale check-corners"
+GATED="check-app-doors check-i18n check-settings-index check-esc-tooltips check-deps check-display-features check-gtk-css check-live-ssh check-readout-labels check-resolver check-freeze"
+STEP4="check-plaintext check-one-surface check-scale check-corners check-fields check-contrast"
 declare -A KNOWN_FAIL=(
 )
 if [ -d scripts ] && ls scripts/check-*.py >/dev/null 2>&1; then
@@ -71,11 +71,6 @@ if [ -f "$HERE/check-plaintext.py" ]; then
   fi
 else echo "   check-plaintext.py missing"; FAIL=$((FAIL+1)); fi
 
-echo "== 4i. ship drift (every type / file / command the shell names is in the build tree)"
-SHIPGATE="$HERE/../../scripts/check-ship-drift.py"
-if [ -f "$SHIPGATE" ]; then
-  python3 -I "$SHIPGATE" --root "$(cd "$HERE/../.." && pwd)" || fail "check-ship-drift: the shell names something the tree does not ship"
-else echo "   no scripts/check-ship-drift.py (only the ship tree has it)"; fi
 echo "== 4e. one glass surface per panel (the owner 12-12: no glass, dark fill or warm colour literal drawn inside a panel)"
 if [ -f "$HERE/check-one-surface.py" ]; then
   python3 -I "$HERE/check-one-surface.py" "$QROOT" || fail "check-one-surface: a file draws more glass / dark fill / warm literal than its baseline (scripts/one-surface-baseline.json)"
@@ -85,6 +80,11 @@ if [ -f "$HERE/check-one-surface.py" ]; then
   fi
 else echo "   check-one-surface.py missing"; FAIL=$((FAIL+1)); fi
 
+echo "== 4e2. ship drift (every type / file / command the shell names is in the build tree)"
+SHIPGATE="$HERE/../../scripts/check-ship-drift.py"
+if [ -f "$SHIPGATE" ]; then
+  python3 -I "$SHIPGATE" --root "$(cd "$HERE/../.." && pwd)" || fail "check-ship-drift: the shell names something the tree does not ship"
+else echo "   no scripts/check-ship-drift.py (only the ship tree has it)"; fi
 echo "== 4f. one spacing, type and timing scale (the owner 12-12: no new gap off the scale, text size or transition time set by hand)"
 if [ -f "$HERE/check-scale.py" ]; then
   python3 -I "$HERE/check-scale.py" "$QROOT" || fail "check-scale: a file sets more gaps / text sizes / times by hand than its baseline (scripts/scale-baseline.json)"
@@ -94,6 +94,15 @@ if [ -f "$HERE/check-scale.py" ]; then
   fi
 else echo "   check-scale.py missing"; FAIL=$((FAIL+1)); fi
 
+echo "== 4f2. the readability floor (the owner 12-12: no dark thing in a dark place; an OFF switch is a finished control)"
+if [ -f "$HERE/check-contrast.py" ]; then
+  python3 -I "$HERE/check-contrast.py" "$QROOT" || fail "check-contrast: a quiet thing of the look (small text, an OFF switch, a picture's edge) is under its contrast floor (Theme.qml)"
+  if [ -f "$HERE/../tests/test_check_contrast.py" ]; then
+    TMPDIR="$TMP" python3 -I "$HERE/../tests/test_check_contrast.py" >"$TMP/cntest" 2>&1 && tail -1 "$TMP/cntest" \
+      || { cat "$TMP/cntest"; fail "check-contrast self-test (planted weak values must fail)"; }
+  fi
+else echo "   check-contrast.py missing"; FAIL=$((FAIL+1)); fi
+
 echo "== 4g. one curve per corner (the owner 12-12: no cut-off glow, mismatched floor or clipped rounded box behind a rounded panel)"
 if [ -f "$HERE/check-corners.py" ]; then
   python3 -I "$HERE/check-corners.py" "$QROOT" || fail "check-corners: a file has more square-backed corner sources than its baseline (scripts/corners-baseline.json)"
@@ -102,6 +111,15 @@ if [ -f "$HERE/check-corners.py" ]; then
       || { cat "$TMP/cotest"; fail "check-corners self-test (planted square-backed corners must fail)"; }
   fi
 else echo "   check-corners.py missing"; FAIL=$((FAIL+1)); fi
+
+echo "== 4g2. a text field shows its shape at rest (the owner 12-12: a field you cannot see until you click it is a bug)"
+if [ -f "$HERE/check-fields.py" ]; then
+  python3 -I "$HERE/check-fields.py" "$QROOT" || fail "check-fields: a text field has no rest rim (Theme.fieldRim* tokens, FieldRim.qml, SetField / RoseFace asField)"
+  if [ -f "$HERE/../tests/test_check_fields.py" ]; then
+    TMPDIR="$TMP" python3 -I "$HERE/../tests/test_check_fields.py" >"$TMP/fltest" 2>&1 && tail -1 "$TMP/fltest" \
+      || { cat "$TMP/fltest"; fail "check-fields self-test (a planted field with no rest rim must fail)"; }
+  fi
+else echo "   check-fields.py missing"; FAIL=$((FAIL+1)); fi
 
 echo "== 4h. tests/ run hermetically (scripts/run-tests.sh: no network, scratch HOME, stand-in tools; the owner 12-12: the gate runs the test suite)"
 if [ -f "$HERE/run-tests.sh" ]; then

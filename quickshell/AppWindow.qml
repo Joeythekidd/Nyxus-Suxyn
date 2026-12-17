@@ -227,6 +227,14 @@ FloatingWindow {
             }
         } catch (e) { }
         if (win.visible) WinCtl.claim(win);
+        // Built already open (AppSlot builds an app when it is wanted): the app's own onOpenChanged / onVisibleChanged never
+        // saw a change, and that is where apps load their data, take the keys and arm the size memory. Replay them.
+        if (win.open) Qt.callLater(win.replayOpen);
+    }
+    function replayOpen() {
+        if (!win.open) return;
+        win.openChanged();
+        if (win.visible) win.visibleChanged();
     }
     Component.onDestruction: WinCtl.release(win)
 
@@ -337,6 +345,7 @@ FloatingWindow {
         cornerRadius: Theme.r2
         seam: true
         floorOn: true      // recipe rule: floating surfaces true (StartSlab.qml:154); blur is off, so without it windows behind read through
+        richGain: Theme.rdGlassGain      // readable-dark-1212: a window is a big panel: the glass's own plum reaches further in (same peak)
     }
     // polish-1207 D — the app's own light, on top of the untouched glass.
     // The StartSlab above is the ONE glass recipe and is not modified (rule 45): this is a sibling laid OVER
@@ -422,15 +431,12 @@ FloatingWindow {
                     size: 18
                     color: Theme.swaW
                 }
-                SetAppIcon {
-                    visible: win.iconName.length > 0 && !Theme.mxBleed
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    Layout.alignment: Qt.AlignVCenter
-                    icon: win.iconName
-                    name: win.titleText
-                    size: 28
-                }
+                Loader { active: win.iconName.length > 0 && !Theme.mxBleed; visible: active; Layout.preferredWidth: 28; Layout.preferredHeight: 28; Layout.alignment: Qt.AlignVCenter
+                    sourceComponent: SetAppIcon {
+                        icon: win.iconName
+                        name: win.titleText
+                        size: 28
+                    } }
 
                 // ── APP KIT · the window's own type ─────────────────────
                 // Was: the title in FaceKit.fTech (ORBITRON, the chunky techno
@@ -608,6 +614,9 @@ FloatingWindow {
                 height: Theme.hair
                 color: Theme.mxBleed ? "transparent" : FaceKit.instLineSoft
             }
+            // the first time the window opens, its content goes in over the first frames (not in contentSlot: one more child
+            // there would move the wear seeds of everything after it)
+            FirstFrame { slot: contentSlot; open: win.open }
         }
 
         // A FocusScope so the window's keys land inside the app, and Esc / F1

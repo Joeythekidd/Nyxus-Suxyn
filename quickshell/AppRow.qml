@@ -61,7 +61,8 @@ Item {
     MbPool { visible: Theme.mxBleed; anchors.fill: parent; anchors.topMargin: rowTap.pressed ? 1 : 0; kind: r.selected ? "deep" : "none"; radius: Theme.rIn; hover: (hh.hovered && r.tappable) || rowTap.pressed
         reading: false; wear: false; feather: rowTap.pressed ? Theme.swRowPress : Theme.mbRow
         MbMark { on: r.selected; pointX: 7 } }
-    HoverWash { visible: Theme.rose && !Theme.mxBleed; rose: Theme.rose; anchors.fill: parent; radius: Theme.rIn; hovered: hh.hovered && r.tappable && !r.selected; pressed: rowTap.pressed }
+    Loader { active: Theme.rose && !Theme.mxBleed; visible: active; anchors.fill: parent
+        sourceComponent: HoverWash { rose: Theme.rose; radius: Theme.rIn; hovered: hh.hovered && r.tappable && !r.selected; pressed: rowTap.pressed } }
     Loader { active: Theme.rose && r.selected; anchors.fill: parent; sourceComponent: RimLight { mx: Theme.mx; radius: Theme.rIn; on: r.selected; ignite: false; spill: 0; small: true; hot: hh.hovered; opacity: 0.8 } }
     Rectangle {
         visible: !Theme.rose && !Theme.mxBleed
@@ -84,12 +85,12 @@ Item {
             Layout.preferredWidth: 32; Layout.preferredHeight: 32
             Layout.alignment: Qt.AlignVCenter
             MbPool { visible: Theme.mxBleed; anchors.fill: parent; kind: "chip"; radius: 8; reading: false; wear: false }
-            SetEtch { visible: !Theme.mxBleed; mx: Theme.mx
-                anchors.fill: parent
-                cut: Theme.instChamferSm
-                edge: r.selected ? FaceKit.instLine : FaceKit.instLineSoft
-                fill: r.selected ? FaceKit.instWashHot : FaceKit.instWash
-            }
+            Loader { active: !Theme.mxBleed; visible: active; anchors.fill: parent
+                sourceComponent: SetEtch { mx: Theme.mx
+                    cut: Theme.instChamferSm
+                    edge: r.selected ? FaceKit.instLine : FaceKit.instLineSoft
+                    fill: r.selected ? FaceKit.instWashHot : FaceKit.instWash
+                } }
             NyxIcon {
                 anchors.centerIn: parent
                 name: r.icon; size: 16

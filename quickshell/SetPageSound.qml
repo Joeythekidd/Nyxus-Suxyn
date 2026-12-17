@@ -114,7 +114,7 @@ SetPage {
     }
     function _muted(n) { return !!(n && n.audio && n.audio.muted); }
 
-    // ── PARTY SPEAKERS (optional extra) ── the "Party (JBL + HomePod)" output (pipewire.conf.d/60-nyxus-party.conf)
+    // ── PARTY SPEAKERS (Joseph 2026-12-02) ── the "Party (JBL + HomePod)" output (pipewire.conf.d/60-nyxus-party.conf)
     // plays to every Bluetooth + AirPlay speaker at once; each member keeps its own level here so they can be balanced.
     readonly property var partyMembers: {
         var out = [], party = false;
@@ -134,6 +134,7 @@ SetPage {
     readonly property bool hasOutput: page.outputs.length > 0 && Sys.playbackSink !== null
                                       && Sys.playbackSink !== undefined
     readonly property string outputName: Sys.sink ? Sys.sinkLabel(Sys.sink) : ""
+    function _outputNames() { return page._outputOptions(); }
     function _outputOptions() {
         var out = [];
         for (let i = 0; i < page.outputs.length; ++i) {
@@ -178,11 +179,56 @@ SetPage {
     // The volume and mute live here, so the Output section below keeps only what is not already up here.
     property bool micTest: false
     Timer { interval: 15000; running: page.micTest; onTriggered: page.micTest = false }
+    // what kind of thing the current output is, by the same words Sys.sinkLabel reads (and the device's own form
+    // factor when PipeWire reports one): "headphones" | "monitor" (HDMI / DisplayPort) | "speaker"
+    // the icon name BlueZ gives the device behind a Bluetooth output ("audio-headphones", "audio-card", ...), "" if none.
+    // The output's node name carries the device's address: bluez_output.AA_BB_CC_DD_EE_FF.1
+    function outBtIcon(n) {
+        var m = /bluez_(?:output|sink)\.([0-9A-Fa-f]{2}(?:_[0-9A-Fa-f]{2}){5})/.exec(String(n && n.name || ""));
+        if (!m) return "";
+        var addr = m[1].replace(/_/g, ":").toUpperCase();
+        var a = Sys.btAdapter, list = a && a.devices ? (a.devices.values || a.devices) : null;
+        if (!list) return "";
+        for (var i = 0; i < list.length; i++)
+            if (String(list[i].address || "").toUpperCase() === addr) return String(list[i].icon || "");
+        return "";
+    }
+    readonly property string outKind: page.hasOutput ? page.kindOf(Sys.playbackSink) : "speaker"
+    // the output is chosen by picture (SetPick) while the list is short enough to stand in one row
+    readonly property bool pickOut: Theme.mxBleed && page.hasOutput && page.outputs.length <= 6
+    function _outputPicks() {
+        var out = [], art = { headphones: "out-headphones", monitor: "out-display", speaker: "out-speaker" };
+        for (let i = 0; i < page.outputs.length; ++i) {
+            const l = Sys.sinkLabel(page.outputs[i]);
+            if (l !== "") out.push({ value: l, label: l, art: art[page.kindOf(page.outputs[i])] });
+        }
+        return out;
+    }
+    function chooseOutput(v) {
+        for (let i = 0; i < page.outputs.length; ++i)
+            if (Sys.sinkLabel(page.outputs[i]) === String(v)) {
+                Sys.setSink(page.outputs[i]);
+                DiagnosticBus.append("wpctl: default sink " + String(v));
+                return;
+            }
+    }
+    function kindOf(n) {
+        if (!n) return "speaker";
+        var form = String((n.properties && n.properties["device.form-factor"]) || "").toLowerCase();
+        var lab = (String(n.description || "") + " " + String(n.nickname || "") + " " + String(n.name || "")).toLowerCase();
+        if (form === "headphone" || form === "headset" || form === "hands-free" || lab.indexOf("headphone") >= 0 || lab.indexOf("headset") >= 0 || lab.indexOf("earbud") >= 0)
+            return "headphones";
+        // a Bluetooth output rarely says what it is in its name ("WH-1000XM4"): ask the Bluetooth device it belongs to
+        if (/headset|headphone/.test(page.outBtIcon(n))) return "headphones";
+        if (lab.indexOf("hdmi") >= 0 || lab.indexOf("displayport") >= 0) return "monitor";
+        return "speaker";
+    }
     Loader {
         Layout.fillWidth: true
         active: Theme.mxBleed; visible: active
         sourceComponent: SetHero {
-            art: "speaker"; artState: ({ v: Math.round(Sys.volume * 100) / 100, on: page.hasOutput && !Sys.muted })
+            // sound-out-1212: the picture is the thing the sound really comes out of (headphones, a display, speakers)
+            art: page.outKind; artState: ({ v: Math.round(Sys.volume * 100) / 100, vol: Math.round(Sys.volume * 100) / 100, on: page.hasOutput && !Sys.muted })
             title: page.hasOutput ? Sys.sinkLabel(Sys.playbackSink) : qsTr("No output device")
             status: !page.hasOutput ? qsTr("Silent") : Sys.muted ? qsTr("Muted") : (Sys.appStreams || []).length > 0 ? qsTr("Playing") : qsTr("Ready")
             statusTone: !page.hasOutput || Sys.muted ? "dim" : "ok"
@@ -206,7 +252,7 @@ SetPage {
                     SetSlider { Layout.fillWidth: true; Layout.preferredWidth: 200; tone: page.tone; logAs: "sound_output_volume"; from: 0; to: 1; snap: 0.01; value: Sys.volume
                         format: function (v) { return Math.round(v * 100) + "%"; } onMoved: function (v) { Sys.setVolume(v); } }
                 }
-                SetMeter { Layout.fillWidth: true; node: Sys.playbackSink; live: page.hasOutput && !Sys.muted && (Sys.appStreams || []).length > 0 }
+                SetMeter { Layout.fillWidth: true; node: Sys.audioTestMode ? null : Sys.playbackSink; live: page.hasOutput && !Sys.muted && (Sys.appStreams || []).length > 0 }
             }
             SetButton { visible: page.sources.length > 0; text: page.micTest ? qsTr("Stop the test") : qsTr("Test the microphone"); icon: "mic"; onClicked: page.micTest = !page.micTest }
             SetButton { text: qsTr("Bluetooth speakers"); icon: "bt"; onClicked: Bus.openSettings("bluetooth") }
@@ -220,6 +266,81 @@ SetPage {
             heading: qsTr("Microphone test")
             SetRow { icon: "mic"; title: qsTr("Say something"); sub: qsTr("The bar moves when %1 hears you. Nothing is recorded; the test ends by itself.").arg(page._label(page.defaultSource))
                 SetMeter { width: 200; bars: 28; node: page.defaultSource; live: page.micTest } }
+        }
+    }
+
+    // ══ settings-centrepieces-1212 · THE SPEAKER TEST ══
+    // A short bell from the left, the right or both, through the current output. The sound is made on the spot
+    // (a soft 660 Hz bell, 1.1 s, a quarter of full level) with one channel left silent, then played like any other sound.
+    readonly property int outChannels: {
+        var a = Sys.playbackSink && Sys.playbackSink.audio ? Sys.playbackSink.audio.channels : null;
+        return a && a.length > 0 ? a.length : 2;
+    }
+    property string spkPlaying: ""
+    readonly property string spkScript: [
+        "import math, os, struct, subprocess, sys, wave",
+        "w = sys.argv[1]",
+        "d = os.environ.get('XDG_RUNTIME_DIR')",
+        "if w not in ('left', 'right', 'both') or not d: sys.exit(2)",
+        "p = os.path.join(d, 'nyxus-speaker-test-' + w + '.wav')",
+        "r = 48000; b = bytearray()",
+        "for i in range(int(r * 1.1)):",
+        "    t = i / r; e = min(1.0, t / 0.01) * math.exp(-3.2 * t)",
+        "    s = int(32767 * 0.25 * e * (math.sin(2 * math.pi * 660 * t) + 0.3 * math.sin(2 * math.pi * 1320 * t)) / 1.3)",
+        "    b += struct.pack('<hh', 0 if w == 'right' else s, 0 if w == 'left' else s)",
+        "f = wave.open(p, 'wb'); f.setnchannels(2); f.setsampwidth(2); f.setframerate(r); f.writeframes(bytes(b)); f.close()",
+        "for c in (['paplay', p], ['pw-play', p]):",
+        "    try:",
+        "        if subprocess.call(c) == 0: sys.exit(0)",
+        "    except OSError: pass",
+        "sys.exit(1)"
+    ].join("\n")
+    function playSide(w) {
+        if (chanTest.running || !page.hasOutput) return;
+        page.spkPlaying = String(w);
+        chanTest.command = ["env", page.execPath, "python3", "-c", page.spkScript, String(w)];
+        chanTest.running = true;
+        console.log("Sound: speaker test · " + String(w));
+    }
+    Process {
+        id: chanTest
+        running: false
+        stderr: StdioCollector {
+            onStreamFinished: {
+                if (String(this.text).trim() !== "")
+                    console.warn("Sound: speaker test — " + String(this.text).trim());
+            }
+        }
+        onExited: function (code) { page.spkPlaying = ""; page.problem(code, qsTr("Could not play the test sound.")); }
+    }
+    SetCard {
+        visible: Theme.mxBleed
+        heading: qsTr("Speaker test"); bare: true
+        SetSpeakerStage {
+            stereo: page.outChannels >= 2
+            playing: page.spkPlaying
+            hasOutput: page.hasOutput
+            muted: Sys.muted
+            volume: Sys.volume
+            outputName: page.hasOutput ? Sys.sinkLabel(Sys.playbackSink) : ""
+            node: Sys.audioTestMode ? null : Sys.playbackSink
+            onPlay: function (which) { page.playSide(which); }
+            onUnmute: { if (Sys.muted) { muteMark.request(false); Sys.toggleMute(); } }
+        }
+        // sound-balance-1212: lean the sound to one side (a speaker that sits further away, an ear that hears less)
+        SetRow {
+            visible: page.hasOutput && Sys.canBalance
+            icon: "sound-high"
+            title: qsTr("Balance")
+            sub: Sys.balance === 0 ? qsTr("Centred · both sides play at the same level")
+               : Sys.balance < 0 ? qsTr("Leaning left · the right side plays at %1%").arg(Math.round((1 + Sys.balance) * 100))
+                                 : qsTr("Leaning right · the left side plays at %1%").arg(Math.round((1 - Sys.balance) * 100))
+            // side by side: the way back to the centre stands to the left of the rail, never on it
+            Row {
+                spacing: Theme.s5
+                SetButton { anchors.verticalCenter: parent.verticalCenter; visible: Sys.balance !== 0; small: true; ghost: true; text: qsTr("Centre"); onClicked: Sys.setBalance(0) }
+                SetBalance { width: 240; value: Sys.balance; onMoved: function (b) { Sys.setBalance(b); } }
+            }
         }
     }
 
@@ -240,25 +361,44 @@ SetPage {
             sub: qsTr("The sound service reports no speakers or headphones")
         }
 
+        // sound-out-1212: the output is chosen by PICTURE: one tile per place the sound can go, drawn as what it is
+        // (speakers, headphones, a display), the one in use lit and marked. Left / Right move the choice.
+        Item {
+            visible: page.pickOut
+            Layout.fillWidth: true
+            implicitHeight: outPick.implicitHeight + 2 * Theme.s5
+            SetPick {
+                id: outPick
+                x: Theme.s5; y: Theme.s5
+                tone: page.tone
+                readonly property int n: Math.max(1, page.outputs.length)
+                tileW: Math.max(84, Math.min(132, Math.floor((parent.width - 2 * Theme.s5 - (n - 1) * Theme.s4) / n)))
+                options: page._outputPicks()
+                value: page.outputName
+                Accessible.name: qsTr("Output device")
+                onChosen: function (v) {
+                    page.chooseOutput(v);
+                    // the tile that is lit is the output really in use, never just the one clicked
+                    outPick.value = Qt.binding(function () { return page.outputName; });
+                }
+            }
+        }
         SetRow {
-            visible: page.hasOutput
+            visible: page.hasOutput && !page.pickOut
             icon: "speaker"
             title: qsTr("Output device")
             sub: qsTr("Where sound plays")
 
             SetChoice {
+                id: outChoice
                 tone: page.tone
                 segmentLimit: 0
                 options: page._outputOptions()
                 value: page.outputName
-                onChosen: function (v) {
-                    for (let i = 0; i < page.outputs.length; ++i)
-                        if (Sys.sinkLabel(page.outputs[i]) === String(v)) {
-                            Sys.setSink(page.outputs[i]);
-                            DiagnosticBus.append("wpctl: default sink " + String(v));
-                            return;
-                        }
-                }
+                // SetChoice.select() assigns `value`, which would sever the binding above; this keeps the
+                // chip following the system default when it changes elsewhere or the device is unplugged.
+                Binding { target: outChoice; property: "value"; value: page.outputName }
+                onChosen: function (v) { page.chooseOutput(v); }
             }
         }
 
@@ -330,7 +470,7 @@ SetPage {
     }
 
     // ══ HOMEPOD VOICE ════════════════════════════════════════════════════
-    // nyxus-homepod-voice (systemd --user): desktop alerts spoken on the AirPlay HomePod (optional extra).
+    // nyxus-homepod-voice (systemd --user): desktop alerts spoken on the AirPlay HomePod (Joseph 2026-12-02).
     SetCard {
         heading: qsTr("HomePod voice")
         tone: page.tone
@@ -402,36 +542,189 @@ SetPage {
             }
         }
 
+        // homepod-rows-1213: which voice, and when it keeps quiet
         SetRow {
-            icon: "clock"
-            title: qsTr("Every hour")
-            sub: qsTr("The time, the weather where you are right now, and how many emails came in")
-            SetSwitch {
+            icon: "mic"
+            title: qsTr("Voice")
+            sub: qsTr("Which voice speaks on the HomePod")
+            SetChoice {
                 tone: page.tone
-                checked: SettingsStore.boolValue("homepod_voice_hourly", true)
-                onToggled: function (v) { SettingsStore.setValue("homepod_voice_hourly", v); }
+                key: "homepod_voice_name"
+                defaultValue: "ryan"
+                options: [
+                    { label: qsTr("Ryan"), value: "ryan" },
+                    { label: qsTr("John"), value: "en_US-john-medium" },
+                    { label: qsTr("Bryce"), value: "en_US-bryce-medium" },
+                    { label: qsTr("Norman"), value: "en_US-norman-medium" },
+                    { label: qsTr("Kusal (calmer pace)"), value: "kusal" },
+                    { label: qsTr("Joe"), value: "joe" },
+                    { label: qsTr("HFC"), value: "hfc" },
+                    { label: qsTr("Lessac"), value: "lessac" }
+                ]
             }
         }
 
         SetRow {
-            icon: "clock"
-            title: qsTr("Morning briefing and evening wrap-up")
-            sub: qsTr("A short spoken briefing the first time you are at the computer each morning, and a wrap-up in the evening")
+            icon: "music"
+            title: qsTr("Stay quiet while music plays")
+            sub: qsTr("Only urgent alerts speak while music is playing on the HomePod")
             SetSwitch {
                 tone: page.tone
-                checked: SettingsStore.boolValue("homepod_voice_briefing", true)
-                onToggled: function (v) { SettingsStore.setValue("homepod_voice_briefing", v); }
+                checked: SettingsStore.boolValue("homepod_voice_music_quiet", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_music_quiet", v); }
             }
         }
+
+        SetRow {
+            icon: "play"
+            title: qsTr("Test the voice")
+            sub: qsTr("Says a line on the HomePod now")
+            SetButton {
+                text: qsTr("Test")
+                icon: "play"
+                tone: page.tone
+                busy: hpVoiceTest.running
+                busyText: qsTr("Speaking…")
+                onClicked: hpVoiceTest.running = true
+            }
+        }
+    }
+
+    // ══ HOMEPOD VOICE: PERSONALITY (voice-set-1213) ══════════════════════
+    // The performing voice (nyxus-voice-x) and what it may joke about (nyxus_roasts / nyxus_aware). Every key is read
+    // by nyxus-homepod-voice when it builds its next line: no restart. Urgent alerts never use any of this.
+    SetCard {
+        heading: qsTr("Personality")
+        tone: page.tone
+        visible: page.hpVoiceHave
+        summary: page.hpSmart ? qsTr("Smart-ass") : qsTr("Plain")
+        note: qsTr("How the voice talks to you when it is not an alert. Urgent alerts are always plain and quick. Everything is made on this laptop; nothing it sees or says is saved or sent anywhere.")
 
         SetRow {
             icon: "star"
-            title: qsTr("Jokes")
-            sub: qsTr("2 to 3 an hour, around the clock · NYX's 155,000-joke bank, unrated: dark, dirty, all kinds · never twice")
+            title: qsTr("Attitude")
+            sub: qsTr("Smart-ass gives you a hard time about the time, the weather and what you are doing. Plain just says it.")
+            SetChoice {
+                tone: page.tone
+                key: "homepod_voice_persona"
+                defaultValue: "smartass"
+                options: [ { label: qsTr("Smart-ass"), value: "smartass" }, { label: qsTr("Plain"), value: "plain" } ]
+            }
+        }
+
+        SetRow {
+            icon: "sound-high"
+            title: qsTr("Performing voice")
+            sub: qsTr("Laughs, sighs and sings for real; the first line after a quiet spell takes a few seconds")
+            SetChoice {
+                tone: page.tone
+                key: "homepod_voice_engine"
+                defaultValue: "expressive"
+                options: [ { label: qsTr("Performing"), value: "expressive" }, { label: qsTr("Classic"), value: "piper" } ]
+            }
+        }
+
+        SetRow {
+            visible: SettingsStore.stringValue("homepod_voice_engine", "expressive") !== "piper"
+            icon: "mic"
+            title: qsTr("Performer")
+            sub: qsTr("Copies of real recorded voices; Surprise me switches between Stock and Indian by the day")
+            SetChoice {
+                tone: page.tone
+                key: "homepod_voice_x_voice"
+                defaultValue: "surprise"
+                options: [
+                    { label: qsTr("Surprise me"), value: "surprise" },
+                    { label: qsTr("Stock"), value: "builtin" },
+                    { label: qsTr("American 1"), value: "r-rms" },
+                    { label: qsTr("American 1, deeper"), value: "r-rms-deep" },
+                    { label: qsTr("American 2"), value: "r-bdl" },
+                    { label: qsTr("American 2, deeper"), value: "r-bdl-deep" },
+                    { label: qsTr("Canadian"), value: "r-jmk" },
+                    { label: qsTr("Scottish"), value: "r-awb" },
+                    { label: qsTr("Indian"), value: "r-ksp" }
+                ]
+            }
+        }
+
+        SetRow {
+            visible: page.hpSmart
+            icon: "bell"
+            title: qsTr("Swearing")
+            sub: SettingsStore.boolValue("homepod_voice_swear", true)
+                 ? qsTr("Roasts, joke reactions and sing-alongs with the gloves off")
+                 : qsTr("Keeps it clean")
             SetSwitch {
                 tone: page.tone
-                checked: SettingsStore.boolValue("homepod_voice_jokes", true)
-                onToggled: function (v) { SettingsStore.setValue("homepod_voice_jokes", v); }
+                checked: SettingsStore.boolValue("homepod_voice_swear", true)
+                onToggled: function (v) { SettingsStore.setValue("homepod_voice_swear", v); }
+            }
+        }
+
+        SetRow {
+            visible: page.hpSmart
+            icon: "screen"
+            title: qsTr("What it may mention")
+            sub: qsTr("Passwords, banking, mail, private chats and private windows are never read")
+            SetChoice {
+                tone: page.tone
+                key: "homepod_voice_aware"
+                defaultValue: "all"
+                options: [
+                    { label: qsTr("App only"), value: "app" },
+                    { label: qsTr("Names"), value: "media" },
+                    { label: qsTr("Everything"), value: "all" }
+                ]
+            }
+        }
+    }
+
+    // ══ HOMEPOD VOICE: WHAT IT SAYS (homepod-rows-1213) ══════════════════
+    // The things the voice says on its own, switched by picture (SetTopicBoard). Under the other look: plain rows.
+    SetCard {
+        heading: qsTr("What it says")
+        tone: page.tone
+        visible: page.hpVoiceHave
+        summary: qsTr("%1 of %2 on").arg(page._hpOn(page.hpSays)).arg(page.hpSays.length)
+        note: qsTr("Jokes are unrated and never repeat until the whole bank has been used. Check-ins and sing-alongs follow \"What it may mention\" above.")
+
+        Item {
+            visible: Theme.mxBleed
+            Layout.fillWidth: true
+            implicitHeight: hpSaysBoard.implicitHeight + 2 * Theme.s5
+            SetTopicBoard {
+                id: hpSaysBoard
+                x: Theme.s5; y: Theme.s5
+                width: parent.width - 2 * Theme.s5
+                items: page.hpSays
+            }
+        }
+        Repeater {
+            model: Theme.mxBleed ? [] : page.hpSays
+            SetRow {
+                id: hpSaysRow
+                required property var modelData
+                icon: "bell"
+                title: modelData.title
+                sub: modelData.sub
+                SetSwitch {
+                    tone: page.tone
+                    checked: SettingsStore.boolValue(hpSaysRow.modelData.key, true)
+                    onToggled: function (v) { SettingsStore.setValue(hpSaysRow.modelData.key, v); }
+                }
+            }
+        }
+
+        SetRow {
+            visible: SettingsStore.boolValue("homepod_voice_jokes", true)
+            icon: "star"
+            title: qsTr("Jokes per hour")
+            sub: qsTr("About how many, at most one line every 5 minutes")
+            SetChoice {
+                tone: page.tone
+                key: "homepod_voice_jokes_per_hour"
+                defaultValue: 3
+                options: [ { label: qsTr("1"), value: 1 }, { label: qsTr("2"), value: 2 }, { label: qsTr("3"), value: 3 }, { label: qsTr("4"), value: 4 }, { label: qsTr("6"), value: 6 } ]
             }
         }
 
@@ -464,18 +757,43 @@ SetPage {
             }
             }
         }
+    }
 
-        SetRow {
-            icon: "play"
-            title: qsTr("Test the voice")
-            sub: qsTr("Says a line on the HomePod now")
-            SetButton {
-                text: qsTr("Test")
-                icon: "play"
-                tone: page.tone
-                busy: hpVoiceTest.running
-                busyText: qsTr("Speaking…")
-                onClicked: hpVoiceTest.running = true
+    // ══ HOMEPOD VOICE: SYSTEM EVENTS (homepod-rows-1213) ═════════════════
+    SetCard {
+        heading: qsTr("System events")
+        tone: page.tone
+        visible: page.hpVoiceHave
+        summary: page.hpSystemOn ? qsTr("%1 of %2 on").arg(page._hpOn(page.hpSystem)).arg(page.hpSystem.length) : qsTr("Off")
+        note: page.hpSystemOn ? qsTr("Short and useful, spoken once when it happens.")
+                              : qsTr("System events is off under What it says, so none of these speak.")
+
+        Item {
+            visible: Theme.mxBleed
+            Layout.fillWidth: true
+            implicitHeight: hpSystemBoard.implicitHeight + 2 * Theme.s5
+            SetTopicBoard {
+                id: hpSystemBoard
+                x: Theme.s5; y: Theme.s5
+                width: parent.width - 2 * Theme.s5
+                items: page.hpSystem
+                live: page.hpSystemOn
+            }
+        }
+        Repeater {
+            model: Theme.mxBleed ? [] : page.hpSystem
+            SetRow {
+                id: hpSystemRow
+                required property var modelData
+                icon: "bell"
+                title: modelData.title
+                sub: modelData.sub
+                SetSwitch {
+                    tone: page.tone
+                    enabled: page.hpSystemOn
+                    checked: SettingsStore.boolValue(hpSystemRow.modelData.key, true)
+                    onToggled: function (v) { SettingsStore.setValue(hpSystemRow.modelData.key, v); }
+                }
             }
         }
     }
@@ -593,21 +911,49 @@ SetPage {
                 id: appRow
                 required property var modelData
                 readonly property bool muted: !!(appRow.modelData.audio && appRow.modelData.audio.muted)
+                readonly property string saved: Sys.appRouteFor(appRow.modelData)
+                readonly property var savedSink: appRow.saved !== "" ? Sys.sinkByName(appRow.saved) : null
                 icon: appRow.muted ? "sound-off" : "media"
                 title: Sys.streamLabel(appRow.modelData)
                 sub: appRow.muted ? qsTr("Muted · right-click to unmute")
-                     : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
-                                                                  : qsTr("Playing"))
+                     : (appRow.saved !== "" && !appRow.savedSink ? qsTr("Output not connected · using default")
+                        : (Sys.streamDetail(appRow.modelData) !== "" ? Sys.streamDetail(appRow.modelData)
+                                                                      : qsTr("Playing")))
                 menuRows: [{ label: appRow.muted ? qsTr("Unmute") : qsTr("Mute"),
                              action: function () { Sys.toggleStreamMute(appRow.modelData); } }]
 
-                SetSlider {
-                    width: 220
-                    tone: page.tone
-                    from: 0; to: 1; snap: 0.01
-                    value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
-                    format: function (v) { return Math.round(v * 100) + "%"; }
-                    onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
+                Row {
+                    id: appCtl
+                    spacing: Theme.s4
+                    // Q-023 aud-devices: which output this app plays on, remembered by app name.
+                    SetChoice {
+                        id: routeChoice
+                        visible: page.outputs.length > 1 || appRow.saved !== ""
+                        anchors.verticalCenter: appCtl.verticalCenter
+                        tone: page.tone
+                        segmentLimit: 0
+                        options: [{ value: "", label: qsTr("System default") }].concat(page._outputNames())
+                        value: appRow.savedSink ? Sys.sinkLabel(appRow.savedSink) : ""
+                        Binding { target: routeChoice; property: "value"; value: appRow.savedSink ? Sys.sinkLabel(appRow.savedSink) : "" }
+                        onChosen: function (v) {
+                            if (String(v) === "") { Sys.routeStream(appRow.modelData, null); return; }
+                            for (let i = 0; i < page.outputs.length; ++i)
+                                if (Sys.sinkLabel(page.outputs[i]) === String(v)) {
+                                    Sys.routeStream(appRow.modelData, page.outputs[i]);
+                                    DiagnosticBus.append("pw: " + Sys.streamLabel(appRow.modelData) + " -> " + String(v));
+                                    return;
+                                }
+                        }
+                    }
+                    SetSlider {
+                        anchors.verticalCenter: appCtl.verticalCenter
+                        width: 200
+                        tone: page.tone
+                        from: 0; to: 1; snap: 0.01
+                        value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
+                        format: function (v) { return Math.round(v * 100) + "%"; }
+                        onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
+                    }
                 }
             }
         }
@@ -925,6 +1271,44 @@ SetPage {
     }
 
     property bool hpVoiceHave: false
+    readonly property bool hpSmart: SettingsStore.stringValue("homepod_voice_persona", "smartass") !== "plain"
+    // homepod-rows-1213: what the voice says on its own (SetTopicBoard items; key = the setting, art = a SetHeroArt kind)
+    readonly property var hpSays: [
+        { key: "homepod_voice_hourly", def: true, art: "clock", title: qsTr("Every hour"),
+          sub: qsTr("The time, the weather where you are right now, and how many emails came in") },
+        { key: "homepod_voice_briefing", def: true, art: "weather", title: qsTr("Morning and evening"),
+          sub: qsTr("A short briefing the first time you are at the computer each morning, and a wrap-up in the evening") },
+        { key: "homepod_voice_jokes", def: true, art: "note", title: qsTr("Jokes"),
+          sub: qsTr("A few an hour while you are at the computer, from NYX's 155,000-joke bank: dark, dirty, all kinds") },
+        { key: "homepod_voice_checkins", def: true, art: "person", title: qsTr("Check-ins"),
+          sub: qsTr("Every 30 to 60 minutes while you are at the computer: a short \"what are you up to\" and the time of night") },
+        { key: "homepod_voice_sing", def: true, art: "mic", title: qsTr("Sing-alongs"),
+          sub: qsTr("Now and then it sings a piece of the song playing on this laptop, badly, and cracks up") },
+        { key: "homepod_voice_polish", def: true, art: "globe", title: qsTr("A bit of Polish"),
+          sub: qsTr("Here and there it says something in Polish, or yells about what you are doing, laughs, and will not tell you what it meant") },
+        { key: "homepod_voice_system", def: true, art: "pulse", title: qsTr("System events"),
+          sub: qsTr("Wi-Fi, Bluetooth, storage, updates, a restart needed, heat: pick which in the card below") }
+    ]
+    readonly property var hpSystem: [
+        { key: "homepod_voice_wifi", def: true, art: "wifi", title: qsTr("Wi-Fi"),
+          sub: qsTr("\"Wi-Fi connected to your network\" when it connects or comes back") },
+        { key: "homepod_voice_bluetooth", def: true, art: "bluetooth", title: qsTr("Bluetooth"),
+          sub: qsTr("\"JBL connected\" when a device connects or leaves") },
+        { key: "homepod_voice_disk", def: true, art: "disk", title: qsTr("Storage"),
+          sub: qsTr("Warns at 90 percent, again at 95, then not for 12 hours") },
+        { key: "homepod_voice_updates", def: true, art: "update", title: qsTr("Updates waiting"),
+          sub: qsTr("How many system and Flatpak updates are waiting, once a day") },
+        { key: "homepod_voice_reboot", def: true, art: "reset", title: qsTr("Restart needed"),
+          sub: qsTr("When the running kernel is older than the installed one, or a core library was updated") },
+        { key: "homepod_voice_heat", def: true, art: "chip", title: qsTr("Heat"),
+          sub: qsTr("Only when truly unusual: hot with nothing running, a throttle, or the hard limit") }
+    ]
+    readonly property bool hpSystemOn: SettingsStore.boolValue("homepod_voice_system", true)
+    function _hpOn(items) {
+        var n = 0;
+        for (var i = 0; i < items.length; ++i) if (SettingsStore.boolValue(items[i].key, true)) n++;
+        return n;
+    }
     Process {
         id: hpVoiceProbe
         running: true
@@ -1001,6 +1385,7 @@ SetPage {
         what: qsTr("Sound")
         keys: ["ui_sounds", "ui_sound_volume", "ui_sound_press",
                "ui_sound_notify", "ui_sound_knock", "ui_sound_lock",
-               "tape_source", "tape_format", "tape_min_seconds"]
+               "tape_source", "tape_format", "tape_min_seconds", "audio_app_routes"]
+        onCleared: Sys.resetAppRoutes()
     }
 }

@@ -102,7 +102,9 @@ Item {
     function setScroll(v) { tg.scrollY = Math.max(0, Math.min(tg.maxScroll, Math.round(v))); }
     // Open at the person's hour (7 by default) so the morning is in view; if today is on screen and the
     // line for now would fall below the fold from there, open on now instead (an hour and a half above it).
+    property real startAt: -1        // the hours it was left at, when the window builds it again for the same day (once)
     function scrollToDefault() {
+        if (tg.startAt >= 0) { var was = tg.startAt; tg.startAt = -1; tg.setScroll(was); return; }
         var start = tg.openHour * tg.hourH;
         if (tg.todayIdx >= 0 && tg.nowMin * tg.hourH / 60 > start + tg.viewH - tg.hourH)
             start = Math.max(0, tg.nowMin / 60 - 1.5) * tg.hourH;

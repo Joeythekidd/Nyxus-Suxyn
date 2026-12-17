@@ -13,6 +13,8 @@ ColumnLayout {
     id: ip
     property var store: null
     readonly property var s: ip.store
+    readonly property bool orphErr: ip.view === "orphans" && !!ip.s && ip.s.instOrphError !== ""
+    readonly property bool loadFailed: !!ip.s && !ip.s.instLoaded && !ip.s.instLoading && ip.s.instLoadError !== ""
     property string view: "apps"
     property string sort: "name"
     property string filt: ""
@@ -99,7 +101,7 @@ ColumnLayout {
             { label: qsTr("Disk"), value: ip.s.fmtBytes(ip.tally.bytes) },
             { label: qsTr("AUR"), value: String(ip.tally.aur) },
             { label: qsTr("Flatpak"), value: String(ip.tally.fp) },
-            { label: qsTr("Unneeded"), value: String(ip.tally.orphans), level: ip.tally.orphans > 0 ? 1 : 0, tappable: true, lit: ip.view === "orphans" }
+            { label: qsTr("Unneeded"), value: ip.s.instOrphError ? "—" : String(ip.tally.orphans), level: ip.tally.orphans > 0 ? 1 : 0, tappable: true, lit: ip.view === "orphans" }
         ] : []
         onTapped: function (i) { ip.view = ["apps", "all", "explicit", "", "", "", "orphans"][i] || ip.view; }
     }
@@ -312,17 +314,26 @@ ColumnLayout {
         }
 
         SetEmpty {
-            visible: Theme.mxBleed && ip.rows.length === 0
+            visible: ip.loadFailed
+            anchors.fill: parent
+            error: true
+            icon: "warn"
+            title: qsTr("Couldn't read what is installed")
+            text: ip.s ? qsTr("%1. Nothing was changed.").arg(ip.s.instLoadError) : ""
+            SetButton { small: true; icon: "refresh"; objectName: "sf-installed-retry"; text: qsTr("Try again"); Layout.alignment: Qt.AlignHCenter; onClicked: ip.s.loadInstalled() }
+        }
+        SetEmpty {
+            visible: Theme.mxBleed && ip.rows.length === 0 && !ip.loadFailed
             anchors.fill: parent
             icon: ip.s && !ip.s.instLoaded ? "clock" : ip.filt.length ? "search" : "box"
-            title: ip.s && !ip.s.instLoaded ? qsTr("Reading what is installed…") : ip.filt.length ? qsTr("Nothing installed matches “%1”").arg(ip.filt) : qsTr("Nothing to show here")
-            text: ip.s && !ip.s.instLoaded ? "" : ip.filt.length ? qsTr("Try fewer letters, or another list above.") : qsTr("Nothing on this computer is in this list. Pick another one above, or find something on Home.")
+            title: ip.s && !ip.s.instLoaded ? qsTr("Reading what is installed…") : ip.orphErr ? qsTr("Couldn't check for unneeded packages") : ip.filt.length ? qsTr("Nothing installed matches “%1”").arg(ip.filt) : qsTr("Nothing to show here")
+            text: ip.s && !ip.s.instLoaded ? "" : ip.orphErr ? qsTr("%1. Nothing was changed.").arg(ip.s.instOrphError) : ip.filt.length ? qsTr("Try fewer letters, or another list above.") : qsTr("Nothing on this computer is in this list. Pick another one above, or find something on Home.")
         }
         Text {
             renderType: Theme.textCrisp
             anchors.centerIn: parent
-            visible: !Theme.mxBleed && ip.rows.length === 0
-            text: ip.s && !ip.s.instLoaded ? qsTr("Reading what is installed…") : ip.filt.length ? qsTr("Nothing installed matches “%1”.").arg(ip.filt) : qsTr("Nothing to show here.")
+            visible: !Theme.mxBleed && ip.rows.length === 0 && !ip.loadFailed
+            text: ip.s && !ip.s.instLoaded ? qsTr("Reading what is installed…") : ip.orphErr ? qsTr("Could not be checked.") : ip.filt.length ? qsTr("Nothing installed matches “%1”.").arg(ip.filt) : qsTr("Nothing to show here.")
             color: Theme.swaTextDim; font.family: Theme.fUi; font.pixelSize: Theme.tBody
         }
     }

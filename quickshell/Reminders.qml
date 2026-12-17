@@ -596,7 +596,10 @@ Singleton {
         store._arm();
     }
 
+    // proc-isolation: one process nags. The lock and app processes load this store too and would ring twice.
+    readonly property bool owner: !Quickshell.env("NYXUS_SHELL_ROLE")
     function _arm() {
+        if (!store.owner) return;
         var now = Date.now();
         var w = store._nextWake(now);
         if (w < 0) {
@@ -767,7 +770,7 @@ Singleton {
     Component.onCompleted: {
         if (!store.migrateScript.length)
             store.migrateScript = Quickshell.shellPath("clock-io.py");
-        if (!store.migrated) {
+        if (!store.migrated && store.owner) {
             store.migrated = true;
             migrator.running = true;
         }

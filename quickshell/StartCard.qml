@@ -87,6 +87,18 @@ Item {
     property alias appRep: appRep
     property alias dGridScroll: dGridScroll
     property alias alphaRep: alphaRep
+    // settings-freeze-1212: ALL APPS builds the rows in sight first, a few per frame, and the rest once the view stands.
+    // Building a hundred rows in one go held the whole shell still for seconds.
+    property bool restReady: false
+    onViewChanged: if (start.view !== "all") start.restReady = false
+    Timer { interval: 600; running: start.view === "all" && !start.restReady; onTriggered: start.restReady = true }
+    Timer { id: restPace; interval: 3000; running: start.restReady }
+    BuildPace { id: rowPace; on: start.view === "all" && (!start.restReady || restPace.running) }
+    function nearIn(fl, row, rowH) {      // a row's least possible y (letter headings only push it further down)
+        if (!rowPace.up) return false;
+        var y = row * rowH;
+        return y < fl.contentY + 1.5 * Math.max(400, fl.height) && y + 900 > fl.contentY - fl.height;
+    }
     property alias dAlphaScroll: dAlphaScroll
     property alias listRep: listRep
     property alias dListScroll: dListScroll
@@ -102,7 +114,7 @@ Item {
     readonly property bool bleed: Theme.mxBleed          // 12-11 BLACK FROM THE GLASS (sw-shell-1211)
     readonly property color hot0: bleed ? Theme.mbW : Qt.color(Theme.litLook[0])
     readonly property color ink5: bleed ? Theme.mbT1 : Qt.color(Theme.litLook[5])
-    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
+    readonly property real dpr: Theme.dpr      // settings-freeze-1212: the shared ratio, no Screen attachment (its teardown is quadratic)
 
     // ---- real content ------------------------------------------------------------------------
     readonly property var pinned: launcher.pinnedApps
@@ -620,9 +632,11 @@ Item {
                     readonly property color wellEdge: Theme.soften(Theme.seamInk, Theme.aBorder)
                     // [startglass-1206] nested glass = the recipe (WidgetColumn nests StartSlab r2 seam, no floor)
                     // [matte-well-1207] Phase A: the field is a MatteWell (no purple outline); focus = the thin ice ring
-                    MatteWell { visible: !start.bleed; mx: Theme.mx; anchors.fill: parent; radius: Theme.rPlate; strong: true; focused: dSearch.activeFocus }
+                    Loader { active: !start.bleed; visible: active; anchors.fill: parent
+                        sourceComponent: MatteWell { mx: Theme.mx; radius: Theme.rPlate; strong: true; focused: dSearch.activeFocus } }
                     MbPool { visible: start.bleed; anchors.fill: parent; kind: "deep"; plain: true; radius: Theme.rPlate; focused: dSearch.activeFocus; hover: searchHov.hovered && !dSearch.activeFocus; reading: false; wear: false }
                     HoverHandler { id: searchHov }
+                    FieldRim { visible: start.bleed && !dSearch.activeFocus; radius: Theme.rPlate; hot: searchHov.hovered; focused: dSearch.activeFocus }   // field-rest-edge-1212: the field shows at rest
                     Text {
                         x: Theme.s6; anchors.verticalCenter: parent.verticalCenter
                         text: "⌕"; color: dSearch.activeFocus ? (start.bleed ? Theme.mbW : Theme.swPlat) : Theme.swLabel
@@ -849,9 +863,13 @@ Item {
                                 required property var modelData
                                 required property int index
                                 readonly property bool first: launcher.alphaFirst(index)
+                                property bool made: false
+                                readonly property bool near: start.restReady || start.nearIn(dAlphaScroll, azItem.index, start.gramRowCompact)
+                                onNearChanged: if (azItem.near) azItem.made = true
+                                Component.onCompleted: if (azItem.near) azItem.made = true
                                 width: body.colW
-                                Item {
-                                    visible: azItem.first; width: parent.width
+                                Loader { active: azItem.first; visible: active; sourceComponent: Item {
+                                    width: body.colW
                                     height: azItem.first ? (azItem.index === 0 ? Theme.s8 : Theme.s9 - Theme.s2) : 0
                                     Text { x: Theme.s4 + Theme.s9 + Theme.s4; anchors.bottom: parent.bottom; anchors.bottomMargin: Theme.s2
                                         text: launcher.alphaLetter(azItem.modelData); color: start.hot0
@@ -864,8 +882,9 @@ Item {
                                         Gradient { id: azRule; orientation: Gradient.Horizontal
                                             GradientStop { position: 0; color: Theme.mbA(0.07) }
                                             GradientStop { position: 1; color: Theme.mbA(0) } } }
-                                }
-                                AppRow {
+                                } }
+                                Loader { active: azItem.made; asynchronous: true; width: body.colW; height: start.gramRowCompact
+                                    sourceComponent: AppRow {
                                     id: azRow
                                     app: azItem.modelData; rh: start.gramRowCompact
                                     hot: launcher.kbIs("apps", azItem.index)
@@ -878,7 +897,7 @@ Item {
                                         var zone = start.dragZone(azRow, cx, cy);
                                         if (zone !== "") launcher.dragOut(azItem.modelData, zone);
                                     }
-                                }
+                                } }
                             }
                         }
                     }
@@ -898,22 +917,31 @@ Item {
                         Repeater {
                             id: appRep
                             model: (start.view === "all" && !launcher.alphaMode) ? launcher.rosterApps : []
-                            Tile {
-                                id: appTile
+                            Loader {
+                                id: appCell
                                 required property var modelData
                                 required property int index
-                                app: modelData
-                                hot: launcher.kbIs("apps", index)
+                                property bool made: false
+                                readonly property bool near: start.restReady || start.nearIn(dGridScroll, Math.floor(appCell.index / 6), appCell.height + Theme.s4)
+                                onNearChanged: if (appCell.near) appCell.made = true
+                                Component.onCompleted: if (appCell.near) appCell.made = true
+                                active: appCell.made; asynchronous: true
+                                width: Theme.s10 * 2; height: Theme.s4 + Theme.s10 + Theme.s4 + start.lhLabel      // a Tile's own size, so the grid stands before its tiles do
+                                z: appCell.item && appCell.item.dragging ? 20 : 0
+                                sourceComponent: Tile {
+                                id: appTile
+                                app: appCell.modelData
+                                hot: launcher.kbIs("apps", appCell.index)
                                 draggable: true
-                                onActivated: launcher.launch(modelData.exec)
-                                onContextRequested: function (pos) { launcher.openAppContext(appTile, modelData, pos); }
+                                onActivated: launcher.launch(appCell.modelData.exec)
+                                onContextRequested: function (pos) { launcher.openAppContext(appTile, appCell.modelData, pos); }
                                 onDragMoved: function (cx, cy) { start.dragHint = start.dragHintFor(start.dragZone(appTile, cx, cy)); }
                                 onDragDropped: function (cx, cy) {
                                     start.dragHint = "";
                                     var zone = start.dragZone(appTile, cx, cy);
-                                    if (zone !== "") launcher.dragOut(modelData, zone);
+                                    if (zone !== "") launcher.dragOut(appCell.modelData, zone);
                                 }
-                            }
+                            } }
                         }
                     }
                 }
@@ -1092,8 +1120,9 @@ Item {
                             border.color: fb.accent ? Theme.soften(Theme.weave, fb.kb ? 0.9 : 0.7)
                                                     : Theme.soften(fb.kb ? start.hot0 : Theme.seamInk, Theme.aBorder)
                             MbPool { visible: start.bleed; anchors.fill: parent; kind: fb.kb ? "deep" : "soft"; radius: Theme.r2; hover: fbHov.hovered || fbTap.pressed; focused: fb.kb; wear: false; feather: Theme.mbRow }
-                            HoverWash { visible: !Theme.rose && !start.bleed; anchors.fill: parent; radius: fb.radius
-                                hovered: fbHov.hovered; pressed: fbTap.pressed }
+                            Loader { active: !Theme.rose && !start.bleed; visible: active; anchors.fill: parent
+                                sourceComponent: HoverWash { radius: fb.radius
+                                    hovered: fbHov.hovered; pressed: fbTap.pressed } }
                             SetGlyph { mx: Theme.mx; anchors.centerIn: parent
                                 name: fb.modelData.key === "settings" ? "gear" : (fb.modelData.key === "lock" ? "lock" : "power")
                                 size: Theme.iconSmallMax
