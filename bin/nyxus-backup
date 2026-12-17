@@ -2,7 +2,7 @@
 """
 nyxus-backup — a backup a person can take OFF this disk, and bring back.
 
-    nyxus-backup                         open the Backup window (unchanged: the GTK app)
+    nyxus-backup [--gtk]                 open Backup in Settings (or legacy GTK with --gtk)
     nyxus-backup target add <name> --path DIR | --label LABEL | --ssh HOST:DIR
     nyxus-backup target list [--json]
     nyxus-backup target remove <name>
@@ -1344,9 +1344,33 @@ def cmd_offer(a) -> int:
     return 0
 
 
-def launch_gui() -> int:
-    # The bare name opens the Backup window, as every caller of
-    # fire_and_forget("nyxus-backup") and the .desktop entry expect.
+def open_native_settings(key: str = "backup") -> bool:
+    """Open the native Quickshell Settings page over IPC when Quickshell is running."""
+    if not have("qs"):
+        return False
+    # Mirror nyxus-settings: try Settings.qml's qmlsettings door first, then
+    # shell.qml's nyxus.settingsAt (which lazy-loads qmlsettings if needed).
+    # qs ipc can exit 0 while printing "Target not found.", so check both rc and text.
+    r = sh(["qs", "ipc", "call", "qmlsettings", "at", key], timeout=5)
+    out = (r.stdout + "\n" + r.stderr).strip()
+    if r.returncode == 0 and key in out and "Target not found." not in out:
+        log(f"gui: opened native Settings ({key}) via qmlsettings")
+        return True
+    r = sh(["qs", "ipc", "call", "nyxus", "settingsAt", key], timeout=5)
+    out = (r.stdout + "\n" + r.stderr).strip()
+    if r.returncode == 0 and "Target not found." not in out and "No running instances" not in out:
+        log(f"gui: opened native Settings ({key}) via nyxus.settingsAt")
+        return True
+    log(f"gui: native Settings unavailable (rc={r.returncode} {out[:120]!r}); falling back to GTK")
+    return False
+
+
+def launch_gui(force_gtk: bool = False) -> int:
+    # Bare `nyxus-backup` / `nyxus-backup gui` prefers the native Quickshell
+    # Settings Backup page when Quickshell is running, falling back to the
+    # legacy GTK app only if Quickshell is unavailable or `--gtk` is passed.
+    if not force_gtk and open_native_settings("backup"):
+        return 0
     # NYXUS_APP_DIR lets the preview session run the copy in git instead of
     # /opt/nyxus; on a real install it is unset.
     app_dir = os.environ.get("NYXUS_APP_DIR") or "/opt/nyxus"
@@ -1362,8 +1386,10 @@ VERBS = ("target", "run", "list", "restore", "status", "schedule", "sets", "offe
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="nyxus-backup", description=__doc__.split("\n\n")[0],
                                 formatter_class=argparse.RawDescriptionHelpFormatter,
-                                epilog="No verb opens the Backup window.")
+                                epilog="No verb opens Backup in Settings (use --gtk for the legacy GTK window).")
     p.add_argument("--version", action="version", version=f"nyxus-backup {VERSION}")
+    p.add_argument("--gtk", action="store_true",
+                   help="open the legacy GTK Backup window instead of native Settings")
     p.add_argument("--list-verbs", action="store_true", help=argparse.SUPPRESS)
     sub = p.add_subparsers(dest="verb")
 
@@ -1418,7 +1444,9 @@ def build_parser() -> argparse.ArgumentParser:
     of.add_argument("--no-toast", action="store_true", help="only say whether it is a target")
     of.add_argument("--json", action="store_true")
 
-    sub.add_parser("gui", help="open the Backup window")
+    g = sub.add_parser("gui", help="open Backup in Settings (or legacy GTK with --gtk)")
+    g.add_argument("--gtk", dest="gui_gtk", action="store_true",
+                   help="open the legacy GTK Backup window instead of native Settings")
     return p
 
 
@@ -1432,7 +1460,7 @@ def main(argv=None) -> int:
         print("\n".join(VERBS))
         return 0
     if a.verb in (None, "gui"):
-        return launch_gui()
+        return launch_gui(force_gtk=bool(getattr(a, "gtk", False) or getattr(a, "gui_gtk", False)))
     if a.verb not in ("status", "sets", "list", "schedule", "offer", "target") and not have("rsync"):
         emit({"error": "rsync is not installed"}, getattr(a, "json", False), "rsync is not installed")
         return 1

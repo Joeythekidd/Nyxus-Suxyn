@@ -762,7 +762,7 @@ Singleton {
         if (playbackSink && playbackSink.audio)
             playbackSink.audio.muted = !playbackSink.audio.muted;
     }
-    readonly property var source: Pipewire.defaultAudioSource
+    readonly property var source: sys._audTest ? sys._audTestSource : Pipewire.defaultAudioSource
     readonly property bool micMuted: (source && source.audio) ? source.audio.muted : false
     function toggleMic() {
         if (source && source.audio)
@@ -783,6 +783,8 @@ Singleton {
         }
     }
 
+    readonly property var _pwNodes: Pipewire.nodes ? Pipewire.nodes.values : []
+
     // ── audio outputs ────────────────────────────────────────────────────
     // Every real sink Pipewire knows about, so the flyout can offer a picker
     // instead of a volume slider that silently applies to whatever the
@@ -792,7 +794,7 @@ Singleton {
         if (sys._audTest) return sys._audTestSinks;
         var out = [];
         var seen = {};
-        var all = Pipewire.nodes ? Pipewire.nodes.values : [];
+        var all = sys._pwNodes;
         for (var i = 0; i < all.length; i++) {
             var n = all[i];
             if (!n || !n.isSink || n.isStream)
@@ -860,6 +862,53 @@ Singleton {
         Pipewire.preferredDefaultAudioSink = n;
     }
 
+    // ── audio inputs (P1-4 · physical microphones / line-in) ─────────────
+    // Every real Audio/Source PipeWire knows about (excluding monitor
+    // sources and internal peak meters), deduplicated by readable name with
+    // the current default microphone first.
+    readonly property var audioSources: {
+        if (sys._audTest) return sys._audTestSources;
+        const out = [];
+        const seen = {};
+        const all = sys._pwNodes;
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            if (!n || n.isSink || n.isStream)
+                continue;
+            const cls = n.properties ? String(n.properties["media.class"] || "") : "";
+            if (cls !== "Audio/Source")
+                continue;
+            const nm = String(n.name || "");
+            if (nm === "quickshell-peak-monitor" || (nm.length >= 8 && nm.slice(-8) === ".monitor"))
+                continue;
+            const label = sys.sourceLabel(n);
+            if (label === "" || seen[label])
+                continue;
+            seen[label] = true;
+            out.push(n);
+        }
+        out.sort(function (a, b) {
+            if ((a === sys.source) !== (b === sys.source)) return a === sys.source ? -1 : 1;
+            return 0;
+        });
+        return out;
+    }
+    function sourceLabel(n) {
+        if (!n) return "";
+        const p = n.properties || ({});
+        const raw = p["node.nick"] || n.description || n.nickname || n.name || "Microphone";
+        return String(raw);
+    }
+    function setSource(n) {
+        if (!n) return;
+        if (sys._audTest) {
+            sys._audTestDefaultSource = String(n.name || "");
+            console.log("[audtest] setSource -> " + sys._audTestDefaultSource);
+            return;
+        }
+        Pipewire.preferredDefaultAudioSource = n;
+    }
+
     // ── per-application volume (WIP-702 · GAP-926) ───────────────────────
     // The flyout could move ONE slider — the master — so turning a video down
     // without turning the music down meant opening `pavucontrol`, a GTK2
@@ -884,7 +933,7 @@ Singleton {
     readonly property var appStreams: {
         if (sys._audTest) return sys._audTestStreams;
         var out = [];
-        var all = Pipewire.nodes ? Pipewire.nodes.values : [];
+        var all = sys._pwNodes;
         for (var i = 0; i < all.length; i++) {
             var n = all[i];
             var cls = (n && n.properties) ? String(n.properties["media.class"] || "") : "";
@@ -905,6 +954,60 @@ Singleton {
     // the same evaluation that drops its row: nothing to leak, nothing to
     // clean up on a timer.
     PwObjectTracker { objects: sys._audTest ? [] : sys.appStreams }
+
+    // ── per-application microphone / input streams (P1-4) ────────────────
+    // Real apps capturing from a microphone (`Stream/Input/Audio` with a live
+    // audio interface), filtering out sink-monitor captures and internal
+    // visualizers / level meters so cava, parec, beat engines, pavucontrol
+    // peak meters and desktop-audio recorders never appear as mic clients.
+    function _isInternalInputStream(n) {
+        if (!n) return true;
+        const p = n.properties || ({});
+        if (String(p["stream.capture.sink"] || "").toLowerCase() === "true")
+            return true;
+        const target = String(p["target.object"] || p["node.target"] || "").toLowerCase();
+        if (target.length >= 8 && target.slice(-8) === ".monitor")
+            return true;
+        const name = String(n.name || "").toLowerCase();
+        const app = String(p["application.name"] || "").toLowerCase();
+        const bin = String(p["application.process.binary"] || "").toLowerCase();
+        const media = String(p["media.name"] || "").toLowerCase();
+        if (name === "quickshell-peak-monitor" || media === "peak detect")
+            return true;
+        const ignored = [
+            "cava",
+            "parec",
+            "nyxus-beat-engine",
+            "pavucontrol",
+            "pavucontrol-qt",
+            "pulseaudio volume control",
+            "pipewire-pulse",
+            "quickshell-peak-monitor"
+        ];
+        for (let i = 0; i < ignored.length; i++) {
+            const ig = ignored[i];
+            if (name === ig || app === ig || bin === ig)
+                return true;
+        }
+        return false;
+    }
+    readonly property var appInputStreams: {
+        if (sys._audTest) return sys._audTestInputStreams;
+        const out = [];
+        const all = sys._pwNodes;
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            const cls = (n && n.properties) ? String(n.properties["media.class"] || "") : "";
+            if (!n || cls !== "Stream/Input/Audio" || !n.audio) continue;
+            if (sys._isInternalInputStream(n)) continue;
+            out.push(n);
+        }
+        out.sort(function (a, b) {
+            return sys.streamLabel(a).localeCompare(sys.streamLabel(b));
+        });
+        return out;
+    }
+    PwObjectTracker { objects: sys._audTest ? [] : sys.appInputStreams }
 
     // The name a person reads. `application.name` is what the app declares
     // about ITSELF ("Chromium", "mpv"); `media.name` is what is playing and
@@ -956,16 +1059,27 @@ Singleton {
     readonly property bool audioTestMode: sys._audTest
     property var _audTestSinks: []
     property var _audTestStreams: []
+    property var _audTestSources: []
+    property var _audTestInputStreams: []
     property string _audTestDefault: ""          // node.name of the fake default output ("" = none)
     property string _audTestFileDefault: "\u0000"  // last `default` seen in the file (only a CHANGE there moves the default)
+    property string _audTestDefaultSource: ""
+    property string _audTestFileDefaultSource: "\u0000"
     property string _audTestRaw: ""
     property var _audTestCache: ({})             // keeps one object per sink name so identity (===) is stable
+    property var _audTestSourceCache: ({})       // keeps one object per source name so identity (===) is stable
     // The fake default: the chosen one if it is still plugged in, else the first remaining output (what
     // PipeWire does when the default disappears), else nothing.
     readonly property var _audTestSink: {
         const l = sys._audTestSinks;
         for (let i = 0; i < l.length; i++)
             if (l[i].name === sys._audTestDefault) return l[i];
+        return l.length > 0 ? l[0] : null;
+    }
+    readonly property var _audTestSource: {
+        const l = sys._audTestSources;
+        for (let i = 0; i < l.length; i++)
+            if (l[i].name === sys._audTestDefaultSource) return l[i];
         return l.length > 0 ? l[0] : null;
     }
     // The file is re-read every second, so a test can plug / unplug an output, add a stream or drop
@@ -997,8 +1111,24 @@ Singleton {
                         return { id: x.id, name: x.app, description: x.app, nickname: "", audio: { volume: 0.6, muted: false },
                                  properties: { "application.name": x.app, "media.name": x.media || "" } };
                     });
+                    const srcCache = sys._audTestSourceCache;
+                    sys._audTestSources = (d.sources || []).map(function (x) {
+                        let o = srcCache[x.name];
+                        if (!o) {
+                            o = { name: x.name, description: x.description, nickname: "", isSink: false, isStream: false, audio: { volume: 1, muted: false },
+                                  properties: { "media.class": "Audio/Source" } };
+                            srcCache[x.name] = o;
+                        }
+                        return o;
+                    });
+                    sys._audTestInputStreams = (d.inputStreams || []).map(function (x) {
+                        return { id: x.id, name: x.app, description: x.app, nickname: "", audio: { volume: 0.8, muted: false },
+                                 properties: { "media.class": "Stream/Input/Audio", "application.name": x.app, "media.name": x.media || "" } };
+                    });
                     const fd = d.default === undefined ? "" : String(d.default);
                     if (fd !== sys._audTestFileDefault) { sys._audTestFileDefault = fd; sys._audTestDefault = fd; }
+                    const fds = d.defaultSource === undefined ? "" : String(d.defaultSource);
+                    if (fds !== sys._audTestFileDefaultSource) { sys._audTestFileDefaultSource = fds; sys._audTestDefaultSource = fds; }
                 } catch (e) { console.warn("NYXUS_AUDIO_TEST unreadable: " + e); }
             }
         }
@@ -1019,7 +1149,7 @@ Singleton {
                 if (sys._audTestSinks[t].name === name) return sys._audTestSinks[t];
             return null;
         }
-        var all = Pipewire.nodes ? Pipewire.nodes.values : [];
+        const all = sys._pwNodes;
         for (let i = 0; i < all.length; i++) {
             const n = all[i];
             if (n && n.isSink && !n.isStream && String(n.name || "") === name) return n;
@@ -1061,7 +1191,9 @@ Singleton {
     }
     function resetAppRoutes() {
         sys._streamPick = ({});
+        sys._inputStreamPick = ({});
         Qt.callLater(sys.applyRoutes);
+        Qt.callLater(sys.applyInputRoutes);
     }
     // done[id] = the output name last pushed to that stream. A route whose output is gone is
     // forgotten, so the same output coming back (re-plugged while the app keeps playing) is pushed again (D2).
@@ -1099,6 +1231,147 @@ Singleton {
             sys._streamPick = ({});
         sys._hadAppRoutes = has;
         Qt.callLater(sys.applyRoutes);
+    }
+
+    // ── per-app microphone / input device (P1-4) ─────────────────────────
+    // Mirrors `appRoutes` above for `Stream/Input/Audio` nodes, persisted in
+    // `audio_app_input_routes` ({ "<app name>": "<source node.name>" }).
+    // Routing uses PipeWire's `target.object` metadata on each stream node;
+    // "" resets the app to follow the system default microphone.
+    readonly property var appInputRoutes: {
+        const v = SettingsStore.value("audio_app_input_routes", null);
+        return (v && typeof v === "object") ? v : ({});
+    }
+    property var _inputRouteApplied: ({})
+    property bool _inputRouteWrite: false
+    property bool _hadAppInputRoutes: false
+    property var _inputStreamPick: ({})
+    function appInputRouteFor(n) {
+        if (!n) return "";
+        const pk = sys._inputStreamPick;
+        if (pk[n.id] !== undefined) return String(pk[n.id]);
+        return String(sys.appInputRoutes[sys.streamLabel(n)] || "");
+    }
+    function sourceByName(name) {
+        if (!name) return null;
+        if (sys._audTest) {
+            for (let t = 0; t < sys._audTestSources.length; t++)
+                if (sys._audTestSources[t].name === name) return sys._audTestSources[t];
+            return null;
+        }
+        const all = sys._pwNodes;
+        for (let i = 0; i < all.length; i++) {
+            const n = all[i];
+            if (!n || n.isSink || n.isStream) continue;
+            const cls = n.properties ? String(n.properties["media.class"] || "") : "";
+            if (cls !== "Audio/Source") continue;
+            if (String(n.name || "") === name) return n;
+        }
+        return null;
+    }
+    // Persist a per-app microphone route and apply it to every matching active input stream.
+    // sourceName === "" clears the route so matching streams follow the system default.
+    function setAppInputRoute(appName, sourceName) {
+        const key = String(appName || "").trim();
+        if (key === "") return;
+        const name = String(sourceName || "").trim();
+        const next = {};
+        for (const k in sys.appInputRoutes) next[k] = sys.appInputRoutes[k];
+        if (name !== "") next[key] = name;
+        else delete next[key];
+        sys._inputRouteWrite = true;
+        if (Object.keys(next).length === 0) SettingsStore.clearValue("audio_app_input_routes");
+        else SettingsStore.setValue("audio_app_input_routes", next);
+        sys._inputRouteWrite = false;
+        const list = sys.appInputStreams || [];
+        const pick = {};
+        for (const q in sys._inputStreamPick) pick[q] = sys._inputStreamPick[q];
+        const done = sys._inputRouteApplied;
+        for (let i = 0; i < list.length; i++) {
+            const n = list[i];
+            if (sys.streamLabel(n) !== key) continue;
+            pick[n.id] = name;
+            if (name === "" || sys.sourceByName(name)) {
+                sys._pwTarget(n, name);
+                if (name !== "") done[n.id] = name;
+                else delete done[n.id];
+            } else {
+                delete done[n.id];
+            }
+        }
+        sys._inputStreamPick = pick;
+        sys._inputRouteApplied = done;
+    }
+    // Move ONE input stream now and remember the choice for the app's next input streams.
+    // sourceNode null = system default microphone.
+    function routeInputStream(n, sourceNode) {
+        if (!n) return;
+        const key = sys.streamLabel(n);
+        const pick = {};
+        for (const q in sys._inputStreamPick) pick[q] = sys._inputStreamPick[q];
+        const list = sys.appInputStreams || [];
+        for (let i = 0; i < list.length; i++) {
+            const o = list[i];
+            if (o.id !== n.id && pick[o.id] === undefined && sys.streamLabel(o) === key)
+                pick[o.id] = sys.appInputRouteFor(o);
+        }
+        const name = sourceNode && sourceNode.name ? String(sourceNode.name) : "";
+        pick[n.id] = name;
+        sys._inputStreamPick = pick;
+        const next = {};
+        for (const k in sys.appInputRoutes) next[k] = sys.appInputRoutes[k];
+        if (name !== "") next[key] = name;
+        else delete next[key];
+        sys._inputRouteWrite = true;
+        if (Object.keys(next).length === 0) SettingsStore.clearValue("audio_app_input_routes");
+        else SettingsStore.setValue("audio_app_input_routes", next);
+        sys._inputRouteWrite = false;
+        sys._pwTarget(n, name);
+        const done = sys._inputRouteApplied;
+        if (name !== "") done[n.id] = name;
+        else delete done[n.id];
+        sys._inputRouteApplied = done;
+    }
+    function resetAppInputRoutes() {
+        sys._inputStreamPick = ({});
+        Qt.callLater(sys.applyInputRoutes);
+    }
+    function applyInputRoutes() {
+        const list = sys.appInputStreams || [];
+        const done = sys._inputRouteApplied;
+        const live = {};
+        for (let i = 0; i < list.length; i++) {
+            const n = list[i];
+            live[n.id] = true;
+            const want = sys.appInputRouteFor(n);
+            if (want === "") {
+                if (done[n.id]) {
+                    sys._pwTarget(n, "");
+                    delete done[n.id];
+                }
+                continue;
+            }
+            if (!sys.sourceByName(want)) { delete done[n.id]; continue; }
+            if (done[n.id] === want) continue;
+            sys._pwTarget(n, want);
+            done[n.id] = want;
+        }
+        for (const id in done) if (!live[id]) delete done[id];
+        sys._inputRouteApplied = done;
+        const pk = sys._inputStreamPick;
+        let ch = false;
+        const np = {};
+        for (const pid in pk) { if (live[pid]) np[pid] = pk[pid]; else ch = true; }
+        if (ch) sys._inputStreamPick = np;
+    }
+    onAudioSourcesChanged: Qt.callLater(sys.applyInputRoutes)
+    onAppInputStreamsChanged: Qt.callLater(sys.applyInputRoutes)
+    onAppInputRoutesChanged: {
+        const has = sys._routesNonEmpty(sys.appInputRoutes);
+        if (!has && sys._hadAppInputRoutes && !sys._inputRouteWrite)
+            sys._inputStreamPick = ({});
+        sys._hadAppInputRoutes = has;
+        Qt.callLater(sys.applyInputRoutes);
     }
 
     function setStreamVolume(n, v) {

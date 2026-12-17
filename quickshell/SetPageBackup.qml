@@ -10,7 +10,7 @@ SetPage {
     id: page
     property var entry: null
     title: qsTr("Backup & rollback")
-    blurb: qsTr("Snapshots on this disk, and the backup that lives off it.")
+    blurb: qsTr("On-disk restore points and update rollback for the system, plus off-disk backups for your personal files.")
 
     property var snaps: []
     property bool readable: false
@@ -509,7 +509,7 @@ SetPage {
     SetCard {
         heading: qsTr("Restore points")
         tone: page.tone
-        note: qsTr("Snapshots of the system on this disk: one every hour, and a pair around every package change. Your home folder is not part of them. Off-disk copies of your files are further down.")
+        note: qsTr("Snapshots of the system on this disk: one every hour, and a pair around every package change. They do not include your home folder and cannot survive a drive failure — use off-disk drive backups below for your files.")
 
         // ── the snapper fallback, only when /.snapshots cannot be read ──
         // ONE row says why the list is missing (it used to say "Snapshots could not be listed" twice)
@@ -600,10 +600,10 @@ SetPage {
     }
 
     SetCard {
-        heading: qsTr("Restore from a snapshot")
+        heading: qsTr("Update rollback & snapshot restore")
         tone: page.tone
         visible: page.diskRead && page.shownSnaps.length > 0
-        note: qsTr("Browsing changes nothing. Undo and roll back show you what would change first, take a fresh restore point, and only then act. Both ask for your password.")
+        note: qsTr("Undoes a package update or rolls system files back to an earlier restore point — your home folder is never touched. Browsing changes nothing; undo and roll back show what would change first, take a fresh restore point, and ask for your password.")
 
         SetRow {
             icon: "history"
@@ -632,10 +632,10 @@ SetPage {
         // Each action below is shown with its reason when it cannot run, and its button only when it can.
         SetRow {
             icon: "folder"
-            title: qsTr("Restore files from this snapshot")
+            title: qsTr("Browse system files in this snapshot")
             sub: page.browseNote !== "" ? page.browseNote
                  : (!!page.chosenSnap && page.chosenSnap.browsable
-                    ? qsTr("Opens it in Files, read only · copy back what you need")
+                    ? qsTr("Opens system files read only in Files · copy back what you need (personal files live in off-disk backups below)")
                     : qsTr("This snapshot's files are not readable from this account"))
 
             Row {   // a hidden control takes no room in the row (batch 4)
@@ -844,7 +844,7 @@ SetPage {
         var p = page.bkBytes(b);
         return p[1] === "" ? p[0] : p[0] + " " + p[1];
     }
-    // the backup place in words: "folder /mnt/x/y on nas" rather than restic's URL
+    // the backup place in words: "folder /mnt/x/y on msi" rather than restic's URL
     function rbPlace(repo) {
         var r = String(repo || "");
         var m = /^sftp:([^:]+):(.*)$/.exec(r);
@@ -1721,7 +1721,7 @@ SetPage {
     SetCard {
         heading: page.rbConfigured ? qsTr("Backup password") : qsTr("Set up encrypted backup")
         tone: page.tone
-        visible: page.rbProbed && page.rbStatus !== null && (!page.rbConfigured || !page.rbKeyOk || page.rbNoteAt === "setup")
+        visible: page.rbHave && page.rbProbed && page.rbStatus !== null && (!page.rbConfigured || !page.rbKeyOk || page.rbNoteAt === "setup")
         note: qsTr("The password locks the backup. It is kept in your keyring on this computer and nowhere else. If you lose it, nobody can open the backup, not even you, so write it on the recovery note and keep that note away from this computer.")
 
         SetRow {
@@ -1814,7 +1814,7 @@ SetPage {
     SetCard {
         heading: qsTr("What the encrypted backup includes")
         tone: page.tone
-        visible: page.rbProbed && page.rbStatus !== null
+        visible: page.rbHave && page.rbProbed && page.rbStatus !== null
         note: qsTr("Your whole home folder, except the things below that rebuild themselves or can be downloaded again.")
 
         SetRow {
@@ -1881,7 +1881,7 @@ SetPage {
     SetCard {
         heading: qsTr("Restore from the encrypted backup")
         tone: page.tone
-        visible: page.rbConfigured && page.rbKeyOk
+        visible: page.rbHave && page.rbConfigured && page.rbKeyOk
         note: qsTr("Pick a backup, open folders, and restore any file or folder. Restored files go into a new folder inside the one you choose, so nothing on this computer is ever overwritten.")
 
         SetRow {
@@ -1988,10 +1988,10 @@ SetPage {
     }
 
     SetCard {
-        heading: qsTr("Where backups go")
+        heading: qsTr("Off-disk backup drives")
         tone: page.tone
         visible: page.bkPresent
-        note: qsTr("A second drive, a network folder, or a USB stick named by its filesystem label. A stick can be read back on any machine, including a fresh install.")
+        note: qsTr("Plain-folder copies of your home folder, desktop settings and installed package list on a second drive, network folder, or USB stick named by its filesystem label. Readable in any file manager on any machine, including a fresh install.")
 
         // the empty state is a row like every other (it was a centred card with a big icon)
         SetRow {
@@ -2010,7 +2010,7 @@ SetPage {
                 title: String(tgRow.modelData.name)
                 sub: (tgRow.modelData.reachable ? qsTr("Ready") : qsTr("Not here")) + " · "
                      + (tgRow.modelData.label ? qsTr("Drive labelled %1").arg(String(tgRow.modelData.label))
-                                              : String(tgRow.modelData.path || ""))
+                                              : String(tgRow.modelData.path || tgRow.modelData.ssh || ""))
                      + " · "
                      + (tgRow.modelData.reachable
                         ? qsTr("plugged in (%1)").arg(String(tgRow.modelData.fstype))
@@ -2134,9 +2134,9 @@ SetPage {
     }
 
     SetCard {
-        heading: qsTr("Restore")
+        heading: qsTr("Restore from off-disk backup")
         tone: page.tone
-        // with no backup place there is nothing to restore from (the Where backups go row says so)
+        // with no backup place there is nothing to restore from (the Off-disk backup drives card says so)
         visible: page.bkPresent && page.bkTargets.length > 0 && (page.bkSetNames.length > 0 || page.bkListNote !== "")
         note: qsTr("Preview shows what would change without writing anything. Restore writes files back only after that preview and a second tap. A saved USB stick offers a restore when you plug it in.")
 
@@ -2221,7 +2221,7 @@ SetPage {
     }
 
     SetCard {
-        heading: qsTr("Back up now")
+        heading: qsTr("Run & schedule off-disk backup")
         tone: page.tone
         visible: page.bkPresent
         // Owner ruling 2026-08-22, "split the console, keep the config":
@@ -2236,8 +2236,8 @@ SetPage {
         SetRow {
             visible: page.bkTargets.length === 0 && !page.bkScheduled
             icon: "disk"
-            title: qsTr("Back up now")
-            sub: qsTr("Add a backup place above first")
+            title: qsTr("No backup drive set up yet")
+            sub: qsTr("Add a USB drive or folder in Off-disk backup drives above first")
         }
 
         // TRK-4300: the schedule is a real switch now, and its sub line is the
@@ -2297,6 +2297,27 @@ SetPage {
                     onClicked: page.bkRun(false)
                 }
             }
+        }
+    }
+
+    SetCard {
+        heading: qsTr("Also on this machine")
+        tone: page.tone
+        note: qsTr("Other pages for drives, recovery and bootable restore points.")
+
+        SetRow {
+            icon: "history"
+            title: qsTr("Recovery")
+            sub: qsTr("Bootable restore points, rescue tools and recovery")
+            navigates: true
+            onActivated: Bus.openSettings("recovery")
+        }
+        SetRow {
+            icon: "disk"
+            title: qsTr("Storage")
+            sub: qsTr("Disk space, connected drives and mounts")
+            navigates: true
+            onActivated: Bus.openSettings("storage")
         }
     }
 }

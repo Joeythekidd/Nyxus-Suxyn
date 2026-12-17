@@ -61,13 +61,6 @@ SetPage {
         + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
         + ":" + Quickshell.env("PATH")
 
-    function _class(n) {
-        if (!n || !n.properties)
-            return "";
-        var c = n.properties["media.class"];
-        return c === undefined ? "" : String(c);
-    }
-
     function _label(n) {
         if (!n)
             return "";
@@ -85,26 +78,13 @@ SetPage {
         return String(n.name || p["node.name"] || n.id || page._label(n));
     }
 
-    readonly property var _all: Pipewire.nodes ? Pipewire.nodes.values : []
-
-    function _filter(cls) {
-        var out = [];
-        for (var i = 0; i < page._all.length; ++i) {
-            var n = page._all[i];
-            if (!n || !n.audio)
-                continue;
-            if (page._class(n) === cls && String(n.name || "") !== "quickshell-peak-monitor")      // (the meters on this page are not an app listening)
-                out.push(n);
-        }
-        return out;
-    }
-
-    readonly property var sources: page._filter("Audio/Source")
-    readonly property var recording: page._filter("Stream/Input/Audio")
-    readonly property var defaultSource: Pipewire.defaultAudioSource
+    // ── INPUT: single source of truth from Sys (microphones + real mic apps) ─
+    readonly property var sources: Sys.audioSources || []
+    readonly property var recording: Sys.appInputStreams || []
+    readonly property var defaultSource: Sys.source
 
     PwObjectTracker {
-        objects: Pipewire.nodes ? Pipewire.nodes.values : []
+        objects: Sys.audioTestMode ? [] : (Pipewire.nodes ? Pipewire.nodes.values : [])
     }
 
     function _pctN(n) {
@@ -136,23 +116,19 @@ SetPage {
         return "sound-high";
     }
 
-    // ── INPUT: the raw source list (Sys has no list of microphones) ──────
-    function _sourceFaces() {
-        var seen = {}, out = [];
-        var sorted = page.sources.slice().sort(function (a, b) {
-            if ((a === page.defaultSource) !== (b === page.defaultSource))
-                return a === page.defaultSource ? -1 : 1;
-            return 0;
-        });
-        for (let i = 0; i < sorted.length; ++i) {
-            const l = page._label(sorted[i]);
-            if (l === "" || seen[l]) continue;
-            seen[l] = true;
-            out.push(sorted[i]);
+    // ── INPUT: deduplicated physical microphones from Sys ────────────────
+    readonly property var sourceFaces: Sys.audioSources || []
+    function _sourceOptions() {
+        var out = [];
+        for (let i = 0; i < page.sourceFaces.length; ++i) {
+            const n = page.sourceFaces[i];
+            const l = Sys.sourceLabel(n);
+            const k = String(n.name || "");
+            if (l !== "" && k !== "")
+                out.push({ value: k, label: l });
         }
         return out;
     }
-    readonly property var sourceFaces: page._sourceFaces()
 
     // The plural said properly, never "1 apps".
     function _apps(n) { return n === 1 ? qsTr("1 app") : qsTr("%1 apps").arg(n); }
@@ -250,7 +226,7 @@ SetPage {
         sourceComponent: SetCard {
             heading: qsTr("Microphone test")
             SetRow { icon: "mic"; title: qsTr("Say something"); sub: qsTr("The bar moves when %1 hears you. Nothing is recorded; the test ends by itself.").arg(page._label(page.defaultSource))
-                SetMeter { width: 200; bars: 28; node: page.defaultSource; live: page.micTest } }
+                SetMeter { width: 200; bars: 28; node: Sys.audioTestMode ? null : page.defaultSource; live: page.micTest } }
         }
     }
 
@@ -447,14 +423,16 @@ SetPage {
             sub: qsTr("The microphone apps use")
 
             SetChoice {
+                id: inDevChoice
                 tone: page.tone
                 segmentLimit: 0
                 options: page.sourceFaces.map(function (n) { return { value: page._nodeKey(n), label: page._label(n) }; })
                 value: page._nodeKey(page.defaultSource)
+                Binding { target: inDevChoice; property: "value"; value: page._nodeKey(page.defaultSource) }
                 onChosen: function (v) {
                     for (let i = 0; i < page.sourceFaces.length; ++i)
                         if (page._nodeKey(page.sourceFaces[i]) === String(v)) {
-                            Pipewire.preferredDefaultAudioSource = page.sourceFaces[i];
+                            Sys.setSource(page.sourceFaces[i]);
                             DiagnosticBus.append("wpctl: default source " + page._label(page.sourceFaces[i]));
                             return;
                         }
@@ -501,19 +479,6 @@ SetPage {
                             srcRow.modelData.audio.muted = !v;
                     }
                 }
-            }
-        }
-
-        SetRow {
-            visible: page.recording.length > 0
-            icon: "mic"
-            title: page.recording.length === 1 ? qsTr("1 app is listening")
-                                               : qsTr("%1 are listening").arg(page._apps(page.recording.length))
-            sub: {
-                var names = [];
-                for (var i = 0; i < page.recording.length; ++i)
-                    names.push(page._label(page.recording[i]));
-                return names.join(", ");
             }
         }
     }
@@ -580,6 +545,71 @@ SetPage {
                         value: appRow.modelData.audio ? appRow.modelData.audio.volume : 0
                         format: function (v) { return Math.round(v * 100) + "%"; }
                         onMoved: function (v) { Sys.setStreamVolume(appRow.modelData, v); }
+                    }
+                }
+            }
+        }
+    }
+
+    // ══ APPS USING THE MICROPHONE (P1-4) ═════════════════════════════════
+    SetCard {
+        heading: qsTr("Apps using the microphone")
+        summary: page.recording.length > 0 ? qsTr("%1 listening").arg(page._apps(page.recording.length)) : ""
+        summaryTone: "warn"
+        tone: page.tone
+        note: qsTr("Choose which microphone each app listens to and its input level. Choices are remembered the next time that app runs.")
+
+        SetRow {
+            visible: page.recording.length === 0
+            icon: "mic"
+            title: qsTr("Nothing is listening")
+            sub: qsTr("Apps appear here while they use a microphone")
+        }
+
+        Repeater {
+            model: page.recording
+            delegate: SetRow {
+                id: inRow
+                required property var modelData
+                readonly property bool muted: !!(inRow.modelData.audio && inRow.modelData.audio.muted)
+                readonly property string saved: Sys.appInputRouteFor(inRow.modelData)
+                readonly property var savedSource: inRow.saved !== "" ? Sys.sourceByName(inRow.saved) : null
+                icon: inRow.muted ? "mic-off" : "mic"
+                title: Sys.streamLabel(inRow.modelData)
+                sub: inRow.muted ? qsTr("Muted · right-click to unmute")
+                     : (inRow.saved !== "" && !inRow.savedSource ? qsTr("Microphone not connected · using default")
+                        : (Sys.streamDetail(inRow.modelData) !== "" ? Sys.streamDetail(inRow.modelData)
+                                                                    : qsTr("Listening")))
+                menuRows: [{ label: inRow.muted ? qsTr("Unmute") : qsTr("Mute"),
+                             action: function () { Sys.toggleStreamMute(inRow.modelData); } }]
+
+                Row {
+                    id: inCtl
+                    spacing: Theme.s4
+                    // P1-4: which microphone this app listens to, remembered by app name.
+                    SetChoice {
+                        id: inRouteChoice
+                        visible: page.sourceFaces.length > 1 || inRow.saved !== ""
+                        anchors.verticalCenter: inCtl.verticalCenter
+                        tone: page.tone
+                        segmentLimit: 0
+                        options: [{ value: "", label: qsTr("System default") }].concat(page._sourceOptions())
+                        value: inRow.savedSource ? String(inRow.savedSource.name || "") : ""
+                        Binding { target: inRouteChoice; property: "value"; value: inRow.savedSource ? String(inRow.savedSource.name || "") : "" }
+                        onChosen: function (v) {
+                            const src = String(v) === "" ? null : Sys.sourceByName(String(v));
+                            Sys.routeInputStream(inRow.modelData, src);
+                            DiagnosticBus.append("pw-in: " + Sys.streamLabel(inRow.modelData) + " <- " + (src ? Sys.sourceLabel(src) : "default"));
+                        }
+                    }
+                    SetSlider {
+                        anchors.verticalCenter: inCtl.verticalCenter
+                        width: 200
+                        tone: page.tone
+                        from: 0; to: 1; snap: 0.01
+                        value: inRow.modelData.audio ? inRow.modelData.audio.volume : 0
+                        format: function (v) { return Math.round(v * 100) + "%"; }
+                        onMoved: function (v) { Sys.setStreamVolume(inRow.modelData, v); }
                     }
                 }
             }
@@ -945,7 +975,8 @@ SetPage {
         what: qsTr("Sound")
         keys: ["ui_sounds", "ui_sound_volume", "ui_sound_press",
                "ui_sound_notify", "ui_sound_knock", "ui_sound_lock",
-               "tape_source", "tape_format", "tape_min_seconds", "audio_app_routes"]
+               "tape_source", "tape_format", "tape_min_seconds",
+               "audio_app_routes", "audio_app_input_routes"]
         onCleared: Sys.resetAppRoutes()
     }
 }
