@@ -33,6 +33,8 @@ import QtQuick
 SetPage {
     id: page
     property var entry: null
+    // S-1: fixed system PATH for pkexec/systemctl (same pattern as SetPageServices.qml)
+    readonly property string rootPath: "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
 
     title: qsTr("Printers & scanners")
     blurb: qsTr("Add a printer, watch what is printing and check ink levels.")
@@ -45,6 +47,14 @@ SetPage {
     property bool cupsUp: true
     property string defaultPrinter: ""
     property string lastError: ""
+
+    // Ship Audit M-22: cups-browsed is intentionally disabled by default (UDP 631 / mDNS listener).
+    // Read honestly from systemd on every gather(), never auto-enabled.
+    property bool browsedKnown: false
+    property bool browsedInstalled: false
+    property bool browsedActive: false
+    property string browsedEnabled: ""
+    property string browsedNote: ""
 
     property string focusPrinter: ""
     readonly property string subject: page.focusPrinter !== ""
@@ -154,6 +164,20 @@ SetPage {
         id: collector
         running: false
         command: ["sh", "-c", `
+            # Ship Audit M-22: report cups-browsed.service honestly even if CUPS is stopped
+            if command -v systemctl >/dev/null 2>&1; then
+              if systemctl list-unit-files --no-legend --no-pager cups-browsed.service 2>/dev/null \
+                 | awk '{print $1}' | grep -qx 'cups-browsed.service'; then
+                ba=$(systemctl is-active cups-browsed.service 2>/dev/null || true)
+                be=$(systemctl is-enabled cups-browsed.service 2>/dev/null || true)
+                printf 'B\tinstalled\t%s\t%s\n' "$ba" "$be"
+              else
+                printf 'B\tmissing\tinactive\tnot-found\n'
+              fi
+            else
+              printf 'B\tunknown\tunknown\tunknown\n'
+            fi
+
             if ! command -v lpstat >/dev/null 2>&1; then
               printf 'X\tnocups\n'; exit 0
             fi
@@ -230,6 +254,7 @@ SetPage {
                 var P = [], J = [], D = [], M = [];
                 var def = "";
                 var up = true;
+                let bKnown = false, bInst = false, bAct = false, bEn = "";
                 var lines = String(this.text).split("\n");
 
                 for (var i = 0; i < lines.length; ++i) {
@@ -237,6 +262,16 @@ SetPage {
                     if (f.length < 2)
                         continue;
                     switch (f[0]) {
+                    case "B": {
+                        const present = String(f[1] || "").trim();
+                        const actState = String(f[2] || "").trim();
+                        const enState = String(f[3] || "").trim();
+                        bKnown = present !== "unknown";
+                        bInst = present === "installed";
+                        bAct = actState === "active" || actState === "activating";
+                        bEn = enState;
+                        break;
+                    }
                     case "X":
                         up = false;
                         page.lastError = f[1] === "nocups"
@@ -265,6 +300,10 @@ SetPage {
                     }
                 }
 
+                page.browsedKnown = bKnown;
+                page.browsedInstalled = bInst;
+                page.browsedActive = bAct;
+                page.browsedEnabled = bEn;
                 page.cupsUp = up;
                 if (up)
                     page.lastError = "";
@@ -284,6 +323,45 @@ SetPage {
                     console.warn("Printers: gather — " + m);
             }
         }
+    }
+
+    // Opt-in toggle for cups-browsed.service via Polkit (Ship Audit M-22).
+    // Never auto-enabled; user-initiated only.
+    Process {
+        id: browsedProc
+        running: false
+        property bool targetEnable: false
+        stderr: StdioCollector { id: browsedErr }
+        onExited: function (code) {
+            const err = String(browsedErr.text || "").trim().split("\n")[0] || "";
+            if (code === 0) {
+                page.browsedNote = browsedProc.targetEnable
+                    ? qsTr("Network printer auto-discovery is now active.")
+                    : qsTr("Network printer auto-discovery is off.");
+            } else if (code === 124 || code === 137) {
+                page.browsedNote = qsTr("Timed out waiting for administrator approval.");
+            } else if (code === 126 || code === 127) {
+                page.browsedNote = qsTr("Administrator approval was cancelled or unavailable.");
+            } else {
+                page.browsedNote = err !== ""
+                    ? qsTr("Could not change cups-browsed: %1").arg(err)
+                    : qsTr("Could not change cups-browsed (error %1).").arg(code);
+            }
+            page.gather();
+        }
+    }
+
+    function setBrowsed(enable) {
+        if (browsedProc.running || !page.browsedInstalled)
+            return;
+        page.browsedNote = "";
+        browsedProc.targetEnable = !!enable;
+        browsedProc.command = [
+            "env", page.rootPath, "timeout", "-k", "5", "60",
+            "/usr/bin/pkexec", "systemctl",
+            enable ? "enable" : "disable", "--now", "cups-browsed.service"
+        ];
+        browsedProc.running = true;
     }
 
     property string busyTag: ""
@@ -620,6 +698,52 @@ SetPage {
                 busy: collector.running
                 onClicked: page.gather()
             }
+        }
+    }
+
+    // ══ NETWORK AUTO-DISCOVERY (Ship Audit M-22) ═══════════════════════
+    SetCard {
+        heading: qsTr("Network printer auto-discovery")
+        tone: page.tone
+        note: qsTr("cups-browsed listens on UDP port 631 and mDNS for legacy network printer broadcasts, so Nyxus keeps it off by default for security (Ship Audit M-22). Manual setup and driverless IPP Everywhere discovery in Add a printer still work with it off.")
+
+        SetRow {
+            icon: "sitemap"
+            title: qsTr("Auto-discover legacy network printers (cups-browsed)")
+            sub: !page.gathered
+                 ? qsTr("Checking cups-browsed service…")
+                 : !page.browsedKnown
+                   ? qsTr("Service status could not be read from systemd")
+                   : !page.browsedInstalled
+                     ? qsTr("Not installed · manual and IPP Everywhere discovery above still work")
+                     : page.browsedActive
+                       ? qsTr("Active · listening on UDP 631 / mDNS for shared printers on the local network")
+                       : page.browsedEnabled === "masked"
+                         ? qsTr("Masked · disabled by system policy (manual & IPP Everywhere discovery still work)")
+                         : qsTr("Off (recommended for security — manual & IPP Everywhere discovery still work)")
+            chip: !page.gathered ? qsTr("Checking")
+                  : !page.browsedKnown ? qsTr("Unknown")
+                  : !page.browsedInstalled ? qsTr("Not installed")
+                  : page.browsedActive ? qsTr("Active")
+                  : qsTr("Off")
+            chipTone: !page.gathered || !page.browsedKnown || !page.browsedInstalled ? "dim"
+                      : page.browsedActive ? "warn" : "ok"
+
+            SetSwitch {
+                visible: page.gathered && page.browsedInstalled && page.browsedEnabled !== "masked"
+                checked: page.browsedActive
+                pending: browsedProc.running
+                enabled: !browsedProc.running
+                tone: page.tone
+                onToggled: function (v) { page.setBrowsed(v); }
+            }
+        }
+
+        SetIceFace {
+            visible: page.browsedNote !== ""
+            compact: true
+            kicker: qsTr("NOTE")
+            caption: page.browsedNote
         }
     }
 

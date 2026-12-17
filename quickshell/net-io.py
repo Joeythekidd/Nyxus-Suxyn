@@ -8,12 +8,14 @@ every piece can be tested against stand-in tools:
     net-io.py portal   status | open [URI] | stream
     net-io.py hotspot  status | band bg|a | qr
     net-io.py vpn      list | auto NAME yes|no | route NAME all|only | import FILE | tailscale [up|down]
+    net-io.py wifi     enterprise-connect                         (JSON payload on stdin; no secrets in argv)
 
 Everything prints ONE JSON document (stream prints one JSON line per change) and exits 0 when the
 answer is valid, even when the answer is "no". Real tools (nmcli, rfkill, iw, ip, qrencode,
 tailscale, a browser) are found ONLY through PATH, so a test seals PATH to a stand-in directory and
 nothing real can be reached. Secrets never travel in argv: the hotspot password is read from nmcli
-with `-s -g` and handed back on stdout only for the QR payload.
+with `-s -g` and handed back on stdout only for the QR payload, and WPA-Enterprise credentials
+arrive on stdin and reach NetworkManager through `nmcli connection edit` stdin.
 
 Environment hooks (tests and the fence): NYXUS_NET_STATE (state dir), NYXUS_PORTAL_FEED (a file
 whose lines are connectivity events, replaces D-Bus), NYXUS_PORTAL_BROWSER, NYXUS_NM_CONF (dir that
@@ -572,6 +574,238 @@ def hotspot_band(band: str) -> dict:
     return {"ok": True, "band": band, "note": "Takes effect the next time the hotspot starts." if info["active"] else ""}
 
 
+# ───────────────────────────── WPA-Enterprise (802.1X) ─────────────────────────────
+
+EAP_METHODS = ("peap", "ttls", "tls")
+PEAP_PHASE2 = ("mschapv2", "gtc", "md5")
+TTLS_PHASE2_AUTH = ("mschapv2", "pap", "chap", "mschap")
+TTLS_PHASE2_AUTHEAP = ("gtc",)
+UUID_PAREN_RE = re.compile(r"\(([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)")
+NM_EDIT_ERR_RE = re.compile(r"(?im)^\s*error\b")
+IFACE_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,15}$")
+
+
+def _has_ctrl(s: str) -> bool:
+    return any(ch in s for ch in ("\n", "\r", "\x00"))
+
+
+def _redact(msg: str, secrets: list[str]) -> str:
+    out = msg
+    for sec in secrets:
+        if sec:
+            out = out.replace(sec, "[redacted]")
+    return out
+
+
+def _first_err(so: str, err: str, fallback: str, secrets: list[str]) -> str:
+    for blob in (err, so):
+        for line in (blob or "").splitlines():
+            s = line.strip()
+            if s:
+                return _redact(s, secrets)[:300]
+    return fallback
+
+
+def _resolve_cert_path(raw: str, label: str) -> tuple[str, str]:
+    s = raw.strip()
+    if not s:
+        return "", ""
+    if _has_ctrl(s):
+        return "", "%s path contains invalid control characters." % label
+    p = Path(os.path.expanduser(s))
+    if not p.is_file():
+        return "", "%s file was not found: %s" % (label, s)
+    return str(p.resolve()), ""
+
+
+def _existing_conn_names() -> tuple[set[str] | None, str]:
+    rc, so, err = run(["nmcli", "-t", "-f", "NAME", "connection", "show"])
+    if rc == 127:
+        return None, "nmcli is not installed."
+    if rc != 0:
+        return set(), ""
+    names = set()
+    for line in so.splitlines():
+        p = nm_split(line)
+        if p and p[0]:
+            names.add(p[0])
+    return names, ""
+
+
+def wifi_enterprise_connect(payload: dict | None = None) -> dict:
+    """Create and bring up a WPA-Enterprise (802.1X) Wi-Fi connection without passing any secret in argv.
+
+    Reads a JSON object from stdin when `payload` is None. Non-secret properties go through
+    `nmcli connection add`; secrets (`802-1x.password` or `802-1x.private-key-password`) are written
+    exclusively through `nmcli connection edit` stdin (S-10). On any setup or activation failure the
+    newly created connection profile is deleted so failed attempts leave no stale profile behind.
+    """
+    if payload is None:
+        raw = sys.stdin.read(65537)
+        if len(raw) > 65536:
+            return {"ok": False, "error": "The connection request is too large."}
+        if not raw.strip():
+            return {"ok": False, "error": "No connection details were provided."}
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            return {"ok": False, "error": "Could not read the connection details."}
+    if not isinstance(payload, dict):
+        return {"ok": False, "error": "Connection details must be a JSON object."}
+
+    ssid = str(payload.get("ssid") or "").strip()
+    if not ssid:
+        return {"ok": False, "error": "Enter the network name (SSID) first."}
+    if _has_ctrl(ssid):
+        return {"ok": False, "error": "The network name contains invalid characters."}
+    if len(ssid.encode("utf-8")) > 32:
+        return {"ok": False, "error": "A Wi-Fi network name can be at most 32 bytes."}
+
+    eap = str(payload.get("eap") or "peap").strip().lower()
+    if eap not in EAP_METHODS:
+        return {"ok": False, "error": "Unsupported EAP method: %s (expected peap, ttls or tls)." % eap}
+
+    identity = str(payload.get("identity") or "").strip()
+    if not identity:
+        return {"ok": False, "error": "Enter your username (identity) first."}
+    if _has_ctrl(identity):
+        return {"ok": False, "error": "The username contains invalid characters."}
+
+    anon_id = str(payload.get("anonymous_identity") or "").strip()
+    if anon_id and _has_ctrl(anon_id):
+        return {"ok": False, "error": "The anonymous identity contains invalid characters."}
+
+    domain_match = str(payload.get("domain_suffix_match") or "").strip()
+    if domain_match and _has_ctrl(domain_match):
+        return {"ok": False, "error": "The server domain contains invalid characters."}
+
+    ifname = str(payload.get("ifname") or "").strip()
+    if ifname and not IFACE_RE.match(ifname):
+        return {"ok": False, "error": "Invalid Wi-Fi interface name."}
+
+    hidden = bool(payload.get("hidden", False))
+    verify_ca = bool(payload.get("verify_ca", True))
+
+    ca_cert, err_msg = _resolve_cert_path(str(payload.get("ca_cert") or ""), "CA certificate")
+    if err_msg:
+        return {"ok": False, "error": err_msg}
+
+    password = str(payload.get("password") or "")
+    key_password = str(payload.get("private_key_password") or "")
+    secrets = [s for s in (password, key_password) if s]
+
+    props: list[str] = []
+    if hidden:
+        props += ["802-11-wireless.hidden", "yes"]
+    props += [
+        "802-11-wireless-security.key-mgmt", "wpa-eap",
+        "802-1x.eap", eap,
+        "802-1x.identity", identity,
+    ]
+    if anon_id:
+        props += ["802-1x.anonymous-identity", anon_id]
+    if domain_match:
+        props += ["802-1x.domain-suffix-match", domain_match]
+
+    # Certificate verification: never silently disable TLS verification.
+    # Note: in NetworkManager, `system-ca-certs yes` overrides `ca-cert` when the system CA path is
+    # a bundle file, so a user-supplied CA cert explicitly disables `system-ca-certs`.
+    if ca_cert:
+        props += ["802-1x.ca-cert", ca_cert, "802-1x.system-ca-certs", "no"]
+    elif verify_ca:
+        props += ["802-1x.system-ca-certs", "yes"]
+    else:
+        props += ["802-1x.system-ca-certs", "no"]
+
+    secret_prop = ""
+    secret_val = ""
+
+    if eap in ("peap", "ttls"):
+        if not password:
+            return {"ok": False, "error": "Enter your password first."}
+        if _has_ctrl(password):
+            return {"ok": False, "error": "The password cannot contain line breaks or null bytes."}
+        phase2 = str(payload.get("phase2") or "mschapv2").strip().lower()
+        if eap == "peap":
+            if phase2 not in PEAP_PHASE2:
+                return {"ok": False, "error": "Unsupported PEAP inner authentication: %s." % phase2}
+            props += ["802-1x.phase2-auth", phase2]
+        else:
+            if phase2 in TTLS_PHASE2_AUTH:
+                props += ["802-1x.phase2-auth", phase2]
+            elif phase2 in TTLS_PHASE2_AUTHEAP:
+                props += ["802-1x.phase2-autheap", phase2]
+            else:
+                return {"ok": False, "error": "Unsupported TTLS inner authentication: %s." % phase2}
+        # Flag 0 (none): store the secret in the profile because Nyxus runs no secret agent (TRK-3114).
+        props += ["802-1x.password-flags", "0"]
+        secret_prop = "802-1x.password"
+        secret_val = password
+    else:
+        private_key, err_msg = _resolve_cert_path(str(payload.get("private_key") or ""), "Private key")
+        if err_msg:
+            return {"ok": False, "error": err_msg}
+        if not private_key:
+            return {"ok": False, "error": "Choose your private key file for EAP-TLS."}
+        client_cert, err_msg = _resolve_cert_path(str(payload.get("client_cert") or ""), "Client certificate")
+        if err_msg:
+            return {"ok": False, "error": err_msg}
+        is_pkcs12 = private_key.lower().endswith((".p12", ".pfx"))
+        if not client_cert and not is_pkcs12:
+            return {"ok": False, "error": "Choose your client certificate file for EAP-TLS (or a .p12/.pfx bundle as the private key)."}
+        if client_cert:
+            props += ["802-1x.client-cert", client_cert]
+        props += ["802-1x.private-key", private_key]
+        if key_password:
+            if _has_ctrl(key_password):
+                return {"ok": False, "error": "The private key password cannot contain line breaks or null bytes."}
+            props += ["802-1x.private-key-password-flags", "0"]
+            secret_prop = "802-1x.private-key-password"
+            secret_val = key_password
+
+    existing, err_msg = _existing_conn_names()
+    if existing is None:
+        return {"ok": False, "error": err_msg}
+    con_name, n = ssid, 1
+    while con_name in existing:
+        n += 1
+        con_name = "%s (%d)" % (ssid, n)
+
+    add_cmd = ["nmcli", "connection", "add", "type", "wifi", "con-name", con_name]
+    if ifname:
+        add_cmd += ["ifname", ifname]
+    add_cmd += ["ssid", ssid, "--"] + props
+
+    rc, so, err = run(add_cmd, timeout=20)
+    if rc != 0:
+        return {"ok": False, "error": _first_err(so, err, "Could not create the Enterprise Wi-Fi profile.", secrets)}
+
+    m = UUID_PAREN_RE.search(so or "")
+    target = ["uuid", m.group(1)] if m else ["id", con_name]
+
+    def cleanup() -> None:
+        run(["nmcli", "connection", "delete"] + target, timeout=15)
+
+    if secret_prop:
+        # S-10: write the secret only on stdin to `nmcli connection edit`, never in argv.
+        edit_stdin = "set %s %s\nsave persistent\nquit\n" % (secret_prop, secret_val)
+        rc, so, err = run(["nmcli", "connection", "edit"] + target, timeout=20, stdin=edit_stdin)
+        if rc != 0 or NM_EDIT_ERR_RE.search((so or "") + "\n" + (err or "")):
+            cleanup()
+            return {"ok": False, "error": _first_err(so, err, "Could not save the authentication secret.", secrets)}
+
+    up_cmd = ["nmcli", "-w", "30", "connection", "up"] + target
+    if ifname:
+        up_cmd += ["ifname", ifname]
+    rc, so, err = run(up_cmd, timeout=40)
+    if rc != 0:
+        cleanup()
+        return {"ok": False, "error": _first_err(so, err, "Could not join %s · check your credentials and certificate." % ssid, secrets)}
+
+    return {"ok": True, "name": con_name, "ssid": ssid, "eap": eap,
+            "note": "Connected to %s." % ssid}
+
+
 # ───────────────────────────── VPN ─────────────────────────────
 
 def vpn_list() -> dict:
@@ -893,6 +1127,8 @@ def main(argv: list[str]) -> int:
             return say(hotspot_qr())
         if a[:2] == ["hotspot", "band"] and len(a) == 3:
             return say(hotspot_band(a[2]))
+        if a[:2] == ["wifi", "enterprise-connect"] and len(a) == 2:
+            return say(wifi_enterprise_connect())
         if a[:2] == ["vpn", "list"]:
             return say(vpn_list())
         if a[:2] == ["vpn", "auto"] and len(a) == 4 and a[3] in ("yes", "no"):

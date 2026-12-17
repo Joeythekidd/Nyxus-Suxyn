@@ -56,7 +56,7 @@
 #     never free-running over silence.
 #
 # MODES
-#   nyxus-beat-engine                 live: follow the selected sink, JSONL on stdout
+#   nyxus-beat-engine                 live: follow the playing sink, JSONL on stdout
 #   nyxus-beat-engine --device NAME   live: pin to one monitor source
 #   nyxus-beat-engine --analyze FILE  offline: same DSP over a file, report
 #   nyxus-beat-engine --selftest      prove the DSP on signals with known answers
@@ -135,7 +135,7 @@ HOT_DB     = -62.0        # broadband RMS above this = something is playing
 HOT_HOLD   = 2.0          # seconds of quiet before we call it silent
 RMS_SMOOTH = 0.85         # gate on a smoothed level, not a single frame
 
-# a PipeWire sink input stays OPEN while a player is merely
+# TRK-3661: a PipeWire sink input stays OPEN while a player is merely
 # PAUSED, so "a stream exists" is not "music is playing" -- the engine sat
 # at digital zero emitting 93.75 frames a second of
 # `"hot":false,"rms":-240.0,"sp":[]`, roughly 20 KB/s of JSON, and the shell
@@ -203,7 +203,7 @@ VIS_BANDS = (
     ("air", 8000.0, 16000.0),
 )
 
-# ── THE FULL-WIDTH SPECTRUM ───────────────────────────────
+# ── THE FULL-WIDTH SPECTRUM (TRK-3697) ───────────────────────────────
 # The five VIS_BANDS above are a caricature: they answer "how much bass"
 # and cannot draw a graph. The bottom bar's analyser wants a SHAPE, so
 # this emits one value per display bar, out of the SAME `spec` the onset
@@ -547,7 +547,7 @@ class Analyzer:
             self.sp = np.where(v > self.sp, v, self.sp * SP_RELEASE
                                + v * (1.0 - SP_RELEASE))
 
-            # ── THE FLOW ──────────────────────────────────
+            # ── THE FLOW · TRK-3715 ──────────────────────────────────
             # "flow waves ups and downs". His references read as WATER:
             # neighbouring columns are related and movement travels
             # across the field. A bank of independent meters cannot do
@@ -881,16 +881,19 @@ class Analyzer:
 # live capture
 # ════════════════════════════════════════════════════════════════════
 
+BACKOFF_STEPS = (0.5, 1.0, 2.0, 5.0, 10.0)
+
+
 def find_sink(tap_script):
-    """(monitor_source, route_active) using the shell's own tap logic."""
+    """(monitor_source, playing) using the shell's own tap logic."""
     if tap_script and os.path.exists(tap_script):
         try:
             p = subprocess.run(["bash", tap_script], capture_output=True,
                                text=True, timeout=3.0)
             lines = [l for l in p.stdout.strip().split("\n") if l]
             if lines and lines[0]:
-                route_active = len(lines) > 1 and lines[1].strip() == "1"
-                return lines[0] + ".monitor", route_active
+                playing = len(lines) > 1 and lines[1].strip() == "1"
+                return lines[0] + ".monitor", playing
         except Exception:
             pass
     try:
@@ -921,55 +924,101 @@ def read_exact(stream, n):
     return buf
 
 
+def _close_proc(proc):
+    if proc is None:
+        return
+    try:
+        proc.kill()
+    except Exception:
+        pass
+    try:
+        if proc.stdout:
+            proc.stdout.close()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=1.0)
+    except Exception:
+        pass
+
+
+def _sleep_backoff(delay, deadline):
+    """Sleep up to `delay` seconds without oversleeping `deadline`."""
+    if deadline is not None:
+        remaining = deadline - time.time()
+        if remaining <= 0.0:
+            return False
+        delay = min(delay, remaining)
+    time.sleep(delay)
+    return True
+
+
 def run_live(args):
     an = Analyzer()
     device = args.device
     proc = None
     need = HOP * 4
-    last_check = 0.0
+    last_check = time.time()
     out = sys.stdout
     bar_count = 0
     announced = None
     last_emit = 0.0
     idle_period = 1.0 / IDLE_FPS
-    deadline = time.time() + args.duration if args.duration else None
+    deadline = time.time() + args.duration if args.duration is not None else None
+    backoff_i = 0
 
     try:
         while True:
             now = time.time()
-            if deadline and now > deadline:
+            if deadline is not None and now >= deadline:
                 break
             # 2026-11-18: 1.0 -> 5.0 s. find_sink() forks bash + python3 +
-            # several pactl per call. The shell (Beat.qml) already polls the
-            # same tap every 2 s and restarts this engine on a sink change,
-            # so this re-check is only a backstop.
-            if not args.device and now - last_check > 5.0:
+            # several pactl per call. The shell (Beat.qml) watches the audio
+            # server's own events and restarts this engine on a sink change
+            # (within 0.4 s since 2026-12-12), so this re-check is only a
+            # backstop: 5 -> 30 s.
+            if not args.device and proc is not None and now - last_check > 30.0:
                 last_check = now
-                dev, _route_active = find_sink(args.tap)
+                dev, _playing = find_sink(args.tap)
                 if dev and dev != device:
                     device = dev
-                    if proc:
-                        proc.kill()
-                        proc = None
+                    _close_proc(proc)
+                    proc = None
+                    backoff_i = 0
             if proc is None:
                 if not device:
+                    last_check = now
                     device, _ = find_sink(args.tap)
                 if not device:
-                    time.sleep(0.5)
+                    delay = BACKOFF_STEPS[backoff_i]
+                    backoff_i = min(backoff_i + 1, len(BACKOFF_STEPS) - 1)
+                    if not _sleep_backoff(delay, deadline):
+                        break
                     continue
                 try:
                     proc = open_capture(device)
                 except Exception:
-                    time.sleep(0.5)
+                    if not args.device:
+                        device = None
+                    delay = BACKOFF_STEPS[backoff_i]
+                    backoff_i = min(backoff_i + 1, len(BACKOFF_STEPS) - 1)
+                    if not _sleep_backoff(delay, deadline):
+                        break
                     continue
 
             chunk = read_exact(proc.stdout, need)
             if chunk is None:
-                proc.kill()
+                _close_proc(proc)
                 proc = None
-                time.sleep(0.2)
+                if not args.device:
+                    device = None
+                delay = BACKOFF_STEPS[backoff_i]
+                backoff_i = min(backoff_i + 1, len(BACKOFF_STEPS) - 1)
+                if not _sleep_backoff(delay, deadline):
+                    break
                 continue
 
+            backoff_i = 0
             block = np.frombuffer(chunk, dtype=np.float32)
             state = an.push(block)
             # Which ear is open, stated once per change rather than 94
@@ -996,8 +1045,7 @@ def run_live(args):
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     finally:
-        if proc:
-            proc.kill()
+        _close_proc(proc)
     return 0
 
 
@@ -1187,7 +1235,8 @@ def run_selftest(args):
 def main():
     ap = argparse.ArgumentParser(description="NYXUS live beat engine")
     ap.add_argument("--device", help="monitor source to capture (default: follow playback)")
-    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
+        os.path.expanduser("~"), ".config")
     ap.add_argument("--tap", default=os.path.expanduser(
         os.path.join(config_home, "quickshell", "nyxus", "nyxus-beat-tap.sh")),
         help="path to nyxus-beat-tap.sh")

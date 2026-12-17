@@ -2040,6 +2040,76 @@ PanelWindow {
         when: Bus.launcherOpen
     }
 
+    // P1-9: eliminate the 80 ms dSearch focus race on Super+Space / Super+Shift+D
+    // without remapping WlrLayershell.keyboardFocus (kept OnDemand for grim).
+    // Focus lands as soon as HyprlandFocusGrab, wl_keyboard.enter (Window.active),
+    // or Presence visibility settles, with a short bounded retry ceiling (~200 ms).
+    property int _focusTries: 0
+    property bool _cursorEndPending: false
+    readonly property bool _surfaceActive: dcard.Window.active
+    on_SurfaceActiveChanged: {
+        if (root._surfaceActive && Bus.launcherOpen && !Menu.open) {
+            if (!root.focusSearchField())
+                root.scheduleSearchFocus(false);
+        }
+    }
+    onDailyChanged: {
+        if (Bus.launcherOpen && !Menu.open)
+            root.scheduleSearchFocus(true);
+    }
+    function activeSearchField() {
+        return root.daily ? dStart.dSearch : card.search;
+    }
+    function focusSearchField() {
+        if (!Bus.launcherOpen || Menu.open)
+            return false;
+        const field = root.activeSearchField();
+        if (!field)
+            return false;
+        const wasFocused = field.activeFocus;
+        if (!wasFocused)
+            field.forceActiveFocus();
+        if (root._cursorEndPending && String(field.selectedText || "").length === 0) {
+            field.cursorPosition = field.text.length;
+            if (field.activeFocus)
+                root._cursorEndPending = false;
+        }
+        if (field.activeFocus) {
+            searchFocusSoon.stop();
+            root._focusTries = 0;
+            return true;
+        }
+        return false;
+    }
+    function scheduleSearchFocus(cursorToEnd) {
+        if (!Bus.launcherOpen || Menu.open)
+            return;
+        if (cursorToEnd)
+            root._cursorEndPending = true;
+        if (root.focusSearchField())
+            return;
+        root._focusTries = 0;
+        searchFocusSoon.restart();
+        Qt.callLater(root.focusSearchField);
+    }
+    function setSearchText(text) {
+        const val = String(text || "");
+        if (!Bus.launcherOpen)
+            Bus.launcherOpen = true;
+        root.kbReset();
+        if (root.daily)
+            card.search.text = "";
+        else
+            dStart.dSearch.text = "";
+        const field = root.activeSearchField();
+        if (field) {
+            field.text = val;
+            field.cursorPosition = val.length;
+        }
+        root.query = val;
+        root.scheduleSearchFocus(true);
+    }
+
     Connections {
         target: Bus
         function onLauncherOpenChanged() {
@@ -2068,26 +2138,34 @@ PanelWindow {
                 // contract these Images were written with — a photo set in
                 // Settings shows the next time the menu opens.
                 Sys.refreshFace();
-                // HyprlandFocusGrab is active, but `focus: true` on the
-                // TextInput does not become activeFocus until the grab
-                // lands — nested stills showed the placeholder with no
-                // caret and a 1 px rest ring, i.e. a field that does not
-                // look focused. One tick later, after the grab, put the
-                // caret in the field that is actually showing.
-                searchFocusSoon.restart();
+                // HyprlandFocusGrab + wl_keyboard.enter + Presence visibility
+                // may complete on the next tick; focus immediately when ready
+                // and backstop with bounded retries until activeFocus lands.
+                root.scheduleSearchFocus(true);
+            } else {
+                searchFocusSoon.stop();
+                root._focusTries = 0;
+                root._cursorEndPending = false;
             }
         }
     }
     Timer {
         id: searchFocusSoon
-        interval: 80
+        interval: 25
+        repeat: true
         onTriggered: {
-            if (!Bus.launcherOpen)
+            if (!Bus.launcherOpen || Menu.open) {
+                searchFocusSoon.stop();
+                root._focusTries = 0;
                 return;
-            if (root.daily)
-                dStart.dSearch.forceActiveFocus();
-            else
-                card.search.forceActiveFocus();
+            }
+            if (root.focusSearchField())
+                return;
+            if (++root._focusTries >= 8) {
+                searchFocusSoon.stop();
+                root._focusTries = 0;
+                root._cursorEndPending = false;
+            }
         }
     }
 
@@ -2115,19 +2193,19 @@ PanelWindow {
         function view(name: string): string {
             Bus.launcherOpen = true;
             root.query = "";
-            if (root.daily) dStart.dSearch.text = ""; else card.search.text = "";
+            card.search.text = "";
+            dStart.dSearch.text = "";
             root.activeCat = (name === "all") ? "allapps" : "all";
             root.kbReset();
+            root.scheduleSearchFocus(true);
             return root.startState();
         }
         function run(): string {
-            Bus.launcherOpen = true;
-            if (root.daily) dStart.dSearch.text = "> "; else card.search.text = "> ";
+            root.setSearchText("> ");
             return root.startState();
         }
         function search(text: string): string {
-            Bus.launcherOpen = true;
-            if (root.daily) dStart.dSearch.text = text; else card.search.text = text;
+            root.setSearchText(text);
             return root.startState();
         }
         function key(name: string): string {
@@ -2294,8 +2372,13 @@ PanelWindow {
     // click on one of its rows cleared the grab and shut Start under "Pin to Start" / "Move left" —
     // Windows keeps Start open for those. Launching still closes Start (launch() / openPath() do it).
     HyprlandFocusGrab {
+        id: focusGrab
         windows: [root]
         active: Bus.launcherOpen && !Menu.open
+        onActiveChanged: {
+            if (focusGrab.active && Bus.launcherOpen)
+                root.scheduleSearchFocus(false);
+        }
         onCleared: if (!Menu.open) Bus.launcherOpen = false
     }
     Shortcut {
@@ -2333,8 +2416,13 @@ PanelWindow {
         height: root.swellHeight
 
         Presence {
+            id: dPresence
             anchors.fill: parent
             shown: Bus.launcherOpen
+            onVisibleChanged: {
+                if (dPresence.visible && Bus.launcherOpen && !Menu.open)
+                    root.focusSearchField();
+            }
 
             StartCard {
                 id: dStart

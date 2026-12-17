@@ -42844,6 +42844,38 @@ msgid "Choose the file in the Files window…"
 msgstr "Elige el archivo en la ventana de Archivos…"
 
 msgctxt "SetPageNetwork|"
+msgid "Choose the certificate or key file in the Files window…"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Type the network's name first"
+msgstr "Escribe primero el nombre de la red"
+
+msgctxt "SetPageNetwork|"
+msgid "Type the password first, or switch Security to Open"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Type the password first"
+msgstr "Escribe primero la contraseña"
+
+msgctxt "SetPageNetwork|"
+msgid "Type your username (identity) first"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Choose your private key file first"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Choose your client certificate file first"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Type your password first"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
 msgid "On this machine now"
 msgstr "En este equipo ahora"
 
@@ -42904,6 +42936,19 @@ msgid "Could not join that network (error %1)."
 msgstr "No se pudo unir a esa red (error %1)."
 
 msgctxt "SetPageNetwork|"
+msgid "The Enterprise Wi-Fi helper did not answer."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Could not join the Enterprise network."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPageNetwork|"
+msgid "Could not join the Enterprise network (error %1)."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
 msgid "The scan did not run. There is no Wi-Fi device, or it was refused."
 msgstr "La búsqueda no se ejecutó. No hay dispositivo Wi-Fi o se rechazó."
 
@@ -42941,6 +42986,14 @@ msgstr ""
 msgctxt "SetPageNetwork|"
 msgid "%1 · %2"
 msgstr "%1 · %2"
+
+msgctxt "SetPageNetwork|"
+msgid "File selection cancelled."
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "The Files picker did not open · type the file path directly."
+msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Import cancelled."
@@ -43081,6 +43134,10 @@ msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Open network: others nearby can read what is not encrypted"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Secured with Enterprise (802.1X)"
 msgstr ""
 
 msgctxt "SetPageNetwork|"
@@ -43230,13 +43287,17 @@ msgstr "%1 al alcance"
 
 msgctxt "SetPageNetwork|"
 msgid ""
-"A new network asks for its password here, and it is remembered for next time."
+"A new network asks for its password or Enterprise (802.1X) login here, and "
+"it is remembered for next time."
 msgstr ""
-"Una red nueva pide aquí su contraseña y se recuerda para la próxima vez."
 
 msgctxt "SetPageNetwork|"
 msgid "Open"
 msgstr "Abrir"
+
+msgctxt "SetPageNetwork|"
+msgid "Enterprise (802.1X)"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Secured"
@@ -43301,12 +43362,18 @@ msgid "Join a hidden network"
 msgstr "Unirse a una red oculta"
 
 msgctxt "SetPageNetwork|"
-msgid "Type the name yourself"
-msgstr "Escribe el nombre tú mismo"
+msgid "Type the name yourself · password, open or Enterprise (802.1X)"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Join a network"
 msgstr "Unirse a una red"
+
+msgctxt "SetPageNetwork|"
+msgid ""
+"Enterprise credentials are sent directly to NetworkManager and never passed "
+"on a command line."
+msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "The password stays in this window."
@@ -43321,11 +43388,16 @@ msgid "A hidden network"
 msgstr "Una red oculta"
 
 msgctxt "SetPageNetwork|"
-msgid ""
-"Its name, then its password · leave the password empty for an open network"
+msgid "WPA-Enterprise (802.1X) credentials"
 msgstr ""
-"Su nombre y luego su contraseña · deja la contraseña vacía para una red "
-"abierta"
+
+msgctxt "SetPageNetwork|"
+msgid "Hidden open network · no password"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Hidden network name and password"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
 msgid "Network password"
@@ -43344,16 +43416,193 @@ msgid "The name (SSID), exactly"
 msgstr "El nombre (SSID), exactamente"
 
 msgctxt "SetPageNetwork|"
+msgid "Security"
+msgstr "Seguridad"
+
+msgctxt "SetPageNetwork|"
+msgid "WPA-Enterprise (802.1X) · campus or office sign-in"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "No password · unencrypted network"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "WPA / WPA2 / WPA3 personal password"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
 msgid "Password"
 msgstr "Contraseña"
 
 msgctxt "SetPageNetwork|"
-msgid "Type the network's name first"
-msgstr "Escribe primero el nombre de la red"
+msgid "EAP method"
+msgstr ""
 
 msgctxt "SetPageNetwork|"
-msgid "Type the password first"
-msgstr "Escribe primero la contraseña"
+msgid "Client certificate authentication"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Tunneled TLS with username and password"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Protected EAP with username and password"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "PEAP"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "TTLS"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "TLS (cert)"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Inner authentication"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Phase 2 protocol inside the encrypted tunnel"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "MSCHAPv2"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "GTC"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "MD5"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "PAP"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "CHAP"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Username (identity)"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Your account name, for example user@example.edu"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Username or email"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Anonymous identity"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid ""
+"Optional · sent outside the encrypted tunnel, for example "
+"anonymous@example.edu"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Optional"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Client certificate"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Optional when the private key is a .p12 or .pfx bundle"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Your client certificate file (.pem, .crt or .der)"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Path to certificate"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Browse…"
+msgstr "Examinar…"
+
+msgctxt "SetPageNetwork|"
+msgid "Private key"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Your private key file (.key, .pem or .p12)"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Path to private key"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Private key password"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Optional · leave blank if your key file is not encrypted"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "CA certificate"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Verifies the server with this certificate"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Not set · server certificate verification is turned off"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Optional · leave empty to verify with system CA certificates"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "System CA (default)"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Server domain"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid ""
+"Optional · checks the server certificate name, for example radius.example.edu"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Do not verify server certificate"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid ""
+"Warning · without verification, a rogue access point could capture "
+"credentials"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Off (recommended) · verifies the server against system CA certificates"
+msgstr ""
+
+msgctxt "SetPageNetwork|"
+msgid "Insecure"
+msgstr ""
 
 #, qt-format
 msgctxt "SetPageNetwork|"
@@ -46849,6 +47098,32 @@ msgid "Could not read that printer's options."
 msgstr ""
 
 msgctxt "SetPagePrinters|"
+msgid "Network printer auto-discovery is now active."
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid "Network printer auto-discovery is off."
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid "Timed out waiting for administrator approval."
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid "Administrator approval was cancelled or unavailable."
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePrinters|"
+msgid "Could not change cups-browsed: %1"
+msgstr ""
+
+#, qt-format
+msgctxt "SetPagePrinters|"
+msgid "Could not change cups-browsed (error %1)."
+msgstr ""
+
+msgctxt "SetPagePrinters|"
 msgid "The printer command did not work."
 msgstr ""
 
@@ -47165,6 +47440,74 @@ msgstr ""
 msgctxt "SetPagePrinters|"
 msgid "Search"
 msgstr "Buscar"
+
+msgctxt "SetPagePrinters|"
+msgid "Network printer auto-discovery"
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid ""
+"cups-browsed listens on UDP port 631 and mDNS for legacy network printer "
+"broadcasts, so Nyxus keeps it off by default for security (Ship Audit M-22). "
+"Manual setup and driverless IPP Everywhere discovery in Add a printer still "
+"work with it off."
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid "Auto-discover legacy network printers (cups-browsed)"
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid "Checking cups-browsed service…"
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid "Service status could not be read from systemd"
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid "Not installed · manual and IPP Everywhere discovery above still work"
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid ""
+"Active · listening on UDP 631 / mDNS for shared printers on the local network"
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid ""
+"Masked · disabled by system policy (manual & IPP Everywhere discovery still "
+"work)"
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid ""
+"Off (recommended for security — manual & IPP Everywhere discovery still work)"
+msgstr ""
+
+msgctxt "SetPagePrinters|"
+msgid "Checking"
+msgstr "Comprobando"
+
+msgctxt "SetPagePrinters|"
+msgid "Unknown"
+msgstr "Desconocido"
+
+msgctxt "SetPagePrinters|"
+msgid "Not installed"
+msgstr "No instalada"
+
+msgctxt "SetPagePrinters|"
+msgid "Active"
+msgstr "Activos"
+
+msgctxt "SetPagePrinters|"
+msgid "Off"
+msgstr "Desactivado"
+
+msgctxt "SetPagePrinters|"
+msgid "NOTE"
+msgstr "NOTA"
 
 msgctxt "SetPagePrinters|"
 msgid "Printing defaults"

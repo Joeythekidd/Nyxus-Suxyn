@@ -881,6 +881,9 @@ class Analyzer:
 # live capture
 # ════════════════════════════════════════════════════════════════════
 
+BACKOFF_STEPS = (0.5, 1.0, 2.0, 5.0, 10.0)
+
+
 def find_sink(tap_script):
     """(monitor_source, playing) using the shell's own tap logic."""
     if tap_script and os.path.exists(tap_script):
@@ -921,56 +924,101 @@ def read_exact(stream, n):
     return buf
 
 
+def _close_proc(proc):
+    if proc is None:
+        return
+    try:
+        proc.kill()
+    except Exception:
+        pass
+    try:
+        if proc.stdout:
+            proc.stdout.close()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=1.0)
+    except Exception:
+        pass
+
+
+def _sleep_backoff(delay, deadline):
+    """Sleep up to `delay` seconds without oversleeping `deadline`."""
+    if deadline is not None:
+        remaining = deadline - time.time()
+        if remaining <= 0.0:
+            return False
+        delay = min(delay, remaining)
+    time.sleep(delay)
+    return True
+
+
 def run_live(args):
     an = Analyzer()
     device = args.device
     proc = None
     need = HOP * 4
-    last_check = 0.0
+    last_check = time.time()
     out = sys.stdout
     bar_count = 0
     announced = None
     last_emit = 0.0
     idle_period = 1.0 / IDLE_FPS
-    deadline = time.time() + args.duration if args.duration else None
+    deadline = time.time() + args.duration if args.duration is not None else None
+    backoff_i = 0
 
     try:
         while True:
             now = time.time()
-            if deadline and now > deadline:
+            if deadline is not None and now >= deadline:
                 break
             # 2026-11-18: 1.0 -> 5.0 s. find_sink() forks bash + python3 +
             # several pactl per call. The shell (Beat.qml) watches the audio
             # server's own events and restarts this engine on a sink change
             # (within 0.4 s since 2026-12-12), so this re-check is only a
             # backstop: 5 -> 30 s.
-            if not args.device and now - last_check > 30.0:
+            if not args.device and proc is not None and now - last_check > 30.0:
                 last_check = now
                 dev, _playing = find_sink(args.tap)
                 if dev and dev != device:
                     device = dev
-                    if proc:
-                        proc.kill()
-                        proc = None
+                    _close_proc(proc)
+                    proc = None
+                    backoff_i = 0
             if proc is None:
                 if not device:
+                    last_check = now
                     device, _ = find_sink(args.tap)
                 if not device:
-                    time.sleep(0.5)
+                    delay = BACKOFF_STEPS[backoff_i]
+                    backoff_i = min(backoff_i + 1, len(BACKOFF_STEPS) - 1)
+                    if not _sleep_backoff(delay, deadline):
+                        break
                     continue
                 try:
                     proc = open_capture(device)
                 except Exception:
-                    time.sleep(0.5)
+                    if not args.device:
+                        device = None
+                    delay = BACKOFF_STEPS[backoff_i]
+                    backoff_i = min(backoff_i + 1, len(BACKOFF_STEPS) - 1)
+                    if not _sleep_backoff(delay, deadline):
+                        break
                     continue
 
             chunk = read_exact(proc.stdout, need)
             if chunk is None:
-                proc.kill()
+                _close_proc(proc)
                 proc = None
-                time.sleep(0.2)
+                if not args.device:
+                    device = None
+                delay = BACKOFF_STEPS[backoff_i]
+                backoff_i = min(backoff_i + 1, len(BACKOFF_STEPS) - 1)
+                if not _sleep_backoff(delay, deadline):
+                    break
                 continue
 
+            backoff_i = 0
             block = np.frombuffer(chunk, dtype=np.float32)
             state = an.push(block)
             # Which ear is open, stated once per change rather than 94
@@ -997,8 +1045,7 @@ def run_live(args):
     except (KeyboardInterrupt, BrokenPipeError):
         pass
     finally:
-        if proc:
-            proc.kill()
+        _close_proc(proc)
     return 0
 
 
@@ -1188,8 +1235,10 @@ def run_selftest(args):
 def main():
     ap = argparse.ArgumentParser(description="NYXUS live beat engine")
     ap.add_argument("--device", help="monitor source to capture (default: follow playback)")
+    config_home = os.environ.get("XDG_CONFIG_HOME") or os.path.join(
+        os.path.expanduser("~"), ".config")
     ap.add_argument("--tap", default=os.path.expanduser(
-        "~/.config/quickshell/nyxus/nyxus-beat-tap.sh"),
+        os.path.join(config_home, "quickshell", "nyxus", "nyxus-beat-tap.sh")),
         help="path to nyxus-beat-tap.sh")
     ap.add_argument("--duration", type=float, help="live: stop after N seconds")
     ap.add_argument("--analyze", metavar="FILE", help="offline analysis of a file")

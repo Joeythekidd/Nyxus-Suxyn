@@ -107,8 +107,8 @@ Item {
     readonly property string view: launcher.searching ? "search"
                                  : (launcher.activeCat === "all" ? "start" : "all")
     readonly property bool hero: view !== "all"
-    function showStart() { launcher.activeCat = "all"; launcher.query = ""; dSearch.text = ""; }
-    function showAll()   { launcher.activeCat = "allapps"; launcher.query = ""; dSearch.text = ""; }
+    function showStart() { launcher.activeCat = "all"; launcher.query = ""; dSearch.text = ""; launcher.scheduleSearchFocus(true); }
+    function showAll()   { launcher.activeCat = "allapps"; launcher.query = ""; dSearch.text = ""; launcher.scheduleSearchFocus(true); }
 
     // Theme.lookLayer[] holds hex STRINGS; Theme.soften() needs a colour
     readonly property bool bleed: Theme.mxBleed          // 12-11 BLACK FROM THE GLASS (sw-shell-1211)
@@ -666,8 +666,8 @@ Item {
                         selectByMouse: true
                         selectionColor: Theme.soften(start.hot0, Theme.aRule)
                         clip: true
-                        focus: true
-                        onTextChanged: launcher.query = text
+                        focus: start.launcher.daily
+                        onTextChanged: if (start.launcher.daily) start.launcher.query = dSearch.text
                         onAccepted: launcher.acceptSearch()
                         Keys.onPressed: function (event) {
                             if (launcher.kbKey(event))

@@ -37,6 +37,20 @@ SetPage {
     property string joinPass: ""
     // a network that does not broadcast its name: the owner types it (GAP-02 #1)
     property bool joinHidden: false
+    // WPA-Enterprise (802.1X) join state (P1-5a)
+    property string joinSecurity: "psk"   // "psk" | "open" | "eap"
+    property string eapMethod: "peap"     // "peap" | "ttls" | "tls"
+    property string eapPhase2: "mschapv2" // PEAP: mschapv2|gtc|md5; TTLS: mschapv2|pap|gtc|chap
+    property string eapIdentity: ""
+    property string eapAnonIdentity: ""
+    property string eapCaCert: ""
+    property string eapDomainMatch: ""
+    property bool eapNoVerifyCa: false    // explicit opt-out only; default verifies with system CA or chosen CA cert
+    property string eapClientCert: ""
+    property string eapPrivateKey: ""
+    property string eapKeyPass: ""
+    property string _eapPayload: ""       // JSON held only until eapJoin writes stdin, then wiped immediately
+    property string pickTarget: ""        // "vpn-wg" | "vpn-ovpn" | "eap-ca" | "eap-client" | "eap-key"
     // the VPN row opens to its import rows
     property bool vpnOpen: false
     property string hiddenName: ""
@@ -255,9 +269,148 @@ SetPage {
     function pickFile(kind) {
         if (picker.running)
             return;
+        page.pickTarget = "vpn-" + kind;
         page.vpnKind = kind;
         page.vpnNote = qsTr("Choose the file in the Files window…");
         picker.running = true;
+    }
+
+    function pickCert(slot) {
+        if (picker.running)
+            return;
+        page.pickTarget = slot;
+        page.lastNote = qsTr("Choose the certificate or key file in the Files window…");
+        picker.running = true;
+    }
+
+    function resetEapForm() {
+        page.eapMethod = "peap";
+        page.eapPhase2 = "mschapv2";
+        page.eapIdentity = "";
+        page.eapAnonIdentity = "";
+        page.eapCaCert = "";
+        page.eapDomainMatch = "";
+        page.eapNoVerifyCa = false;
+        page.eapClientCert = "";
+        page.eapPrivateKey = "";
+        page.eapKeyPass = "";
+        page._eapPayload = "";
+    }
+
+    readonly property bool joinOpen: page.joinName !== "" || page.joinHidden
+    readonly property var _winFocus: page.Window.window ? page.Window.window.activeFocusItem : null
+    readonly property bool _focusInJoinCard: {
+        let it = page._winFocus;
+        while (it) {
+            if (it === joinCard)
+                return true;
+            it = it.parent;
+        }
+        return false;
+    }
+    readonly property bool _focusInChoiceOrInput: {
+        const it = page._winFocus;
+        if (!it)
+            return false;
+        if (it.cursorPosition !== undefined)
+            return true;
+        if (it.segmentLimit !== undefined && typeof it.select === "function")
+            return true;
+        return false;
+    }
+
+    function focusJoinField() {
+        Qt.callLater(function () {
+            if (!page.joinOpen)
+                return;
+            if (page.joinHidden && hiddenSsidField.visible)
+                hiddenSsidField.focusField();
+            else if (page.joinSecurity === "eap" && eapIdentityField.visible)
+                eapIdentityField.focusField();
+            else if (page.joinSecurity === "psk" && pw.visible)
+                pw.focusField();
+            else
+                joinCard.forceActiveFocus();
+        });
+    }
+
+    // Window-scoped Escape fallback when joinCard is open and focus stayed on Settings'
+    // surface or a sibling SetRow (TapHandler does not move focus). Disabled while focus is
+    // inside joinCard (joinCard.Keys.onEscapePressed handles it after any SetChoice dropdown),
+    // on any SetChoice/TextInput (preserving dropdown Esc and sidebar search Esc), or while a
+    // context menu is open.
+    Shortcut {
+        id: joinEsc
+        sequence: "Escape"
+        context: Qt.WindowShortcut
+        enabled: page.visible && page.joinOpen && !Menu.open
+                 && !page._focusInJoinCard && !page._focusInChoiceOrInput
+        onActivated: page.cancelJoin()
+    }
+
+    // Page-level Escape catch: any focus inside SetPageNetwork (including joinCard fields,
+    // SetChoice controls after their dropdown closes, or sibling rows) cancels joinCard
+    // instead of bubbling up to Settings.qml's surface.Keys.onEscapePressed.
+    Keys.onEscapePressed: function (event) {
+        if (page.joinOpen) {
+            page.cancelJoin();
+            event.accepted = true;
+        } else {
+            event.accepted = false;
+        }
+    }
+
+    function cancelJoin() {
+        const hadFocus = page._focusInJoinCard;
+        page.joinName = "";
+        page.joinPass = "";
+        page.joinHidden = false;
+        page.hiddenName = "";
+        page.joinSecurity = "psk";
+        page.resetEapForm();
+        if (hadFocus)
+            page.forceActiveFocus();
+    }
+
+    function wifiIsEnterprise(n) {
+        if (!n)
+            return false;
+        const s = n.security;
+        if (s === WifiSecurityType.Wpa2Eap || s === WifiSecurityType.WpaEap
+                || s === WifiSecurityType.Wpa3SuiteB192 || s === WifiSecurityType.DynamicWep)
+            return true;
+        if (typeof s === "string")
+            return /(802[.\-]1x|\beap\b|enterprise|suite-b)/i.test(s);
+        return false;
+    }
+
+    readonly property string joinTargetSsid: page.joinHidden ? page.hiddenName.trim() : page.joinName
+    readonly property string joinMissing: {
+        if (page.joinHidden && page.hiddenName.trim().length === 0)
+            return qsTr("Type the network's name first");
+        if (page.joinSecurity === "open")
+            return "";
+        if (page.joinSecurity === "psk") {
+            if (page.joinPass.length === 0)
+                return page.joinHidden
+                    ? qsTr("Type the password first, or switch Security to Open")
+                    : qsTr("Type the password first");
+            return "";
+        }
+        if (page.eapIdentity.trim().length === 0)
+            return qsTr("Type your username (identity) first");
+        if (page.eapMethod === "tls") {
+            const pk = page.eapPrivateKey.trim();
+            if (pk.length === 0)
+                return qsTr("Choose your private key file first");
+            const isP12 = /\.(p12|pfx)$/i.test(pk);
+            if (!isP12 && page.eapClientCert.trim().length === 0)
+                return qsTr("Choose your client certificate file first");
+            return "";
+        }
+        if (page.joinPass.length === 0)
+            return qsTr("Type your password first");
+        return "";
     }
 
     LiveMark { id: wifiMark; visible: false; actual: Sys.wifiOn }
@@ -386,11 +539,11 @@ SetPage {
         return p >= 75 ? 4 : p >= 50 ? 3 : p >= 25 ? 2 : 1;
     }
     // a tap on a network: a saved one switches at once, an open one joins, a secured new one asks
-    // for its password here (the flyout's rule, through the same Sys actions)
+    // for its password or Enterprise (802.1X) credentials here
     function joinNet(n) {
         if (!n || n.connected)
             return;
-        var name = String(n.name);
+        const name = String(n.name);
         page.actSsid = name;
         if (n.known) {
             netActMark.request(true);
@@ -402,7 +555,10 @@ SetPage {
         } else {
             page.joinHidden = false;
             page.joinPass = "";
+            page.resetEapForm();
+            page.joinSecurity = page.wifiIsEnterprise(n) ? "eap" : "psk";
             page.joinName = name;
+            page.focusJoinField();
         }
     }
     // The connection that carries the traffic, read from the default route (CONNECTION DETAILS).
@@ -434,10 +590,8 @@ SetPage {
         function onWifiNoteChanged() {
             if (Sys.wifiNote.length) {
                 page.lastNote = Sys.wifiNote;
-                if (Sys.wifiNote.indexOf("Connected to") === 0) {
-                    page.joinName = "";
-                    page.joinPass = "";
-                }
+                if (Sys.wifiNote.indexOf("Connected to") === 0)
+                    page.cancelJoin();
             }
         }
     }
@@ -484,18 +638,71 @@ SetPage {
         id: hiddenJoin
         running: false
         stdinEnabled: true     // S-10: password on stdin (`nmcli --ask`), not on the command line
-        onStarted: { if (page.joinPass.length > 0) hiddenJoin.write(page.joinPass + "\n"); hiddenJoin.stdinEnabled = false; }
+        onStarted: {
+            if (page.joinSecurity === "psk" && page.joinPass.length > 0)
+                hiddenJoin.write(page.joinPass + "\n");
+            hiddenJoin.stdinEnabled = false;
+        }
         stderr: StdioCollector { id: hiddenErr }
         onExited: function (code) {
             if (code === 0) {
                 page.lastNote = qsTr("Connected to %1.").arg(page.hiddenName.trim());
-                page.joinHidden = false; page.joinPass = ""; page.hiddenName = "";
+                page.cancelJoin();
+                ipProc.running = true;
+                page.refreshNet();
             } else {
-                var why = String(hiddenErr.text || "").trim().split("\n").pop();
+                const why = String(hiddenErr.text || "").trim().split("\n").pop();
                 page.lastNote = why !== "" ? why : qsTr("Could not join that network (error %1).").arg(code);
+                netActMark.fail();
             }
         }
     }
+
+    // Joining a WPA-Enterprise (802.1X) network via net-io.py.
+    // S-10: all parameters including password / private-key-password arrive on stdin as JSON,
+    // never on any command-line argv.
+    Process {
+        id: eapJoin
+        running: false
+        stdinEnabled: true
+        command: ["python3", page.netIo, "wifi", "enterprise-connect"]
+        onStarted: {
+            eapJoin.write(page._eapPayload);
+            page._eapPayload = "";
+            eapJoin.stdinEnabled = false;
+        }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                let d = {};
+                try {
+                    d = JSON.parse(String(this.text || "{}"));
+                } catch (e) {
+                    d = { ok: false, error: qsTr("The Enterprise Wi-Fi helper did not answer.") };
+                }
+                page.joinPass = "";
+                page.eapKeyPass = "";
+                if (d.ok) {
+                    page.lastNote = String(d.note || qsTr("Connected to %1.").arg(page.actSsid));
+                    page.cancelJoin();
+                    ipProc.running = true;
+                    page.refreshNet();
+                } else {
+                    page.lastNote = String(d.error || qsTr("Could not join the Enterprise network."));
+                    netActMark.fail();
+                }
+            }
+        }
+        onExited: function (code) {
+            page._eapPayload = "";
+            if (code !== 0 && page.lastNote === "") {
+                page.joinPass = "";
+                page.eapKeyPass = "";
+                page.lastNote = qsTr("Could not join the Enterprise network (error %1).").arg(code);
+                netActMark.fail();
+            }
+        }
+    }
+
     Process {
         id: rescan
         running: false
@@ -564,7 +771,12 @@ SetPage {
         }
     }
 
-    Component.onDestruction: { page.hsQrRows = []; }
+    Component.onDestruction: {
+        page.hsQrRows = [];
+        page.joinPass = "";
+        page.eapKeyPass = "";
+        page._eapPayload = "";
+    }
     Component.onCompleted: {
         ipProc.running = true;
         proxyRead.running = true;
@@ -713,7 +925,29 @@ SetPage {
           + 'sleep 0.15; i=$((i+1)); done; echo __CANCEL__']
         stdout: StdioCollector {
             onStreamFinished: {
-                var p = String(this.text).trim();
+                const target = page.pickTarget;
+                page.pickTarget = "";
+                let p = String(this.text).trim();
+                if (target.indexOf("eap-") === 0) {
+                    if (p === "" || p === "__CANCEL__") {
+                        page.lastNote = qsTr("File selection cancelled.");
+                        return;
+                    }
+                    if (p === "__NOPICKER__") {
+                        page.lastNote = qsTr("The Files picker did not open · type the file path directly.");
+                        return;
+                    }
+                    if (p.indexOf("file://") === 0)
+                        p = decodeURIComponent(p.slice(7));
+                    if (target === "eap-ca")
+                        page.eapCaCert = p;
+                    else if (target === "eap-client")
+                        page.eapClientCert = p;
+                    else if (target === "eap-key")
+                        page.eapPrivateKey = p;
+                    page.lastNote = "";
+                    return;
+                }
                 if (p === "" || p === "__CANCEL__") {
                     page.vpnNote = qsTr("Import cancelled.");
                     return;
@@ -724,7 +958,7 @@ SetPage {
                 }
                 if (p.indexOf("file://") === 0)
                     p = decodeURIComponent(p.slice(7));
-                var lower = p.toLowerCase();
+                const lower = p.toLowerCase();
                 if (page.vpnKind === "wg" && !/\.conf$/.test(lower)) {
                     page.vpnNote = qsTr("A WireGuard file ends in .conf · %1 was not imported.").arg(p);
                     return;
@@ -1050,7 +1284,7 @@ SetPage {
             title: page.onWire ? (String(page.det.name || "") !== "" ? String(page.det.name) : qsTr("Wired")) : page.wifiJoined ? Sys.wifiName : NetWatch.airplaneOn ? qsTr("Airplane mode") : !Sys.hasWifi ? qsTr("Not connected") : !Sys.wifiOn ? qsTr("Wi-Fi is off") : qsTr("Not connected")
             status: page.portal ? qsTr("Sign in needed") : netHero.online ? qsTr("Online") : netHero.up ? (page.detRead ? qsTr("No internet") : qsTr("Connected")) : qsTr("Offline")
             statusTone: page.portal || (netHero.up && page.detRead && !netHero.online) ? "hot" : netHero.up ? "ok" : "dim"
-            sub: netHero.up ? [page.onWire ? qsTr("By cable") : wifiInst.current && Sys.wifiIsOpen(wifiInst.current) ? qsTr("Open network: others nearby can read what is not encrypted") : qsTr("Secured with a password"), String(page.det.dev || "")].filter(function (x) { return x !== ""; }).join(" · ")
+            sub: netHero.up ? [page.onWire ? qsTr("By cable") : wifiInst.current && Sys.wifiIsOpen(wifiInst.current) ? qsTr("Open network: others nearby can read what is not encrypted") : wifiInst.current && page.wifiIsEnterprise(wifiInst.current) ? qsTr("Secured with Enterprise (802.1X)") : qsTr("Secured with a password"), String(page.det.dev || "")].filter(function (x) { return x !== ""; }).join(" · ")
                  : NetWatch.airplaneOn ? qsTr("Every radio is off") : Sys.hasWifi && Sys.wifiOn ? (page.otherNets.length > 0 ? qsTr("%1 networks in range").arg(page.otherNets.length) : qsTr("Looking for networks…")) : qsTr("Plug in a cable or turn Wi-Fi on")
             reads: !netHero.up ? [] : [
                 page.onWire ? { label: qsTr("Cable"), value: qsTr("Plugged in"), note: page.heroRate !== "" ? page.heroRate : "" }
@@ -1141,17 +1375,18 @@ SetPage {
         tone: page.tone
         bare: true         // the rows draw their own cards; none behind a network's group of rows
         visible: Sys.hasWifi && Sys.wifiOn
-        note: qsTr("A new network asks for its password here, and it is remembered for next time.")
+        note: qsTr("A new network asks for its password or Enterprise (802.1X) login here, and it is remembered for next time.")
 
-        // ONE ROW PER NETWORK, as the approved page draws them: the name, "Open" or "Secured" and the
-        // signal in words, the network's own disc (its strength in the house signal glyph, a lock
-        // when secured) and the arrow. They were "AVAILABLE" faces with a percentage and a meter.
+        // ONE ROW PER NETWORK, as the approved page draws them: the name, "Open", "Enterprise (802.1X)" or "Secured"
+        // and the signal in words, the network's own disc (its strength in the house signal glyph, a lock
+        // when secured) and the arrow.
         Repeater {
             model: page.otherNets
             delegate: ColumnLayout {
                 id: onet
                 required property var modelData
                 readonly property bool isOpen: Sys.wifiIsOpen(onet.modelData)
+                readonly property bool isEnterprise: page.wifiIsEnterprise(onet.modelData)
                 readonly property bool saved: !!onet.modelData.known
                 readonly property string name: String(onet.modelData.name)
                 Layout.fillWidth: true
@@ -1159,8 +1394,10 @@ SetPage {
                 SetRow {
                     title: onet.name
                     sub: {
-                        var bits = [onet.isOpen ? qsTr("Open") : qsTr("Secured")];
-                        var w = page.sigWord(onet.modelData);
+                        const bits = [onet.isOpen ? qsTr("Open")
+                                      : onet.isEnterprise ? qsTr("Enterprise (802.1X)")
+                                      : qsTr("Secured")];
+                        const w = page.sigWord(onet.modelData);
                         if (w !== "") bits.push(w);
                         if (onet.saved) bits.push(qsTr("saved"));
                         return bits.join(" · ");
@@ -1233,15 +1470,22 @@ SetPage {
         SetRow {
             disc: "network-wireless"
             title: qsTr("Join a hidden network")
-            sub: qsTr("Type the name yourself")
+            sub: qsTr("Type the name yourself · password, open or Enterprise (802.1X)")
             navigates: true
-            onActivated: { page.joinName = ""; page.joinPass = ""; page.hiddenName = ""; page.joinHidden = true; }
+            onActivated: {
+                page.joinName = "";
+                page.joinPass = "";
+                page.hiddenName = "";
+                page.resetEapForm();
+                page.joinSecurity = "psk";
+                page.joinHidden = true;
+                page.focusJoinField();
+            }
         }
 
-        // what the last join, switch, forget or scan said: under the networks it is about (it stood at
-        // the foot of the page, inside the "Also on this machine" links)
+        // what the last join, switch, forget or scan said: shown here when the Join card is closed
         SetIceFace {
-            visible: page.lastNote !== ""
+            visible: page.lastNote !== "" && page.joinName === "" && !page.joinHidden
             compact: true
             icon: "note"       // the house note (the "i" disc draws its ink in an accent, off-family: P4)
             kicker: qsTr("NOTE")
@@ -1250,23 +1494,39 @@ SetPage {
     }
 
     SetCard {
+        id: joinCard
         heading: qsTr("Join a network")
         tone: page.tone
-        visible: page.joinName !== "" || page.joinHidden
-        note: qsTr("The password stays in this window.")
+        visible: page.joinOpen
+        note: page.joinSecurity === "eap"
+              ? qsTr("Enterprise credentials are sent directly to NetworkManager and never passed on a command line.")
+              : qsTr("The password stays in this window.")
+        Keys.onEscapePressed: function (event) {
+            if (!page.joinOpen) {
+                event.accepted = false;
+                return;
+            }
+            page.cancelJoin();
+            event.accepted = true;
+        }
 
         // the network being joined; Cancel is on its own row (the buttons stood loose under the card)
         SetIceFace {
             kicker: qsTr("JOIN")
             caption: page.joinHidden ? qsTr("A hidden network") : page.joinName
-            detail: page.joinHidden ? qsTr("Its name, then its password · leave the password empty for an open network")
-                                    : qsTr("Network password")
-            attention: (netActMark.pending || netActMark.failed)
-                       && page.actSsid === page.joinName
+            detail: page.joinSecurity === "eap"
+                    ? qsTr("WPA-Enterprise (802.1X) credentials")
+                    : page.joinHidden
+                      ? (page.joinSecurity === "open"
+                         ? qsTr("Hidden open network · no password")
+                         : qsTr("Hidden network name and password"))
+                      : qsTr("Network password")
+            attention: (netActMark.pending || netActMark.failed || eapJoin.running)
+                       && page.actSsid === page.joinTargetSsid
             SetButton {
                 text: qsTr("Cancel")
                 tone: page.tone
-                onClicked: { page.joinName = ""; page.joinPass = ""; page.joinHidden = false; page.hiddenName = ""; }
+                onClicked: page.cancelJoin()
             }
         }
 
@@ -1275,13 +1535,128 @@ SetPage {
             disc: "network-wireless"
             title: qsTr("Network name")
             SetField {
+                id: hiddenSsidField
                 width: 280
                 placeholder: qsTr("The name (SSID), exactly")
                 text: page.hiddenName
                 onEdited: function (t) { page.hiddenName = t; }
             }
         }
+
         SetRow {
+            icon: "shield"
+            title: qsTr("Security")
+            sub: page.joinSecurity === "eap"
+                 ? qsTr("WPA-Enterprise (802.1X) · campus or office sign-in")
+                 : page.joinSecurity === "open"
+                   ? qsTr("No password · unencrypted network")
+                   : qsTr("WPA / WPA2 / WPA3 personal password")
+            SetChoice {
+                id: joinSecChoice
+                tone: page.tone
+                value: page.joinSecurity
+                options: page.joinHidden
+                    ? [ { value: "psk", label: qsTr("Password") },
+                        { value: "open", label: qsTr("Open") },
+                        { value: "eap", label: qsTr("Enterprise (802.1X)") } ]
+                    : [ { value: "psk", label: qsTr("Password") },
+                        { value: "eap", label: qsTr("Enterprise (802.1X)") } ]
+                onChosen: function (v) {
+                    page.joinSecurity = String(v);
+                    if (page.joinSecurity === "open") {
+                        page.joinPass = "";
+                        page.eapKeyPass = "";
+                    }
+                    joinSecChoice.value = Qt.binding(function () { return page.joinSecurity; });
+                    if (page.joinSecurity === "open" || !page._focusInJoinCard)
+                        page.focusJoinField();
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap"
+            icon: "gear"
+            title: qsTr("EAP method")
+            sub: page.eapMethod === "tls"
+                 ? qsTr("Client certificate authentication")
+                 : page.eapMethod === "ttls"
+                   ? qsTr("Tunneled TLS with username and password")
+                   : qsTr("Protected EAP with username and password")
+            SetChoice {
+                id: eapMethodChoice
+                tone: page.tone
+                value: page.eapMethod
+                options: [
+                    { value: "peap", label: qsTr("PEAP") },
+                    { value: "ttls", label: qsTr("TTLS") },
+                    { value: "tls",  label: qsTr("TLS (cert)") }
+                ]
+                onChosen: function (v) {
+                    const m = String(v);
+                    page.eapMethod = m;
+                    if (m === "peap" && page.eapPhase2 !== "mschapv2" && page.eapPhase2 !== "gtc" && page.eapPhase2 !== "md5")
+                        page.eapPhase2 = "mschapv2";
+                    else if (m === "ttls" && page.eapPhase2 !== "mschapv2" && page.eapPhase2 !== "pap" && page.eapPhase2 !== "gtc" && page.eapPhase2 !== "chap")
+                        page.eapPhase2 = "mschapv2";
+                    eapMethodChoice.value = Qt.binding(function () { return page.eapMethod; });
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap" && page.eapMethod !== "tls"
+            icon: "gear"
+            title: qsTr("Inner authentication")
+            sub: qsTr("Phase 2 protocol inside the encrypted tunnel")
+            SetChoice {
+                id: eapPhase2Choice
+                tone: page.tone
+                value: page.eapPhase2
+                options: page.eapMethod === "peap"
+                    ? [ { value: "mschapv2", label: qsTr("MSCHAPv2") },
+                        { value: "gtc",      label: qsTr("GTC") },
+                        { value: "md5",      label: qsTr("MD5") } ]
+                    : [ { value: "mschapv2", label: qsTr("MSCHAPv2") },
+                        { value: "pap",      label: qsTr("PAP") },
+                        { value: "gtc",      label: qsTr("GTC") },
+                        { value: "chap",     label: qsTr("CHAP") } ]
+                onChosen: function (v) {
+                    page.eapPhase2 = String(v);
+                    eapPhase2Choice.value = Qt.binding(function () { return page.eapPhase2; });
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap"
+            icon: "user"
+            title: qsTr("Username (identity)")
+            sub: qsTr("Your account name, for example user@example.edu")
+            SetField {
+                id: eapIdentityField
+                width: 280
+                placeholder: qsTr("Username or email")
+                text: page.eapIdentity
+                onEdited: function (t) { page.eapIdentity = t; }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap" && page.eapMethod !== "tls"
+            icon: "user"
+            title: qsTr("Anonymous identity")
+            sub: qsTr("Optional · sent outside the encrypted tunnel, for example anonymous@example.edu")
+            SetField {
+                width: 280
+                placeholder: qsTr("Optional")
+                text: page.eapAnonIdentity
+                onEdited: function (t) { page.eapAnonIdentity = t; }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "psk" || (page.joinSecurity === "eap" && page.eapMethod !== "tls")
             icon: "key"
             title: qsTr("Password")
             SetField {
@@ -1293,39 +1668,192 @@ SetPage {
             }
         }
 
+        SetRow {
+            visible: page.joinSecurity === "eap" && page.eapMethod === "tls"
+            icon: "file"
+            title: qsTr("Client certificate")
+            sub: /\.(p12|pfx)$/i.test(page.eapPrivateKey.trim())
+                 ? qsTr("Optional when the private key is a .p12 or .pfx bundle")
+                 : qsTr("Your client certificate file (.pem, .crt or .der)")
+            RowLayout {
+                spacing: Theme.s3
+                SetField {
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 210
+                    placeholder: qsTr("Path to certificate")
+                    text: page.eapClientCert
+                    onEdited: function (t) { page.eapClientCert = t; }
+                }
+                SetButton {
+                    text: qsTr("Browse…")
+                    tone: page.tone
+                    busy: picker.running && page.pickTarget === "eap-client"
+                    onClicked: page.pickCert("eap-client")
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap" && page.eapMethod === "tls"
+            icon: "key"
+            title: qsTr("Private key")
+            sub: qsTr("Your private key file (.key, .pem or .p12)")
+            RowLayout {
+                spacing: Theme.s3
+                SetField {
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 210
+                    placeholder: qsTr("Path to private key")
+                    text: page.eapPrivateKey
+                    onEdited: function (t) { page.eapPrivateKey = t; }
+                }
+                SetButton {
+                    text: qsTr("Browse…")
+                    tone: page.tone
+                    busy: picker.running && page.pickTarget === "eap-key"
+                    onClicked: page.pickCert("eap-key")
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap" && page.eapMethod === "tls"
+            icon: "key"
+            title: qsTr("Private key password")
+            sub: qsTr("Optional · leave blank if your key file is not encrypted")
+            SetField {
+                id: eapKeyPw
+                width: 280
+                placeholder: qsTr("Optional")
+                text: page.eapKeyPass
+                onEdited: function (t) { page.eapKeyPass = t; }
+                Component.onCompleted: inputItem.echoMode = TextInput.Password
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap"
+            icon: "shield"
+            title: qsTr("CA certificate")
+            sub: page.eapCaCert.trim() !== ""
+                 ? qsTr("Verifies the server with this certificate")
+                 : page.eapNoVerifyCa
+                   ? qsTr("Not set · server certificate verification is turned off")
+                   : qsTr("Optional · leave empty to verify with system CA certificates")
+            RowLayout {
+                spacing: Theme.s3
+                SetField {
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 210
+                    placeholder: qsTr("System CA (default)")
+                    text: page.eapCaCert
+                    onEdited: function (t) { page.eapCaCert = t; }
+                }
+                SetButton {
+                    text: qsTr("Browse…")
+                    tone: page.tone
+                    busy: picker.running && page.pickTarget === "eap-ca"
+                    onClicked: page.pickCert("eap-ca")
+                }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap" && (!page.eapNoVerifyCa || page.eapCaCert.trim() !== "")
+            icon: "globe"
+            title: qsTr("Server domain")
+            sub: qsTr("Optional · checks the server certificate name, for example radius.example.edu")
+            SetField {
+                width: 280
+                placeholder: qsTr("Optional")
+                text: page.eapDomainMatch
+                onEdited: function (t) { page.eapDomainMatch = t; }
+            }
+        }
+
+        SetRow {
+            visible: page.joinSecurity === "eap" && page.eapCaCert.trim() === ""
+            icon: "shield"
+            title: qsTr("Do not verify server certificate")
+            sub: page.eapNoVerifyCa
+                 ? qsTr("Warning · without verification, a rogue access point could capture credentials")
+                 : qsTr("Off (recommended) · verifies the server against system CA certificates")
+            chip: page.eapNoVerifyCa ? qsTr("Insecure") : ""
+            chipTone: "warn"
+            SetSwitch {
+                checked: page.eapNoVerifyCa
+                tone: page.tone
+                onToggled: function (v) { page.eapNoVerifyCa = v; }
+            }
+        }
+
         // Connect, in its own row; the row says what is still missing rather than greying the button
         // with no reason (grammar 9c)
         SetRow {
             id: joinGo
-            readonly property bool ready: page.joinHidden ? (page.hiddenName.trim().length > 0 && !hiddenJoin.running)
-                                                          : (page.joinPass.length > 0 && !Sys.wifiBusy)
+            readonly property bool busyJoin: (Sys.wifiBusy && Sys.wifiBusyKind === "join") || hiddenJoin.running || eapJoin.running
+            readonly property bool ready: page.joinMissing === "" && !Sys.wifiBusy && !hiddenJoin.running && !eapJoin.running
             icon: "check"
             title: qsTr("Connect")
-            sub: page.joinHidden && page.hiddenName.trim().length === 0 ? qsTr("Type the network's name first")
-                 : !page.joinHidden && page.joinPass.length === 0 ? qsTr("Type the password first")
-                 : qsTr("Joins %1 and remembers it").arg(page.joinHidden ? page.hiddenName.trim() : page.joinName)
+            sub: page.joinMissing !== "" ? page.joinMissing
+                 : qsTr("Joins %1 and remembers it").arg(page.joinTargetSsid)
             SetButton {
-                visible: joinGo.ready || (Sys.wifiBusy && Sys.wifiBusyKind === "join") || hiddenJoin.running
+                visible: joinGo.ready || joinGo.busyJoin
                 text: qsTr("Connect")
                 tone: page.tone
-                busy: (Sys.wifiBusy && Sys.wifiBusyKind === "join") || hiddenJoin.running
+                busy: joinGo.busyJoin
                 onClicked: {
-                    if (page.joinHidden) {
-                        var n = page.hiddenName.trim();
-                        page.actSsid = n;
+                    const ssid = page.joinTargetSsid;
+                    if (page.joinSecurity === "eap") {
+                        page.actSsid = ssid;
+                        page.lastNote = "";
                         netActMark.request(true);
-                        hiddenJoin.command = page.joinPass.length > 0
-                            ? ["nmcli", "--ask", "--wait", "25", "device", "wifi", "connect", n, "hidden", "yes"]
-                            : ["nmcli", "--wait", "25", "device", "wifi", "connect", n, "hidden", "yes"];
+                        page._eapPayload = JSON.stringify({
+                            ssid: ssid,
+                            eap: page.eapMethod,
+                            phase2: page.eapPhase2,
+                            identity: page.eapIdentity.trim(),
+                            anonymous_identity: page.eapAnonIdentity.trim(),
+                            password: page.eapMethod === "tls" ? "" : page.joinPass,
+                            ca_cert: page.eapCaCert.trim(),
+                            verify_ca: !page.eapNoVerifyCa,
+                            domain_suffix_match: page.eapDomainMatch.trim(),
+                            client_cert: page.eapClientCert.trim(),
+                            private_key: page.eapPrivateKey.trim(),
+                            private_key_password: page.eapMethod === "tls" ? page.eapKeyPass : "",
+                            hidden: page.joinHidden,
+                            ifname: page.wifiIf
+                        });
+                        eapJoin.stdinEnabled = true;
+                        eapJoin.running = true;
+                        return;
+                    }
+                    if (page.joinHidden) {
+                        page.actSsid = ssid;
+                        page.lastNote = "";
+                        netActMark.request(true);
+                        const usePass = page.joinSecurity === "psk" && page.joinPass.length > 0;
+                        hiddenJoin.command = usePass
+                            ? ["nmcli", "--ask", "--wait", "25", "device", "wifi", "connect", ssid, "hidden", "yes"]
+                            : ["nmcli", "--wait", "25", "device", "wifi", "connect", ssid, "hidden", "yes"];
                         hiddenJoin.stdinEnabled = true;
                         hiddenJoin.running = true;
                         return;
                     }
                     page.actSsid = page.joinName;
+                    page.lastNote = "";
                     netActMark.request(true);
                     Sys.wifiJoin(page.joinName, page.joinPass);
                 }
             }
+        }
+
+        SetIceFace {
+            visible: page.lastNote !== ""
+            compact: true
+            icon: "note"
+            kicker: qsTr("NOTE")
+            caption: page.lastNote
         }
     }
 
@@ -1510,7 +2038,7 @@ SetPage {
             visible: page.vpnOpen && page.vpnTool
             icon: "dl"
             title: qsTr("Import a WireGuard file")
-            sub: (picker.running || vpnImport.running) && page.vpnKind === "wg"
+            sub: (picker.running && page.pickTarget === "vpn-wg") || (vpnImport.running && page.vpnKind === "wg")
                  ? qsTr("Choose the file in the Files window…")
                  : qsTr("The .conf file your provider gave you · the original is left in place")
             navigates: !picker.running && !vpnImport.running
@@ -1520,7 +2048,7 @@ SetPage {
             visible: page.vpnOpen && page.vpnTool
             icon: "dl"
             title: qsTr("Import an OpenVPN file")
-            sub: (picker.running || vpnImport.running) && page.vpnKind === "ovpn"
+            sub: (picker.running && page.pickTarget === "vpn-ovpn") || (vpnImport.running && page.vpnKind === "ovpn")
                  ? qsTr("Choose the file in the Files window…")
                  : qsTr("The .ovpn file your provider gave you · the original is left in place")
             navigates: !picker.running && !vpnImport.running
