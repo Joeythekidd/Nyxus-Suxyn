@@ -18,10 +18,6 @@ pragma ComponentBehavior: Bound
 // unit reads NOW, never what was asked for.
 //
 // ── safety rulings ──────────────────────────────────────────────────────
-//   · jeTT / Cerberus / Hades units are never listed and never offered an
-//     action (owner: do not touch jeTT). Anything whose name or
-//     description matches jett|cerberus|hades is dropped while parsing and
-//     only counted, so the page can say one line about it.
 //   · CORE units that would end the session or lock the machine if stopped
 //     (D-Bus, logind, journald, udev, polkit, the login manager, the user
 //     manager, the polkit agent) get NO actions at all.
@@ -56,8 +52,6 @@ SetPage {
 
     property var userUnits: []
     property var systemUnits: []
-    property int userHidden: 0
-    property int systemHidden: 0
     property bool userProbed: false
     property bool systemProbed: false
     property string userError: ""
@@ -72,7 +66,6 @@ SetPage {
     property bool actionGood: false       // the Result row's glyph: done (check) or not (warn)
 
     readonly property var units: page.scope === "user" ? page.userUnits : page.systemUnits
-    readonly property int hiddenCount: page.scope === "user" ? page.userHidden : page.systemHidden
 
     readonly property var filtered: {
         var q = page.query.trim().toLowerCase();
@@ -107,9 +100,6 @@ SetPage {
     }
 
     // ── guards ──────────────────────────────────────────────────────────
-    function isHiddenUnit(name, desc) {
-        return /jett|cerberus|hades/i.test(String(name) + " " + String(desc));
-    }
     // No actions at all.
     function isCore(name) {
         return /^(dbus|dbus-broker|systemd-logind|systemd-journald|systemd-udevd|polkit|greetd|display-manager|sddm|gdm|lightdm|hyprpolkitagent|systemd-homed|systemd-userdbd)\.service$/.test(name)
@@ -158,12 +148,10 @@ SetPage {
             }
         }
         var map = {};
-        var hidden = {};
         for (var k = 0; k < units.length; ++k) {
             var u = units[k];
             var name = String(u.unit || "");
             if (!/\.service$/.test(name)) continue;
-            if (page.isHiddenUnit(name, u.description)) { hidden[name] = true; continue; }
             if (u.load === "not-found" && u.active !== "failed") continue;
             map[name] = { unit: name, load: String(u.load || ""),
                           active: String(u.active || ""), sub: String(u.sub || ""),
@@ -173,7 +161,6 @@ SetPage {
             var f = files[m];
             var fn = String(f.unit_file || "");
             if (!/\.service$/.test(fn) || /@\.service$/.test(fn)) continue;
-            if (page.isHiddenUnit(fn, "")) { hidden[fn] = true; continue; }
             if (map[fn] === undefined)
                 map[fn] = { unit: fn, load: "", active: "inactive", sub: "dead",
                             description: "", enabled: "" };
@@ -181,8 +168,6 @@ SetPage {
         }
         var out = [];
         for (var n in map) {
-            // A description can only be checked once it is known.
-            if (page.isHiddenUnit(n, map[n].description)) { hidden[n] = true; continue; }
             out.push(map[n]);
         }
         out.sort(function (x, y) {
@@ -190,7 +175,7 @@ SetPage {
                   - (y.active === "failed" ? 0 : y.active === "active" ? 1 : 2);
             return r !== 0 ? r : (x.unit < y.unit ? -1 : x.unit > y.unit ? 1 : 0);
         });
-        return { units: out, hidden: Object.keys(hidden).length };
+        return { units: out };
     }
 
     // One script, two lists, for either scope. `$1` is "--user" or "--system".
@@ -215,7 +200,6 @@ SetPage {
                 } else {
                     page.userError = "";
                     page.userUnits = r.units;
-                    page.userHidden = r.hidden;
                 }
                 page.userProbed = true;
                 page.verifyPending();
@@ -235,7 +219,6 @@ SetPage {
                 } else {
                     page.systemError = "";
                     page.systemUnits = r.units;
-                    page.systemHidden = r.hidden;
                 }
                 page.systemProbed = true;
                 page.verifyPending();
@@ -261,7 +244,7 @@ SetPage {
         if (!u || actionProc.running)
             return;
         // Belt and braces: the buttons are already hidden for these.
-        if (page.isHiddenUnit(u.unit, u.description) || page.isCore(u.unit))
+        if (page.isCore(u.unit))
             return;
         if ((verb === "stop" || verb === "disable") && page.isSession(u.unit))
             return;
@@ -409,9 +392,6 @@ SetPage {
     SetCard {
         heading: qsTr("Find a service")
         tone: page.tone
-        note: page.hiddenCount > 0
-              ? qsTr("The security agent is not listed here and is managed on its own.")
-              : ""
 
         SetRow {
             icon: "gear"

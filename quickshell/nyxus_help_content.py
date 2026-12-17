@@ -1422,7 +1422,7 @@ the page that explains each one.
 * **Clock** alarms, timers and reminders now ring even when the Clock window is
   closed, and can be snoozed. **Calendar** has event times, editing, repeats and
   .ics import. See *Clock, alarms and reminders* and *Calendar*.
-* **Movies** (on the Floor) shows what is in your ~/ToonCabinet folder. See
+* **Movies** (on the Floor) shows what is in your ~/Videos/Cabinet folder (or `floor_cabinet_dir`). See
   *Movies*.
 * **Weather** can remember your place. **Viewer** can zoom. The **Store**
   has an **Open** button once something is installed. **Archive** can
@@ -2419,30 +2419,6 @@ in Mail for every keyboard shortcut.
     ),
 
     Topic(
-        "cards-app", "Cards", "Apps",
-        "A price tracker for a trading-card collection.",
-        "cards,pokemon,binder,tcg,prices,psa,collection,vault,wall",
-        """
-# Cards
-
-**Cards** is a binder for a trading-card collection (it is built around
-Pokémon cards) that shows live prices.
-
-## What is in it
-
-* **What's hot** — the top seven-day gainers, and the chase cards.
-* **Search the catalog** — look up a card and see its raw price and its
-  PSA 10 price.
-* **The wall** — the cards you own: the total for the raw cards, the total
-  for the graded (PSA) ones, and both together. Cards with no scan are marked.
-
-Prices come from a small price service running on this machine
-(`127.0.0.1:8787`), so Cards shows nothing live until that service is running.
-**Refresh** fetches the markets again.
-""",
-    ),
-
-    Topic(
         "clipboard-app", "Clipboard", "Apps",
         "Everything you copied recently, searchable, with pins.",
         "clipboard,paste,copy,history,pin,cliphist,plain text",
@@ -2536,8 +2512,8 @@ machine *is*, rather than what it is doing, see *Hardware*.
 
     Topic(
         "movies-page", "Movies", "Apps",
-        "The Movies door on the Floor reads your ToonCabinet folder.",
-        "movies,tooncabinet,toon cabinet,cartoons,shows,floor,hub,films,"
+        "The Movies door on the Floor reads your local cabinet folder.",
+        "movies,cabinet,videos,cartoons,shows,floor,hub,films,"
         "posters,shelves,watch,80s,90s",
         """
 # Movies
@@ -2547,16 +2523,17 @@ The **Floor** is the big hub with three doors: **Games**, **Movies** and
 
 ## Where it gets its shelves
 
-Movies reads the folder **~/ToonCabinet** in your home folder. The shelves
-and posters are the ones listed in that folder's **index.html** page, so it
-only ever shows what is really there. Nothing is downloaded or fetched from the
-internet for it.
+Movies reads **~/Videos/Cabinet** in your home folder (or the folder configured
+in `floor_cabinet_dir`). The shelves and posters are the ones listed in that
+folder's **index.html** page, so it only ever shows what is really there.
+Nothing is downloaded or fetched from the internet for it.
 
 ## If the door is missing
 
-The Movies door only appears when **~/ToonCabinet/index.html** exists. If you
-do not see it, the folder is missing or has been moved. Put it back and the door
-returns the next time the Floor is opened.
+The Movies door only appears when **index.html** exists inside that cabinet
+folder (by default **~/Videos/Cabinet/index.html**). If you do not see it, the
+folder is missing or has been moved. Put it back and the door returns the next
+time the Floor is opened.
 
 ## Playing something
 

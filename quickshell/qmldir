@@ -365,16 +365,6 @@ AppSlot       1.0 AppSlot.qml
 singleton AppPolicy 1.0 AppPolicy.qml
 AppDoors      1.0 AppDoors.qml
 Notes         1.0 Notes.qml
-Cards         1.0 Cards.qml
-singleton CardsTheme 1.0 cards/Theme.qml
-GlowingCard   1.0 GlowingCard.qml
-FrostedGlassCard 1.0 FrostedGlassCard.qml
-DynamicArtBackground 1.0 DynamicArtBackground.qml
-AdviceBadge   1.0 AdviceBadge.qml
-PriceBadge    1.0 PriceBadge.qml
-HotTicker     1.0 HotTicker.qml
-GlowingModal  1.0 GlowingModal.qml
-CardDetailModal 1.0 CardDetailModal.qml
 Calculator    1.0 Calculator.qml
 CalcDate      1.0 CalcDate.qml
 CalcGraph     1.0 CalcGraph.qml

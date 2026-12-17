@@ -1,5 +1,5 @@
 pragma ComponentBehavior: Bound
-// SetTopicBoard.qml - homepod-rows-1213: a set of on/off settings SWITCHED BY PICTURE.
+// SetTopicBoard.qml - a set of on/off settings SWITCHED BY PICTURE.
 //
 // A long run of switches reads as a wall. Here each setting is a tile: a small drawing of the thing (SetHeroArt, the
 // same pictures as the page heroes), its name, a line on what it does, and the word On or Off. A tile that is on is

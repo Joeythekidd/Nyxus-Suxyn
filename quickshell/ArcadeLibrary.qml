@@ -23,10 +23,8 @@ QtObject {
     property string error: ""
 
     // ── neon, by machine ────────────────────────────────────────────────
-    // The owner's own numbers, from the creative brief in
-    // ~/Projects/blast-from-the-past-web (attached_assets, "Creative
-    // Direction — Exciting / Character / Per-System"): every console is its
-    // own world, told apart by its own accent.
+    // Per-system accent palette ("Creative Direction — Exciting / Character /
+    // Per-System"): every console is its own world, told apart by its own accent.
     //
     // Two are lifted off that table rather than copied: PSX is specified
     // "Sony blue #003791" and PS2 "#00439C", which are correct for a logo on
@@ -60,7 +58,7 @@ QtObject {
         return Qt.darker(c, 2.4)
     }
 
-    // TRK-4218: the per-machine neon above stays the owner's Blast brief, but
+    // TRK-4218: the per-machine neon above stays the arcade palette, but
     // the room chrome was a fixed ICE/violet shell around it. ICE keeps the
     // exact shipped sweep; MAGMA borrows only ruled Theme stops, including
     // magmaEmber unchanged, so the arcade becomes ember without inventing a
@@ -82,18 +80,22 @@ QtObject {
         return n
     }
 
-    // Per-system scenery, from the owner's own Blast theme pack. Resolved
-    // through Quickshell.env("HOME") rather than a literal /home/<user> path --
+    // Per-system scenery, from an EmulationStation theme pack (configurable via
+    // arcade_theme; default ~/.emulationstation/themes/default). Resolved through
+    // Quickshell.env("HOME") rather than a literal /home/<user> path --
     // TRK-4121 caught exactly that hardcoded path in Floor3D, and a missing
     // Image source is not an error, so the failure would be silent scenery
     // that simply never appears on any other machine.
-    readonly property string artRoot:
-        "file://" + (Quickshell.env("HOME") || "")
-        + "/.emulationstation/themes/blast-from-the-past/systems/"
-
-    readonly property string sfxRoot:
-        "file://" + (Quickshell.env("HOME") || "")
-        + "/.emulationstation/themes/blast-from-the-past/sounds/"
+    readonly property string _arcadeTheme: SettingsStore.stringValue("arcade_theme", "") || "default"
+    readonly property string themeRoot: {
+        var t = lib._arcadeTheme
+        var home = Quickshell.env("HOME") || ""
+        if (t.indexOf("~/") === 0) return home + t.slice(1)
+        if (t.indexOf("/") === 0) return t
+        return home + "/.emulationstation/themes/" + t
+    }
+    readonly property string artRoot: "file://" + lib.themeRoot + "/systems/"
+    readonly property string sfxRoot: "file://" + lib.themeRoot + "/sounds/"
 
     // Our ids are not the theme pack's folder names everywhere.
     function packName(id) {

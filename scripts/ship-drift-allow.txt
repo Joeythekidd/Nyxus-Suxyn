@@ -7,7 +7,6 @@ command:nyxus-mail-msg       Mail.qml: a Drag.keys / DropArea keys string, nothi
 command:nyxus-draft-base     Notes.qml / notes-io.py: a text marker at the start of a draft, nothing is launched
 command:nyxus-clip           help-io.py: a regex that LABELS a Hyprland bind in Help > Keys; the shell never runs it
 command:nyxus-lock           help-io.py: a regex that LABELS a Hyprland bind in Help > Keys; the shell never runs it
-command:nyxus-homepod-voice  optional owner helper (personal/bin); SetPageSound probes `command -v` and hides the HomePod card without it
 
 # --- hardening pass 2026-12-11 (gate-harden-1211): bin/ scan, array/property literals ---
 command:nyxus-supervisor     Sysmon.qml: a process-NAME list the Sysmon page labels (pipewire, wireplumber, ...); never launched

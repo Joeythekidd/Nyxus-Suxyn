@@ -4189,271 +4189,6 @@ msgctxt "CalendarApp|"
 msgid "Print"
 msgstr "Imprimer"
 
-msgctxt "CardDetailModal|"
-msgid "Close"
-msgstr "Fermer"
-
-msgctxt "Cards|"
-msgid "Cards"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Reading the binder…"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Binder not found"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "%1 cards · %2 raw"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Raw (ungraded)"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "No sales"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "All cards"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Needs checking"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "raw %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Quantity: %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "  (%1 sales, last %2)"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Status: %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Open %1"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Copy name"
-msgstr "Copier le nom"
-
-msgctxt "Cards|"
-msgid "Copy name, set and number"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Copy the prices"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Card details copied"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Show only %1"
-msgstr "Afficher uniquement %1"
-
-msgctxt "Cards|"
-msgid "Show all cards"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "The binder gave no answer."
-msgstr ""
-
-msgctxt "Cards|"
-msgid "The binder could not be read."
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Saved %1 cards to Downloads: %2"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Could not save the list."
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Binder"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Sets · %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Search %1 — name, set, number or variant  (Ctrl+F)"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Export CSV"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "cards · %1 owned"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "cards"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "RAW VALUE · UNGRADED"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "IF GRADED PSA 9"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "%1 of %2 sold"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "IF GRADED PSA 10"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Saved"
-msgstr "Enregistré"
-
-msgctxt "Cards|"
-msgid "Show in Files"
-msgstr "Afficher dans Fichiers"
-
-msgctxt "Cards|"
-msgid "CARD"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "SET · NUMBER"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "QTY"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "RAW"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "PSA 9"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "PSA 10"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Copied"
-msgstr "Copié"
-
-msgctxt "Cards|"
-msgid "The binder is not here"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "No card matches"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Nothing in %1 matches “%2”."
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Nothing in this list yet."
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Pick a card"
-msgstr ""
-
-msgctxt "Cards|"
-msgid ""
-"Its sold prices, how many sales stand behind each, the notes and its source "
-"pages show here."
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid ""
-"\n"
-"%1 owned"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Verified"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "SOLD PRICES"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "Copy %1"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "%1 sales · %2"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "As owned (×%1): %2 raw"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "NOTES"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "WHERE THE PRICES COME FROM"
-msgstr ""
-
-msgctxt "Cards|"
-msgid "Copy this card's details"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid ""
-"Real sold listings only — a tier with no sales says so, nothing is "
-"estimated.  ·  %1  ·  list updated %2%3"
-msgstr ""
-
-#, qt-format
-msgctxt "Cards|"
-msgid "  ·  newest sale %1"
-msgstr ""
-
 msgctxt "Clipboard|"
 msgid "Clipboard"
 msgstr ""
@@ -11767,19 +11502,35 @@ msgid "Show %1"
 msgstr ""
 
 msgctxt "Greeter|"
-msgid "name"
+msgid "WELCOME BACK"
 msgstr ""
 
 msgctxt "Greeter|"
-msgid "password"
+msgid "GOOD NIGHT"
 msgstr ""
 
 msgctxt "Greeter|"
-msgid "Checking…"
-msgstr "Vérification…"
+msgid "GOOD MORNING"
+msgstr ""
 
 msgctxt "Greeter|"
-msgid "Not that one"
+msgid "GOOD AFTERNOON"
+msgstr ""
+
+msgctxt "Greeter|"
+msgid "GOOD EVENING"
+msgstr ""
+
+msgctxt "Greeter|"
+msgid "username"
+msgstr ""
+
+msgctxt "Greeter|"
+msgid "Password"
+msgstr "Mot de passe"
+
+msgctxt "Greeter|"
+msgid "Enter your password"
 msgstr ""
 
 msgctxt "Greeter|"
@@ -11787,16 +11538,48 @@ msgid "Caps Lock is on"
 msgstr ""
 
 msgctxt "Greeter|"
+msgid "Checking…"
+msgstr "Vérification…"
+
+msgctxt "Greeter|"
+msgid "Sign in  →"
+msgstr ""
+
+msgctxt "Greeter|"
+msgid "REFUSED"
+msgstr ""
+
+msgctxt "Greeter|"
+msgid "Not that one, try again"
+msgstr ""
+
+msgctxt "Greeter|"
+msgid "Checking your password"
+msgstr ""
+
+msgctxt "Greeter|"
+msgid "Press Enter to sign in"
+msgstr ""
+
+msgctxt "Greeter|"
+msgid "Not that one"
+msgstr ""
+
+msgctxt "Greeter|"
 msgid "enter a username"
 msgstr ""
 
 msgctxt "GreeterChrome|"
-msgid "Offline"
-msgstr "Hors ligne"
+msgid "Session"
+msgstr "Session"
 
 msgctxt "GreeterChrome|"
-msgid "Power off"
-msgstr ""
+msgid "Switch user"
+msgstr "Changer d’utilisateur"
+
+msgctxt "GreeterChrome|"
+msgid "Shut down"
+msgstr "Éteindre"
 
 msgctxt "GreeterChrome|"
 msgid "Restart"
@@ -11805,6 +11588,10 @@ msgstr "Redémarrer"
 msgctxt "GreeterChrome|"
 msgid "Sleep"
 msgstr "Veille"
+
+msgctxt "GreeterChrome|"
+msgid "Offline"
+msgstr "Hors ligne"
 
 msgctxt "Hardware|"
 msgid "Hardware"
@@ -14880,10 +14667,6 @@ msgid "Store"
 msgstr "Boutique"
 
 msgctxt "Launcher|"
-msgid "Cards"
-msgstr ""
-
-msgctxt "Launcher|"
 msgid "Media"
 msgstr "Médias"
 
@@ -15475,22 +15258,6 @@ msgstr "et %1 de plus"
 
 msgctxt "LockOcular|"
 msgid "The Ocular"
-msgstr ""
-
-msgctxt "MagmaPreview|"
-msgid "Magma"
-msgstr "Magma"
-
-msgctxt "MagmaPreview|"
-msgid "August 13 — molten rock, not orange fluid"
-msgstr ""
-
-msgctxt "MagmaPreview|"
-msgid "Bar-height strip (how it would sit on the Line)"
-msgstr ""
-
-msgctxt "MagmaPreview|"
-msgid "Full slab — crust, melt rivers, heat shimmer"
 msgstr ""
 
 msgctxt "Mail|"
@@ -28617,10 +28384,6 @@ msgid "Notes"
 msgstr "Notes"
 
 msgctxt "SessionRestore|"
-msgid "Cards"
-msgstr ""
-
-msgctxt "SessionRestore|"
 msgid "Calculator"
 msgstr "Calculatrice"
 
@@ -29698,10 +29461,6 @@ msgstr "Aucun"
 
 msgctxt "SetLive|"
 msgid "Desktop sounds"
-msgstr ""
-
-msgctxt "SetLive|"
-msgid "HomePod voice"
 msgstr ""
 
 msgctxt "SetLive|"
@@ -49439,41 +49198,6 @@ msgid "Could not read the SecureBoot variable"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Protection engine"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Alerts"
-msgstr "Alertes"
-
-msgctxt "SetPageSecurity|"
-msgid "Not installed"
-msgstr "Non installé"
-
-#, qt-format
-msgctxt "SetPageSecurity|"
-msgid "Not running (%1)"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Running"
-msgstr "En cours"
-
-#, qt-format
-msgctxt "SetPageSecurity|"
-msgid "since %1"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "no restarts"
-msgstr ""
-
-#, qt-format
-msgctxt "SetPageSecurity|"
-msgid "%1 restarts"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Protection updated."
 msgstr ""
 
@@ -49658,10 +49382,6 @@ msgid "Scan now"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Download"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Scanning…"
 msgstr ""
 
@@ -49699,19 +49419,7 @@ msgid "None yet · about 300 MB"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid "Cerberus"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Only you start it · this page only reads it"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Protecting this computer"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Not fully running"
+msgid "Download"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
@@ -49883,23 +49591,6 @@ msgid "Open Keep awake"
 msgstr ""
 
 msgctxt "SetPageSecurity|"
-msgid ""
-"Your own endpoint protection watches programs and the network for attacks."
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "It is running now"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "It is not fully running now"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Only you start it. This set-up never starts, stops or changes it."
-msgstr ""
-
-msgctxt "SetPageSecurity|"
 msgid "Protection is set up."
 msgstr ""
 
@@ -50061,50 +49752,6 @@ msgstr "Terminé"
 msgctxt "SetPageSecurity|"
 msgid "Not done"
 msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Endpoint protection"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Reading Cerberus"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Cerberus is not installed"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Cerberus is protecting this computer"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Cerberus is not fully running"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Endpoint protection watches programs and the network for attacks"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Watching programs and the network; alerts reach you as notifications"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Only you start it: this page only reads its state and never changes it"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Healthy"
-msgstr ""
-
-msgctxt "SetPageSecurity|"
-msgid "Check"
-msgstr "Vérifier"
-
-msgctxt "SetPageSecurity|"
-msgid "Check again"
-msgstr "Revérifier"
 
 msgctxt "SetPageSecurity|"
 msgid "Sign-in and lock"
@@ -50725,10 +50372,6 @@ msgstr ""
 msgctxt "SetPageServices|"
 msgid "Find a service"
 msgstr "Rechercher un service"
-
-msgctxt "SetPageServices|"
-msgid "The security agent is not listed here and is managed on its own."
-msgstr ""
 
 msgctxt "SetPageServices|"
 msgid "Which services"
@@ -52327,382 +51970,6 @@ msgid "Off · sound plays"
 msgstr ""
 
 msgctxt "SetPageSound|"
-msgid "Party speakers"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid ""
-"Pick \"Party (JBL + HomePod)\" as the output to play on all of them at once, "
-"kept in time automatically. Balance each speaker here; the main volume moves "
-"them all together."
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "AirPlay"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Bluetooth"
-msgstr "Bluetooth"
-
-#, qt-format
-msgctxt "SetPageSound|"
-msgid "level %1%"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "HomePod voice"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid ""
-"Your alerts are read out on the HomePod by the Nyxus voice, made on this "
-"laptop. Music on the HomePod dips while it talks."
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Speak my alerts"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "On · low-priority alerts and music cards stay silent"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Off · alerts only show on screen"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Only important alerts"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "On · health, security, updates, battery, failures, reminders, email"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Off · every alert except low-priority ones and music cards"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Voice volume"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "How loud the voice is on the HomePod"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Quiet at night"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "On · 10 PM to 8 AM only urgent alerts speak"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Off · speaks around the clock"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Read the details"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid ""
-"Off reads just the title (\"3 new emails\"); on also reads what is under it"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Voice"
-msgstr "Voix"
-
-msgctxt "SetPageSound|"
-msgid "Which voice speaks on the HomePod"
-msgstr "Quelle voix parle sur le HomePod"
-
-msgctxt "SetPageSound|"
-msgid "Ryan"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "John"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Bryce"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Norman"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Kusal (calmer pace)"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Joe"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "HFC"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Lessac"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Stay quiet while music plays"
-msgstr "Se taire pendant la musique"
-
-msgctxt "SetPageSound|"
-msgid "Only urgent alerts speak while music is playing on the HomePod"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Test the voice"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Says a line on the HomePod now"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Test"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Speaking…"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Personality"
-msgstr "Personnalité"
-
-msgctxt "SetPageSound|"
-msgid "Smart-ass"
-msgstr "Petit malin"
-
-msgctxt "SetPageSound|"
-msgid "Plain"
-msgstr "Simple"
-
-msgctxt "SetPageSound|"
-msgid ""
-"How the voice talks to you when it is not an alert. Urgent alerts are always "
-"plain and quick. Everything is made on this laptop; nothing it sees or says "
-"is saved or sent anywhere."
-msgstr ""
-"Comment la voix vous parle quand ce n'est pas une alerte. Les alertes "
-"urgentes restent simples et rapides. Tout est fait sur cet ordinateur ; rien "
-"de ce qu'elle voit ou dit n'est enregistré ni envoyé ailleurs."
-
-msgctxt "SetPageSound|"
-msgid "Attitude"
-msgstr "Attitude"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Smart-ass gives you a hard time about the time, the weather and what you are "
-"doing. Plain just says it."
-msgstr ""
-"Petit malin vous taquine sur l'heure, la météo et ce que vous faites. Simple "
-"le dit, sans plus."
-
-msgctxt "SetPageSound|"
-msgid "Performing voice"
-msgstr "Voix expressive"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Laughs, sighs and sings for real; the first line after a quiet spell takes a "
-"few seconds"
-msgstr ""
-"Elle rit, soupire et chante pour de vrai ; la première phrase après un "
-"moment de silence prend quelques secondes"
-
-msgctxt "SetPageSound|"
-msgid "Performing"
-msgstr "Expressive"
-
-msgctxt "SetPageSound|"
-msgid "Classic"
-msgstr "Classique"
-
-msgctxt "SetPageSound|"
-msgid "Performer"
-msgstr "Interprète"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Copies of real recorded voices; Surprise me switches between Stock and "
-"Indian by the day"
-msgstr ""
-"Copies de vraies voix enregistrées ; Surprends-moi alterne entre D'origine "
-"et Indien selon le jour"
-
-msgctxt "SetPageSound|"
-msgid "Surprise me"
-msgstr "Surprends-moi"
-
-msgctxt "SetPageSound|"
-msgid "Stock"
-msgstr "D'origine"
-
-msgctxt "SetPageSound|"
-msgid "American 1"
-msgstr "Américain 1"
-
-msgctxt "SetPageSound|"
-msgid "American 1, deeper"
-msgstr "Américain 1, plus grave"
-
-msgctxt "SetPageSound|"
-msgid "American 2"
-msgstr "Américain 2"
-
-msgctxt "SetPageSound|"
-msgid "American 2, deeper"
-msgstr "Américain 2, plus grave"
-
-msgctxt "SetPageSound|"
-msgid "Canadian"
-msgstr "Canadien"
-
-msgctxt "SetPageSound|"
-msgid "Scottish"
-msgstr "Écossais"
-
-msgctxt "SetPageSound|"
-msgid "Indian"
-msgstr "Indien"
-
-msgctxt "SetPageSound|"
-msgid "Swearing"
-msgstr "Gros mots"
-
-msgctxt "SetPageSound|"
-msgid "Roasts, joke reactions and sing-alongs with the gloves off"
-msgstr "Vannes, réactions aux blagues et chansons sans retenue"
-
-msgctxt "SetPageSound|"
-msgid "Keeps it clean"
-msgstr "Reste poli"
-
-msgctxt "SetPageSound|"
-msgid "What it may mention"
-msgstr "Ce qu'elle peut mentionner"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Passwords, banking, mail, private chats and private windows are never read"
-msgstr ""
-"Mots de passe, banque, courrier, discussions privées et fenêtres privées ne "
-"sont jamais lus"
-
-msgctxt "SetPageSound|"
-msgid "App only"
-msgstr "App seule"
-
-msgctxt "SetPageSound|"
-msgid "Names"
-msgstr "Noms"
-
-msgctxt "SetPageSound|"
-msgid "Everything"
-msgstr "Tout"
-
-msgctxt "SetPageSound|"
-msgid "What it says"
-msgstr "Ce qu'elle dit"
-
-#, qt-format
-msgctxt "SetPageSound|"
-msgid "%1 of %2 on"
-msgstr "%1 sur %2 activés"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Jokes are unrated and never repeat until the whole bank has been used. "
-"Check-ins and sing-alongs follow \"What it may mention\" above."
-msgstr ""
-"Les blagues sont sans filtre et ne se répètent pas avant d'avoir épuisé "
-"toute la banque. Les petits mots et les chansons suivent « Ce qu'elle peut "
-"mentionner », ci-dessus."
-
-msgctxt "SetPageSound|"
-msgid "Jokes per hour"
-msgstr "Blagues par heure"
-
-msgctxt "SetPageSound|"
-msgid "About how many, at most one line every 5 minutes"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "1"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "2"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "3"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "4"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "6"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Tell me a joke"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "One now, on the HomePod"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Any"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Telling…"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Dark"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Dirty"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "System events"
-msgstr "Événements système"
-
-msgctxt "SetPageSound|"
-msgid "Off"
-msgstr "Désactivé"
-
-msgctxt "SetPageSound|"
-msgid "Short and useful, spoken once when it happens."
-msgstr "Court et utile, dit une fois quand cela arrive."
-
-msgctxt "SetPageSound|"
-msgid "System events is off under What it says, so none of these speak."
-msgstr ""
-"Événements système est désactivé dans Ce qu'elle dit, donc aucun de ceux-ci "
-"ne parle."
-
-msgctxt "SetPageSound|"
 msgid "Input"
 msgstr "Saisie"
 
@@ -53006,6 +52273,10 @@ msgid "Scan, join and forget networks"
 msgstr "Rechercher, rejoindre et oublier des réseaux"
 
 msgctxt "SetPageSound|"
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgctxt "SetPageSound|"
 msgid "Pair headphones, speakers and other devices"
 msgstr "Associez casques, enceintes et autres appareils"
 
@@ -53027,119 +52298,6 @@ msgstr "Ajouter une imprimante et voir ce qui s'imprime"
 
 msgctxt "SetPageSound|"
 msgid "Could not open the media keeps."
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Every hour"
-msgstr "Chaque heure"
-
-msgctxt "SetPageSound|"
-msgid ""
-"The time, the weather where you are right now, and how many emails came in"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Morning and evening"
-msgstr "Matin et soir"
-
-msgctxt "SetPageSound|"
-msgid ""
-"A short briefing the first time you are at the computer each morning, and a "
-"wrap-up in the evening"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Jokes"
-msgstr "Blagues"
-
-msgctxt "SetPageSound|"
-msgid ""
-"A few an hour while you are at the computer, from NYX's 155,000-joke bank: "
-"dark, dirty, all kinds"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Check-ins"
-msgstr "Petits points"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Every 30 to 60 minutes while you are at the computer: a short \"what are you "
-"up to\" and the time of night"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Sing-alongs"
-msgstr "Elle chante"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Now and then it sings a piece of the song playing on this laptop, badly, and "
-"cracks up"
-msgstr ""
-"De temps en temps elle chante un bout de la chanson en cours sur cet "
-"ordinateur, mal, et éclate de rire"
-
-msgctxt "SetPageSound|"
-msgid "A bit of Polish"
-msgstr "Un peu de polonais"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Here and there it says something in Polish, or yells about what you are "
-"doing, laughs, and will not tell you what it meant"
-msgstr ""
-"De temps en temps elle dit quelque chose en polonais, ou crie à propos de ce "
-"que vous faites, rit et refuse de dire ce que ça voulait dire"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Wi-Fi, Bluetooth, storage, updates, a restart needed, heat: pick which in "
-"the card below"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "\"Wi-Fi connected to your network\" when it connects or comes back"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "\"JBL connected\" when a device connects or leaves"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Storage"
-msgstr "Stockage"
-
-msgctxt "SetPageSound|"
-msgid "Warns at 90 percent, again at 95, then not for 12 hours"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Updates waiting"
-msgstr "Mises à jour en attente"
-
-msgctxt "SetPageSound|"
-msgid "How many system and Flatpak updates are waiting, once a day"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Restart needed"
-msgstr "Redémarrage nécessaire"
-
-msgctxt "SetPageSound|"
-msgid ""
-"When the running kernel is older than the installed one, or a core library "
-"was updated"
-msgstr ""
-
-msgctxt "SetPageSound|"
-msgid "Heat"
-msgstr "Chaleur"
-
-msgctxt "SetPageSound|"
-msgid ""
-"Only when truly unusual: hot with nothing running, a throttle, or the hard "
-"limit"
 msgstr ""
 
 msgctxt "SetPageSound|"

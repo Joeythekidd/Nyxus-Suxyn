@@ -397,7 +397,7 @@ Singleton {
         "viewer": "nyxus-viewer", "reader": "nyxus-reader", "help": "nyxus-help",
         "brain": "nyxus-brain", "hardware": "nyxus-control", "clock": "nyxus-clock",
         "monitor": "nyxus-sysmon-gtk", "calculator": "nyxus-calculator",
-        "archive": "nyxus-archive", "cards": "nyxus-cards",
+        "archive": "nyxus-archive",
         "screenshot": "nyxus-screenshot", "settings": "nyxus-settings",
         "text editor": "nyxus-editor", "mail": "nyxus-mail"
     })

@@ -366,10 +366,6 @@ Singleton {
     function openNotes() { notesOpen = true; }
     function toggleNotes() { notesOpen = !notesOpen; }
 
-    property bool cardsOpen: false
-    function openCards() { cardsOpen = true; }
-    function toggleCards() { cardsOpen = !cardsOpen; }
-
     property bool calculatorOpen: false
     function openCalculator() { calculatorOpen = true; }
     function toggleCalculator() { calculatorOpen = !calculatorOpen; }

@@ -21,7 +21,10 @@ if command -v nyxus-arcade-display >/dev/null 2>&1 \
 fi
 
 sleep 3
-if command -v blast-from-the-past >/dev/null 2>&1; then
-  exec blast-from-the-past
+launcher="${NYXUS_ARCADE_LAUNCHER:-}"
+if [ -n "$launcher" ] && command -v "$launcher" >/dev/null 2>&1; then
+  exec "$launcher"
+elif command -v emulationstation >/dev/null 2>&1; then
+  exec emulationstation
 fi
 exit 0

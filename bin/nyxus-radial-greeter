@@ -820,7 +820,7 @@ class Plane(Gtk.ApplicationWindow):
             r_layout.set_attributes(attrs)
             tw = r_layout.get_pixel_extents()[1].width
             # ⚠ MEASURED COLLISION, NOT A HYPOTHETICAL. On a host called
-            # `nyx-cosmic` the two labels sit apart; on `gowski-alienware`
+            # `nyx-box` the two labels sit apart; on `example-laptop`
             # they touch, because the readout is right-aligned to a fixed
             # column and nothing checked whether the left label had already
             # reached it. Photographed on his machine before this guard.
@@ -828,8 +828,8 @@ class Plane(Gtk.ApplicationWindow):
             left_end = (rad * 2 + max(8, 9 * s)) + lw
             avail = m["col"] - left_end - max(12, 14 * s)
             if tw > avail and avail > 0:
-                # Host: gowski-alienware -> GOWSKI. Session: Blast From The
-                # Past -> BLAST. A truncated word still answers the question;
+                # Host: example-laptop -> EXAMPLE. Session: Arcade
+                # Mode -> ARCADE. A truncated word still answers the question;
                 # a 6px word answers nothing.
                 if len(self.sessions) > 1:
                     short = name.split()[0]
@@ -911,7 +911,7 @@ class Plane(Gtk.ApplicationWindow):
         cr.restore()
         # ⚠ THE FIRST VERSION OF THIS FOOTER PRINTED THE HOSTNAME -- which the
         # eyebrow above already falls back to, so the card said
-        # `GOWSKI-ALIENWARE` and then `gowski-alienware` twelve pixels apart.
+        # `EXAMPLE-LAPTOP` and then `example-laptop` twelve pixels apart.
         # Caught by photographing it on his machine, not by reading it.
         #
         # The date is the thing a login screen can say that nothing else on

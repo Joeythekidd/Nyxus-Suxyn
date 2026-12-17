@@ -2,22 +2,11 @@
 iso-builder/*	gowski|cosmic|alienware|100\.64	guards that REFUSE to bake the baker's account/host/tailnet (hygiene builder's tree)
 iso-builder/*	.*	iso-builder is owned by the hygiene builder; its remaining mentions are guards/comments
 bin/nyxus-deleak-home	.*	guard: rewrites baker home paths
-bin/nyxus-radial-greeter	.*	greeter file: protected, not edited by this lane (comment only)
-scripts/install-greeter.sh	.*	greeter-adjacent comment, protected lane
-scripts/ship-drift-allow.txt	homepod	records why the optional helper is not shipped
 quickshell/EmojiList.js	.*	emoji keywords
-quickshell/SetPageSound.qml	homepod|party	HomePod is an Apple product name; the card is hidden unless the optional helper exists
-quickshell/SetPageSecurity.qml	.*	optional integration with a third-party EDR daemon; card hidden unless installed
-quickshell/SetPageServices.qml	.*	never offer actions on the optional EDR units
-quickshell/SetPageLogs.qml	.*	never list the optional EDR units
-quickshell/Launcher.qml	helm	icon tint for an optional extras tile
 tools/harvest.exclude	.*	exclude list
-MAINTAINING.md	.*	maintainer doc, not an end-user doc
 docs/internal/ARCADE-CENTER.md	.*	planning doc, not end-user
-docs/internal/FLOOR-LIBRARY.md	.*	planning doc
 docs/LICENSES-AUDIT.md	.*	audit snapshot
 docs/internal/PACKAGED-DESKTOP-PROPOSAL.md	.*	proposal doc
-docs/RELEASE-CHECKLIST.md	.*	maintainer release log
 iso-builder/*.md	.*	iso-builder docs (hygiene builder)
 *	Joeythekidd	the project's own public repository URL (the maintainer's account name), not a personal path
 bin/nyxus-hwcaps	ideapad	kernel platform-driver name (ideapad_laptop), hardware support
@@ -45,9 +34,3 @@ docs/ASSET-*.md	.*	asset folder names
 docs/internal/FLOOR-LOOK.md	MSI	design doc
 docs/internal/history/*	.*	history log
 scripts/run-tests.known-failures.txt	machines/alienware/	the test id is a repo path under the owner overlay; the runner matches by path
-quickshell/SetLive.qml	homepod	HomePod is an Apple product name; the row is shown only when the optional helper exists
-quickshell/SettingsIndex.qml	homepod	search index entries for the optional HomePod card in Sound (Apple product name; the card is hidden unless the optional helper exists)
-quickshell/SettingsIndex.qml	homepod|party	generated search index of SetPageSound (HomePod card hidden unless the optional helper exists)
-quickshell/SettingsIndex.qml	cerberus	generated search index of SetPageSecurity (optional third-party EDR card, hidden unless installed)
-quickshell/LockNotes.qml	cerberus	icon map for notifications from the optional third-party EDR app
-quickshell/SetTopicBoard.qml	homepod	comment: the work-item tag the picture board was built under

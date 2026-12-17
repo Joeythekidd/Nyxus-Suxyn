@@ -11,13 +11,6 @@ pragma ComponentBehavior: Bound
 // guard, so there is no second lock implementation.
 //
 // Ships from shell/ only (QS_SRC).
-//
-// sec-ids (Q-032, 2026-12-04) · ENDPOINT PROTECTION. Cerberus (the owner's own endpoint
-// protection; display name of the jeTT daemon) is shown READ-ONLY: whether its daemon and its
-// alert bridge are running, since when, and how often they restarted, from `systemctl show`
-// (a read, no password). There is no start / stop / setting here on purpose: the owner starts
-// it himself, and nothing in the shell may change it (Services and Logs leave it out for the
-// same reason).
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -130,57 +123,9 @@ SetPage {
     // a stale answer from before the setting changed elsewhere.
     onReshown: {
         page.refresh();
-        idsProc.running = true;
     }
 
-    Component.onCompleted: { page.refresh(); idsProc.running = true; }
-
-    // ── Cerberus, read-only (sec-ids) ─────────────────────────────────
-    readonly property var idsUnits: [
-        { unit: "jett-daemon.service", title: qsTr("Protection engine") },
-        { unit: "jett-alert-bridge.service", title: qsTr("Alerts") }
-    ]
-    property var ids: ({})              // unit -> { active, sub, since, restarts, known }
-    property bool idsRead: false
-    property bool idsAsked: false      // the button shows Working/Done only for a check the owner asked for
-    readonly property bool idsGreen: page.idsRead && page.idsUnits.every(function (u) {
-        var s = page.ids[u.unit]; return s && s.active === "active"; })
-    readonly property bool idsInstalled: page.idsRead && page.idsUnits.some(function (u) {
-        var s = page.ids[u.unit]; return s && s.known; })
-    function idsSub(u) {
-        var s = page.ids[u.unit];
-        if (!s || !s.known) return qsTr("Not installed");
-        if (s.active !== "active") return qsTr("Not running (%1)").arg(s.sub || s.active);
-        var bits = [qsTr("Running")];
-        if (s.since !== "") bits.push(qsTr("since %1").arg(s.since));
-        bits.push(Number(s.restarts) === 0 ? qsTr("no restarts") : qsTr("%1 restarts").arg(s.restarts));
-        return bits.join(" · ");
-    }
-    Process {
-        id: idsProc
-        command: ["systemctl", "show", "--no-pager", "-p", "Id", "-p", "LoadState", "-p", "ActiveState", "-p", "SubState",
-                  "-p", "ActiveEnterTimestamp", "-p", "NRestarts", "jett-daemon.service", "jett-alert-bridge.service"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                var out = {}, cur = {};
-                var lines = String(text || "").split("\n").concat([""]);
-                for (var i = 0; i < lines.length; ++i) {
-                    var l = lines[i];
-                    if (l.trim() === "") {
-                        if (cur.Id) out[cur.Id] = { known: cur.LoadState === "loaded", active: cur.ActiveState || "",
-                                                    sub: cur.SubState || "", restarts: cur.NRestarts || "0",
-                                                    since: (cur.ActiveEnterTimestamp || "").replace(/^\w+ /, "").replace(/ [A-Z]+$/, "") };
-                        cur = {};
-                        continue;
-                    }
-                    var eq = l.indexOf("=");
-                    if (eq > 0) cur[l.slice(0, eq)] = l.slice(eq + 1);
-                }
-                page.ids = out;
-                page.idsRead = true;
-            }
-        }
-    }
+    Component.onCompleted: page.refresh()
 
     Process {
         id: postureProc
@@ -471,7 +416,6 @@ SetPage {
     function plural(n, one, many) { return Number(n) === 1 ? one : many.arg(n); }
 
     // ══ security-home-1212 · the front page: every protection at a glance, the fix beside it, and a walk-through ══
-    // Nothing here starts, stops or changes the endpoint protection engine: its tile and its step only read.
     property bool setupOpen: false
     property bool setupPending: false
     property string setupAfter: "later"        // what follows a finished walk-through: "scan" | "defs" (download, then scan) | "later"
@@ -484,7 +428,7 @@ SetPage {
     // The tiles are built ONCE (this list never changes); what each one says comes from `tileData` and is re-bound in
     // place. A list that changed with every reading would tear all the tiles down and build them again each time.
     readonly property var areaIds: ({ net: ["firewall", "dns", "macrandom"], dev: ["apparmor", "disk", "secboot"],
-                                      thr: ["scan", "quarantine", "third"], keep: ["updates", "snapshots", "lock"] })
+                                      thr: ["scan", "quarantine", "defs"], keep: ["updates", "snapshots", "lock"] })
     // the four rows' captions, and each tile's `what` (what it is for): captions and prose, not controls to search by name
     readonly property var areaNames: ({ net: qsTr("Network"), dev: qsTr("This computer"), thr: qsTr("Threats"), keep: qsTr("Upkeep") })
     readonly property var tileData: {
@@ -520,22 +464,16 @@ SetPage {
         var thr = [
             { id: "scan", glyph: "search", title: qsTr("Virus scan"), what: qsTr("Looks through downloads and temporary files"),
               state: !page.hemeraPresent ? "idle" : on.scan ? "on" : "attention", line: scanLine,
-              link: "", action: !page.hemeraPresent || on.scan ? "" : page.defsPresent ? qsTr("Scan now") : page.idsInstalled ? qsTr("Download") : "",
+              link: "", action: !page.hemeraPresent || on.scan || !page.defsPresent ? "" : qsTr("Scan now"),
               busy: scanProc.running || defsProc.running, busyText: scanProc.running ? qsTr("Scanning…") : qsTr("Downloading…"), run: page.defsPresent ? "scan" : "defs" },
             { id: "quarantine", glyph: "box", title: qsTr("Quarantine"), what: qsTr("Where found files are held until you decide"),
               state: !page.hemeraPresent ? "idle" : Number(h.awaiting || 0) === 0 ? "on" : "attention",
               line: !page.hemeraPresent ? qsTr("The scanner is not running") : Number(h.awaiting || 0) === 0 ? qsTr("Empty") : qsTr("%1 waiting for you").arg(h.awaiting),
-              link: "", action: "", busy: false, run: "" } ];
-        // the third place: the owner's endpoint protection where it is installed, the scanner's definitions where it is not
-        if (!page.idsInstalled)
-            thr.push({ id: "defs", glyph: "dl", title: qsTr("Virus definitions"), what: qsTr("What the scanner knows to look for"),
-                       state: !page.hemeraPresent ? "idle" : page.defsPresent ? "on" : "attention",
-                       line: !page.hemeraPresent ? qsTr("The scanner is not running") : page.defsPresent ? qsTr("Present") : qsTr("None yet · about 300 MB"),
-                       link: "", action: page.hemeraPresent && !page.defsPresent ? qsTr("Download") : "", busy: defsProc.running, run: "defs" });
-        if (page.idsInstalled)
-            thr.push({ id: "cerberus", glyph: "shieldok", title: qsTr("Cerberus"), what: qsTr("Only you start it · this page only reads it"),
-                       state: page.idsGreen ? "on" : "attention", line: page.idsGreen ? qsTr("Protecting this computer") : qsTr("Not fully running"),
-                       link: "", action: "", busy: false, run: "" });
+              link: "", action: "", busy: false, run: "" },
+            { id: "defs", glyph: "dl", title: qsTr("Virus definitions"), what: qsTr("What the scanner knows to look for"),
+              state: !page.hemeraPresent ? "idle" : page.defsPresent ? "on" : "attention",
+              line: !page.hemeraPresent ? qsTr("The scanner is not running") : page.defsPresent ? qsTr("Present") : qsTr("None yet · about 300 MB"),
+              link: "", action: page.hemeraPresent && !page.defsPresent ? qsTr("Download") : "", busy: defsProc.running, run: "defs" } ];
         var keep = [
             { id: "updates", glyph: "dl", title: qsTr("Updates"), what: qsTr("Security fixes arrive with them"),
               state: d.upgradeDays === "" ? "idle" : on.updates ? "on" : "attention", line: upLine, link: "updates", action: "", busy: false, run: "" },
@@ -548,7 +486,6 @@ SetPage {
               link: "idle", action: "", busy: false, run: "" } ];
         var out = {};
         [net, dev, thr, keep].forEach(function (l) { l.forEach(function (t) { out[t.id] = t; }); });
-        out.third = out.cerberus !== undefined ? out.cerberus : out.defs;      // the third place under Threats
         return out;
     }
     function runFix(run) {
@@ -586,11 +523,6 @@ SetPage {
                           qsTr("Super+L locks it at once"),
                           page.fpState === "enrolled" ? qsTr("A saved fingerprint unlocks it, or your password") : qsTr("Your password unlocks it") ],
                  link: "idle", linkText: qsTr("Open Keep awake") });
-        if (page.idsInstalled)
-            s.push({ id: "cerberus", glyph: "shieldok", kind: "info", title: qsTr("Cerberus"),
-                     why: qsTr("Your own endpoint protection watches programs and the network for attacks."),
-                     lines: [ page.idsGreen ? qsTr("It is running now") : qsTr("It is not fully running now"),
-                              qsTr("Only you start it. This set-up never starts, stops or changes it.") ] });
         return s;
     }
     function finishSetup(p) {
@@ -749,46 +681,6 @@ SetPage {
                 sub: page.lastNote
             }
         } }
-
-    SetCard {
-        // Optional integration: shown only on a machine where that endpoint-protection daemon is installed
-        // (a stranger's install has none, so the card would only say "not installed").
-        visible: page.idsInstalled
-        heading: qsTr("Endpoint protection")
-        tone: page.tone
-        SetRow {
-            // M-18: shown ONLY where the optional engine's service is actually installed
-            // (the owner's machine). A stranger's install never sees "not installed".
-            available: page.idsInstalled
-            icon: "shieldok"
-            title: !page.idsRead ? qsTr("Reading Cerberus")
-                 : !page.idsInstalled ? qsTr("Cerberus is not installed")
-                 : page.idsGreen ? qsTr("Cerberus is protecting this computer")
-                 : qsTr("Cerberus is not fully running")
-            sub: !page.idsRead ? "" : !page.idsInstalled ? qsTr("Endpoint protection watches programs and the network for attacks")
-                 : page.idsGreen ? qsTr("Watching programs and the network; alerts reach you as notifications")
-                 : qsTr("Only you start it: this page only reads its state and never changes it")
-            chip: !page.idsRead || !page.idsInstalled ? "" : (page.idsGreen ? qsTr("Healthy") : qsTr("Check"))
-            chipTone: page.idsGreen ? "ok" : "warn"
-            SetButton {
-                small: true; ghost: true; icon: "refresh"
-                text: qsTr("Check again")
-                busy: idsProc.running && page.idsAsked
-                onClicked: { page.idsAsked = true; idsProc.running = true; }
-            }
-        }
-        Repeater {
-            model: page.idsInstalled ? page.idsUnits : []
-            delegate: SetRow {
-                id: iu
-                required property var modelData
-                icon: (page.ids[iu.modelData.unit] || {}).active === "active" ? "check" : "warn"
-                title: iu.modelData.title
-                sub: page.idsSub(iu.modelData)
-                valueText: iu.modelData.unit
-            }
-        }
-    }
 
     SetCard {
         heading: qsTr("Sign-in and lock")

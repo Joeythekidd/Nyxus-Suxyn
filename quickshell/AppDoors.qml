@@ -48,20 +48,6 @@ Scope {
         function menu(i: int): string { return String(doors.slots.notes.now("menu", [i])); }
     }
     IpcHandler {
-        target: "cards"
-        function ready(): string { return "ready"; }
-        function engage(): string { return String(doors.slots.cards.later("engage", [], "cards")); }
-        function dismiss(): string { return doors.slots.cards.shut("hidden"); }
-        function closeCard(): string { return String(doors.slots.cards.now("closeCard", [])); }
-        function wall(): string { return String(doors.slots.cards.now("wall", [])); }
-        function hot(): string { return String(doors.slots.cards.now("hot", [])); }
-        function catalog(): string { return String(doors.slots.cards.now("catalog", [])); }
-        function needs(): string { return String(doors.slots.cards.now("needs", [])); }
-        function search(q: string): string { return String(doors.slots.cards.now("search", [q])); }
-        function inspect(key: string): string { return String(doors.slots.cards.now("inspect", [key])); }
-        function state(): string { return String(doors.slots.cards.now("state", [])); }
-    }
-    IpcHandler {
         target: "calculator"
         function ready(): string { return "ready"; }
         function engage(): string { return String(doors.slots.calculator.later("engage", [], "calculator")); }

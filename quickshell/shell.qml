@@ -732,7 +732,6 @@ ShellRoot {
     AppSlot { id: qmlsettingsSlot; target: "qmlsettings"; flag: "settingsOpen"; warm: true; bootMs: 16000; src: "Settings.qml" }
     AppSlot { id: conditionSlot; target: "condition"; flag: "conditionOpen"; src: "Condition.qml" }
     AppSlot { id: notesSlot; target: "notes"; flag: "notesOpen"; warm: true; bootMs: 7000; src: "Notes.qml" }
-    AppSlot { id: cardsSlot; target: "cards"; flag: "cardsOpen"; src: "Cards.qml" }
     AppSlot { id: calculatorSlot; target: "calculator"; flag: "calculatorOpen"; src: "Calculator.qml" }
     AppSlot { id: mediaSlot; target: "media"; flag: "mediaOpen"; warm: true; bootMs: 13000; src: "Media.qml" }
     AppSlot { id: filesSlot; target: "files"; flag: "filesOpen"; warm: true; bootMs: 10000; src: "Files.qml" }
@@ -750,7 +749,7 @@ ShellRoot {
     AppSlot { id: brainSlot; target: "brain"; flag: "brainOpen"; src: "Brain.qml" }
     AppSlot { id: hardwareSlot; target: "hardware"; flag: "hardwareOpen"; src: "Hardware.qml" }
     AppSlot { id: sysmonSlot; target: "sysmon"; flag: "sysmonOpen"; src: "Sysmon.qml" }
-    AppDoors { slots: ({ qmlsettings: qmlsettingsSlot, condition: conditionSlot, notes: notesSlot, cards: cardsSlot, calculator: calculatorSlot, media: mediaSlot, files: filesSlot, store: storeSlot, reader: readerSlot, editor: editorSlot, mail: mailSlot, calendar: calendarSlot, viewer: viewerSlot, archive: archiveSlot, weather: weatherSlot, clockapp: clockappSlot, screenshot: screenshotSlot, help: helpSlot, brain: brainSlot, hardware: hardwareSlot, sysmon: sysmonSlot }) }
+    AppDoors { slots: ({ qmlsettings: qmlsettingsSlot, condition: conditionSlot, notes: notesSlot, calculator: calculatorSlot, media: mediaSlot, files: filesSlot, store: storeSlot, reader: readerSlot, editor: editorSlot, mail: mailSlot, calendar: calendarSlot, viewer: viewerSlot, archive: archiveSlot, weather: weatherSlot, clockapp: clockappSlot, screenshot: screenshotSlot, help: helpSlot, brain: brainSlot, hardware: hardwareSlot, sysmon: sysmonSlot }) }
     // Mail works in the background only once there is an account (mail-io.py's list of them); without one it is never built.
     FileView { id: mailAccounts; path: (Quickshell.env("HOME") || "") + "/.config/nyxus/mail/accounts.json"; printErrors: false; blockLoading: true }
     // The focus session's buttons in the flyout and on its toasts: the session itself lives in the Clock app.

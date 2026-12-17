@@ -35,7 +35,7 @@
 #
 # ── WHY THE GREETER NEEDS ITS OWN COPY AT ALL ──────────────────────────────
 # greetd runs the greeter as the `greeter` user, which cannot read
-# /home/gowski. The shell it draws with therefore has to live somewhere
+# /home/<user>. The shell it draws with therefore has to live somewhere
 # world-readable, and /usr/share is that place. The copy is not the mistake;
 # the copy being hand-maintained was.
 #

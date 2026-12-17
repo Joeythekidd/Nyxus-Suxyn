@@ -6,12 +6,12 @@ Scans every git-tracked file under REPO except:
   * internal planning / evidence trees that are not product (listed in SKIP below);
   * lines matched by scripts/personal-allow.txt (path-glob <TAB> regex <TAB> reason).
 Patterns: owner name, baker account, home paths, town, device names, msi:, Helm, jeTT, Cerberus,
-HomePod, tailnet addresses. Exit 0 = clean, 1 = findings.
+HomePod, Kusal, tailnet addresses. Exit 0 = clean, 1 = findings.
 """
 import argparse, fnmatch, os, re, subprocess, sys
 
 # Words too personal to list in a public file (a town, a family name) come from the environment, as one regex.
-PAT = re.compile(os.environ.get("NYX_PERSONAL_WORDS", r"(?!)") + r"|gowski|joseph|/home/(?:gowski|joseph|cosmic)|\bmsi:|\bhelm\b|jett|cerberus|homepod|\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+", re.I)
+PAT = re.compile(os.environ.get("NYX_PERSONAL_WORDS", r"(?!)") + r"|gowski|joseph|/home/(?:gowski|joseph|cosmic)|\bmsi:|\bhelm\b|jett|cerberus|homepod|kusal|\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+", re.I)
 # Machine / nickname words: a DEFAULT or user-visible string naming one of the owner's machines is a finding;
 # a code comment saying where something was measured is narrative and is not.
 SOFT = re.compile(r"\bmsi\b|\bideapad\b|\balienware\b|\bjoey", re.I)

@@ -93,7 +93,8 @@ Item {
     }
 
     function openCabinet() {
-        Quickshell.execDetached(["blast-from-the-past"])
+        var cmd = SettingsStore.stringValue("arcade_launcher", "") || "emulationstation"
+        Quickshell.execDetached([cmd])
     }
 
     function select(r, c) {

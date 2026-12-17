@@ -141,28 +141,6 @@ PanelWindow {
         { name: qsTr("Calendar"),       icon: "nyxus-calendar" ,          exec: "@calendar",              cat: "apps"   },
         { name: qsTr("Weather"),        icon: "nyxus-weather"     ,       exec: "@weather",               cat: "apps"   },
         { name: qsTr("Store"),          icon: "nyxus-store"            ,  exec: "@store",                 cat: "apps"   },
-        // TRK-3756/3757, 2026-09-06 -- the owner's two built apps ("i built a
-        // couple apps i need to make sure those have app icons and that
-        // they are real apps"). Both were sitting on his machine with no
-        // .desktop, no icon and no roster tile -- invisible to Start and to
-        // 13q37's roster check either way. Added here AND to 13q13's ROSTER
-        // in verify-profile.sh, the same two-place addition WIP-306 (Media)
-        // and WIP-461 (Help) made -- a tile here with no roster entry fails
-        // 13q13 as "extra"; a roster entry with no tile here fails 13q37.
-        //
-        // THEY SIT HERE, INSIDE THE apps GROUP, AND NOT AT THE END OF THE
-        // ARRAY. Appended after the tools group on 2026-09-07 they were
-        // present, correct, and drew in the grid's LAST row -- below the
-        // fold of a 240px-floored Flickable, so the first thing the owner
-        // saw after the deploy was a Start menu that still did not show
-        // his apps. Order in this array IS the visible order; a tile the
-        // user has to scroll to find has not been added as far as he is
-        // concerned.
-        { name: qsTr("Cards"),          icon: "nyxus-cards",              exec: "@cards",                 cat: "apps", keys: "pokemon tcg binder collection psa slab one piece cards" },
-        // Security lab: local web apps, each a Chromium app window over a
-        // 127.0.0.1 backend the launcher starts on demand (launch-lib.sh in
-        // ~/.local/share/nyxus-apps). Absolute exec paths, like the TV tiles.
-
         // ONE player: nyxus-media (WIP-306 / TRK-931). Audacious is still
         // packaged (PKG-5, replaceable) but is not a Start tile — two tiles
         // (Media vs Music) is why the owner thought there was no player.
@@ -499,9 +477,6 @@ PanelWindow {
         if (s.indexOf("chromium") >= 0) return Theme.azure;
         if (s.indexOf("thunderbird") >= 0 || s.indexOf("nyxus-mail") >= 0 || s === "@mail") return Theme.plumLit;
         if (s.indexOf("ghostty") >= 0) return Theme.litLook[4];
-        if (s.indexOf("helm") >= 0) return Theme.plumFill;
-        if (s.indexOf("nyxus-cards") >= 0) return Theme.swGoldGlow;
-        if (s.indexOf("gen-studio") >= 0) return Theme.plumLit;
         if (s.indexOf("hardware") >= 0 || s.indexOf("control") >= 0)
             return Theme.swGoldGlow;
         if (s.indexOf("sysmon") >= 0) return Theme.swPrime;
@@ -1469,13 +1444,6 @@ PanelWindow {
         }
         if (root.isSettingsExec(cmd)) {
             root.openQmlSettings("");
-            return;
-        }
-        if (cmd === "@cards" || String(cmd || "").indexOf("nyxus-cards") !== -1
-                || String(cmd || "").indexOf("nyxus_cards") !== -1) {
-            Bus.launcherOpen = false;
-            Bus.openCards();
-            Bus.appLaunched();
             return;
         }
         if (cmd === "@notes" || String(cmd || "").indexOf("nyxus-notes") !== -1

@@ -5,14 +5,14 @@ import "NyxOpen.js" as NyxOpen
 import QtQuick
 import QtQuick.Layouts
 
-// Movies world. Official Midnight Society stills only. Never yt-dlp.
-// Shelves come from ~/ToonCabinet/index.html; FloorHub hides the door if it is missing.
+// Movies world. Local cabinet stills only. Never yt-dlp.
+// Shelves come from ~/Videos/Cabinet/index.html (or floor_cabinet_dir); FloorHub hides the door if it is missing.
 Item {
     id: page
     focus: visible
 
-    // Setting floor_cabinet_dir (settings.json) overrides; else $HOME/ToonCabinet.
-    readonly property string cabinetRoot: SettingsStore.stringValue("floor_cabinet_dir", "") || ((Quickshell.env("HOME") || "") + "/ToonCabinet")
+    // Setting floor_cabinet_dir (settings.json) overrides; else $HOME/Videos/Cabinet.
+    readonly property string cabinetRoot: SettingsStore.stringValue("floor_cabinet_dir", "") || ((Quickshell.env("HOME") || "") + "/Videos/Cabinet")
     readonly property string kioskPath: page.cabinetRoot + "/index.html"
     readonly property string stillRoot: "file://" + page.cabinetRoot + "/posters/"
     readonly property int posterW: 200
@@ -25,7 +25,7 @@ Item {
     signal backRequested()
 
     // The shelves are read from the cabinet itself (index.html cards), so the
-    // page only ever shows what is really in ~/ToonCabinet. There is no
+    // page only ever shows what is really in the cabinet directory. There is no
     // watch-progress source on this machine, so there is no "Continue
     // watching" row and no progress bars: a `watched` fraction on an item
     // would be drawn, but nothing supplies one.

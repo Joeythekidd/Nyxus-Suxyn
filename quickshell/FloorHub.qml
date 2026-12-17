@@ -22,7 +22,7 @@ Item {
         { id: "movies", title: qsTr("Movies"), sub: qsTr("80s & 90s SHOWS"),   ink: Theme.icePlumGlow },
         { id: "music",  title: qsTr("Music"),  sub: qsTr("YOUR LIBRARY"),      ink: Theme.iceCyan }
     ]
-    // Movies only exists when ~/ToonCabinet/index.html does.
+    // Movies only exists when the cabinet index.html does (default ~/Videos/Cabinet).
     readonly property var worlds: hub.allWorlds.filter(function (w) {
         return w.id !== "movies" || hub.cabinetOk
     })
@@ -41,7 +41,7 @@ Item {
     Process {
         id: cabinetCheck
         running: false
-        command: ["test", "-f", (SettingsStore.stringValue("floor_cabinet_dir", "") || ((Quickshell.env("HOME") || "") + "/ToonCabinet")) + "/index.html"]
+        command: ["test", "-f", (SettingsStore.stringValue("floor_cabinet_dir", "") || ((Quickshell.env("HOME") || "") + "/Videos/Cabinet")) + "/index.html"]
         onExited: function (code) { hub.cabinetOk = (code === 0) }
     }
     Component.onCompleted: cabinetCheck.running = true

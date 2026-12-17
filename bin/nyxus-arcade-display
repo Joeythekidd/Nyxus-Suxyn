@@ -3,7 +3,7 @@
 
 The arcade was pinned to the literal name `HDMI-A-1` in two places: a
 `windowrule` in hypr/conf.d/nyxus-arcade.conf and a `hyprctl keyword monitor`
-call in blast-from-the-past. On the machine this was built on that is the TV.
+call in the arcade launcher. On the machine this was built on that is the TV.
 Everywhere else it is a guess, and a wrong one fails QUIETLY — `hyprctl
 keyword` happily accepts a monitor name that does not exist, returns success
 and does nothing, so the cabinet wheel just renders at 4K and is unreadable

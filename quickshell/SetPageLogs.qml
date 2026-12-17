@@ -11,10 +11,7 @@ pragma ComponentBehavior: Bound
 //       terminal colour codes stripped.
 //   journalctl -F _SYSTEMD_UNIT / -F _SYSTEMD_USER_UNIT
 //       the unit picker — units that have actually logged, not every unit
-//       file on disk. jeTT / Cerberus / Hades units are left out of the
-//       picker (owner: do not touch jeTT); their lines still appear in the
-//       unfiltered view, because hiding log lines would make the error count
-//       disagree with the journal itself.
+//       file on disk.
 //   journalctl -b -p 3 -o json | wc -l
 //       "Errors since boot" — one JSON object per entry, so lines = entries.
 //
@@ -201,7 +198,7 @@ SetPage {
                 var usr = cut >= 0 ? t.substring(cut + 6).split("\n") : [];
                 function keep(n) {
                     n = n.trim();
-                    return n !== "" && !/jett|cerberus|hades/i.test(n)
+                    return n !== ""
                         && !/^(session-|run-|init\.scope)/.test(n)
                         && !/@[0-9]/.test(n) && !/^dbus-:/.test(n);
                 }
