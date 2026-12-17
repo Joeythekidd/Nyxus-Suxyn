@@ -174,7 +174,6 @@ _NYX = {  # qs ipc call nyxus <fn>
 }
 _CMDS = [  # (regex on the command line, words, group)
     (r"nyxus-dream", "Dream mode (ambient screen)", "Look"),
-    (r"nyxus-house carry", "House: carry the window to another room", "TV and house"),
     # audit b3 (2026-12-02): the window switcher and snap layouts
     (r"nyxus-alttab next-app", "Switch between the windows of this app", "Windows"),
     (r"nyxus-alttab prev-app", "Switch between the windows of this app (backwards)", "Windows"),
@@ -226,10 +225,6 @@ _CMDS = [  # (regex on the command line, words, group)
     (r"nyxus-galaxy-pulse", "Galaxy pulse", "Look"),
     (r"nyxus-beat toggle", "Beat reaction on / off", "Look"),
     (r"nyxus-sound toggle", "Interface sounds on / off", "Sound and screen"),
-    (r"nyxus-games-tv", "TV: games", "TV and house"), (r"nyxus-neon-tv", "TV: neon visualizer", "TV and house"),
-    (r"nyxus-pi-input", "TV: switch to the Pi", "TV and house"), (r"nyxus-tv-board", "TV: board", "TV and house"),
-    (r"nyxus-tv-input", "TV: switch input", "TV and house"),
-    (r"recording_hotkey", "Remote: record", "Apps"), (r"mimir-toggle", "Librarian (Mimir) on / off", "Apps"),
     (r"wpctl set-mute @DEFAULT_AUDIO_SOURCE@", "Mute the microphone", "Sound and screen"),
     (r"loginctl lock-session|hyprlock|nyxus-lock\b", "Lock the screen", "System"),
     (r"nyxus-clipboard", "Clipboard history", "Apps"),

@@ -13,7 +13,9 @@ FENCE=0; [ "${1:-}" = "--fence" ] && { FENCE=1; shift; }
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${1:-$HERE/..}" && pwd)"
 QROOT="$ROOT"; [ -f "$ROOT/shell.qml" ] || { [ -f "$ROOT/quickshell/shell.qml" ] && QROOT="$ROOT/quickshell"; }
-TMP="$(mktemp -d "${TMPDIR:-$HOME/.nyxus/agent-state/scratch}/check-all.XXXXXX")" || exit 2
+_tmpbase="${TMPDIR:-$HOME/.nyxus/agent-state/scratch}"
+[ -d "$_tmpbase" ] || _tmpbase="/tmp"
+TMP="$(mktemp -d "$_tmpbase/check-all.XXXXXX")" || exit 2
 trap 'rm -rf "$TMP"' EXIT
 FAIL=0; fail(){ echo "FAIL  $*"; FAIL=$((FAIL+1)); }
 cd "$ROOT" || exit 2

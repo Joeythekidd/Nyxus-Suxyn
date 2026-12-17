@@ -7,7 +7,9 @@ bad = 0
 def ok(c, m):
     global bad
     print(("PASS " if c else "FAIL ") + m); bad += 0 if c else 1
-with tempfile.TemporaryDirectory(dir=os.path.expanduser("~/.nyxus/agent-state/scratch")) as d:
+_scr = os.path.expanduser("~/.nyxus/agent-state/scratch")
+_tdir = os.environ.get("NYX_TEST_TMP") or os.environ.get("TMPDIR") or (_scr if os.path.isdir(_scr) else tempfile.gettempdir())
+with tempfile.TemporaryDirectory(dir=_tdir) as d:
     home = pathlib.Path(d) / "newuser"
     for dd, src in (("dunst", "dunst/dunstrc"), ("qt5ct", "qt5ct/qt5ct.conf"), ("qt6ct", "qt6ct/qt6ct.conf")):
         t = home / ".config" / dd; t.mkdir(parents=True); (t / pathlib.Path(src).name).write_text((repo / src).read_text())

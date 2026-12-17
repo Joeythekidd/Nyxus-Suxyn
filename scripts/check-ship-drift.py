@@ -93,33 +93,95 @@ def host_builtins():
 
 def strip_qml(src):
     """Blank comments (keep offsets/lines); return (code_without_strings, code_with_strings)."""
-    def blank(m):
-        return re.sub(r"[^\n]", " ", m.group(0))
-    out, i, n = [], 0, len(src)
-    # walk once so `//` inside strings and quotes inside comments are handled correctly
-    while i < n:
-        c = src[i]
-        if src.startswith("//", i):
-            j = src.find("\n", i)
-            j = n if j < 0 else j
-            out.append(" " * (j - i)); i = j
-        elif src.startswith("/*", i):
-            j = src.find("*/", i + 2)
-            j = n if j < 0 else j + 2
-            out.append(re.sub(r"[^\n]", " ", src[i:j])); i = j
-        elif c in "\"'`":
-            j = i + 1
-            while j < n and src[j] != c:
-                if src[j] == "\\":
+    n = len(src)
+
+    def scan_template(start):
+        s_parts = ["`"]
+        no_parts = ['""']
+        j = start + 1
+        while j < n:
+            ch = src[j]
+            if ch == "\\":
+                step = 2 if j + 1 < n else 1
+                seg = src[j:j + step]
+                s_parts.append(seg)
+                if "\n" in seg:
+                    no_parts.append("\n" * seg.count("\n"))
+                j += step
+            elif ch == "`":
+                s_parts.append("`")
+                return j + 1, "".join(s_parts), "".join(no_parts)
+            elif ch == "$" and j + 1 < n and src[j + 1] == "{":
+                sub = scan_range(j + 2, stop_brace=True)
+                if sub is not None:
+                    end_expr, es, eno = sub
+                    s_parts.append("${" + es + "}")
+                    no_parts.append("${" + eno + "}")
+                    j = end_expr
+                else:
+                    s_parts.append("$")
                     j += 1
-                elif src[j] == "\n" and c != "`":
-                    break
+            else:
+                s_parts.append(ch)
+                if ch == "\n":
+                    no_parts.append("\n")
                 j += 1
-            out.append(src[i:j + 1]); i = j + 1
-        else:
-            out.append(c); i += 1
-    with_strings = "".join(out)
-    no_strings = re.sub(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'|`(?:\\.|[^`\\])*`', lambda m: '""' + "\n" * m.group(0).count("\n"), with_strings)
+        return None
+
+    def scan_range(i, stop_brace=False):
+        out_s, out_no = [], []
+        brace_depth = 1 if stop_brace else 0
+        # walk once so `//` inside strings, quotes inside comments, and multi-line backticks are handled accurately
+        while i < n:
+            c = src[i]
+            if src.startswith("//", i):
+                j = src.find("\n", i)
+                j = n if j < 0 else j
+                sp = " " * (j - i)
+                out_s.append(sp); out_no.append(sp); i = j
+            elif src.startswith("/*", i):
+                j = src.find("*/", i + 2)
+                j = n if j < 0 else j + 2
+                bl = re.sub(r"[^\n]", " ", src[i:j])
+                out_s.append(bl); out_no.append(bl); i = j
+            elif c in "\"'":
+                j = i + 1
+                while j < n and src[j] != c:
+                    if src[j] == "\\":
+                        j += 2
+                        continue
+                    if src[j] == "\n":
+                        break
+                    j += 1
+                if j < n and src[j] == c:
+                    tok = src[i:j + 1]
+                    out_s.append(tok)
+                    out_no.append('""' + "\n" * tok.count("\n"))
+                    i = j + 1
+                else:
+                    out_s.append(c); out_no.append(c); i += 1
+            elif c == "`":
+                res = scan_template(i)
+                if res is not None:
+                    end_t, ts, tno = res
+                    out_s.append(ts); out_no.append(tno); i = end_t
+                else:
+                    out_s.append(c); out_no.append(c); i += 1
+            elif stop_brace and c == "{":
+                brace_depth += 1
+                out_s.append(c); out_no.append(c); i += 1
+            elif stop_brace and c == "}":
+                brace_depth -= 1
+                if brace_depth == 0:
+                    return i + 1, "".join(out_s), "".join(out_no)
+                out_s.append(c); out_no.append(c); i += 1
+            else:
+                out_s.append(c); out_no.append(c); i += 1
+        if stop_brace:
+            return None
+        return i, "".join(out_s), "".join(out_no)
+
+    _, with_strings, no_strings = scan_range(0, stop_brace=False)
     return no_strings, with_strings
 
 

@@ -259,7 +259,7 @@ Singleton {
     function carry() {
         if (!enabled) return "off";
         carryProc.command = ["sh", "-c",
-            "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; exec nyxus-house carry"];
+            "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; command -v nyxus-house >/dev/null 2>&1 || exit 0; exec nyxus-house carry"];
         carryProc.running = true;
         return "ok";
     }
@@ -322,7 +322,7 @@ Singleton {
             if (event.name === "closewindow" && rooms.carrying !== "" && gone !== ""
                 && rooms.carrying.indexOf(gone) >= 0) {
                 dropProc.command = ["sh", "-c",
-                    "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; exec nyxus-house carry --drop"];
+                    "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; command -v nyxus-house >/dev/null 2>&1 || exit 0; exec nyxus-house carry --drop"];
                 dropProc.running = true;
             }
         }
@@ -341,7 +341,7 @@ Singleton {
     function applyWallpaper() {
         if (!anyOverride) return;
         wallProc.command = ["sh", "-c",
-            "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; exec nyxus-house wallsync"];
+            "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; command -v nyxus-house >/dev/null 2>&1 || exit 0; exec nyxus-house wallsync"];
         wallProc.running = true;
     }
     Process { id: wallProc; running: false }
@@ -355,7 +355,7 @@ Singleton {
         if (!enabled) return "off";
         if (wsOfRoom(name) === 0) return "no such room";
         shelfProc.command = ["sh", "-c",
-            "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; exec nyxus-house shelf \"$1\" \"$2\"",
+            "export PATH=\"$HOME/.local/bin:/usr/local/bin:$PATH\"; command -v nyxus-house >/dev/null 2>&1 || exit 0; exec nyxus-house shelf \"$1\" \"$2\"",
             "rooms", name, String(n)];
         shelfProc.running = true;
         return "ok";

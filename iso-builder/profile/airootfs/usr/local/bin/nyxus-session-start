@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # NYXUS — SDDM/display-manager → Hyprland session entrypoint
-# © 2026 JOSEPH A. SIERENGOWSKI · NYX-J5W-2026-SIERENGOWSKI-LOCKED
+# Nyxus Suxyn — session launcher
 #
 # Called by ~/.local/share/wayland-sessions/nyxus-hyprland.desktop
 # (or /usr/share/wayland-sessions/nyxus-hyprland.desktop on the ISO).
@@ -235,7 +235,7 @@ fi
 # exports HERE, behind "lspci saw NVIDIA". That was still too coarse: ANY
 # NVIDIA present (the dGPU next to an AMD iGPU, or an NVIDIA HDMI-audio
 # function a bare `grep nvidia` would match) welded VA-API to nvidia, so the
-# Alienware APU's mesa/radeonsi decode never ran. Classify from
+# integrated APU's mesa/radeonsi decode never ran. Classify from
 # `nyxus-gpu-probe --json` (the support matrix — do not restate it here).
 # Policy, computed from the vendors the probe named:
 #   · no NVIDIA GPU → Mesa defaults; do not export LIBVA_DRIVER_NAME=nvidia

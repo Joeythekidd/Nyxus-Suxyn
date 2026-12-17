@@ -84,13 +84,18 @@ SetPage {
         // purpose (the preview session's dev copy of nyxus-house). That is
         // the exact shape of the TRK-3367 trap — a stale preview copy
         // silently shadowing the shipped tool — so it is normalized to the
-        // batch's shipped-first rule, argv through `env` and never a shell
-        // (a room name is text a person typed). A dev session that wants
+        // batch's shipped-first rule via `env`. Args (such as a room name)
+        // are passed strictly as argv parameters to `"$@"` (never interpolated
+        // into the shell string), while `command -v` exits 0 cleanly when
+        // the optional personal helper is absent. A dev session that wants
         // its checkout copy says so explicitly with NYXUS_BIN_DIR; nothing
         // prefers a shadow by default any more.
         var cmd = ["env", "PATH="
                    + (Quickshell.env("NYXUS_BIN_DIR") || "/usr/local/bin")
-                   + ":" + Quickshell.env("PATH"), "nyxus-house"];
+                   + ":" + Quickshell.env("PATH"),
+                   "sh", "-c",
+                   "command -v nyxus-house >/dev/null 2>&1 || exit 0; exec nyxus-house \"$@\"",
+                   "_"];
         houseProc.command = cmd.concat(args);
         page.lastResult = "";
         page.lastOk = true;
