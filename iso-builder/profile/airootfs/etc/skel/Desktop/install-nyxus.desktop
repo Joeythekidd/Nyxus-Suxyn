@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Nyxus Suxyn
+Comment=Install this live image to disk
+Exec=pkexec /usr/local/bin/nyxus-install-live
+TryExec=/usr/local/bin/nyxus-install-live
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;

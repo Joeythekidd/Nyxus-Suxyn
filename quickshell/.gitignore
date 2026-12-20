@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.bak*
+.claude/
+
+# leftover backup folders (archived to ~/Nyxus-Archive/quickshell-leftovers-1212, repo-tidy-1212)
+.setpage-bak-*/
+.tape-bak-*/

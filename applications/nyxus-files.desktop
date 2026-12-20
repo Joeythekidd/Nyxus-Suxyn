@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+GenericName=File Manager
+Comment=Glass file manager
+Exec=nyxus-files %f
+TryExec=nyxus-files
+Icon=nyxus-files
+Terminal=false
+Categories=System;FileTools;FileManager;Utility;
+MimeType=inode/directory;
+Keywords=NYXUS;files;folders;explorer;finder;
+StartupNotify=false
+X-NYXUS-Module=files

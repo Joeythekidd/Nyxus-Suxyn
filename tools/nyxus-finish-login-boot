@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# RETIRED. The 2026-09-11 login/boot pass hung after splash with no TTY.
+# This name stays so a shell history `sudo nyxus-finish-login-boot` cannot
+# arm Quickshell greetd again. It only restores @ from snapshot 169.
+#
+# Moved out of bin/ 2026-09-17 (audit). bin/ is installed wholesale into every
+# user's ~/.local/bin, and this pair is machine-specific recovery for ONE
+# lockout on ONE disk — SECURITY.md already said they live in tools/. The bin/
+# copy of nyxus-repair-at-root was byte-identical to the one here, so nothing
+# was lost by dropping it. Resolved as a sibling now rather than through PATH,
+# because tools/ is deliberately not on it.
+exec "$(dirname "$(readlink -f "$0")")/nyxus-repair-at-root" "$@"

@@ -1,0 +1,203 @@
+#!/usr/bin/python3 -I
+"""nyxus-pkgsign-makepkg -- makepkg for the Store's REVIEWED AUR builds: build as usual, then sign.
+(sec-sigs, Q-032 fix round 1: D3 + D4)
+
+The Store runs the AUR helper with `--makepkg <this program>` ONLY for a build the person
+reviewed on the Store's review sheet, and puts the sha256 of the PKGBUILD they were shown in
+NYXUS_PKGSIGN_REVIEWED. For every makepkg call the helper makes, this program:
+
+  1. refuses unless ./PKGBUILD (or -p FILE) is the reviewed one. Q-032c fix round (D1):
+       * the helper's FIRST call for a build folder (yay's `--verifysource`, before makepkg can
+         have rewritten anything) must be EXACTLY the reviewed bytes (plain sha256). Those bytes
+         are then kept as the build folder's PRISTINE copy, owner-only, in a folder for this one
+         Store transaction (NYXUS_PKGSIGN_RUN, a fresh random id from the Store). A
+         `--verifysource` call is always held to the exact bytes;
+       * a later call passes with exactly those bytes, or when `nyxus-pkgsign check` says the
+         file is makepkg's own pkgver=/pkgrel= update of the pristine copy AND bash says the
+         pristine copy defines a real pkgver() function (see nyxus-pkgsign review_check). The
+         pristine copy is only believed when its own sha256 is the reviewed one.
+     An AUR dependency (its own, unreviewed script) or a recipe that changed after the review is
+     never even sourced: makepkg runs the top level of a PKGBUILD for every call, --packagelist
+     included;
+  2. runs the real makepkg with the arguments it was given and the person's OWN environment.
+     GNUPGHOME is NOT changed, so the check of the developers' source signatures
+     (validpgpkeys) uses the person's own keyring, exactly as a plain makepkg would (D3: the
+     old makepkg.conf block exported the signing folder as GNUPGHOME and broke that check);
+  3. after a successful BUILD call, signs the package files it made with
+     `nyxus-pkgsign sign --pkgbuild ... --reviewed ...`, which uses the signing key's own
+     folder for that one gpg call only.
+
+pacman (LocalFileSigLevel = Required) then installs the reviewed build and nothing else that
+was built on this computer: a manual `makepkg` / `yay` build is not signed (D4).
+
+Test hooks: NYXUS_MAKEPKG (the real makepkg), NYXUS_PKGSIGN (the signing tool),
+NYXUS_PKGSIGN_STATE (the folder for the pristine copies; default $XDG_RUNTIME_DIR/nyxus-pkgsign).
+Exit: makepkg's own code; 4 = not the reviewed PKGBUILD; 3 = signing failed.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+
+MAKEPKG = os.environ.get("NYXUS_MAKEPKG") or shutil.which("makepkg", path="/usr/bin:/bin") or "/usr/bin/makepkg"
+PKGSIGN = os.environ.get("NYXUS_PKGSIGN") or "/usr/local/bin/nyxus-pkgsign"
+
+# calls that build nothing: no package file to sign afterwards
+NO_BUILD_LONG = {"--packagelist", "--printsrcinfo", "--verifysource", "--nobuild", "--geninteg",
+                 "--allsource", "--source", "--version", "--help"}
+NO_BUILD_SHORT = set("ogSVh")
+
+
+# Q-032c fix round (D1): the check itself lives in ONE place, `nyxus-pkgsign check` (no copy of it
+# here); this program only pins the exact reviewed bytes and keeps the pristine copy.
+_RUN = re.compile(r"[0-9a-f]{32}")
+
+
+def plain_sha(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()
+
+
+def state_root() -> str:
+    env = os.environ.get("NYXUS_PKGSIGN_STATE")
+    if env:
+        return env
+    rt = os.environ.get("XDG_RUNTIME_DIR")
+    if rt and os.path.isdir(rt):
+        return os.path.join(rt, "nyxus-pkgsign")
+    return os.path.join(os.path.expanduser("~"), ".cache", "nyxus", "pkgsign-review")
+
+
+def _private_dir(path: str) -> bool:
+    """Make `path` (0700) if needed; True only if it is a real folder of ours nobody else can write."""
+    try:
+        os.makedirs(path, mode=0o700, exist_ok=True)
+        st = os.lstat(path)
+    except OSError:
+        return False
+    return stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() and not (st.st_mode & 0o077)
+
+
+def pristine_path(pb: str) -> str:
+    """The pristine copy's path for this build folder in this Store transaction ('' = no transaction id:
+    then only the exact reviewed bytes pass)."""
+    run = os.environ.get("NYXUS_PKGSIGN_RUN", "")
+    if not _RUN.fullmatch(run):
+        return ""
+    folder = os.path.realpath(os.path.dirname(os.path.abspath(pb)))
+    root, rundir = state_root(), os.path.join(state_root(), run)
+    if not (_private_dir(root) and _private_dir(rundir)):
+        return ""
+    return os.path.join(rundir, hashlib.sha256(folder.encode()).hexdigest()[:40] + ".PKGBUILD")
+
+
+def keep_pristine(path: str, raw: bytes) -> bool:
+    """Write the exact reviewed bytes as the folder's pristine copy (0400, atomic)."""
+    tmp = "%s.%d.tmp" % (path, os.getpid())
+    try:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o400)
+        with os.fdopen(fd, "wb") as f:
+            f.write(raw)
+        os.replace(tmp, path)
+        return True
+    except OSError as e:
+        say("could not keep the pristine copy of the build script (%s)" % e)
+        return False
+
+
+def say(msg: str) -> None:
+    sys.stderr.write("==> Nyxus: %s\n" % msg)
+    sys.stderr.flush()
+
+
+def pkgbuild_path(args: list[str]) -> str:
+    for i, a in enumerate(args):
+        if a == "-p" and i + 1 < len(args):
+            return args[i + 1]
+        if a.startswith("-p") and not a.startswith("--") and len(a) > 2:
+            return a[2:]
+    return "PKGBUILD"
+
+
+def builds(args: list[str]) -> bool:
+    skip = False
+    for a in args:
+        if skip:
+            skip = False
+            continue
+        if a == "-p":
+            skip = True
+            continue
+        if a.startswith("--"):
+            if a.split("=", 1)[0] in NO_BUILD_LONG:
+                return False
+        elif a.startswith("-") and len(a) > 1:
+            if set(a[1:].split("p", 1)[0]) & NO_BUILD_SHORT:
+                return False
+    return True
+
+
+def main(args: list[str]) -> int:
+    reviewed = {h.strip().lower() for h in os.environ.get("NYXUS_PKGSIGN_REVIEWED", "").split(",") if h.strip()}
+    pb = pkgbuild_path(args)
+    try:
+        with open(pb, "rb") as f:
+            text = f.read()
+    except OSError as e:
+        say("cannot read %s (%s)" % (pb, e))
+        return 4
+    name = os.path.basename(os.path.dirname(os.path.abspath(pb))) or "this package"
+    refuse = ("%s was not built: its build script is not the one you reviewed in the Store. "
+              "If it is another AUR package this one needs, install that one from the Store first "
+              "(each build script is reviewed on its own)." % name)
+    pp = pristine_path(pb)
+    sha = plain_sha(text)
+    if sha in reviewed:
+        # exactly the reviewed bytes: (re)pin them as this folder's pristine copy for this transaction
+        if pp and not keep_pristine(pp, text):
+            pp = ""
+    else:
+        if "--verifysource" in args:
+            # the helper's first call: makepkg has rewritten nothing yet, so only the exact bytes pass
+            say(refuse + " (It changed before the build started.)")
+            return 4
+        if not pp or not os.path.isfile(pp):
+            say(refuse)
+            return 4
+        try:
+            with open(pp, "rb") as f:
+                sha = plain_sha(f.read())
+        except OSError:
+            sha = ""
+        if sha not in reviewed:
+            say(refuse)
+            return 4
+        chk = subprocess.run([PKGSIGN, "check", "--pkgbuild", pb, "--reviewed", sha, "--pristine", pp],
+                             capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        if chk.returncode != 0 or chk.stdout.strip() != "vcs-rewrite":
+            say(refuse + " (%s)" % (chk.stderr.strip().splitlines() or ["check failed"])[-1].replace("nyxus-pkgsign: refused: ", ""))
+            return 4
+    r = subprocess.run([MAKEPKG, *args])
+    if r.returncode != 0 or not builds(args):
+        return r.returncode
+    # which files did that build make (the reviewed PKGBUILD is sourced once more, read-only)
+    lst = subprocess.run([MAKEPKG, "--packagelist", "-p", pb], capture_output=True, text=True)
+    files = [ln.strip() for ln in lst.stdout.splitlines() if ln.strip() and os.path.isfile(ln.strip())]
+    if lst.returncode != 0 or not files:
+        say("the build finished but its package files were not found, so nothing was signed")
+        return 3
+    s = subprocess.run([PKGSIGN, "sign", "--pkgbuild", pb, "--reviewed", sha,
+                        *(["--pristine", pp] if pp and os.path.isfile(pp) else []), *files])
+    if s.returncode != 0:
+        say("signing failed (nyxus-pkgsign exit %d); pacman will refuse the unsigned files" % s.returncode)
+        return 3
+    say("signed %d reviewed package file(s) for %s" % (len(files), name))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Verify a Nyxus Suxyn ISO before you write it to a stick.
+
+    nyxus-iso-verify nyxus-suxyn-2026.09.16-x86_64.iso
+
+WHAT THIS CAN AND CANNOT TELL YOU
+---------------------------------
+A checksum you downloaded from the same place as the ISO only proves the
+download did not corrupt. It cannot tell you the file is the one we built,
+because anyone who could replace the ISO could replace the checksum beside
+it. That is not a hypothetical objection to a nicety — it is the entire
+reason signatures exist, and it is why this tool reports integrity and
+authenticity as two separate answers instead of one green tick.
+
+  integrity     sha256 / BLAKE2 match the sums shipped with the image
+  authenticity  a GPG signature over the image verifies against a key you
+                already trust
+
+Integrity without authenticity is the normal case for an unsigned build.
+This tool says so in plain words rather than implying more than it knows.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+OK = "  ok   "
+BAD = " FAIL  "
+SKIP = " skip  "
+WARN = " warn  "
+
+
+def human(n: int) -> str:
+    step = 1024.0
+    size = float(n)
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if size < step:
+            return f"{size:.1f} {unit}" if unit != "B" else f"{int(size)} B"
+        size /= step
+    return f"{size:.1f} PiB"
+
+
+def digest(path: Path, algo: str, progress: bool = True) -> str:
+    """Hash a multi-gigabyte file without reading it into memory."""
+    h = hashlib.new(algo)
+    total = path.stat().st_size
+    done = 0
+    chunk = 8 * 1024 * 1024
+    with path.open("rb") as fh:
+        while True:
+            block = fh.read(chunk)
+            if not block:
+                break
+            h.update(block)
+            done += len(block)
+            if progress and total:
+                pct = done * 100 // total
+                print(f"\r  hashing {algo}: {pct:3d}%", end="", file=sys.stderr, flush=True)
+    if progress and total:
+        print("\r" + " " * 28 + "\r", end="", file=sys.stderr)
+    return h.hexdigest()
+
+
+def read_sum_file(path: Path) -> str | None:
+    """First whitespace-separated field of a `sha256sum`-style file."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return None
+    return text.split()[0] if text else None
+
+
+def check_sum(iso: Path, suffix: str, algo: str, results: list[tuple[str, str]]) -> None:
+    sums = iso.with_name(iso.name + suffix)
+    if not sums.exists():
+        results.append((SKIP, f"{algo}: no {sums.name} beside the image"))
+        return
+    expected = read_sum_file(sums)
+    if not expected:
+        results.append((BAD, f"{algo}: {sums.name} is empty or unreadable"))
+        return
+    actual = digest(iso, algo)
+    if actual == expected:
+        results.append((OK, f"{algo} matches {sums.name}"))
+    else:
+        results.append((BAD, f"{algo} MISMATCH\n"
+                             f"           expected {expected}\n"
+                             f"           actual   {actual}"))
+
+
+def check_signature(iso: Path, results: list[tuple[str, str]]) -> bool:
+    sig = iso.with_name(iso.name + ".sig")
+    if not sig.exists():
+        results.append((SKIP, "signature: none shipped with this image"))
+        return False
+    if shutil.which("gpg") is None:
+        results.append((WARN, "signature: present, but gpg is not installed"))
+        return False
+    proc = subprocess.run(["gpg", "--verify", str(sig), str(iso)],
+                          capture_output=True, text=True)
+    detail = (proc.stderr or "").strip().splitlines()
+    tail = "\n           ".join(detail[-3:]) if detail else ""
+    if proc.returncode == 0:
+        results.append((OK, f"signature verifies\n           {tail}"))
+        return True
+    results.append((BAD, f"signature DID NOT verify\n           {tail}"))
+    return False
+
+
+def show_buildinfo(iso: Path) -> dict[str, str]:
+    info_path = iso.with_name(iso.name + ".buildinfo")
+    if not info_path.exists():
+        return {}
+    info: dict[str, str] = {}
+    for line in info_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        info[key.strip()] = value.strip()
+    return info
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Verify a Nyxus Suxyn ISO.")
+    ap.add_argument("iso", type=Path, help="path to the .iso file")
+    ap.add_argument("--quiet", action="store_true", help="only print the verdict")
+    args = ap.parse_args()
+
+    iso: Path = args.iso
+    if not iso.is_file():
+        print(f"nyxus-iso-verify: not a file: {iso}", file=sys.stderr)
+        return 2
+
+    if not args.quiet:
+        print(f"\n  {iso.name}")
+        print(f"  {human(iso.stat().st_size)}\n", flush=True)
+
+    results: list[tuple[str, str]] = []
+    check_sum(iso, ".sha256", "sha256", results)
+    check_sum(iso, ".b2", "blake2b", results)
+    signed = check_signature(iso, results)
+
+    info = show_buildinfo(iso)
+    if info:
+        results.append((OK, f"build record: commit {info.get('git_commit', '?')}, "
+                            f"{info.get('package_count', '?')} packages, "
+                            f"archiso {info.get('archiso_version', '?')}"))
+        if info.get("git_dirty") == "YES":
+            results.append((WARN, "built from a DIRTY working tree — the commit "
+                                  "in the record does not fully describe this image"))
+        recorded = info.get("sha256")
+        if recorded:
+            sums = read_sum_file(iso.with_name(iso.name + ".sha256"))
+            if sums and recorded != sums:
+                results.append((BAD, "the .buildinfo and .sha256 disagree about "
+                                     "this image — one of them is not from this build"))
+    else:
+        results.append((SKIP, "build record: no .buildinfo beside the image"))
+
+    for status, message in results:
+        print(f"  [{status}] {message}")
+
+    failed = any(status == BAD for status, _ in results)
+    integrity = any(status == OK and "matches" in msg for status, msg in results)
+
+    print()
+    if failed:
+        print("  VERDICT: DO NOT USE THIS IMAGE.")
+        print("  Something did not match. Re-download it; if it fails again, say so.")
+        return 1
+    if not integrity:
+        print("  VERDICT: nothing could be checked.")
+        print("  No checksum files were found next to the image, so this tool has")
+        print("  no opinion about it. That is not the same as the image being fine.")
+        return 1
+    if signed:
+        print("  VERDICT: integrity OK, signature OK.")
+        print("  The image is intact and was signed by the key gpg reports above.")
+        print("  That last part is only worth anything if you already trust that key.")
+        return 0
+    print("  VERDICT: integrity OK, authenticity UNKNOWN.")
+    print("  The image matches the checksum shipped beside it, so the download is")
+    print("  not corrupt. It is unsigned, so this cannot prove the image is the one")
+    print("  we built — anyone able to replace the ISO could replace the checksum")
+    print("  too. Get the checksum from a second, independent place if it matters.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

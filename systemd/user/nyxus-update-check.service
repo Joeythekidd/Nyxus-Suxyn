@@ -1,0 +1,23 @@
+[Unit]
+Description=NYXUS update check (notifies when packages are waiting)
+Documentation=man:checkupdates(8)
+# A notification with no notification daemon is a no-op, and the desktop's
+# daemon comes up with the graphical session.
+After=graphical-session.target
+# Switched off by the user with:
+#   touch ~/.config/nyxus/update-check.disabled
+ConditionPathExists=!%h/.config/nyxus/update-check.disabled
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nyxus-update-check
+# `notify-send -A` implies --wait: the process stays alive until the person
+# dismisses the notification or clicks the button. That is deliberate — it
+# is what makes "Open Store" work without this script running a DBus main
+# loop — so it must NOT be killed by a short timeout. systemd would
+# otherwise SIGTERM it out from under an unread notification.
+TimeoutStartSec=infinity
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=null
+StandardError=journal

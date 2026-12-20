@@ -1,0 +1,45 @@
+# menu-confirm-allow.txt — the REVIEWED exceptions to "a destructive row asks first" (popups-safety 2026-11-28).
+# Read by tools/gate-menu-confirm.sh. One line per row:  KIND|file|label (one of its string literals)|reason
+#   SKIP   a danger:true row that acts on ONE press: it must ALSO say confirm: false, why: "<reason>" in its
+#          literal, and the reason must be one of MenuModel.SKIP_WHY (recoverable, reference, closes-window,
+#          asks-itself). Without both, MenuModel.needsConfirm asks anyway at run time.
+#   SAFE   a row the gate's word lists call destructive-looking that is NOT dangerous by the rule (so it
+#          needs no flag at all). Reason: free text.
+#   TRAIL  the same for a row's second action (the x): tip text, reason.
+# The rule (the lead's definition for the owner; he will review it): dangerous = irreversibly loses user
+# data, settings or session state, or changes power state. NOT dangerous: lock, sleep, close a window,
+# move to Trash (recoverable), remove from a sidebar/queue, hide. A row that only OPENS its own question
+# (a sheet, a second menu, the Store page) asks there, so it does not ask twice ("asks-itself").
+# Any new line here is a decision the owner can see in review; the gate fails on a stale line.
+
+# ── closes a window (the app asks about its own unsaved work) ──
+SKIP|AppWindow.qml|Close|closes-window
+SKIP|TaskView.qml|Close window|closes-window
+SKIP|Tasks.qml|Close window|closes-window
+SKIP|Tasks.qml|Yes, close them all|closes-window
+# ── only opens its own question ──
+SKIP|Tasks.qml|Close all %1 windows…|asks-itself
+SKIP|Files.qml|Delete permanently…|asks-itself
+SKIP|Files.qml|Empty Trash…|asks-itself
+SKIP|Viewer.qml|Move to Trash|asks-itself
+SKIP|CalendarApp.qml|Delete|asks-itself
+# ── recoverable / a reference only ──
+SKIP|Files.qml|Move to Trash|recoverable
+SKIP|Notes.qml|Move to Trash|recoverable
+SKIP|Files.qml|Remove from sidebar|reference
+# ── destructive-looking words, not dangerous by the rule (no flag, one press) ──
+SAFE|ContextMenu.qml|Move to Trash|desktop file to the Trash (recoverable); lead ruling: stays one press, unflagged
+SAFE|Media.qml|Remove from queue|removes a queue entry, the song itself stays (reference); lead ruling: one press
+SAFE|Sysmon.qml|End task|only opens Sysmon's own confirm sheet (askAction "term")
+SAFE|Sysmon.qml|Force quit|only opens Sysmon's own confirm sheet (askAction "kill")
+SAFE|Launcher.qml|Uninstall…|only opens the Store's Installed page; the Store asks before removing (Launcher.qml comment)
+
+# ── the session-end flow asks itself (sess-logout-confirm, 2026-12-04) ──
+# Log out / Restart / Shut down open SessionEnd.qml's confirm card (60 s countdown, Esc = Cancel, inhibitors
+# listed), then every app is asked to close so it can save. The card IS the question: no second press here.
+SKIP|PowerMenu.qml|Log out|asks-itself
+SKIP|PowerMenu.qml|Restart|asks-itself
+SKIP|PowerMenu.qml|Shut down|asks-itself
+SKIP|PowerMenu.qml|Restart to firmware settings|asks-itself
+SKIP|FlyCard.qml|Restart|asks-itself
+SKIP|FlyCard.qml|Shut down|asks-itself

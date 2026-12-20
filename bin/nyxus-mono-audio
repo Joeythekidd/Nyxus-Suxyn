@@ -1,0 +1,67 @@
+#!/bin/bash
+# nyxus-mono-audio — Mono audio (Settings > Accessibility, m-42): both ears hear the same mixed-down sound.
+#
+#   nyxus-mono-audio on | off | status | apply
+#
+# How: a PipeWire loopback. Its capture side is a MONO virtual sink ("Mono audio") that becomes the default output,
+# so PipeWire itself down-mixes every stereo stream (L+R) into that one channel as it enters; its playback side is
+# that one channel (MONO) sent to whatever the default output was before, which spreads it to both speakers.
+# (r2, verify D2: a stereo capture side copied FL only and dropped the right channel completely, because
+# pw-loopback maps channel by channel. Measured now: a left-only and a right-only tone both reach L and R.)
+# Because it feeds the previous default (for example the EasyEffects Deep Bass sink) instead of replacing it, the
+# existing sound chain stays intact. At login, if the last target was EasyEffects and it is not up yet, it waits
+# for it (up to 20 s) rather than bypassing Deep Bass for the whole session (HF7).
+# `off` makes the previous default the default again and ends the loopback. `apply` reads settings.json
+# (mono_audio) and does on/off to match; the session runs it once at login.
+# State: $XDG_STATE_HOME/nyxus/mono-audio.{pid,prev}. Plays no sound of its own.
+set -u
+ST="${XDG_STATE_HOME:-$HOME/.local/state}/nyxus"; PIDF="$ST/mono-audio.pid"; PREV="$ST/mono-audio.prev"
+SINK=nyxus_mono_sink; EE=easyeffects_sink
+mkdir -p "$ST"
+loop_pid() { local p; p=$(cat "$PIDF" 2>/dev/null) || return 1
+    [ -n "$p" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "pw-loopback.*$SINK" && echo "$p"; }
+default_sink() { pactl get-default-sink 2>/dev/null; }
+has_sink() { pactl list short sinks 2>/dev/null | grep -q "[[:space:]]$1[[:space:]]"; }
+is_on() { loop_pid >/dev/null && pactl list short sinks 2>/dev/null | grep -q "[[:space:]]${SINK}[[:space:]]"; }
+turn_on() {
+    is_on && return 0
+    command -v pw-loopback >/dev/null || { echo "nyxus-mono-audio: pw-loopback is missing" >&2; return 1; }
+    local cur; cur=$(default_sink) || true
+    local last; last=$(cat "$PREV" 2>/dev/null) || true
+    if [ "$last" = "$EE" ] && [ "$cur" != "$EE" ] && [ "$cur" != "$SINK" ]; then
+        for _ in {1..40}; do has_sink "$EE" && break; sleep 0.5; done
+        has_sink "$EE" && cur=$EE
+    fi
+    [ -n "$cur" ] && [ "$cur" != "$SINK" ] && printf '%s\n' "$cur" > "$PREV"
+    local tgt; tgt=$(cat "$PREV" 2>/dev/null)
+    [ -n "$tgt" ] || { echo "nyxus-mono-audio: no output device to feed" >&2; return 1; }
+    # -m [MONO]: the loopback itself is one channel. The capture side is a MONO sink, so PipeWire down-mixes each
+    # stereo stream into it (both channels kept); the MONO playback side is up-mixed to both speakers.
+    setsid -f pw-loopback -n nyxus-mono -m '[MONO]' \
+        --capture-props="media.class=Audio/Sink node.name=$SINK node.description=Mono-audio audio.position=[MONO]" \
+        --playback-props="node.name=nyxus_mono_out node.passive=true audio.position=[MONO] target.object=$tgt" \
+        >/dev/null 2>&1 </dev/null &
+    for _ in {1..40}; do
+        pactl list short sinks 2>/dev/null | grep -q "[[:space:]]${SINK}[[:space:]]" && break; sleep 0.1; done
+    pactl list short sinks 2>/dev/null | grep -q "[[:space:]]${SINK}[[:space:]]" || { echo "nyxus-mono-audio: the mono sink did not appear" >&2; return 1; }
+    # the pw-loopback whose command line carries our sink name
+    local pid; for pid in $(ps -o pid= -C pw-loopback); do
+        tr '\0' ' ' < /proc/$pid/cmdline | grep -q "$SINK" && echo "$pid" > "$PIDF"; done
+    pactl set-default-sink "$SINK"
+}
+turn_off() {
+    local prev; prev=$(cat "$PREV" 2>/dev/null)
+    [ "$(default_sink)" = "$SINK" ] && [ -n "$prev" ] && pactl set-default-sink "$prev"
+    local p; p=$(loop_pid) && kill "$p"
+    rm -f "$PIDF"
+}
+case "${1:-status}" in
+    on) turn_on ;;
+    off) turn_off ;;
+    status) if is_on; then echo on; else echo off; fi ;;
+    apply) want=$(python3 -I -c 'import json,os,sys
+try: print("on" if json.load(open(os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),"nyxus","settings.json"))).get("mono_audio") is True else "off")
+except (OSError,ValueError): print("off")')
+        if [ "$want" = on ]; then turn_on; else is_on && turn_off; true; fi ;;
+    *) echo "usage: nyxus-mono-audio on|off|status|apply" >&2; exit 2 ;;
+esac

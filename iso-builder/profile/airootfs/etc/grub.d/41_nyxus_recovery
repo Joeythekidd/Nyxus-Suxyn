@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# /etc/grub.d/41_nyxus_recovery — the "Nyxus Suxyn (recovery)" boot menu on an
+# INSTALLED system (the live ISO has its own Safe Mode entries in
+# iso-builder/nyx-profile/grub/grub.cfg + syslinux.cfg; this file never runs
+# there). grub-mkconfig runs it after 10_linux; Calamares' bootloader module
+# runs grub-mkconfig at install time, and `nyxus-recover grub` re-runs it.
+#
+# WHAT IT EMITS — one submenu, three entries (rev 2026-08-22):
+#
+#   Nyxus Suxyn (recovery)  >
+#     Safe-mode desktop (minimal shell, no effects)
+#         graphical target, `nyxus.safemode=1`. greetd starts as normal, the
+#         wayland session's Exec=nyxus-session-start greps the flag and execs
+#         nyxus-hypr-launch → `Hyprland --config conf.d/nyxus-safemode.conf`
+#         (no Quickshell, no blur/animations, dunst + a terminal, Super+Ctrl+R
+#         reboots). Same mechanism the live ISO's Safe Mode uses; before this
+#         revision the installed entry booted multi-user.target with the
+#         display manager MASKED, so nothing ever read the flag.
+#     Safe-mode desktop without the GPU driver (nomodeset)
+#         the same plus `nomodeset` — for a broken GPU driver / black screen.
+#     Recovery console (root shell, no desktop)
+#         `systemd.unit=rescue.target nomodeset`. A root shell (the installer
+#         set the root password — Calamares users.conf setRootPassword: true).
+#         /etc/systemd/system/rescue.service.d/nyxus-recover.conf prints the
+#         banner that says "type nyxus-recover"; that CLI is the menu.
+#
+#   Every entry carries `nyxus.recover=1` so a tool can tell a recovery boot
+#   from a normal one, and NONE carries quiet/splash: a recovery boot shows
+#   its messages.
+#
+# HOW THE COMMAND LINE IS BUILT — derived, never typed (two bugs this
+# revision fixes were both "typed a path that is only right on ext4"):
+#   · kernel + initramfs: newest vmlinuz-* in /boot with a matching
+#     initramfs-<ver>.img (version_sort, like 10_linux); the path is made
+#     GRUB-relative with make_system_path_relative_to_its_root, so on the
+#     default btrfs `@` layout it is /@/boot/vmlinuz-linux — the old entry
+#     said /boot/vmlinuz-linux and GRUB could not have found the kernel;
+#   · root=: the 10_linux rule (UUID unless GRUB says the device is the
+#     only stable name); on btrfs `rootflags=subvol=<root subvol>` is added
+#     exactly as 10_linux adds it — the old entry lacked it, so even a found
+#     kernel would have mounted the top-level volume and found no /sbin/init;
+#   · inherited flags: GRUB_CMDLINE_LINUX_DEFAULT + GRUB_CMDLINE_LINUX with
+#     the cosmetic tokens removed (quiet splash loglevel= rd.udev.log_priority=
+#     vt.global_cursor_default= systemd.show_status= rd.systemd.show_status=).
+#     Calamares writes `cryptdevice=…` (FDE) and `resume=…` (hibernate) into
+#     GRUB_CMDLINE_LINUX_DEFAULT, so they flow into every recovery entry from
+#     the one place those lanes write them — this file names neither;
+#   · early microcode: GRUB_EARLY_INITRD_LINUX_STOCK/CUSTOM, as grub-mkconfig
+#     exports them (fallback: intel-ucode.img / amd-ucode.img if present);
+#   · the `search --fs-uuid` preamble: prepare_grub_to_access_device on
+#     GRUB_DEVICE_BOOT, so a separate /boot partition works.
+#
+# TESTABLE WITHOUT ROOT: NYXUS_GRUB_MKCONFIG_LIB points at a
+# shim that defines the three lib functions without grub-probe, and
+# NYXUS_RECOVERY_BOOT_DIR points at a directory of fake kernels. Nothing else
+# is test-only; the generated text goes through grub-script-check.
+#
+# Run after a change:    sudo grub-mkconfig -o /boot/grub/grub.cfg
+set -e
+# grub-mkconfig_lib (sourced below) reads these three; shellcheck cannot follow the non-constant source.
+# shellcheck disable=SC2034
+prefix="/usr"
+# shellcheck disable=SC2034
+exec_prefix="/usr"
+# shellcheck disable=SC2034
+datarootdir="/usr/share"
+
+. "${NYXUS_GRUB_MKCONFIG_LIB:-/usr/share/grub/grub-mkconfig_lib}"
+
+BOOT_DIR="${NYXUS_RECOVERY_BOOT_DIR:-/boot}"
+
+# ── 1. the kernel and its initramfs ────────────────────────────────────────
+# Newest first (version_sort -r, the same sort 10_linux uses). A vmlinuz with
+# no matching initramfs is skipped, never guessed at.
+_list=""
+for _k in "${BOOT_DIR}"/vmlinuz-*; do
+  [ -e "${_k}" ] || continue
+  grub_file_is_not_garbage "${_k}" && _list="${_list} ${_k}"
+done
+KERNEL=""
+INITRD=""
+# The build ships the stock `linux` kernel; prefer it by name when it is
+# bootable, because version_sort on Arch's PACKAGE-named images would put
+# vmlinuz-linux-lts ahead of vmlinuz-linux (measured) -
+# and recovery should boot the kernel the normal entry boots.
+if [ -f "${BOOT_DIR}/vmlinuz-linux" ] && [ -f "${BOOT_DIR}/initramfs-linux.img" ]; then
+  KERNEL="${BOOT_DIR}/vmlinuz-linux"
+  INITRD="initramfs-linux.img"
+fi
+for _k in $(echo "${_list}" | tr ' ' '\n' | grep -v '^$' | version_sort -r); do
+  [ -n "${KERNEL}" ] && break
+  _ver="${_k##*/vmlinuz-}"
+  if [ -f "${BOOT_DIR}/initramfs-${_ver}.img" ]; then
+    KERNEL="${_k}"
+    INITRD="initramfs-${_ver}.img"
+    break
+  fi
+done
+if [ -z "${KERNEL}" ]; then
+  echo "41_nyxus_recovery: no vmlinuz-* with a matching initramfs in ${BOOT_DIR} — no recovery entries" >&2
+  exit 0
+fi
+KBASE="${KERNEL##*/}"
+
+# GRUB's view of the boot directory: /@/boot on the btrfs @ layout, /boot on a
+# plain ext4 root, / when /boot is its own partition. Never the Linux path.
+REL_DIR="$(make_system_path_relative_to_its_root "${BOOT_DIR}")"
+REL_DIR="${REL_DIR%/}"
+
+# ── 2. root= ────────────────────────────────────────────────────────────────
+# The 10_linux decision, verbatim in spirit: UUID unless GRUB cannot give one
+# or the device is an abstraction whose UUID the kernel cannot resolve alone.
+: "${GRUB_DISABLE_LINUX_PARTUUID=true}"
+if ( [ "x${GRUB_DEVICE_UUID:-}" = "x" ] && [ "x${GRUB_DEVICE_PARTUUID:-}" = "x" ] ) \
+    || ( [ "x${GRUB_DISABLE_LINUX_UUID:-}" = "xtrue" ] \
+        && [ "x${GRUB_DISABLE_LINUX_PARTUUID}" = "xtrue" ] ) \
+    || ( ! test -e "/dev/disk/by-uuid/${GRUB_DEVICE_UUID:-}" \
+        && ! test -e "/dev/disk/by-partuuid/${GRUB_DEVICE_PARTUUID:-}" ) \
+    || ( test -e "${GRUB_DEVICE:-}" && uses_abstraction "${GRUB_DEVICE}" lvm ); then
+  ROOT_ARG="${GRUB_DEVICE:-}"
+elif [ "x${GRUB_DEVICE_UUID:-}" = "x" ] \
+    || [ "x${GRUB_DISABLE_LINUX_UUID:-}" = "xtrue" ]; then
+  ROOT_ARG="PARTUUID=${GRUB_DEVICE_PARTUUID}"
+else
+  ROOT_ARG="UUID=${GRUB_DEVICE_UUID}"
+fi
+if [ -z "${ROOT_ARG}" ]; then
+  echo "41_nyxus_recovery: grub-mkconfig gave no root device — no recovery entries" >&2
+  exit 0
+fi
+
+SUBVOL_ARG=""
+case "x${GRUB_FS:-}" in
+  xbtrfs)
+    _rootsubvol="$(make_system_path_relative_to_its_root /)"
+    _rootsubvol="${_rootsubvol#/}"
+    if [ "x${_rootsubvol}" != x ]; then
+      SUBVOL_ARG="rootflags=subvol=${_rootsubvol}"
+    fi
+    ;;
+esac
+
+# ── 3. the flags the normal entry carries, minus the cosmetics ─────────────
+strip_cosmetic() {
+  local _t _out=""
+  for _t in "$@"; do
+    case "${_t}" in
+      quiet|splash|loglevel=*|rd.udev.log_priority=*|vt.global_cursor_default=*|systemd.show_status=*|rd.systemd.show_status=*|udev.log_level=*) ;;
+      *) _out="${_out} ${_t}" ;;
+    esac
+  done
+  printf '%s' "${_out# }"
+}
+# shellcheck disable=SC2086
+INHERIT="$(strip_cosmetic ${GRUB_CMDLINE_LINUX_DEFAULT:-} ${GRUB_CMDLINE_LINUX:-})"
+
+# ── 4. early microcode ──────────────────────────────────────────────────────
+EARLY=""
+for _i in ${GRUB_EARLY_INITRD_LINUX_STOCK:-intel-ucode.img amd-ucode.img} ${GRUB_EARLY_INITRD_LINUX_CUSTOM:-}; do
+  if [ -e "${BOOT_DIR}/${_i}" ]; then
+    EARLY="${EARLY} ${REL_DIR}/${_i}"
+  fi
+done
+
+# ── 5. the search preamble (separate /boot, LVM, the lot) ──────────────────
+PREPARE=""
+if [ -n "${GRUB_DEVICE_BOOT:-}" ]; then
+  PREPARE="$(prepare_grub_to_access_device "${GRUB_DEVICE_BOOT}" | grub_add_tab | grub_add_tab)"
+fi
+
+# ── 6. emit ─────────────────────────────────────────────────────────────────
+CLASS="--class nyxus --class gnu-linux --class gnu --class os --class recovery"
+BASE_ARGS="root=${ROOT_ARG} rw ${SUBVOL_ARG} ${INHERIT} nyxus.recover=1"
+BASE_ARGS="$(printf '%s' "${BASE_ARGS}" | tr -s ' ')"
+
+# $1 = id  $2 = title  $3 = extra args  $4 = the echo line
+emit_entry() {
+  printf "\tmenuentry '%s' %s \$menuentry_id_option '%s' {\n" "$(echo "$2" | grub_quote)" "${CLASS}" "$1"
+  if [ -n "${PREPARE}" ]; then
+    printf '%s\n' "${PREPARE}"
+  fi
+  printf "\t\techo\t'%s'\n" "$(echo "$4" | grub_quote)"
+  printf '\t\tlinux\t%s/%s %s %s\n' "${REL_DIR}" "${KBASE}" "${BASE_ARGS}" "$3"
+  printf "\t\techo\t'Loading initial ramdisk ...'\n"
+  printf '\t\tinitrd\t%s%s/%s\n' "${EARLY# }${EARLY:+ }" "${REL_DIR}" "${INITRD}"
+  printf '\t}\n'
+}
+
+printf "submenu 'Nyxus Suxyn (recovery)' %s \$menuentry_id_option 'nyxus-recovery' {\n" "${CLASS}"
+emit_entry 'nyxus-recovery-safemode' \
+  'Safe-mode desktop (minimal shell, no effects)' \
+  'nyxus.safemode=1' \
+  'Nyxus Suxyn: loading the safe-mode desktop ...'
+emit_entry 'nyxus-recovery-safemode-nomodeset' \
+  'Safe-mode desktop without the GPU driver (nomodeset)' \
+  'nyxus.safemode=1 nomodeset' \
+  'Nyxus Suxyn: loading the safe-mode desktop without the GPU driver ...'
+emit_entry 'nyxus-recovery-console' \
+  'Recovery console (root shell, no desktop)' \
+  'systemd.unit=rescue.target nomodeset' \
+  'Nyxus Suxyn: loading the recovery console (log in as root, then type nyxus-recover) ...'
+printf '}\n'

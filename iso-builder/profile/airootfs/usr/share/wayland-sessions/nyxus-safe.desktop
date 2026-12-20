@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Nyxus Suxyn (safe mode)
+Comment=Nyxus Suxyn without startup apps, desktop widgets or your own shortcuts, to fix what stops the desktop from working
+Exec=nyxus-session-start --safe
+Type=Application
+DesktopNames=Hyprland
+Keywords=nyxus;suxyn;safe;recovery;troubleshoot;

@@ -1,0 +1,14 @@
+[Unit]
+Description=Weekly Nyxus trust notices
+ConditionPathExists=!%h/.config/nyxus/trust-watch.disabled
+
+[Timer]
+# After Hemera's Sunday 03:00 full scan (nyxus-hemera-scan.timer).
+OnCalendar=Sun *-*-* 04:30:00
+Persistent=true
+RandomizedDelaySec=1h
+AccuracySec=15min
+
+[Install]
+# timers.target — same trap nyxus-update-check.timer documents.
+WantedBy=timers.target

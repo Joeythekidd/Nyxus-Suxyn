@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Calendar
+GenericName=Calendar and Agenda
+Comment=Events and your month — glass Calendar, same look as the widgets
+Exec=nyxus-calendar
+TryExec=nyxus-calendar
+Icon=nyxus-calendar
+Terminal=false
+Categories=Office;Calendar;
+Keywords=NYXUS;NYX;Calendar;agenda;events;dates;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=calendar

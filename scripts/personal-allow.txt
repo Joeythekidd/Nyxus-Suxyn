@@ -1,0 +1,34 @@
+# check-personal.py allowlist: path-glob<TAB>regex<TAB>reason
+iso-builder/*	cosmic|alienware|100\.64	guards that REFUSE to bake the baker's account/host/tailnet (hygiene builder's tree)
+iso-builder/*	.*	iso-builder is owned by the hygiene builder; its remaining mentions are guards/comments
+bin/nyxus-deleak-home	.*	guard: rewrites baker home paths
+quickshell/EmojiList.js	.*	emoji keywords
+tools/harvest.exclude	.*	exclude list
+docs/internal/ARCADE-CENTER.md	.*	planning doc, not end-user
+docs/LICENSES-AUDIT.md	.*	audit snapshot
+docs/internal/PACKAGED-DESKTOP-PROPOSAL.md	.*	proposal doc
+iso-builder/*.md	.*	iso-builder docs (hygiene builder)
+*	Joeythekidd	the project's own public repository URL (the maintainer's account name), not a personal path
+bin/nyxus-hwcaps	ideapad	kernel platform-driver name (ideapad_laptop), hardware support
+libexec/nyxus-hwcaps-root	ideapad	kernel platform-driver name, hardware support
+quickshell/Hardware.qml	msi[-_]	kernel driver names (msi-ec, msi_wmi_platform)
+quickshell/hardware-io.py	msi-ec	kernel driver name
+quickshell/SettingsCatalog.qml	msi	vendor search keyword (msi, dell, asus)
+quickshell/mail-io.py	\.msi	file extension
+quickshell/notes-io.py	\.msi	file extension
+opt/nyxus/nyxus_sentry.py	jett	built-in safe default protecting a security daemon's data from ever being suggested for clearing
+tests/*	.*	hardware-model fixtures and owner-step package tests
+scripts/test-*	.*	hardware-model fixtures
+quickshell/tests/*	.*	test fixtures
+tools/harvest.list	machines/alienware	harvest targets inside machines/
+scripts/check-assets.py	from-msi	asset folder name
+packaging/quickshell/README.md	MSI	build note
+opt/hyprland-0.56.2/README	MSI	build note
+bin/nyxus-compositor-gpu	Alienware	docstring: where the behaviour was measured
+quickshell/media-mpris.py	Alienware|MSI	docstring: where the behaviour was observed
+CONTRIBUTING.md	Alienware	honest statement of the development machine
+docs/ISO.md	Alienware|from-msi	tested-hardware table (honest)
+docs/TEST-MATRIX.md	.*	test matrix names the machines
+docs/ASSET-*.md	.*	asset folder names
+docs/internal/history/*	.*	history log
+scripts/run-tests.known-failures.txt	machines/alienware/	the test id is a repo path under the owner overlay; the runner matches by path

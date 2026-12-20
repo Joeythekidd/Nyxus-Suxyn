@@ -1,0 +1,13 @@
+# social: social networks and chat (optional; off unless chosen)
+facebook.com
+instagram.com
+tiktok.com
+snapchat.com
+twitter.com
+x.com
+reddit.com
+discord.com
+twitch.tv
+tumblr.com
+pinterest.com
+omegle.com

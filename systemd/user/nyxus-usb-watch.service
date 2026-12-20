@@ -1,0 +1,104 @@
+[Unit]
+Description=USB plug-in/removal toast notifier
+Documentation=file:///opt/nyxus/nyxus_usb_watch.py
+# Ordering only — inert while nothing pushes graphical-session.target, and
+# correct if something ever does. See the [Install] note; that block, not
+# this one, is what decides whether the unit runs at all.
+After=graphical-session.target
+PartOf=graphical-session.target
+# ⚠ SCOPING, not permissions. Found on the 2026-08-17 boot audit: at 15:04:09
+# this unit failed for the `greeter` user with
+#   Failed at step CACHE_DIRECTORY … /.cache: Permission denied
+# and the temptation is to chase the permission. Do not. The [Install] note
+# below is the cause: the wants-symlink is the system-wide
+# /etc/systemd/user/default.target.wants/ one, i.e. `systemctl --global
+# enable`, so EVERY user manager starts this — including system accounts.
+# greetd's greeter is uid 963 (<= SYS_UID_MAX 999) and its home is literally
+# `/`, so CacheDirectory=nyxus resolves $XDG_CACHE_HOME to `/.cache` and
+# root-owned `/` refuses it. A USB plug-in toast for the login greeter is
+# meaningless anyway; the unit should never have been reached.
+#
+# ConditionUser=!@system is the narrow fix: `@system` is true when the service
+# manager's uid is in the system range, `!` negates, so real users (uid >=
+# UID_MIN 1000) run it and every system account skips it as a clean
+# "condition failed" — not a failure, and no red in `systemctl --failed`.
+# Verified empirically rather than from the man page, as uid 1000:
+#   systemd-analyze condition 'ConditionUser=!@system'  -> succeeded (exit 0)
+#   systemd-analyze condition 'ConditionUser=@system'   -> failed    (exit 1)
+#
+# Why not the alternatives:
+#   · Dropping CacheDirectory= for a path that always exists trades one bug
+#     for two: it discards the hard-won reasoning in the [Service] block
+#     below (ProtectHome=read-only makes ~/.cache read-only, so only
+#     CacheDirectory= works), and it does not scope anything — greeter would
+#     still run a pointless udev watcher, just silently.
+#   · ConditionPathIsWritable=%h/.cache describes the symptom, not the rule.
+#     It would also start the unit for any future system account that happens
+#     to own a writable home, which is the same bug wearing a disguise.
+#   · "Stop shipping it via /etc/skel" does not apply — this unit is NOT in
+#     the skel (that premise is wrong; see the [Install] note). Moving it to
+#     the skel would in fact FIX the greeter case for the wrong reason and
+#     lose `--global` enablement for users created after install.
+ConditionUser=!@system
+
+[Service]
+Type=simple
+# nyxus_*.py files land in /opt/nyxus and are exposed via the
+# ~/.nyxus → /opt/nyxus skel symlink (see iso-builder/build-iso.sh).
+ExecStart=/usr/bin/python3 /opt/nyxus/nyxus_usb_watch.py
+Restart=on-failure
+RestartSec=5
+# Confine: this only needs to read udev events and exec notify-send.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+# ⚠ CacheDirectory=, NOT `ReadWritePaths=%h/.cache/nyxus`. Found 2026-08-15
+# (CC) while making this unit start for the first time — the sandbox was
+# never exercised before, because nothing ever started the unit.
+#
+# `~/.cache/nyxus` does not exist on a fresh install: it is not in the skel
+# and neither build-iso.sh nor customize_airootfs.sh creates it. A bare
+# ReadWritePaths= pointed at a path that does not exist is FATAL — systemd
+# fails the namespace setup and the unit dies before ExecStart. And even if
+# it survived that, ProtectHome=read-only makes `~/.cache` read-only, so
+# nyxus_usb_watch.py's `LOG_DIR.mkdir(parents=True, exist_ok=True)` at
+# import time (line 26) would raise PermissionError and the daemon would
+# exit — with Restart=on-failure, forever.
+#
+# CacheDirectory=nyxus is systemd's own answer: for a user unit it creates
+# $XDG_CACHE_HOME/nyxus (= ~/.cache/nyxus; nothing in this build overrides
+# XDG_CACHE_HOME) BEFORE the namespace is built, and grants it read-write
+# even under ProtectHome=. The script's mkdir then becomes the no-op it
+# always thought it was.
+#
+# This is the shape the class fix was most likely to ship broken in: the
+# target was correct, the symlink resolved, both gates were green, and the
+# daemon would have failed at every login on a real machine.
+CacheDirectory=nyxus
+PrivateTmp=true
+
+[Install]
+# ⚠ default.target, NOT graphical-session.target. WIP-529 / GAP-943.
+#
+# Same class defect and the same one mechanism as nyxus-crashd.service:
+# this build launches Hyprland directly, nothing ever pushes
+# graphical-session.target, and a user unit wanting it is installed and
+# never started. nyxus-update-check.timer documents the working pattern
+# with timers.target; default.target is its service-side equivalent — the
+# user manager reaches it at login unaided.
+#
+# Safe here because the watcher needs no Wayland handle: it reads udev
+# events and shells out to notify-send over the session bus. It ships in
+# /usr/lib/systemd/user/ rather than the skel, so its wants-symlink is the
+# system-wide one at /etc/systemd/user/default.target.wants/ — where
+# `systemctl --global enable` would put it, committed instead of baked so
+# it is reviewable in git.
+#
+# That link is RELATIVE (../../../../usr/lib/…) where systemctl would write
+# an absolute one. Both resolve to the same file on a booted system; only
+# the relative form ALSO resolves inside the profile tree, which is where
+# gate 13q34 reads it. An absolute link points at the build host from
+# there, and a dangling wants-symlink looks exactly like a working one in
+# a directory listing — that is how the first version of this fix shipped
+# broken for ten minutes until the gate caught it.
+WantedBy=default.target

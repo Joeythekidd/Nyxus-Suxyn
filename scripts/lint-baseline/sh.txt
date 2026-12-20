@@ -1,0 +1,15 @@
+# lint baseline for gate "sh": existing findings tolerated; only NEW ones fail (scripts/lint_gates.py).
+# format: count<TAB>file<TAB>kind. Regenerate with: scripts/lint_gates.py --update-baseline --only sh
+1	bin/nyxus-secboot	SC2221
+1	bin/nyxus-secboot	SC2222
+1	boot/install/_common.sh	SC2034
+1	engine/packaging/activate.sh	SC2010
+1	engine/packaging/activate.sh	SC2155
+10	engine/tests/offscreen-play.sh	SC2034
+1	iso-builder/homebase/build-homebase.sh	SC2010
+3	iso-builder/profile/airootfs/usr/local/bin/nyxus-hibernate	SC2034
+1	ledger-src/probes.sh	SC2068
+47	ledger-src/roadmap-sync.sh	SC1010
+1	libexec/nyxus-recovery-helper	SC2174
+1	libexec/nyxus-update-helper	SC2034
+1	tools/luks-rehearsal/rehearse.sh	SC2043

@@ -1,0 +1,27 @@
+[Unit]
+Description=NYXUS session watchdog (a crashed, hung or shell-less desktop goes back to the sign-in screen, never to a reboot)
+Documentation=file:///usr/local/bin/nyxus-session-watchdog
+# Runs in the user manager, OUTSIDE the compositor's process tree: that is the
+# point (audit M-2: everything that could recover the desktop died with
+# Hyprland). It needs no WAYLAND_DISPLAY — it finds each session's compositor
+# itself (logind + Hyprland's lock file) — so default.target is right here,
+# the same reasoning as nyxus-crashd.service.
+ConditionPathExists=!%h/.config/nyxus/session-watchdog.disabled
+
+[Service]
+Type=simple
+# /usr/local/bin like every other preset-enabled nyxus user unit: build-iso.sh stages repo bin/ there
+# (and only there), and the nyxus-tools package links /usr/local/bin/<tool> -> /usr/bin/<tool>.
+# /usr/bin/nyxus-session-watchdog does not exist on an ISO install (P0-4b).
+ExecStart=/usr/bin/python3 /usr/local/bin/nyxus-session-watchdog
+Restart=on-failure
+RestartSec=10
+# A shell supervisor it had to start must outlive a restart of the watchdog
+# itself; it ends on its own when its compositor goes away.
+KillMode=process
+Nice=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target

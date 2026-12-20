@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Nyxus Earth
+Description=Black and silver Earth turning slowly under the starlight headliner. NYXUS + tagline, native 1920x1200, no status text.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/nyxus-earth
+ScriptFile=/usr/share/plymouth/themes/nyxus-earth/nyxus-earth.script

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# NYXUS — the desktop shell's last-known-good copy (M-3, 2026-12-11)
+#
+#   nyxus-shell-lkg status   is the desktop running from the safe copy? when was the copy saved?
+#   nyxus-shell-lkg retry    leave the safe copy and try the newest shell files again
+#
+# nyxus-shell-supervisor keeps a read-only copy of the shell tree that last ran healthy
+# ($XDG_STATE_HOME/nyxus/shell-lkg) and starts it when the newest tree fails to start several
+# times in a row. `retry` drops a one-shot flag the supervisor reads at the shell's next exit,
+# then asks nyxus-shell-restart for that exit (it refuses while the session is locked). If the
+# newest files still fail, the supervisor falls back to the copy again after the same number of
+# tries, and says so.
+set -u
+RUN="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+LKG_DIR="${NYXUS_SHELL_LKG_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nyxus/shell-lkg}"
+
+state_files() { compgen -G "${RUN}/nyxus-shell-state-*.json" || true; }
+field() { sed -n "s/.*\"$2\":\"\{0,1\}\([^\",}]*\).*/\1/p" "$1" | head -n1; }
+
+status() {
+  local f wl any=0 at
+  for f in $(state_files); do
+    any=1
+    wl="${f##*/nyxus-shell-state-}"; wl="${wl%.json}"
+    printf '%s: shell %s, mode %s\n' "${wl}" "$(field "${f}" phase)" "$(field "${f}" mode)"
+  done
+  (( any )) || echo "no shell supervisor is running in this session"
+  if [[ -f "${LKG_DIR}/.nyxus-lkg" ]]; then
+    at="$(sed -n 's/^at=//p' "${LKG_DIR}/.nyxus-lkg" | head -n1)"
+    printf 'safe copy: %s (saved %s, from %s)\n' "${LKG_DIR}" \
+      "$(date -d "@${at}" '+%F %-I:%M %p' 2>/dev/null || echo '?')" \
+      "$(sed -n 's/^src=//p' "${LKG_DIR}/.nyxus-lkg" | head -n1)"
+  else
+    echo "safe copy: none yet (one is saved after the shell has run healthy for two minutes)"
+  fi
+}
+
+retry() {
+  local f wl n=0
+  for f in $(state_files); do
+    [[ "$(field "${f}" mode)" == "last-known-good" ]] || continue
+    wl="${f##*/nyxus-shell-state-}"; wl="${wl%.json}"
+    : > "${RUN}/nyxus-shell-lkg-retry-${wl}" && n=$((n + 1))
+  done
+  if (( n == 0 )); then
+    echo "the desktop is not running from the safe copy — nothing to retry"
+    return 0
+  fi
+  echo "asked the supervisor to start the newest shell files at the next restart; restarting the shell now"
+  nyxus-shell-restart
+}
+
+case "${1:-status}" in
+  status) status ;;
+  retry)  retry ;;
+  *) echo "usage: nyxus-shell-lkg [status|retry]" >&2; exit 2 ;;
+esac

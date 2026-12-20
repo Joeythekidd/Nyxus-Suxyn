@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+# nyxus-pin-check — will the next update break the Hyprland 0.56.2 pin?
+#
+# The pin (/opt/hyprland-0.56.2, or a per-user ~/.local/opt/hyprland-0.56.2)
+# is a set of prebuilt binaries. Anything they link that is NOT bundled in
+# its lib/ comes from /usr/lib, and an Arch soname bump (libjxl 0.12 -> 0.13,
+# 2026-11-16) silently removes it on the next -Syu: the compositor then fails
+# to load and nobody can log in.
+#
+# For every NEEDED soname of every ELF in the pin that the pin does not
+# bundle, this finds the installed package that owns /usr/lib/<soname> and
+# asks the CURRENT repo files database (a private copy, like checkupdates;
+# the real sync db is never touched) whether that package's repo version
+# still ships it. If it does not, the library disappears with the update.
+#
+#   nyxus-pin-check [--quiet] [--pending FILE|-] [PIN_DIR...]
+#     --pending FILE   only the packages listed in FILE ("name old -> new",
+#                      the pacman -Qu / checkupdates format; - = stdin) are
+#                      about to change; a library whose owner is not listed
+#                      is safe. Without it every repo package counts.
+#     default dirs: /opt/hyprland-0.56.2, plus
+#       as a user: ~/.local/opt/hyprland-*
+#       as root:   every real user's ~/.local/opt/hyprland-* (/home/* and
+#                  the passwd homes with uid >= 1000), and $SUDO_USER's
+#   exit 0  safe (or no pin present)
+#   exit 1  at least one soname would disappear, or is already missing (listed)
+#   exit 2  could not check (no network / no fakeroot / no pacman / bad args)
+#
+# nyxus-update runs this before every update and stops (exit 3) when it
+# exits 1. nyxus-autoupdate (Alienware) runs it with --pending and skips
+# the day's upgrade.
+#
+# Test hook: NYXUS_PIN_DBDIR (the private files db directory).
+# Tests: scripts/test-nyxus-pin-check.
+set -uo pipefail
+
+QUIET=0
+PENDING_FILE=""
+DIRS=()
+while (( $# )); do
+  case "$1" in
+    --quiet) QUIET=1 ;;
+    --pending) shift; PENDING_FILE="${1:-}"; [[ -n "$PENDING_FILE" ]] || { echo "--pending needs a file (or -)" >&2; exit 2; } ;;
+    --pending=*) PENDING_FILE="${1#--pending=}" ;;
+    -h|--help) sed -n '2,34p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "nyxus-pin-check: unknown option $1" >&2; exit 2 ;;
+    *) DIRS+=("$1") ;;
+  esac
+  shift
+done
+
+say() { (( QUIET )) || printf '%s\n' "$*"; }
+IS_ROOT=0; [[ "$(id -u)" -eq 0 ]] && IS_ROOT=1
+
+# ── which pins are there? ──────────────────────────────────────────────────
+user_homes() {   # every home whose ~/.local/opt may hold a pin
+  if (( ! IS_ROOT )); then
+    printf '%s\n' "${HOME:-/nonexistent}"; return
+  fi
+  local h
+  for h in /home/*; do [[ -d "$h" ]] && printf '%s\n' "$h"; done
+  getent passwd 2>/dev/null | awk -F: '$3 >= 1000 && $3 < 60000 {print $6}'
+  if [[ -n "${SUDO_USER:-}" && "${SUDO_USER}" != root ]]; then
+    getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6
+  fi
+}
+
+if (( ${#DIRS[@]} == 0 )); then
+  declare -A _seen=()
+  _cands=(/opt/hyprland-0.56.2)
+  while IFS= read -r h; do
+    [[ -n "$h" ]] || continue
+    for d in "$h"/.local/opt/hyprland-*; do _cands+=("$d"); done
+  done < <(user_homes)
+  for d in "${_cands[@]}"; do
+    [[ -d "$d" ]] || continue
+    r="$(readlink -f -- "$d")"
+    [[ -n "${_seen[$r]:-}" ]] && continue
+    _seen[$r]=1
+    DIRS+=("$d")
+  done
+fi
+(( ${#DIRS[@]} )) || { say "No Hyprland pin on this system; nothing to check."; exit 0; }
+
+command -v readelf >/dev/null 2>&1 || { echo "nyxus-pin-check: readelf (binutils) is missing" >&2; exit 2; }
+command -v pacman  >/dev/null 2>&1 || { echo "nyxus-pin-check: pacman is missing" >&2; exit 2; }
+
+# ── which sonames does the pin need from the system? ─────────────────────
+declare -A NEED=()
+for d in "${DIRS[@]}"; do
+  while IFS= read -r -d '' f; do
+    while read -r so; do
+      [[ -n "$so" ]] || continue
+      [[ -e "$d/lib/$so" ]] && continue        # bundled
+      NEED["$so"]+="${d}:${f#"$d/"} "
+    done < <(readelf -d "$f" 2>/dev/null | sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p')
+  done < <(find "$d/bin" "$d/lib" -type f -print0 2>/dev/null)
+done
+mapfile -t SONAMES < <(printf '%s\n' "${!NEED[@]}" | sed '/^$/d' | sort)
+
+# ── pending packages (--pending) ──────────────────────────────────────────
+declare -A PENDING=()
+if [[ -n "$PENDING_FILE" ]]; then
+  if [[ "$PENDING_FILE" == - ]]; then _pend_src=/dev/stdin; else _pend_src="$PENDING_FILE"; fi
+  [[ -r "$_pend_src" ]] || { echo "nyxus-pin-check: cannot read $PENDING_FILE" >&2; exit 2; }
+  while read -r name _rest; do
+    [[ -n "$name" && "$name" != \#* ]] && PENDING["$name"]=1
+  done <"$_pend_src"
+fi
+
+# ── who owns each soname now? (one pacman -Qo) ────────────────────────────
+declare -A OWNER=()
+if (( ${#SONAMES[@]} )); then
+  while IFS= read -r line; do
+    # "/usr/lib/libfoo.so.1 is owned by foo 1.2-3"
+    [[ "$line" =~ ^/usr/lib/([^[:space:]]+)\ is\ owned\ by\ ([^[:space:]]+)\  ]] || continue
+    OWNER["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"
+  done < <(LC_ALL=C pacman -Qo "${SONAMES[@]/#//usr/lib/}" 2>/dev/null)
+fi
+
+# Owners that the coming update touches.
+declare -A CHECK_PKG=()
+for so in "${SONAMES[@]}"; do
+  o="${OWNER[$so]:-}"
+  [[ -n "$o" ]] || continue
+  if [[ -n "$PENDING_FILE" && -z "${PENDING[$o]:-}" ]]; then continue; fi
+  CHECK_PKG["$o"]=1
+done
+
+# ── a private, current files database ───────────────────────────────────
+declare -A REPO_HAS_PKG=() REPO_SHIPS=()
+if (( ${#CHECK_PKG[@]} )); then
+  if [[ -n "${NYXUS_PIN_DBDIR:-}" ]]; then DBDIR="$NYXUS_PIN_DBDIR"
+  elif (( IS_ROOT )); then DBDIR=/var/cache/nyxus/pin-check-db
+  else DBDIR="${XDG_CACHE_HOME:-$HOME/.cache}/nyxus/pin-check-db"
+  fi
+  mkdir -p "$DBDIR" || { echo "nyxus-pin-check: cannot create $DBDIR" >&2; exit 2; }
+  [[ -e "$DBDIR/local" ]] || ln -s /var/lib/pacman/local "$DBDIR/local"
+  FR=()
+  if (( ! IS_ROOT )); then
+    command -v fakeroot >/dev/null 2>&1 || { echo "nyxus-pin-check: fakeroot is missing" >&2; exit 2; }
+    FR=(fakeroot --)
+  fi
+  if ! "${FR[@]}" pacman -Fy --dbpath "$DBDIR" --logfile /dev/null >/dev/null 2>&1; then
+    echo "nyxus-pin-check: could not refresh the files database (offline?)" >&2
+    exit 2
+  fi
+  # One pacman -Fl for every owner (machine-readable: repo\0pkg\0ver\0path).
+  # A package missing from the output is not in any repo (local/AUR build):
+  # -Syu does not touch it.
+  while IFS=$'\t' read -r pkg path; do
+    REPO_HAS_PKG["$pkg"]=1
+    [[ "$path" == usr/lib/* ]] && REPO_SHIPS["$pkg ${path#usr/lib/}"]=1
+  done < <(pacman -Fl --dbpath "$DBDIR" --machinereadable "${!CHECK_PKG[@]}" 2>/dev/null \
+             | awk -F'\0' '{print $2 "\t" $4}')
+fi
+
+bad=0
+for so in "${SONAMES[@]}"; do
+  o="${OWNER[$so]:-}"
+  if [[ -z "$o" ]]; then
+    if [[ -e "/usr/lib/$so" ]]; then
+      say "note: /usr/lib/${so} belongs to no package; updates do not touch it."
+      continue
+    fi
+    echo "MISSING NOW: ${so} (no package provides /usr/lib/${so}) — needed by ${NEED[$so]}"
+    bad=1; continue
+  fi
+  [[ -n "${CHECK_PKG[$o]:-}" ]] || continue                  # not being updated
+  [[ -n "${REPO_HAS_PKG[$o]:-}" ]] || continue               # not from a repo
+  [[ -n "${REPO_SHIPS["$o $so"]:-}" ]] && continue           # still shipped
+  echo "WILL DISAPPEAR: ${so} (from ${o}; the repo's new ${o} no longer ships it) — needed by ${NEED[$so]}"
+  bad=1
+done
+if (( bad )); then
+  echo "The next full update would break the Hyprland 0.56.2 pin (${DIRS[*]})."
+  echo "Bundle the listed libraries into the pin's lib/ (see opt/hyprland-0.56.2/README) before updating."
+  exit 1
+fi
+if [[ -n "$PENDING_FILE" ]]; then
+  say "Hyprland pin: none of the ${#PENDING[@]} pending packages removes a library it needs (${#CHECK_PKG[@]} owner(s) checked; ${DIRS[*]})."
+else
+  say "Hyprland pin: all ${#NEED[@]} system libraries it needs are still shipped by the repos (${DIRS[*]})."
+fi
+exit 0

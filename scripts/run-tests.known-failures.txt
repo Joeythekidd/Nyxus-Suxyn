@@ -1,0 +1,3 @@
+# Tests that are RED on the ship tree today for a known reason (scripts/run-tests.sh reports them as XFAIL and does not
+# fail the run). One per line: path<TAB>reason. When one is fixed the runner says XPASS: delete its line here.
+# A NEW red test is never listed by the runner: it fails the run until a human decides to list it with a reason.

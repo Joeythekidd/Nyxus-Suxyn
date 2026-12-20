@@ -1,0 +1,15 @@
+# The wallpapers Nyxus offers: one name per line, without the file ending.
+#
+# This is the ONE list. Settings > Wallpaper and the Welcome wallpaper step ask
+# `nyxus-wallpaper-ctl list`, and the Photos album "Nyxus Wallpapers" is made by
+# firstrun-io.py; both read this file. A picture in ~/.config/hypr/walls or
+# /usr/share/backgrounds/nyxus is offered only when its name is here. Pictures the
+# user adds (~/.local/share/nyxus/user-walls) are always offered.
+#
+# To add a wallpaper: put the picture in hypr/walls/ and add its name here.
+# Owner decision 2026-12-19 (T-0052): the set is these five.
+suxyn-concrete-rose
+suxyn-liquid-horizon
+suxyn-tatra-nocturne
+suxyn-twin-moons
+suxyn-urban-astronaut

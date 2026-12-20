@@ -1,0 +1,179 @@
+#!/usr/bin/python3 -I
+"""nyxus-firewall-helper -- the ONLY part of Settings > Firewall that runs firewall-cmd as root.
+
+Install as root:  /usr/local/libexec/nyxus-firewall-helper   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-firewall-helper <verb> ZONE ITEM
+                  (Settings > Privacy & Security > Firewall > Allowed services and ports)
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.firewall.policy, one action per verb
+                  (exec.path = this file, exec.argv1 = the verb), each auth_admin: one
+                  password is good for ONE change, never for five minutes.
+
+Why it exists (ship audit M-13, 2026-12-11): com.nyxus.firewall.helper annotated
+exec.path=/usr/bin/firewall-cmd with auth_admin_keep. firewall-cmd can add direct
+rules, change any zone, open every port, turn on masquerading and forwarding, and
+--new-*-from-file reads arbitrary files as root; one password let the same process do
+all of that (and run it again for five minutes). This file is the whole privileged
+surface instead, and it does exactly what the Settings page does, nothing more:
+
+    add-service    ZONE SERVICE     firewall-cmd --permanent --zone=ZONE --add-service=SERVICE
+    remove-service ZONE SERVICE     firewall-cmd --permanent --zone=ZONE --remove-service=SERVICE
+    add-port       ZONE PORT/PROTO  firewall-cmd --permanent --zone=ZONE --add-port=PORT/PROTO
+    remove-port    ZONE PORT/PROTO  firewall-cmd --permanent --zone=ZONE --remove-port=PORT/PROTO
+
+and after a saved change, `firewall-cmd --reload`, so the saved rules are also the
+running ones (the page used to ask for a second pkexec for that).
+
+    ZONE     ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$ AND a zone firewalld has: a plain file
+             /etc/firewalld/zones/ZONE.xml or /usr/lib/firewalld/zones/ZONE.xml
+    SERVICE  ^[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}$ (firewalld ships RH-Satellite-6, 0-AD); for add-service it must also be a service
+             firewalld knows (/etc/firewalld/services or /usr/lib/firewalld/services)
+    PORT     N or N-M, 1 <= N <= M <= 65535;  PROTO tcp | udp | sctp | dccp
+
+No option pass-through, no file path, no shell; firewall-cmd by absolute path with a
+fixed, minimal environment. -I = no user site, no PYTHON* variables.
+
+Exit: 0 saved and applied · 2 refused / bad arguments (nothing ran) · 3 firewall-cmd is
+missing · 5 saved, but the reload did not run (stderr says why) · anything else =
+firewall-cmd's own exit code for the change, passed through (nothing was saved).
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path with
+<dir>; REFUSED for real root (uid 0 in the initial user namespace).
+"""
+import os
+import re
+import stat
+import subprocess
+import sys
+import time
+
+FWCMD = "/usr/bin/firewall-cmd"
+ZONE_DIRS = ("/etc/firewalld/zones", "/usr/lib/firewalld/zones")
+SERVICE_DIRS = ("/etc/firewalld/services", "/usr/lib/firewalld/services")
+LOG = "/var/log/nyxus/firewall-helper.log"
+VERBS = {
+    "add-service": ("--add-service=", "service"),
+    "remove-service": ("--remove-service=", "service"),
+    "add-port": ("--add-port=", "port"),
+    "remove-port": ("--remove-port=", "port"),
+}
+ZONE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
+SERVICE_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+-]{0,63}")
+PORT_RE = re.compile(r"([0-9]{1,5})(?:-([0-9]{1,5}))?/(tcp|udp|sctp|dccp)")
+
+
+def _real_root():
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        sys.stderr.write("nyxus-firewall-helper: NYXUS_HELPER_TEST_ROOT is refused for real root\n")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        sys.stderr.write("nyxus-firewall-helper: NYXUS_HELPER_TEST_ROOT must be an existing absolute dir\n")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+
+
+def P(path):
+    return ROOT + path
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(P(LOG)), mode=0o755, exist_ok=True)
+        with open(P(LOG), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg))
+    except OSError:
+        pass
+
+
+def die(msg, code=2):
+    sys.stderr.write("nyxus-firewall-helper: " + msg + "\n")
+    log("REFUSED: " + msg.replace("\n", " "))
+    sys.exit(code)
+
+
+def plain_file_in(dirs, name):
+    for d in dirs:
+        try:
+            st = os.lstat(P(d) + "/" + name + ".xml")
+        except OSError:
+            continue
+        if stat.S_ISREG(st.st_mode):
+            return True
+    return False
+
+
+def valid_port(spec):
+    m = PORT_RE.fullmatch(spec)
+    if not m:
+        return False
+    a = int(m.group(1))
+    b = int(m.group(2)) if m.group(2) is not None else a
+    return 1 <= a <= b <= 65535
+
+
+def run(argv):
+    log("RUN: " + " ".join(argv))
+    env = {"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}     # test mode: the stand-ins only
+    try:
+        p = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, timeout=120)
+        return p.returncode
+    except subprocess.TimeoutExpired:
+        sys.stderr.write("firewall-cmd did not answer within two minutes\n")
+        return 124
+    except OSError as e:
+        sys.stderr.write("firewall-cmd could not be started: %s\n" % e)
+        return 127
+
+
+def main(argv):
+    if len(argv) != 3 or argv[0] not in VERBS:
+        die("usage: nyxus-firewall-helper add-service|remove-service ZONE SERVICE | "
+            "add-port|remove-port ZONE PORT/PROTO")
+    verb, zone, item = argv
+    flag, kind = VERBS[verb]
+    if ZONE_RE.fullmatch(zone) is None:
+        die("not a zone name: %r" % zone[:80])
+    if not plain_file_in(ZONE_DIRS, zone):
+        die("firewalld has no zone called %s" % zone)
+    if kind == "service":
+        if SERVICE_RE.fullmatch(item) is None:
+            die("not a service name: %r" % item[:80])
+        if verb == "add-service" and not plain_file_in(SERVICE_DIRS, item):
+            die("firewalld has no service called %s" % item)
+    elif not valid_port(item):
+        die("not a port or range with tcp/udp/sctp/dccp: %r" % item[:80])
+    fw = P(FWCMD)
+    if not os.access(fw, os.X_OK):
+        die("missing: " + FWCMD, 3)
+    log("VERB %s %s %s pkexec_uid=%s" % (verb, zone, item, os.environ.get("PKEXEC_UID", "-")))
+    rc = run([fw, "--permanent", "--zone=" + zone, flag + item])
+    if rc != 0:
+        log("change exit %d" % rc)
+        return rc
+    rc = run([fw, "--reload"])
+    if rc != 0:
+        sys.stderr.write("saved, but firewall-cmd --reload exited %d, so it is not running yet\n" % rc)
+        log("reload exit %d" % rc)
+        return 5
+    log("saved and applied")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

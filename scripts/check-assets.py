@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""Fail if a bundled asset is not accounted for in docs/ASSET-MANIFEST.md.
+
+A licence manifest that is written once and never checked is worse than none at
+all: it reads as a guarantee while quietly going stale the first time somebody
+drops a PNG into the tree. This gate makes the manifest enforceable.
+
+Every tracked non-code file must match exactly one coverage rule below, and
+every rule must still be described in the manifest. Adding an asset that no rule
+covers fails the build until a decision about its origin is recorded.
+
+  ./scripts/check-assets.py            # check the working tree
+  ./scripts/check-assets.py --list     # show the per-rule inventory
+
+Exit status is 0 when clean, 1 when an asset is uncovered or a rule has gone
+missing from the manifest, 2 when the repository could not be read.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+MANIFEST = REPO / "docs" / "ASSET-MANIFEST.md"
+
+# Extensions that carry a licence question. Source code is covered by LICENSE.
+ASSET_SUFFIXES = {
+    ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico",
+    ".wav", ".oga", ".ogg", ".mp3", ".flac",
+    ".webm", ".mp4",
+    ".ttf", ".otf", ".woff", ".woff2",
+}
+
+# (rule id, glob, origin, licence). The rule id must appear in the manifest.
+RULES: list[tuple[str, str, str, str]] = [
+    ("sounds/nyxus/",                "sounds/nyxus/**",                      "generated", "MIT"),
+    ("hypr/walls/",                  "hypr/walls/*",                        "generated", "MIT"),
+    # The same pictures, out of the picker since T-0052 (2026-12-19). Moved with
+    # `git mv`; their origin did not change with their folder.
+    ("archive/wallpapers-1219/",     "archive/wallpapers-1219/*.png",       "generated", "MIT"),
+    ("ghostty/nyxus-material.png",   "ghostty/nyxus-material.png",          "generated", "MIT"),
+    ("icons/NYXUS-Dark/",            "icons/NYXUS-Dark/**",                  "authored",  "MIT"),
+    ("icons/NYXUS-Magma/",           "icons/NYXUS-Magma/**",                 "authored",  "MIT"),
+    ("icons/NYXUS-Aurora/",          "icons/NYXUS-Aurora/**",                "authored",  "MIT"),
+    ("quickshell/greeter/*.png",     "quickshell/greeter/*.png",            "authored",  "MIT"),
+    ("quickshell/textures/ocular-*", "quickshell/textures/ocular-*",        "authored",  "MIT"),
+    ("crystal-well",                 "quickshell/textures/crystal-well.png","authored",  "MIT"),
+    ("quickshell/*.png",             "quickshell/*.png",                    "authored",  "MIT"),
+    # Widget-style preview sheets: screenshots of this build's own faces
+    # (quickshell/faces/*), shown in Settings ▸ Appearance. First-party.
+    ("quickshell/thumbs/",           "quickshell/thumbs/*.png",             "authored",  "MIT"),
+    ("docs/assets/",                 "docs/assets/*",                       "authored",  "MIT"),
+    # The September show page and its pictures, kept as history since T-0048
+    # (2026-12-19). The same captures that `docs/assets/` and `docs/*.png` held.
+    ("docs/history/show-page-2026-09/",
+                                     "docs/history/show-page-2026-09/**",   "authored",  "MIT"),
+    ("tools/house/",                 "tools/house/*.svg",                   "authored",  "MIT"),
+    ("docs/from-msi/",               "docs/from-msi/*",                     "authored",  "MIT"),
+    ("installer/calamares/branding/nyxus/",
+                                     "installer/calamares/branding/nyxus/*","authored",  "MIT"),
+    # Third-party, but settled. Owner confirmed 2026-09-16 that the planetary
+    # textures are NASA public-domain work, not Solar System Scope's CC BY 4.0
+    # set — the one question that could not be answered by inspecting the
+    # files. Kept as their own rule rather than folded into "authored" because
+    # they are not this project's work and saying otherwise would be a lie the
+    # next audit has to re-discover.
+    ("quickshell/textures/earth-*",  "quickshell/textures/earth-*",         "public-domain", "NASA"),
+    ("moon-*",                       "quickshell/textures/moon-*",          "public-domain", "NASA"),
+    # The three character faces. Third-party and redistributable, but not this
+    # project's work, so they get their own rules and their real licences
+    # rather than being folded into "authored". Each licence below was read
+    # out of the font's own `name` table (IDs 0/13/14), not guessed from the
+    # filename -- see docs/ASSET-MANIFEST.md for the verbatim strings.
+    ("fonts/nyxus/Orbitron.ttf",     "fonts/nyxus/Orbitron.ttf",            "third-party", "OFL-1.1"),
+    ("fonts/nyxus/Caveat.ttf",       "fonts/nyxus/Caveat.ttf",              "third-party", "OFL-1.1"),
+    ("fonts/nyxus/PermanentMarker-Regular.ttf",
+                                     "fonts/nyxus/PermanentMarker-Regular.ttf",
+                                                                            "third-party", "Apache-2.0"),
+    # ── T-0050 (2026-12-19): the groups the gate had never been told about ──
+    # Each row says only what the trace of that day PROVED (the method and the
+    # proof are in docs/ASSET-MANIFEST.md, "Traced on 2026-12-19"). The owner's
+    # word on them was "not sure where they came from"; so nothing here is
+    # called the project's own work because it looks like it.
+    #
+    # Proven by running the generator again: all 98 files came out byte-identical.
+    ("boot/plymouth/nyxus-earth/",   "boot/plymouth/nyxus-earth/**",        "generated", "MIT"),
+    ("quickshell/greeter/earth.webp","quickshell/greeter/earth.webp",       "generated", "MIT"),
+    # Read out of the font's own `name` table; OFL.txt is tracked beside each copy.
+    ("boot/fonts/Michroma-Regular.ttf",
+                                     "boot/fonts/Michroma-Regular.ttf",     "third-party", "OFL-1.1"),
+    ("quickshell/fonts/Michroma-Regular.ttf",
+                                     "quickshell/fonts/Michroma-Regular.ttf","third-party", "OFL-1.1"),
+    # A byte-for-byte copy of icons/NYXUS-Dark/scalable/apps/accessories-text-editor.svg.
+    ("archive/icons-unused-1219/share-icons/nyxus-editor.svg",
+                                     "archive/icons-unused-1219/share-icons/nyxus-editor.svg",
+                                                                            "authored",  "MIT"),
+    # UNRESOLVED = no generator, no note and no commit says how the file was
+    # made. The gate passes with a warning and names the count; the owner settles
+    # each one (replace it with art made in the tree, or keep it out of a public
+    # release). IN USE:
+    ("quickshell/textures/cloud-puff.png",
+                                     "quickshell/textures/cloud-puff.png",  "UNRESOLVED", "unknown"),
+    ("quickshell/textures/matte-grain.png",
+                                     "quickshell/textures/matte-grain.png", "UNRESOLVED", "unknown"),
+    # two rules, one picture: the login screen's kit carries its own copy
+    ("quickshell/textures/mbwear-noise.png",
+                                     "quickshell/textures/mbwear-noise.png","UNRESOLVED", "unknown"),
+    ("quickshell/greeter/greetbleed/textures/mbwear-noise.png",
+                                     "quickshell/greeter/greetbleed/textures/mbwear-noise.png",
+                                                                            "UNRESOLVED", "unknown"),
+    ("personal/icons/",              "personal/icons/*.svg",                "UNRESOLVED", "unknown"),
+    # NOT in use, archived (archive/icons-unused-1219/RESTORE.md):
+    ("archive/icons-unused-1219/st-icons/",
+                                     "archive/icons-unused-1219/st-icons/*.svg",
+                                                                            "UNRESOLVED", "unknown"),
+    ("archive/icons-unused-1219/share-icons/nyxus-mail.svg",
+                                     "archive/icons-unused-1219/share-icons/nyxus-mail.svg",
+                                                                            "UNRESOLVED", "unknown"),
+    # docs/floor-refs/ used to be listed here as UNRESOLVED: 55 web-sized
+    # photographs gathered while designing the Floor, of unknown provenance.
+    # Owner removed them from the repository on 2026-09-16 and kept them
+    # locally. The rule is gone with the files — the drift check below would
+    # fail on a rule that matches nothing, which is the intended behaviour.
+]
+
+
+def glob_re(glob: str) -> re.Pattern[str]:
+    """Compile a glob in which `*` does NOT cross a directory separator.
+
+    `fnmatch` translates `*` to `.*`, so `docs/*.png` there also matches
+    `docs/floor-refs/12-center-kiosk-90s.png`. That is not a cosmetic
+    difference: it silently files 51 unresolved reference images under an
+    unrelated "authored" rule and reports the tree as cleaner than it is.
+    Use `**` to match across directories deliberately.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(glob):
+        ch = glob[i]
+        if ch == "*":
+            if glob[i + 1 : i + 2] == "*":
+                out.append(".*")
+                i += 2
+                continue
+            out.append("[^/]*")
+        elif ch == "?":
+            out.append("[^/]")
+        else:
+            out.append(re.escape(ch))
+        i += 1
+    return re.compile("".join(out) + r"\Z")
+
+
+RULE_RE = {rid: glob_re(glob) for rid, glob, *_ in RULES}
+
+
+def tracked_files() -> list[str]:
+    out = subprocess.run(
+        ["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=False
+    )
+    if out.returncode != 0:
+        print(f"check-assets: git ls-files failed: {out.stderr.strip()}", file=sys.stderr)
+        sys.exit(2)
+    return out.stdout.split("\n")
+
+
+def is_asset(path: str) -> bool:
+    return Path(path).suffix.lower() in ASSET_SUFFIXES
+
+
+def match_rule(path: str) -> tuple[str, str, str] | None:
+    for rule_id, _glob, origin, licence in RULES:
+        if RULE_RE[rule_id].match(path):
+            return rule_id, origin, licence
+    return None
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Check bundled assets against the manifest.")
+    ap.add_argument("--list", action="store_true", help="print the per-rule inventory")
+    args = ap.parse_args()
+
+    if not MANIFEST.is_file():
+        print(f"check-assets: missing {MANIFEST.relative_to(REPO)}", file=sys.stderr)
+        return 1
+    manifest_text = MANIFEST.read_text(encoding="utf-8", errors="replace")
+
+    assets = [p for p in tracked_files() if p and is_asset(p)]
+    if not assets:
+        print("check-assets: no assets found — is this a git checkout?", file=sys.stderr)
+        return 2
+
+    counts: dict[str, int] = {rid: 0 for rid, *_ in RULES}
+    uncovered: list[str] = []
+    unresolved: list[str] = []
+
+    for path in assets:
+        hit = match_rule(path)
+        if hit is None:
+            uncovered.append(path)
+            continue
+        rule_id, origin, _ = hit
+        counts[rule_id] += 1
+        if origin == "UNRESOLVED":
+            unresolved.append(path)
+
+    # A rule the manifest no longer describes means the two have drifted.
+    undocumented = [rid for rid, *_ in RULES if rid not in manifest_text]
+
+    if args.list:
+        width = max(len(r) for r, *_ in RULES)
+        for rule_id, _, origin, licence in RULES:
+            flag = "!!" if origin == "UNRESOLVED" else "  "
+            print(f" {flag} {rule_id:<{width}}  {counts[rule_id]:>4}  {origin:<10} {licence}")
+        print(f"\n    {'total':<{width}}  {len(assets):>4}")
+
+    failed = False
+
+    if uncovered:
+        failed = True
+        print(
+            f"\ncheck-assets: {len(uncovered)} asset(s) are not covered by "
+            f"docs/ASSET-MANIFEST.md:",
+            file=sys.stderr,
+        )
+        for path in uncovered[:40]:
+            print(f"  {path}", file=sys.stderr)
+        if len(uncovered) > 40:
+            print(f"  ... and {len(uncovered) - 40} more", file=sys.stderr)
+        print(
+            "\nAdd a rule to scripts/check-assets.py AND describe where the file\n"
+            "came from in docs/ASSET-MANIFEST.md before shipping it.",
+            file=sys.stderr,
+        )
+
+    if undocumented:
+        failed = True
+        print(
+            f"\ncheck-assets: {len(undocumented)} rule(s) are no longer described "
+            f"in the manifest:",
+            file=sys.stderr,
+        )
+        for rule_id in undocumented:
+            print(f"  {rule_id}", file=sys.stderr)
+
+    if failed:
+        return 1
+
+    print(f"check-assets: {len(assets)} assets, all accounted for.")
+    if unresolved:
+        print(
+            f"check-assets: {len(unresolved)} of them are marked UNRESOLVED and "
+            f"must be settled before a public release\n"
+            f"              (see 'Unresolved' in docs/ASSET-MANIFEST.md)."
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

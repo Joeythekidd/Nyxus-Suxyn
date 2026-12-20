@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "Nyxus",
+  "version": "1.1",
+  "description": "The Nyxus look for Chromium: void ground, ice text, burnt-copper accents.",
+  "theme": {
+    "colors": {
+      "frame": [4, 11, 14],
+      "frame_inactive": [4, 11, 14],
+      "frame_incognito": [2, 5, 6],
+      "frame_incognito_inactive": [2, 5, 6],
+      "toolbar": [7, 19, 24],
+      "tab_text": [237, 241, 255],
+      "tab_background_text": [168, 174, 204],
+      "tab_background_text_inactive": [125, 136, 170],
+      "bookmark_text": [237, 241, 255],
+      "toolbar_button_icon": [217, 107, 60],
+      "omnibox_background": [2, 5, 6],
+      "omnibox_text": [237, 241, 255],
+      "button_background": [122, 52, 24],
+      "control_button_background": [4, 11, 14],
+      "ntp_background": [2, 5, 6],
+      "ntp_text": [237, 241, 255],
+      "ntp_link": [242, 149, 95],
+      "ntp_section": [7, 19, 24],
+      "ntp_section_text": [237, 241, 255],
+      "ntp_section_link": [242, 149, 95],
+      "ntp_header": [4, 11, 14]
+    },
+    "tints": {
+      "buttons": [0.05, 0.62, 0.55]
+    }
+  }
+}

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# nyxus-gamemode {on|off|toggle|status}
+#
+# Game Mode tunes the session for low-latency / high-FPS play:
+#   - Do Not Disturb, in the Nyxus shell itself (Quickshell IS the notification server; there is no
+#     dunst/mako to pause). Nothing pops up, notifications wait in the flyout, and the bar shows a gamepad
+#     while it is on. Turning Do Not Disturb off by hand ends Game mode.
+#   - Hyprland: animations + blur + shadow off, tearing allowed (best effort, restored on off).
+#   - CPU: governor "performance" via cpupower (best effort; silent no-op without the polkit rule/root,
+#     and the log says what happened).
+#
+# The shell owns the state (`qs ipc call modes set game ...`); the state file is only the fallback when
+# the shell is not running (then notifications cannot be silenced, and this says so on stderr).
+# State file: ${XDG_RUNTIME_DIR:-/tmp}/nyxus/gamemode.state
+set -u
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+QS="${NYXUS_QS:-qs}"
+ACTION="${1:-toggle}"
+STATE_DIR="${XDG_RUNTIME_DIR:-/tmp}/nyxus"
+STATE="${STATE_DIR}/gamemode.state"
+LOG="${CACHE_HOME}/nyxus/gamemode.log"
+mkdir -p "${STATE_DIR}" "$(dirname "${LOG}")"
+
+file_state() { [[ -f "${STATE}" ]] && cat "${STATE}" || echo "off"; }
+shell_say() {
+  local r
+  r="$("${QS}" ipc call modes set game "$1" 2>&1)" || r=""
+  case "${r}" in on|off) printf '%s' "${r}" ;; queued) case "$1" in on|off) printf '%s' "$1" ;; esac ;; *) printf '' ;; esac   # queued: the shell was still loading its settings and applies it right after
+}
+current() { local s; s="$(shell_say status)"; [[ -n "${s}" ]] && echo "${s}" || file_state; }
+
+apply() {   # $1 = on|off
+  local want="$1" got
+  got="$(shell_say "${want}")"
+  {
+    echo "[$(date -Iseconds)] gamemode: ${want^^} (shell says: ${got:-unreachable})"
+    if command -v hyprctl >/dev/null 2>&1; then
+      if [[ "${want}" == on ]]; then
+        hyprctl --batch "\
+          keyword animations:enabled 0 ;\
+          keyword decoration:blur:enabled false ;\
+          keyword decoration:shadow:enabled false ;\
+          keyword general:allow_tearing true ;\
+          keyword misc:vfr false ;\
+          keyword misc:vrr 1" 2>&1 | sed 's/^/  hypr: /'
+      else
+        hyprctl --batch "\
+          keyword animations:enabled 1 ;\
+          keyword decoration:blur:enabled true ;\
+          keyword decoration:shadow:enabled true ;\
+          keyword general:allow_tearing false ;\
+          keyword misc:vfr true" 2>&1 | sed 's/^/  hypr: /'
+      fi
+    fi
+    if command -v cpupower >/dev/null 2>&1; then
+      if [[ "${want}" == on ]]; then cpupower frequency-set -g performance 2>&1 | sed 's/^/  cpu: /'
+      else cpupower frequency-set -g schedutil 2>&1 | sed 's/^/  cpu: /'; fi
+    fi
+  } >> "${LOG}" 2>&1
+  if [[ -z "${got}" ]]; then
+    echo "nyxus-gamemode: the Nyxus shell is not running, so notifications were not silenced" >&2
+  fi
+  echo "${got:-${want}}" > "${STATE}"
+}
+
+case "${ACTION}" in
+  on)     apply on ;;
+  off)    apply off ;;
+  status) current ;;
+  toggle) if [[ "$(current)" == "on" ]]; then apply off; else apply on; fi ;;
+  *) echo "usage: nyxus-gamemode {on|off|toggle|status}" >&2; exit 2 ;;
+esac

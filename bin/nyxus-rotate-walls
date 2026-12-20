@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# ============================================================
+#  NYXUS — wallpaper rotator
+#  Rotates the CURATED ALIEN THEME ONLY wall set
+#  (see ~/.config/nyxus/wall-rotation.list) across three surfaces:
+#
+#    nyxus-rotate-walls desktop   set a random curated wall as the desktop bg
+#    nyxus-rotate-walls lock      stage a random curated wall for hyprlock
+#    nyxus-rotate-walls print     print a random curated wall path (for hooks)
+#    nyxus-rotate-walls daemon    desktop loop (started from hyprland exec-once)
+#
+#  The login screen rotates separately (nyxus-greeter, runs as the greeter
+#  user). Everything degrades quietly: an empty/missing list falls back to a
+#  built-in curated set, and a missing file is skipped.
+#  © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+# ============================================================
+set -u
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+LIST="${NYXUS_WALL_LIST:-${CONFIG_HOME}/nyxus/wall-rotation.list}"
+# rotation/ dropped 2026-08-08 with the urban-alien set it searched for.
+WALLDIRS=("${CONFIG_HOME}/hypr/walls" "/usr/share/backgrounds/nyxus")
+CACHE="${CACHE_HOME}/nyxus"
+LOCK_WALL="${CACHE}/lock-wall.png"
+INTERVAL="${NYXUS_WALL_INTERVAL:-1200}"   # desktop daemon: rotate every 20 min
+
+# Fallback (used only if the rotation list is missing or empty): the wallpaper set, the same list
+# Settings > Wallpaper offers (quickshell/wallpaper-set.list, read by `nyxus-wallpaper-ctl list`).
+# The fallback used to be an array of names kept here by hand, and it went stale twice: once it
+# named four files that no longer existed, and on 2026-12-19 (T-0052) eight of its fifteen left
+# the build. One list, read here, cannot drift from the picker.
+SETLIST="${NYXUS_WALLPAPER_SET:-${CONFIG_HOME}/quickshell/wallpaper-set.list}"
+FALLBACK=()
+if [ -r "${SETLIST}" ]; then
+  while IFS= read -r _ln || [ -n "${_ln}" ]; do
+    _ln="${_ln%%#*}"; _ln="${_ln//[[:space:]]/}"
+    [ -n "${_ln}" ] && FALLBACK+=("${_ln}")
+  done < "${SETLIST}"
+fi
+
+resolve() {  # slug -> first existing file path
+  local slug="$1" d ext
+  for d in "${WALLDIRS[@]}"; do
+    for ext in png jpg jpeg svg; do
+      [ -f "${d}/${slug}.${ext}" ] && { printf '%s\n' "${d}/${slug}.${ext}"; return 0; }
+    done
+  done
+  return 1
+}
+
+pool() {  # print resolved wall paths, one per line
+  local slugs=() line slug p
+  if [ -r "${LIST}" ]; then
+    while IFS= read -r line; do
+      line="${line%%#*}"                       # strip comments
+      slug="$(printf '%s' "${line}" | awk '{print $1}')"
+      [ -n "${slug}" ] && slugs+=("${slug}")
+    done < "${LIST}"
+  fi
+  [ "${#slugs[@]}" -eq 0 ] && [ "${#FALLBACK[@]}" -gt 0 ] && slugs=("${FALLBACK[@]}")
+  [ "${#slugs[@]}" -eq 0 ] && return 0
+  for slug in "${slugs[@]}"; do
+    p="$(resolve "${slug}")" && printf '%s\n' "${p}"
+  done
+}
+
+pick() {  # one random resolved wall
+  local all; all="$(pool)"
+  [ -z "${all}" ] && return 1
+  printf '%s\n' "${all}" | shuf -n1 2>/dev/null || printf '%s\n' "${all}" | head -n1
+}
+
+case "${1:-print}" in
+  desktop)
+    w="$(pick)" || { echo "nyxus-rotate-walls: no curated wall resolved" >&2; exit 0; }
+    if command -v nyxus-set-wallpaper >/dev/null 2>&1; then
+      exec nyxus-set-wallpaper "${w}"
+    else
+      pkill -x swaybg 2>/dev/null || true
+      exec swaybg -i "${w}" -m fill -c "#000000"
+    fi
+    ;;
+  lock)
+    mkdir -p "${CACHE}"
+    if w="$(pick)"; then cp -f "${w}" "${LOCK_WALL}" 2>/dev/null || true; fi
+    # guarantee the file exists so hyprlock never hits a missing path
+    if [ ! -f "${LOCK_WALL}" ]; then
+      d="$(resolve nyxus-login-wall)" && cp -f "${d}" "${LOCK_WALL}" 2>/dev/null || true
+    fi
+    ;;
+  print)
+    pick || exit 1
+    ;;
+  daemon)
+    # rotate the desktop wall on a loop; safe to run once (exec-once).
+    while :; do "$0" desktop >/dev/null 2>&1 || true; sleep "${INTERVAL}"; done
+    ;;
+  *)
+    echo "usage: $(basename "$0") desktop|lock|print|daemon" >&2
+    exit 2
+    ;;
+esac

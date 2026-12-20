@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark" />
+  <title>Nyxus Suxyn: a glass desktop on Arch Linux</title>
+  <meta name="description" content="Nyxus Suxyn is a desktop operating system built on Arch Linux: the Hyprland compositor, a shell written in Quickshell, its own apps and one Settings app, in one look of obsidian black and dark plum glass." />
+  <meta name="theme-color" content="#030203" />
+  <link rel="icon" type="image/svg+xml" href='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect x=%221%22 y=%221%22 width=%2230%22 height=%2230%22 rx=%227%22 fill=%22%23030203%22 stroke=%22%238a2a63%22 stroke-width=%222%22/%3E%3Cpath d=%22M10.5 23V9l11 14V9%22 fill=%22none%22 stroke=%22%23fff%22 stroke-width=%223%22 stroke-linejoin=%22round%22 stroke-linecap=%22round%22/%3E%3C/svg%3E' />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Nyxus Suxyn: a glass desktop on Arch Linux" />
+  <meta property="og:description" content="A desktop operating system built on Arch Linux. Hyprland, a Quickshell shell, its own apps, one Settings app. Obsidian black and dark plum glass." />
+  <meta property="og:image" content="https://joeythekidd.github.io/Nyxus-Suxyn/assets/shot-desktop.jpg" />
+  <meta property="og:url" content="https://joeythekidd.github.io/Nyxus-Suxyn/" />
+  <meta name="twitter:card" content="summary_large_image" />
+
+  <!-- No web fonts, no CDN, no analytics, no outside scripts: one small script is written into
+       the page itself (the accent switch, the tabs, the zoom, the twinkle of the stars over
+       the top picture, and the strip of paint you can stir). Everything this page needs is
+       inline or sits next to it on disk, so it renders the same from file://, from
+       GitHub Pages, and on a machine with no network. tests/test_show_page.py holds
+       it to that, and to the facts it states. -->
+  <style>
+    :root {
+      /* The desktop's own material: black pools in dark plum glass, white as the light. */
+      --void: #030203;
+      --onyx: #000000;
+      --plum: #150613;
+      --plum-lit: #2a0d26;
+      --wine: #630e3c;
+      --ink: #f5f2f4;
+      --label: #e2dce0;
+      --dim: #c6bec3;
+      --light: #ffffff;
+      /* the accent: white unless the switch in the bar at the top picks one of the desktop's other three */
+      --accent: #ffffff;
+      --accent-soft: var(--dim);
+      --accent-rim: var(--rim);
+      --rim: rgba(255, 255, 255, .14);
+      --rim-soft: rgba(255, 255, 255, .07);
+      --glass: linear-gradient(180deg, rgba(42, 13, 38, .62) 0%, rgba(12, 4, 11, .82) 100%);
+
+      --font-body: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+                   "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+                   "Liberation Mono", "Courier New", monospace;
+
+      --pad: clamp(16px, 4vw, 40px);
+    }
+
+    :root[data-accent="cyan"]   { --accent: #8FE1F7; --accent-soft: #8FE1F7; --accent-rim: rgba(143, 225, 247, .5); }
+    :root[data-accent="orchid"] { --accent: #E9A0DE; --accent-soft: #E9A0DE; --accent-rim: rgba(233, 160, 222, .5); }
+    :root[data-accent="copper"] { --accent: #F2955F; --accent-soft: #F2955F; --accent-rim: rgba(242, 149, 95, .5); }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { scroll-behavior: smooth; scroll-padding-top: 66px; -webkit-text-size-adjust: 100%; }
+    html, body { margin: 0; background: var(--void); color: var(--ink); font-family: var(--font-body); }
+    body {
+      line-height: 1.6; overflow-x: hidden;
+      background:
+        radial-gradient(1100px 620px at 86% 18%, rgba(99, 14, 60, .22), transparent 62%),
+        radial-gradient(900px 560px at 8% 46%, rgba(42, 13, 38, .55), transparent 64%),
+        radial-gradient(1000px 700px at 70% 82%, rgba(99, 14, 60, .14), transparent 60%),
+        var(--void);
+    }
+
+    a { color: var(--light); text-decoration: underline; text-decoration-color: var(--rim); text-underline-offset: 3px; }
+    a:hover { text-decoration-color: var(--accent); }
+    a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+    .skip {
+      position: absolute; left: -9999px; top: 0; background: var(--light);
+      color: var(--onyx); padding: 12px 18px; font-weight: 700; z-index: 100;
+    }
+    .skip:focus { left: 0; }
+    img { max-width: 100%; height: auto; display: block; }
+    .wrap { width: min(1320px, calc(100% - (var(--pad) * 2))); margin: 0 auto; }
+
+    /* hero */
+    header.hero {
+      position: relative; min-height: 100vh; min-height: 100svh;
+      display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden;
+    }
+    header.hero > img {
+      position: absolute; inset: 0; width: 100%; height: 100% !important;
+      object-fit: cover; object-position: center bottom;
+    }
+    header.hero .veil {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(3,2,3,.20) 0%, rgba(3,2,3,.30) 38%, rgba(3,2,3,.97) 100%);
+    }
+    header.hero .copy { position: relative; padding: clamp(40px, 8vh, 72px) 0 clamp(36px, 7vh, 64px); }
+
+    .mark {
+      letter-spacing: .22em; font-size: clamp(10px, 2.4vw, 12px); color: var(--label);
+      text-transform: uppercase; font-weight: 600; margin: 0;
+    }
+    h1 {
+      font-size: clamp(40px, 10vw, 78px); font-weight: 700; color: var(--light);
+      margin: 10px 0 16px; letter-spacing: -.01em; line-height: 1.02;
+    }
+    .lede { max-width: 62ch; color: var(--label); font-size: clamp(16px, 2.2vw, 19px); margin: 0; }
+    .lede .hook { display: block; margin-top: 12px; color: var(--ink); }
+    /* stars that twinkle over the top picture: a canvas the script adds under the veil. Without the script it is not there. */
+    header.hero canvas.stars { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .btn {
+      display: inline-flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 2px;
+      min-height: 52px; padding: 9px 22px; border-radius: 12px;
+      border: 1px solid var(--rim); background: var(--glass);
+      color: var(--ink); font-size: 15px; font-weight: 600; text-decoration: none;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.10);
+      backdrop-filter: blur(10px);
+      transition: transform .16s ease, border-color .16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--accent); }
+    .btn small { font-weight: 400; font-size: 11.5px; color: var(--dim); letter-spacing: .04em; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--onyx); }
+    .btn.primary small { color: rgba(0,0,0,.72); }
+
+    .ids { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; padding: 0; list-style: none; }
+    .ids li {
+      border: 1px solid var(--rim); background: var(--glass); padding: 6px 11px;
+      border-radius: 999px; font-size: 12px; color: var(--label); letter-spacing: .03em;
+      backdrop-filter: blur(8px);
+    }
+
+    /* nav */
+    nav {
+      position: sticky; top: 0; z-index: 20; backdrop-filter: blur(16px);
+      background: rgba(3,2,3,.86); border-bottom: 1px solid var(--rim-soft);
+    }
+    nav .wrap {
+      display: flex; align-items: center; gap: 14px; padding: 11px 0; font-size: 13px;
+    }
+    /* the links scroll in a box of their own, beside the accent switch and never under it, and fade out at its edge */
+    nav .links {
+      --fade: 28px;
+      flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 20px; padding: 2px var(--fade) 2px 2px;
+      overflow-x: auto; scrollbar-width: none; scroll-padding: 0 var(--fade) 0 2px;
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent);
+    }
+    nav .links::-webkit-scrollbar { display: none; }
+    nav a { color: var(--dim); white-space: nowrap; padding: 4px 0; text-decoration: none; }
+    nav a:hover { color: var(--accent); }
+    /* the accent switch: shown by the script, so it is not there when scripts are off */
+    .accent {
+      flex: none; display: flex; align-items: center; gap: 6px;
+    }
+    .accent .lbl { color: var(--dim); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; margin-right: 2px; }
+    .accent button {
+      font: inherit; font-size: 12px; font-weight: 600; color: var(--label); background: transparent; cursor: pointer;
+      border: 1px solid var(--rim-soft); border-radius: 999px; padding: 4px 10px 4px 8px;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .accent button i { width: 9px; height: 9px; border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+    .accent button:hover { border-color: var(--accent); }
+    .accent button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--onyx); }
+    #progress {
+      position: fixed; left: 0; top: 0; z-index: 30; width: 100%; height: 2px; background: var(--accent);
+      transform: scaleX(0); transform-origin: 0 50%; pointer-events: none;
+    }
+
+    /* sections */
+    section { padding: clamp(52px, 9vw, 84px) 0; border-top: 1px solid var(--rim-soft); }
+    h2 {
+      font-size: clamp(24px, 4.4vw, 31px); font-weight: 700; margin: 0 0 14px; color: var(--light);
+      letter-spacing: -.01em; line-height: 1.18;
+    }
+    h3 { font-size: clamp(15px, 2.6vw, 17px); font-weight: 700; margin: 0 0 8px; color: var(--light); }
+    .sub { color: var(--label); max-width: 74ch; margin: 0 0 30px; font-size: clamp(15px, 2vw, 16.5px); }
+    .sub + .sub { margin-top: -18px; }
+    .eyebrow {
+      font-size: 11px; letter-spacing: .2em; text-transform: uppercase;
+      color: var(--accent-soft); font-weight: 600; margin: 0 0 10px;
+    }
+
+    figure { margin: 0; }
+    .frame {
+      border: 1px solid var(--rim); border-radius: 14px; overflow: hidden;
+      background: var(--onyx); box-shadow: 0 24px 80px rgba(0,0,0,.55), 0 0 0 1px rgba(99,14,60,.25);
+      transition: border-color .16s ease;
+    }
+    .js section .frame:hover { border-color: var(--accent-rim); }
+    .js section .frame img { cursor: zoom-in; }
+    .js section .frame img:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    figcaption, .cap { margin-top: 12px; color: var(--dim); font-size: 14px; max-width: 74ch; }
+    figcaption strong, .cap strong { color: var(--ink); font-weight: 600; }
+
+    .grid { display: grid; gap: 28px; }
+    @media (min-width: 880px) {
+      .grid.two  { grid-template-columns: 1fr 1fr; }
+      .grid.lead { grid-template-columns: 1.7fr 1fr; }
+    }
+    .gap-top { margin-top: 44px; }
+
+    .pull {
+      border-left: 2px solid var(--accent); padding: 6px 0 6px 18px; margin: 0 0 30px;
+      color: var(--ink); font-size: clamp(16px, 2.4vw, 19px); max-width: 62ch;
+    }
+
+    .stack { display: grid; gap: 12px; font-size: 14px; margin: 0 0 28px; }
+    .stack div {
+      display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding: 12px 14px;
+      border: 1px solid var(--rim-soft); border-radius: 12px; background: var(--glass);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    .stack b { color: var(--light); font-weight: 700; }
+    .stack span { color: var(--label); }
+
+    .note {
+      border: 1px solid var(--rim); border-radius: 12px; background: var(--glass);
+      padding: 16px 18px; font-size: 14.5px; color: var(--label); margin: 0 0 26px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    .note b { color: var(--light); }
+
+    ul.plain { list-style: none; padding: 0; margin: 0 0 26px; }
+    ul.plain li {
+      padding: 10px 0 10px 24px; position: relative; color: var(--label);
+      font-size: 15px; border-bottom: 1px solid var(--rim-soft);
+    }
+    ul.plain li::before { content: "\25B8"; position: absolute; left: 0; color: var(--accent-soft); }
+    ul.plain li b { color: var(--light); font-weight: 600; }
+
+    ul.apps { list-style: none; padding: 0; margin: 0 0 26px; display: flex; flex-wrap: wrap; gap: 8px; }
+    ul.apps li {
+      border: 1px solid var(--rim-soft); background: var(--glass); border-radius: 10px;
+      padding: 7px 13px; font-size: 14px; color: var(--ink);
+    }
+
+    code, kbd { font-family: var(--font-mono); font-size: .92em; }
+    kbd {
+      border: 1px solid var(--rim); border-radius: 6px; padding: 2px 7px;
+      background: var(--plum); color: var(--light); font-size: 12px; white-space: nowrap;
+    }
+    pre {
+      background: var(--onyx); border: 1px solid var(--rim-soft); border-radius: 12px;
+      padding: 15px 17px; overflow-x: auto; font-size: 13px; color: var(--ink); line-height: 1.7;
+      margin: 0 0 26px;
+    }
+    pre code { white-space: pre; }
+    code.long { overflow-wrap: anywhere; }
+
+    ol.checks { list-style: none; counter-reset: check; padding: 0; margin: 0 0 26px; display: grid; gap: 12px; }
+    ol.checks li {
+      counter-increment: check; position: relative; padding: 14px 16px 14px 58px; color: var(--label); font-size: 15px;
+      border: 1px solid var(--rim-soft); border-radius: 12px; background: var(--glass);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+    }
+    ol.checks li::before {
+      content: counter(check); position: absolute; left: 16px; top: 13px; width: 28px; height: 28px;
+      border: 1px solid var(--accent-rim); border-radius: 50%; color: var(--accent); font-weight: 700; font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    ol.checks li b { color: var(--light); font-weight: 600; }
+
+    footer { padding: 46px 0 76px; color: var(--dim); font-size: 13px; border-top: 1px solid var(--rim-soft); }
+    footer p { margin: 0 0 10px; max-width: 86ch; }
+    footer a { color: var(--label); }
+
+    @media (max-width: 760px) {
+      header.hero { min-height: 88vh; min-height: 88svh; }
+      nav .wrap { gap: 8px; font-size: 12.5px; }
+      nav .links { gap: 15px; }
+      .accent .lbl, .accent button b { display: none; }
+      .accent button { padding: 7px; }
+      .stack div { grid-template-columns: 1fr; gap: 3px; }
+      .cta { gap: 10px; }
+      .btn { flex: 1 1 100%; align-items: center; text-align: center; }
+    }
+    @media (max-width: 420px) {
+      .ids li { font-size: 11px; padding: 5px 9px; }
+      pre { padding: 13px; font-size: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .btn, .frame { transition: none; }
+    }
+    @media print {
+      nav, .cta { display: none; }
+      html, body { background: #fff; color: #000; }
+    }
+    /* the short clips: each has a still of the same thing on the page, so they are left out when motion is not wanted */
+    video { width: 100%; max-width: 100%; height: auto; display: block; }
+    .frame.clip { margin-top: 10px; }
+    .moving .frame.clip { margin-top: 0; }
+    @media (prefers-reduced-motion: reduce) { .frame.clip { display: none; } .moving { display: none; } }
+    /* tabs and zoom: both are made by the script. Without it the pictures simply sit one after another. */
+    .panels .wide { grid-column: 1 / -1; }
+    .js-only { display: none; }
+    .js .js-only { display: inline; }
+    .tablist { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+    .tab {
+      font: inherit; font-size: 13.5px; font-weight: 600; color: var(--label); background: var(--glass); cursor: pointer;
+      border: 1px solid var(--rim-soft); border-radius: 999px; padding: 7px 15px;
+    }
+    .tab:hover { border-color: var(--accent); color: var(--light); }
+    .tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--onyx); }
+    .tab:focus-visible, .accent button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .tabs.on .panels { display: block; }
+    .tabs.on .panels > figure { margin-top: 0; }
+    .tabs.on .frame img { width: 100%; }
+    dialog#zoom {
+      border: 1px solid var(--rim); border-radius: 14px; padding: 14px; background: var(--onyx); color: var(--label);
+      max-width: 96vw; max-height: 96vh; box-shadow: 0 30px 120px rgba(0,0,0,.8);
+    }
+    dialog#zoom::backdrop { background: rgba(3,2,3,.88); }
+    dialog#zoom img { max-width: 100%; max-height: calc(96vh - 130px); width: auto; height: auto; margin: 0 auto; }
+    dialog#zoom p { margin: 12px 0; font-size: 14px; max-width: 96ch; }
+    /* the strip of paint you can stir: shown by the script, and left out when motion is not wanted */
+    .try .frame { background: #0E0C11; border-top-color: rgba(120, 30, 96, .75); }
+    .try canvas { display: block; width: 100%; height: clamp(84px, 10vw, 132px); touch-action: pan-y; cursor: crosshair; }
+    @media (prefers-reduced-motion: reduce) { .try { display: none; } }
+    /* by the numbers */
+    .nums { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+    .nums li {
+      border: 1px solid var(--rim-soft); border-radius: 12px; background: var(--glass); padding: 14px 16px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,.06); color: var(--label); font-size: 13.5px;
+    }
+    .nums li.wide { grid-column: span 2; }
+    .nums b { display: block; color: var(--light); font-size: clamp(24px, 4vw, 30px); font-weight: 700; letter-spacing: -.01em; line-height: 1.15; }
+    .nums small { display: block; color: var(--dim); font-size: 12px; margin-top: 4px; }
+    @media (max-width: 420px) { .nums li.wide { grid-column: auto; } }
+    @media print { .accent, .tablist, #progress, .try, canvas.stars { display: none; } }
+  </style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="hero">
+  <img src="assets/shot-first-desktop.jpg"
+       alt="The Nyxus Suxyn desktop right after the first sign-in: a black sky full of small stars with a wide glow of dark plum, and the bar along the bottom edge with Start, six app tiles, the clock and the status icons."
+       width="1920" height="1200" fetchpriority="high" />
+  <div class="veil"></div>
+  <div class="copy wrap">
+    <p class="mark">Arch Linux &middot; Hyprland &middot; Quickshell &middot; Built by Joseph&nbsp;Anthony</p>
+    <h1>Nyxus&nbsp;Suxyn</h1>
+    <p class="lede">
+      A desktop operating system built on Arch Linux. One shell draws the bar,
+      Start, the widgets and Settings. The sign-in and lock screens are cut from
+      the same glass, and a set of apps comes with it. It has one look: obsidian
+      black and dark plum glass, with white as the light.
+      <span class="hook">A live GLSL starfield sky, a fluid-painted bottom bar
+      that reacts to your pointer and your music, and 17 built-in apps with zero
+      telemetry, built as a signed image you can verify.</span>
+    </p>
+
+    <div class="cta">
+      <a class="btn primary" href="#desktop">
+        See it
+        <small>pictures of the desktop as it ships</small>
+      </a>
+      <a class="btn" href="#built">
+        How it is built
+        <small>open, tested, checked three times</small>
+      </a>
+      <a class="btn" href="https://github.com/Joeythekidd/Nyxus-Suxyn">
+        View on GitHub
+        <small>source for the whole desktop</small>
+      </a>
+      <a class="btn" href="#get">
+        Get it
+        <small>the signed 1.0 image &middot; three steps</small>
+      </a>
+    </div>
+
+    <ul class="ids" aria-label="At a glance">
+      <li>58 Settings pages</li>
+      <li>17 apps</li>
+      <li>6 desktop widgets</li>
+      <li>No telemetry</li>
+      <li>GPL-3.0-or-later licence</li>
+      <li>English, with more languages to come</li>
+      <li>Early software</li>
+    </ul>
+  </div>
+</header>
+
+<nav aria-label="Section navigation">
+  <div class="wrap">
+    <div class="links">
+      <a href="#desktop">Desktop</a>
+      <a href="#what">What it is</a>
+      <a href="#first">Power on</a>
+      <a href="#look">The look</a>
+      <a href="#bar">Bar</a>
+      <a href="#widgets">Widgets</a>
+      <a href="#settings">Settings</a>
+      <a href="#apps">Apps</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#built">How it is built</a>
+      <a href="#status">Status</a>
+      <a href="#get">Get it</a>
+    </div>
+    <div class="accent" role="group" aria-label="Accent colour of this page" hidden>
+      <span class="lbl" aria-hidden="true">Accent</span>
+      <button type="button" data-accent="white" aria-pressed="true" aria-label="White accent"><i style="--sw:#ffffff"></i><b>White</b></button>
+      <button type="button" data-accent="cyan" aria-pressed="false" aria-label="Cyan accent"><i style="--sw:#8FE1F7"></i><b>Cyan</b></button>
+      <button type="button" data-accent="orchid" aria-pressed="false" aria-label="Orchid accent"><i style="--sw:#E9A0DE"></i><b>Orchid</b></button>
+      <button type="button" data-accent="copper" aria-pressed="false" aria-label="Copper accent"><i style="--sw:#F2955F"></i><b>Copper</b></button>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+
+<section id="desktop">
+  <div class="wrap">
+    <p class="eyebrow">The desktop</p>
+    <h2>All of it at once</h2>
+    <p class="sub">
+      The sky, a column of widgets on the right, and one bar along the bottom. Music
+      is playing here, so a spectrum runs across the back of the bar and a card
+      above it names the track.
+    </p>
+
+    <figure>
+      <div class="frame"><img src="assets/shot-desktop.jpg"
+        alt="The whole desktop. A starry black sky with a plum glow fills the screen. On the right is a column of three widgets: a clock, a sticky note with a short list, and a calendar for December 2026. Along the bottom runs the bar, with a white spectrum of thin lines behind the app tiles and the clock. Above the bar a card shows a track called Demo Track with its cover and play controls."
+        width="1920" height="1200" loading="lazy" /></div>
+      <figcaption>
+        <strong>The whole screen, 1920 by 1200.</strong> The track is a test tune
+        made for these pictures, played by a demo player; the bar's own analyser is
+        reading it. More on how the pictures were made is at the
+        <a href="#pictures">foot of the page</a>.
+      </figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="what">
+  <div class="wrap">
+    <p class="eyebrow">What it is</p>
+    <h2>A whole desktop, not a colour scheme</h2>
+    <p class="sub">
+      Hyprland places the windows. Everything else you see and click, from the bar
+      to the lock screen, is Quickshell code written for this desktop, in QML with
+      GLSL shaders. It ships as a bootable image with an installer, or you can lay
+      the shell over an Arch Linux system that already runs Hyprland.
+    </p>
+
+    <p class="pull">
+      The bar, Start, the widgets and Settings are surfaces of the same running
+      program. They share one set of colours and one set of parts, so they cannot
+      drift apart.
+    </p>
+
+    <div class="stack">
+      <div><b>Base</b><span>Arch Linux</span></div>
+      <div><b>Compositor</b><span>Hyprland, on Wayland</span></div>
+      <div><b>Shell</b><span>Quickshell (Qt&nbsp;6, QML): bar, Start, side panel, top pull-down, desktop widgets, notifications, lock screen</span></div>
+      <div><b>Apps</b><span>Files, Notes, Calendar, Mail, Media and twelve more, listed <a href="#apps">below</a></span></div>
+      <div><b>Settings</b><span>One Settings app with 58 pages and a search across them</span></div>
+      <div><b>Installer</b><span>Calamares, on a bootable image built with archiso</span></div>
+      <div><b>Source</b><span>Open, under the GPL-3.0-or-later licence. <a href="#built">How it is built and checked</a></span></div>
+    </div>
+  </div>
+</section>
+
+<section id="first">
+  <div class="wrap">
+    <p class="eyebrow">Power on</p>
+    <h2>From the first frame to the first hour</h2>
+    <p class="sub">
+      The machine starts under one sky and keeps it: the same planet is there
+      while it boots, while you sign in, and while the desktop loads. Then the
+      first sign-in walks you through the few choices that matter.
+    </p>
+
+    <div class="grid two">
+      <figure>
+        <div class="frame"><img src="assets/shot-boot.jpg"
+          alt="The boot screen. The word NYXUS in wide white letters with one line of small text under it, on a black sky of faint stars. Along the bottom edge is the curve of a dark planet seen from orbit, with a swirl of cloud on it and a thin silver line of light on its rim."
+          width="1920" height="1200" loading="lazy" /></div>
+        <figcaption>
+          <strong>Booting.</strong> The boot theme: a planet in black and silver
+          under the desktop's stars. It turns slowly, the stars twinkle and one
+          shooting star crosses the sky. There is no scrolling text.
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img src="assets/shot-login.jpg"
+          alt="The sign-in screen. The word NYXUS in wide white letters stands at the top of a black sky of small stars. In the middle is a tall card of black glass with a small ringed-planet mark, the greeting Good afternoon, the user's name, a password field and a Sign in button. The curve of the dark planet with its silver rim runs along the bottom, with the time and date at the lower left and small status readouts and a power button at the lower right."
+          width="1920" height="1200" loading="lazy" /></div>
+        <figcaption>
+          <strong>Signing in.</strong> The planet stays, and a card of black glass
+          asks for your password. The time sits in one corner. The other names the
+          session that will start, and holds the power button.
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="grid lead gap-top moving">
+      <figure>
+        <div class="frame clip"><video src="assets/clip-earth.mp4" poster="assets/shot-boot.jpg" width="1280" height="800"
+          autoplay loop muted playsinline preload="metadata"
+          aria-label="Seven seconds of the boot screen moving: the word NYXUS on a black sky, the grey surface of the planet drifting slowly along the bottom edge under its bright rim, and stars that brighten and dim."></video></div>
+        <figcaption>
+          <strong>The planet turns.</strong> The boot theme's loop, played twice,
+          without sound.
+        </figcaption>
+      </figure>
+      <div>
+        <h3>The boot theme, moving</h3>
+        <p class="sub">
+          The loop is ninety frames, a little over three and a half seconds. The
+          planet's surface drifts under its rim and the stars brighten and dim.
+        </p>
+        <p class="sub">
+          This clip is not a film of a machine starting. The script that built
+          the theme drew it, from the same frames the theme plays. The shooting
+          star is left out, because a loop would show it again and again.
+        </p>
+      </div>
+    </div>
+
+    <figure class="gap-top">
+      <div class="frame"><img src="assets/shot-lock.jpg"
+        alt="The lock screen. A large Earth in full colour, showing Africa and Europe, hangs on the left against black space with stars. On the right are the time in large white digits, the date, and a glass card with the user's name, a password field and an Unlock button."
+        width="1920" height="1200" loading="lazy" /></div>
+      <figcaption>
+        <strong>The lock screen.</strong> The Earth, the time, and one field for your
+        password. <kbd>Super</kbd> + <kbd>L</kbd> locks. The lock screen is its own
+        program, apart from the rest of the shell, and it is up before the machine
+        goes to sleep. This picture was made with no network, so the weather line
+        says it is waiting for one.
+      </figcaption>
+    </figure>
+
+    <div class="grid two gap-top">
+      <figure>
+        <div class="frame"><img src="assets/shot-curtain.jpg"
+          alt="The sign-in curtain: the same dark planet along the bottom edge with its silver rim and swirl of cloud, under a black sky of small stars, and nothing else on the screen."
+          width="1920" height="1200" loading="lazy" /></div>
+        <figcaption>
+          <strong>The curtain.</strong> Once you are signed in, the planet covers
+          the screen for a few seconds while the sky, the bar and the widgets come
+          up behind it. Then it fades away once, and the finished desktop is there.
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img src="assets/shot-welcome.jpg"
+          alt="The first step of the Welcome: a glass card titled Before anything else, with the words Welcome to NYXUS and two paragraphs of text. At the bottom of the card are Skip, eight progress dots, Back and Next."
+          width="1280" height="800" loading="lazy" /></div>
+        <figcaption>
+          <strong>The first sign-in.</strong> A welcome in eight steps: your name and
+          picture, Wi-Fi, a wallpaper, privacy and the keys worth knowing.
+        </figcaption>
+      </figure>
+    </div>
+
+    <div class="grid two gap-top">
+      <figure>
+        <div class="frame"><img src="assets/shot-welcome-wallpaper.jpg"
+          alt="Step five of the Welcome, titled Pick a wallpaper: a glass card with the five wallpapers that come with the system. They are a dark rose edged in blue, a ribbon of teal and violet light, mountains under an aurora, two moons over a band of stars, and an astronaut walking under the Milky Way."
+          width="1280" height="800" loading="lazy" /></div>
+        <figcaption>
+          <strong>Pick a wallpaper.</strong> Five come with the system. Click one to
+          try it on the desktop at once. Nothing in the welcome is permanent: every
+          choice is in Settings, and the welcome can be opened again from there.
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img src="assets/shot-tour.jpg"
+          alt="The tour. The desktop is dimmed and a small glass card at the lower left reads Tour, 1 of 7, This is Start, with the keys Super and Space and the buttons End tour, Back and Next. The Start button in the corner of the bar is lit."
+          width="1920" height="1200" loading="lazy" /></div>
+        <figcaption>
+          <strong>The tour.</strong> Seven stops. It dims the screen and points at the
+          real Start button, search, the side panel, the widgets, Task View and
+          Settings, one at a time.
+        </figcaption>
+      </figure>
+    </div>
+
+    <h3 class="gap-top">The first hour is not empty</h3>
+    <ul class="plain">
+      <li><b>A note.</b> Notes opens with a short Welcome note: the keys worth knowing. It is pictured <a href="#apps">further down</a>.</li>
+      <li><b>Wallpapers.</b> The five wallpapers are in your Pictures folder, in an album called Nyxus Wallpapers.</li>
+      <li><b>The user guide.</b> A copy is in Documents, ready for Reader.</li>
+      <li><b>Each of them once.</b> Delete any of the three and it stays deleted.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="look">
+  <div class="wrap">
+    <p class="eyebrow">The look</p>
+    <h2>Black from the glass</h2>
+    <p class="sub">
+      That is the name the look has in Settings. Panels are layers of dark plum
+      glass. Black pools sit inside the glass and hold the content. White is the
+      light: text, values and whatever is switched on. A warm colour is kept for
+      things that are hot, and red for errors.
+    </p>
+    <p class="sub">
+      There is one look for the whole system, not a set of themes. The bar, the
+      lock screen and the sign-in screen keep their own treatment of it.
+    </p>
+
+    <div class="grid lead gap-top">
+      <figure>
+        <div class="frame"><img src="assets/shot-settings-appearance.jpg"
+          alt="The Appearance page of Settings in black and plum glass. A card at the top is titled Black from the glass and marked In use, with readouts for the blacks, the worn spots, the sky and the bar. Below it are rows for Black glass, Worn spots, White app icons, Theme, Accent and Status colours, and the list of Settings categories runs down the left."
+          width="1280" height="800" loading="lazy" /></div>
+        <figcaption>
+          <strong>Settings &rarr; Appearance.</strong> The page, in the look it
+          describes.
+        </figcaption>
+      </figure>
+      <div>
+        <h3>What you can change</h3>
+        <ul class="plain">
+          <li><b>Black glass.</b> Give every black depth, like thick dark glass, or keep it flat.</li>
+          <li><b>Worn spots.</b> How much of the plum shows through, from none to a lot.</li>
+          <li><b>Accent.</b> One colour for what is on, chosen or playing. Four to pick from: cyan, orchid, copper, or plain white.<span class="js-only"> The Accent switch at the top of this page tries them on the page itself. The pictures stay as they were shot.</span></li>
+          <li><b>Panel corners.</b> Rounded, or cut like machined metal.</li>
+          <li><b>Sky.</b> Starlight, drawn live, or a picture.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid lead gap-top">
+      <figure>
+        <div class="frame"><img src="assets/shot-settings-wallpaper.jpg"
+          alt="The Wallpaper page of Settings. A card at the top says Starlight, the live sky, is on the desktop, with 5 pictures and the slideshow off. Below it are a Live wallpaper switch, a search box and a grid of pictures: Starlight with live stars, marked In use, then Concrete Rose, Liquid Horizon and Tatra Nocturne, with the tops of two more below."
+          width="1280" height="800" loading="lazy" /></div>
+        <figcaption>
+          <strong>Settings &rarr; Wallpaper.</strong> The live sky, or one of the five
+          pictures: Concrete Rose, Liquid Horizon, Tatra Nocturne, Twin Moons and
+          Urban Astronaut. Add pictures of your own, or let a slideshow change them.
+        </figcaption>
+      </figure>
+      <div>
+        <h3>The sky</h3>
+        <p class="sub">
+          The sky in the picture at the top of this page is the desktop's own. It
+          is called Starlight, and a shader draws it live behind your windows: the
+          stars and the plum glow are not a picture.<span class="js-only"> A
+          screenshot cannot twinkle, so this page lays a few twinkling points of
+          its own over that picture.</span>
+        </p>
+        <p class="sub">
+          If you would rather have a picture, five come with the system, and you
+          can add your own.
+        </p>
+      </div>
+    </div>
+
+    <div class="grid lead gap-top moving">
+      <figure>
+        <div class="frame clip"><video src="assets/clip-sky.mp4" poster="assets/shot-first-desktop.jpg" width="960" height="600"
+          autoplay loop muted playsinline preload="metadata"
+          aria-label="Six seconds of the Starlight sky with nothing in front of it: small white stars on black and deep plum. Here and there a star slowly brightens or dims."></video></div>
+        <figcaption>
+          <strong>Starlight, live.</strong> Six seconds of the desktop's sky at
+          its real size, without sound.
+        </figcaption>
+      </figure>
+      <div>
+        <h3>It twinkles</h3>
+        <p class="sub">
+          Pick one star and watch it. Each brightens and dims at its own pace,
+          slowly enough that you notice it only when you look.
+        </p>
+        <p class="sub">
+          The stars hold still when you turn on Reduce motion in Settings.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="bar">
+  <div class="wrap">
+    <p class="eyebrow">The bar</p>
+    <h2>One bar along the bottom</h2>
+    <p class="sub">
+      Start and your pinned apps on the left, the clock in the middle, status icons
+      on the right. The tiles and the clock stand on a glass seam and reflect into
+      it. At rest the bar keeps only the clock in view; the tiles and the icons come
+      back when the pointer reaches the bar.
+    </p>
+
+    <div class="tabs" data-tabs="The bar, four ways">
+      <div class="panels">
+        <figure data-tab="The whole bar">
+          <div class="frame"><img src="assets/shot-bar.jpg"
+            alt="The bottom bar at full width with the pointer on it: the Start button and six app tiles on the left, the clock and date in the centre, workspace marks and status icons on the right, each with a faint reflection below it. Behind them runs a white spectrum of thin vertical lines, and a few small music notes float above it."
+            width="1920" height="92" loading="lazy" /></div>
+          <figcaption>
+            <strong>The whole bar, with music playing.</strong> The spectrum runs behind
+            the tiles and steps down where the clock and the icons are.
+          </figcaption>
+        </figure>
+        <figure class="gap-top moving" data-tab="The pointer arrives">
+          <div class="frame clip"><video src="assets/clip-bar-pointer.mp4" poster="assets/shot-bar.jpg" width="1920" height="92"
+            autoplay loop muted playsinline preload="metadata"
+            aria-label="Nine seconds of the bar with no music. At first only the clock and date show. A pointer comes down onto the bar, the Start button, the app tiles and the status icons fade in, and the pointer glides along the bar to the right."></video></div>
+          <figcaption>
+            <strong>The pointer arrives.</strong> Nine seconds, without sound. The bar
+            is at rest, with only the clock in view, until the pointer comes down to
+            it. Then the tiles and the icons come back.
+          </figcaption>
+        </figure>
+        <figure class="gap-top" data-tab="At rest, with music">
+          <div class="frame"><img src="assets/shot-bar-music.jpg"
+            alt="The same bar at rest while music plays: only the clock and date in the centre, with the white spectrum of thin lines running the whole width of the bar and small music notes drifting over it."
+            width="1920" height="92" loading="lazy" /></div>
+          <div class="frame clip"><video src="assets/clip-bar-music.mp4" poster="assets/shot-bar-music.jpg" width="1920" height="92"
+            autoplay loop muted playsinline preload="metadata"
+            aria-label="Ten seconds of the bar at rest while music plays: the spectrum of thin white lines moves with the beat and small notes drift across."></video></div>
+          <figcaption>
+            <strong>At rest, with music.</strong> The spectrum takes the bar. The strip
+            under the picture is ten seconds of it moving, without sound.
+          </figcaption>
+        </figure>
+        <figure class="gap-top" data-tab="Living paint">
+          <div class="frame"><img src="assets/shot-bar-swirl.jpg"
+            alt="The bar with no music and the pointer on it: the Start button, six app tiles, the clock and the status icons, and behind them thin grey smoke lying low along the whole width of the glass, with a patch of dark plum in it near the right end."
+            width="1920" height="92" loading="lazy" /></div>
+          <div class="frame clip"><video src="assets/clip-bar-swirl.mp4" poster="assets/shot-bar-swirl.jpg" width="1920" height="92"
+            autoplay loop muted playsinline preload="metadata"
+            aria-label="Eight seconds of the bar with no music. For the first seconds only the clock shows, over faint grey smoke low in the glass. Then a pointer comes down near the right end, the tiles and icons fade in, and grey and dark plum smoke gathers where the pointer is. The pointer glides to the left along the bar and leaves a long trail of smoke behind it."></video></div>
+          <figcaption>
+            <strong>Living paint.</strong> Thin grey smoke with a little dark plum in
+            it lies low in the bar's glass. The strip under the picture is eight
+            seconds of it, without sound: a few seconds at rest, then the pointer
+            comes down and glides along the bar, and the smoke trails after it.
+          </figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <figure class="try gap-top" id="try-paint" hidden>
+      <div class="frame"><canvas width="1320" height="132" role="img"
+        aria-label="A strip of black glass. Thin grey smoke with a little dark plum in it drifts low along it, and swirls where a pointer or a finger moves across."></canvas></div>
+      <figcaption>
+        <strong>Try the living paint.</strong> Move the pointer along the strip, or
+        drag a finger across it. This strip is not a picture of the desktop: it is a
+        small fluid that this page's script works out in your browser, in the bar's
+        colours, to show how the paint feels under the pointer. The bar's own paint
+        is in the recording above, under Living paint.
+      </figcaption>
+    </figure>
+
+    <ul class="plain gap-top">
+      <li><b>A visualiser when music plays.</b> A spectrum runs across the back of the bar. It is flat in silence and stays out of the way of the clock and the icons.</li>
+      <li><b>Living paint.</b> A small fluid simulation moves paint inside the bar's glass: thin grey smoke with a little dark plum in it, over obsidian black. It lies quiet at rest and stirs where the pointer passes. It can move always, only when you point at it, or not at all.</li>
+      <li><b>The lyric line.</b> The bar can show the line being sung, when the track has timed lyrics.</li>
+      <li><b>Urgent notices.</b> A critical warning, such as a nearly empty battery, takes over the bar and puts a card at the top of the screen. Do Not Disturb does not hide it.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="widgets">
+  <div class="wrap">
+    <p class="eyebrow">Desktop widgets</p>
+    <h2>Widgets that get out of the way</h2>
+    <p class="sub">
+      A column of widgets lives on the right side of the desktop. When you are not
+      using it, it fades out of sight and leaves the sky clear. It comes back when
+      the pointer returns to that side. If you would rather keep it in view, one
+      switch in Settings turns the fading off.
+    </p>
+
+    <div class="grid lead">
+      <figure>
+        <div class="frame"><img src="assets/shot-settings-widgets.jpg"
+          alt="The Desktop widgets page of Settings. It says 5 widgets are on the desktop, and has two switches, Desktop widgets and Fade away when idle, both on. Below them are previews of the Clock, Vitals and Sticky note widgets, each with Small, Medium and Large."
+          width="1280" height="800" loading="lazy" /></div>
+        <figcaption>
+          <strong>Settings &rarr; Desktop widgets.</strong> Pick the widgets, their
+          size, and whether they fade. The times and notes in the previews are samples.
+        </figcaption>
+      </figure>
+      <div>
+        <h3>The six widgets</h3>
+        <ul class="plain">
+          <li><b>Clock.</b> A big clock with the date, the world clock and what rings next.</li>
+          <li><b>Vitals.</b> Processor, graphics, memory, temperatures and the busiest programs.</li>
+          <li><b>Sticky note.</b> A short list on the wallpaper.</li>
+          <li><b>Calendar.</b> The month, today's schedule and what is coming up.</li>
+          <li><b>Weather.</b> Now, the next 24 hours, ten days and official alerts.</li>
+          <li><b>Now Playing.</b> Play, pause and skip, the queue and the lyric line. Off until you turn it on.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="sub gap-top">
+      The <a href="#desktop">picture of the whole desktop</a> shows three of them
+      in the column: Clock at its small size, Sticky note and Calendar.
+    </p>
+  </div>
+</section>
+
+<section id="settings">
+  <div class="wrap">
+    <p class="eyebrow">Settings</p>
+    <h2>One Settings app</h2>
+    <p class="sub">
+      58 pages, laid out the way Settings is on other systems: System, Bluetooth
+      &amp; devices, Network &amp; internet, Personalization, Apps, Accounts, Time
+      &amp; language, Accessibility, Privacy &amp; security, Updates &amp; backup and
+      About. A search box finds a setting by name. Press
+      <kbd>Super</kbd> + <kbd>I</kbd> to open it.
+    </p>
+    <p class="sub">
+      Four of them are pictured here:
+      <a href="#look">Appearance and Wallpaper</a>,
+      <a href="#widgets">Desktop widgets</a>, and <a href="#privacy">Privacy</a>.
+      Each shows the layout: the search box and the categories on the left, the
+      page on the right. The Developer group in the pictures holds two more
+      pages, and only shows when developer options are turned on.
+    </p>
+    <div class="tabs gap-top" data-tabs="Four Settings pages" hidden>
+      <div class="panels">
+        <figure data-tab="Appearance">
+          <div class="frame"><img src="assets/shot-settings-appearance.jpg"
+          alt="The Appearance page of Settings in black and plum glass. A card at the top is titled Black from the glass and marked In use, with readouts for the blacks, the worn spots, the sky and the bar. Below it are rows for Black glass, Worn spots, White app icons, Theme, Accent and Status colours, and the list of Settings categories runs down the left."
+          width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Appearance.</strong> The look, the glass, the accent and the corners.</figcaption>
+        </figure>
+        <figure data-tab="Wallpaper">
+          <div class="frame"><img src="assets/shot-settings-wallpaper.jpg"
+          alt="The Wallpaper page of Settings. A card at the top says Starlight, the live sky, is on the desktop, with 5 pictures and the slideshow off. Below it are a Live wallpaper switch, a search box and a grid of pictures: Starlight with live stars, marked In use, then Concrete Rose, Liquid Horizon and Tatra Nocturne, with the tops of two more below."
+          width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Wallpaper.</strong> The live sky, or one of the five pictures.</figcaption>
+        </figure>
+        <figure data-tab="Desktop widgets">
+          <div class="frame"><img src="assets/shot-settings-widgets.jpg"
+          alt="The Desktop widgets page of Settings. It says 5 widgets are on the desktop, and has two switches, Desktop widgets and Fade away when idle, both on. Below them are previews of the Clock, Vitals and Sticky note widgets, each with Small, Medium and Large."
+          width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Desktop widgets.</strong> Which widgets show, and how they rest.</figcaption>
+        </figure>
+        <figure data-tab="Privacy">
+          <div class="frame"><img src="assets/shot-settings-privacy.jpg"
+          alt="The Privacy page of Settings, headed Nobody is watching or listening. Readouts show the camera idle, the microphone idle, nothing remembered on the clipboard and no recent files. Below are rows for Camera and Microphone, both not in use, a switch to mute the microphone, the clipboard history and the recent files list."
+          width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Privacy.</strong> What has the camera or the microphone, and what the desktop remembers.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="apps">
+  <div class="wrap">
+    <p class="eyebrow">Apps</p>
+    <h2>The apps that come with it</h2>
+    <p class="sub">
+      Seventeen apps are part of the desktop and share its look. Press
+      <kbd>F1</kbd> in any of them to open Help on that app.
+    </p>
+    <ul class="apps">
+      <li>Files</li><li>Notes</li><li>Calendar</li><li>Mail</li><li>Media</li>
+      <li>Photos</li><li>Reader</li><li>Text Editor</li><li>Calculator</li><li>Clock</li>
+      <li>Weather</li><li>Store</li><li>System Monitor</li><li>Hardware</li>
+      <li>Screenshot</li><li>Archive</li><li>Help</li>
+    </ul>
+
+    <div class="tabs" data-tabs="Start, the apps and the side panel">
+      <div class="panels grid two">
+        <figure class="wide" data-tab="Start">
+          <div class="frame"><img src="assets/shot-start.jpg"
+            alt="Start, open over the desktop at the lower left: a glass panel that says Afternoon with the user's name in a handwritten face, a search box, twelve pinned apps in two rows, recent files and quick folders, and buttons for Settings, lock and power at the bottom."
+            width="1920" height="1200" loading="lazy" /></div>
+          <figcaption>
+            <strong>Start.</strong> <kbd>Super</kbd> + <kbd>Space</kbd>, then type: it
+            searches applications, files and settings.
+          </figcaption>
+        </figure>
+        <figure data-tab="Files">
+          <div class="frame"><img src="assets/shot-files.jpg"
+            alt="The Files app showing a folder called Nyxus Wallpapers as a grid: five pictures with their names under them. Places, bookmarks and devices run down the left, two tabs sit above the folder, and a path bar reads Home, Pictures, Nyxus Wallpapers."
+            width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Files.</strong> Tabs, a path bar and a filter, here on the wallpapers the system puts in Pictures.</figcaption>
+        </figure>
+        <figure data-tab="Notes">
+          <div class="frame"><img src="assets/shot-notes.jpg"
+            alt="The Notes app with one note, Welcome to Nyxus, open in split view: the text as it was typed on the left and the finished page on the right, a list of keys worth knowing. Counters above the note show 130 words and a one-minute read, and the list of notes and folders runs down the left."
+            width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Notes.</strong> Type on the left, read the finished page on the right. This is the note a new account starts with.</figcaption>
+        </figure>
+        <figure data-tab="Help">
+          <div class="frame"><img src="assets/shot-help.jpg"
+            alt="The Help app on its home page, titled How can we help. A search box and a list of topics run down the left. On the right are tiles for Start here, Keyboard shortcuts, Take the tour and Something is wrong, and a list of the book's parts."
+            width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Help.</strong> The manual for everyday use, built in and searchable.</figcaption>
+        </figure>
+        <figure data-tab="Clock">
+          <div class="frame"><img src="assets/shot-clock.jpg"
+            alt="The Clock app on its World clock page: the local time in large digits, then rows for UTC, New York, London and Tokyo, each with its own time and a line that shows day and night. The list on the left has World clock, Alarms, Timers, Stopwatch and Focus."
+            width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Clock.</strong> A world clock, alarms, timers, a stopwatch and a focus timer.</figcaption>
+        </figure>
+        <figure data-tab="Calculator">
+          <div class="frame"><img src="assets/shot-calculator.jpg"
+            alt="The Calculator app in black and plum glass: a display showing zero, a row of memory keys and a keypad, with tabs for Standard, Sci, Prog, Convert, Date and Graph along the top."
+            width="1280" height="800" loading="lazy" /></div>
+          <figcaption><strong>Calculator.</strong> Standard, scientific and programmer keypads, conversions, dates and graphs.</figcaption>
+        </figure>
+        <figure data-tab="Side panel">
+          <div class="frame"><img src="assets/shot-flyout.jpg"
+            alt="The side panel, open at the upper right of the desktop: a tall glass panel with quick switches for Wi-Fi, Bluetooth, Do Not Disturb, Night Light and others, sliders for sound and brightness, a card for the track that is playing, a Bluetooth switch, and the heading of the notification list."
+            width="1920" height="1200" loading="lazy" /></div>
+          <figcaption><strong>The side panel.</strong> <kbd>Super</kbd> + <kbd>A</kbd>: quick switches, sliders, what is playing, and notifications.</figcaption>
+        </figure>
+      </div>
+    </div>
+
+    <h3 class="gap-top">Around the apps</h3>
+    <ul class="plain">
+      <li><kbd>Super</kbd> + <kbd>Space</kbd> opens <b>Start</b>: search and the apps.</li>
+      <li><kbd>Super</kbd> + <kbd>A</kbd> opens the <b>side panel</b>: quick switches, sliders and notifications.</li>
+      <li><kbd>Super</kbd> + <kbd>N</kbd> pulls down the <b>top sheet</b>: a scratch pad, quick files, clipboard history and notification history.</li>
+      <li><kbd>Super</kbd> + <kbd>Tab</kbd> shows the open windows. <kbd>Super</kbd> + <kbd>1</kbd>&hellip;<kbd>9</kbd> switches workspace.</li>
+      <li><kbd>Super</kbd> + <kbd>V</kbd> is the <b>clipboard history</b>. <kbd>Print</kbd> takes a screenshot.</li>
+      <li><kbd>Super</kbd> + <kbd>X</kbd> opens the <b>power menu</b>. <kbd>Super</kbd> + <kbd>L</kbd> locks. <kbd>Super</kbd> + <kbd>/</kbd> shows the list of keys.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap">
+    <p class="eyebrow">Privacy</p>
+    <h2>Your computer keeps to itself</h2>
+    <p class="sub">
+      Nyxus has no telemetry and no analytics. Some features do go online when
+      you use them: the weather, for one, and Media, which looks up artist names
+      to fill in genres. Settings &rarr; Privacy has a list of these online
+      lookups that says what each one sends, and the
+      <a href="USER-GUIDE.md">user guide</a> lists the addresses they contact,
+      program by program.
+    </p>
+
+    <div class="grid two">
+      <figure>
+        <div class="frame"><img src="assets/shot-settings-privacy.jpg"
+          alt="The Privacy page of Settings, headed Nobody is watching or listening. Readouts show the camera idle, the microphone idle, nothing remembered on the clipboard and no recent files. Below are rows for Camera and Microphone, both not in use, a switch to mute the microphone, the clipboard history and the recent files list."
+          width="1280" height="800" loading="lazy" /></div>
+        <figcaption>
+          <strong>Settings &rarr; Privacy.</strong> One page says whether any app has
+          the camera or the microphone open right now, and what the desktop is
+          remembering for you.
+        </figcaption>
+      </figure>
+      <figure>
+        <div class="frame"><img src="assets/shot-welcome-privacy.jpg"
+          alt="Step six of the Welcome, titled Your privacy, with three switches. Keep crash reports is on, with the note that reports are kept on this computer only and never sent. Weather finds my place is off. Phone link is off."
+          width="1280" height="800" loading="lazy" /></div>
+        <figcaption>
+          <strong>Asked on day one.</strong> The welcome puts three choices in front
+          of you, and each switch shows what the computer is doing at that moment.
+          Crash reports stay on this computer. Weather does not look up where you
+          are unless you let it.
+        </figcaption>
+      </figure>
+    </div>
+
+    <h3 class="gap-top">Privacy &amp; security in Settings</h3>
+    <ul class="plain">
+      <li><b>Security.</b> Lock now, sign-in facts, encryption, and what may reach the machine.</li>
+      <li><b>Screen sharing.</b> What happens when an app asks to share your screen.</li>
+      <li><b>Privacy.</b> The camera, the microphone, the clipboard history and the recent files list.</li>
+      <li><b>App permissions.</b> Which apps may use the microphone, the camera and the screen.</li>
+      <li><b>Firewall.</b> Block incoming connections and choose what is allowed in.</li>
+      <li><b>Secure Boot.</b> Whether Secure Boot is on, read from the firmware.</li>
+    </ul>
+    <p class="sub">
+      Two more things guard the disk and the start of the machine. The installer
+      can encrypt the whole system: tick <b>Encrypt system</b>, and the disk is
+      locked with a passphrase (LUKS2). After the install,
+      <code>nyxus-secureboot</code> sets up Secure Boot with keys of your own,
+      and you switch it on in the firmware.
+      What Secure Boot checks, and what it does not, is in
+      <a href="SECURE-BOOT.md">SECURE-BOOT.md</a>.
+    </p>
+  </div>
+</section>
+
+<section id="built">
+  <div class="wrap">
+    <p class="eyebrow">How it is built</p>
+    <h2>Open, tested, and checked three times</h2>
+    <p class="sub">
+      The whole desktop is in one repository, open under the
+      GPL-3.0-or-later licence: the shell, the apps, the installer, the boot art and the tests. You can read
+      what runs on your machine, and run the tests that checked it.
+    </p>
+
+    <h3>By the numbers</h3>
+    <ul class="nums" aria-label="By the numbers">
+      <li class="wide"><b>440k+</b> lines of code <small>248k QML &middot; 136k Python &middot; 20k shell &middot; 14.7k GLSL shaders</small></li>
+      <li><b>79</b> GLSL shader files</li>
+      <li><b>17</b> apps</li>
+      <li><b>58</b> Settings pages</li>
+      <li><b>190+</b> tests</li>
+    </ul>
+    <p class="sub">
+      Counted in this repository. A line is any line of a QML, Python, shell,
+      GLSL, JavaScript or C++ file, with comments, blank lines and the tests
+      counted too; the four smaller figures are rounded down. A weekend of dotfiles is
+      a handful of configuration files. This is a whole desktop, with its own
+      apps, installer, signed packages and tests. The numbers say how much there
+      is to read, not how good it is: it is still early software.
+    </p>
+    <p class="sub">
+      The private development history behind it: 5,700+ commits across two
+      repositories (Nyxus-Core and Nyxus-Suxyn), and about 810 hours of commit
+      activity, estimated from commit timestamps. That is the time commits were
+      being made, by the author and by the models together: commits less than two
+      hours apart count as one sitting, with 45 minutes added for the start of
+      each. The public repository carries a condensed history.
+    </p>
+
+    <h3>Who built it</h3>
+    <p class="sub">
+      Nyxus Suxyn was designed and directed by Joseph Anthony. The code
+      was written with a team of AI models, Gemini and Claude, each with a narrow
+      job. A control board on the author's machine keeps them to the rules. Every
+      change is built by one, verified by another from a clean copy, and read a
+      third time by the head of the board before it is merged, so nothing is
+      approved by whoever wrote it. Some files are locked to one specialist. None
+      of them may use administrator rights: a change that needs them is written
+      as a script for the author to read and run. The board is a tool beside the
+      project, and its program is not part of this repository.
+    </p>
+
+    <div class="grid two">
+      <div>
+        <h3>Tests that leave your machine alone</h3>
+        <p class="sub">
+          More than 190 tests come with the source, and one command runs them all.
+          Each test gets an empty home folder of its own. The commands that ask for
+          administrator rights are swapped for trip-wires, so a test that reaches
+          for one fails on the spot.
+        </p>
+      </div>
+      <div>
+        <h3>A gate for the code, a gate for the look</h3>
+        <p class="sub">
+          Two gate scripts must pass before a change is accepted. One holds the code:
+          every script must parse, the linters may not find more than they did
+          before, and the tree is searched for personal data. The other holds the
+          design: text stays readable on the glass, a panel is one sheet of glass,
+          a corner has one curve, spacing and type come from one scale, and an
+          empty text field still shows its shape.
+        </p>
+      </div>
+    </div>
+
+    <h3>Three checks before anything lands</h3>
+    <p class="sub">
+      Every change is made on a branch of its own, and it reaches the desktop only
+      after three checks, in this order.
+    </p>
+    <ol class="checks">
+      <li><b>Build.</b> The change is written, and its tests and both gates are run on it.</li>
+      <li><b>Verify.</b> The work is checked again from a clean copy, apart from the build. Each claim made for it is tested, not taken on trust.</li>
+      <li><b>Double-check.</b> The change and the verdict are both read once more before the change is merged.</li>
+    </ol>
+    <p class="sub">
+      A change that fails any of the three goes back. Nothing is merged on a
+      promise.
+    </p>
+
+    <h3>Signed, and it asks first</h3>
+    <ul class="plain">
+      <li><b>Signed packages.</b> One release tool builds the system's own packages and signs each package and the package index. The image's package manager is set to refuse a repository package without a valid signature.</li>
+      <li><b>A signed image.</b> The build writes a checksum beside each image and, with the release key, a signature. The key's fingerprint and the steps to check both are <a href="#get">below</a>.</li>
+      <li><b>The key stays out of the repository.</b> Only its public half and its fingerprint are in the source.</li>
+      <li><b>It asks first.</b> When the desktop has to change the system, it goes through a small helper with one named job. Every job in the policy files needs the administrator password. None is granted silently, and none keeps the password for next time.</li>
+      <li><b>The desktop outlives its shell.</b> If the shell crashes or hangs, a supervisor starts it again, and falls back to the last copy that worked if the new one will not load.</li>
+      <li><b>A way back.</b> Laying the shell over an existing system makes a rollback snapshot first, and the installed system has a recovery entry in its boot menu.</li>
+    </ul>
+  </div>
+</section>
+
+<section id="status">
+  <div class="wrap">
+    <p class="eyebrow">Status</p>
+    <h2>Where it stands</h2>
+    <p class="sub">
+      This is early software. It has been tested in a QEMU/KVM virtual machine and
+      on its author's own laptops, and nowhere else. Expect rough edges on other
+      hardware.
+    </p>
+    <ul class="plain">
+      <li><b>Secure Boot must be off to install.</b> The USB image is not signed for it. Once the system is installed you can set it up with keys of your own and switch it on: <a href="SECURE-BOOT.md">SECURE-BOOT.md</a> has the steps.</li>
+      <li><b>Disk encryption.</b> The installer's automatic partitioning offers <b>Encrypt system</b>, which locks the disk with LUKS2. The <code>2026.12.20</code> image carries it.</li>
+      <li><b>Graphics.</b> NVIDIA cards older than the GTX 16xx and RTX 20xx series run on the open <code>nouveau</code> driver.</li>
+      <li><b>Languages.</b> English, with more languages to come. Right-to-left languages are not supported yet.</li>
+      <li><b>The boot animation.</b> The <code>2026.12.20</code> image carries it, and the installed system starts with it. It has its own install step too, for a desktop laid over Arch.</li>
+      <li><b>Not pictured.</b> There is no picture here of the installer, or of a window with its glow among other windows.</li>
+    </ul>
+    <p class="sub">
+      The known limitations of each image are in its release notes. Requirements and
+      tested hardware are in <a href="ISO.md">ISO.md</a>.
+    </p>
+  </div>
+</section>
+
+<section id="get">
+  <div class="wrap">
+    <p class="eyebrow">Get it</p>
+    <h2>Install it yourself</h2>
+
+    <div class="note">
+      <b>Version 1.0, image <code>2026.12.20</code>.</b>
+      <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso">nyxus-suxyn-2026.12.20-x86_64.iso</a>,
+      6.0&nbsp;GiB, for x86-64 PCs. It is signed, and built from commit
+      <code>65741de1</code> with 381 packages on its list. You need a PC with UEFI,
+      4&nbsp;GB of memory, 25&nbsp;GB of disk (40&nbsp;GB is comfortable) and an
+      8&nbsp;GB USB stick.
+    </div>
+
+    <h3>1. Download it and check it</h3>
+    <p class="sub">
+      Put the image and the files beside it in one folder:
+      <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.sha256">.sha256</a>,
+      <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.sig">.sig</a> and the
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/raw/main/packaging/keys/nyxus-signing.asc">public key</a>.
+      There is a <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.b2">.b2</a> checksum too, and a
+      <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.buildinfo">.buildinfo</a>
+      that records how the image was made.
+    </p>
+    <pre><code>sha256sum -c nyxus-suxyn-2026.12.20-x86_64.iso.sha256
+gpg --import nyxus-signing.asc
+gpg --fingerprint 7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40
+gpg --verify nyxus-suxyn-2026.12.20-x86_64.iso.sig nyxus-suxyn-2026.12.20-x86_64.iso</code></pre>
+    <p class="sub">
+      The SHA-256 is <code class="long">b7778ef33869cdf454941a6ebde44124a23150a2cf6c82042742325a248a0fa0</code>.
+      A checksum from the same place as the image only proves the download is not
+      damaged. The signature proves it is the image that was built. Compare the
+      fingerprint with one you got from a second source. With a copy of the source,
+      <code>bin/nyxus-iso-verify</code> checks the image in one command once the key
+      is imported. The steps are explained in <a href="ISO.md">ISO.md</a>.
+    </p>
+
+    <h3>2. Write it to a USB stick and start from it</h3>
+    <p class="sub">
+      Writing erases the stick, and <code>/dev/sdX</code> must be the whole stick:
+      check with <code>lsblk</code> first. Turn Secure Boot off in the firmware,
+      then start the PC from the stick. A virtual machine with UEFI works too, and
+      needs no stick.
+    </p>
+    <pre><code>sudo dd if=nyxus-suxyn-2026.12.20-x86_64.iso of=/dev/sdX bs=4M conv=fsync oflag=direct status=progress</code></pre>
+
+    <h3>3. Open Install Nyxus Suxyn</h3>
+    <p class="sub">
+      The desktop starts from the stick, so you can look around first. Nothing is
+      written to your disk until you open <b>Install Nyxus Suxyn</b> and confirm.
+      <b>Erase disk</b> wipes the whole disk you pick and sets it up with Btrfs; tick
+      <b>Encrypt system</b> there to lock it with a passphrase (LUKS2). Restart, take
+      the stick out, and sign in. If you want Secure Boot afterwards,
+      <a href="SECURE-BOOT.md">SECURE-BOOT.md</a> has the steps.
+    </p>
+
+    <h3>Already on Arch with Hyprland?</h3>
+    <p class="sub">
+      You can install only the shell on top of your system. Nothing here pipes a
+      download into a shell: you fetch the source, read it, and run it yourself.
+    </p>
+    <pre><code>git clone https://github.com/Joeythekidd/Nyxus-Suxyn.git ~/src/Nyxus-Suxyn
+cd ~/src/Nyxus-Suxyn
+less tools/apply-shell.sh              # read what it will do
+tools/apply-shell.sh --preflight-only  # check the machine, change nothing
+tools/apply-shell.sh                   # deploy; it makes a rollback snapshot first</code></pre>
+    <p class="sub">
+      What it changes, what it needs and how to undo it are in the
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn#readme">README</a>.
+      Install, first run, updates and recovery are in the
+      <a href="USER-GUIDE.md">user guide</a>.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>
+      <strong>Nyxus Suxyn</strong>. Code and first-party artwork are under the
+      GPL-3.0-or-later licence. Copyright &copy; 2026 Joseph Anthony.
+      The names and logos are not part of it; the
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a> file says how you may use them. Source:
+      <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">github.com/Joeythekidd/Nyxus-Suxyn</a>.
+    </p>
+    <p id="pictures">
+      <strong>About the pictures.</strong> They were made on 19&nbsp;December&nbsp;2026
+      from the shell as it is in this repository, running in a closed demo session
+      with a demo user and no network. Nothing in them is a mock-up and nothing is
+      retouched. The music is a test tune made for the pictures, and the track
+      name, artist and cover are stand-ins. That session has no window manager, so
+      windows are shown one at a time, without the glow a focused window has on
+      the real desktop. With no network and no sound server, the side panel shows
+      Wi-Fi off and the volume at zero. The session's clock is set to UTC, so the
+      clock widget names UTC. The free space shown in Files is the test
+      machine's. The three Welcome pictures are the middle of the screen,
+      and the three bar pictures are the bottom strip of it. The boot picture is
+      the boot theme's own first frame. The clips of the bar and the sky are
+      recordings of that same session, and the pointer in two of them is the
+      session's own, moved by a small program. The picture and the clip of the
+      living paint were made later the same day, in the same kind of session,
+      after the paint was made easier to see. The other bar pictures are from
+      before that change, so the paint cannot be seen in them. The boot clip is
+      described beside it. Two things on this page are not pictures of the
+      desktop at all: the stars that twinkle over the picture at the top, and
+      the strip of paint you can stir. This page's script draws both in your
+      browser.
+    </p>
+    <p>
+      This page loads no fonts, scripts, trackers or images from anywhere but this
+      repository. The one script it runs is written into the page. It works the
+      accent switch, the tabs, the zoom, the twinkling stars and the strip of
+      paint, sends nothing and stores nothing.
+      With scripts turned off, every picture is still on the page. The page that was here before, with its pictures, is kept in
+      <a href="history/show-page-2026-09/RESTORE.md">history/show-page-2026-09</a>.
+    </p>
+  </div>
+</footer>
+<script>
+/* The page's one script. It loads nothing, sends nothing and stores nothing. With scripts off the page shows
+   every picture one after another, and the accent switch, the tabs, the zoom, the twinkling stars and the strip
+   of paint are simply not there. */
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  root.classList.add("js");
+
+  /* the accent switch in the bar at the top: the desktop's four accents, tried on this page */
+  var group = document.querySelector(".accent");
+  if (group) {
+    group.hidden = false;
+    group.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-accent]");
+      if (!b) { return; }
+      if (b.getAttribute("data-accent") === "white") { root.removeAttribute("data-accent"); }
+      else { root.setAttribute("data-accent", b.getAttribute("data-accent")); }
+      group.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+    });
+  }
+
+  /* a thin line along the top that fills as you read down the page */
+  var line = document.createElement("div");
+  line.id = "progress";
+  line.setAttribute("aria-hidden", "true");
+  document.body.appendChild(line);
+  var waiting = false;
+  function measure() {
+    waiting = false;
+    var room = root.scrollHeight - window.innerHeight;
+    line.style.transform = "scaleX(" + (room > 0 ? Math.min(1, window.scrollY / room) : 0) + ")";
+  }
+  function later() { if (!waiting) { waiting = true; window.requestAnimationFrame(measure); } }
+  window.addEventListener("scroll", later, { passive: true });
+  window.addEventListener("resize", later);
+  measure();
+
+  /* less motion: the style sheet leaves the clips and the strip of paint out; here the stars hold still, as the desktop's do */
+  var calm = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  function still() { return !!(calm && calm.matches); }
+  /* run `tick` on every frame, but only while `el` is on the screen */
+  function whileSeen(el, tick) {
+    var seen = true, going = false;
+    function frame(ms) { going = false; if (seen && tick(ms) !== false) { go(); } }
+    function go() { if (!going) { going = true; window.requestAnimationFrame(frame); } }
+    if (typeof window.IntersectionObserver === "function") {
+      new window.IntersectionObserver(function (list) {
+        seen = list[list.length - 1].isIntersecting;
+        if (seen) { go(); }
+      }).observe(el);
+    }
+    go();
+    return go;
+  }
+
+  /* stars over the picture at the top: pinpoints that twinkle, like the desktop's sky. Drawn here, in the browser. */
+  (function () {
+    var hero = document.querySelector("header.hero");
+    var veil = hero ? hero.querySelector(".veil") : null;
+    var cv = document.createElement("canvas");
+    var g = cv.getContext ? cv.getContext("2d") : null;
+    if (!veil || !g) { return; }
+    cv.className = "stars";
+    cv.setAttribute("aria-hidden", "true");
+    hero.insertBefore(cv, veil);
+    var seed = 20261219;                       /* the same sky on every visit */
+    function rnd() {
+      seed = (seed + 0x6D2B79F5) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    var stars = [];
+    for (var i = 0; i < 160; i++) {            /* the top five sixths: the picture's own bar is left alone */
+      stars.push({ x: rnd(), y: rnd() * 0.84, r: 0.45 + rnd() * rnd() * 0.95, a: 0.30 + rnd() * 0.60,
+                   f: 0.10 + rnd() * 0.45, p: rnd() * 6.2832, q: rnd() * 6.2832 });
+    }
+    var w = 0, h = 0, k = 1, last = -1000;
+    function fit() {
+      k = Math.min(2, window.devicePixelRatio || 1);
+      w = hero.clientWidth; h = hero.clientHeight;
+      cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    }
+    function draw(ms) {
+      var t = ms / 1000;
+      g.setTransform(k, 0, 0, k, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = "#ffffff";
+      for (var n = 0; n < stars.length; n++) {
+        var s = stars[n];
+        var tw = 0.58 + 0.42 * Math.sin(t * s.f * 6.2832 + s.p) * (0.65 + 0.35 * Math.sin(t * s.f * 2.3 + s.q));
+        g.globalAlpha = s.a * tw;
+        g.beginPath(); g.arc(s.x * w, s.y * h, s.r, 0, 6.2832); g.fill();
+        if (s.r > 1.05) {                      /* the few larger ones get a little glow */
+          g.globalAlpha = s.a * tw * 0.14;
+          g.beginPath(); g.arc(s.x * w, s.y * h, s.r * 3.2, 0, 6.2832); g.fill();
+        }
+      }
+    }
+    fit();
+    var go = whileSeen(hero, function (ms) {
+      if (still()) { draw(0); return false; }  /* one still frame, and no more */
+      if (ms - last >= 40) { last = ms; draw(ms); }
+    });
+    window.addEventListener("resize", function () { fit(); draw(still() ? 0 : last); });
+    if (calm && calm.addEventListener) { calm.addEventListener("change", go); }
+  }());
+
+  /* the strip of paint you can stir: a small fluid worked out here, in the bar's colours. It is a feel of the bar's
+     paint, not the desktop's own shader. Smoke and a little plum are carried by a flow that the pointer pushes. */
+  (function () {
+    var fig = document.getElementById("try-paint");
+    var cv = fig ? fig.querySelector("canvas") : null;
+    var g = cv && cv.getContext ? cv.getContext("2d") : null;
+    var small = document.createElement("canvas");
+    var sg = small.getContext ? small.getContext("2d") : null;
+    if (!g || !sg || typeof Float32Array !== "function") { return; }
+    fig.hidden = false;
+    var NX = 264, NY = 26, W = NX + 2, SZ = W * (NY + 2);
+    var u = new Float32Array(SZ), v = new Float32Array(SZ), u0 = new Float32Array(SZ), v0 = new Float32Array(SZ);
+    var smoke = new Float32Array(SZ), plum = new Float32Array(SZ), d0 = new Float32Array(SZ);
+    var pr = new Float32Array(SZ), dv = new Float32Array(SZ);
+    small.width = NX; small.height = NY;
+    var img = sg.createImageData(NX, NY);
+
+    function walls(kind, a) {                  /* kind 1: the flow across a side wall turns back; 2: across top and bottom */
+      var x, y;
+      for (y = 1; y <= NY; y++) {
+        a[W * y] = kind === 1 ? -a[1 + W * y] : a[1 + W * y];
+        a[NX + 1 + W * y] = kind === 1 ? -a[NX + W * y] : a[NX + W * y];
+      }
+      for (x = 0; x <= NX + 1; x++) {
+        a[x] = kind === 2 ? -a[x + W] : a[x + W];
+        a[x + W * (NY + 1)] = kind === 2 ? -a[x + W * NY] : a[x + W * NY];
+      }
+    }
+    function carry(kind, d, from, uu, vv, dt) { /* each cell takes what the flow brings to it */
+      for (var y = 1; y <= NY; y++) {
+        for (var x = 1; x <= NX; x++) {
+          var i = x + W * y;
+          var px = Math.min(NX + 0.5, Math.max(0.5, x - dt * uu[i]));
+          var py = Math.min(NY + 0.5, Math.max(0.5, y - dt * vv[i]));
+          var x0 = px | 0, y0 = py | 0, fx = px - x0, fy = py - y0, j = x0 + W * y0;
+          d[i] = (1 - fx) * ((1 - fy) * from[j] + fy * from[j + W]) + fx * ((1 - fy) * from[j + 1] + fy * from[j + 1 + W]);
+        }
+      }
+      walls(kind, d);
+    }
+    function settle() {                        /* take out what would squeeze the fluid, so it turns and does not pile up */
+      var x, y, i, n;
+      for (y = 1; y <= NY; y++) {
+        for (x = 1; x <= NX; x++) {
+          i = x + W * y;
+          dv[i] = -0.5 * (u[i + 1] - u[i - 1] + v[i + W] - v[i - W]);
+          pr[i] = 0;
+        }
+      }
+      walls(0, dv); walls(0, pr);
+      for (n = 0; n < 14; n++) {
+        for (y = 1; y <= NY; y++) {
+          for (x = 1; x <= NX; x++) {
+            i = x + W * y;
+            pr[i] = (dv[i] + pr[i - 1] + pr[i + 1] + pr[i - W] + pr[i + W]) * 0.25;
+          }
+        }
+        walls(0, pr);
+      }
+      for (y = 1; y <= NY; y++) {
+        for (x = 1; x <= NX; x++) {
+          i = x + W * y;
+          u[i] -= 0.5 * (pr[i + 1] - pr[i - 1]);
+          v[i] -= 0.5 * (pr[i + W] - pr[i - W]);
+        }
+      }
+      walls(1, u); walls(2, v);
+    }
+    function curl(i) { return 0.5 * (v[i + 1] - v[i - 1] - u[i + W] + u[i - W]); }
+    function twist(dt) {                       /* keep the small whirls alive: push along the edge of each one */
+      for (var y = 2; y < NY; y++) {
+        for (var x = 2; x < NX; x++) {
+          var i = x + W * y, c = curl(i);
+          var gx = 0.5 * (Math.abs(curl(i + 1)) - Math.abs(curl(i - 1)));
+          var gy = 0.5 * (Math.abs(curl(i + W)) - Math.abs(curl(i - W)));
+          var len = Math.sqrt(gx * gx + gy * gy) + 1e-5;
+          u0[i] = u[i] + dt * 3.2 * (gy / len) * c;
+          v0[i] = v[i] - dt * 3.2 * (gx / len) * c;
+        }
+      }
+      for (var k = 0; k < SZ; k++) { if (u0[k] === u0[k]) { u[k] = u0[k]; v[k] = v0[k]; } }
+    }
+    function puff(cx, cy, fx, fy, grey, wine, reach) {   /* a push and a little paint, soft at the edge */
+      var r = Math.ceil(reach * 2.2);
+      for (var y = Math.max(1, Math.floor(cy - r)); y <= Math.min(NY, Math.ceil(cy + r)); y++) {
+        for (var x = Math.max(1, Math.floor(cx - r)); x <= Math.min(NX, Math.ceil(cx + r)); x++) {
+          var dx = x - cx, dy = y - cy, fall = Math.exp(-(dx * dx + dy * dy) / (reach * reach)), i = x + W * y;
+          u[i] += fx * fall; v[i] += fy * fall;
+          smoke[i] = Math.min(1.6, smoke[i] + grey * fall);
+          plum[i] = Math.min(1.4, plum[i] + wine * fall);
+        }
+      }
+    }
+    function step(dt, t) {
+      /* at rest a little smoke keeps rising low in the glass, as it does in the bar */
+      puff(NX * (0.5 + 0.40 * Math.sin(t * 0.13 + 1.0)), NY * 0.82, 6 * Math.cos(t * 0.13 + 1.0), -6, 0.034, 0.000, 3.6);
+      puff(NX * (0.5 + 0.36 * Math.sin(t * 0.09 + 2.1)), NY * 0.76, -5 * Math.cos(t * 0.09 + 2.1), -4, 0.018, 0.026, 3.2);
+      puff(NX * (0.5 + 0.40 * Math.sin(t * 0.05 + 4.0)), NY * 0.84, 4 * Math.cos(t * 0.05 + 4.0), -3, 0.022, 0.004, 4.0);
+      u0.set(u); v0.set(v);
+      twist(dt);
+      u0.set(u); v0.set(v);
+      carry(1, u, u0, u0, v0, dt); carry(2, v, v0, u0, v0, dt);
+      settle();
+      d0.set(smoke); carry(0, smoke, d0, u, v, dt);
+      d0.set(plum); carry(0, plum, d0, u, v, dt);
+      var slow = Math.pow(0.70, dt), thin = Math.pow(0.84, dt), fade = Math.pow(0.82, dt);
+      for (var i = 0; i < SZ; i++) { u[i] *= slow; v[i] *= slow; smoke[i] *= thin; plum[i] *= fade; }
+    }
+    function paint() {
+      var px = img.data, o = 0;
+      for (var y = 1; y <= NY; y++) {
+        for (var x = 1; x <= NX; x++) {
+          var i = x + W * y, s = Math.min(1, smoke[i]), m = Math.min(1, plum[i]);
+          s = Math.pow(s, 1.25);               /* thin smoke stays dark, thick smoke shows as a thread */
+          px[o++] = 14 + 78 * s + 54 * m * (1 - 0.5 * s);
+          px[o++] = 12 + 76 * s + 2 * m;
+          px[o++] = 17 + 82 * s + 66 * m * (1 - 0.4 * s);
+          px[o++] = 255;
+        }
+      }
+      sg.putImageData(img, 0, 0);
+      g.imageSmoothingEnabled = true;
+      g.imageSmoothingQuality = "high";
+      g.drawImage(small, 0, 0, cv.width, cv.height);
+    }
+    function fit() {
+      var k = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.max(2, Math.round(cv.clientWidth * k));
+      cv.height = Math.max(2, Math.round(cv.clientHeight * k));
+    }
+    /* the pointer, or a finger: where it goes it pushes the fluid and leaves paint, more plum the faster it moves */
+    var at = null;
+    function moved(e) {
+      var box = cv.getBoundingClientRect();
+      if (!box.width || !box.height) { return; }
+      var x = 1 + (e.clientX - box.left) / box.width * NX, y = 1 + (e.clientY - box.top) / box.height * NY;
+      if (at && at.id === e.pointerId && e.timeStamp - at.ms < 250) {
+        var dx = x - at.x, dy = y - at.y, far = Math.sqrt(dx * dx + dy * dy);
+        var parts = Math.min(12, Math.max(1, Math.ceil(far / 2)));
+        var speed = Math.min(1, far / 10);
+        for (var n = 1; n <= parts; n++) {
+          puff(at.x + dx * n / parts, at.y + dy * n / parts, dx * 14 / parts, dy * 14 / parts,
+               (0.28 + 0.42 * speed) / parts, (0.10 + 0.34 * speed) / parts, 2.8);
+        }
+      }
+      at = { id: e.pointerId, x: x, y: y, ms: e.timeStamp };
+    }
+    cv.addEventListener("pointermove", moved);
+    cv.addEventListener("pointerdown", moved);
+    cv.addEventListener("pointerleave", function () { at = null; });
+    window.addEventListener("resize", fit);
+    fit();
+    var last = 0, clock = 0;
+    var go = whileSeen(fig, function (ms) {
+      if (still()) { return false; }           /* the style sheet has taken the strip out */
+      var dt = Math.min(0.034, Math.max(0.001, (ms - last) / 1000));
+      last = ms; clock += dt;
+      step(dt, clock);
+      paint();
+    });
+    if (calm && calm.addEventListener) { calm.addEventListener("change", function () { fit(); go(); }); }
+  }());
+
+  /* tabs: each box of pictures becomes one picture at a time, with a row of buttons above it */
+  document.querySelectorAll("[data-tabs]").forEach(function (box, n) {
+    box.hidden = false;
+    var panels = Array.prototype.filter.call(box.querySelectorAll("[data-tab]"), function (p) {
+      return window.getComputedStyle(p).display !== "none";      /* a clip left out for reduced motion gets no tab */
+    });
+    if (panels.length < 2) { return; }
+    var list = document.createElement("div");
+    list.className = "tablist";
+    list.setAttribute("role", "tablist");
+    list.setAttribute("aria-label", box.getAttribute("data-tabs"));
+    var tabs = panels.map(function (p, i) {
+      var t = document.createElement("button");
+      t.type = "button";
+      t.className = "tab";
+      t.textContent = p.getAttribute("data-tab");
+      t.id = "tab-" + n + "-" + i;
+      p.id = "panel-" + n + "-" + i;
+      t.setAttribute("role", "tab");
+      t.setAttribute("aria-controls", p.id);
+      p.setAttribute("role", "tabpanel");
+      p.setAttribute("aria-labelledby", t.id);
+      list.appendChild(t);
+      return t;
+    });
+    function show(i, focus) {
+      panels.forEach(function (p, k) {
+        p.hidden = k !== i;
+        tabs[k].setAttribute("aria-selected", String(k === i));
+        tabs[k].tabIndex = k === i ? 0 : -1;
+      });
+      if (focus) { tabs[i].focus(); }
+    }
+    list.addEventListener("click", function (e) {
+      var i = tabs.indexOf(e.target.closest(".tab"));
+      if (i >= 0) { show(i, false); }
+    });
+    list.addEventListener("keydown", function (e) {
+      var i = tabs.indexOf(document.activeElement);
+      var step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (i < 0 || !step) { return; }
+      e.preventDefault();
+      show((i + step + tabs.length) % tabs.length, true);
+    });
+    box.insertBefore(list, box.firstChild);
+    box.classList.add("on");
+    show(0, false);
+  });
+
+  /* zoom: click a picture to see it as large as the window allows. Esc, Close, or a click outside it closes. */
+  var zoom = document.createElement("dialog");
+  if (typeof zoom.showModal === "function") {
+    zoom.id = "zoom";
+    zoom.setAttribute("aria-label", "The picture, enlarged");
+    var big = document.createElement("img");
+    var words = document.createElement("p");
+    var close = document.createElement("button");
+    close.type = "button";
+    close.className = "tab";
+    close.textContent = "Close";
+    zoom.appendChild(big);
+    zoom.appendChild(words);
+    zoom.appendChild(close);
+    document.body.appendChild(zoom);
+    close.addEventListener("click", function () { zoom.close(); });
+    zoom.addEventListener("click", function (e) { if (e.target === zoom) { zoom.close(); } });
+    var enlarge = function (img) {
+      var fig = img.closest("figure");
+      var cap = fig ? fig.querySelector("figcaption") : null;
+      big.setAttribute("src", img.getAttribute("src"));
+      big.alt = img.alt;
+      words.textContent = cap ? cap.textContent.replace(/\s+/g, " ").trim() : "";
+      zoom.showModal();
+    };
+    document.querySelectorAll("section .frame img").forEach(function (img) {
+      img.tabIndex = 0;
+      img.setAttribute("role", "button");
+      img.setAttribute("aria-label", "Enlarge this picture. " + img.alt);
+      img.addEventListener("click", function () { enlarge(img); });
+      img.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enlarge(img); }
+      });
+    });
+  }
+}());
+</script>
+</body>
+</html>

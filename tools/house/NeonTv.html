@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>NYXUS // NEON ABYSS</title>
+  <style>
+    :root { color-scheme: dark; background: #05000d; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { background: #05000d; cursor: none; font-family: ui-sans-serif, system-ui, sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    #fantasy-art {
+      position: fixed; inset: 0; z-index: 1; width: 100%; height: 100%;
+      object-fit: cover; opacity: 0; pointer-events: none;
+      transform: scale(calc(1.012 + var(--music-bass, 0) * .018));
+      filter: saturate(calc(1.04 + var(--music-high, 0) * .22))
+              brightness(calc(1 + var(--music-kick, 0) * .06));
+      transition: opacity .8s ease; will-change: opacity, transform, filter;
+    }
+    #hud {
+      position: fixed; z-index: 2; left: clamp(22px, 4vw, 76px); top: clamp(20px, 4vh, 52px);
+      display: flex; align-items: center; gap: 12px; color: #fff1ff;
+      letter-spacing: .22em; font-size: clamp(10px, 1vw, 15px); font-weight: 700;
+      text-shadow: 0 0 18px #f0f, 0 0 36px #7b1cff;
+      opacity: 1; transition: opacity 1.2s ease;
+      user-select: none; pointer-events: none;
+    }
+    #orb {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: #ff3ed1; box-shadow: 0 0 12px 4px #ff3ed1, 0 0 30px #642bff;
+      animation: pulse 1.7s ease-in-out infinite alternate;
+    }
+    #hint {
+      position: fixed; z-index: 2; right: clamp(22px, 4vw, 76px); bottom: clamp(20px, 4vh, 52px);
+      color: #f4d6ff; font-size: clamp(10px, .85vw, 13px); letter-spacing: .12em;
+      text-shadow: 0 0 14px #e0f; opacity: .68; transition: opacity 1s ease;
+      user-select: none; pointer-events: none;
+    }
+    #chapter {
+      position: fixed; z-index: 2; left: clamp(22px, 4vw, 76px); bottom: clamp(20px, 4vh, 52px);
+      color: #fff; font-size: clamp(12px, 1.2vw, 18px); font-weight: 800;
+      letter-spacing: .20em; text-shadow: 0 0 10px #ff31d2, 0 0 28px #8a20ff;
+      opacity: .82; transition: opacity .7s ease; user-select: none; pointer-events: none;
+    }
+    .quiet #hud, .quiet #hint, .quiet #chapter { opacity: 0; }
+    @keyframes pulse { to { transform: scale(.55); opacity: .65; } }
+  </style>
+</head>
+<body>
+  <canvas id="scene" aria-label="Animated neon 3D light show"></canvas>
+  <img id="fantasy-art" src="/NeonFantasy.svg" alt="" aria-hidden="true">
+  <div id="hud"><span id="orb"></span> NYXUS&nbsp; // &nbsp;NEON ABYSS</div>
+  <div id="chapter">01 &nbsp; LIQUID VORTEX</div>
+  <div id="hint">PIPEWIRE MUSIC SYNC &nbsp;·&nbsp; 1—3 PALETTES &nbsp;·&nbsp; H HIDE LABELS &nbsp;·&nbsp; SUPER+CTRL+L EXIT</div>
+  <script>
+    "use strict";
+
+    const canvas = document.getElementById("scene");
+    const gl = canvas.getContext("webgl", {
+      alpha: false, antialias: false, depth: false, stencil: false,
+      powerPreference: "high-performance", preserveDrawingBuffer: false
+    });
+    if (!gl) {
+      document.body.innerHTML = "<div style='color:white;padding:4rem;font:24px sans-serif'>WebGL is unavailable on this display.</div>";
+      throw new Error("WebGL is unavailable");
+    }
+
+    const vertexSource = `
+      attribute vec2 position;
+      void main() { gl_Position = vec4(position, 0.0, 1.0); }
+    `;
+    const fragmentSource = `
+      precision highp float;
+      uniform vec2 resolution;
+      uniform float clock;
+      uniform float palette;
+      uniform float scenePhase;
+      uniform vec4 audio;
+      const float PI = 3.14159265359;
+
+      mat2 rotate2(float a) {
+        float s = sin(a), c = cos(a);
+        return mat2(c, -s, s, c);
+      }
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      vec3 neon(float x) {
+        float hue = fract(x);
+        if (palette < 1.5)
+          return 0.5 + 0.5 * cos(6.2831853 * (hue + vec3(0.0, 0.67, 0.33)));
+        vec3 a = palette < 2.5 ? vec3(0.04, 0.22, 1.00) : vec3(1.00, 0.025, 0.08);
+        vec3 b = palette < 2.5 ? vec3(0.02, 1.00, 0.92) : vec3(1.00, 0.56, 0.015);
+        vec3 c = palette < 2.5 ? vec3(1.00, 0.025, 0.75) : vec3(1.00, 0.12, 0.48);
+        float t = fract(hue);
+        return t < 0.5 ? mix(a, b, smoothstep(0.0, 0.5, t))
+                       : mix(b, c, smoothstep(0.5, 1.0, t));
+      }
+
+      float line(float x, float width) {
+        return 1.0 - smoothstep(width, width * 2.5, abs(x));
+      }
+
+      float stroke(vec2 p, vec2 a, vec2 b, float width) {
+        vec2 segment = b - a;
+        float along = clamp(dot(p - a, segment) / dot(segment, segment), 0.0, 1.0);
+        return 1.0 - smoothstep(width, width * 1.8, length(p - a - segment * along));
+      }
+
+      vec3 rainScene(vec2 uv, float t) {
+        float aspect = resolution.x / resolution.y;
+        vec3 color = vec3(0.001, 0.002, 0.012);
+        float spacing = 0.064;
+        float column = floor((uv.x + aspect) / spacing);
+        for (int i = -1; i <= 1; i++) {
+          float id = column + float(i);
+          float seed = hash21(vec2(id, 7.13));
+          float x = -aspect + (id + 0.5) * spacing;
+          float curve = sign(x) * pow(max(0.0, uv.y + 0.24), 2.0) * 0.22;
+          float dx = uv.x - x - curve;
+          float speed = 0.30 + 0.95 * hash21(vec2(id, 2.7)) + audio.x * 0.48;
+          for (int k = 0; k < 3; k++) {
+            float lane = float(k);
+            float head = mod(t * speed + seed * 3.4 + lane * 0.91, 2.65) - 1.12;
+            float streakLength = 0.24 + 0.60 * hash21(vec2(id, 4.4 + lane));
+            float along = uv.y - head;
+            float streak = step(0.0, along) * step(along, streakLength);
+            float beam = line(dx, 0.0025 + seed * 0.0018) * streak;
+            float tail = exp(-max(0.0, along) * (5.0 + seed * 8.0)) * step(0.0, along);
+            vec3 ink = neon(seed * 0.78 + t * 0.018 + id * 0.013 + lane * 0.19);
+            color += ink * (beam * (1.05 + 2.2 * (1.0 - along / streakLength))
+                          + line(dx, 0.012) * tail * 0.38);
+            float headDot = exp(-abs(uv.y - head) * 88.0) * line(dx, 0.008);
+            color += mix(ink, vec3(1.0), 0.58) * headDot * 1.45;
+            color += ink * beam * audio.w * 0.65;
+          }
+        }
+
+        vec2 cell = vec2(0.078, 0.092);
+        vec2 grid = floor((uv + vec2(aspect, 1.1)) / cell);
+        vec2 local = fract((uv + vec2(aspect, 1.1)) / cell) - 0.5;
+        float sparkle = step(0.91, hash21(grid + floor(t * 2.0)));
+        float dotGlow = exp(-dot(local, local) * 260.0) * sparkle;
+        color += neon(hash21(grid) + t * 0.025) * dotGlow * 2.1;
+        float horizon = exp(-abs(uv.y + 0.18) * 16.0);
+        color += neon(0.52 + t * 0.015) * horizon * 0.12;
+        return color;
+      }
+
+      vec3 kaleidoScene(vec2 uv, float t) {
+        float radius = length(uv);
+        float angle = atan(uv.y, uv.x) + t * (0.23 + audio.x * 0.08)
+                    + 0.10 * sin(t * 0.37);
+        float sectors = 16.0;
+        float wedge = 2.0 * PI / sectors;
+        float folded = abs(mod(angle + wedge * 0.5, wedge) - wedge * 0.5);
+        float petals = 0.5 + 0.5 * cos(folded * sectors
+                                     + 2.2 * sin(radius * 4.0 - t * 0.6));
+
+        float ringPhase = fract(radius * 11.0 - t * 0.34);
+        float rings = line(ringPhase - 0.5, 0.060);
+        float fineRingPhase = fract(radius * 22.0 - t * 0.34);
+        float fineRings = line(fineRingPhase - 0.5, 0.045) * 0.62;
+        float rays = line(sin(angle * sectors * 0.5 + 0.16 * sin(radius * 9.0 - t)),
+                          0.040);
+        float webA = line(sin(folded * 18.0 + radius * 11.0 - t * 0.8), 0.065);
+        float webB = line(sin(folded * 18.0 - radius * 11.0 + t * 0.65), 0.060);
+        vec3 ink = neon(angle / (2.0 * PI) + radius * 0.10 + t * 0.012);
+        float depth = 0.62 + 0.75 * smoothstep(1.8, 0.05, radius);
+        vec3 color = vec3(0.002, 0.001, 0.014);
+        color += ink * depth * (rings * 0.80 + fineRings * 0.33
+                              + rays * 1.0 + (webA + webB) * 0.42);
+        float nodeRing = abs(fract(radius * 7.0 - t * 0.32) - 0.5);
+        float nodes = exp(-nodeRing * 88.0) * pow(max(0.0, petals), 14.0);
+        color += mix(ink, vec3(1.0, 0.93, 1.0), 0.5) * nodes * 1.55;
+        float core = exp(-radius * 22.0);
+        float star = pow(max(0.0, cos(angle * 8.0 + t)), 30.0)
+                   * exp(-radius * 3.4);
+        color += vec3(0.94, 0.90, 1.0) * (core * 1.4 + star * 0.85);
+        float flare = pow(max(0.0, cos(angle * sectors * 0.5)), 24.0)
+                    * smoothstep(0.35, 0.95, radius);
+        color += ink * flare * 0.40;
+        return color;
+      }
+
+      vec3 gridScene(vec2 uv, float t) {
+        vec2 p = rotate2(-0.12 * sin(t * 0.31)) * uv;
+        float horizon = 0.12 + 0.08 * sin(t * 0.25);
+        float depth = 1.0 / max(0.08, horizon - p.y);
+        float worldX = p.x * depth;
+        float worldZ = depth + t * 1.7;
+        float xLine = line(fract(worldX * 0.5) - 0.5, 0.032);
+        float zLine = line(fract(worldZ * 0.34) - 0.5, 0.038);
+        float perspective = 1.0 - smoothstep(horizon - 0.03, horizon + 0.24, p.y);
+        vec3 color = vec3(0.002, 0.001, 0.015);
+        vec3 gridInk = neon(worldZ * 0.035 + t * 0.012);
+        color += gridInk * (xLine * 0.88 + zLine * 1.0) * perspective;
+
+        float boxZ = fract(worldZ * 0.16 + 0.5);
+        float boxX = abs(fract(worldX * 0.18 + 0.5) - 0.5);
+        float cubeEdge = max(max(line(boxX - 0.46, 0.028),
+                                 line(boxZ - 0.48, 0.032)),
+                             max(line(boxX - 0.06, 0.022),
+                                 line(boxZ - 0.08, 0.025)));
+        color += neon(boxZ + t * 0.022) * cubeEdge * (0.50 + perspective * 1.2);
+        float horizonGlow = exp(-abs(p.y - horizon) * 38.0);
+        color += neon(0.52 + t * 0.01) * horizonGlow * 0.34;
+        float star = pow(max(0.0, 1.0 - length(vec2(p.x * 0.8, p.y - horizon)) * 7.0), 18.0);
+        color += vec3(0.7, 0.86, 1.0) * star * 0.95;
+        float edgeFade = 1.0 - smoothstep(1.5, 2.2, abs(p.x));
+        color *= 0.42 + 0.58 * edgeFade;
+        return color;
+      }
+
+      vec3 fractalScene(vec2 uv, float t) {
+        vec2 p = rotate2(t * 0.12) * uv * 1.65;
+        vec2 z = p;
+        float field = 0.0;
+        float bands = 0.0;
+        for (int i = 0; i < 6; i++) {
+          float fi = float(i);
+          z += 0.34 * vec2(sin(z.y * (1.35 + fi * 0.08) + t * 0.31 + fi),
+                           cos(z.x * (1.52 + fi * 0.07) - t * 0.27 - fi * 1.7));
+          z = rotate2(0.10 * sin(t * 0.19 + fi * 0.8)) * z;
+          float scale = 1.0 + fi * 0.24;
+          field += sin(z.x * scale * 2.6 + sin(z.y * scale * 1.8 + t * 0.22));
+          bands += cos(length(z) * (4.2 + fi * 0.7) - t * (0.40 + fi * 0.04));
+        }
+        float hue = field * 0.12 + bands * 0.035 + length(p) * 0.12 + t * 0.018;
+        vec3 ink = neon(hue);
+        float filaments = pow(0.5 + 0.5 * cos(field * 1.2 + bands * 0.35), 3.0);
+        float cells = 0.5 + 0.5 * sin(field * 1.8 - bands * 0.48);
+        float veil = 0.5 + 0.5 * sin(z.x * 1.8 + z.y * 2.1 + t * 0.35);
+        vec3 color = ink * (0.18 + 0.78 * filaments + 0.50 * cells);
+        color += neon(hue + 0.18) * pow(veil, 8.0) * 0.55;
+        float glow = exp(-length(uv) * 1.8);
+        color += vec3(0.11, 0.08, 0.3) * glow;
+        return color;
+      }
+
+      vec3 fantasyScene(vec2 uv, float t) {
+        vec2 p = uv;
+        float radius = length(p * vec2(0.78, 1.0));
+        float angle = atan(p.y, p.x);
+        vec3 color = fractalScene(p * 0.82, t * 0.72) * 0.06;
+
+        float warp = 0.035 * sin(angle * 13.0 + t * 0.28)
+                   + 0.020 * sin(angle * 25.0 - t * 0.19);
+        float arch = 0.0;
+        for (int i = 0; i < 6; i++) {
+          float r = 0.47 + float(i) * 0.18;
+          float carvings = 0.5 + 0.5 * cos(angle * (10.0 + float(i) * 2.0)
+                                             + t * 0.20 + float(i));
+          arch += line(radius - r - warp, 0.008 + audio.w * 0.006)
+                * (0.30 + 0.70 * carvings);
+        }
+        vec3 archColor = neon(angle * 0.12 + radius * 0.32 + t * 0.025);
+        color += archColor * arch * (1.10 + audio.y * 0.32);
+
+        float scroll = abs(sin(p.x * 9.0 + sin(p.y * 7.0 + t * 0.14)
+                              + t * 0.10));
+        float tendrils = 1.0 - smoothstep(0.0, 0.025, scroll);
+        color += neon(p.x * 0.15 + t * 0.025) * tendrils
+               * smoothstep(0.72, 1.02, abs(p.x)) * 0.22;
+
+        vec2 mushroom = p - vec2(-1.50, -0.10);
+        mushroom.x *= 0.86;
+        vec2 capPoint = (mushroom - vec2(0.0, 0.30)) / vec2(0.30, 0.18);
+        float capD = length(capPoint) - 1.0;
+        float cap = (1.0 - smoothstep(0.0, 0.07, capD)) * step(-0.12, capPoint.y);
+        float stemD = max(abs(mushroom.x) - 0.052,
+                          max(0.015 - mushroom.y, mushroom.y - 0.29));
+        float stem = 1.0 - smoothstep(0.0, 0.028, stemD);
+        float gills = line(capPoint.y + 0.14 + 0.10 * sin(capPoint.x * 8.0), 0.022)
+                    * cap * step(-0.75, capPoint.y);
+        vec3 capColor = mix(vec3(1.0, 0.08, 0.55), vec3(0.08, 0.72, 1.0),
+                            0.5 + 0.5 * sin(mushroom.x * 12.0 + t * 0.30));
+        capColor *= 0.70 + 0.30 * cos(capPoint.x * 5.0);
+        color += capColor * (cap * 0.92 + gills * 0.82)
+               + vec3(0.12, 0.82, 1.0) * stem * 0.72;
+
+        vec2 smallMushroom = p - vec2(-1.08, -0.34);
+        vec2 smallCap = (smallMushroom - vec2(0.0, 0.18)) / vec2(0.18, 0.11);
+        float cap2 = 1.0 - smoothstep(0.0, 0.08, length(smallCap) - 1.0);
+        float stem2D = max(abs(smallMushroom.x) - 0.034,
+                           max(-0.15 - smallMushroom.y, smallMushroom.y - 0.17));
+        float stem2 = 1.0 - smoothstep(0.0, 0.022, stem2D);
+        color += neon(0.50 + t * 0.018) * (cap2 * 0.90 + stem2 * 0.62);
+
+        vec2 dancer = p - vec2(-0.12 + 0.035 * sin(t * 0.75), 0.02);
+        float head = 1.0 - smoothstep(0.0, 0.025,
+                     length((dancer - vec2(0.0, 0.53)) / vec2(0.75, 1.0)) - 0.115);
+        float hair = 1.0 - smoothstep(0.0, 0.03,
+                     length((dancer - vec2(-0.025, 0.59)) / vec2(1.0, 0.72)) - 0.17);
+        float body = stroke(dancer, vec2(0.0, 0.43), vec2(-0.025, -0.08), 0.052);
+        float skirtW = 0.045 + clamp((-dancer.y - 0.02) * 0.60, 0.0, 0.29);
+        float skirtD = max(abs(dancer.x + 0.02) - skirtW,
+                           max(dancer.y + 0.04, -0.62 - dancer.y));
+        float skirt = 1.0 - smoothstep(0.0, 0.025, skirtD);
+        float armA = stroke(dancer, vec2(-0.02, 0.34), vec2(-0.56, 0.55), 0.024);
+        float armB = stroke(dancer, vec2(0.01, 0.35), vec2(0.34, 0.59), 0.022);
+        float legA = stroke(dancer, vec2(-0.02, -0.54), vec2(-0.10, -0.95), 0.019);
+        float legB = stroke(dancer, vec2(0.02, -0.54), vec2(0.18, -0.89), 0.018);
+        float dancerMask = max(max(head, body), max(skirt,
+                            max(max(armA, armB), max(max(legA, legB), hair * 0.56))));
+        vec3 dress = mix(vec3(0.025, 0.12, 0.82), vec3(0.10, 0.92, 1.0),
+                         0.5 + 0.5 * sin(t * 0.35 + dancer.y * 5.0));
+        color += dress * dancerMask * 1.18;
+        color += vec3(1.0, 0.32, 0.78) * (armA + armB + skirt * 0.42) * 0.42;
+
+        vec2 portrait = p - vec2(1.61, 0.43);
+        float oval = length((portrait - vec2(0.0, -0.035)) / vec2(0.36, 0.52)) - 1.0;
+        float face = (1.0 - smoothstep(0.0, 0.035, oval))
+                   * step(portrait.x, 0.12 + 0.045 * sin(portrait.y * 8.0));
+        float eye = stroke(portrait, vec2(-0.24, 0.09), vec2(-0.08, 0.065), 0.012);
+        float brow = stroke(portrait, vec2(-0.27, 0.15), vec2(-0.06, 0.18), 0.018);
+        float nose = stroke(portrait, vec2(0.06, 0.055), vec2(0.19, -0.015), 0.015);
+        float lips = stroke(portrait, vec2(0.08, -0.12), vec2(0.19, -0.15), 0.012);
+        float hairline = line(length(portrait - vec2(-0.035, 0.08)) - 0.47, 0.025);
+        vec3 skin = mix(vec3(0.055, 0.36, 0.95), vec3(0.16, 0.88, 1.0),
+                        0.5 + 0.5 * sin(t * 0.22 + portrait.y * 3.0));
+        float faceEdge = line(oval, 0.025) * step(portrait.x, 0.12 + 0.045 * sin(portrait.y * 8.0));
+        float cheek = exp(-dot(portrait - vec2(-0.17, -0.08),
+                                portrait - vec2(-0.17, -0.08)) * 36.0);
+        color += skin * face * (0.56 + cheek * 0.24);
+        color += vec3(1.0, 0.16, 0.62) * (eye + brow + nose + lips) * 1.35;
+        color += neon(0.77 + t * 0.02) * (hairline * 1.10 + faceEdge * 0.82);
+
+        float ornaments = line(sin(angle * 24.0 + log(max(radius, 0.08)) * 13.0
+                                   - t * 0.16), 0.055)
+                       * smoothstep(0.88, 1.22, radius);
+        color += neon(angle * 0.18 + t * 0.025) * ornaments * 0.28;
+        float dust = pow(hash21(floor(p * 72.0 + vec2(t * 1.2, -t * 1.8))), 24.0);
+        color += dust * neon(angle * 0.14 + t * 0.04) * 0.55;
+        color *= 1.0 + audio.w * 0.16;
+        return color;
+      }
+
+      float sceneShape(vec3 p, float stage) {
+        float angle = atan(p.y, p.x);
+        float sectors = stage < 0.5 ? 8.0 : stage < 1.5 ? 6.0
+                      : stage < 2.5 ? 10.0 : 5.0;
+        float twistRate = stage < 0.5 ? 0.48 : stage < 1.5 ? 0.88
+                        : stage < 2.5 ? 1.18 : 0.66;
+        float twist = angle + p.z * twistRate
+                    + 0.34 * sin(p.z * 0.63 - clock * 0.45)
+                    + clock * 0.52;
+        float ripple;
+        float spacing;
+        if (stage < 0.5) {
+          ripple = 0.12 * sin(twist * 7.0 + p.z * 0.78 - clock * 0.72)
+                 + 0.075 * cos(twist * 13.0 - p.z * 0.53 + clock * 0.42)
+                 + 0.035 * sin(p.z * 2.6 + clock * 0.8);
+          spacing = 1.40;
+        } else if (stage < 1.5) {
+          ripple = 0.20 * cos(angle * 6.0 + p.z * 0.22 - clock * 0.30)
+                 + 0.07 * sin(angle * 12.0 - p.z * 0.85 + clock * 0.55);
+          spacing = 1.72;
+        } else if (stage < 2.5) {
+          ripple = 0.16 * sin(angle * 2.0 + p.z * 2.0 - clock * 0.66)
+                 + 0.075 * sin(twist * 9.0 - p.z * 0.45);
+          spacing = 1.22;
+        } else {
+          ripple = 0.15 * sin(twist * 9.0 + p.z * 1.15 + clock * 0.52)
+                 + 0.12 * cos(angle * 3.0 - p.z * 2.55 - clock * 0.34);
+          spacing = 1.54;
+        }
+        float radius = 1.50 + ripple;
+        float faceAngle = mod(twist + PI / sectors, 2.0 * PI / sectors)
+                        - PI / sectors;
+        float faceRadius = radius / max(cos(faceAngle), 0.62);
+        float radial = length(p.xy);
+        float wall = abs(radial - faceRadius) - 0.035;
+        float ribDistance = abs(sin(twist * sectors * 0.5))
+                          * radial / max(sectors * 0.5, 1.0);
+        float ribs = length(vec2(ribDistance, radial - faceRadius)) - 0.026;
+        float repeatZ = abs(mod(p.z + spacing * 0.5, spacing) - spacing * 0.5);
+        float hoops = length(vec2(radial - faceRadius, repeatZ)) - 0.070;
+        return min(min(wall, hoops), ribs);
+      }
+
+      float scene(vec3 p) {
+        float stage = floor(scenePhase);
+        float blend = smoothstep(0.70, 1.0, fract(scenePhase));
+        float nextStage = mod(stage + 1.0, 5.0);
+        return mix(sceneShape(p, stage), sceneShape(p, nextStage), blend);
+      }
+
+      vec3 normalAt(vec3 p) {
+        vec2 e = vec2(0.0025, 0.0);
+        return normalize(vec3(
+          scene(p + e.xyy) - scene(p - e.xyy),
+          scene(p + e.yxy) - scene(p - e.yxy),
+          scene(p + e.yyx) - scene(p - e.yyx)
+        ));
+      }
+
+      void main() {
+        vec2 uv = (gl_FragCoord.xy * 2.0 - resolution) / resolution.y;
+        float t = clock;
+        float stageIndex = floor(scenePhase);
+        float stageProgress = fract(scenePhase);
+
+        if (stageIndex < 1.5) {
+          vec3 first = stageIndex < 0.5 ? rainScene(uv, t) : kaleidoScene(uv, t);
+          vec3 second = stageIndex < 0.5 ? kaleidoScene(uv, t) : gridScene(uv, t);
+          float dissolve = smoothstep(0.78, 0.98, stageProgress);
+          vec3 image = mix(first, second, dissolve);
+          image = 1.0 - exp(-image * 1.18);
+          image = pow(clamp(image, 0.0, 1.0), vec3(0.88));
+          gl_FragColor = vec4(image, 1.0);
+          return;
+        }
+
+        if (stageIndex < 2.5 && stageProgress < 0.78) {
+          vec3 image = gridScene(uv, t);
+          image = 1.0 - exp(-image * 1.18);
+          image = pow(clamp(image, 0.0, 1.0), vec3(0.88));
+          gl_FragColor = vec4(image, 1.0);
+          return;
+        }
+
+        if (stageIndex > 3.5) {
+          vec3 image = mix(fantasyScene(uv, t), rainScene(uv, t),
+                           smoothstep(0.78, 0.98, stageProgress));
+          image = 1.0 - exp(-image * 1.32);
+          image = pow(clamp(image, 0.0, 1.0), vec3(0.84));
+          gl_FragColor = vec4(image, 1.0);
+          return;
+        }
+
+        uv = rotate2(t * 0.19 + 0.12 * sin(t * 0.21)) * uv;
+        vec3 ro = vec3(0.14 * sin(t * 0.22), 0.12 * cos(t * 0.17), -t * 0.48);
+        vec3 rd = normalize(vec3(uv * 0.74, 1.42));
+
+        float travel = 0.0;
+        float glow = 0.0;
+        vec3 halo = vec3(0.0);
+        vec3 p = ro;
+        float d = 0.0;
+        bool hit = false;
+        for (int i = 0; i < 76; i++) {
+          p = ro + rd * travel;
+          d = scene(p);
+          float band = 0.5 + 0.5 * sin(atan(p.y, p.x) * 5.0 + p.z * 1.8 - t);
+          halo += neon(p.z * 0.105 + band * 0.23 + t * 0.018)
+                * exp(-abs(d) * 4.5) * 0.014;
+          if (d < 0.0035) { hit = true; break; }
+          travel += max(abs(d) * 0.72, 0.012);
+          if (travel > 32.0) break;
+        }
+
+        vec3 color = vec3(0.004, 0.002, 0.015);
+        float stars = pow(hash21(floor(uv * 78.0 + vec2(t * 0.08, 0.0))), 36.0);
+        color += stars * vec3(0.25, 0.08, 0.42);
+        color += halo * (0.8 + 0.2 * sin(t * 1.3));
+
+        if (hit) {
+          vec3 n = normalAt(p);
+          float angle = atan(p.y, p.x);
+          float stage = floor(scenePhase);
+          float transition = smoothstep(0.70, 1.0, fract(scenePhase));
+          float nextStage = mod(stage + 1.0, 5.0);
+          float sectorsA = stage < 0.5 ? 8.0 : stage < 1.5 ? 6.0
+                         : stage < 2.5 ? 10.0 : 5.0;
+          float sectorsB = nextStage < 0.5 ? 8.0 : nextStage < 1.5 ? 6.0
+                         : nextStage < 2.5 ? 10.0 : 5.0;
+          float sectors = mix(sectorsA, sectorsB, transition);
+          float twistRateA = stage < 0.5 ? 0.48 : stage < 1.5 ? 0.88
+                           : stage < 2.5 ? 1.18 : 0.66;
+          float twistRateB = nextStage < 0.5 ? 0.48 : nextStage < 1.5 ? 0.88
+                           : nextStage < 2.5 ? 1.18 : 0.66;
+          float twistRate = mix(twistRateA, twistRateB, transition);
+          float twist = angle + p.z * twistRate
+                      + 0.34 * sin(p.z * 0.63 - t * 0.45) + t * 0.52;
+          float faceAngle = abs(mod(twist + PI / sectors, 2.0 * PI / sectors)
+                              - PI / sectors);
+          float face = 0.5 + 0.5 * cos(faceAngle * sectors);
+          float edge = 1.0 - smoothstep(0.74 * PI / sectors, PI / sectors, faceAngle);
+          float spacingA = stage < 0.5 ? 1.40 : stage < 1.5 ? 1.72
+                         : stage < 2.5 ? 1.22 : 1.54;
+          float spacingB = nextStage < 0.5 ? 1.40 : nextStage < 1.5 ? 1.72
+                         : nextStage < 2.5 ? 1.22 : 1.54;
+          float spacing = mix(spacingA, spacingB, transition);
+          float ringDistance = abs(mod(p.z + spacing * 0.5, spacing) - spacing * 0.5);
+          float ring = 1.0 - smoothstep(0.015, 0.105, ringDistance);
+          float ringInset = 1.0 - smoothstep(0.015, 0.045, ringDistance);
+          float filaments = pow(max(0.0, cos(angle * 8.0 + p.z * 2.8
+                                              + 0.35 * sin(p.z * 1.4 - t))), 20.0);
+          float facets = face * (0.78 + 0.22 * cos(p.z * 0.75 + t * 0.28));
+          float hue = p.z * 0.105 + angle / (2.0 * PI) + facets * 0.22
+                    + t * 0.018 + floor(scenePhase) * 0.19;
+          vec3 base = neon(hue);
+          vec3 lightDir = normalize(vec3(0.48 * sin(t * 0.24), 0.72, -0.8));
+          float diffuse = 0.18 + 0.82 * max(dot(n, lightDir), 0.0);
+          vec3 halfDir = normalize(lightDir - rd);
+          float specular = pow(max(dot(n, halfDir), 0.0), 52.0);
+          float rim = pow(1.0 - max(dot(n, -rd), 0.0), 3.2);
+          float pulse = 0.76 + 0.24 * sin(t * 2.2 - p.z * 1.8);
+          float detail = 0.055 + 0.34 * ring + 0.62 * filaments;
+          vec3 metal = mix(base * 0.30, base, 0.38 + 0.48 * face);
+          color += metal * diffuse * detail * pulse;
+          color += mix(base, vec3(1.0, 0.62, 0.91), rim) * (0.20 + 0.65 * ring);
+          color += mix(base, vec3(0.48, 0.92, 1.0), edge) * (0.08 + 0.24 * edge);
+          color += vec3(1.0, 0.85, 0.98) * specular * (0.34 + 0.50 * ringInset);
+          color += base * facets * 0.10;
+          color *= 1.0 / (1.0 + travel * 0.045);
+        }
+
+        float vignette = 1.0 - smoothstep(0.22, 1.65, length(uv));
+        color *= 0.48 + 0.52 * vignette;
+        if (stageIndex < 2.5)
+          color = mix(gridScene((gl_FragCoord.xy * 2.0 - resolution) / resolution.y, t),
+                      color, smoothstep(0.78, 0.98, stageProgress));
+        else if (stageIndex < 3.5)
+          color = mix(color,
+                      fantasyScene((gl_FragCoord.xy * 2.0 - resolution) / resolution.y, t),
+                      smoothstep(0.78, 0.98, stageProgress));
+        else
+          color = mix(color,
+                      rainScene((gl_FragCoord.xy * 2.0 - resolution) / resolution.y, t),
+                      smoothstep(0.78, 0.98, stageProgress));
+        color = 1.0 - exp(-color * 1.12);
+        float luminance = dot(color, vec3(0.2126, 0.7152, 0.0722));
+        color = mix(vec3(luminance), color, 1.55);
+        color = pow(clamp(color, 0.0, 1.0), vec3(0.94));
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `;
+
+    function compile(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+        throw new Error(gl.getShaderInfoLog(shader) || "Shader compilation failed");
+      return shader;
+    }
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, vertexSource));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fragmentSource));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS))
+      throw new Error(gl.getProgramInfoLog(program) || "Shader link failed");
+    gl.useProgram(program);
+    document.documentElement.dataset.sceneReady = "true";
+
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+    const position = gl.getAttribLocation(program, "position");
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+    const resolution = gl.getUniformLocation(program, "resolution");
+    const clock = gl.getUniformLocation(program, "clock");
+    const paletteUniform = gl.getUniformLocation(program, "palette");
+    const sceneUniform = gl.getUniformLocation(program, "scenePhase");
+    const audioUniform = gl.getUniformLocation(program, "audio");
+    const chapter = document.getElementById("chapter");
+    const fantasyArtwork = document.getElementById("fantasy-art");
+    const chapterNames = [
+      "NEON RAIN", "INFINITE KALEIDOSCOPE", "CYBER GRID",
+      "CRYSTAL WARP", "PSYCHEDELIC GARDEN"
+    ];
+    const requestedScene = Number(new URLSearchParams(window.location.search).get("scene"));
+    const forcedScene = Number.isInteger(requestedScene) && requestedScene >= 0 && requestedScene <= 4
+                      ? requestedScene : -1;
+    let palette = 1;
+    let start = performance.now() - 80.0 * 1000.0;
+    let hiddenAt = start;
+    let lastChapter = -1;
+    let lastFrame = start;
+    const audioLevel = new Float32Array(4);
+    const targetAudio = new Float32Array(3);
+    let beatPulse = 0;
+
+    function connectAudio() {
+      if (!window.WebSocket) return;
+      const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+      const socket = new WebSocket(`${protocol}//${window.location.host}/beat`);
+      socket.onmessage = event => {
+        let state;
+        try { state = JSON.parse(event.data); } catch { return; }
+        if (state.hot !== true) {
+          targetAudio.fill(0);
+          return;
+        }
+        for (const [index, band] of ["bass", "mid", "high"].entries()) {
+          if (typeof state[band] === "number")
+            targetAudio[index] = Math.max(0, Math.min(1, state[band]));
+        }
+        if (state.beat === true || state.onset === true)
+          beatPulse = Math.max(beatPulse,
+            0.45 + 0.55 * Math.min(1, Number(state.str) || 0));
+      };
+      socket.onclose = () => {
+        targetAudio.fill(0);
+        setTimeout(connectAudio, 1500);
+      };
+      socket.onerror = () => socket.close();
+    }
+    connectAudio();
+
+    function resize() {
+      const scale = Math.min(window.devicePixelRatio || 1, 3840 / window.innerWidth);
+      canvas.width = Math.max(1, Math.floor(window.innerWidth * scale));
+      canvas.height = Math.max(1, Math.floor(window.innerHeight * scale));
+      gl.viewport(0, 0, canvas.width, canvas.height);
+    }
+    window.addEventListener("resize", resize, { passive: true });
+    resize();
+
+    function frame(now) {
+      const seconds = (now - start) * 0.001;
+      const phase = forcedScene >= 0
+                  ? forcedScene + ((seconds % 20.0) / 20.0)
+                  : (seconds % 100.0) / 20.0;
+      const stageIndex = Math.floor(phase);
+      const stageProgress = phase - stageIndex;
+      const fadeIn = Math.min(1, Math.max(0, (stageProgress - 0.78) / 0.20));
+      const fadeOut = 1 - fadeIn;
+      fantasyArtwork.style.opacity = stageIndex === 3 ? fadeIn
+                                   : stageIndex === 4 ? fadeOut : 0;
+      const delta = Math.min(0.1, Math.max(0, now - lastFrame) * 0.001);
+      const smoothing = 1.0 - Math.exp(-delta * 8.0);
+      for (let i = 0; i < 3; i++)
+        audioLevel[i] += (targetAudio[i] - audioLevel[i]) * smoothing;
+      beatPulse *= Math.exp(-delta * 4.8);
+      audioLevel[3] = beatPulse;
+      fantasyArtwork.style.setProperty("--music-bass", audioLevel[0].toFixed(3));
+      fantasyArtwork.style.setProperty("--music-high", audioLevel[2].toFixed(3));
+      fantasyArtwork.style.setProperty("--music-kick", audioLevel[3].toFixed(3));
+      lastFrame = now;
+      const chapterIndex = Math.floor(phase);
+      if (chapterIndex !== lastChapter) {
+        chapter.textContent = String(chapterIndex + 1).padStart(2, "0")
+                            + "  //  " + chapterNames[chapterIndex];
+        lastChapter = chapterIndex;
+      }
+      gl.uniform2f(resolution, canvas.width, canvas.height);
+      gl.uniform1f(clock, seconds);
+      gl.uniform1f(paletteUniform, palette);
+      gl.uniform1f(sceneUniform, phase);
+      gl.uniform4fv(audioUniform, audioLevel);
+      gl.drawArrays(gl.TRIANGLES, 0, 6);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    window.addEventListener("keydown", event => {
+      if (event.key >= "1" && event.key <= "3") palette = Number(event.key);
+      if (event.key.toLowerCase() === "h") {
+        document.body.classList.toggle("quiet");
+        hiddenAt = performance.now();
+      }
+      if (event.key === "Escape") {
+        window.close();
+        document.body.classList.add("quiet");
+      }
+    });
+    window.addEventListener("pointermove", () => {
+      if (performance.now() - hiddenAt > 3000)
+        document.body.classList.remove("quiet");
+      hiddenAt = performance.now();
+    }, { passive: true });
+    window.addEventListener("pointerleave", () => {
+      document.body.classList.add("quiet");
+      hiddenAt = performance.now();
+    }, { passive: true });
+    setTimeout(() => document.body.classList.add("quiet"), 9000);
+    document.addEventListener("contextmenu", event => event.preventDefault());
+  </script>
+</body>
+</html>

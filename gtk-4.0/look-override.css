@@ -1,0 +1,28 @@
+/* look-override.css — the accent half of the look switch, for GTK4.
+ *
+ * REWRITTEN AT RUNTIME. Prefs.applyHyprLook() (quickshell/Prefs.qml) truncates
+ * and rewrites this file every time the look changes, and on every shell start.
+ * Editing it by hand is pointless; edit the arms of applyHyprLook instead.
+ *
+ * It is committed anyway for one reason: gtk.css ends with
+ * `@import url("look-override.css")`, and on a machine where the shell has
+ * not run yet that import has nothing to point at. GTK reports
+ *
+ *     Failed to import: Error opening file .../look-override.css
+ *
+ * on a fresh install — a parse error in the very first GTK application the new
+ * owner opens. Shipping the default means the import always resolves, and the
+ * first shell start simply overwrites it with the same values.
+ *
+ * The default is Black from the Glass, the v1.0 look a new machine starts in
+ * (white light, Jet fill, soft-white words): exactly what Prefs' glass arm
+ * writes. It carried the ICE cyan until 2026-12-18, which is what a GTK app
+ * opened before the shell showed. Keep the @define-color values in lockstep
+ * with the GTK3 twin; GTK3 intentionally omits the `:root` line because its
+ * parser rejects GTK4/libadwaita CSS variables.
+ */
+:root { --accent-color: #FFFFFF; --accent-bg-color: #0E0C11; --accent-fg-color: #F3EEF2; }
+@define-color accent_color #FFFFFF;
+@define-color accent_bg_color #0E0C11;
+@define-color accent_fg_color #F3EEF2;
+@define-color theme_selected_bg_color rgba(185, 162, 182, 0.22);

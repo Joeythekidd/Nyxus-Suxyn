@@ -1,0 +1,10 @@
+post_install() {
+  if [[ -d /etc/pacman.d/gnupg ]]; then
+    pacman-key --populate nyxus >/dev/null 2>&1 \
+      && echo ":: nyxus-keyring: Nyxus signing key trusted (pacman-key --populate nyxus)" \
+      || echo ":: nyxus-keyring: pacman-key --populate nyxus failed; run it as root" >&2
+  else
+    echo ":: nyxus-keyring: no pacman keyring yet; run 'pacman-key --init && pacman-key --populate archlinux nyxus'" >&2
+  fi
+}
+post_upgrade() { post_install; }

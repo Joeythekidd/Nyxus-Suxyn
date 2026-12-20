@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "Nyxus New Tab",
+  "version": "1.1",
+  "description": "The Nyxus new-tab page: clock, search and your most-visited sites. Works offline.",
+  "chrome_url_overrides": { "newtab": "newtab.html" },
+  "permissions": ["topSites", "search", "favicon", "storage"],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}

@@ -1,0 +1,410 @@
+#!/usr/bin/python3 -I
+"""nyxus-listeners-check -- what on this computer is listening, and who can reach it.
+(sec-clean-listeners, Q-032, 2026-12-04)
+
+A program that listens on 127.0.0.1 can only be reached from this computer. One
+that listens on every address (0.0.0.0 / ::) can be reached from every network
+the computer joins UNLESS the firewall blocks it there. This tool puts the two
+together, read-only and without any password:
+
+  * the listening sockets (`ss -tulnp`: the process name is shown for your own);
+  * each network interface and its firewalld zone (NetworkManager's zone for the
+    connection, else a zone file naming the interface, else firewalld's default);
+  * what each zone lets in, from the zone and service XML files (the same files
+    firewalld loads; reading them needs no polkit, unlike `firewall-cmd`).
+
+Every non-local listener is compared with the EXPECTED list: a built-in list of
+the system services Nyxus runs, plus /etc/nyxus/listeners.allow (the
+administrator's) and ~/.config/nyxus/listeners.allow (the person's own apps).
+A row there is:   <tcp|udp> <port> <name> <where>[,<where>...] [proc=<program>]   # comment
+(<port> may be `*` only together with proc=: a program that opens a random port;
+the program name is only visible for your own processes.)
+<where> is a firewalld zone name (home, public, trusted, ...), `tailnet` (the
+tailscale0 interface), `local` (this computer only) or `any`. Being reachable
+over the tailnet is never "too open" for an expected program: only the owner's
+own signed-in devices are on it.
+
+Findings (exit 1):
+  * UNEXPECTED   listens beyond this computer and is in no expected list;
+  * TOO OPEN     expected, but the firewall lets it in on a zone its row does not
+                 name (decision #3: ssh must never be open on public Wi-Fi).
+A listener that is not expected but that the firewall blocks on every active
+network is reported as "blocked" (a note, still listed, still a finding unless
+--blocked-ok).
+
+THE FIREWALL MUST BE RUNNING for any of the zone rules to mean anything (Q-032 fix
+round 1, D6): it is asked with `systemctl is-active firewalld` (read-only, no
+password). When it is not running, nothing is blocked: every listener that is not
+local-only is reported as open on every network, and the report says why.
+
+Usage: nyxus-listeners-check [--json] [--blocked-ok]
+Test hooks: NYXUS_LISTENERS_SS (a file of `ss -Htulnp` output), NYXUS_FIREWALLD_STATE
+(what `systemctl is-active firewalld` would print),
+NYXUS_LISTENERS_IFACES (JSON {iface: zone}), NYXUS_FIREWALLD_ETC / _USR (folders),
+NYXUS_LISTENERS_ALLOW (extra allow files, ':' separated, replaces the two above).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+# The system services a Nyxus install runs, and where each may be reached from.
+BUILTIN_ALLOW = """
+tcp 22    ssh             tailnet,home   # decision #3: reachable over Tailscale and at home, never on public Wi-Fi
+udp 5353  mdns            any            # printer / device discovery (avahi)
+udp 41641 tailscale       any            # Tailscale's own WireGuard port
+udp 546   dhcpv6-client   any            # getting an address on IPv6 networks
+tcp 1716  phone-link      home,tailnet   # KDE Connect (Settings > Phone; off unless the phone link is on)
+udp 1716  phone-link      home,tailnet
+tcp 443   tailscale-serve tailnet        # tailscale serve / funnel, bound to the tailnet address
+"""
+
+ETC = Path(os.environ.get("NYXUS_FIREWALLD_ETC", "/etc/firewalld"))
+USR = Path(os.environ.get("NYXUS_FIREWALLD_USR", "/usr/lib/firewalld"))
+
+
+def run(cmd: list[str]) -> str:
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"nyxus-listeners-check: {cmd[0]}: {e}", file=sys.stderr)
+        return ""
+    if r.returncode != 0 and r.stderr.strip():
+        print(f"nyxus-listeners-check: {' '.join(cmd)}: {r.stderr.strip()[:200]}", file=sys.stderr)
+    return r.stdout
+
+
+def firewall_state() -> str:
+    """'active', or what systemd says instead ('inactive', 'failed', ...), or 'unknown'."""
+    env = os.environ.get("NYXUS_FIREWALLD_STATE")
+    if env is not None:
+        return env.strip() or "unknown"
+    try:
+        r = subprocess.run(["systemctl", "is-active", "firewalld.service"], capture_output=True, text=True,
+                           timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        print(f"nyxus-listeners-check: systemctl is-active firewalld: {e}", file=sys.stderr)
+        return "unknown"
+    return (r.stdout.strip().splitlines() or ["unknown"])[0]
+
+
+# ── sockets ──────────────────────────────────────────────────────────────
+def split_addr(local: str) -> tuple[str, str, str]:
+    """'0.0.0.0:22' / '[::1]:631' / '127.0.0.53%lo:53' / '*:1716' -> (addr, iface, port)"""
+    addr, sep, port = local.rpartition(":")
+    if not sep:
+        return local, "", ""
+    iface = ""
+    if "%" in addr:
+        addr, iface = addr.split("%", 1)
+    return addr.strip("[]"), iface, port
+
+
+def tailnet_addr(addr: str) -> bool:
+    """Tailscale's own address ranges: the shared range 100.64/10 (CGNAT) and fd7a:115c:a1e0::/48."""
+    a = addr.lower()
+    if a.startswith("fd7a:115c:a1e0:"):
+        return True
+    m = re.match(r"^100\.(\d+)\.", a)
+    return bool(m) and 64 <= int(m.group(1)) <= 127
+
+
+def scope_of(addr: str, iface: str) -> str:
+    if iface == "lo" or addr.startswith("127.") or addr == "::1":
+        return "local"
+    if tailnet_addr(addr):
+        return "tailnet"
+    if addr in ("0.0.0.0", "::", "*"):
+        return "all"
+    if addr.lower().startswith("fe80:"):
+        return "link"
+    return "iface"
+
+
+def sockets() -> list[dict]:
+    fx = os.environ.get("NYXUS_LISTENERS_SS")
+    text = Path(fx).read_text() if fx else run(["ss", "-Htulnp"])
+    rows = []
+    for ln in text.splitlines():
+        parts = ln.split()
+        if len(parts) < 5:
+            continue
+        proto = parts[0]
+        if proto not in ("tcp", "udp"):
+            continue
+        state = parts[1]
+        if proto == "tcp" and state != "LISTEN":
+            continue
+        addr, iface, port = split_addr(parts[4])
+        if not port.isdigit():
+            continue
+        proc = ""
+        m = re.search(r'users:\(\("([^"]+)",pid=(\d+)', ln)
+        if m:
+            proc = f"{m.group(1)} (pid {m.group(2)})"
+        rows.append({"proto": proto, "port": int(port), "addr": addr, "iface": iface,
+                     "scope": scope_of(addr, iface), "process": proc})
+    # one row per proto/port/scope (v4 + v6 of the same service)
+    seen, out = set(), []
+    for r in rows:
+        k = (r["proto"], r["port"], r["scope"], r["iface"])
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(r)
+    return out
+
+
+# ── firewalld (files only, never the D-Bus API) ──────────────────────────
+def zone_file(z: str) -> Path | None:
+    for base in (ETC / "zones", USR / "zones"):
+        p = base / f"{z}.xml"
+        if p.is_file():
+            return p
+    return None
+
+
+def service_ports(svc: str) -> list[tuple[str, str]]:
+    for base in (ETC / "services", USR / "services"):
+        p = base / f"{svc}.xml"
+        if p.is_file():
+            try:
+                root = ET.parse(p).getroot()
+            except ET.ParseError:
+                return []
+            return [(e.get("protocol", ""), e.get("port", "")) for e in root.findall("port")]
+    return []
+
+
+def port_in(spec: str, port: int) -> bool:
+    if "-" in spec:
+        a, b = spec.split("-", 1)
+        return a.isdigit() and b.isdigit() and int(a) <= port <= int(b)
+    return spec.isdigit() and int(spec) == port
+
+
+def zone_rules(z: str) -> dict:
+    """{'target': str, 'open': [(proto, portspec, via)], 'restricted': [(proto, portspec, source)], 'ifaces': [...]}"""
+    out = {"target": "default", "open": [], "restricted": [], "ifaces": [], "file": ""}
+    p = zone_file(z)
+    if not p:
+        return out
+    out["file"] = str(p)
+    try:
+        root = ET.parse(p).getroot()
+    except ET.ParseError:
+        return out
+    out["target"] = root.get("target", "default")
+    out["ifaces"] = [e.get("name", "") for e in root.findall("interface")]
+    for s in root.findall("service"):
+        for proto, spec in service_ports(s.get("name", "")):
+            out["open"].append((proto, spec, "service " + s.get("name", "")))
+    for e in root.findall("port"):
+        out["open"].append((e.get("protocol", ""), e.get("port", ""), "port"))
+    for rule in root.findall("rule"):
+        src = rule.find("source")
+        accept = rule.find("accept") is not None
+        if not accept:
+            continue
+        who = ""
+        if src is not None:
+            who = src.get("address") or src.get("mac") or src.get("ipset") or "a source"
+        ports = [(e.get("protocol", ""), e.get("port", "")) for e in rule.findall("port")]
+        svc = rule.find("service")
+        if svc is not None:
+            ports += service_ports(svc.get("name", ""))
+        for proto, spec in ports:
+            (out["restricted"] if who else out["open"]).append((proto, spec, who or "rich rule"))
+    return out
+
+
+def default_zone() -> str:
+    for p in (ETC / "firewalld.conf",):
+        try:
+            for ln in p.read_text().splitlines():
+                if ln.startswith("DefaultZone="):
+                    return ln.split("=", 1)[1].strip()
+        except OSError:
+            pass
+    return "public"
+
+
+def interfaces() -> dict[str, str]:
+    """{iface: zone} for every connected interface except lo."""
+    fx = os.environ.get("NYXUS_LISTENERS_IFACES")
+    if fx:
+        return json.loads(fx)
+    dz = default_zone()
+    named = {}
+    for base in (ETC / "zones",):
+        for p in sorted(base.glob("*.xml")) if base.is_dir() else []:
+            try:
+                for e in ET.parse(p).getroot().findall("interface"):
+                    named[e.get("name", "")] = p.stem
+            except ET.ParseError:
+                continue
+    out = {}
+    for ln in run(["nmcli", "-t", "-f", "DEVICE,STATE,CONNECTION", "device"]).splitlines():
+        dev, _, rest = ln.partition(":")
+        state, _, conn = rest.partition(":")
+        if not dev or dev == "lo" or not state.startswith("connected"):
+            continue
+        zone = ""
+        if conn:
+            zone = run(["nmcli", "-g", "connection.zone", "connection", "show", conn]).strip()
+        out[dev] = zone or named.get(dev, "") or dz
+    return out
+
+
+def reach(proto: str, port: int, ifaces: dict[str, str], only_iface: str = "", fw: str = "active") -> list[dict]:
+    res = []
+    for dev, zone in sorted(ifaces.items()):
+        if only_iface and dev != only_iface:
+            continue
+        zr = zone_rules(zone)
+        if fw != "active":
+            state, via = "open", ("the firewall is not running (%s)" % fw if fw != "unknown"
+                                  else "it could not be checked whether the firewall is running")
+        elif zr["target"] in ("ACCEPT", "accept"):
+            state, via = "open", "the zone lets everything in"
+        else:
+            hit = [v for (pr, spec, v) in zr["open"] if pr == proto and port_in(spec, port)]
+            rhit = [v for (pr, spec, v) in zr["restricted"] if pr == proto and port_in(spec, port)]
+            if hit:
+                state, via = "open", hit[0]
+            elif rhit:
+                state, via = "restricted", "only from " + rhit[0]
+            else:
+                state, via = "blocked", ""
+        res.append({"iface": dev, "zone": zone, "where": "tailnet" if dev == "tailscale0" else zone,
+                    "state": state, "via": via})
+    return res
+
+
+# ── expected list ────────────────────────────────────────────────────────
+def allow_rows() -> list[dict]:
+    srcs = []
+    env = os.environ.get("NYXUS_LISTENERS_ALLOW")
+    files = env.split(":") if env is not None else [
+        "/etc/nyxus/listeners.allow",
+        os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "nyxus", "listeners.allow")]
+    srcs.append(("built-in", BUILTIN_ALLOW))
+    for f in files:
+        if f and os.path.isfile(f):
+            try:
+                srcs.append((f, Path(f).read_text()))
+            except OSError as e:
+                print(f"nyxus-listeners-check: {f}: {e}", file=sys.stderr)
+    rows = []
+    for origin, text in srcs:
+        for ln in text.splitlines():
+            ln = ln.split("#", 1)[0].split()
+            if len(ln) < 4 or ln[0] not in ("tcp", "udp"):
+                continue
+            proc = next((x[5:] for x in ln[4:] if x.startswith("proc=")), "")
+            if not (ln[1].isdigit() or (ln[1] == "*" and proc)):
+                continue
+            rows.append({"proto": ln[0], "port": int(ln[1]) if ln[1].isdigit() else "*", "name": ln[2],
+                         "where": [w for w in ln[3].split(",") if w], "proc": proc, "origin": origin})
+    return rows
+
+
+def evaluate(blocked_ok: bool = False) -> dict:
+    ifaces = interfaces()
+    fw = firewall_state()
+    allow = allow_rows()
+    out = []
+    bad = 0
+    for s in sockets():
+        row = dict(s)
+        row["problems"] = []
+        if s["scope"] == "local":
+            row["verdict"] = "local"
+            out.append(row)
+            continue
+        if s["scope"] == "link" and s["proto"] == "udp" and s["port"] == 546:
+            row["verdict"] = "expected"
+            row["name"] = "dhcpv6-client"
+            row["reach"] = []
+            out.append(row)
+            continue
+        if s["scope"] == "tailnet":
+            # bound to this computer's Tailscale address: only the owner's own signed-in
+            # devices can reach it (tailscaled's peer API, tailscale serve, ...)
+            row["verdict"] = "tailnet-only"
+            row["name"] = row.get("name") or "tailnet only"
+            row["reach"] = [{"iface": "tailscale0", "zone": ifaces.get("tailscale0", ""), "where": "tailnet",
+                             "state": "open", "via": "bound to the Tailscale address"}]
+            out.append(row)
+            continue
+        only = s["iface"] if s["scope"] in ("iface", "link") else ""
+        row["reach"] = reach(s["proto"], s["port"], ifaces, only, fw)
+        comm = s["process"].split(" (pid", 1)[0] if s["process"] else ""
+        match = [a for a in allow if a["proto"] == s["proto"]
+                 and (a["port"] == s["port"] or a["port"] == "*")
+                 and (not a["proc"] or a["proc"] == comm)]
+        match.sort(key=lambda a: a["port"] == "*")   # an exact port wins over a wildcard
+        opened = [r for r in row["reach"] if r["state"] in ("open", "restricted")]
+        if match:
+            a = match[0]
+            row["name"], row["allowed_where"], row["origin"] = a["name"], a["where"], a["origin"]
+            if "any" not in a["where"]:
+                # the tailnet reaches only the owner's own signed-in devices: never "too open"
+                over = [r for r in opened if r["where"] not in a["where"] and r["where"] != "tailnet"]
+                for r in over:
+                    row["problems"].append(f"TOO OPEN: the firewall lets it in on {r['iface']} "
+                                           f"({r['zone']} zone, {r['via']}); expected only {','.join(a['where'])}")
+            row["verdict"] = "too-open" if row["problems"] else "expected"
+        else:
+            row["name"] = ""
+            if opened:
+                row["problems"].append("UNEXPECTED: listens beyond this computer and the firewall lets it in on "
+                                       + ", ".join(f"{r['iface']} ({r['zone']})" for r in opened))
+                row["verdict"] = "unexpected"
+            else:
+                row["verdict"] = "blocked"
+                if not blocked_ok:
+                    row["problems"].append("UNEXPECTED (blocked): listens on every address; the firewall blocks it "
+                                           "on every active network today, but not on a network whose zone opens it")
+        bad += bool(row["problems"])
+        out.append(row)
+    return {"ok": bad == 0, "findings": bad, "interfaces": ifaces, "listeners": out,
+            "firewall": {"running": fw == "active", "state": fw},
+            "expected": [{k: v for k, v in a.items()} for a in allow]}
+
+
+def main(argv: list[str]) -> int:
+    if "-h" in argv or "--help" in argv:
+        print(__doc__.strip())
+        return 0
+    res = evaluate(blocked_ok="--blocked-ok" in argv)
+    if "--json" in argv:
+        print(json.dumps(res, indent=1))
+        return 0 if res["ok"] else 1
+    if not res["firewall"]["running"]:
+        print("FIREWALL NOT RUNNING (firewalld: %s): nothing is blocked; every listener below that is not "
+              "local-only can be reached from every network this computer joins" % res["firewall"]["state"])
+    print("interfaces: " + ", ".join(f"{d} -> {z}" for d, z in sorted(res["interfaces"].items())))
+
+    for r in res["listeners"]:
+        if r["verdict"] == "local":
+            continue
+        where = "; ".join(f"{x['iface']}/{x['zone']}: {x['state']}" for x in r.get("reach", []))
+        mark = "ok  " if not r["problems"] else "FAIL"
+        print(f"{mark} {r['proto']} {r['port']:<6} {r.get('name') or '?':16} {r['addr'] or '*':>16} "
+              f"{r['process'] or '(another user)':28} [{where}]")
+        for p in r["problems"]:
+            print(f"       - {p}")
+    nloc = sum(1 for r in res["listeners"] if r["verdict"] == "local")
+    print(f"{nloc} more listen on this computer only (127.0.0.1 / ::1): not reachable from outside")
+    print("GREEN" if res["ok"] else f"{res['findings']} finding(s)")
+    return 0 if res["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

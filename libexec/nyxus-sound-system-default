@@ -1,0 +1,63 @@
+#!/usr/bin/bash -p
+# nyxus-sound-system-default — root-only helper.
+#
+# Sets NYXUS as the system-wide GNOME sound theme by writing a fixed
+# dconf snippet under /etc/dconf/db/local.d/ and refreshing the dconf
+# database. Hard-coded body, no arguments accepted (rejected even if
+# passed) — the polkit policy authorizes THIS exact path only.
+#
+# Invoked exclusively via:
+#   pkexec /usr/local/libexec/nyxus-sound-system-default
+#
+# The user-facing wrapper (/usr/local/bin/nyxus-sound) calls into us;
+# never invoke directly outside that path.
+set -euo pipefail
+
+# ── P1-8: a root helper trusts nothing from the caller's environment ─────────────────────────────────────────────
+# pkexec hands over a minimal environment; sudo, su or a direct root call may not. Under REAL root (uid 0 in the
+# initial user namespace; $EUID, not `id`, which would be looked up in the caller's PATH) the PATH is fixed,
+# umask/IFS are reset, every NYXUS_* test hook is dropped, and this file refuses to run unless it is root's and
+# writable by nobody else. Unprivileged test runs keep their hooks.
+umask 022
+IFS=$' \t\n'
+_nyx_real_root() {
+  (( EUID == 0 )) || return 1
+  local m; m=$(< /proc/self/uid_map) || return 0
+  [[ "$m" =~ ^[[:space:]]*0[[:space:]]+0[[:space:]]+4294967295 ]]
+}
+if _nyx_real_root; then
+  PATH='/usr/sbin:/usr/bin:/sbin:/bin'; export PATH
+  for _nyx_v in $(compgen -e); do [[ "$_nyx_v" == NYXUS_* ]] && unset "$_nyx_v"; done
+  _nyx_self=$(readlink -f -- "${BASH_SOURCE[0]}") && _nyx_st=$(stat -Lc '%u %a' -- "$_nyx_self") \
+    || { echo "${0##*/}: cannot check my own file; refusing to run as root" >&2; exit 2; }
+  if [[ "${_nyx_st%% *}" != 0 ]] || (( 8#${_nyx_st##* } & 8#022 )); then
+    echo "${0##*/}: refusing to run as root from ${_nyx_self} (not root-owned, or group/other-writable)" >&2; exit 2
+  fi
+  unset _nyx_v _nyx_self _nyx_st
+fi
+
+if (( $# > 0 )); then
+  echo "nyxus-sound-system-default: this helper takes no arguments" >&2
+  exit 2
+fi
+
+DB_DIR="/etc/dconf/db/local.d"
+PROFILE="/etc/dconf/profile/user"
+SNIPPET="${DB_DIR}/00-nyxus-sound"
+
+install -d -m 0755 "${DB_DIR}" /etc/dconf/profile
+
+cat > "${SNIPPET}" <<'EOF'
+[org/gnome/desktop/sound]
+theme-name='nyxus'
+event-sounds=true
+EOF
+chmod 0644 "${SNIPPET}"
+
+if ! grep -q '^system-db:local' "${PROFILE}" 2>/dev/null; then
+  printf 'user-db:user\nsystem-db:local\n' > "${PROFILE}"
+  chmod 0644 "${PROFILE}"
+fi
+
+dconf update
+echo "NYXUS sound theme set as system-wide default"

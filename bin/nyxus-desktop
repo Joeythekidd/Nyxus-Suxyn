@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# ── THE DESKTOP LAUNCHER, NOW SUPERVISED ─────────────────────────────────────
+# hyprland's exec-once starts this once at login. Until 2026-11-27 it did
+# `exec python3 nyxus_desktop.py`, so when the desktop layer died (SIGSEGV on
+# 2026-11-24 08:52, a stack overflow inside libgtk-4) nothing started it again
+# and for three days there was no desktop right-click and no icons.
+#
+# This keeps the same preload and app-guard as before and runs the program in a
+# loop: restart with back-off (2 s, 4 s, 8 s ... capped at 5 min), the back-off
+# resets once a run has lasted 2 minutes. A clean exit (status 0: Quit, or a
+# second copy that found the first already running) ends the loop. SIGTERM /
+# SIGINT go through to the child and end the loop. It is not a health check:
+# it sleeps in `wait` while the desktop lives.
+#
+# Everything it does is logged, marked, to ~/.cache/nyxus/desktop-supervisor.log;
+# the program's own Python stack on a native crash goes to desktop-crash.log
+# (faulthandler, see nyxus_desktop.py).
+#
+# The libgtk4-layer-shell preload contract is unchanged: the library must be in
+# the process BEFORE GTK opens its Wayland connection. Without it the
+# desktop degrades to a plain window; a real layer surface shows in
+# `hyprctl layers` as namespace nyxus-desktop and never in `hyprctl clients`.
+
+_g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
+# Q-031 (S04-06): on a hybrid laptop the GTK4 desktop layer must render on the integrated GPU. Left alone it
+# picked the NVIDIA card through Vulkan and kept it awake for the whole session. nyxus-igpu-env changes nothing
+# on any other machine; when it is missing the program runs as before.
+_igpu="$(dirname "$(readlink -f "$0")")/nyxus-igpu-env"
+[ -x "$_igpu" ] || _igpu=""
+# shellcheck source=/dev/null
+[ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
+
+_ls_so=""
+for _c in /usr/lib/libgtk4-layer-shell.so /usr/lib64/libgtk4-layer-shell.so \
+          /usr/lib/*/libgtk4-layer-shell.so /usr/lib/libgtk4-layer-shell.so.*; do
+    [ -e "$_c" ] || continue
+    _ls_so="$_c"
+    break
+done
+if [ -n "$_ls_so" ]; then
+    export LD_PRELOAD="${_ls_so}${LD_PRELOAD:+:$LD_PRELOAD}"
+else
+    echo "nyxus-desktop: libgtk4-layer-shell.so not found; the desktop will" \
+         "render as a plain window, not a layer surface. Install" \
+         "gtk4-layer-shell." >&2
+fi
+
+APP="${NYXUS_APP_DIR:-/opt/nyxus}/desktop/nyxus_desktop.py"
+nyxus_require_app "$APP" "The NYXUS desktop layer"
+
+# one-shot CLI modes of the program (--paste, --drop, --add-shortcut, recents,
+# usb) are not the desktop: run them directly, unsupervised
+case "${1:-}" in
+    --*|recents|usb) exec python3 "$APP" "$@" ;;
+esac
+
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/nyxus"
+mkdir -p "$CACHE" 2>/dev/null
+LOG="$CACHE/desktop-supervisor.log"
+say() { printf '%s nyxus-desktop[%s]: %s\n' "$(date '+%F %T')" "$$" "$*" >> "$LOG"; }
+# keep the log small
+if [ -f "$LOG" ] && [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 200000 ]; then
+    tail -n 200 "$LOG" > "$LOG.tmp" 2>/dev/null && mv -f "$LOG.tmp" "$LOG"
+fi
+
+child=0
+stop=0
+on_term() { stop=1; [ "$child" -gt 0 ] && kill -TERM "$child" 2>/dev/null; }
+trap on_term TERM INT HUP
+
+delay=2
+say "supervisor up, starting $APP"
+while [ "$stop" = 0 ]; do
+    started=$SECONDS
+    $_igpu python3 "$APP" "$@" &
+    child=$!
+    wait "$child"
+    rc=$?
+    # `wait` returns early (>128) when a trapped signal arrives: collect the child
+    if [ "$stop" = 1 ]; then wait "$child" 2>/dev/null; break; fi
+    ran=$((SECONDS - started))
+    child=0
+    if [ "$rc" = 0 ]; then
+        say "exited cleanly after ${ran}s; not restarting"
+        break
+    fi
+    if [ "$ran" -ge 120 ]; then delay=2; fi
+    say "died with status $rc after ${ran}s (>=128 = signal $((rc-128))); restart in ${delay}s"
+    sleep "$delay" &
+    wait $!
+    [ "$stop" = 1 ] && break
+    delay=$((delay * 2))
+    [ "$delay" -gt 300 ] && delay=300
+done
+say "supervisor done"
+exit 0

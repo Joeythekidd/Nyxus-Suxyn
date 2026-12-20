@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS live installer polkit policy   rev 2026-08-15 r1 (WIP-631)
+
+     This action exists so the live ISO's Install button has an action id of
+     its OWN. `pkexec env … calamares` matched com.nyxus.plymouth /
+     com.nyxus.loginscreen instead, because both of those annotate
+     exec.path=/usr/bin/env, and the live user was asked for an admin password
+     for the one button the ISO exists for.
+
+     The defaults below are deliberately auth_admin — the same shape as
+     Calamares' own upstream policy. The prompt-free live behaviour is granted
+     by /etc/polkit-1/rules.d/49-nyxus-calamares.rules, scoped to a LOCAL,
+     ACTIVE `nyx`-or-wheel subject, so nothing here weakens an installed
+     system: neither this file, the rule, nor the wrapper is shipped to the
+     target (shellprocess.conf removes the launcher; calamares is not on the
+     installed machine at all).
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+  <icon_name>nyxus-install</icon_name>
+  <action id="com.nyxus.install">
+    <description>Install Nyxus Suxyn onto this computer</description>
+    <message>Installing Nyxus Suxyn needs administrator access.</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/nyxus-install-live</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

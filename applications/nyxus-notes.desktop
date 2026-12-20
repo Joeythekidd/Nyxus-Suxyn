@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Notes
+GenericName=Note-taking
+Comment=Glass Notes — same look as the widgets
+Exec=nyxus-notes %F
+TryExec=nyxus-notes
+Icon=nyxus-notes
+Terminal=false
+Categories=Office;TextEditor;Utility;
+MimeType=text/plain;text/markdown;text/x-markdown;text/csv;text/x-log;
+Keywords=NYXUS;NYX;Notes;notepad;notebook;text;editor;markdown;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=notes

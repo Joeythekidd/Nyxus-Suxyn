@@ -1,0 +1,66 @@
+[Unit]
+Description=NYXUS Sentry (looks over the machine and speaks only when it should)
+Documentation=file:///usr/local/bin/nyxus-sentry
+# TRK-3802. Runs `nyxus_doctor.py`'s own checks on a cadence and applies
+# restraint — confirmation, cooldown, hysteresis, remembered dismissals.
+# It adds no thresholds of its own; every number about the machine lives in
+# nyxus_doctor.py, where Settings ▸ Health and Condition also read it.
+#
+# A notification with no notification daemon is a no-op, and the desktop's
+# daemon comes up with the graphical session — the same ordering
+# nyxus-update-check.service carries, and for the same reason.
+After=graphical-session.target
+# Off switch that needs no Settings page and no admin password:
+#   touch ~/.config/nyxus/sentry.disabled
+ConditionPathExists=!%h/.config/nyxus/sentry.disabled
+# Not on the live stick. There / is archiso's copy-on-write overlay (a few
+# hundred MiB of RAM), so the disk check fired "Disk / needs attention,
+# 0.2 GiB free (93%)" as an URGENT toast over the installer (VM test).
+ConditionPathExists=!/run/archiso
+
+[Service]
+Type=oneshot
+# ⚠ `/usr/bin/python3 %h/.nyxus/…`, NOT the /usr/local/bin wrapper, and gate
+# 13q46 is the reason. That gate DERIVES each shipped unit's dependencies from
+# the `exec X` heads of the executable it starts; the wrapper's last line is
+# `exec python3 …`, so pointing ExecStart at it makes the unit declare a
+# dependency on the literal name `python3`, which is not what packages.x86_64
+# calls the interpreter — and the gate correctly reads that as "this daemon
+# says it cannot run without something the image does not ship". Naming the
+# interpreter directly is also exactly what `nyxus-crashd.service` and
+# `nyxus-usb-watch.service` already do, so this is the house pattern rather
+# than a way around a check. The wrapper stays: it is what puts `nyxus-sentry`
+# on PATH for him, with all its flags.
+ExecStart=/usr/local/bin/nyxus-sentry
+# ⚠ A ONESHOT, NOT A DAEMON, AND THAT IS THE COST ARGUMENT.
+# Idle cost is a stated principle of this build (shell/Bar.qml). A resident
+# watcher costs a process and its RSS forever; a timer costs nothing between
+# ticks. MEASURED END TO END on the owner's machine 2026-09-06 — ten silent
+# cycles of nyxus-sentry itself, not of the doctor alone: 5.201 s wall /
+# 4.460 s CPU for ten, i.e. 0.520 s wall and 0.446 s CPU each. At
+# OnUnitActiveSec=10min that is 2.7 s of CPU per hour, 0.074% of one core,
+# and zero resident bytes. Taken while that machine carried 10,250 processes
+# at load 7.71, so it is a ceiling rather than a best case.
+#
+# `notify-send -A` implies --wait, so this process stays alive while a
+# notification is unread; that is what makes its buttons work without a DBus
+# main loop. The script caps that wait at 600 s itself, so a 20-minute
+# ceiling here is a backstop and not the mechanism.
+TimeoutStartSec=20min
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=null
+StandardError=journal
+# State lives in $XDG_CACHE_HOME/nyxus. systemd creating and granting the
+# directory is the nyxus-portal-watch lesson — a ReadWritePaths pair that has
+# to be right is worse than CacheDirectory=.
+CacheDirectory=nyxus
+
+[Install]
+# ⚠ NOT graphical-session.target. Nothing on this build ever pushes it —
+# Hyprland is launched directly — so a unit WantedBy that target is
+# installed and never started (WIP-529 / GAP-943, audit.sh item 8). The
+# TIMER wants timers.target; this service is started by the timer and needs
+# no [Install] of its own, but one is recorded so `systemctl --user enable
+# nyxus-sentry.service` cannot silently do nothing.
+WantedBy=default.target

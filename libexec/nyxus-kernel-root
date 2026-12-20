@@ -1,0 +1,222 @@
+#!/usr/bin/python3 -I
+"""nyxus-kernel-root -- makes one installed kernel GRUB's default entry.
+
+Install as root:  /usr/local/libexec/nyxus-kernel-root   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-kernel-root default linux|linux-kage-ryu
+                  (bin/nyxus-kernel-switch --set KERNEL)
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.kernel.policy, one action per verb
+                  (exec.path = this file, exec.argv1 = the verb), each auth_admin: one password
+                  is good for ONE change, never kept for five minutes.
+
+Why it exists (PRP-0028, 2026-12-18): nyxus-kernel-switch piped a GRUB_DEFAULT line it had
+built from a menu title into `pkexec /usr/bin/sh -c '...'`: one password ran a root shell whose
+input the calling (user) process chose. Now the caller names the KERNEL (one of two package
+names) and THIS file finds the menu entry itself, in /boot/grub/grub.cfg, with the same rules
+the user side used: linux-kage-ryu -> the first entry whose title has "kage-ryu"; linux -> the
+first "stock"/"rescue" linux entry, else the first linux entry that is not kage, fallback or
+recovery. A title with " ` $ \\ or a newline is refused. /etc/default/grub is kept once as
+/etc/default/grub.bak.nyxus, rewritten through a temp file beside it (O_EXCL, 0644 root:root,
+renamed over it), then grub-mkconfig -o /boot/grub/grub.cfg.
+No option pass-through, no file body and no file path from the caller, no shell; absolute tool
+paths, a fixed minimal environment. -I = no user site, no PYTHON* variables.
+
+Exit: 0 set · 2 refused / bad arguments (nothing written) · 3 the kernel or grub is missing ·
+4 could not write (nothing replaced) · 5 written, but grub-mkconfig failed
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path with <dir>
+(and the tools run from <dir>/usr/bin); REFUSED for real root (uid 0 in the initial user
+namespace). Under real root this file also refuses to run unless it is root-owned and not
+group/other-writable. The scaffold from _real_root to write_atomic is byte-identical to
+nyxus-usbguard-root's (tests/test_p1_8b_helpers.py checks it).
+"""
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+PACMAN = "/usr/bin/pacman"
+GRUB_MKCONFIG = "/usr/bin/grub-mkconfig"
+GRUB_CFG = "/boot/grub/grub.cfg"
+DEFAULT = "/etc/default/grub"
+BACKUP = "/etc/default/grub.bak.nyxus"
+LOG = "/var/log/nyxus/kernel-root.log"
+KERNELS = ("linux-kage-ryu", "linux")
+NAME = 'nyxus-kernel-root'
+
+
+def _real_root():
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT is refused for real root\n")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT must be an existing absolute dir\n")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+
+
+def P(path):
+    return ROOT + path
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(P(LOG)), mode=0o755, exist_ok=True)
+        with open(P(LOG), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg))
+    except OSError as e:
+        sys.stderr.write("%s: log not written: %s\n" % (NAME, e))
+
+
+def die(msg, code=2):
+    sys.stderr.write(NAME + ": " + msg + "\n")
+    log("REFUSED: " + msg.replace("\n", " "))
+    sys.exit(code)
+
+
+def self_check():
+    """Real root only: this file must be root's and writable by nobody else."""
+    if not _real_root():
+        return
+    try:
+        st = os.stat(os.path.realpath(__file__))
+    except OSError as e:
+        die("cannot stat myself: %s" % e)
+    if st.st_uid != 0 or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        die("refusing to run as root from a file that is not root-owned or is group/other-writable")
+
+
+def run(argv, capture=False):
+    log("RUN: " + " ".join(argv))
+    env = {"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}     # test mode: the stand-ins only
+    try:
+        p = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, timeout=120,
+                           stdout=subprocess.PIPE if capture else None, text=True)
+        return p.returncode, (p.stdout if capture else "")
+    except subprocess.TimeoutExpired:
+        sys.stderr.write("%s did not answer within two minutes\n" % argv[0])
+        return 124, ""
+    except OSError as e:
+        sys.stderr.write("%s could not be started: %s\n" % (argv[0], e))
+        return 127, ""
+
+
+def plain_target(path):
+    """The file and its directory exist and are not symlinks; the file is a regular file (or absent)."""
+    d = os.path.dirname(path)
+    try:
+        if stat.S_ISLNK(os.lstat(d).st_mode) or not stat.S_ISDIR(os.stat(d).st_mode):
+            die("%s is a symlink or not a directory" % d[len(ROOT):])
+    except OSError:
+        die("%s is missing" % d[len(ROOT):])
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(st.st_mode):
+        die("%s is a symlink or not a regular file" % path[len(ROOT):])
+    return st
+
+
+def write_atomic(path, text, mode, like=None):
+    """Temp file beside PATH (O_EXCL, 0600), fsync, owner/mode, rename over PATH."""
+    d = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if _real_root():
+            os.chown(tmp, like.st_uid if like else 0, like.st_gid if like else 0)
+        os.chmod(tmp, mode)
+        os.rename(tmp, path)
+    except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        die("could not write %s: %s (nothing replaced)" % (path[len(ROOT):], e), 4)
+
+
+def titles(cfg_text):
+    out = []
+    for line in cfg_text.split("\n"):
+        m = re.match(r"^\s*menuentry\s+'([^']*)'", line)
+        if m:
+            out.append(m.group(1))
+    return out
+
+
+def entry_for(kernel, cfg_text):
+    ts = titles(cfg_text)
+    if kernel == "linux-kage-ryu":
+        hits = [t for t in ts if "kage-ryu" in t]
+    else:
+        hits = [t for t in ts if re.search(r"(stock|rescue).*linux", t)]
+        if not hits:
+            hits = [t for t in ts if "linux" in t and not re.search(r"kage|fallback|recovery", t)]
+    return hits[0] if hits else ""
+
+
+def main(argv):
+    self_check()
+    os.umask(0o022)
+    if len(argv) != 2 or argv[0] != "default" or argv[1] not in KERNELS:
+        die("usage: %s default %s" % (NAME, "|".join(KERNELS)))
+    kernel = argv[1]
+    rc, _ = run([P(PACMAN), "-Q", kernel], capture=True)
+    if rc != 0:
+        die("not installed: " + kernel, 3)
+    try:
+        with open(P(GRUB_CFG), encoding="utf-8", errors="replace") as f:
+            cfg = f.read()
+    except OSError as e:
+        die("cannot read %s: %s" % (GRUB_CFG, e), 3)
+    entry = entry_for(kernel, cfg)
+    if not entry:
+        die("no %s menu entry in %s" % (kernel, GRUB_CFG), 3)
+    if re.search(r'["`$\\\n]', entry):
+        die("refusing odd menu entry name: %r" % entry)
+    st = plain_target(P(DEFAULT))
+    if st is None:
+        die("%s is missing" % DEFAULT, 3)
+    with open(P(DEFAULT), encoding="utf-8") as f:
+        old = f.read()
+    if plain_target(P(BACKUP)) is None:
+        write_atomic(P(BACKUP), old, stat.S_IMODE(st.st_mode), st)
+    rows = [r for r in old.split("\n") if not r.startswith("GRUB_DEFAULT=")]
+    while rows and rows[-1] == "":
+        rows.pop()
+    rows += ['GRUB_DEFAULT="%s"' % entry, ""]
+    log("DEFAULT %s entry=%r pkexec_uid=%s" % (kernel, entry, os.environ.get("PKEXEC_UID", "-")))
+    write_atomic(P(DEFAULT), "\n".join(rows), 0o644)
+    rc, _ = run([P(GRUB_MKCONFIG), "-o", P(GRUB_CFG)])
+    if rc != 0:
+        sys.stderr.write("GRUB_DEFAULT written, but grub-mkconfig exited %d\n" % rc)
+        return 5
+    print("default kernel set: %s (entry: %s)" % (kernel, entry))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

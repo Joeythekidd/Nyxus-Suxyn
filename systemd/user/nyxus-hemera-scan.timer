@@ -1,0 +1,27 @@
+[Unit]
+Description=Weekly NYXUS Hemera full scan
+ConditionPathExists=!%h/.config/nyxus/hemera-scan.disabled
+
+[Timer]
+# Weekly, in the small hours, and NOT at login. The owner asked for a scan
+# that happens on its own and is never in the way; a full read of the home
+# directory while somebody is working is the opposite of that.
+OnCalendar=Sun *-*-* 03:00:00
+# A machine that was asleep on Sunday still gets its scan — but the service's
+# ConditionACPower means it waits for the charger rather than running the
+# moment a laptop wakes on a train.
+Persistent=true
+# Two hours of jitter so a room full of these machines does not all start
+# reading their disks at once, and so a scan that runs late-on-boot lands
+# well after the desktop has finished coming up.
+RandomizedDelaySec=2h
+AccuracySec=15min
+
+[Install]
+# ⚠ timers.target, NOT graphical-session.target — the same trap
+# nyxus-update-check.timer documents at length. The user manager reaches
+# timers.target on its own at login; graphical-session.target is only
+# reached if something pushes it, and this build launches Hyprland directly.
+# nyxus-crashd.service is the standing example of a unit that ships
+# WantedBy=graphical-session.target and is therefore never started at all.
+WantedBy=timers.target

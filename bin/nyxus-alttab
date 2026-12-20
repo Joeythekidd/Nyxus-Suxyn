@@ -1,0 +1,45 @@
+#!/bin/sh
+# nyxus-alttab next|prev|next-app|prev-app|sticky|release|cancel — the Alt+Tab binds call this (audit b3, 2026-12-02).
+#
+# The Nyxus window switcher lives in the shell (`qs ipc call alttab …`). This wrapper exists for two reasons:
+#   1. FALLBACK: if the shell does not answer within 0.4 s (stalled or restarting) or the switcher is switched off
+#      in Settings, Alt+Tab still does the old blind cycle (cyclenext + bringactivetotop) — never a dead key.
+#   2. RELEASE: letting go of Alt is bound to `nyxus-alttab release`. That bind fires on EVERY Alt release, so it
+#      costs nothing unless a switch is in progress: a flag file says whether there is anything to end.
+flag="${XDG_RUNTIME_DIR:-/tmp}/nyxus-alttab.open"
+call() { timeout 0.4 qs ipc call alttab "$1" 2>/dev/null; }
+note() { [ -n "${NYXUS_ALTTAB_LOG:-}" ] && echo "$(date +%T.%N) $*" >> "$NYXUS_ALTTAB_LOG"; return 0; }
+case "${1:-}" in
+  release)
+    # A quick tap: the Tab press and this release start two processes almost together, and the other one may not
+    # have raised the flag yet. Give it a moment before deciding there is nothing to end.
+    if [ ! -e "$flag" ]; then sleep 0.05; [ -e "$flag" ] || { sleep 0.05; [ -e "$flag" ] || { note "release: nothing in progress"; exit 0; }; }; fi
+    r=$(call release)
+    # the Tab press that started this may still be on its way to the shell: ask once more
+    if [ "$r" = "closed" ]; then sleep 0.07; r=$(call release); fi
+    case "$r" in sticky) ;; *) rm -f "$flag" ;; esac
+    note "release -> $r"
+    exit 0 ;;
+  cancel) rm -f "$flag"; call cancel >/dev/null; exit 0 ;;
+  next) fn=nextAt ;;
+  prev) fn=prevAt ;;
+  next-app) fn=nextAppAt ;;
+  prev-app) fn=prevAppAt ;;
+  sticky) fn=stickyAt ;;
+  *) echo "usage: nyxus-alttab next|prev|next-app|prev-app|sticky|release|cancel" >&2; exit 2 ;;
+esac
+: > "$flag"
+# stamped with the send time: if the shell is held up past our 0.4 s it refuses the stale call ("stale"), so the
+# fallback below is then the only thing that acts
+r=$(timeout 0.4 qs ipc call alttab "$fn" "$(date +%s%3N)" 2>/dev/null)
+note "$1 -> $r"
+case "$r" in
+  open*|step*) exit 0 ;;
+  empty*) rm -f "$flag"; exit 0 ;;
+esac
+# the shell did not take it: the old behaviour
+rm -f "$flag"
+if [ "$1" = prev ] || [ "$1" = prev-app ]; then hyprctl dispatch cyclenext prev >/dev/null 2>&1
+else hyprctl dispatch cyclenext >/dev/null 2>&1; fi
+hyprctl dispatch bringactivetotop >/dev/null 2>&1
+exit 0

@@ -1,0 +1,50 @@
+# nyxus-accesskeys.service — the key filter for sticky, slow and bounce keys (m-42, r2 / verify D6).
+# Installed by scripts/install-a11y-input.sh to /etc/systemd/system. It runs as its own throw-away user in the
+# `input` group (to read and grab the keyboards) and `nyxus-uinput` (for its one virtual keyboard), so the signed-in
+# user is NOT given read access to every keyboard: no program the user runs can log keystrokes through this
+# feature. It reads only /run/nyxus-accesskeys/want, which the session (`nyxus-accesskeys session`) keeps in step
+# with Settings, and grabs nothing while all three switches are off or the session is gone.
+[Unit]
+Description=Nyxus key filter (sticky, slow and bounce keys)
+After=systemd-udevd.service systemd-tmpfiles-setup.service
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -I /usr/local/lib/nyxus/nyxus-accesskeys run --want /run/nyxus-accesskeys/want
+DynamicUser=yes
+SupplementaryGroups=input nyxus-uinput
+RuntimeDirectory=nyxus-accesskeys-d
+RuntimeDirectoryMode=0755
+DevicePolicy=closed
+DeviceAllow=char-input r
+DeviceAllow=/dev/uinput rw
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+UMask=0022
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

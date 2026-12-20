@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""nyxus-compositor-gpu — keep the compositor off the NVIDIA card of a hybrid laptop (Q-031c, S04-06).
+
+On a hybrid laptop (built-in panel on the integrated AMD/Intel GPU, plus an NVIDIA card) Hyprland keeps the NVIDIA
+card awake for the whole session. Measured 2026-12-05 on the Alienware, nothing else holding the card:
+  * aquamarine opens the NVIDIA card as a SECOND GPU (card + render node), only so that a screen plugged into a port
+    wired to that card would work;
+  * its renderer asks libglvnd for every EGL device (eglQueryDevicesEXT). That loads NVIDIA's EGL driver, which
+    opens /dev/nvidiactl and /dev/nvidia0 and keeps them open: 5 handles + the render node, until logout.
+    With only Mesa's EGL vendor file the same call opens nothing on the NVIDIA card.
+So the card can never runtime-suspend (about 13 W, all day).
+
+The session launcher (nyxus-session-start) asks this helper, at login, what to pin. It prints ONE line,
+    <card> <egl-vendor-file>        e.g.  /dev/dri/card1 /usr/share/glvnd/egl_vendor.d/50_mesa.json
+and the launcher exports AQ_DRM_DEVICES=<card> and __EGL_VENDOR_LIBRARY_FILENAMES=<file> for Hyprland, or it
+prints NOTHING and the launcher changes nothing at all (Hyprland starts exactly as before). It prints nothing when:
+  * the machine is not this kind of hybrid (one GPU; panel on the NVIDIA card; no panel; two panels);
+  * a screen is plugged into a port of the other GPU at login (on the Alienware: the HDMI port is wired to the
+    NVIDIA card) — that GPU has to drive it, so the compositor keeps it, as today;
+  * the stable name /dev/dri/by-path/pci-<address>-card is missing, does not lead to the card sysfs names, or the
+    node is not a character device. cardN numbers can swap between boots, so the card is found by its PCI address
+    every login and only then turned into /dev/dri/cardN (AQ_DRM_DEVICES is ':'-separated and the by-path names
+    contain ':', so they cannot be passed as they are);
+  * Mesa's EGL vendor file is missing;
+  * the owner turned it off: first word of ~/.config/nyxus/compositor-gpu is `off` (anything but `auto` = off);
+  * the last pinned login never came up (see below).
+HONEST LIMIT: a screen plugged into the NVIDIA card's port AFTER login stays dark until the next login (or set
+`off`). Ports on the integrated GPU (built-in panel, the USB-C/DisplayPort outputs on the Alienware) are unaffected.
+
+Self-healing (--session): before printing a pin it records "pending" and leaves a small detached watcher that
+asks the new Hyprland for its monitors (request socket, `j/monitors`) for up to 90 s. A real screen answering =
+"ok". If the next login still finds "pending" (the pinned compositor never came up), that login and every later
+one start unpinned ("failed") until `nyxus-compositor-gpu --reset`.
+
+Children: these two variables are for the compositor, not for apps. The launcher also sets the Q-031 markers
+(NYXUS_IGPU_ENV=1, NYXUS_IGPU_SAVED, NYXUS_IGPU_ORIG_*), so the desktop layer restores the originals for what it
+launches and the Nyxus `prime-run` restores them before offloading an app to the NVIDIA card. Apps that are not
+offloaded draw on the integrated GPU anyway (session policy since 2026-09-08: offload per app with prime-run).
+
+Modes:  --session  (the launcher)   --explain  (plain words)   --json   --reset
+Test hooks: NYXUS_DRM_SYSFS (/sys/class/drm), NYXUS_DRI_DIR (/dev/dri), NYXUS_IGPU_EGL_DIRS (vendor folders),
+NYXUS_COMPOSITOR_GPU_NO_WATCH=1 (no watcher), NYXUS_COMPOSITOR_GPU_WATCH_SECS. Read-only on sysfs: connector
+`status` files are the cached state (reading them never wakes a sleeping card).
+"""
+import json
+import os
+import re
+import socket
+import stat
+import sys
+import time
+
+SYSFS = os.environ.get("NYXUS_DRM_SYSFS", "/sys/class/drm")
+DRI = os.environ.get("NYXUS_DRI_DIR", "/dev/dri")
+EGL_DIRS = os.environ.get("NYXUS_IGPU_EGL_DIRS", "/usr/share/glvnd/egl_vendor.d /etc/glvnd/egl_vendor.d").split()
+NVIDIA = "0x10de"
+INTERNAL = ("eDP", "LVDS", "DSI")
+HOME = os.environ.get("HOME", "")
+POLICY_FILE = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"),
+                           "nyxus", "compositor-gpu")
+STATE_FILE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local", "state"),
+                          "nyxus", "compositor-gpu.json")
+
+
+def rd(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def cards():
+    out = []
+    names = sorted(os.listdir(SYSFS))
+    for name in names:
+        if not re.fullmatch(r"card\d+", name):
+            continue
+        base = os.path.join(SYSFS, name)
+        conns = []
+        for c in names:
+            if c.startswith(name + "-"):
+                conns.append((c[len(name) + 1:], rd(os.path.join(SYSFS, c, "status")) or "unknown"))
+        out.append({
+            "name": name,
+            "pci": os.path.basename(os.path.realpath(os.path.join(base, "device"))),
+            "vendor": rd(os.path.join(base, "device", "vendor")) or "",
+            "boot_vga": rd(os.path.join(base, "device", "boot_vga")) == "1",
+            "connectors": conns,
+        })
+    return out
+
+
+def is_internal(conn):
+    return conn.split("-", 1)[0] in INTERNAL
+
+
+def mesa_egl():
+    for d in EGL_DIRS:
+        f = os.path.join(d, "50_mesa.json")
+        if os.access(f, os.R_OK):
+            return f
+    return None
+
+
+def policy():
+    raw = rd(POLICY_FILE)
+    if raw is None:
+        return "auto", "default"
+    word = (raw.split() or [""])[0].lower()
+    return ("auto" if word == "auto" else "off"), POLICY_FILE
+
+
+def decide():
+    """-> (card_path, egl_file, reason). card_path None = change nothing."""
+    pol, src = policy()
+    if pol != "auto":
+        return None, None, f"turned off ({src})"
+    cs = cards()
+    if len(cs) < 2:
+        return None, None, f"{len(cs)} GPU with a display engine: nothing to keep apart"
+    panel = [c for c in cs if any(is_internal(n) and s == "connected" for n, s in c["connectors"])]
+    if len(panel) != 1:
+        return None, None, f"{len(panel)} GPUs drive a built-in panel: unclear, left as it is"
+    p = panel[0]
+    if p["vendor"] == NVIDIA:
+        return None, None, "the built-in panel is on the NVIDIA card: left as it is"
+    for c in cs:
+        if c is p:
+            continue
+        busy = [n for n, s in c["connectors"] if s == "connected"]
+        if busy:
+            return None, None, (f"a screen is plugged into {', '.join(busy)} on {c['name']} ({c['pci']}); that GPU "
+                                "drives it, so the compositor keeps it this session")
+    egl = mesa_egl()
+    if not egl:
+        return None, None, "Mesa's EGL vendor file (50_mesa.json) is missing"
+    link = os.path.join(DRI, "by-path", f"pci-{p['pci']}-card")
+    if not os.path.islink(link):
+        return None, None, f"stable name {link} is missing"
+    target = os.path.normpath(os.path.join(os.path.dirname(link), os.readlink(link)))
+    if target != os.path.join(DRI, p["name"]):
+        return None, None, f"{link} leads to {target}, but sysfs names the panel GPU {p['name']}"
+    try:
+        if not stat.S_ISCHR(os.stat(target).st_mode):
+            return None, None, f"{target} is not a device node"
+    except OSError as e:
+        return None, None, f"{target}: {e.strerror}"
+    return target, egl, f"built-in panel on {p['name']} ({p['pci']}, vendor {p['vendor']}); other GPUs have no screen"
+
+
+# ---------- self-healing state ----------
+def load_state():
+    try:
+        with open(STATE_FILE, encoding="utf-8") as f:
+            st = json.load(f)
+        return st if isinstance(st, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state, **extra):
+    os.makedirs(os.path.dirname(STATE_FILE), mode=0o700, exist_ok=True)
+    tmp = STATE_FILE + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(dict(state=state, time=int(time.time()), **extra), f)
+    os.replace(tmp, STATE_FILE)
+
+
+def hypr_monitors(sock_path, timeout=2.0):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    s.settimeout(timeout)
+    try:
+        s.connect(sock_path)
+        s.sendall(b"j/monitors")
+        buf = b""
+        while True:
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+        return json.loads(buf.decode("utf-8", "replace"))
+    finally:
+        s.close()
+
+
+def confirm(started, secs):
+    """Poll the request socket of a Hyprland started after `started`; True once it reports a real screen."""
+    run = os.environ.get("XDG_RUNTIME_DIR", "")
+    deadline = time.monotonic() + secs
+    while time.monotonic() < deadline:
+        try:
+            for inst in os.listdir(os.path.join(run, "hypr")):
+                sp = os.path.join(run, "hypr", inst, ".socket.sock")
+                try:
+                    if os.stat(sp).st_mtime < started - 5:
+                        continue
+                    mons = hypr_monitors(sp)
+                except (OSError, ValueError):
+                    continue
+                if any(isinstance(m, dict) and not str(m.get("name", "")).upper().startswith(("FALLBACK", "HEADLESS"))
+                       for m in mons):
+                    return True
+        except OSError:
+            pass
+        time.sleep(1)
+    return False
+
+
+def spawn_watcher(device):
+    if os.environ.get("NYXUS_COMPOSITOR_GPU_NO_WATCH") == "1":
+        return
+    secs = float(os.environ.get("NYXUS_COMPOSITOR_GPU_WATCH_SECS", "90"))
+    started = time.time()
+    if os.fork():
+        return
+    try:                                   # first child: new session, then the real watcher in a grandchild
+        os.setsid()
+        if os.fork():
+            os._exit(0)
+        devnull = os.open(os.devnull, os.O_RDWR)
+        for fd in (0, 1, 2):
+            os.dup2(devnull, fd)
+        if confirm(started, secs):
+            save_state("ok", device=device)
+    finally:
+        os._exit(0)
+
+
+def session():
+    card, egl, reason = decide()
+    if not card:
+        sys.stderr.write(f"nyxus-compositor-gpu: unchanged: {reason}\n")
+        return 0
+    st = load_state().get("state")
+    if st == "pending":
+        save_state("failed", reason="the last pinned login never showed a screen")
+        sys.stderr.write("nyxus-compositor-gpu: unchanged: the last pinned login never came up; "
+                         "pinning is off until `nyxus-compositor-gpu --reset`\n")
+        return 0
+    if st == "failed":
+        sys.stderr.write("nyxus-compositor-gpu: unchanged: off after a failed pinned login "
+                         "(`nyxus-compositor-gpu --reset` to try again)\n")
+        return 0
+    save_state("pending", device=card)
+    spawn_watcher(card)
+    sys.stderr.write(f"nyxus-compositor-gpu: compositor on {card} only: {reason}\n")
+    sys.stdout.write(f"{card} {egl}\n")
+    sys.stdout.flush()
+    return 0
+
+
+def main(argv):
+    mode = argv[1] if len(argv) > 1 else "--explain"
+    if mode == "--session":
+        try:
+            return session()
+        except Exception as e:             # never a reason for a login to fail: print nothing = unchanged
+            sys.stderr.write(f"nyxus-compositor-gpu: unchanged (error: {e!r})\n")
+            return 0
+    if mode == "--reset":
+        save_state("reset")
+        print("pinning re-armed for the next login")
+        return 0
+    try:
+        card, egl, reason = decide()
+    except OSError as e:
+        card, egl, reason = None, None, f"could not read {SYSFS}: {e.strerror}"
+    st = load_state()
+    if mode == "--json":
+        print(json.dumps({"pin": bool(card), "card": card, "egl": egl, "reason": reason,
+                          "state": st.get("state"), "policy_file": POLICY_FILE}))
+        return 0
+    if mode == "--explain":
+        if card:
+            print(f"Next login: Hyprland draws and shows everything on {card} only (EGL: {egl}).")
+        else:
+            print("Next login: Hyprland starts unchanged.")
+        print(f"Why: {reason}.")
+        if st.get("state"):
+            print(f"Last pinned login: {st['state']}.")
+        print(f"Turn off: put the word off in {POLICY_FILE} (takes effect at the next login).")
+        return 0
+    sys.stderr.write("usage: nyxus-compositor-gpu --session | --explain | --json | --reset\n")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

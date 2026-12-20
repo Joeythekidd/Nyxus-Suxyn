@@ -1,0 +1,139 @@
+/* NYXUS GLASS — what a rofi theme can and cannot wear (2026-08-05, WIP-57/58)
+ *
+ * The body and every ground in this file moved onto the material's green-teal
+ * axis with the rest of the build. The RIM is now the Crown's own colour
+ * rgba(31, 227, 214, 0.44) — the same hairline that runs along the top of the
+ * bar, the Start menu and every app window — instead of the azure
+ * rgba(39, 153, 230, 0.35) it inherited.
+ *
+ * The ceiling, stated rather than papered over: rasi has one border colour per
+ * widget, no multi-layer backgrounds and no gradient fills, so a rofi surface
+ * can carry the body and ONE edge. The Lip, the Sheen and the Glaze are not
+ * expressible here. Faking them with filler widgets would change the layout of
+ * a surface nobody in this session can look at, which is a worse trade than an
+ * honest limit. Same class of ceiling as spec §8.2's foreign apps.
+ */
+/* GALAXY glass — the teal-to-plum sweep on deep void */
+* {
+    bg-deep:   #020506;
+    bg-card:   #040b0e;
+    text-hi:   #edf1ff;
+    text-lo:   rgba(237, 241, 255, 0.55);
+    hairline:  rgba(156, 39, 230, 0.35);
+    accent:    #521e72;
+    accent2:   #ff2d55;
+    glass-bg:  rgba(2, 5, 6, 0.88);
+    glass-line: rgba(31, 227, 214, 0.44);
+
+    background-color: transparent;
+    text-color: @text-hi;
+}
+
+window {
+    width: 720px;
+    background-color: @glass-bg;
+    border: 2px;
+    border-color: @glass-line;
+    border-radius: 16px;
+    padding: 0;
+    location: center;
+    anchor: center;
+    y-offset: 60px;
+}
+
+mainbox {
+    background-color: transparent;
+    children: [ inputbar, listview, mode-switcher ];
+}
+
+inputbar {
+    background-color: transparent;
+    border: 0 0 1px 0;
+    border-color: @hairline;
+    padding: 14px 16px;
+    spacing: 10px;
+    children: [ prompt, entry ];
+}
+
+prompt {
+    text-color: @accent;
+    font: "Permanent Marker 13";
+}
+
+entry {
+    text-color: @text-hi;
+    placeholder: "Search apps, files, settings...";
+    placeholder-color: @text-lo;
+    font: "Caveat 15";
+}
+
+listview {
+    background-color: transparent;
+    padding: 12px;
+    spacing: 4px;
+    lines: 4;
+    columns: 4;
+    cycle: true;
+    dynamic: true;
+    scrollbar: false;
+    layout: vertical;
+}
+
+element {
+    background-color: rgba(4, 11, 14, 0.85);
+    text-color: @text-hi;
+    border: 1px;
+    border-color: @hairline;
+    padding: 10px 6px;
+    spacing: 5px;
+    border-radius: 10px;
+    orientation: vertical;
+}
+
+element selected.normal,
+element selected.alternate.normal,
+element selected.urgent,
+element selected.active {
+    background-color: @accent;
+    text-color: #020506;
+    border: 1px;
+    border-color: @accent;
+    border-radius: 10px;
+}
+
+element-icon {
+    size: 38px;
+    horizontal-align: 0.5;
+}
+
+element-text {
+    text-color: inherit;
+    horizontal-align: 0.5;
+    font: "JetBrains Mono Nerd Font 9";
+}
+
+mode-switcher {
+    background-color: transparent;
+    border: 1px 0 0 0;
+    border-color: @hairline;
+    border-radius: 0 0 16px 16px;
+    padding: 8px 12px;
+    spacing: 6px;
+}
+
+button {
+    background-color: rgba(4, 11, 14, 0.85);
+    text-color: @text-lo;
+    border: 1px;
+    border-color: @hairline;
+    border-radius: 10px;
+    padding: 6px 14px;
+    font: "Permanent Marker 10";
+}
+
+button selected {
+    background-color: @accent;
+    text-color: #020506;
+    border-color: @accent;
+    border-radius: 10px;
+}

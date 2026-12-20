@@ -1,0 +1,90 @@
+_state=/var/lib/nyxus/presets-applied
+
+# Apply `systemctl --global preset` to every unit the preset names that has
+# not been preset before. First install: all of them (an ISO install already
+# has them enabled, so this changes nothing there). Upgrade: only units that
+# are new in this version, so a unit an admin turned off stays off.
+_nyxus_preset_new_units() {
+  local preset=/etc/systemd/user-preset/80-nyxus.preset u
+  [[ -r "${preset}" ]] || return 0
+  # Opt-out for machines migrated onto the channel that never ran these
+  # units (the owner's machines): install the unit files, enable nothing.
+  # Units can then be enabled one at a time. Remove the file to opt back in
+  # (the next upgrade presets whatever was never preset).
+  if [[ -e /etc/nyxus/no-auto-preset ]]; then
+    echo ":: nyxus-settings-defaults: /etc/nyxus/no-auto-preset present — unit files installed, none enabled"
+    return 0
+  fi
+  install -d -m755 /var/lib/nyxus
+  touch "${_state}"
+  while read -r verb u _; do
+    [[ "${verb}" == enable || "${verb}" == disable ]] || continue
+    grep -qxF -- "${u}" "${_state}" && continue
+    if [[ -e "/etc/systemd/user/${u}" || -e "/usr/lib/systemd/user/${u}" ]]; then
+      if systemctl --global preset "${u}" >/dev/null 2>&1; then
+        echo ":: nyxus-settings-defaults: preset ${u} (${verb})"
+        printf '%s\n' "${u}" >> "${_state}"
+      else
+        echo ":: nyxus-settings-defaults: could not preset ${u}" >&2
+      fi
+    fi
+  done < "${preset}"
+}
+
+# T-0007: the rules moved from /etc/polkit-1/rules.d to /usr/share/polkit-1/rules.d. polkit reads both and
+# a file in /etc wins over the same name in /usr/share, so an old Nyxus copy left in /etc (the ISO puts one
+# there, unowned by any package) would hide every later version of the rule. A copy that is byte-for-byte a
+# version Nyxus shipped is renamed aside (<name>.nyxus-moved-<stamp>; polkit only reads *.rules). Nothing
+# is deleted. A copy that matches no shipped version is an admin's edit: it is left in place and named.
+_nyxus_polkit_known() { # $1 rule name -> every sha256 Nyxus ever shipped for it
+  case "$1" in
+    49-nyxus-no-keep-python.rules) echo 1c0f7e16a4b967a072108a678fcf60be7218bbe70bf004059d1c36f023a13422 ;;
+    50-nyxus-udisks.rules)         echo 36e03a45274144647e9ecdf8eb47d8f9cc09dcb6483ea818c1b7d839b1abcc43 ;;
+  esac
+}
+_nyxus_polkit_rules_home() {
+  local v e n s stamp
+  stamp="$(date +%Y%m%d%H%M%S)"
+  for v in /usr/share/polkit-1/rules.d/*nyxus*.rules; do
+    [[ -f "${v}" ]] || continue
+    n="${v##*/}"; e="/etc/polkit-1/rules.d/${n}"
+    # The old package listed /etc/.../50-nyxus-udisks.rules in backup=(). On the upgrade that drops it, pacman
+    # renames an EDITED copy to <name>.pacsave, which polkit never reads, so the admin's edit would silently stop
+    # working. Only an edited file gets a .pacsave, so put it back (unless it is byte-for-byte a version Nyxus
+    # shipped); the check below then names it as the local version that overrides ours.
+    if [[ ! -e "${e}" && ! -L "${e}" && -f "${e}.pacsave" && ! -L "${e}.pacsave" ]]; then
+      s="$(sha256sum "${e}.pacsave" | cut -d' ' -f1)"
+      if ! cmp -s "${e}.pacsave" "${v}" && ! _nyxus_polkit_known "${n}" | grep -qx "${s}"; then
+        mv -n "${e}.pacsave" "${e}" \
+          && echo ":: nyxus-settings-defaults: your edited ${e} (saved by pacman as .pacsave when the rule moved to ${v%/*}) is active again"
+      fi
+    fi
+    [[ -e "${e}" || -L "${e}" ]] || continue
+    if [[ -f "${e}" && ! -L "${e}" ]]; then
+      s="$(sha256sum "${e}" | cut -d' ' -f1)"
+      if cmp -s "${e}" "${v}" || _nyxus_polkit_known "${n}" | grep -qx "${s}"; then
+        mv -n "${e}" "${e}.nyxus-moved-${stamp}" \
+          && echo ":: nyxus-settings-defaults: old Nyxus copy ${e} set aside (${e##*/}.nyxus-moved-${stamp}); ${v} is used"
+        continue
+      fi
+    fi
+    echo ":: nyxus-settings-defaults: ${e} is a local version and overrides ${v} (left as it is)"
+  done
+}
+
+post_install() {
+  _nyxus_polkit_rules_home
+  _nyxus_preset_new_units
+  echo ":: nyxus-settings-defaults: running sessions pick up unit changes at next login"
+}
+
+post_upgrade() {
+  _nyxus_polkit_rules_home
+  _nyxus_preset_new_units
+}
+
+pre_remove() {
+  # Leave enablement alone on purpose: removing the package removes the unit
+  # files, and systemd ignores dangling enablement links. Nothing is deleted.
+  :
+}

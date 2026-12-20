@@ -1,0 +1,13 @@
+{
+  "archive": {
+    "autostart": false,
+    "default_format": "zip",
+    "into_folder": false,
+    "keep_paths": true,
+    "notifications": true,
+    "open_after": false,
+    "remember_geometry": true,
+    "sort": "Name",
+    "start_hidden": false
+  }
+}

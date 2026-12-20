@@ -1,0 +1,10 @@
+# bypass: web proxies / unblockers that defeat a hosts filter
+hidemyass.com
+proxysite.com
+croxyproxy.com
+kproxy.com
+hide.me
+whoer.net
+vpnbook.com
+hidester.com
+4everproxy.com

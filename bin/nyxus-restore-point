@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""nyxus-restore-point — restore points from a terminal: the same engine as Settings ▸ Recovery.   S04-14
+
+    nyxus-restore-point list [--json]           restore points (system files + home folder), newest first
+    nyxus-restore-point create [DESCRIPTION]    save one now, for the system files AND the home folder
+    nyxus-restore-point changes NUM [--json]    what restoring the system files to NUM would change
+    nyxus-restore-point restore NUM --yes       restore the system files to NUM (a restart finishes it)
+    nyxus-restore-point doctor [--json]         is everything a restore point needs in place?
+
+Nothing here is root. Listing reads /.snapshots/N/info.xml (world-readable). Creating goes through
+`pkexec nyxus-recovery-helper snapshot-create root|home DESCRIPTION` (polkit action com.nyxus.recovery.helper);
+`changes` and `restore` go through `pkexec nyxus-undo preview|apply --pair NUM..LATEST`, the ONE restore
+path this build has (it saves a safety restore point first and guards the kernel). Home folder points are
+never rolled back here: your own files are copied back from them in Files.
+Exit: 0 ok · 1 refused/failed · 2 usage. Test hooks (env): NYXUS_SNAP_DIR, NYXUS_SNAP_HOME_DIR, NYXUS_PKEXEC,
+NYXUS_RECOVERY_HELPER, NYXUS_UNDO, NYXUS_GRUB_CFG, NYXUS_POLKIT_DIR.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+SNAP = Path(os.environ.get("NYXUS_SNAP_DIR") or "/.snapshots")
+SNAP_HOME = Path(os.environ.get("NYXUS_SNAP_HOME_DIR") or "/home/.snapshots")
+PKEXEC = os.environ.get("NYXUS_PKEXEC") or "/usr/bin/pkexec"
+HELPER = os.environ.get("NYXUS_RECOVERY_HELPER") or "/usr/local/libexec/nyxus-recovery-helper"
+UNDO = os.environ.get("NYXUS_UNDO") or "nyxus-undo"
+GRUB = Path(os.environ.get("NYXUS_GRUB_CFG") or "/boot/grub/grub.cfg")
+POLKIT = Path(os.environ.get("NYXUS_POLKIT_DIR") or "/usr/share/polkit-1/actions") / "com.nyxus.recovery.policy"
+DESC_OK = re.compile(r"^[A-Za-z0-9._ -]{1,80}$")          # the helper's own rule, checked here first
+ROOT_PATH = "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin"
+
+
+def xml_field(text: str, tag: str) -> str:
+    m = re.search(r"<%s>(.*?)</%s>" % (tag, tag), text, re.S)
+    if not m:
+        return ""
+    return (m.group(1).strip().replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"')
+            .replace("&apos;", "'").replace("&amp;", "&"))
+
+
+def read_points(root: Path, config: str) -> tuple[list, str]:
+    try:
+        names = os.listdir(root)
+    except OSError as e:
+        return [], e.strerror or str(e)
+    pts = []
+    for n in names:
+        if not n.isdigit():
+            continue
+        try:
+            text = (root / n / "info.xml").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        raw = xml_field(text, "date")
+        local, ts = raw, 0
+        try:
+            dt = datetime.strptime(raw, "%Y-%m-%d %H:%M:%S").replace(tzinfo=timezone.utc)
+            local, ts = dt.astimezone().strftime("%Y-%m-%d %H:%M"), int(dt.timestamp())
+        except ValueError:
+            pass
+        pre = xml_field(text, "pre_num")
+        pts.append({"config": config, "num": int(n), "type": xml_field(text, "type") or "single", "date": local,
+                    "ts": ts, "description": xml_field(text, "description"), "cleanup": xml_field(text, "cleanup"),
+                    "pre": int(pre) if pre.isdigit() else 0})
+    pts.sort(key=lambda p: p["num"], reverse=True)
+    return pts, ""
+
+
+def emit(obj, as_json: bool, text: str) -> None:
+    print(json.dumps(obj) if as_json else text)
+
+
+def cmd_list(args) -> int:
+    js = "--json" in args
+    root, err_r = read_points(SNAP, "root")
+    home, err_h = read_points(SNAP_HOME, "home")
+    allp = sorted(root + home, key=lambda p: p["ts"], reverse=True)
+    if js:
+        emit({"ok": not err_r, "root_error": err_r, "home_error": err_h, "points": allp}, True, "")
+        return 0 if not err_r else 1
+    if err_r:
+        print("The system restore points could not be read: %s" % err_r)
+    for p in allp:
+        what = "System files" if p["config"] == "root" else "Home folder"
+        print("%5d  %-16s  %-12s  %-7s  %s" % (p["num"], p["date"], what, p["type"], p["description"]))
+    if not allp:
+        print("No restore points yet. Make one: nyxus-restore-point create")
+    if err_h:
+        print("(home folder points are private to this account: %s)" % err_h)
+    return 0 if not err_r else 1
+
+
+def pk(argv: list, timeout: int) -> tuple[int, str]:
+    try:
+        p = subprocess.run(["env", ROOT_PATH, "timeout", "-k", "5", str(timeout), PKEXEC] + argv,
+                           capture_output=True, text=True)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+    except OSError as e:
+        return 127, str(e)
+
+
+def cmd_create(args) -> int:
+    desc = " ".join(a for a in args if not a.startswith("--")) or "Manual restore point"
+    if not DESC_OK.match(desc):
+        print("The description may use letters, numbers, spaces and . _ - only (80 at most). Nothing was made.")
+        return 1
+    rc, out = pk([HELPER, "snapshot-create", "root", desc], 300)
+    if rc != 0:
+        print("No restore point was made (system files): %s" % (out.strip() or "exit %d" % rc))
+        return 1
+    rc2, out2 = pk([HELPER, "snapshot-create", "home", desc], 300)
+    if rc2 != 0:
+        print("Saved for the system files. The home folder one could not be made: %s" % (out2.strip() or rc2))
+        return 1
+    print("Restore point saved for the system files and the home folder: %s" % desc)
+    return 0
+
+
+def latest_root() -> int:
+    pts, _ = read_points(SNAP, "root")
+    return max([p["num"] for p in pts] or [0])
+
+
+def pair_for(args) -> tuple[str, str]:
+    nums = [a for a in args if a.isdigit()]
+    if not nums:
+        return "", "Which restore point? Give its number (see: nyxus-restore-point list)."
+    num, last = int(nums[0]), latest_root()
+    if last == 0:
+        return "", "The system restore points could not be read."
+    if num >= last:
+        return "", "Restore point %d is the newest one: nothing has changed since, so there is nothing to put back." % num
+    return "%d..%d" % (num, last), ""
+
+
+def cmd_changes(args) -> int:
+    pair, why = pair_for(args)
+    if not pair:
+        print(why)
+        return 1
+    rc, out = pk([UNDO, "preview", "--pair", pair, "--json"], 180)
+    if "--json" in args:
+        print(out.strip())
+        return 0 if rc == 0 else 1
+    try:
+        v = json.loads(out)
+    except ValueError:
+        v = {}
+    if rc == 0 and v.get("ok") and v.get("plan"):
+        pl = v["plan"]
+        print("Restoring the system files to %s would change %s file(s)%s." % (
+            pair.split("..")[0], pl.get("files", "?"),
+            (" and %s program(s)" % pl["package_count"]) if pl.get("package_count") else ""))
+        print("Your documents, photos and everything else in your home folder are not touched.")
+        return 0
+    print(v.get("headline") or "Could not check what would change.", v.get("detail") or out.strip()[:400])
+    return 1
+
+
+def cmd_restore(args) -> int:
+    pair, why = pair_for(args)
+    if not pair:
+        print(why)
+        return 1
+    if "--yes" not in args:
+        print("This restores the system files to restore point %s and needs a restart.\n"
+              "See first:  nyxus-restore-point changes %s\nThen:       nyxus-restore-point restore %s --yes"
+              % ((pair.split("..")[0],) * 3))
+        return 1
+    rc, out = pk([UNDO, "apply", "--pair", pair, "--confirm", "--json"], 3900)
+    try:
+        v = json.loads(out)
+    except ValueError:
+        v = {}
+    if rc == 0 and v.get("ok") is True:
+        print("System files restored. Restart the computer to finish.")
+        return 0
+    print(v.get("headline") or "The restore did not finish.", v.get("detail") or out.strip()[:400])
+    return 1
+
+
+def cmd_doctor(args) -> int:
+    rows = []
+
+    def add(name, ok, detail):
+        rows.append({"check": name, "ok": ok, "detail": detail})
+    add("snapper installed", shutil.which("snapper") is not None, shutil.which("snapper") or "not found on PATH")
+    for cfg, root in (("root", SNAP), ("home", SNAP_HOME)):
+        try:
+            n = len([x for x in os.listdir(root) if x.isdigit()])
+            add("%s restore points readable" % cfg, True, "%d at %s" % (n, root))
+        except OSError as e:
+            add("%s restore points readable" % cfg, cfg == "home", "%s: %s%s" % (root, e.strerror or e,
+                " (normal: home points are private)" if cfg == "home" else ""))
+    add("recovery helper installed", os.access(HELPER, os.X_OK), HELPER)
+    add("polkit action installed", POLKIT.is_file(), str(POLKIT))
+    # what pkexec will run: nyxus-undo on ITS path (root's), not this account's ~/.local/bin
+    und = UNDO if "/" in UNDO else shutil.which(UNDO, path=ROOT_PATH.split("=", 1)[1])
+    add("nyxus-undo installed", bool(und) and os.access(und, os.X_OK), str(und or "not on pkexec's PATH (" + ROOT_PATH.split("=", 1)[1] + ")"))
+    add("pkexec available", os.access(PKEXEC, os.X_OK), PKEXEC)
+    try:
+        text = GRUB.read_text(encoding="utf-8", errors="replace")
+        add("recovery boot entry", "menuentry_id_option 'nyxus-recovery'" in text, str(GRUB))
+    except OSError as e:
+        add("recovery boot entry", None, "could not check (%s: %s)" % (GRUB, e.strerror or e))
+    for t in ("snapper-timeline.timer", "snapper-cleanup.timer"):
+        try:
+            p = subprocess.run(["systemctl", "is-enabled", t], capture_output=True, text=True, timeout=10)
+            st = (p.stdout or p.stderr).strip()
+            add(t, st == "enabled", st or "exit %d" % p.returncode)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            add(t, None, "could not check (%s)" % e)
+    bad = [r for r in rows if r["ok"] is False]
+    if "--json" in args:
+        print(json.dumps({"ok": not bad, "checks": rows}))
+    else:
+        for r in rows:
+            mark = "ok  " if r["ok"] else ("??  " if r["ok"] is None else "NO  ")
+            print("%s %-30s %s" % (mark, r["check"], r["detail"]))
+        print("Everything a restore point needs is in place." if not bad
+              else "%d thing(s) missing: Settings ▸ Recovery cannot make or use restore points until they are." % len(bad))
+    return 0 if not bad else 1
+
+
+VERBS = {"list": cmd_list, "create": cmd_create, "changes": cmd_changes, "restore": cmd_restore, "doctor": cmd_doctor}
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] not in VERBS:
+        print(__doc__.strip().split("\n\n")[1])
+        sys.exit(2)
+    sys.exit(VERBS[sys.argv[1]](sys.argv[2:]))

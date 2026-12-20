@@ -1,0 +1,38 @@
+[Unit]
+# Start sshd on the LIVE image only.
+#
+# A remote install needs a way in after the machine boots from USB, and
+# somebody standing at the keyboard to type is exactly what this is meant to
+# avoid. sshd.service itself is left disabled so that the airootfs Calamares
+# copies onto a real disk does not carry a listening service with it; this
+# unit starts it, and its condition is what keeps it to the live image.
+#
+# /run/archiso exists only on a booted live image, which is the same test
+# nyxus-live-user.service already uses to decide whether to create `nyx` at
+# all. Tying the two together means the account and the way in appear and
+# disappear as a pair, rather than one of them outliving the other.
+#
+# Safe only because /etc/ssh/sshd_config.d/10-nyxus-live.conf turns password
+# authentication off. Without that drop-in this unit would publish a wheel
+# account whose password is `nyx` to the whole network.
+Description=Nyxus live SSH (key-only, live image only)
+Documentation=file:///etc/ssh/sshd_config.d/10-nyxus-live.conf
+ConditionDirectoryNotEmpty=/run/archiso
+# No key is baked into the generic image. The builder opts in with
+# NYXUS_LIVE_SSH_KEY=/path/to/key.pub at bake time (see build-iso.sh); without
+# it this unit is skipped cleanly instead of failing, and nothing listens.
+ConditionFileNotEmpty=/etc/ssh/authorized_keys/nyx
+After=nyxus-live-user.service sshdgenkeys.service network.target
+Wants=sshdgenkeys.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Refuse to start sshd if the policy that makes it safe is not actually
+# present. A missing drop-in would otherwise fall back to sshd's defaults,
+# where password authentication is ON and `nyx`/`nyx` would be enough.
+ExecStartPre=/usr/bin/test -s /etc/ssh/sshd_config.d/10-nyxus-live.conf
+ExecStart=/usr/bin/systemctl start sshd.service
+
+[Install]
+WantedBy=multi-user.target

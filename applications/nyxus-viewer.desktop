@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Photos
+GenericName=Image Viewer
+Comment=Look at pictures — your library, albums and a simple editor
+Exec=nyxus-viewer %f
+TryExec=nyxus-viewer
+Icon=nyxus-viewer
+Terminal=false
+Categories=Graphics;Viewer;
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;image/avif;image/svg+xml;image/x-icon;
+Keywords=NYXUS;NYX;Photos;Viewer;image;photo;picture;
+StartupNotify=true
+StartupWMClass=org.quickshell
+X-NYXUS-Module=viewer

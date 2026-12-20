@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Media
+Comment=Play your music — library, mixes, mixer and equaliser
+# Resolved through $PATH on purpose. The system copy of this file hardcodes
+# Exec=/usr/local/bin/nyxus-media, which bypasses $PATH and kept launching a
+# nine-day-old script from a second copy long after the real one was fixed.
+# A launcher should name the program, not one particular copy of it.
+Exec=nyxus-media %F
+Icon=nyxus-media
+Categories=AudioVideo;Audio;Player;Music;
+MimeType=audio/mpeg;audio/flac;audio/x-flac;audio/x-wav;audio/wav;audio/ogg;audio/x-vorbis+ogg;audio/opus;audio/aac;audio/mp4;audio/x-m4a;audio/x-ms-wma;audio/x-aiff;audio/x-ape;audio/x-wavpack;audio/x-musepack;
+Terminal=false
+StartupNotify=true
+# v1.0 ships the in-shell QML Media window (quickshell/Media.qml), which
+# reports class 'org.quickshell' to the compositor (matching Viewer and Reader).
+StartupWMClass=org.quickshell
+Keywords=music;audio;player;playlist;equaliser;equalizer;mixer;

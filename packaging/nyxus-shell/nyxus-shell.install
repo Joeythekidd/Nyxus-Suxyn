@@ -1,0 +1,30 @@
+# The ISO used to put a full copy of the desktop in /etc/skel/.config/quickshell,
+# so every new account got a frozen copy that no update could reach. With this
+# package installed a new account should get NOTHING there and run the system
+# desktop. An unowned skel copy is moved aside (never deleted) so new users
+# follow updates; existing users' ~/.config is never touched.
+_nyxus_retire_skel_copy() {
+  local skel=/etc/skel/.config/quickshell
+  [[ -e "${skel}" && ! -L "${skel}" ]] || return 0
+  if pacman -Qqo "${skel}" >/dev/null 2>&1; then return 0; fi
+  local dest="/var/lib/nyxus/legacy/etc-skel-quickshell.$(date +%Y%m%d-%H%M%S)"
+  install -d -m755 /var/lib/nyxus/legacy
+  mv "${skel}" "${dest}" && \
+    echo ":: nyxus-shell: moved the old /etc/skel/.config/quickshell copy to ${dest}"
+  echo ":: nyxus-shell: new accounts now run /usr/share/nyxus/quickshell"
+}
+
+_nyxus_note_users() {
+  echo ":: nyxus-shell: accounts that have their own ~/.config/quickshell/shell.qml"
+  echo "   keep running that copy. 'nyxus-shell-mode status' shows which one runs;"
+  echo "   Settings > Updates offers the switch."
+}
+
+post_install() {
+  _nyxus_retire_skel_copy
+  _nyxus_note_users
+}
+
+post_upgrade() {
+  _nyxus_retire_skel_copy
+}

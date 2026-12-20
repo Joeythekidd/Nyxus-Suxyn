@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+_g="$(dirname "$(readlink -f "$0")")/nyxus-app-guard.sh"
+# shellcheck source=/dev/null
+[ -r "$_g" ] && . "$_g" || nyxus_require_app() { :; }
+nyxus_require_app "${NYXUS_APP_DIR:-/opt/nyxus}/nyxus_drop.py" "NYXUS Drop"
+exec python3 "${NYXUS_APP_DIR:-/opt/nyxus}/nyxus_drop.py" "$@"

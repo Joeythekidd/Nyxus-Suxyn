@@ -1,0 +1,3 @@
+{
+  "_comment": "Q-022. BrowserThemeColor was REMOVED from this file. A managed BrowserThemeColor paints the whole browser from one seed colour and takes precedence over a theme: with it set the Nyxus theme (void ground, ice text, burnt-copper accents, registered by browser-io.py) never shows, and a copper seed floods the page orange. Dark mode comes from the launcher's --force-dark-mode flag (Chromium 158 has no policy for it). Kept as a file so an older copy at /etc/chromium/policies/managed is REPLACED by this one."
+}

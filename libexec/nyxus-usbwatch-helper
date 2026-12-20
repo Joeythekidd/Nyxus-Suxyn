@@ -1,0 +1,66 @@
+#!/usr/bin/bash -p
+# NYXUS · USB Watch privileged helper · rev 2026-05-13 r1
+# Installed at /usr/local/libexec/nyxus-usbwatch-helper.
+# Invoked via pkexec from nyxus_usb_watch.py for the ops that need root:
+# usbguard policy add/remove, /sys/.../authorized writes, audit log read.
+set -u
+
+# ── P1-8: a root helper trusts nothing from the caller's environment ─────────────────────────────────────────────
+# pkexec hands over a minimal environment; sudo, su or a direct root call may not. Under REAL root (uid 0 in the
+# initial user namespace; $EUID, not `id`, which would be looked up in the caller's PATH) the PATH is fixed,
+# umask/IFS are reset, every NYXUS_* test hook is dropped, and this file refuses to run unless it is root's and
+# writable by nobody else. Unprivileged test runs keep their hooks.
+umask 022
+IFS=$' \t\n'
+_nyx_real_root() {
+  (( EUID == 0 )) || return 1
+  local m; m=$(< /proc/self/uid_map) || return 0
+  [[ "$m" =~ ^[[:space:]]*0[[:space:]]+0[[:space:]]+4294967295 ]]
+}
+if _nyx_real_root; then
+  PATH='/usr/sbin:/usr/bin:/sbin:/bin'; export PATH
+  for _nyx_v in $(compgen -e); do [[ "$_nyx_v" == NYXUS_* ]] && unset "$_nyx_v"; done
+  _nyx_self=$(readlink -f -- "${BASH_SOURCE[0]}") && _nyx_st=$(stat -Lc '%u %a' -- "$_nyx_self") \
+    || { echo "${0##*/}: cannot check my own file; refusing to run as root" >&2; exit 2; }
+  if [[ "${_nyx_st%% *}" != 0 ]] || (( 8#${_nyx_st##* } & 8#022 )); then
+    echo "${0##*/}: refusing to run as root from ${_nyx_self} (not root-owned, or group/other-writable)" >&2; exit 2
+  fi
+  unset _nyx_v _nyx_self _nyx_st
+fi
+LOG=/var/log/nyxus/usbwatch.log
+mkdir -p "$(dirname "$LOG")"
+log()  { printf '%s %s\n' "$(date -Iseconds)" "$*" >>"$LOG"; }
+fail() { echo "nyxus-usbwatch-helper: $*" >&2; log "FAIL: $*"; exit 2; }
+
+[[ $# -ge 1 ]] || { echo "usage: $0 <list|allow|block|reset> [bus:dev|id]" >&2; exit 2; }
+ACTION="$1"; shift
+
+case "$ACTION" in
+  list)
+    if command -v usbguard >/dev/null; then
+      log "list"; exec usbguard list-devices
+    else
+      log "list (lsusb fallback)"; exec lsusb
+    fi
+    ;;
+  allow)
+    [[ $# -eq 1 ]] || fail "usage: allow <id>"
+    [[ "$1" =~ ^[0-9]+$ ]]   || fail "invalid id"
+    command -v usbguard >/dev/null || fail "usbguard not installed"
+    log "allow $1"; exec usbguard allow-device "$1"
+    ;;
+  block)
+    [[ $# -eq 1 ]] || fail "usage: block <id>"
+    [[ "$1" =~ ^[0-9]+$ ]]   || fail "invalid id"
+    command -v usbguard >/dev/null || fail "usbguard not installed"
+    log "block $1"; exec usbguard block-device "$1"
+    ;;
+  reset)
+    command -v usbguard >/dev/null || fail "usbguard not installed"
+    log "reset (re-evaluate all)"; exec systemctl restart usbguard.service
+    ;;
+  audit)
+    log "audit-tail"; exec tail -n 200 /var/log/nyxus/usbwatch.log
+    ;;
+  *) fail "unknown action: $ACTION" ;;
+esac

@@ -1,0 +1,52 @@
+# ============================================================================
+# Nyxus Suxyn · systemd preset · who owns networking and name resolution
+# ============================================================================
+# WHY THIS FILE EXISTS
+# --------------------
+# systemd applies vendor presets on FIRST BOOT, not at build time. The image
+# we ship has systemd-networkd and systemd-resolved correctly disabled -- no
+# symlinks under /etc/systemd/system/*.wants -- and check-image-dns.py gates
+# exactly that. Both checks pass. Then the machine boots, systemd reaches
+# `First Boot Complete`, applies
+# /usr/lib/systemd/system-preset/90-systemd.preset, and that file says:
+#
+#     line 30   enable systemd-networkd.service
+#     line 31   enable systemd-networkd-wait-online.service
+#     line 36   enable systemd-resolved.service
+#
+# ...so all three come back on, on a system that uses NetworkManager for
+# networking and avahi for mDNS. Verified on the 2026.09.18 ISO in a VM:
+# `systemctl is-enabled systemd-resolved` -> enabled, `is-active` -> active,
+# despite the built airootfs shipping it disabled.
+#
+# WHAT IT COST
+# ------------
+# systemd-networkd-wait-online has no interfaces to wait for, because
+# NetworkManager owns them. It waits out its full timeout and then fails:
+#
+#     systemd-analyze blame   ->  2min 116ms  systemd-networkd-wait-online.service
+#     systemd-analyze         ->  8.082s (kernel) + 2min 2.903s (userspace)
+#     graphical.target reached after 21.071s
+#
+# The desktop was usable at 21s; the remaining ~102s was this unit alone, and
+# it landed in `systemctl --failed` on every boot. NetworkManager-wait-online
+# does the real job in 1.210s.
+#
+# systemd-resolved is the quieter half. Nothing routes to it -- nsswitch.conf
+# has no `resolve` entry and NetworkManager writes /etc/resolv.conf directly
+# (resolvectl reports `resolv.conf mode: foreign`) -- so DNS still works. But
+# it is a daemon we do not use, bound to the mDNS port that avahi owns.
+#
+# PRECEDENCE
+# ----------
+# systemd.preset(5): preset files are read in lexicographic order across
+# /etc, /run and /usr/lib, and THE FIRST MATCHING RULE WINS. `00-` sorts
+# before `90-systemd.preset`, so these disables take precedence. This does
+# not mask anything: an admin can still enable any of these by hand, and
+# `systemctl enable` continues to work normally.
+# ============================================================================
+
+disable systemd-networkd.service
+disable systemd-networkd.socket
+disable systemd-networkd-wait-online.service
+disable systemd-resolved.service

@@ -1,0 +1,32 @@
+[Unit]
+Description=Check for NYXUS updates periodically
+ConditionPathExists=!%h/.config/nyxus/update-check.disabled
+
+[Timer]
+# Twenty minutes after login, not at login. First boot is already busy —
+# the shell, the wallpaper, the bootstrap and the welcome wizard are all
+# starting — and a notification that arrives while someone is still looking
+# at their new desktop for the first time is noise.
+OnStartupSec=20min
+OnUnitActiveSec=6h
+# Do not stack up a burst of missed checks after the machine has been
+# asleep; run once, late, instead.
+Persistent=false
+AccuracySec=5min
+RandomizedDelaySec=10min
+
+[Install]
+# ⚠ timers.target, NOT graphical-session.target.
+#
+# The user manager reaches timers.target on its own at login. Whether
+# graphical-session.target is ever reached depends on the session being
+# started under uwsm or something else that pushes the target, and this
+# build launches Hyprland directly — `nyxus-crashd.service` in the skel is
+# WantedBy=graphical-session.target and nothing in the tree starts it, which
+# is exactly the "installed and never launched" failure `audit.sh` item 8
+# was written about. Wanting timers.target means the timer arms itself at
+# login with no help from the compositor config.
+#
+# The SERVICE still orders itself After=graphical-session.target so that a
+# notification is not fired at a session with no notification daemon yet.
+WantedBy=timers.target

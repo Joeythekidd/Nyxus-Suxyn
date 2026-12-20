@@ -1,0 +1,181 @@
+#!/usr/bin/bash -p
+# ─────────────────────────────────────────────────────────────────────────────
+# nyxus-install-live — the live ISO's one-click route into Calamares
+#
+# WHY THIS FILE EXISTS
+#
+# `install-nyxus.desktop` used to run `Exec=pkexec calamares` directly. pkexec
+# SCRUBS THE ENVIRONMENT, so root-calamares never saw WAYLAND_DISPLAY or
+# XDG_RUNTIME_DIR, fell back to Xwayland with no XAUTHORITY ("Authorization
+# required, but no authorization protocol specified"), found no usable Qt
+# platform plugin and SIGABRTed *before polkit was ever consulted* — no window,
+# no prompt, no journal line. Every session since 2026-08-08 read that silent
+# no-op as a harness fault. Two calamares coredumps from the 08-13 bake's VM
+# are the receipt (docs/proof/vm-audit-2026-08-13-rel3/).
+#
+# The fix proven live in that session was
+#     pkexec env WAYLAND_DISPLAY=… XDG_RUNTIME_DIR=… QT_QPA_PLATFORM=wayland calamares
+# which opened the branded installer over Wayland — but routing through
+# /usr/bin/env is WRONG as a shipped form: com.nyxus.plymouth.policy and
+# com.nyxus.loginscreen.policy both annotate exec.path=/usr/bin/env, so pkexec
+# matched one of THOSE actions and demanded an admin password. (The WIP-631 row
+# attributes that annotation to "the nyxus-welcome policy"; the two files above
+# are the real owners — corrected here, 2026-08-15, BS.)
+#
+# So the shipped form is this wrapper: its own polkit action
+# (com.nyxus.install, annotated at THIS path) plus the 49-nyxus-calamares rule
+# re-keyed to it. pkexec can then match exactly one action, the live user gets
+# no prompt, and the environment is rebuilt on the root side of the scrub.
+#
+# THE VALUES ARE DERIVED AT RUNTIME, ON PURPOSE — NEVER BAKED IN.
+# WIP-642 is the recorded trap: a literal $WAYLAND_DISPLAY was substituted at
+# CONFIG-PARSE time and pinned the wrong socket forever. The uid comes from
+# pkexec itself, the runtime dir from the uid, and the Wayland socket from
+# LOOKING at what is actually there — "wayland-1" is an observation from one
+# VM, not a constant.
+#
+# Deliberately NOT forwarded: "$@". This action is password-free for the live
+# user by design, so it must not be a way to hand arbitrary argv to a root
+# process. The desktop entry passes no arguments and neither does this.
+#
+# Ships from repo/bin via build-iso.sh's tooling staging loop; its idle
+# supervisor and QML surface ship from repo/opt/nyxus via the suite loop.
+# ─────────────────────────────────────────────────────────────────────────────
+set -uo pipefail
+
+# ── P1-8 / F-D5-01 (T-0050): this tool is run as root, so it trusts nothing from the caller's environment ─────
+# pkexec hands over a minimal environment; sudo, su or a root shell may not. `bash -p` (the first line) reads no
+# start-up file and no function from the environment, and under REAL root (uid 0 in the initial user namespace;
+# $EUID, not `id`, which would be looked up in the caller's PATH) programs are looked up in the system folders
+# only. Same rule as the helpers in libexec/. An unprivileged test run keeps its own PATH.
+_nyx_real_root() {
+  (( EUID == 0 )) || return 1
+  local m; m=$(< /proc/self/uid_map) || return 0
+  [[ "$m" =~ ^[[:space:]]*0[[:space:]]+0[[:space:]]+4294967295 ]]
+}
+if _nyx_real_root; then PATH='/usr/sbin:/usr/bin:/sbin:/bin'; export PATH; fi
+
+_say() { printf '[nyxus-install-live] %s\n' "$*" >&2; }
+
+# ── 0. LIVE SESSION ONLY (Q-006, 2026-12-04) ────────────────────────────────
+# com.nyxus.install is password-free for a local active wheel/nyx user while
+# 49-nyxus-calamares.rules is present, and this file then runs AS ROOT. That
+# rule is meant to exist only on the live medium (Calamares removes it from
+# the target), but a hand-synced or upgraded installed machine was found with
+# it (security-p0-1204). On an installed system this wrapper must therefore do
+# NOTHING as root: no sed, no umount, no installer. /run/archiso is created by
+# the archiso initramfs hook on the live medium and only root can create it,
+# so it cannot be faked from a user session. archisobasedir= on the kernel
+# command line is the same signal nyxus-bootstrap / nyxus-hibernate use.
+if [[ ! -d /run/archiso ]] && ! grep -qa 'archisobasedir=' /proc/cmdline 2>/dev/null; then
+  _say "this is an installed system, not the live USB: refusing to start the installer as root"
+  exit 126
+fi
+
+# ── 1. whose session is this? ────────────────────────────────────────────────
+# pkexec exports PKEXEC_UID with the CALLING user's uid; sudo exports SUDO_UID.
+# Both are read at runtime. The `nyx` lookup is the live-ISO fallback for a
+# direct root invocation (a serial console, a rescue shell); 1000 is the last
+# resort so the script still has something to try rather than dying silently.
+_uid="${PKEXEC_UID:-${SUDO_UID:-}}"
+if [[ -z "${_uid}" ]]; then
+  _uid="$(id -u nyx 2>/dev/null || true)"
+fi
+[[ -z "${_uid}" ]] && _uid=1000
+
+# ── 2. the runtime dir follows from the uid ──────────────────────────────────
+_rt="/run/user/${_uid}"
+if [[ ! -d "${_rt}" ]]; then
+  _say "no ${_rt} — falling back to XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-<unset>}"
+  _rt="${XDG_RUNTIME_DIR:-/run/user/1000}"
+fi
+
+# ── 3. the Wayland socket is FOUND, not assumed ──────────────────────────────
+# The glob also matches wayland-N.lock, which is a regular file; -S keeps only
+# the real socket. First match wins — a live session has exactly one.
+_wl=""
+for _s in "${_rt}"/wayland-*; do
+  [[ -S "${_s}" ]] || continue
+  _wl="${_s##*/}"
+  break
+done
+
+# ── 4. rebuild what pkexec scrubbed, then hand over ──────────────────────────
+export XDG_RUNTIME_DIR="${_rt}"
+if [[ -n "${_wl}" ]]; then
+  export WAYLAND_DISPLAY="${_wl}"
+  export QT_QPA_PLATFORM=wayland
+  _say "launching calamares on ${_wl} (uid ${_uid}, ${_rt})"
+else
+  # No socket to hand Qt. Say so loudly instead of forcing a platform that
+  # cannot work — an honest journal line beats another silent SIGABRT.
+  _say "WARNING: no wayland socket under ${_rt}; letting Qt pick its own platform"
+fi
+
+# ── 4b. say whether "Encrypt system" is on offer ─────────────────────────────
+# partition.conf ships with it on (T-0009); this only reports. Nothing is edited
+# here any more: the old /etc/nyxus/fde-enabled switch is gone, and root no longer
+# rewrites the installer's configuration.
+_pconf=/etc/calamares/modules/partition.conf
+if [[ ! -r "${_pconf}" ]]; then
+  _say "WARNING: cannot read ${_pconf}, so it is not known whether disk encryption is offered"
+elif grep -qE '^enableLuksAutomatedPartitioning:[[:space:]]+true[[:space:]]*$' "${_pconf}"; then
+  _say "disk encryption is offered on the erase-disk page (Encrypt system)"
+else
+  _say "WARNING: ${_pconf} does not offer disk encryption: the Encrypt system box will be missing"
+fi
+
+_cala="$(command -v calamares 2>/dev/null || true)"
+if [[ -z "${_cala}" ]]; then
+  _cala=/usr/bin/calamares
+fi
+if [[ ! -x "${_cala}" ]]; then
+  _say "FATAL: calamares is not installed at ${_cala}"
+  # Look-seat / host has the wrapper on PATH but no Calamares. pkexec of a
+  # missing /usr/local/bin copy is a silent desktop no-op (TTY1 2026-08-25:
+  # rc 127 "Error accessing ... No such file"). Once the click reaches THIS
+  # file, say so on the session bus instead of only on stderr.
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a "Install Nyxus Suxyn" -u critical \
+      "Installer unavailable" \
+      "Calamares is not on this session. The Install icon is for the live USB."
+  fi
+  exit 127
+fi
+
+# a cancelled or failed install leaves /tmp/calamares-root-* mounted.
+# The next run then hides Erase disk ("No partitions ( any-mounted? true )").
+# Unmount those trees before Calamares starts. Non-fatal: a busy mount is a
+# warn in the journal, not a reason to skip the installer.
+for _root in /tmp/calamares-root-*; do
+  [[ -e "${_root}" ]] || continue
+  # Only a real directory that is itself a mount point: never follow a symlink
+  # someone planted in /tmp (umount -R through it could take down / or /home).
+  [[ -d "${_root}" && ! -L "${_root}" ]] || { _say "skipping ${_root}: not a plain directory"; continue; }
+  mountpoint -q -- "${_root}" 2>/dev/null || continue
+  _say "unmounting stale ${_root} (WIP-588)"
+  umount -R "${_root}" >/dev/null 2>&1 || true
+done
+
+# Both inhibitors follow the installer lifetime, including cancellation and
+# failure. The Wayland inhibitor reaches the shell's own IdleMonitor timers;
+# a logind inhibitor alone does not stop that screensaver/idle-lock path.
+#
+# S-1 (12-04): this runs AS ROOT, and com.nyxus.install is password-free for the live user
+# (49-nyxus-calamares.rules). Root may only execute the awake supervisor when it is a
+# root-owned file in a root-owned folder that nobody else can write — on the ISO /opt/nyxus
+# is package-owned, but a hand-synced machine can have a user-owned /opt/nyxus, and a
+# user-writable file run here would be a password-free root shell. Otherwise start
+# Calamares directly (only the idle inhibitors are lost).
+_awake=/opt/nyxus/nyxus_install_awake.py
+_root_only() {   # $1 = path: owned by root, not writable by group/other
+  local _st
+  _st="$(stat -Lc '%u %a' -- "$1" 2>/dev/null)" || return 1
+  [[ "${_st%% *}" == 0 ]] || return 1
+  (( (8#${_st##* } & 8#022) == 0 ))
+}
+if _root_only "${_awake}" && _root_only "${_awake%/*}" && _root_only /opt; then
+  exec /usr/bin/python "${_awake}" "${_cala}"
+fi
+_say "awake supervisor missing or not root-owned (${_awake}); starting Calamares without it"
+exec "${_cala}"

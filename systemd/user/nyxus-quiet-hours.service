@@ -1,0 +1,6 @@
+[Unit]
+Description=Nyxus quiet hours — apply Do Not Disturb schedule
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/nyxus-quiet-hours

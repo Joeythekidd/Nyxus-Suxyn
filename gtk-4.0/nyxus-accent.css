@@ -1,0 +1,5 @@
+/* nyxus accent — written by Welcome wizard */
+@define-color nyxus_accent #b7e6f2;
+@define-color accent_color #b7e6f2;
+@define-color accent_bg_color #040b0e;
+@define-color theme_selected_bg_color rgba(183, 230, 242, 0.13);

@@ -1,0 +1,354 @@
+#!/usr/bin/python3 -I
+"""nyxus-usbguard-root -- the ONLY part of nyxus-usbguard-helper --mode that runs as root.
+
+Install as root:  /usr/local/libexec/nyxus-usbguard-root   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-usbguard-root permissive|audit|lockdown
+                  (bin/nyxus-usbguard-helper --mode MODE)
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.usbguard.policy, one action per mode
+                  (exec.path = this file, exec.argv1 = the mode), each auth_admin: one password
+                  is good for ONE change, never kept for five minutes.
+
+Why it exists (P1-8, 2026-12-18): the user-side helper piped a rules body it had generated
+itself into `pkexec /usr/bin/sh -c '…'`, so one password ran an arbitrary root shell script
+that installed whatever rules the calling (user) process wrote. And it generated them with a
+plain `usbguard generate-policy`, which pins every device to the PORT it sits in
+(via-port + the parent hub's hash): in lockdown, moving the encrypted backup disk or a
+keyboard to another port, a dock or a hub, blocks it -- a lockout. This file is the whole
+privileged surface instead:
+
+    permissive   InsertedDevicePolicy=allow         ImplicitPolicyTarget=allow   rules: none
+    audit        InsertedDevicePolicy=apply-policy  ImplicitPolicyTarget=allow   rules: none
+    lockdown     InsertedDevicePolicy=apply-policy  ImplicitPolicyTarget=block   rules: the devices
+                 attached NOW, from `usbguard generate-policy --no-ports-sn` run HERE (root side),
+                 with every attribute of the PLACE removed: `parent-hash "…"` (the hub it hangs
+                 off) and `with-connect-type "…"` (the port's type: hotplug, hardwired, unknown,
+                 "not used" or ""). A device is allowed by what it is (id, serial, name, hash,
+                 interfaces), not by where it is plugged in: libusbguard's Rule::appliesTo does
+                 NOT match a "hotplug" rule against the same disk on a port of another type, so a
+                 kept with-connect-type locks the backup disk or a keyboard out on a dock or hub
+                 (VER-0055 B3). The attributes are cut by a quote-aware reader of the rule
+                 language, never by a pattern over the whole line, so a device NAMED
+                 "… with-connect-type …" keeps its name. Refused (nothing written) if a rule
+                 cannot be read, if a place attribute or via-port survives, or unless at least
+                 one `allow` rule came out: an empty lockdown would block every keyboard.
+
+The rules file is written through a root-made temp file beside it (O_EXCL, 0600, root:root)
+and renamed over it; usbguard-daemon.conf the same way, keeping its mode. Neither may be a
+symlink. Then, if usbguard is running: systemctl reload usbguard (restart if reload fails).
+No option pass-through, no file path from the caller, no shell; absolute tool paths, a fixed
+minimal environment. -I = no user site, no PYTHON* variables.
+
+Exit: 0 written and applied (or written; usbguard not running) · 2 refused / bad arguments
+(nothing written) · 3 usbguard is missing · 4 could not write (nothing replaced) · 5 written,
+but the running daemon could not be reloaded or restarted (stderr says why).
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path with <dir>
+(and the tools run from <dir>/usr/bin); REFUSED for real root (uid 0 in the initial user
+namespace). Under real root this file also refuses to run unless it is root-owned and not
+group/other-writable.
+"""
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+USBGUARD = "/usr/bin/usbguard"
+SYSTEMCTL = "/usr/bin/systemctl"
+CONF = "/etc/usbguard/usbguard-daemon.conf"
+RULES = "/etc/usbguard/rules.conf"
+LOG = "/var/log/nyxus/usbguard-root.log"
+MODES = {
+    "permissive": ("allow", "allow", False),
+    "audit": ("apply-policy", "allow", False),
+    "lockdown": ("apply-policy", "block", True),
+}
+# the attributes that say WHERE a device is plugged in; a lockdown rule must not carry any of them
+PLACE_ATTRS = ("parent-hash", "with-connect-type")
+PINNING_ATTRS = PLACE_ATTRS + ("via-port",)
+# usbguard rule language: a multi-valued attribute may carry a set operator before its { … }
+SET_OPS = ("all-of", "one-of", "none-of", "equals", "equals-ordered", "match-all")
+NAME = "nyxus-usbguard-root"
+
+
+def _real_root():
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT is refused for real root\n")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT must be an existing absolute dir\n")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+
+
+def P(path):
+    return ROOT + path
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(P(LOG)), mode=0o755, exist_ok=True)
+        with open(P(LOG), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg))
+    except OSError as e:
+        sys.stderr.write("%s: log not written: %s\n" % (NAME, e))
+
+
+def die(msg, code=2):
+    sys.stderr.write(NAME + ": " + msg + "\n")
+    log("REFUSED: " + msg.replace("\n", " "))
+    sys.exit(code)
+
+
+def self_check():
+    """Real root only: this file must be root's and writable by nobody else."""
+    if not _real_root():
+        return
+    try:
+        st = os.stat(os.path.realpath(__file__))
+    except OSError as e:
+        die("cannot stat myself: %s" % e)
+    if st.st_uid != 0 or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        die("refusing to run as root from a file that is not root-owned or is group/other-writable")
+
+
+def run(argv, capture=False):
+    log("RUN: " + " ".join(argv))
+    env = {"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}     # test mode: the stand-ins only
+    try:
+        p = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, timeout=120,
+                           stdout=subprocess.PIPE if capture else None, text=True)
+        return p.returncode, (p.stdout if capture else "")
+    except subprocess.TimeoutExpired:
+        sys.stderr.write("%s did not answer within two minutes\n" % argv[0])
+        return 124, ""
+    except OSError as e:
+        sys.stderr.write("%s could not be started: %s\n" % (argv[0], e))
+        return 127, ""
+
+
+def plain_target(path):
+    """The file and its directory exist and are not symlinks; the file is a regular file (or absent)."""
+    d = os.path.dirname(path)
+    try:
+        if stat.S_ISLNK(os.lstat(d).st_mode) or not stat.S_ISDIR(os.stat(d).st_mode):
+            die("%s is a symlink or not a directory" % d[len(ROOT):])
+    except OSError:
+        die("%s is missing" % d[len(ROOT):])
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(st.st_mode):
+        die("%s is a symlink or not a regular file" % path[len(ROOT):])
+    return st
+
+
+def write_atomic(path, text, mode, like=None):
+    """Temp file beside PATH (O_EXCL, 0600), fsync, owner/mode, rename over PATH."""
+    d = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if _real_root():
+            os.chown(tmp, like.st_uid if like else 0, like.st_gid if like else 0)
+        os.chmod(tmp, mode)
+        os.rename(tmp, path)
+    except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        die("could not write %s: %s (nothing replaced)" % (path[len(ROOT):], e), 4)
+
+
+def rule_tokens(line):
+    """The tokens of one usbguard rule as (start, end, text, quoted): a "…" string (backslash escapes kept
+    whole), `{`, `}`, or a bare word. ValueError on an unterminated string."""
+    toks, i, n = [], 0, len(line)
+    while i < n:
+        c = line[i]
+        if c in " \t":
+            i += 1
+        elif c == '"':
+            j = i + 1
+            while j < n and line[j] != '"':
+                j += 2 if line[j] == "\\" else 1
+            if j >= n:
+                raise ValueError("unterminated string")
+            toks.append((i, j + 1, line[i:j + 1], True))
+            i = j + 1
+        elif c in "{}":
+            toks.append((i, i + 1, c, False))
+            i += 1
+        else:
+            j = i
+            while j < n and line[j] not in ' \t"{}':
+                j += 1
+            toks.append((i, j, line[i:j], False))
+            i = j
+    return toks
+
+
+def bare_words(line):
+    """The unquoted words of a rule (attribute names, targets, operators), never the text inside a string."""
+    return {t for _, _, t, q in rule_tokens(line) if not q}
+
+
+def strip_place(line):
+    """`line` without its PLACE_ATTRS and their values (a string, or [operator] { … }); None if it cannot be read."""
+    try:
+        toks = rule_tokens(line)
+    except ValueError:
+        return None
+    cuts, k = [], 0
+    while k < len(toks):
+        start, _, text, quoted = toks[k]
+        if quoted or text not in PLACE_ATTRS:
+            k += 1
+            continue
+        m = k + 1
+        if m < len(toks) and not toks[m][3] and toks[m][2] in SET_OPS:
+            m += 1
+        if m >= len(toks):
+            return None                                  # an attribute with no value
+        if toks[m][3]:
+            end = toks[m][1]
+        elif toks[m][2] == "{":
+            m += 1
+            while m < len(toks) and (toks[m][3] or toks[m][2] != "}"):
+                m += 1
+            if m >= len(toks):
+                return None                              # { never closed
+            end = toks[m][1]
+        else:
+            return None                                  # not a value this language has
+        while start > 0 and line[start - 1] in " \t":
+            start -= 1                                   # and the blank before it
+        cuts.append((start, end))
+        k = m + 1
+    for start, end in reversed(cuts):
+        line = line[:start] + line[end:]
+    return line
+
+
+def lockdown_rules(usbguard):
+    rc, out = run([usbguard, "generate-policy", "--no-ports-sn"], capture=True)
+    if rc != 0:
+        die("usbguard generate-policy exited %d: nothing written" % rc)
+    lines = []
+    for n, raw in enumerate(out.splitlines(), 1):
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        line = strip_place(raw.rstrip())
+        if line is None:
+            die("could not read rule %d of generate-policy's output: nothing written" % n)
+        left = bare_words(line) & set(PINNING_ATTRS)
+        if left:
+            die("rule %d still ties a device to its port (%s): nothing written" % (n, ", ".join(sorted(left))))
+        lines.append(line)
+    allows = [ln for ln in lines if re.match(r"[ \t]*allow\b", ln)]
+    if not allows:
+        die("generate-policy gave no `allow` rule: a lockdown now would block every device (nothing written)")
+    head = ("# lockdown: %d device(s) attached at %s, allowed by what they are "
+            "(--no-ports-sn, no parent-hash, no with-connect-type)\n") % (len(allows), time.strftime("%Y-%m-%dT%H:%M:%S%z"))
+    return head + "\n".join(lines) + "\n", len(allows)
+
+
+def set_keys(text, policy, implicit):
+    want = {"InsertedDevicePolicy": policy, "ImplicitPolicyTarget": implicit}
+    seen = set()
+    out = []
+    for line in text.splitlines():
+        m = re.match(r"(InsertedDevicePolicy|ImplicitPolicyTarget)=", line)
+        if m:
+            out.append("%s=%s" % (m.group(1), want[m.group(1)]))
+            seen.add(m.group(1))
+        else:
+            out.append(line)
+    for k in ("InsertedDevicePolicy", "ImplicitPolicyTarget"):
+        if k not in seen:
+            out.append("%s=%s" % (k, want[k]))
+    return "\n".join(out) + "\n"
+
+
+def main(argv):
+    self_check()
+    os.umask(0o022)
+    if len(argv) != 1 or argv[0] not in MODES:
+        die("usage: %s permissive|audit|lockdown" % NAME)
+    mode = argv[0]
+    policy, implicit, seed = MODES[mode]
+    usbguard = P(USBGUARD)
+    if not os.access(usbguard, os.X_OK):
+        die("missing: " + USBGUARD, 3)
+    conf_st = plain_target(P(CONF))
+    if conf_st is None:
+        die("%s is missing (is usbguard installed?)" % CONF, 3)
+    rules_st = plain_target(P(RULES))
+    try:
+        with open(P(CONF)) as f:
+            conf_text = f.read()
+    except OSError as e:
+        die("cannot read %s: %s" % (CONF, e))
+    log("MODE %s pkexec_uid=%s" % (mode, os.environ.get("PKEXEC_UID", "-")))
+    if seed:
+        body, n = lockdown_rules(usbguard)
+    else:
+        body, n = "# %s mode: no rules (managed by nyxus-usbguard-helper)\n" % mode, 0
+    # Write order (VER-0071, T-0035). The running daemon reads both files only at the reload
+    # below, but a daemon that (re)starts between the two writes (a crash, a reboot) reads
+    # whatever pair is on disk. So the half-written pair must never be stricter than BOTH ends:
+    #   tightening (lockdown): the allow-list rules first, then the blocking conf;
+    #   loosening (permissive, audit): the allowing conf first, then the rules are emptied.
+    # The other way round, loosening from lockdown passes through "block everything not
+    # listed" with an EMPTY list: every keyboard blocked.
+    new_conf = set_keys(conf_text, policy, implicit)
+    if seed:
+        write_atomic(P(RULES), body, 0o600, None if rules_st is None else rules_st)
+        write_atomic(P(CONF), new_conf, stat.S_IMODE(conf_st.st_mode), conf_st)
+    else:
+        write_atomic(P(CONF), new_conf, stat.S_IMODE(conf_st.st_mode), conf_st)
+        write_atomic(P(RULES), body, 0o600, None if rules_st is None else rules_st)
+    log("written: %s (%d allow rule(s)), %s Inserted=%s Implicit=%s" % (RULES, n, CONF, policy, implicit))
+    rc, _ = run([P(SYSTEMCTL), "is-active", "--quiet", "usbguard"])
+    if rc != 0:
+        print("mode -> %s written; usbguard is not running (it reads it when started)" % mode)
+        return 0
+    rc, _ = run([P(SYSTEMCTL), "reload", "usbguard"])
+    if rc != 0:
+        sys.stderr.write("systemctl reload usbguard exited %d; restarting it\n" % rc)
+        rc, _ = run([P(SYSTEMCTL), "restart", "usbguard"])
+        if rc != 0:
+            sys.stderr.write("written, but usbguard could not be reloaded or restarted (exit %d)\n" % rc)
+            log("reload+restart failed %d" % rc)
+            return 5
+    print("mode -> %s (Inserted=%s, Implicit=%s%s)" % (mode, policy, implicit,
+                                                     ", %d device(s) allowed" % n if seed else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

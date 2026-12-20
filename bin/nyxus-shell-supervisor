@@ -1,0 +1,824 @@
+#!/usr/bin/env bash
+# NYXUS — the desktop shell supervisor
+# © 2026 JOSEPH ANTHONY · NYX-J5W-2026-ANTHONY-LOCKED
+#
+# ── WHY THIS EXISTS ──────────────────────────────────────────────────────────
+# On the 2026-08-13 image earlyoom SIGKILLed `qs` at VmRSS 1.71 GB (3 GB VM,
+# welcome wizard + one window drove free memory under 10%). The bar, the Start
+# menu, the flyout and the launcher vanished — and STAYED gone for the rest of
+# the session, because the only thing that had ever started the shell was one
+# `exec-once` line in hyprland.conf that runs once at login. There was no
+# supervisor. Any 4 GB machine reproduces that shape.
+#
+# This script is that supervisor. hyprland.conf's shell `exec-once` now starts
+# THIS, and this starts the shell — so a shell that dies comes back.
+#
+# ── WHY NOT A systemd USER UNIT ──────────────────────────────────────────────
+# `Restart=on-failure` on a systemd --user unit is the obvious answer and it is
+# the wrong one for THIS profile. Four measured reasons, each already written
+# down somewhere in this tree:
+#
+#   1. graphical-session.target is never pushed here. Every user unit this
+#      profile ships is `WantedBy=graphical-session.target`, and Hyprland runs
+#      DIRECTLY — `hyprland-uwsm.desktop` is NoExtract'd in pacman.conf on
+#      purpose. nyxus-ws-wallpaperd.service says it in its own header: "even if
+#      enabled it would wait on graphical-session.target, which this build may
+#      never push". A shell unit wired that way would never start at all, and
+#      the failure would look exactly like the bug it was meant to fix.
+#   2. A unit NOT bound to that target has the opposite problem: the user
+#      manager outlives the session, so the shell would be restarted into a
+#      dead compositor after logout, and started before WAYLAND_DISPLAY has
+#      reached the manager's environment at login (that import happens from
+#      hyprland.conf / nyxus-session-start, after the manager is already up).
+#   3. `systemctl --user` ignores an overridden $HOME — the user manager is
+#      per-user, already running, and resolves $HOME from the user record
+#      (HANDOFF § Rules learned the hard way; it is how the preview session
+#      came up wearing the host's wallpaper). The nested preview
+#      (`scripts/suxyn-session --nested`) would be unsupervisable.
+#   4. WIP-642 made the autostart guard SESSION-scoped for exactly that
+#      reason. A per-user unit is per-USER, not per-session: two sessions on
+#      one machine share one unit and one restart counter.
+#
+# A child of the compositor has none of those problems: it inherits the
+# session's environment, it is scoped to the session that started it, it needs
+# no enablement step on the ISO, and it dies with the session.
+#
+# ── WHAT IT DOES NOT DO ──────────────────────────────────────────────────────
+# It is not a health check. It does not poll, it does not probe the shell, it
+# does not restart a shell that is merely slow. It blocks in `wait` while the
+# shell lives, and only wakes when the shell exits. Idle cost is one sleeping
+# bash.
+set -u
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+# The supervised command. Defaults to the shell; taken as argv so the
+# hyprland.conf line still NAMES `qs` (build-iso.sh asserts the autostart line
+# mentions it, and that assert should keep meaning what it says).
+if [[ $# -gt 0 ]]; then
+  SHELL_CMD=("$@")
+else
+  SHELL_CMD=(qs)
+fi
+
+CACHE_DIR="${CACHE_HOME}/nyxus"
+LOG="${CACHE_DIR}/shell.log"
+mkdir -p "${CACHE_DIR}" 2>/dev/null || true
+
+# The shell's log is APPENDED, never truncated (2026-08-12): until it existed,
+# `qs` inherited Hyprland's stdout/stderr, which under greetd are both
+# /dev/null, so every QML warning and shader failure was discarded at the
+# moment it happened. Supervisor lines land in the same file, marked, so the
+# restart history and the crash that caused it read in one place.
+log() { printf '[nyxus-shell-supervisor %s] %s\n' "$(date '+%F %T')" "$*" >>"${LOG}" 2>/dev/null || true; }
+
+# ── the OOM floor ────────────────────────────────────────────────────────────
+# WIP-632 asks for an oom_score_adj that gets the shell killed LAST instead of
+# first. The kernel sets the ceiling on how far we can go, and it was MEASURED
+# rather than recalled: an unprivileged process may only ever RAISE
+# oom_score_adj above its inherited oom_score_adj_min, which is 0 for every
+# process in a normal session. Writing a NEGATIVE value needs CAP_SYS_RESOURCE
+# and fails with EACCES here — verified on this hardware, both directions
+# (0 → -100 refused; 200 → 100 accepted, because 100 is still ≥ the 0 floor).
+#
+# So the ranking is built from the other end, by nyxus-session-start: it raises
+# the SESSION's baseline (Hyprland and everything the compositor spawns) to
+# NYXUS_SESSION_OOM before exec'ing the compositor, and this script pins the
+# shell back down to the 0 floor. Net effect with no privilege anywhere: the
+# shell scores lower than the compositor and lower than every app the session
+# launches, so both the kernel OOM killer and earlyoom reach it last.
+#
+# -500 is attempted first and is not dead code: it is what lands the moment
+# anything privileged in the login chain lowers oom_score_adj_min (a
+# greetd.service OOMScoreAdjust= drop-in would do it, and a privileged writer
+# sets _min as well as the value, which children inherit). When it is refused
+# the floor write still runs, so the mechanism degrades to "as low as this
+# session is allowed to go" and never to "unset".
+#
+# NOT -1000: that makes a process unkillable by the OOM killer outright, and
+# the shell is the thing that grew to 1.71 GB. An unkillable leak is a wedged
+# machine, which is worse than a missing bar.
+OOM_PREFERRED=-500
+OOM_FLOOR=0
+
+# ── the session guard ──────────────────────────────────────────────
+# The guard is SESSION-scoped, not machine-scoped. It was `pgrep -x qs`, which
+# sees a `qs` owned by ANY session on the machine, so a nested preview beside a
+# live desktop came up shell-less every time. quickshell's own registry says
+# which display each instance serves; only a shell on THIS session's display
+# counts. grep -w so wayland-1 cannot match inside wayland-10.
+#
+# ⚠ The display is read HERE, at runtime, and that is the point of moving the
+# guard out of hyprland.conf: Hyprland substitutes $VARS in its config AT
+# PARSE TIME from its OWN environment, and a nested compositor's own
+# WAYLAND_DISPLAY is its PARENT'S socket — a literal $WAYLAND_DISPLAY in the
+# config baked in wayland-1, matched the parent's shell, and skipped forever.
+# A shell script has no such parser, so the variable means what it says.
+WL="$(printenv WAYLAND_DISPLAY 2>/dev/null || true)"
+
+#
+# proc-isolation (2026-12-05): the LOCK SCREEN is now its own Quickshell instance on the same
+# display (lock-shell.qml, under nyxus-lock-shell). It is not a shell: counting it here would make
+# a supervisor that restarts after a main-shell crash see "a shell already serves" and exit —
+# leaving the session with a lock and no bar for good. So only instances whose config is NOT a
+# lock-shell.qml count.
+#
+# polkit-prereq-1213: the same goes for the polkit agent (polkit-agent.qml) and any other helper
+# instance. Only an instance whose config file is named shell.qml (the user copy or the system
+# /usr/share/nyxus/quickshell one) is "the shell". The path is taken as everything after
+# "Config path:" so a directory with spaces still parses.
+serves_this_display() {
+  [[ -n "${WL}" ]] || return 1
+  qs list --all 2>/dev/null | awk -v wl="wayland/${WL}" '
+    /^Instance /          { c = "" }
+    /Config path:/        { c = $0; sub(/^[ \t]*Config path:[ \t]*/, "", c); sub(/[ \t]+$/, "", c) }
+    /Display connection:/ { d = $0; sub(/^[ \t]*Display connection:[ \t]*/, "", d); sub(/[ \t]+$/, "", d)
+                            if (d == wl && c ~ /(^|\/)shell\.qml$/) found = 1 }
+    END                   { exit !found }'
+}
+
+# The session is over when the compositor's socket is gone. Checked once per
+# restart, never in a loop of its own — if the desktop went away there is
+# nothing to supervise and this process must not linger or respawn into it.
+session_alive() {
+  [[ -n "${XDG_RUNTIME_DIR:-}" ]] || return 0
+  [[ -S "${XDG_RUNTIME_DIR}/${WL}" ]]
+}
+
+if [[ -z "${WL}" ]]; then
+  log "no WAYLAND_DISPLAY in the environment — refusing to start a shell with nothing to draw on"
+  exit 0
+fi
+
+# BAR/WALLPAPER RACE (2026-07-26): exec-once lines fire in parallel, so the
+# shell's exclusive-zone surface can claim screen space before the wallpaper
+# autostart has a frame up — a brief solid box behind the bar on a cold boot.
+# Short head-start delay, not a bootstrap/network gate.
+sleep 0.6
+
+# ── the translation loader (TRK-1922, closes TRK-1581) ───────────────────────
+# The shell's 1299 qsTr() strings and the .qm the bake compiles into
+# ~/.config/quickshell/i18n/ were INERT until now, because Quickshell installs
+# no QTranslator — re-verified 2026-08-22 against quickshell 0.3.0-2 / Qt
+# 6.11.1: no QTranslator symbol in /usr/bin/qs, and qs builds on plain
+# QQmlEngine, not the QQmlApplicationEngine that would load an adjacent
+# i18n/*.qm by itself. A probe config with the catalogue sitting right next to
+# shell.qml printed English, twice, before this line existed.
+#
+# libnyxustranslator.so is a Qt GENERIC PLUGIN (source: shell/i18n/loader/).
+# Qt loads generic plugins named in QT_QPA_GENERIC_PLUGINS from inside
+# QGuiApplication's constructor — after QCoreApplication exists, before any QML
+# is parsed — so it can install the QTranslator with no cooperation from
+# Quickshell, no patch and no fork. The plugin resolves the language exactly as
+# nyxus_i18n.py does ($NYXUS_LANG → ~/.config/nyxus/locale.conf → $LANGUAGE →
+# $LANG), which is why Settings ▸ Personal ▸ Language now moves the SHELL too,
+# at its next start.
+#
+# THIS is the only place the variable is set, on purpose: it belongs to the
+# supervised shell, not to `qs ipc call` from a keybind. Appended, never
+# overwritten, so a generic plugin somebody else needs is not clobbered. If the
+# plugin is missing the variable is not set at all — Qt warns on every start
+# about a spec it cannot resolve, and a warning nobody can act on is noise.
+# English still renders in that case: the pre-TRK-1922 behaviour, logged.
+NYXUS_TRANSLATOR_PLUGIN="${NYXUS_TRANSLATOR_PLUGIN:-/usr/lib/qt6/plugins/generic/libnyxustranslator.so}"
+# feat/updates: with the nyxus-shell package the desktop runs from
+# /usr/share/nyxus/quickshell (via /etc/xdg/quickshell) unless this user has
+# their own ~/.config/quickshell/shell.qml. The plugin only looks in
+# $XDG_CONFIG_HOME/quickshell/i18n, so point it at the system catalogue when
+# the system shell is the one qs will load. A user copy keeps the old path.
+if [[ -z "${NYXUS_SHELL_I18N_DIR:-}" ]] \
+   && [[ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/shell.qml" ]] \
+   && [[ -d /usr/share/nyxus/quickshell/i18n ]]; then
+  export NYXUS_SHELL_I18N_DIR=/usr/share/nyxus/quickshell/i18n
+fi
+if [[ -f "${NYXUS_TRANSLATOR_PLUGIN}" ]]; then
+  if [[ -n "${QT_QPA_GENERIC_PLUGINS:-}" ]]; then
+    export QT_QPA_GENERIC_PLUGINS="${QT_QPA_GENERIC_PLUGINS},nyxustranslator"
+  else
+    export QT_QPA_GENERIC_PLUGINS="nyxustranslator"
+  fi
+  log "translation loader armed (QT_QPA_GENERIC_PLUGINS=${QT_QPA_GENERIC_PLUGINS})"
+else
+  log "no ${NYXUS_TRANSLATOR_PLUGIN} — the shell renders its source language (English)"
+fi
+
+# ── the shell's memory allocator (Q-010f, 2026-12-05) ─────────────────────────
+# quickshell links jemalloc. Every window renders on its own thread, and each
+# thread allocates from its own arena. When a screen is unplugged its windows
+# and their render threads go, but jemalloc only gives an arena's freed pages
+# back to the system while that arena is still being used — and a dead render
+# thread's arena is never used again. So the shell's resident memory climbed
+# with every plug/unplug and never came down. `background_thread:true` lets
+# jemalloc's own purge thread return those pages on its normal 10 s timer.
+# Fence, 36 hot-plug cycles, resident size after a JS garbage collect and a
+# minute idle, against the same before the cycles (Q-010f, 2026-12-05):
+# default +100 MiB; with this -90 MiB (back below where it started).
+# Set only when nothing else has chosen allocator options.
+if [[ -z "${MALLOC_CONF:-}" ]]; then
+  export MALLOC_CONF="${NYXUS_SHELL_MALLOC_CONF:-background_thread:true,thp:never,narenas:2,tcache_max:4096,lg_tcache_nslots_mul:-1}"
+fi
+
+# ── the crash-storm brake ────────────────────────────────────────────────────
+# A shell that dies on a condition the restart cannot clear (WIP-643: opening
+# the launcher with zero outputs kills quickshell) would otherwise respawn
+# forever, and a hot loop under memory pressure is worse than no bar. The old
+# 5-in-60s cap prevented that by exiting forever, which the 2026-09-16 release
+# audit caught as its own outage: one hotplug/GPU hiccup could spend all five
+# starts and leave the session shell-less. Restart forever, but slow a storm
+# exponentially, cap it at five minutes, and reset after one healthy stretch.
+#
+# The NYXUS_SHELL_* overrides exist for the state-machine test
+# (tests/test-shell-supervisor-fallback.sh) only; a session never sets them.
+_int() { [[ "$1" =~ ^[0-9]+$ ]] && printf '%s' "$1" || printf '%s' "$2"; }
+BACKOFF_INITIAL=$(_int "${NYXUS_SHELL_BACKOFF_INITIAL:-}" 2)
+BACKOFF_MAX=$(_int "${NYXUS_SHELL_BACKOFF_MAX:-}" 300)
+HEALTHY_RESET=$(_int "${NYXUS_SHELL_HEALTHY_RESET:-}" 120)
+
+# ── the fallback card (Q-009, 2026-12-04) ────────────────────────────────────
+# While the shell is down there is no bar, no Start menu and no power menu: a
+# bare compositor with no visible way out. After FALLBACK_AFTER failed starts
+# in a row this shows `nyxus-shell-fallback`, a small card that does NOT depend
+# on quickshell (GTK3 + gtk-layer-shell, both in packages.x86_64): Open
+# terminal, Restart shell, Sign out, and one line saying why. It is hidden
+# again once a restarted shell has stayed up FALLBACK_HIDE_AFTER seconds.
+#
+#   · It also shows when the next wait is FALLBACK_LONG_WAIT s or more.
+#   · A "failed start" is any exit before HEALTHY_RESET, except rc 130/143
+#     (SIGINT/SIGTERM): those are deliberate (nyxus-shell-restart) and neither
+#     advance nor reset the count, so routine restarts never raise the card.
+#   · The card never fights the user. If they close it (Hide / Esc) it stays
+#     closed until the shell has been healthy again; it takes no keyboard focus
+#     unless clicked; it is (re)raised only at a shell exit, and exits are
+#     already slowed by the backoff above, so it cannot flash in a loop.
+#   · "Restart shell" sends SIGUSR1: it cuts the CURRENT backoff wait short
+#     (or, if a shell is starting right now, skips the next one). It never
+#     kills a running shell and never resets the backoff ladder.
+#   · The card reads the live state from STATE_FILE (one small JSON line).
+FALLBACK_AFTER=$(_int "${NYXUS_SHELL_FALLBACK_AFTER:-}" 2)
+FALLBACK_HIDE_AFTER=$(_int "${NYXUS_SHELL_FALLBACK_HIDE_AFTER:-}" 20)
+# ...and whenever the next wait is this long, whatever the count: the backoff
+# only resets after HEALTHY_RESET, so a shell that ran 30 s and then died can
+# face a 64 s wait on its first exit — a minute with no way out.
+FALLBACK_LONG_WAIT=$(_int "${NYXUS_SHELL_FALLBACK_LONG_WAIT:-}" 10)
+(( FALLBACK_AFTER < 1 )) && FALLBACK_AFTER=1
+_self_dir="$(dirname "$(readlink -f "$0")")"
+if [[ -n "${NYXUS_SHELL_FALLBACK:-}" ]]; then
+  FALLBACK_CMD="${NYXUS_SHELL_FALLBACK}"
+elif [[ -x "${_self_dir}/nyxus-shell-fallback" ]]; then
+  FALLBACK_CMD="${_self_dir}/nyxus-shell-fallback"
+else
+  FALLBACK_CMD="nyxus-shell-fallback"
+fi
+STATE_DIR="${XDG_RUNTIME_DIR:-${CACHE_DIR}}"
+STATE_FILE="${STATE_DIR}/nyxus-shell-state-${WL}.json"
+
+# ── a HUNG shell (proc-isolation, 2026-12-12) ────────────────────────────────────────────────────────
+# `wait` only sees an exit. A shell stuck in a loop, or in a call that never returns, kept its frozen bar on
+# the screen until somebody killed it by hand. This asks the shell one tiny question every HANG_EVERY s;
+# no answer for HANG_SECS in a row = hung: log what it was doing, kill -9, and the normal restart follows.
+# The time is counted from the questions themselves, so a suspend in the middle adds nothing. The longest
+# freeze the live shell came back from by itself in 19 hours was 8.6 s. 0 switches the check off.
+HANG_SECS=$(_int "${NYXUS_SHELL_HANG_SECS:-}" 40)
+HANG_EVERY=$(_int "${NYXUS_SHELL_HANG_EVERY:-}" 15)
+watcher=0
+answers() { [[ "$(timeout 5 qs ipc --pid "$1" call nyxus ping 2>/dev/null)" == pong ]]; }
+watch_hang() {   # pid
+  local pid=$1 nap=0 silent t0 d
+  trap - INT HUP USR1; trap '(( nap > 0 )) && kill "${nap}" 2>/dev/null; exit 0' TERM   # never kill 0: that is the whole group
+  snooze() { sleep "$1" & nap=$!; wait "${nap}"; nap=0; }
+  until answers "${pid}"; do kill -0 "${pid}" 2>/dev/null || exit 0; snooze 3; done   # still loading is not hung
+  while snooze "${HANG_EVERY}"; kill -0 "${pid}" 2>/dev/null; do
+    silent=0
+    while t0=${EPOCHREALTIME/[.,]/}; ! answers "${pid}"; do
+      kill -0 "${pid}" 2>/dev/null || exit 0
+      d=$(( ( ${EPOCHREALTIME/[.,]/} - t0 ) / 1000 )); (( d < 0 || d > 6000 )) && d=6000
+      silent=$(( silent + d + 1000 ))
+      if (( silent >= HANG_SECS * 1000 )); then
+        log "shell ${pid} HUNG: no answer for $(( silent / 1000 ))s ($(awk '/^State:/{print $2,$3}' "/proc/${pid}/status" 2>/dev/null), wchan $(cat "/proc/${pid}/wchan" 2>/dev/null)) — killing it, the restart follows"
+        kill -KILL "${pid}" 2>/dev/null; exit 0
+      fi
+      snooze 1
+    done
+    (( silent > 0 )) && log "shell ${pid} was silent for about $(( silent / 1000 ))s and answers again"
+  done
+}
+
+# ── the last-known-good shell tree (M-3, 2026-12-11) ─────────────────────────
+# A bad edit or a bad update of the shell's QML used to leave the desktop with
+# no bar for one to two minutes: quickshell refuses the whole tree ("Failed to
+# load configuration", rc 255 about 3 s in), the ladder above slows the retries
+# 2 → 4 → 8 → 16 → 32 → 64 s, and nothing ever tries anything else (12-09 and
+# 12-10 storms, audit M-3). So:
+#   · SNAPSHOT. When the shell has run LKG_HEALTHY s with "Configuration Loaded"
+#     and no fatal QML error in its own log lines, and the tree on disk is still
+#     the one it loaded, the tree is copied to LKG_DIR (read-only, .git and
+#     agent worktrees left out). Only a tree that differs from the last copy is
+#     copied. The copy keeps the real tree's quickshell shell id (a ShellId
+#     pragma on its first line), so `qs ipc` from key binds, the lock guard and
+#     nyxus-shell-restart still find the shell when it runs from the copy.
+#   · FALL BACK. After LKG_AFTER quick failures in a row (each an exit within
+#     LKG_QUICK s that was not a deliberate SIGINT/SIGTERM) of the SAME tree,
+#     the next start runs the copy instead (after BACKOFF_INITIAL, without
+#     climbing the ladder), clearly logged, and once it is up a toast says
+#     what happened and how to retry (`nyxus-shell-lkg retry`).
+#   · NEVER LOOPS. The copy is tried at most once per bad tree. If it ALSO
+#     fails LKG_AFTER times quickly it is marked dead for this supervisor and
+#     the normal tree runs again under the normal ladder (2 s → 300 s cap). The
+#     copy is left as soon as the real tree changes (a fix landed) or the owner
+#     asks (`nyxus-shell-lkg retry` drops a flag, then nyxus-shell-restart).
+#   · Off with NYXUS_SHELL_LKG=0. Only a plain `qs` (default config or -p
+#     <dir|shell.qml>) is handled; `-c <name>` and anything else run as before.
+LKG_ON=$(_int "${NYXUS_SHELL_LKG:-}" 1)
+LKG_HEALTHY=$(_int "${NYXUS_SHELL_LKG_HEALTHY:-}" 120)
+LKG_AFTER=$(_int "${NYXUS_SHELL_LKG_AFTER:-}" 3)
+LKG_QUICK=$(_int "${NYXUS_SHELL_LKG_QUICK:-}" 30)
+LKG_TOAST_AFTER=$(_int "${NYXUS_SHELL_LKG_TOAST_AFTER:-}" 8)
+(( LKG_AFTER < 1 )) && LKG_AFTER=1
+LKG_DIR="${NYXUS_SHELL_LKG_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nyxus/shell-lkg}"
+LKG_RETRY_FLAG="${STATE_DIR}/nyxus-shell-lkg-retry-${WL}"
+# what makes a run NOT healthy enough to keep: a refused tree, or a part of it
+# that could not be built (these are the lines quickshell/QML print for that)
+LKG_FATAL_RE='Failed to load configuration|Failed to reload|is not a type|Type [A-Za-z0-9_.]+ unavailable|is not installed|Component is not ready'
+lkg_tree=""; lkg_entry="shell.qml"; lkg_shell_id=""
+lkg_mode=0          # 1 = this start runs the copy
+lkg_qfail=0; lkg_qfail_fp=""     # quick failures in a row of the normal tree (and which tree)
+lkg_cfail=0         # quick failures in a row of the copy
+lkg_from_fp=""      # the normal tree that sent us to the copy
+lkg_dead_fp=""      # a copy that failed too: never tried again by this supervisor
+lkg_noted=""        # "no copy yet" logged once per bad tree
+lkg_timer=0; toast_timer=0; run_fp=""; seg_at=0
+
+# The tree a plain `qs` would load, resolved the way quickshell does it.
+lkg_resolve_tree() {
+  local i a p="" next=0 d
+  for (( i = 1; i < ${#SHELL_CMD[@]}; i++ )); do
+    a="${SHELL_CMD[$i]}"
+    if (( next )); then p="${a}"; next=0; continue; fi
+    case "${a}" in
+      -p|--path) next=1 ;;
+      --path=*) p="${a#--path=}" ;;
+      -c|--config|--config=*|-m|--manifest|--manifest=*) return 1 ;;
+    esac
+  done
+  if [[ -z "${p}" ]]; then
+    case "$(basename -- "${SHELL_CMD[0]}")" in qs|quickshell) ;; *) return 1 ;; esac
+    if [[ -n "${QS_CONFIG_PATH:-}" ]]; then
+      p="${QS_CONFIG_PATH}"
+    elif [[ -f "${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/shell.qml" ]]; then
+      p="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
+    else
+      local -a _dirs; IFS=: read -r -a _dirs <<<"${XDG_CONFIG_DIRS:-/etc/xdg}"
+      for d in "${_dirs[@]}"; do [[ -f "${d}/quickshell/shell.qml" ]] && { p="${d}/quickshell"; break; }; done
+    fi
+  fi
+  [[ -n "${p}" ]] || return 1
+  if [[ -f "${p}" ]]; then lkg_entry="$(basename -- "${p}")"; p="$(dirname -- "${p}")"; fi
+  p="$(readlink -f -- "${p}")" || return 1
+  [[ -f "${p}/${lkg_entry}" ]] || return 1
+  lkg_tree="${p}"
+  # quickshell's shell id: a ShellId pragma if the entry has one, else the md5 of its real path
+  lkg_shell_id="$(sed -n '1,40s#^//@ pragma ShellId[[:space:]]\{1,\}\([^[:space:]]\{1,\}\).*#\1#p' "${p}/${lkg_entry}" | head -n1)"
+  [[ -n "${lkg_shell_id}" ]] || lkg_shell_id="$(printf '%s' "${p}/${lkg_entry}" | md5sum | cut -c1-32)"
+  return 0
+}
+
+# Fingerprint of a tree: every file's path, size and mtime (whole seconds, so a
+# copy made with tar compares equal). The same directories the copy skips are
+# skipped here. ~6000 files: tens of milliseconds, once per start.
+lkg_fp() {
+  ( cd -- "$1" 2>/dev/null || exit 1
+    find . \( -name .git -o -name .claude -o -name __pycache__ -o -name node_modules -o -name .nyxus-lkg \) -prune \
+      -o -type f -printf '%P\t%s\t%Ts\n' 2>/dev/null | LC_ALL=C sort | sha256sum | cut -c1-16 )
+}
+lkg_meta() { sed -n "s/^$1=//p" "${LKG_DIR}/.nyxus-lkg" 2>/dev/null | head -n1; }
+lkg_valid() { [[ -f "${LKG_DIR}/.nyxus-lkg" && -f "${LKG_DIR}/${lkg_entry}" && -n "$(lkg_meta fp)" ]]; }
+# Remove one of OUR snapshot directories (never anything outside LKG_DIR*).
+lkg_rm() {
+  [[ -n "$1" && "$1" == "${LKG_DIR}"* && -e "$1" ]] || return 0
+  chmod -R u+w -- "$1" 2>/dev/null
+  rm -rf -- "$1" 2>/dev/null
+}
+
+lkg_snapshot() {   # fp the shell started with
+  local fp="$1" stage="${LKG_DIR}.new.$$" prev="${LKG_DIR}.prev" now
+  [[ "$(lkg_fp "${lkg_tree}")" == "${fp}" ]] \
+    || { log "last-known-good: the shell tree changed while the shell ran — no snapshot this time"; return 1; }
+  if [[ "$(lkg_meta fp)" == "${fp}" ]]; then return 0; fi
+  mkdir -p -- "$(dirname -- "${LKG_DIR}")" 2>/dev/null || return 1
+  lkg_rm "${stage}"
+  mkdir -p -- "${stage}" || return 1
+  if ! tar -C "${lkg_tree}" --exclude=./.git --exclude=./.claude --exclude=__pycache__ --exclude=node_modules \
+         --exclude=./.nyxus-lkg -cf - . 2>>"${LOG}" | tar -C "${stage}" -xf - 2>>"${LOG}"; then
+    log "last-known-good: copying ${lkg_tree} failed — no snapshot"; lkg_rm "${stage}"; return 1
+  fi
+  if [[ "$(lkg_fp "${lkg_tree}")" != "${fp}" ]]; then
+    log "last-known-good: the shell tree changed during the copy — discarded"; lkg_rm "${stage}"; return 1
+  fi
+  if ! grep -q '^//@ pragma ShellId' "${stage}/${lkg_entry}"; then
+    if ! { printf '//@ pragma ShellId %s\n' "${lkg_shell_id}"; cat -- "${stage}/${lkg_entry}"; } >"${stage}/${lkg_entry}.lkgtmp" \
+       || ! mv -f -- "${stage}/${lkg_entry}.lkgtmp" "${stage}/${lkg_entry}"; then
+      log "last-known-good: could not stamp the shell id — discarded"; lkg_rm "${stage}"; return 1
+    fi
+  fi
+  now=$(date +%s)
+  printf 'fp=%s\nat=%s\nsrc=%s\nentry=%s\nshell_id=%s\n' "${fp}" "${now}" "${lkg_tree}" "${lkg_entry}" "${lkg_shell_id}" \
+    >"${stage}/.nyxus-lkg" || { lkg_rm "${stage}"; return 1; }
+  chmod -R a-w -- "${stage}" 2>/dev/null
+  lkg_rm "${prev}"
+  [[ -e "${LKG_DIR}" ]] && mv -- "${LKG_DIR}" "${prev}"
+  if ! mv -- "${stage}" "${LKG_DIR}"; then
+    log "last-known-good: could not move the snapshot into place"
+    [[ -e "${prev}" && ! -e "${LKG_DIR}" ]] && mv -- "${prev}" "${LKG_DIR}"
+    lkg_rm "${stage}"; return 1
+  fi
+  lkg_dead_fp=""
+  log "last-known-good: saved ${lkg_tree} (tree ${fp}) to ${LKG_DIR} after ${LKG_HEALTHY}s healthy"
+}
+
+# This run's own lines in the shared log (from the byte the run started at).
+lkg_segment() { tail -c "+$(( seg_at + 1 ))" "${LOG}" 2>/dev/null; }
+lkg_run_healthy() {
+  local seg; seg="$(lkg_segment)"
+  grep -q 'Configuration Loaded' <<<"${seg}" || return 1
+  ! grep -Eq "${LKG_FATAL_RE}" <<<"${seg}"
+}
+
+# The start command: the normal one, or the same with -p pointing at the copy.
+lkg_cmd() {
+  local i a skip=0
+  RUN_CMD=("${SHELL_CMD[0]}" -p "${LKG_DIR}/${lkg_entry}")
+  for (( i = 1; i < ${#SHELL_CMD[@]}; i++ )); do
+    a="${SHELL_CMD[$i]}"
+    if (( skip )); then skip=0; continue; fi
+    case "${a}" in -p|--path) skip=1; continue ;; --path=*) continue ;; esac
+    RUN_CMD+=("${a}")
+  done
+}
+
+# Once the copy is up: make the real tree's quickshell registry entry point at
+# it (the failed starts of the real tree may have left it pointing nowhere),
+# then say what happened, in the shell itself if it can take the toast, else
+# through the notification bus.
+lkg_announce() {
+  local qd="${XDG_RUNTIME_DIR:-}/quickshell" real_id when sum body out
+  if [[ -n "${XDG_RUNTIME_DIR:-}" && -d "${qd}/by-shell/${lkg_shell_id}" ]]; then
+    real_id="$(printf '%s' "${lkg_tree}/${lkg_entry}" | md5sum | cut -c1-32)"
+    mkdir -p -- "${qd}/by-path" 2>/dev/null \
+      && ln -sfn -- "${qd}/by-shell/${lkg_shell_id}" "${qd}/by-path/${real_id}" 2>/dev/null
+  fi
+  when="$(date -d "@$(lkg_meta at)" '+%b %-d, %-I:%M %p' 2>/dev/null)"
+  sum="Desktop started from a safe copy"
+  body="The newest desktop files failed to start ${LKG_AFTER} times in a row, so Nyxus started the copy that last worked${when:+ (saved ${when})}. Your files and settings are not affected. To try the new version again, run: nyxus-shell-lkg retry"
+  out="$(timeout 6 qs ipc --pid "${child}" call toasts system "${sum}" "${body}" 2>&1 | tail -n1)"
+  if [[ "${out}" == pushed ]]; then
+    log "last-known-good: toast shown in the shell"
+  elif command -v notify-send >/dev/null 2>&1 \
+       && timeout 6 notify-send -a Nyxus -i dialog-warning "${sum}" "${body}" >/dev/null 2>&1; then
+    log "last-known-good: toast sent through notify-send (the copy has no toasts.system: ${out:-no answer})"
+  else
+    log "last-known-good: could not show the toast (${out:-no answer})"
+  fi
+}
+
+# Called at every shell exit, before the wait: decides which tree runs next.
+# Sets lkg_switch=1 when the next start should not climb the ladder.
+lkg_after_exit() {   # rc ran
+  local rc=$1 ran=$2 quick=0 cur
+  lkg_switch=0
+  (( LKG_ON )) && [[ -n "${lkg_tree}" ]] || return 0
+  (( ran < LKG_QUICK && rc != 130 && rc != 143 )) && quick=1
+  if (( lkg_mode )); then
+    cur="$(lkg_fp "${lkg_tree}")"
+    if [[ -f "${LKG_RETRY_FLAG}" ]]; then
+      rm -f -- "${LKG_RETRY_FLAG}" 2>/dev/null
+      lkg_mode=0; lkg_qfail=0; lkg_qfail_fp=""; lkg_switch=1
+      log "last-known-good: retry requested — starting the normal shell tree again"
+    elif [[ "${cur}" != "${lkg_from_fp}" ]]; then
+      lkg_mode=0; lkg_qfail=0; lkg_qfail_fp=""; lkg_switch=1
+      log "last-known-good: the shell tree changed since it failed (${lkg_from_fp} → ${cur}) — trying it again"
+    elif (( quick )); then
+      lkg_cfail=$(( lkg_cfail + 1 ))
+      if (( lkg_cfail >= LKG_AFTER )); then
+        lkg_dead_fp="$(lkg_meta fp)"; lkg_mode=0; lkg_qfail=0; lkg_qfail_fp=""
+        log "last-known-good: the safe copy failed ${lkg_cfail} quick starts too — back to the normal tree; this copy will not be tried again"
+      fi
+    else
+      lkg_cfail=0
+    fi
+    return 0
+  fi
+  [[ -f "${LKG_RETRY_FLAG}" ]] && rm -f -- "${LKG_RETRY_FLAG}" 2>/dev/null   # stale: nothing to retry
+  if (( quick )); then
+    if [[ "${run_fp}" == "${lkg_qfail_fp}" ]]; then lkg_qfail=$(( lkg_qfail + 1 )); else lkg_qfail=1; lkg_qfail_fp="${run_fp}"; fi
+  else
+    lkg_qfail=0; lkg_qfail_fp=""
+    return 0
+  fi
+  (( lkg_qfail >= LKG_AFTER )) || return 0
+  if ! lkg_valid; then
+    [[ "${lkg_noted}" == "${run_fp}" ]] || log "last-known-good: the shell tree failed ${lkg_qfail} quick starts, but there is no safe copy yet"
+    lkg_noted="${run_fp}"; return 0
+  fi
+  local lfp; lfp="$(lkg_meta fp)"
+  if [[ "${lfp}" == "${run_fp}" ]]; then
+    [[ "${lkg_noted}" == "${run_fp}" ]] || log "last-known-good: the failing tree IS the safe copy (${lfp}) — nothing else to try"
+    lkg_noted="${run_fp}"; return 0
+  fi
+  if [[ "${lfp}" == "${lkg_dead_fp}" ]]; then
+    [[ "${lkg_noted}" == "${run_fp}" ]] || log "last-known-good: the safe copy already failed in this session — not trying it again"
+    lkg_noted="${run_fp}"; return 0
+  fi
+  lkg_mode=1; lkg_cfail=0; lkg_from_fp="${run_fp}"; lkg_switch=1
+  log "last-known-good: the shell tree (${run_fp}) failed ${lkg_qfail} quick starts in a row — next start runs the safe copy ${LKG_DIR} (tree ${lfp}, saved $(date -d "@$(lkg_meta at)" '+%F %T' 2>/dev/null)), read-only"
+}
+
+if (( LKG_ON )); then
+  if lkg_resolve_tree; then
+    log "last-known-good: watching ${lkg_tree}/${lkg_entry} (copy in ${LKG_DIR})"
+  else
+    log "last-known-good: off — the command does not load a plain quickshell tree"
+  fi
+fi
+
+child=0
+napper=0
+hide_timer=0
+fb_pid=0
+fb_dismissed=0
+streak=0
+restart_now=0
+last_rc=0
+last_ran=0
+
+write_state() {   # phase next_at
+  local tmp="${STATE_FILE}.tmp.$$"
+  printf '{"phase":"%s","rc":%s,"ran":%s,"streak":%s,"next_at":%s,"sup":%s,"at":%s,"backoff":%s,"mode":"%s"}\n' \
+    "$1" "${last_rc}" "${last_ran}" "${streak}" "${2:-0}" "$$" "$(date +%s)" "${backoff:-0}" \
+    "$( (( lkg_mode )) && echo last-known-good || echo normal )" \
+    >"${tmp}" 2>/dev/null && mv -f "${tmp}" "${STATE_FILE}" 2>/dev/null || rm -f "${tmp}" 2>/dev/null
+}
+
+want_card() { (( streak >= FALLBACK_AFTER || backoff >= FALLBACK_LONG_WAIT )); }
+
+fallback_alive() { (( fb_pid > 0 )) && kill -0 "${fb_pid}" 2>/dev/null; }
+
+# Collect a card that ended by itself: rc 0 = the user closed it.
+fallback_reap() {
+  (( fb_pid > 0 )) || return 0
+  fallback_alive && return 0
+  local st=0
+  wait "${fb_pid}" 2>/dev/null; st=$?
+  if (( st == 0 )); then
+    fb_dismissed=1
+    log "fallback card closed by the user — staying hidden until the shell is healthy again"
+  else
+    log "fallback card exited ${st}"
+  fi
+  fb_pid=0
+}
+
+fallback_show() {
+  fallback_reap
+  fallback_alive && return 0
+  (( fb_dismissed )) && return 0
+  # The card may have to start a NEW supervisor (if this one is gone): hand it the
+  # exact supervised command line, shell-quoted, so it can repeat it.
+  NYXUS_SHELL_CMDLINE="$(printf '%q ' "${SHELL_CMD[@]}")" \
+    "${FALLBACK_CMD}" --state "${STATE_FILE}" >>"${LOG}" 2>&1 &
+  fb_pid=$!
+  log "fallback card shown (pid ${fb_pid}, ${streak} failed start(s) in a row)"
+}
+
+fallback_hide() {   # reason
+  if fallback_alive; then
+    kill -TERM "${fb_pid}" 2>/dev/null
+    wait "${fb_pid}" 2>/dev/null
+    log "fallback card hidden ($1)"
+  fi
+  fb_pid=0
+}
+
+cleanup() {
+  [[ "${watcher}" -gt 0 ]] && kill "${watcher}" 2>/dev/null
+  [[ "${child}" -gt 0 ]] && kill "${child}" 2>/dev/null
+  [[ "${napper}" -gt 0 ]] && kill "${napper}" 2>/dev/null
+  [[ "${hide_timer}" -gt 0 ]] && kill "${hide_timer}" 2>/dev/null
+  [[ "${lkg_timer}" -gt 0 ]] && kill "${lkg_timer}" 2>/dev/null
+  [[ "${toast_timer}" -gt 0 ]] && kill "${toast_timer}" 2>/dev/null
+  fallback_hide "supervisor exiting"
+  rm -f "${STATE_FILE}" 2>/dev/null
+  exit 0
+}
+trap cleanup TERM INT HUP
+
+# SIGUSR1 = "restart the shell now" (the card's button). Ends a backoff nap
+# early; with a shell starting it is remembered for the next exit instead.
+on_restart_request() {
+  restart_now=1
+  log "restart requested (SIGUSR1)"
+  [[ "${napper}" -gt 0 ]] && kill "${napper}" 2>/dev/null
+}
+trap on_restart_request USR1
+
+backoff=${BACKOFF_INITIAL}
+
+while :; do
+  if serves_this_display; then
+    # Someone already serves this display: the single-session/ISO duplicate
+    # case, or the owner started a shell by hand. Not ours to supervise.
+    log "a shell already serves wayland/${WL} — nothing to start"
+    fallback_hide "another shell serves wayland/${WL}"
+    rm -f "${STATE_FILE}" 2>/dev/null
+    exit 0
+  fi
+  if ! session_alive; then
+    log "wayland/${WL} is gone — session over, supervisor exiting"
+    fallback_hide "session over"
+    rm -f "${STATE_FILE}" 2>/dev/null
+    exit 0
+  fi
+
+  # The oom_score_adj write happens in the SUBSHELL that becomes the shell:
+  # /proc/self is the process that is about to exec, and the value survives
+  # exec. Doing it from here against a pid would race the exec.
+  # M-3: which tree this start runs (the normal one, or the last-known-good copy)
+  RUN_CMD=("${SHELL_CMD[@]}"); run_fp=""
+  if (( LKG_ON )) && [[ -n "${lkg_tree}" ]]; then
+    if (( lkg_mode )); then
+      if lkg_valid; then lkg_cmd
+      else lkg_mode=0; log "last-known-good: the safe copy is gone — starting the normal tree"; fi
+    fi
+    (( lkg_mode )) || run_fp="$(lkg_fp "${lkg_tree}")"
+  fi
+  seg_at=$(stat -c %s -- "${LOG}" 2>/dev/null || echo 0)
+  started_at=$(date +%s)
+  (
+    trap - USR1
+    printf '%s\n' "${OOM_PREFERRED}" > /proc/self/oom_score_adj 2>/dev/null \
+      || printf '%s\n' "${OOM_FLOOR}" > /proc/self/oom_score_adj 2>/dev/null \
+      || true
+    exec "${RUN_CMD[@]}"
+  ) >>"${LOG}" 2>&1 &
+  child=$!
+  write_state running 0
+  if (( lkg_mode )); then
+    log "shell started FROM THE SAFE COPY (pid ${child}, ${LKG_DIR}, read-only, oom_score_adj $(cat "/proc/${child}/oom_score_adj" 2>/dev/null || echo '?'))"
+  else
+    log "shell started (pid ${child}, oom_score_adj $(cat "/proc/${child}/oom_score_adj" 2>/dev/null || echo '?'))"
+  fi
+
+  # Block until the shell exits. A signal (SIGUSR1) interrupts `wait` with no
+  # pid reported; that is not an exit, so wait again. While the card is up a
+  # timer runs beside the shell: if the shell outlives it, the shell is
+  # healthy again and the card goes away.
+  watcher=0
+  if (( HANG_SECS > 0 )); then watch_hang "${child}" & watcher=$!; fi
+
+  hide_timer=0
+  # Collect a card the user closed during the wait FIRST: until it is reaped,
+  # fb_dismissed is still 0 and fb_pid is stale, so no timer would run and the
+  # "closed until healthy again" state would never be cleared (Gate 2 D1).
+  fallback_reap
+  if fallback_alive || (( fb_dismissed )); then
+    sleep "${FALLBACK_HIDE_AFTER}" & hide_timer=$!
+  fi
+  # M-3 timers beside the shell: the health mark that takes a snapshot (normal
+  # tree only), and the toast once a safe copy is up.
+  lkg_timer=0; toast_timer=0
+  if [[ -n "${run_fp}" ]]; then sleep "${LKG_HEALTHY}" & lkg_timer=$!; fi
+  if (( lkg_mode )); then sleep "${LKG_TOAST_AFTER}" & toast_timer=$!; fi
+  while :; do
+    wpid=""
+    wl_=("${child}")
+    (( hide_timer > 0 )) && wl_+=("${hide_timer}")
+    (( lkg_timer > 0 )) && wl_+=("${lkg_timer}")
+    (( toast_timer > 0 )) && wl_+=("${toast_timer}")
+    wait -n -p wpid "${wl_[@]}"; st=$?
+    if [[ "${wpid:-}" == "${child}" ]]; then
+      rc=${st}; break
+    elif (( lkg_timer > 0 )) && [[ "${wpid:-}" == "${lkg_timer}" ]]; then
+      lkg_timer=0
+      if lkg_run_healthy; then
+        lkg_snapshot "${run_fp}"
+      else
+        log "last-known-good: shell up ${LKG_HEALTHY}s but its log shows a load failure or no 'Configuration Loaded' — not a snapshot"
+      fi
+    elif (( toast_timer > 0 )) && [[ "${wpid:-}" == "${toast_timer}" ]]; then
+      toast_timer=0
+      lkg_announce
+    elif (( hide_timer > 0 )) && [[ "${wpid:-}" == "${hide_timer}" ]]; then
+      hide_timer=0
+      fallback_reap
+      if fallback_alive; then
+        fallback_hide "shell up ${FALLBACK_HIDE_AFTER}s — healthy again"
+      else
+        log "shell up ${FALLBACK_HIDE_AFTER}s — healthy again; card re-armed (count reset)"
+      fi
+      streak=0; fb_dismissed=0
+      write_state healthy 0
+    elif [[ -z "${wpid:-}" ]] && ! kill -0 "${child}" 2>/dev/null; then
+      # Defensive: no pid reported and the shell is gone (should not happen
+      # with -p, but never spin): collect its status the plain way.
+      wait "${child}" 2>/dev/null; rc=$?; break
+    fi
+  done
+  if (( hide_timer > 0 )); then
+    kill "${hide_timer}" 2>/dev/null; wait "${hide_timer}" 2>/dev/null; hide_timer=0
+  fi
+  if (( watcher > 0 )); then kill "${watcher}" 2>/dev/null; wait "${watcher}" 2>/dev/null; watcher=0; fi
+  for t_ in "${lkg_timer}" "${toast_timer}"; do
+    (( t_ > 0 )) && { kill "${t_}" 2>/dev/null; wait "${t_}" 2>/dev/null; }
+  done
+  lkg_timer=0; toast_timer=0
+  ended_at=$(date +%s)
+  ran=$(( ended_at - started_at ))
+  child=0
+  last_rc=${rc}; last_ran=${ran}
+
+  # REL-21 (2026-09-16): quickshell can exit 0 for accidental reasons too
+  # (config reload failure, a direct SIGTERM to `qs`). The deliberate shutdown
+  # this supervisor can prove is the compositor/session going away, or this
+  # supervisor being signalled and running cleanup. While wayland/${WL} still
+  # exists, every shell exit is recoverable and gets a restart.
+  if ! session_alive; then
+    log "shell exited ${rc} after ${ran}s and wayland/${WL} is gone — session over, not restarting"
+    fallback_hide "session over"
+    rm -f "${STATE_FILE}" 2>/dev/null
+    exit 0
+  fi
+
+  # Recovery (2026-12-02): leave a one-line record of HOW the shell ended so the next shell can offer to
+  # reopen the apps that were open. rc 0/130/143 are deliberate (restart script, SIGINT/SIGTERM): the
+  # shell treats those as clean. Anything else (SIGABRT 134, SIGKILL/OOM 137, SIGSEGV 139 ...) is a problem.
+  _st="${XDG_STATE_HOME:-$HOME/.local/state}/nyxus"
+  if mkdir -p "${_st}" 2>/dev/null; then
+    printf '{"rc":%s,"at":%s,"ran":%s}\n' "${rc}" "${ended_at}" "${ran}" >"${_st}/shell-exit.json.tmp" 2>/dev/null \
+      && mv -f "${_st}/shell-exit.json.tmp" "${_st}/shell-exit.json" 2>/dev/null || true
+  fi
+
+  if (( ran >= HEALTHY_RESET && backoff != BACKOFF_INITIAL )); then
+    log "shell was healthy for ${ran}s — resetting restart backoff to ${BACKOFF_INITIAL}s"
+    backoff=${BACKOFF_INITIAL}
+  fi
+
+  # Q-009: count failed starts in a row; deliberate stops (130/143) are neutral.
+  if (( ran >= HEALTHY_RESET )); then
+    streak=0; fb_dismissed=0
+  fi
+  if (( rc != 130 && rc != 143 )); then
+    streak=$(( streak + 1 ))
+  fi
+
+  # How long to wait before the next start. Normally the ladder value. Two
+  # cases take BACKOFF_INITIAL and leave the ladder where it is:
+  #   · M-3: the next start runs a different tree (the safe copy, or back to
+  #     the normal tree after a retry/fix) — the ladder is for retrying the
+  #     SAME thing, and it still applies if the other tree fails too;
+  #   · N-5 (audit 12-10 8:07 AM, 64 s with no bar): a DELIBERATE stop
+  #     (SIGINT/SIGTERM — nyxus-shell-restart, a logout) of a shell that had
+  #     loaded its configuration. That is a restart request, not a crash.
+  lkg_after_exit "${rc}" "${ran}"
+  nap=${backoff}; climb=1
+  if (( lkg_switch )); then
+    nap=${BACKOFF_INITIAL}; climb=0
+  elif (( rc == 130 || rc == 143 )) && grep -q 'Configuration Loaded' <<<"$(lkg_segment)"; then
+    nap=${BACKOFF_INITIAL}; climb=0
+  fi
+
+  if (( rc == 0 )); then
+    log "shell exited 0 after ${ran}s while wayland/${WL} is alive — treating as accidental, restarting in ${nap}s"
+  else
+    log "shell exited ${rc} after ${ran}s — restarting in ${nap}s"
+  fi
+
+  if (( restart_now )); then
+    restart_now=0
+    log "restart requested — skipping the ${nap}s wait"
+    write_state starting 0
+    want_card && fallback_show
+  else
+    write_state waiting $(( $(date +%s) + nap ))
+    want_card && fallback_show
+    # The nap is a child so SIGUSR1 can end it early (on_restart_request).
+    # Ending this `sleep` by pid from outside still works the way it always has.
+    sleep "${nap}" & napper=$!
+    # A request that landed between the check above and this nap must not
+    # wait out the whole nap.
+    (( restart_now )) && kill "${napper}" 2>/dev/null
+    while :; do
+      wpid=""
+      wait -n -p wpid "${napper}"
+      [[ "${wpid:-}" == "${napper}" ]] && break
+      kill -0 "${napper}" 2>/dev/null || { wait "${napper}" 2>/dev/null; break; }
+    done
+    napper=0
+    if (( restart_now )); then
+      restart_now=0
+      log "restart requested — backoff wait cut short"
+    fi
+    write_state starting 0
+  fi
+  if (( climb )); then
+    (( backoff < BACKOFF_MAX )) && backoff=$(( backoff * 2 ))
+    (( backoff > BACKOFF_MAX )) && backoff=${BACKOFF_MAX}
+  fi
+done

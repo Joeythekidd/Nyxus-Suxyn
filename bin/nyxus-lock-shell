@@ -1,0 +1,314 @@
+#!/usr/bin/env bash
+# nyxus-lock-shell — runs the LOCK SCREEN as its own Quickshell instance and keeps it alive.
+# (proc-isolation, decision #82, 2026-12-05)
+#
+# ── why ─────────────────────────────────────────────────────────────────────
+# The lock screen used to live inside the main shell process. Under ext-session-lock a lock
+# client that DIES leaves the compositor locked with nothing drawing it (by protocol design, so
+# killing the locker can never expose the desktop). So any crash of the 1 GB main shell — a QML
+# exception in an app, an OOM kill, a GPU reset — left a dead "lockscreen app died" screen that
+# only a TTY could clear. Now:
+#
+#   · the lock is its own small Quickshell instance (quickshell/lock-shell.qml → Lock.qml), so
+#     the main shell crashing does nothing to it;
+#   · THIS script supervises that instance. It blocks in `wait` while the lock process lives
+#     (idle cost: one sleeping bash) and, when it dies WHILE THE SESSION IS LOCKED, starts it
+#     again at once. The new process reads the engaged marker Lock.qml keeps
+#     ($XDG_RUNTIME_DIR/nyxus-lock-engaged-<display>) and locks again by itself. Hyprland's
+#     `misc:allow_session_lock_restore = true` (0.56; 0.57 does it natively) lets a new client
+#     take over a lock whose client died;
+#   · if it cannot come back — it keeps dying, or it starts but the compositor does not grant
+#     it the lock within NYXUS_LOCK_VERIFY_SECS — hyprlock is started over the dead lock (the
+#     floor this build always had). When hyprlock exits 0 (the person unlocked through PAM)
+#     the marker is cleared, and the lock process is started again for the next lock.
+#   · with the session UNLOCKED a dying lock process is restarted with a backoff (1 s doubling
+#     to 60 s, reset after 120 s healthy), so a broken lock file cannot spin the CPU. While it
+#     is down, nyxus-lock-guard's pre-flight fails and the guard locks with hyprlock instead.
+#
+#   · a lock process that HANGS (proc-iso-1212) is replaced too. While locked, Lock.qml writes a
+#     new number to nyxus-lock-beat-<display> every 2 s. When the number stops changing for
+#     NYXUS_LOCK_HANG_TICKS looks (2 s apart) AND the process does not answer IPC, it is killed
+#     (its own pid, never by name) and started again: the compositor keeps the session locked
+#     throughout. Looks are counted, not seconds, so a suspend is never mistaken for a hang. A
+#     second hang within 5 minutes goes to hyprlock: whatever blocks our screen will block it again.
+#
+# Signals (from nyxus-lock-guard; the pid is in the supervisor's lock file):
+#   USR1  "a lock is wanted now": look at the heartbeat now; if backing off, start the process now
+#   USR2  "the lock process did not answer me": check it, replace it if it is hung
+#
+# Started by `nyxus-lock-guard` on demand (and, optionally, by an exec-once line at login so the
+# first lock is instant). One supervisor per display: a second start finds the lock held and
+# exits 0, so starting it blindly is safe.
+#
+# ── what it never does ──────────────────────────────────────────────────────
+# It never UNLOCKS anything and never clears a lock it did not see unlocked by PAM (hyprlock
+# rc 0). It never kills anything it did not start. It never touches the main shell.
+#
+#   nyxus-lock-shell            supervise (normally detached: setsid -f nyxus-lock-shell)
+#
+# Overrides exist for the fence test only (tests/test-lock-shell.sh); a session sets none:
+#   NYXUS_LOCK_SHELL_QML  NYXUS_LOCK_QS_BIN  NYXUS_LOCK_HYPRLOCK  NYXUS_LOCK_SHELL_LOG
+#   NYXUS_LOCK_VERIFY_SECS  NYXUS_LOCK_FAST_FAILS  NYXUS_LOCK_HANG_TICKS  NYXUS_LOCK_TICK_SECS
+set -u
+
+WL="${WAYLAND_DISPLAY:-}"
+RD="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+
+# The lock root: the user's shell tree first, the packaged one second (same rule as the main shell).
+if [[ -n "${NYXUS_LOCK_SHELL_QML:-}" ]]; then
+  LOCK_QML="${NYXUS_LOCK_SHELL_QML}"
+elif [[ -f "${CONFIG_HOME}/quickshell/lock-shell.qml" ]]; then
+  LOCK_QML="${CONFIG_HOME}/quickshell/lock-shell.qml"
+else
+  LOCK_QML="/usr/share/nyxus/quickshell/lock-shell.qml"
+fi
+QS_BIN="${NYXUS_LOCK_QS_BIN:-qs}"
+HYPRLOCK_BIN="${NYXUS_LOCK_HYPRLOCK:-hyprlock}"
+LOG="${NYXUS_LOCK_SHELL_LOG:-${CACHE_HOME}/nyxus/lock-shell.log}"
+mkdir -p "$(dirname "${LOG}")" 2>/dev/null || true
+
+# The same process environment the main shell gets from nyxus-shell-supervisor / hyprland.conf:
+#   · render on the iGPU Hyprland composites on, never the PRIME offload GPU (audit 2026-09-08: a
+#     qs on the discrete card costs a cross-GPU blit per frame and keeps that card awake). The
+#     guard can be started from anywhere (hypridle, a keybind), so the variables are dropped HERE;
+#   · the translation loader (TRK-1922), when the plugin is installed;
+#   · the same --log-rules (2026-11-18), so the in-RAM log does not grow.
+unset __NV_PRIME_RENDER_OFFLOAD __GLX_VENDOR_LIBRARY_NAME
+NYXUS_TRANSLATOR_PLUGIN="${NYXUS_TRANSLATOR_PLUGIN:-/usr/lib/qt6/plugins/generic/libnyxustranslator.so}"
+if [[ -f "${NYXUS_TRANSLATOR_PLUGIN}" && ",${QT_QPA_GENERIC_PLUGINS:-}," != *",nyxustranslator,"* ]]; then
+  export QT_QPA_GENERIC_PLUGINS="${QT_QPA_GENERIC_PLUGINS:+${QT_QPA_GENERIC_PLUGINS},}nyxustranslator"
+fi
+QS_LOG_RULES='quickshell.interceptor.debug=false;quickshell.service.pipewire.loop.debug=false;quickshell.dbus.properties.debug=false;quickshell.network.*.debug=false;quickshell.io.fileview.debug=false'
+
+_int() { [[ "$1" =~ ^[0-9]+$ ]] && printf '%s' "$1" || printf '%s' "$2"; }
+VERIFY_SECS=$(_int "${NYXUS_LOCK_VERIFY_SECS:-}" 4)     # restarted lock must be granted within this
+FAST_FAILS=$(_int "${NYXUS_LOCK_FAST_FAILS:-}" 3)       # this many quick deaths while locked → hyprlock
+FAST_SECS=5                                             # a death within this many seconds is "quick"
+BACKOFF_INITIAL=1; BACKOFF_MAX=60; HEALTHY_RESET=120
+HANG_TICKS=$(_int "${NYXUS_LOCK_HANG_TICKS:-}" 5)       # looks without a new heartbeat before the IPC check
+TICK_SECS=$(_int "${NYXUS_LOCK_TICK_SECS:-}" 2)         # seconds between looks while locked
+IDLE_TICK_SECS=30                                       # ... while unlocked (the guard's USR1 ends it early)
+HANG_AGAIN_SECS=300                                     # a second hang within this long -> hyprlock
+
+log() { printf '[nyxus-lock-shell %s] %s\n' "$(date '+%F %T.%3N')" "$*" >>"${LOG}" 2>/dev/null || true; }
+
+if [[ -z "${WL}" ]]; then
+  log "no WAYLAND_DISPLAY — nothing to lock, not starting"
+  exit 0
+fi
+MARKER="${RD}/nyxus-lock-engaged-${WL}"
+BEAT="${RD}/nyxus-lock-beat-${WL}"
+
+# ── one supervisor per display ──────────────────────────────────────────────
+# The lock fd is closed in every child (9>&-), so an orphaned lock process never holds it.
+exec 9<>"${RD}/nyxus-lock-shell-${WL}.lock" || { log "cannot open the supervisor lock file"; exit 1; }
+# Wait up to 5 s, not -n: a helper of a supervisor that was just killed can hold the file for a moment, and the guard tests this lock by taking it for an instant (supervisor_alive), and a
+# supervisor starting in that instant used to conclude it had a twin and exit, leaving nobody (12-12).
+if ! flock -w 5 9; then
+  exit 0
+fi
+# Our pid, for the guard's USR1/USR2. The file is only trusted while this lock is held on it.
+printf '%s\n' "$$" >"${RD}/nyxus-lock-shell-${WL}.lock"
+
+session_alive() { [[ -S "${RD}/${WL}" ]]; }
+marker_on() { [[ "$(head -c 8 "${MARKER}" 2>/dev/null | tr -d '[:space:]')" == "1" ]]; }
+marker_off() {   # only after a PAM unlock seen through hyprlock rc 0
+  printf '0\n' >"${MARKER}.tmp.$$" 2>/dev/null && mv -f "${MARKER}.tmp.$$" "${MARKER}" 2>/dev/null
+}
+
+# A lock instance already serving this display that we did not start (this supervisor was
+# itself restarted): never start a second one beside it. Wait for it instead.
+# Any lock-shell.qml instance on this display counts (there is one lock per display by design;
+# matching the file name, not the full path, survives symlinked or packaged config trees).
+existing_lock_pid() {
+  "${QS_BIN}" list --all 2>/dev/null 9>&- | awk -v wl="wayland/${WL}" '
+    /^Instance /          { pid = ""; c = "" }
+    /Process ID:/         { pid = $NF }
+    /Config path:/        { c = $NF }
+    /Display connection:/ { if ($NF == wl && c ~ /\/lock-shell\.qml$/ && pid != "") { print pid; exit } }'
+}
+
+lock_state_of() {   # pid → locked / open / ""
+  timeout 2 "${QS_BIN}" ipc --pid "$1" call lock state 2>/dev/null 9>&- | tail -n1
+}
+
+# The lock process answers IPC from its GUI thread: no answer in 4 s = nobody can type into it.
+answers() { [[ -n "$(timeout 4 "${QS_BIN}" ipc --pid "$1" call lock state 2>/dev/null 9>&- | grep -xE 'locked|open' | tail -n1)" ]]; }
+
+suspect=0; hung=0; last_hang=0; hangs=0
+wanted=0
+trap 'wanted=1' USR1
+trap 'suspect=1' USR2
+
+# Watch one lock process until it ends; sets rc. own=1: our child. own=0: adopted.
+# Kills it (by this pid only) when it is hung, and sets hung=1.
+watch_lock_process() {   # pid own
+  local pid="$1" own="$2" seen="" now="" quiet=0 nap="" w="" st=0 tick
+  hung=0; rc=0
+  while :; do
+    if marker_on; then tick=${TICK_SECS}; else tick=${IDLE_TICK_SECS}; quiet=0; fi
+    if (( ! own )); then tick=1; fi
+    if (( ! suspect )); then
+      sleep "${tick}" 9>&- & nap=$!
+      w=""
+      if (( own )); then wait -n -p w "${pid}" "${nap}"; st=$?
+      else wait -n -p w "${nap}"; st=$?; fi
+      kill "${nap}" 2>/dev/null; [[ "${w:-}" == "${nap}" ]] || wait "${nap}" 2>/dev/null
+      if [[ "${w:-}" == "${pid}" ]]; then rc=${st}; return; fi
+    fi
+    if ! kill -0 "${pid}" 2>/dev/null; then
+      (( own )) && { wait "${pid}" 2>/dev/null; rc=$?; }
+      return
+    fi
+    if (( suspect )); then
+      suspect=0
+      answers "${pid}" && { log "the guard got no answer from lock process ${pid}, but it answers now - keeping it"; continue; }
+    else
+      [[ -z "${w:-}" ]] && continue           # woken by a signal: look at the marker again
+      marker_on || continue
+      now=""; IFS= read -r now 2>/dev/null <"${BEAT}"
+      if [[ "${now}" != "${seen}" ]]; then seen="${now}"; quiet=0; continue; fi
+      quiet=$(( quiet + 1 ))
+      (( quiet >= HANG_TICKS * (own ? 1 : TICK_SECS) )) || continue
+      quiet=0
+      answers "${pid}" && { log "no heartbeat from lock process ${pid}, but it answers - keeping it"; continue; }
+    fi
+    # Still the same process? (an adopted pid is not our child, so it could have been reused)
+    if (( ! own )) && [[ "$(existing_lock_pid)" != "${pid}" ]]; then return; fi
+    log "lock process ${pid} is HUNG (no heartbeat / no answer) - replacing it; the compositor keeps the session as it is"
+    hung=1
+    kill -KILL "${pid}" 2>/dev/null
+    if (( own )); then wait "${pid}" 2>/dev/null; rc=$?; else while kill -0 "${pid}" 2>/dev/null; do sleep 0.1; done; fi
+    return
+  done
+}
+
+child=0
+cleanup() {
+  # The supervisor is going away (session end, or someone stopped it). Leave a running lock
+  # process alone: killing it while locked is exactly the dead-lock state this exists to avoid.
+  log "supervisor exiting (signal); lock process ${child} left running"
+  exit 0
+}
+trap cleanup TERM INT HUP
+
+run_hyprlock_floor() {
+  log "the lock process cannot hold the lock — starting hyprlock over it (the floor)"
+  local rc=0
+  if command -v "${HYPRLOCK_BIN}" >/dev/null 2>&1; then
+    ( trap - USR1 USR2; exec 9>&-; exec "${HYPRLOCK_BIN}" ) >>"${LOG}" 2>&1 &
+    local hp=$!
+    # A trapped signal ends `wait` early with the process still running: wait again.
+    while :; do wait "${hp}"; rc=$?; kill -0 "${hp}" 2>/dev/null || break; done
+    if (( rc == 0 )); then
+      log "hyprlock exited 0 — unlocked through PAM; clearing the engaged marker"
+      marker_off
+    else
+      log "hyprlock exited ${rc} — the session stays as the compositor holds it"
+    fi
+  else
+    log "no hyprlock on PATH — nothing to fall back to (TTY: nyxus-lock-guard --release)"
+    sleep 5
+  fi
+}
+
+fails=0
+backoff=${BACKOFF_INITIAL}
+log "supervising ${LOCK_QML} on wayland/${WL} (marker ${MARKER})"
+
+while session_alive; do
+  adopted="$(existing_lock_pid)"
+  if [[ -n "${adopted}" ]]; then
+    log "a lock process already serves wayland/${WL} (pid ${adopted}) — watching it"
+    watch_lock_process "${adopted}" 0
+    log "adopted lock process ${adopted} ended"
+    started_at=0; granted=1; was_locked=1; marker_on || was_locked=0
+  else
+    was_locked=0; marker_on && was_locked=1; granted=0
+    started_at=$(date +%s); started_ns=$(date +%s%N); wanted=0
+    # oom_score_adj as low as this session allows (the lock is the last thing an OOM killer
+    # should reach; same -500-then-0 ladder as nyxus-shell-supervisor), set in the subshell
+    # that becomes the lock process.
+    ( trap - USR1 USR2; exec 9>&-
+      printf '%s\n' -500 > /proc/self/oom_score_adj 2>/dev/null || printf '0\n' > /proc/self/oom_score_adj 2>/dev/null
+      exec "${QS_BIN}" --log-rules "${QS_LOG_RULES}" -p "${LOCK_QML}" ) >>"${LOG}" 2>&1 &
+    child=$!
+    log "lock process started (pid ${child}$( (( was_locked )) && echo ', session locked: it re-locks itself'))"
+
+    # Restarted INTO a locked session: prove the compositor granted it the lock.
+    if (( was_locked )); then
+      deadline=$(( $(date +%s%N) + VERIFY_SECS * 1000000000 )); granted=0
+      while (( $(date +%s%N) < deadline )) && kill -0 "${child}" 2>/dev/null; do
+        if [[ "$(lock_state_of "${child}")" == "locked" ]]; then granted=1; break; fi
+        sleep 0.1
+      done
+      if (( granted )); then
+        log "lock process ${child} holds the lock again ($(( ( $(date +%s%N) - started_ns ) / 1000000 )) ms after start)"
+      elif kill -0 "${child}" 2>/dev/null; then
+        log "lock process ${child} was not granted the lock within ${VERIFY_SECS}s"
+        # Hung while starting: it may hold the lock without being able to draw, and then hyprlock would
+        # be refused. Only a process that answers (a real refusal) is left running beside hyprlock.
+        if ! answers "${child}"; then
+          log "lock process ${child} does not answer either - stopping it first"
+          kill -KILL "${child}" 2>/dev/null
+        fi
+        run_hyprlock_floor
+      fi
+    fi
+    watch_lock_process "${child}" 1
+    log "lock process ${child} exited ${rc} after $(( $(date +%s) - started_at ))s"
+    child=0
+  fi
+
+  session_alive || break
+  ran=$(( $(date +%s) - started_at ))
+  if (( hung )); then
+    (( $(date +%s) - last_hang <= HANG_AGAIN_SECS )) && hangs=$(( hangs + 1 )) || hangs=1
+    last_hang=$(date +%s)
+    marker_on || continue     # hung while unlocked: a fresh one at once, no backoff
+    if (( hangs >= 2 )); then
+      log "the lock process hung ${hangs} times in a row while locked"
+      run_hyprlock_floor
+      hangs=0; fails=0
+      continue
+    fi
+  fi
+
+  if marker_on; then
+    # The session is supposed to be locked: come back NOW, unless it keeps dying.
+    # A "quick death" is a start that never got the lock back: died before it was granted, or
+    # died within FAST_SECS without ever being verified. A process that WAS granted the lock
+    # and died later is a new, separate crash — it resets the count (fence run lockproc-full2:
+    # three kills ~2 s apart each, every one re-granted, must not be called a crash storm).
+    if (( granted )) || (( started_at > 0 && ran >= FAST_SECS )); then fails=0
+    elif (( started_at > 0 )); then fails=$(( fails + 1 )); fi
+    if (( fails >= FAST_FAILS )); then
+      log "${fails} quick deaths in a row while locked"
+      run_hyprlock_floor
+      fails=0
+      continue
+    fi
+    sleep 0.1
+    continue
+  fi
+
+  # Unlocked: no hurry, and never a hot loop.
+  fails=0
+  (( ran >= HEALTHY_RESET )) && backoff=${BACKOFF_INITIAL}
+  log "session unlocked — restarting the lock process in ${backoff}s"
+  # (While it is down the guard's pre-flight fails and a lock uses hyprlock instead.)
+  # A guard that wants to lock cuts the wait short (USR1): the person is at the key right now.
+  for (( i = 0; i < backoff && ! wanted; i++ )); do
+    session_alive || break
+    sleep 1 9>&- & nap=$!
+    wait "${nap}"; kill "${nap}" 2>/dev/null; wait "${nap}" 2>/dev/null
+  done
+  (( wanted )) && log "a lock is wanted - not waiting any longer"
+  (( backoff < BACKOFF_MAX )) && backoff=$(( backoff * 2 ))
+  (( backoff > BACKOFF_MAX )) && backoff=${BACKOFF_MAX}
+done
+
+log "wayland/${WL} is gone — session over, supervisor exiting"
+exit 0

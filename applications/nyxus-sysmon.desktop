@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=System Monitor
+Comment=CPU, memory, processes — what is using this computer
+Exec=nyxus-sysmon
+Icon=nyxus-sysmon-gtk
+Terminal=false
+Categories=System;
+StartupNotify=true
+StartupWMClass=org.quickshell

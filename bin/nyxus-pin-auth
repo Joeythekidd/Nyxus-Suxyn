@@ -1,0 +1,341 @@
+#!/usr/bin/env python3
+"""Nyxus PIN credential helper for an offline PAM integration.
+
+Release item 57, 2026-09-16: a short PIN is only defensible as an ADDITIONAL
+runtime unlock door. This helper never touches LUKS, crypttab, initramfs or a
+password hash. It stores a separate scrypt hash and, when called by pam_exec,
+reads the candidate PIN from stdin (pam_exec expose_authtok). The PAM templates
+in security/pin-unlock keep this as a PIN-only service so the existing password
+services keep working unchanged.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import getpass
+import hashlib
+import hmac
+import json
+import os
+import pwd
+import re
+import sys
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+VERSION = 1
+PIN_RE = re.compile(r"^[0-9]{4,12}$")
+USER_RE = re.compile(r"^[A-Za-z0-9_.@-]+\$?$")
+DEFAULT_STATE_SUBDIR = Path(".local/state/nyxus")
+SCRYPT_N = 16384
+SCRYPT_R = 8
+SCRYPT_P = 1
+DKLEN = 32
+SALT_BYTES = 16
+
+
+class AuthError(Exception):
+    pass
+
+
+def now(args: argparse.Namespace) -> int:
+    return int(args.now if args.now is not None else time.time())
+
+
+def quiet(args: argparse.Namespace, msg: str) -> None:
+    if not getattr(args, "quiet", False):
+        print(msg, file=sys.stderr)
+
+
+def safe_user(user: str) -> str:
+    user = user.strip()
+    if not USER_RE.match(user):
+        raise AuthError("invalid user name")
+    return user
+
+
+def record_name(user: str) -> str:
+    return quote(safe_user(user), safe="") + ".json"
+
+
+def current_user() -> str:
+    return getpass.getuser()
+
+
+def user_entry(user: str):
+    try:
+        return pwd.getpwnam(user)
+    except KeyError:
+        return None
+
+
+def home_for(user: str) -> Path:
+    ent = user_entry(user)
+    if ent is not None:
+        return Path(ent.pw_dir)
+    return Path.home()
+
+
+def store_dir(args: argparse.Namespace, user: str) -> Path:
+    if args.store_dir is not None:
+        return Path(args.store_dir)
+    return home_for(user) / DEFAULT_STATE_SUBDIR / "pin-auth"
+
+
+def runtime_dir(args: argparse.Namespace, user: str) -> Path:
+    if args.runtime_dir is not None:
+        return Path(args.runtime_dir)
+    ent = user_entry(user)
+    if ent is not None:
+        run = Path("/run/user") / str(ent.pw_uid)
+        if run.exists():
+            return run / "nyxus-pin-auth"
+    return home_for(user) / DEFAULT_STATE_SUBDIR / "pin-auth-rate"
+
+
+def store_path(args: argparse.Namespace, user: str) -> Path:
+    return store_dir(args, user) / record_name(user)
+
+
+def rate_path(args: argparse.Namespace, user: str) -> Path:
+    return runtime_dir(args, user) / record_name(user)
+
+
+def chown_target(path: Path, user: str) -> None:
+    ent = user_entry(user)
+    if ent is not None and os.geteuid() == 0:
+        os.chown(path, ent.pw_uid, ent.pw_gid)
+
+
+def ensure_dir(path: Path, user: str) -> None:
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        path.chmod(0o700)
+        chown_target(path, user)
+    except PermissionError:
+        pass
+
+
+def atomic_json(path: Path, obj: dict, user: str) -> None:
+    ensure_dir(path.parent, user)
+    tmp = path.with_name(path.name + f".{os.getpid()}.tmp")
+    data = json.dumps(obj, indent=2, sort_keys=True) + "\n"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        chown_target(tmp, user)
+    except Exception:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
+    tmp.replace(path)
+    path.chmod(0o600)
+    chown_target(path, user)
+
+
+def read_pin() -> str:
+    # pam_exec expose_authtok writes the entered secret to stdin. Non-PAM tests
+    # use the same path so there is only one verifier.
+    return sys.stdin.read().rstrip("\n")
+
+
+def validate_pin(pin: str) -> None:
+    if not PIN_RE.match(pin):
+        raise AuthError("PIN must be 4-12 decimal digits")
+
+
+def kdf(pin: str, salt: bytes, n: int = SCRYPT_N, r: int = SCRYPT_R, p: int = SCRYPT_P) -> bytes:
+    return hashlib.scrypt(pin.encode("utf-8"), salt=salt, n=n, r=r, p=p, dklen=DKLEN)
+
+
+def load_json(path: Path) -> dict | None:
+    try:
+        with path.open("r", encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+    except (OSError, json.JSONDecodeError) as exc:
+        raise AuthError(f"cannot read {path}: {exc}") from exc
+
+
+def enroll(args: argparse.Namespace) -> int:
+    user = safe_user(args.user or current_user())
+    pin = read_pin()
+    validate_pin(pin)
+    salt = os.urandom(SALT_BYTES)
+    rec = {
+        "version": VERSION,
+        "user": user,
+        "kdf": "scrypt",
+        "n": SCRYPT_N,
+        "r": SCRYPT_R,
+        "p": SCRYPT_P,
+        "salt": base64.b64encode(salt).decode("ascii"),
+        "hash": base64.b64encode(kdf(pin, salt)).decode("ascii"),
+        "pin_length": len(pin),
+        "created": int(time.time()),
+    }
+    path = store_path(args, user)
+    atomic_json(path, rec, user)
+    clear_rate(args, user)
+    quiet(args, f"PIN enrolled for {user} at {path}")
+    return 0
+
+
+def remove(args: argparse.Namespace) -> int:
+    user = safe_user(args.user or current_user())
+    try:
+        store_path(args, user).unlink()
+    except FileNotFoundError:
+        pass
+    clear_rate(args, user)
+    quiet(args, f"PIN removed for {user}")
+    return 0
+
+
+def rate_delay(failures: int) -> int:
+    # Failures 1-2 are counted only. Failure 3 locks for one minute; later
+    # failures climb to five minutes, fifteen minutes and then one hour. This is
+    # deliberately PIN-only state; it must never block the password PAM service.
+    if failures < 3:
+        return 0
+    if failures == 3:
+        return 60
+    if failures == 4:
+        return 300
+    if failures == 5:
+        return 900
+    return 3600
+
+
+def rate_state(args: argparse.Namespace, user: str) -> dict:
+    return load_json(rate_path(args, user)) or {"failures": 0, "locked_until": 0}
+
+
+def is_locked(args: argparse.Namespace, user: str) -> tuple[bool, int, dict]:
+    state = rate_state(args, user)
+    remaining = int(state.get("locked_until", 0)) - now(args)
+    return remaining > 0, max(0, remaining), state
+
+
+def clear_rate(args: argparse.Namespace, user: str) -> None:
+    try:
+        rate_path(args, user).unlink()
+    except FileNotFoundError:
+        pass
+
+
+def register_failure(args: argparse.Namespace, user: str) -> None:
+    locked, _remaining, state = is_locked(args, user)
+    if locked:
+        return
+    failures = int(state.get("failures", 0)) + 1
+    delay = rate_delay(failures)
+    state = {
+        "version": VERSION,
+        "user": user,
+        "failures": failures,
+        "last_failure": now(args),
+        "locked_until": now(args) + delay if delay else 0,
+    }
+    atomic_json(rate_path(args, user), state, user)
+
+
+def verify_record(args: argparse.Namespace, user: str, pin: str) -> bool:
+    validate_pin(pin)
+    rec = load_json(store_path(args, user))
+    if rec is None:
+        raise AuthError("no PIN enrolled")
+    if rec.get("version") != VERSION or rec.get("kdf") != "scrypt" or rec.get("user") != user:
+        raise AuthError("PIN record is not valid for this user")
+    salt = base64.b64decode(str(rec["salt"]))
+    wanted = base64.b64decode(str(rec["hash"]))
+    got = kdf(pin, salt, int(rec["n"]), int(rec["r"]), int(rec["p"]))
+    return hmac.compare_digest(got, wanted)
+
+
+def verify(args: argparse.Namespace) -> int:
+    user = safe_user(args.user or os.environ.get("PAM_USER", "") or current_user())
+    locked, remaining, _state = is_locked(args, user)
+    if locked:
+        quiet(args, f"PIN locked for {remaining}s")
+        return 1
+    pin = read_pin()
+    try:
+        ok = verify_record(args, user, pin)
+    except AuthError:
+        ok = False
+    if ok:
+        clear_rate(args, user)
+        quiet(args, "PIN accepted")
+        return 0
+    register_failure(args, user)
+    locked, remaining, _state = is_locked(args, user)
+    quiet(args, f"PIN rejected" + (f"; locked for {remaining}s" if locked else ""))
+    return 1
+
+
+def pam_verify(args: argparse.Namespace) -> int:
+    args.quiet = True
+    user = os.environ.get("PAM_USER", "")
+    if not user:
+        return 1
+    args.user = user
+    return verify(args)
+
+
+def status(args: argparse.Namespace) -> int:
+    user = safe_user(args.user or current_user())
+    rec = load_json(store_path(args, user))
+    locked, remaining, state = is_locked(args, user)
+    print(json.dumps({
+        "user": user,
+        "enrolled": rec is not None,
+        "locked": locked,
+        "remaining": remaining,
+        "failures": int(state.get("failures", 0)),
+        "store": str(store_path(args, user)),
+        "runtime": str(rate_path(args, user)),
+    }, indent=2, sort_keys=True))
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="Nyxus PIN credential helper")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("enroll", "verify", "pam-verify", "remove", "status"):
+        sp = sub.add_parser(name)
+        sp.add_argument("--user")
+        sp.add_argument("--store-dir", type=Path)
+        sp.add_argument("--runtime-dir", type=Path)
+        sp.add_argument("--now", type=int, help=argparse.SUPPRESS)
+        sp.add_argument("--quiet", action="store_true")
+    return ap
+
+
+def main() -> int:
+    args = build_parser().parse_args()
+    try:
+        return {
+            "enroll": enroll,
+            "verify": verify,
+            "pam-verify": pam_verify,
+            "remove": remove,
+            "status": status,
+        }[args.cmd](args)
+    except AuthError as exc:
+        quiet(args, str(exc))
+        return 2
+    except PermissionError as exc:
+        quiet(args, f"permission denied: {exc}")
+        return 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

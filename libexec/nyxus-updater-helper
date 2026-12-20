@@ -1,0 +1,553 @@
+#!/usr/bin/python3 -I
+"""nyxus-updater-helper -- the ONLY part of the system updater that runs pacman as root.
+
+Install as root:  /usr/local/libexec/nyxus-updater-helper   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-updater-helper <verb> [args]
+                  (bin/nyxus-update, Settings > Updates, Settings > Storage, the Updater app)
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.updater.policy, one action per verb
+                  (exec.path = this file, exec.argv1 = the verb), each auth_admin: one
+                  password is good for ONE run of ONE verb, never for five minutes.
+
+Why it exists (ship audit M-13, 2026-12-11): com.nyxus.updater.helper annotated
+exec.path=/usr/bin/pacman with auth_admin_keep. pacman takes --config, --hookdir,
+--root, --dbpath and -U <any file>; each of them runs code of the caller's choosing as
+root, so one password let the same process run ANY root command for five minutes.
+This file is the whole privileged surface instead, and it does exactly three things:
+
+    upgrade [--noconfirm] [--ignore PKG[,PKG...]] [--adopt PKG]... [--refresh-keyrings]
+        pacman -Syu --needed [--noconfirm] [--ignore LIST]
+        Keyrings (T-0008, an install from an OLD ISO): its archlinux-keyring predates the keys
+        that sign today's packages, so -Syu stops with "unknown trust" / "invalid or corrupted
+        package (PGP signature)". With --refresh-keyrings, or by itself when -Syu fails with
+        such a message, this runs pacman-key --populate archlinux (and nyxus), then
+        pacman -Sy --needed archlinux-keyring (and nyxus-keyring when it is installed), and
+        then ALWAYS the same full -Syu again in this one call: a sync is never left standing
+        without the upgrade (gate 13q49, the partial-upgrade trap). Once per call.
+        With --adopt (first install from the [nyxus] channel over the files an ISO
+        install copied): pacman-key --populate nyxus first, then the same upgrade plus
+        --overwrite for the FIXED Nyxus globs below and the adopted package names.
+        An adopted name must be one of ADOPTABLE; the globs are never an argument.
+    install-bundle [--noconfirm] FILE...
+        pacman -U [--noconfirm] on root-owned PRIVATE COPIES of the offline bundle the
+        person picked (nyxus-update --from DIR). Each FILE: absolute, a package name
+        (*.pkg.tar[.zst|.xz|.gz|.bz2]), no "." / ".." / "//" part, opened ONCE as the
+        caller (PKEXEC_UID) with no link anywhere in its path, a plain file whose first
+        bytes are a package archive; a detached binary FILE.sig beside it is REQUIRED (an
+        unsigned or armored one is refused) and is copied too. Before pacman -U runs, every
+        copy is checked HERE with gpg against pacman's own keyring (/etc/pacman.d/gnupg),
+        reading gpg's --status-fd output: it must contain VALIDSIG (a good signature) AND
+        TRUST_FULLY or TRUST_ULTIMATE (the signing key is trusted in that keyring, i.e. a
+        key pacman itself would accept). A key merely sitting in the keyring, untrusted,
+        is refused (note `pacman-key --verify` does NOT enforce that: its trust test reads
+        a PIPESTATUS the shell has already reset). This runs whatever LocalFileSigLevel
+        says (it is Optional on this machine). Any failure stops the whole run with nothing
+        installed. Swapping a file after the check changes nothing: pacman only ever sees
+        the copy.
+    remove-orphans PKG...
+        pacman -Rns --noconfirm -- PKG...  (Settings > Storage > Unused packages)
+        Every PKG must be in `pacman -Qdtq` RIGHT NOW (installed as a dependency and
+        needed by nothing), so this verb cannot remove anything that is in use.
+
+Package names follow the Arch grammar (^[a-z0-9][a-z0-9@._+-]*$, at most 128 chars):
+no option, path, space or shell character can get through. There is no option pass-
+through: every argv below is built here. Nothing reaches a shell; every program is run
+by absolute path with a fixed, minimal environment. -I = no user site, no PYTHON*
+variables, no script-directory imports.
+
+Exit: 0 ok · 2 refused / bad arguments (nothing ran) · 3 a tool is missing · anything
+else = pacman's own exit code, passed through unchanged.
+
+There is deliberately NO root "check" verb: a password-free root `pacman -Sy` would
+refresh the sync database under the running system (the partial-upgrade trap), and
+an authenticated one is not needed: checkupdates / nyxus-update --check list pending
+packages as the user, from a private copy of the database.
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path (files
+AND the programs run) with <dir>, so the tests drive this file as an ordinary user
+against a scratch tree whose "pacman" only records its argv. It is REFUSED when the
+process is real root (uid 0 in the initial user namespace), so it can never redirect a
+pkexec/sudo run; pkexec also clears the environment before this runs.
+"""
+import errno
+import os
+import select
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+PACMAN = "/usr/bin/pacman"
+PACMAN_KEY = "/usr/bin/pacman-key"
+GPG = "/usr/bin/gpg"
+PACMAN_GNUPG = "/etc/pacman.d/gnupg"
+NYXUS_KEYRING = "/usr/share/pacman/keyrings/nyxus.gpg"
+TMPBASE = "/var/tmp"
+LOG = "/var/log/nyxus/updater-helper.log"
+VERBS = ("upgrade", "install-bundle", "remove-orphans")
+
+PKG_RE = re.compile(r"[a-z0-9][a-z0-9@._+-]{0,127}")
+FILE_RE = re.compile(r"/[A-Za-z0-9._@+/ :-]{1,4000}\.pkg\.tar(\.(zst|xz|gz|bz2))?")
+MAX_NAMES = 500
+MAX_IGNORE = 64
+MAX_FILES = 300
+MAX_PKG_BYTES = 4 << 30          # one package file: 4 GiB is far above any real one
+MAX_SIG_BYTES = 64 << 10
+
+# The Nyxus packages an ISO install may adopt (bin/nyxus-update NYXUS_PKGS + the pin).
+ADOPTABLE = ("nyxus-keyring", "nyxus-tools", "nyxus-settings-defaults", "nyxus-apps",
+             "nyxus-shell", "nyxus-hyprland056")
+# --overwrite globs for adoption: ONLY the paths build-iso.sh copies in and the packages
+# now own (kept in step with bin/nyxus-update ADOPT_GLOBS). Never an argument.
+ADOPT_GLOBS = (
+    "/opt/nyxus/*",
+    "/usr/local/bin/nyxus", "/usr/local/bin/nyxus-*", "/usr/local/bin/nyxus_*",
+    "/usr/local/bin/compose-boot-art.py",
+    "/usr/local/libexec/nyxus-*",
+    "/usr/share/polkit-1/actions/com.nyxus.*", "/usr/share/polkit-1/actions/dev.nyxus.*",
+    "/etc/skel/.config/nyxus/*",
+    "/etc/systemd/user/nyxus-*", "/etc/systemd/user/swaync.service",
+    "/etc/systemd/user-preset/80-nyxus.preset",
+    "/etc/polkit-1/rules.d/50-nyxus-udisks.rules",
+    "/usr/share/pacman/keyrings/nyxus*", "/usr/share/nyxus/*",
+    "/opt/hyprland-0.56.2/*",
+    "/usr/local/bin/Hyprland", "/usr/local/bin/hyprland", "/usr/local/bin/hyprctl",
+    "/usr/local/bin/start-hyprland",
+)
+
+
+def _real_root():
+    """uid 0 in the INITIAL user namespace (not `unshare -r` fake root)."""
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True                     # cannot tell: treat it as real root
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        sys.stderr.write("nyxus-updater-helper: NYXUS_HELPER_TEST_ROOT is refused for real root\n")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        sys.stderr.write("nyxus-updater-helper: NYXUS_HELPER_TEST_ROOT must be an existing absolute dir\n")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+
+
+def P(path):
+    return ROOT + path
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(P(LOG)), mode=0o755, exist_ok=True)
+        with open(P(LOG), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg))
+    except OSError:
+        pass                            # a log that cannot be written never blocks the job
+
+
+def say(msg):
+    sys.stderr.write("nyxus-updater-helper: " + msg + "\n")
+
+
+def die(msg, code=2):
+    say(msg)
+    log("REFUSED: " + msg.replace("\n", " "))
+    sys.exit(code)
+
+
+def need(prog):
+    if not os.access(P(prog), os.X_OK):
+        die("missing: " + prog, 3)
+    return P(prog)
+
+
+def _env():
+    env = {"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}     # test mode: the stand-ins only
+    lang = os.environ.get("LANG", "")
+    if re.fullmatch(r"[A-Za-z_]{2,16}(\.[A-Za-z0-9-]{1,16})?(@[A-Za-z]{1,16})?", lang):
+        env["LANG"] = lang
+        env.pop("LC_ALL")
+    term = os.environ.get("TERM", "")
+    if re.fullmatch(r"[A-Za-z0-9._+-]{1,32}", term):
+        env["TERM"] = term
+    return env
+
+
+def run(argv, capture=False):
+    """fixed argv, no shell, minimal environment; stdin/stdout/stderr are the caller's
+    (Settings streams pacman's own lines) unless capture is asked."""
+    log("RUN: " + " ".join(repr(a) if (" " in a or not a) else a for a in argv))
+    try:
+        if capture:
+            p = subprocess.run(argv, env=_env(), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, errors="replace", timeout=300)
+            return p.returncode, p.stdout, p.stderr
+        return subprocess.run(argv, env=_env()).returncode, "", ""
+    except subprocess.TimeoutExpired:
+        return 124, "", "timed out"
+    except OSError as e:
+        return 127, "", str(e)
+
+
+# The keyring PACKAGES (names for pacman, not programs): Arch's, and the [nyxus] channel's when it is installed.
+ARCH_KEYRING_PKG, NYXUS_KEYRING_PKG = ("archlinux-keyring", "nyxus-keyring")
+
+# What pacman says when a package's signature cannot be trusted with the keyrings it has (an old install's).
+KEYRING_TROUBLE = re.compile(r"unknown trust|marginal trust|invalid or corrupted package \(PGP signature\)"
+                             r"|required key missing from keyring|key \S+ could not be looked up|signature from .* is invalid")
+
+
+def run_watch(argv):
+    """run() for the upgrade: stdout and stdin stay the caller's, and pacman's stderr is passed on to the
+    caller AS IT COMES (raw chunks, not lines: an interactive pacman asks its questions on stderr without
+    a newline), while the last 64 KiB are kept to look for KEYRING_TROUBLE. -> (exit code, trouble seen)"""
+    log("RUN: " + " ".join(repr(a) if (" " in a or not a) else a for a in argv))
+    try:
+        p = subprocess.Popen(argv, env=_env(), stderr=subprocess.PIPE)
+    except OSError as e:
+        say(str(e))
+        return 127, False
+    tail, fd = b"", p.stderr.fileno()
+    while True:
+        select.select([fd], [], [])
+        chunk = os.read(fd, 4096)
+        if not chunk:
+            break
+        try:
+            sys.stderr.buffer.write(chunk)
+            sys.stderr.buffer.flush()
+        except OSError:
+            pass                        # the caller went away; pacman runs to its end regardless
+        tail = (tail + chunk)[-65536:]
+    rc = p.wait()
+    return rc, bool(KEYRING_TROUBLE.search(tail.decode("utf-8", "replace")))
+
+
+def refresh_keyrings(pacman, noconfirm):
+    """pacman-key --populate, then the newest keyring package(s). The caller runs the full -Syu right after."""
+    key = P(PACMAN_KEY)
+    if os.access(key, os.X_OK):
+        run([key, "--populate", "archlinux"], capture=True)
+        if os.access(P(NYXUS_KEYRING), os.R_OK):
+            run([key, "--populate", "nyxus"], capture=True)
+    rings = [ARCH_KEYRING_PKG]
+    if run([pacman, "-Q", NYXUS_KEYRING_PKG], capture=True)[0] == 0:
+        rings.append(NYXUS_KEYRING_PKG)
+    argv = [pacman, "-Sy", "--needed"] + (["--noconfirm"] if noconfirm else []) + rings
+    rc = run(argv)[0]
+    log("keyrings %s exit %d" % (",".join(rings), rc))
+    return rc
+
+
+def valid_pkg(name):
+    return isinstance(name, str) and PKG_RE.fullmatch(name) is not None
+
+
+def pkg_list(names, what):
+    if not names:
+        die(what + " needs at least one package")
+    if len(names) > MAX_NAMES:
+        die("too many packages (%d, at most %d)" % (len(names), MAX_NAMES))
+    for n in names:
+        if not valid_pkg(n):
+            die("not a package name: %r" % n[:80])
+    seen = []
+    for n in names:
+        if n not in seen:
+            seen.append(n)
+    return seen
+
+
+# ── upgrade ──────────────────────────────────────────────────────────────────────────
+def verb_upgrade(args):
+    noconfirm = False
+    ignore = None
+    adopt = []
+    keyrings = False
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--noconfirm" and not noconfirm:
+            noconfirm = True
+        elif a == "--ignore" and ignore is None and i + 1 < len(args):
+            i += 1
+            v = args[i]
+            parts = v.split(",")
+            if len(v) > 4096 or len(parts) > MAX_IGNORE or not all(valid_pkg(p) for p in parts):
+                die("--ignore needs PKG[,PKG...] (package names only)")
+            ignore = ",".join(parts)
+        elif a == "--refresh-keyrings" and not keyrings:
+            keyrings = True
+        elif a == "--adopt" and i + 1 < len(args):
+            i += 1
+            if args[i] not in ADOPTABLE:
+                die("--adopt takes only a Nyxus package (%s)" % ", ".join(ADOPTABLE))
+            if args[i] not in adopt:
+                adopt.append(args[i])
+        else:
+            die("upgrade: unknown or repeated argument %r" % a[:80])
+        i += 1
+    pacman = need(PACMAN)
+    if adopt and os.access(P(NYXUS_KEYRING), os.R_OK) and os.access(P(PACMAN_KEY), os.X_OK):
+        # the key must be in pacman's keyring before Nyxus packages can be checked;
+        # a failure here is pacman's to report (it refuses an unknown key)
+        run([P(PACMAN_KEY), "--populate", "nyxus"], capture=True)
+    argv = [pacman, "-Syu", "--needed"]
+    if noconfirm:
+        argv.append("--noconfirm")
+    if ignore:
+        argv += ["--ignore", ignore]
+    for g in (ADOPT_GLOBS if adopt else ()):
+        argv += ["--overwrite", g]
+    argv += adopt
+    ring_rc = refresh_keyrings(pacman, noconfirm) if keyrings else 0
+    rc, trouble = run_watch(argv)
+    if rc != 0 and trouble and not keyrings:
+        say("the package signatures could not be checked with this computer's keyrings: refreshing them, then upgrading again")
+        log("upgrade exit %d with keyring trouble: refreshing the keyrings once" % rc)
+        ring_rc = refresh_keyrings(pacman, noconfirm)
+        rc, trouble = run_watch(argv)
+    log("upgrade exit %d%s" % (rc, "" if ring_rc == 0 else " (the keyring step had exited %d)" % ring_rc))
+    return rc                           # the full upgrade is what counts: it updates the keyrings too
+
+
+# ── install-bundle ───────────────────────────────────────────────────────────────────
+class AsCaller:
+    """Open the person's files with the person's rights (PKEXEC_UID / SUDO_UID), never
+    root's: a path they could not read themselves is refused, not copied."""
+
+    def __init__(self):
+        self.uid = None
+        if os.geteuid() == 0 and not ROOT:
+            raw = os.environ.get("PKEXEC_UID") or os.environ.get("SUDO_UID") or ""
+            if raw == "":
+                return                  # root itself asked (a root shell / unit): root's rights
+            if not raw.isdigit():
+                die("cannot tell who asked (PKEXEC_UID is not a number)")
+            self.uid = int(raw)
+
+    def __enter__(self):
+        if self.uid is not None and self.uid != 0:
+            import pwd
+            try:
+                pw = pwd.getpwuid(self.uid)
+            except KeyError:
+                die("the asking account %d does not exist" % self.uid)
+            self.saved = (os.getegid(), os.getgroups())
+            os.setgroups(os.getgrouplist(pw.pw_name, pw.pw_gid))
+            os.setegid(pw.pw_gid)
+            os.seteuid(self.uid)
+        return self
+
+    def __exit__(self, *exc):
+        if self.uid is not None and self.uid != 0:
+            os.seteuid(0)
+            os.setegid(self.saved[0])
+            os.setgroups(self.saved[1])
+        return False
+
+
+def is_pkg_archive(head):
+    if head[:4] == b"\x28\xb5\x2f\xfd" or head[:6] == b"\xfd7zXZ\x00" \
+            or head[:2] == b"\x1f\x8b" or head[:3] == b"BZh":
+        return True
+    return head[257:262] == b"ustar"
+
+
+def open_checked(path, limit):
+    """ONE open of `path` (no link followed, never waiting on a FIFO). Returns (fd, size)
+    or a refusal sentence. The open file's real path must be exactly `path`, so no
+    folder of the path is a link either."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | os.O_CLOEXEC)
+    except OSError as e:
+        return None, ("it is a link" if e.errno == errno.ELOOP else "it cannot be opened (%s)" % e.strerror)
+    st = os.fstat(fd)
+    if not stat.S_ISREG(st.st_mode):
+        os.close(fd)
+        return None, "it is not a plain file"
+    if st.st_size > limit:
+        os.close(fd)
+        return None, "it is too big"
+    try:
+        real = os.readlink("/proc/self/fd/%d" % fd)
+    except OSError:
+        real = ""
+    if real != path:
+        os.close(fd)
+        return None, "its path holds a link"
+    return (fd, st.st_size), None
+
+
+def copy_fd(fd, size, dst):
+    out = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    try:
+        left = size
+        while left > 0:
+            buf = os.read(fd, min(left, 1 << 20))
+            if not buf:
+                raise OSError(errno.EIO, "it changed while it was being copied")
+            view = memoryview(buf)
+            while view:
+                view = view[os.write(out, view):]
+            left -= len(buf)
+    finally:
+        os.close(out)
+
+
+def verify_trusted(gpg, pkg, sig):
+    """None if SIG is a good, detached, binary signature of PKG made by a key that is TRUSTED
+    (fully or ultimately) in pacman's own keyring; else the reason. Reads gpg's status lines."""
+    try:
+        with open(sig, "rb") as fh:
+            if b"BEGIN PGP SIGNATURE" in fh.read(4096):
+                return "armored signatures are not accepted"
+    except OSError as e:
+        return "cannot read the signature: %s" % (e.strerror or e)
+    rc, out, err = run([gpg, "--homedir", P(PACMAN_GNUPG), "--no-permission-warning", "--batch",
+                        "--status-fd", "1", "--verify", sig, pkg], capture=True)
+    lines = out.splitlines()
+    if rc != 0:
+        return "gpg says the signature does not verify (exit %d)" % rc
+    if not any(l.startswith("[GNUPG:] VALIDSIG ") for l in lines):
+        return "no valid signature"
+    if any(l.startswith("[GNUPG:] REVKEYSIG") or l.startswith("[GNUPG:] EXPKEYSIG")
+           or l.startswith("[GNUPG:] EXPSIG") for l in lines):
+        return "the key or signature is expired or revoked"
+    if not any(l.startswith("[GNUPG:] TRUST_FULLY") or l.startswith("[GNUPG:] TRUST_ULTIMATE") for l in lines):
+        return "the signing key is not trusted in the pacman keyring"
+    return None
+
+
+def verb_install_bundle(args):
+    noconfirm = False
+    files = []
+    for a in args:
+        if a == "--noconfirm" and not noconfirm and not files:
+            noconfirm = True
+        else:
+            files.append(a)
+    if not files:
+        die("install-bundle needs at least one package file")
+    if len(files) > MAX_FILES:
+        die("too many package files (%d, at most %d)" % (len(files), MAX_FILES))
+    for f in files:
+        if not isinstance(f, str) or FILE_RE.fullmatch(f) is None \
+                or "/../" in f or "/./" in f or "//" in f or f.startswith("/-"):
+            die("not an absolute package file path: %r" % f[:120])
+    if len(set(files)) != len(files):
+        die("the same package file is named twice")
+    pacman = need(PACMAN)
+    base = P(TMPBASE)
+    if not os.path.isdir(base):
+        die("missing: " + TMPBASE, 3)
+    work = tempfile.mkdtemp(prefix="nyxus-bundle-", dir=base)    # 0700, owned by root
+    try:
+        copies = []
+        with AsCaller():
+            opened = []
+            try:
+                for f in files:
+                    got, why = open_checked(f, MAX_PKG_BYTES)
+                    if why:
+                        die("%s: %s; nothing was installed" % (f, why))
+                    opened.append((f, got))
+                    head = os.pread(got[0], 512, 0)
+                    if not is_pkg_archive(head):
+                        die("%s: it is not a package archive; nothing was installed" % f)
+                    if not os.path.lexists(f + ".sig"):
+                        die("%s has no detached signature (%s.sig beside it); unsigned package files are not "
+                            "installed; nothing was installed" % (f, os.path.basename(f)))
+                    sig, why = open_checked(f + ".sig", MAX_SIG_BYTES)
+                    if why:
+                        die("%s.sig: %s; nothing was installed" % (f, why))
+                    opened.append((f + ".sig", sig))
+            except SystemExit:
+                for _, g in opened:
+                    if g:
+                        os.close(g[0])
+                raise
+        # copies are written as root, into root's private folder, from the files the
+        # caller opened above (the names are never looked up again)
+        for n, (name, got) in enumerate(opened):
+            if got is None:
+                continue
+            dst = os.path.join(work, "%03d-%s" % (n // 2, os.path.basename(name)))
+            try:
+                copy_fd(got[0], got[1], dst)
+            except OSError as e:
+                die("%s: it could not be copied (%s); nothing was installed" % (name, e.strerror or e))
+            finally:
+                os.close(got[0])
+            if not name.endswith(".sig"):
+                copies.append(dst)
+        gpg = need(GPG)
+        if not os.path.isdir(P(PACMAN_GNUPG)):
+            die("missing: " + PACMAN_GNUPG, 3)
+        for c in copies:
+            why = verify_trusted(gpg, c, c + ".sig")
+            if why:
+                log("install-bundle: signature check failed for %s: %s" % (os.path.basename(c), why))
+                die("the signature of %s is not good and trusted in the pacman keyring (%s); nothing was installed"
+                    % (os.path.basename(c)[4:], why))
+        argv = [pacman, "-U"]
+        if noconfirm:
+            argv.append("--noconfirm")
+        argv += copies
+        rc = run(argv)[0]
+        log("install-bundle exit %d (%d files)" % (rc, len(copies)))
+        return rc
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+# ── remove-orphans ───────────────────────────────────────────────────────────────────
+def verb_remove_orphans(args):
+    names = pkg_list(list(args), "remove-orphans")
+    pacman = need(PACMAN)
+    rc, out, err = run([pacman, "-Qdtq"], capture=True)
+    if rc not in (0, 1):                # pacman -Qdtq exits 1 when there is none
+        die("could not list unused packages (pacman exit %d): %s" % (rc, (err or "").strip()[-200:]), 4)
+    orphans = set(out.split())
+    gone = [n for n in names if n not in orphans]
+    if gone:
+        die("not an unused package (any more): %s; nothing was removed" % ", ".join(gone[:8]))
+    rc = run([pacman, "-Rns", "--noconfirm", "--"] + names)[0]
+    log("remove-orphans exit %d (%d packages)" % (rc, len(names)))
+    return rc
+
+
+def main(argv):
+    if not argv or argv[0] not in VERBS:
+        die("usage: nyxus-updater-helper upgrade [--noconfirm] [--ignore PKG,...] [--adopt PKG]... | "
+            "install-bundle [--noconfirm] FILE... | remove-orphans PKG...")
+    for a in argv:
+        if not isinstance(a, str) or "\x00" in a or len(a) > 4096:
+            die("argument too long or not text")
+    os.umask(0o022)
+    verb, rest = argv[0], argv[1:]
+    log("VERB %s (%d args) uid=%s pkexec_uid=%s" % (verb, len(rest), os.getuid(),
+                                                    os.environ.get("PKEXEC_UID", "-")))
+    if verb == "upgrade":
+        return verb_upgrade(rest)
+    if verb == "install-bundle":
+        return verb_install_bundle(rest)
+    return verb_remove_orphans(rest)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

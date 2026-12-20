@@ -1,0 +1,57 @@
+#!/usr/bin/bash -p
+# nyxus-guest-create — confined Guest account (not an administrator).
+#
+# TRK-3161. Calamares already makes the first user a wheel/sudo admin.
+# This script adds a SECOND account named `guest` with no wheel/sudo,
+# empty password (passwd -d), home 0700. It does not start the remote-login
+# daemon, does
+# NOT add greetd [initial_session], and does NOT change the look-seat.
+# Re-greet lists passwd users; a dedicated Guest button on the greeter
+# is TRK-3162 (unproven — do not patch the greeter from this lane).
+#
+# Idempotent. Root only (pkexec).
+set -euo pipefail
+
+# ── P1-8 / F-D5-01 (T-0050): this tool is run as root, so it trusts nothing from the caller's environment ─────
+# pkexec hands over a minimal environment; sudo, su or a root shell may not. `bash -p` (the first line) reads no
+# start-up file and no function from the environment, and under REAL root (uid 0 in the initial user namespace;
+# $EUID, not `id`, which would be looked up in the caller's PATH) programs are looked up in the system folders
+# only. Same rule as the helpers in libexec/. An unprivileged test run keeps its own PATH.
+_nyx_real_root() {
+  (( EUID == 0 )) || return 1
+  local m; m=$(< /proc/self/uid_map) || return 0
+  [[ "$m" =~ ^[[:space:]]*0[[:space:]]+0[[:space:]]+4294967295 ]]
+}
+if _nyx_real_root; then PATH='/usr/sbin:/usr/bin:/sbin:/bin'; export PATH; fi
+
+if [[ "$(id -u)" -ne 0 ]]; then
+  printf 'nyxus-guest-create: needs administrator access (pkexec)\n' >&2
+  exit 1
+fi
+
+if id -u guest >/dev/null 2>&1; then
+  printf 'guest already exists\n'
+  id guest
+  printf 'groups: %s\n' "$(id -Gn guest 2>/dev/null || true)"
+  if id -nG guest 2>/dev/null | grep -Eq '(^|[[:space:]])(wheel|sudo)([[:space:]]|$)'; then
+    printf 'nyxus-guest-create: guest is in wheel/sudo — refusing to leave it that way\n' >&2
+    gpasswd -d guest wheel 2>/dev/null || true
+    gpasswd -d guest sudo 2>/dev/null || true
+  fi
+  exit 0
+fi
+
+useradd -m -s /bin/bash -c "Guest" guest
+passwd -d guest >/dev/null
+gpasswd -d guest wheel 2>/dev/null || true
+gpasswd -d guest sudo 2>/dev/null || true
+chmod 0700 /home/guest
+loginctl disable-linger guest 2>/dev/null || true
+
+if id -nG guest 2>/dev/null | grep -Eq '(^|[[:space:]])(wheel|sudo)([[:space:]]|$)'; then
+  printf 'nyxus-guest-create: guest still in wheel/sudo after create\n' >&2
+  exit 2
+fi
+
+printf 'created guest — not an administrator; greeter lists passwd users\n'
+exit 0

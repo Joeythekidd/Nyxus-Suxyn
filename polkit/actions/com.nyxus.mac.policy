@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC
+ "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!-- NYXUS MAC address polkit policy   rev 2026-12-18 (P1-8 part B, T-0035)
+
+     Every action here names ONE program, the fixed-verb root helper
+     /usr/local/libexec/nyxus-mac-root,
+     and ONE verb of it (org.freedesktop.policykit.exec.argv1). Each is
+     auth_admin: one password is good for one change, never kept for five minutes.
+
+     Before T-0035 (PRP-0028), nyxus-mac-randomize piped a NetworkManager snippet
+     into pkexec sh and ran pkexec sh for one interface. The helper now writes the
+     snippet from a fixed table and takes only a checked interface name.
+
+     Element order is the DTD's: description, message, icon_name, defaults,
+     annotate. (No double hyphen anywhere in this comment: XML forbids it.)
+-->
+<policyconfig>
+  <vendor>Nyxus Suxyn</vendor>
+  <vendor_url>https://github.com/Joeythekidd/Nyxus-Suxyn</vendor_url>
+
+  <action id="com.nyxus.mac.mode">
+    <description>Change how network hardware addresses are randomised</description>
+    <message>Authentication is required to change how network hardware addresses are randomised</message>
+    <icon_name>network-wireless</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-mac-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">mode</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+
+  <action id="com.nyxus.mac.once">
+    <description>Give a network device a new random hardware address</description>
+    <message>Authentication is required to give a network device a new random hardware address</message>
+    <icon_name>network-wireless</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/nyxus-mac-root</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">once</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

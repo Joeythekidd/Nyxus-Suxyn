@@ -1,0 +1,33 @@
+/* Colours come only from tokens.css (generated from chromium/theme/manifest.json by build-newtab.sh). */
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: radial-gradient(120% 90% at 50% -10%, var(--section) 0%, var(--ground) 55%);
+  color: var(--text); font: 15px/1.4 "Inter", system-ui, sans-serif;
+  display: flex; justify-content: center;
+}
+main { width: min(760px, 92vw); padding-top: 11vh; display: flex; flex-direction: column; gap: 34px; }
+.clock { text-align: center; }
+.time { font-size: 84px; font-weight: 300; letter-spacing: 2px; font-variant-numeric: tabular-nums; }
+.date { color: var(--muted); letter-spacing: 3px; text-transform: uppercase; font-size: 13px; margin-top: 4px; }
+.search { display: flex; align-items: center; gap: 12px; background: var(--section); border: 1px solid var(--edge);
+  border-radius: 14px; padding: 0 18px; height: 52px; transition: border-color .15s, box-shadow .15s; }
+.search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.search svg { width: 20px; height: 20px; fill: none; stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.search input { flex: 1; background: none; border: 0; outline: 0; color: var(--text); font: inherit; font-size: 17px; min-width: 0; }
+.search input::placeholder { color: var(--muted); }
+h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.tile { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px 14px; min-width: 0;
+  background: var(--section); border: 1px solid var(--edge); border-radius: 12px; color: var(--text); text-decoration: none;
+  transition: border-color .12s, background .12s, transform .08s; }
+.tile:hover, .tile:focus-visible { border-color: var(--accent); background: var(--section-hover); outline: 0; }
+.tile:active { transform: scale(.98); background: var(--accent-soft); }
+.tile img { width: 24px; height: 24px; border-radius: 6px; flex: none; }
+.tile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.pin { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none;
+  color: var(--muted); cursor: pointer; opacity: 0; font-size: 13px; }
+.tile:hover .pin, .tile:focus-within .pin, .pin.on { opacity: 1; }
+.pin.on { color: var(--accent); }
+.pin:hover { background: var(--accent-soft); color: var(--text); }
+.empty { color: var(--muted); margin: 4px 0 0; }

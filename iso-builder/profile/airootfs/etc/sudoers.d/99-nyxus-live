@@ -1,0 +1,20 @@
+# LIVE-ONLY — Calamares shellprocess deletes this on install.
+#
+# THE 99- PREFIX IS LOAD-BEARING. DO NOT RENUMBER THIS FILE.
+#
+# sudo reads /etc/sudoers.d in lexicographic order and, when more than one
+# rule matches, THE LAST MATCH WINS. nyx is in wheel (wheel:x:998:nyx), so
+# 10-wheel's `%wheel ALL=(ALL:ALL) ALL` also matches this user. While this
+# file was named 10-nyxus-live it sorted BEFORE 10-wheel, so the password-
+# required wheel rule overrode the NOPASSWD grant below and the live user
+# was prompted for a password anyway. sudo itself reported both rules, in
+# the losing order, on the 2026.09.18 ISO:
+#
+#     User nyx may run the following commands on suxyn:
+#         (ALL : ALL) NOPASSWD: ALL     <- this file
+#         (ALL : ALL) ALL               <- 10-wheel, sorted later, won
+#
+# Renaming it to 99- puts it last, so the NOPASSWD grant is the final match.
+# Anything added to sudoers.d that sorts after 99- will silently take this
+# behaviour away again.
+nyx ALL=(ALL:ALL) NOPASSWD: ALL

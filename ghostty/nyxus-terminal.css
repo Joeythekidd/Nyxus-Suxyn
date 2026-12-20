@@ -1,0 +1,47 @@
+/* NYXUS terminal chrome (Q-022): the tab bar in the Nyxus look. Loaded by ghostty's gtk-custom-css.
+   Every colour is a Theme token (Theme.qml, the one ICE look):
+     surfaceBase #040b0e · elevatedBase #071318 · textBase #edf1ff · textDimBase #a8aecc
+     copper #D96B3C · copperGlow #F2955F
+     lookSeam #2E92E8 (iceLayer[4]) at the alpha ladder: aRule 0.45 (divider), aWash 0.10 (hover
+     fill), aRim 0.22 (pressed fill)  ->  rgba(46, 146, 232, a) */
+tabbar .box, tabbar > revealer > box {
+  background-color: #040b0e;
+  border-bottom: 1px solid rgba(46, 146, 232, 0.45);
+}
+tabbar tab {
+  color: #a8aecc;
+  border-radius: 8px;
+  margin: 3px 2px;
+  min-height: 30px;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+tabbar tab:hover {
+  background-color: rgba(46, 146, 232, 0.10);
+  color: #edf1ff;
+}
+tabbar tab:selected {
+  background-color: #071318;
+  color: #edf1ff;
+  box-shadow: inset 0 -2px #D96B3C;
+}
+tabbar tab:active {
+  background-color: rgba(46, 146, 232, 0.22);
+}
+tabbar tab .tab-close-button, tabbar tab button.flat {
+  color: #a8aecc;
+  border-radius: 6px;
+}
+tabbar tab button.flat:hover {
+  background-color: rgba(46, 146, 232, 0.22);
+  color: #edf1ff;
+}
+tabbar .start-action, tabbar .end-action {
+  background-color: #040b0e;
+}
+tabbar button.flat {
+  color: #D96B3C;
+}
+tabbar button.flat:hover {
+  background-color: rgba(46, 146, 232, 0.10);
+  color: #F2955F;
+}

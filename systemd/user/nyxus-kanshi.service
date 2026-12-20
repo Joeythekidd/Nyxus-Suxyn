@@ -1,0 +1,61 @@
+[Unit]
+Description=NYXUS display-arrangement profiles (kanshi)
+Documentation=man:kanshi(1)
+
+# ★ THE CONDITION IS THE WHOLE SAFETY ARGUMENT OF THIS UNIT. WIP-503.
+#
+#   kanshi with no config has no profiles, and kanshi is not something this
+#   build should run at somebody who has one screen and never docks. This
+#   unit therefore does nothing at all until the person presses "Remember
+#   this arrangement" in Settings ▸ Displays, which is the only thing in
+#   the build that writes that file.
+#
+#   That is not a nicety. Settings ▸ Displays already persists ONE
+#   arrangement to ~/.config/hypr/nyxus-monitors.conf and that path works
+#   and is what everybody gets. kanshi, once running, drives the outputs
+#   through wlr-output-management and takes precedence over those lines
+#   whenever a profile matches. So a kanshi that started unbidden would
+#   quietly become the authority over a mechanism the person never asked to
+#   replace. ConditionPathExists makes "you never asked for this" a state
+#   systemd enforces rather than a promise a comment makes.
+ConditionPathExists=%h/.config/kanshi/config
+
+# Ordering only, and inert today — nothing on this build pushes
+# graphical-session.target. Same note as nyxus-crashd.service.
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/kanshi
+# kanshi refuses to start on a config it cannot parse, which is the
+# behaviour we want: a bad profile is a FAILED unit that Settings ▸
+# Displays reads back and reports, not a daemon that runs and silently
+# arranges nothing.
+Restart=on-failure
+RestartSec=5
+StandardOutput=null
+StandardError=journal
+
+[Install]
+# ⚠ default.target, NOT graphical-session.target. WIP-529 / GAP-943; the
+# full argument is in nyxus-crashd.service's [Install] block.
+#
+# ⚠ AND THE HONEST CAVEAT FOR THIS ONE, WHICH DOES NOT APPLY TO THE
+#   OTHERS: unlike nyxus-crashd and nyxus-portal-watch, kanshi IS a Wayland
+#   client — it binds wlr-output-management on the compositor. WAYLAND_DISPLAY
+#   reaches the user manager from hyprland.conf's
+#   dbus-update-activation-environment line, which runs at session start,
+#   so on a normal login the variable is there before default.target is
+#   reached. If it is ever NOT there, kanshi exits and Restart=on-failure
+#   retries every 5s until it is — which is why RestartSec is short and why
+#   the unit is allowed to fail loudly rather than being made
+#   condition-guarded on the variable. This is the ONE unit in this lane
+#   whose target choice rests on that ordering rather than on needing no
+#   display at all, and it has NOT been observed starting on a booted
+#   session. See docs/BRIEF_AGENT_CH_2026-08-16.md § what is unproven.
+#
+# Enabled by a committed RELATIVE wants-symlink in the skel, for the reason
+# build-iso.sh:965 gives: the bake cannot enable against a user manager
+# that does not exist yet.
+WantedBy=default.target

@@ -1,0 +1,219 @@
+#!/usr/bin/python3 -I
+"""nyxus-locale-helper -- enables one supported locale in /etc/locale.gen and runs locale-gen.
+
+Install as root:  /usr/local/libexec/nyxus-locale-helper   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-locale-helper add LOCALE   (e.g. de_DE.UTF-8)
+                  (quickshell/SetPageLanguage.qml, "Add a language")
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.locale.policy, one action per verb
+                  (exec.path = this file, exec.argv1 = the verb), each auth_admin: one password
+                  is good for ONE change, never kept for five minutes.
+
+Why it exists (P1-8 part B, 2026-12-18): Settings -> Language used two elevations,
+`pkexec tee -a /etc/locale.gen` with the line on stdin (one password = append ANY text to a root
+file) and then `pkexec locale-gen`. Now ONE elevation, and the root side decides what is written:
+the line "LOCALE UTF-8" must appear verbatim in /usr/share/i18n/SUPPORTED (read HERE, as root).
+A commented "#LOCALE UTF-8" line is uncommented in place; otherwise the line is appended. The
+file is rewritten through a temp file beside it (O_EXCL), keeping its owner and mode, renamed
+over it; it may not be a symlink. Then /usr/bin/locale-gen, bounded by 280 s.
+No option pass-through, no file body and no file path from the caller, no shell; absolute tool
+paths, a fixed minimal environment. -I = no user site, no PYTHON* variables.
+
+Exit: 0 enabled and generated · 2 refused / bad arguments (nothing written) · 3 locale-gen or
+SUPPORTED is missing · 4 could not write (nothing replaced) · 6 written, but locale-gen failed
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path with <dir>
+(and the tools run from <dir>/usr/bin); REFUSED for real root (uid 0 in the initial user
+namespace). Under real root this file also refuses to run unless it is root-owned and not
+group/other-writable. The scaffold from _real_root to write_atomic is byte-identical to
+nyxus-usbguard-root's (tests/test_p1_8b_helpers.py checks it).
+"""
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+SUPPORTED = "/usr/share/i18n/SUPPORTED"
+LOCALE_GEN = "/etc/locale.gen"
+LOCALEGEN = "/usr/bin/locale-gen"
+LOG = "/var/log/nyxus/locale-helper.log"
+LOCALE_RE = re.compile(r"^[A-Za-z]{2,3}(_[A-Z]{2})?(\.UTF-8)?(@[A-Za-z0-9]+)?$")
+NAME = 'nyxus-locale-helper'
+
+
+def _real_root():
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT is refused for real root\n")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT must be an existing absolute dir\n")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+
+
+def P(path):
+    return ROOT + path
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(P(LOG)), mode=0o755, exist_ok=True)
+        with open(P(LOG), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg))
+    except OSError as e:
+        sys.stderr.write("%s: log not written: %s\n" % (NAME, e))
+
+
+def die(msg, code=2):
+    sys.stderr.write(NAME + ": " + msg + "\n")
+    log("REFUSED: " + msg.replace("\n", " "))
+    sys.exit(code)
+
+
+def self_check():
+    """Real root only: this file must be root's and writable by nobody else."""
+    if not _real_root():
+        return
+    try:
+        st = os.stat(os.path.realpath(__file__))
+    except OSError as e:
+        die("cannot stat myself: %s" % e)
+    if st.st_uid != 0 or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        die("refusing to run as root from a file that is not root-owned or is group/other-writable")
+
+
+def run(argv, capture=False):
+    log("RUN: " + " ".join(argv))
+    env = {"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}     # test mode: the stand-ins only
+    try:
+        p = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, timeout=120,
+                           stdout=subprocess.PIPE if capture else None, text=True)
+        return p.returncode, (p.stdout if capture else "")
+    except subprocess.TimeoutExpired:
+        sys.stderr.write("%s did not answer within two minutes\n" % argv[0])
+        return 124, ""
+    except OSError as e:
+        sys.stderr.write("%s could not be started: %s\n" % (argv[0], e))
+        return 127, ""
+
+
+def plain_target(path):
+    """The file and its directory exist and are not symlinks; the file is a regular file (or absent)."""
+    d = os.path.dirname(path)
+    try:
+        if stat.S_ISLNK(os.lstat(d).st_mode) or not stat.S_ISDIR(os.stat(d).st_mode):
+            die("%s is a symlink or not a directory" % d[len(ROOT):])
+    except OSError:
+        die("%s is missing" % d[len(ROOT):])
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(st.st_mode):
+        die("%s is a symlink or not a regular file" % path[len(ROOT):])
+    return st
+
+
+def write_atomic(path, text, mode, like=None):
+    """Temp file beside PATH (O_EXCL, 0600), fsync, owner/mode, rename over PATH."""
+    d = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if _real_root():
+            os.chown(tmp, like.st_uid if like else 0, like.st_gid if like else 0)
+        os.chmod(tmp, mode)
+        os.rename(tmp, path)
+    except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        die("could not write %s: %s (nothing replaced)" % (path[len(ROOT):], e), 4)
+
+
+def main(argv):
+    self_check()
+    os.umask(0o022)
+    if len(argv) != 2 or argv[0] != "add":
+        die("usage: %s add LOCALE" % NAME)
+    name = argv[1]
+    if not LOCALE_RE.match(name):
+        die("%r is not a locale name" % name)
+    line = name + " UTF-8"
+    try:
+        with open(P(SUPPORTED), encoding="utf-8") as f:
+            supported = set(l.strip() for l in f)
+    except OSError as e:
+        die("cannot read %s: %s" % (SUPPORTED, e), 3)
+    if line not in supported:
+        die("%r is not in %s" % (line, SUPPORTED))
+    if not os.access(P(LOCALEGEN), os.X_OK):
+        die("missing: " + LOCALEGEN, 3)
+    st = plain_target(P(LOCALE_GEN))
+    text = ""
+    if st is not None:
+        try:
+            with open(P(LOCALE_GEN), encoding="utf-8") as f:
+                text = f.read()
+        except OSError as e:
+            die("cannot read %s: %s" % (LOCALE_GEN, e))
+    rows = text.split("\n")
+    if line in (r.strip() for r in rows):
+        changed = False
+    else:
+        changed = True
+        for i, r in enumerate(rows):
+            if re.fullmatch(r"#\s*" + re.escape(line) + r"\s*", r):
+                rows[i] = line
+                break
+        else:
+            if rows and rows[-1] == "":
+                rows[-1:] = [line, ""]
+            else:
+                rows += [line, ""]
+    log("ADD %s (%s) pkexec_uid=%s" % (line, "enable" if changed else "already enabled",
+                                        os.environ.get("PKEXEC_UID", "-")))
+    if changed:
+        write_atomic(P(LOCALE_GEN), "\n".join(rows), stat.S_IMODE(st.st_mode) if st else 0o644, st)
+    try:
+        p = subprocess.run([P(LOCALEGEN)], env={"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"},
+                           stdin=subprocess.DEVNULL, timeout=280)
+        rc = p.returncode
+    except subprocess.TimeoutExpired:
+        rc = 124
+    except OSError as e:
+        sys.stderr.write("locale-gen could not be started: %s\n" % e)
+        rc = 127
+    if rc != 0:
+        sys.stderr.write("%s is enabled in /etc/locale.gen, but locale-gen exited %d\n" % (line, rc))
+        log("locale-gen exited %d" % rc)
+        return 6
+    print("added: " + line)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

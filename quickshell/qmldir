@@ -1,0 +1,644 @@
+# Nyxus Suxyn shell — type manifest.
+#
+# Quickshell auto-discovers `pragma Singleton` files in the config directory at
+# runtime, so the shell ran fine without this. Tooling did not: with no qmldir,
+# qmllint cannot resolve Theme or Bus, so every `Theme.textMuted` came back as
+# "Member not found" and the real problems were buried in dozens of false ones.
+#
+# Declaring the types here makes `qmllint shell/*.qml` a usable gate — which is
+# one of the reasons Quickshell was chosen over eww in the first place
+# (docs/SHELL_FRAMEWORK_EVALUATION_2026-08-02.md §4.3: a headless lint that
+# catches the misspelled-property class of defect without a bake).
+#
+# ADD NEW FILES HERE. ⚠ Once a qmldir exists, Qt turns OFF implicit
+# same-directory type registration — a component missing from this list does
+# NOT load at runtime ("X is not a type" at the use site), and it is invisible
+# to the linter. Proven live 2026-08-03: Swirl.qml loaded fine in a bare test
+# directory and failed in the shell until it was declared here.
+module nyxus
+
+singleton Theme 1.0 Theme.qml
+singleton Bus   1.0 Bus.qml
+singleton Run   1.0 Run.qml
+singleton Sys   1.0 Sys.qml
+singleton Beat  1.0 Beat.qml
+singleton Prefs 1.0 Prefs.qml
+# TRK-3818 — the tape's armed-ness. Its own file, not a Prefs key, so the
+# bar's toggle never makes the shell a second writer of settings.json.
+singleton TapeState 1.0 TapeState.qml
+singleton Tasks 1.0 Tasks.qml
+singleton Reminders 1.0 Reminders.qml
+singleton CalSync 1.0 CalSync.qml
+singleton Holidays 1.0 Holidays.qml
+singleton Menu  1.0 Menu.qml
+singleton SettingsStore   1.0 SettingsStore.qml
+singleton SettingsCatalog 1.0 SettingsCatalog.qml
+# Live diagnostic bus for the Settings calibration rack (right pane).
+singleton DiagnosticBus   1.0 DiagnosticBus.qml
+# GENERATED — scripts/gen-settings-index.py, gated by audit 13w60.
+singleton SettingsIndex   1.0 SettingsIndex.qml
+singleton UsbWatch        1.0 UsbWatch.qml
+# phone-hub-1211 — phones on the cable (toast, trust, backup, import, browse); Settings ▸ Phone is its surface.
+singleton PhoneHub        1.0 PhoneHub.qml
+PhoneSheet       1.0 PhoneSheet.qml
+PhoneSlot        1.0 PhoneSlot.qml
+PhoneTile        1.0 PhoneTile.qml
+PhoneWell        1.0 PhoneWell.qml
+PhoneRaised      1.0 PhoneRaised.qml
+PhoneLamp        1.0 PhoneLamp.qml
+PhoneGroove      1.0 PhoneGroove.qml
+PhoneT           1.0 PhoneT.qml
+PhoneLabel       1.0 PhoneLabel.qml
+PhoneDigits      1.0 PhoneDigits.qml
+PhoneArt         1.0 PhoneArt.qml
+PhoneHero        1.0 PhoneHero.qml
+PhoneReading     1.0 PhoneReading.qml
+PhoneRail        1.0 PhoneRail.qml
+PhoneRailRow     1.0 PhoneRailRow.qml
+PhoneTrustSheet  1.0 PhoneTrustSheet.qml
+PhoneImportSheet 1.0 PhoneImportSheet.qml
+PhoneFilesSheet  1.0 PhoneFilesSheet.qml
+singleton BatteryWatch    1.0 BatteryWatch.qml
+singleton LinkWatch       1.0 LinkWatch.qml
+singleton NetWatch        1.0 NetWatch.qml
+NetQr            1.0 NetQr.qml
+singleton NearbyShare     1.0 NearbyShare.qml
+singleton BtScan          1.0 BtScan.qml
+singleton RecordWatch     1.0 RecordWatch.qml
+singleton PrivacyWatch    1.0 PrivacyWatch.qml
+singleton UpdateWatch     1.0 UpdateWatch.qml
+singleton UpdateReport    1.0 UpdateReport.qml
+singleton DiskGuardian    1.0 DiskGuardian.qml
+singleton SessionRestore  1.0 SessionRestore.qml
+singleton HyprApply       1.0 HyprApply.qml
+# to-do S2 — re-applies the user's own Hyprland binds at start and after a reload.
+singleton UserBinds       1.0 UserBinds.qml
+# WIP-700 — what the living paint knows about the machine (load → warmth, a
+# finished Hemera scan → one swell). Swirl.qml defaults its ramp through it.
+singleton PaintMood       1.0 PaintMood.qml
+# WIP-704 — the emoji table. Data only; EmojiPicker.qml is the surface.
+singleton EmojiData       1.0 EmojiData.qml
+# 2026-08-20 — optional pointer trail. Singleton samples hyprctl once;
+# PointerTrail is the Overlay. Off means the Variants model is empty.
+singleton PointerCursor   1.0 PointerCursor.qml
+# TRK-2600..2604 — the media/MPRIS helper. Selection that does not drop an
+# AUDIBLE player just because its Metadata dict is empty (the 2026-08-22
+# chromium defect). MediaCrest and LockMedia read this; Sys.qml is untouched.
+singleton MediaSource     1.0 MediaSource.qml
+
+Bar           1.0 Bar.qml
+BarSeam       1.0 BarSeam.qml
+BarSpectrum   1.0 BarSpectrum.qml
+BarUnderlay   1.0 BarUnderlay.qml
+BorderPulse   1.0 BorderPulse.qml
+BuildPace   1.0 BuildPace.qml
+singleton FacePace 1.0 FacePace.qml
+CardLoader  1.0 CardLoader.qml
+FirstFrame  1.0 FirstFrame.qml
+ContextMenu   1.0 ContextMenu.qml
+SidePanel     1.0 SidePanel.qml
+FlipPlate     1.0 FlipPlate.qml
+Frame         1.0 Frame.qml
+Frost         1.0 Frost.qml
+Condition     1.0 Condition.qml
+Launcher      1.0 Launcher.qml
+Clock         1.0 Clock.qml
+UsbDock       1.0 UsbDock.qml
+PullGlance    1.0 PullGlance.qml
+DropGlance    1.0 DropGlance.qml
+PowerMenu     1.0 PowerMenu.qml
+SessionEnd    1.0 SessionEnd.qml
+SecurityScreen 1.0 SecurityScreen.qml
+PolkitSheet   1.0 PolkitSheet.qml
+BtPair        1.0 BtPair.qml
+TaskView      1.0 TaskView.qml
+Toasts        1.0 Toasts.qml
+# B2-c 2026-08-17 — the volume OSD. §4.12 named it, §6 listed it, and it had
+# not existed since the eww excision took it out on 2026-08-03.
+Osd           1.0 Osd.qml
+# TRK-1700..1702 — THE ROOMS. `Rooms` is the singleton that owns the one
+# cell->workspace formula and every piece of state; `RoomGrid` is the one
+# drawing of the grid (the HUD map and the Settings page both use it);
+# `Station` is the HUD itself — map, arrival plate, `house` IPC fast path.
+singleton Rooms 1.0 Rooms.qml
+RoomGrid      1.0 RoomGrid.qml
+Station       1.0 Station.qml
+PointerTrail  1.0 PointerTrail.qml
+MediaCrest    1.0 MediaCrest.qml
+# TRK-2605 — the media icon family. 16-grid geometry, 1.4 stroke, `color`
+# inherited from the call site. Replaces four emoji codepoints on the lock
+# strip and the Nerd Font private-use glyphs on the Crest.
+MediaGlyph    1.0 MediaGlyph.qml
+ChipGlyph     1.0 ChipGlyph.qml
+# TRK-4221 · the media app's art surface and its visualiser. MediaArt draws
+# the generated sleeve for the 14 tracks that genuinely carry no picture
+# block; MediaViz reads Beat.spectrum and goes STILL on silence.
+MediaArt      1.0 MediaArt.qml
+MediaViz      1.0 MediaViz.qml
+RecordHud     1.0 RecordHud.qml
+PrivacyPill   1.0 PrivacyPill.qml
+Starlight     1.0 Starlight.qml
+Starlight3D   1.0 Starlight3D.qml
+Headliner     1.0 Headliner.qml
+# 2026-08-17 — the Starlight as an ITEM, so the desktop window, the lock surface
+# and the screensaver can all wear it. A PanelWindow cannot be parented into an
+# item tree, which is why the drawing half had to come out of Headliner.qml.
+HeadlinerSky  1.0 HeadlinerSky.qml
+# TRK-3082 — overlay popups crop this under the glass so they mix like
+# WidgetChip (Bottom layer over the sky), not like a hole over windows.
+SkyBehind     1.0 SkyBehind.qml
+# 2026-08-17 — the idle screensaver (owner commission). Not a program: the old
+# one was `/usr/local/bin/nyxus-screensaver`, which is not installed on the
+# owner's machine at all. See the header for the two measured reasons it never
+# appeared.
+Screensaver   1.0 Screensaver.qml
+SkyConstellations 1.0 SkyConstellations.qml
+Lock          1.0 Lock.qml
+# proc-isolation 2026-12-05: the main shell's read-only mirror of the lock process (lock-shell.qml).
+LockState     1.0 LockState.qml
+GlyphTrack    1.0 GlyphTrack.qml
+StarTrack     1.0 StarTrack.qml
+LockWeather   1.0 LockWeather.qml
+LockEarth     1.0 LockEarth.qml
+LockMoon      1.0 LockMoon.qml
+LockGround    1.0 LockGround.qml
+# The third lock scene (owner ruling 2026-09-05). LockEarth above is NOT
+# replaced by it — scenes are mutually exclusive and both stay selectable.
+LockOcular    1.0 LockOcular.qml
+# GENERATED — tools/ocular/mkconstellation.py, arc-length sampled off the
+# mark's own SVG outline. Do not hand-edit the coordinates.
+singleton ConstellationData 1.0 ConstellationData.qml
+LockDay     1.0 LockDay.qml
+LockMedia     1.0 LockMedia.qml
+LockNotes     1.0 LockNotes.qml
+LiveWall      1.0 LiveWall.qml
+MonthCalendar 1.0 MonthCalendar.qml
+CellMeter     1.0 CellMeter.qml
+CellSpark     1.0 CellSpark.qml
+MeterRow      1.0 MeterRow.qml
+TempMeters    1.0 TempMeters.qml
+Swirl         1.0 Swirl.qml
+SwirlChip     1.0 SwirlChip.qml
+Pane          1.0 Pane.qml
+PageLoader    1.0 PageLoader.qml
+StatusPip     1.0 StatusPip.qml
+LiveMark      1.0 LiveMark.qml
+AppCard       1.0 AppCard.qml
+CrystalGem    1.0 CrystalGem.qml
+MagmaAppSeal  1.0 MagmaAppSeal.qml
+# The chamfer-aware fill. A card is a STACK (floor / Pane / swell) and
+# only the Pane can cut, so the plain-Rectangle layers need this or the
+# cut corner is painted over. See CutRect.qml's header.
+CutRect       1.0 CutRect.qml
+Vitals        1.0 Vitals.qml
+Pool          1.0 Pool.qml
+Rail          1.0 Rail.qml
+ReactiveEdge  1.0 ReactiveEdge.qml
+Reflection    1.0 Reflection.qml
+# audit-0914 · TRK-4122 — `TapeLamp 1.0 TapeLamp.qml` stood here with no
+# TapeLamp.qml beside it in the repository, so a clean clone loaded a qmldir
+# naming a type it did not have and Quickshell warned on every start. The
+# file existed only in the owner's live ~/.config/quickshell, which is why it
+# was never noticed: the running machine resolved an entry that no fresh
+# checkout could.
+#
+# It is not restored, because it is not used. TRK-3830 added the lamp as a
+# file so the bar could instantiate it once per face; MediaCrest.qml later
+# absorbed the same four-state derivation inline (see its TRK-3959 block,
+# `TapeState.phase` → hot/warm), and the bar's right-click menu carries the
+# control. Nothing has written `TapeLamp {` since. An orphan type declared
+# in qmldir is a promise the build cannot keep, so the promise goes.
+# audit-0914 · TRK-4123 — MagmaSlab.qml shipped in the tree, compiled
+# against a shader that is built and present (shaders/magma.frag.qsb), and
+# the Floor build notes (archived in T-0041) named it as half of what a kiosk or a marquee is made
+# of — but it was never listed here, so `MagmaSlab { }` was "not a type" and
+# no surface could ever have used it. A component that only a document knows
+# about is not a component. Listed, so the design note is true.
+Sigil         1.0 Sigil.qml
+GlassEdge     1.0 GlassEdge.qml
+MirrorEdge    1.0 MirrorEdge.qml
+# WIP-787 — the glass material as a SURFACE (filament + focus sweep + decouple),
+# and the five-state edge that carries both edge ladders. `_glass_material` in
+# accent.json is the definition and draws nothing; these two are the consumers.
+GlassMaterial 1.0 GlassMaterial.qml
+StateEdge     1.0 StateEdge.qml
+ScrollRail    1.0 ScrollRail.qml
+Widgets       1.0 Widgets.qml
+EmojiPicker   1.0 EmojiPicker.qml
+
+# ── MASTER SETTINGS ─────────────────────────────────────────────────────
+# The window, the reusable control kit, and the pages.
+#
+# The PAGES (Set Page*.qml, written without the space) are loaded by URL from
+# Settings.qml, not by type name — see the comment on its Loader for why. They
+# are still declared here so `qmllint shell/*.qml` type-checks them; a page
+# missing from this list lints as a pile of "Member not found" against Theme
+# and SettingsStore, which is exactly the noise this file exists to remove.
+Settings        1.0 Settings.qml
+SetPage         1.0 SetPage.qml
+SetCard         1.0 SetCard.qml
+SetRow          1.0 SetRow.qml
+# TRK-1261 — the Reset row every writing page ends with.
+SetResetRow     1.0 SetResetRow.qml
+SetPickFile     1.0 SetPickFile.qml
+SetSwitch       1.0 SetSwitch.qml
+PrivacyChoice   1.0 PrivacyChoice.qml
+SetSlider       1.0 SetSlider.qml
+SetChoice       1.0 SetChoice.qml
+SetButton       1.0 SetButton.qml
+# to-do S2 — the one-line text field (Drives format form, shortcut editor, Store search).
+SetField        1.0 SetField.qml
+SetIceFace      1.0 SetIceFace.qml
+TaskFace        1.0 TaskFace.qml
+ReminderFace    1.0 ReminderFace.qml
+SetPageAbout    1.0 SetPageAbout.qml
+SetPageHealth   1.0 SetPageHealth.qml
+SetPagePending  1.0 SetPagePending.qml
+SetPageDisplay       1.0 SetPageDisplay.qml
+SetPageSound         1.0 SetPageSound.qml
+SetPageNotifications 1.0 SetPageNotifications.qml
+SetPageUpdates       1.0 SetPageUpdates.qml
+SetPageMouse         1.0 SetPageMouse.qml
+SetPageKeyboard      1.0 SetPageKeyboard.qml
+SetPageShortcuts     1.0 SetPageShortcuts.qml
+SetPageBluetooth     1.0 SetPageBluetooth.qml
+SetPageUsb           1.0 SetPageUsb.qml
+SetPagePrinters      1.0 SetPagePrinters.qml
+SetPageFonts         1.0 SetPageFonts.qml
+SetPageCursor        1.0 SetPageCursor.qml
+SetPageScreenlock    1.0 SetPageScreenlock.qml
+SetPageWallpaper     1.0 SetPageWallpaper.qml
+SetPageApps          1.0 SetPageApps.qml
+SetPagePower         1.0 SetPagePower.qml
+SetPageStorage       1.0 SetPageStorage.qml
+SetPageNetwork       1.0 SetPageNetwork.qml
+SetPageFirewall      1.0 SetPageFirewall.qml
+SetPageAppearance    1.0 SetPageAppearance.qml
+SetPageLayerLab      1.0 SetPageLayerLab.qml
+LayerLabCard         1.0 LayerLabCard.qml
+SetPageDock          1.0 SetPageDock.qml
+SetPageWidgets       1.0 SetPageWidgets.qml
+SetPageDatetime      1.0 SetPageDatetime.qml
+SetPageIdle          1.0 SetPageIdle.qml
+SetPageAccount       1.0 SetPageAccount.qml
+SetPageAccess        1.0 SetPageAccess.qml
+SetPageBackup        1.0 SetPageBackup.qml
+SetPagePrivacy       1.0 SetPagePrivacy.qml
+SetPagePermissions   1.0 SetPagePermissions.qml
+SetPageSecurity      1.0 SetPageSecurity.qml
+SetPageSecboot       1.0 SetPageSecboot.qml
+SetPageCompositor    1.0 SetPageCompositor.qml
+# TRK-1261 — Settings ▸ System ▸ Reset (schema state, dry run, reset all).
+SetPageReset         1.0 SetPageReset.qml
+# TRK-1273 — timing-budget watchdog (stall / sampled frame / timed ipc → perf.log).
+Perf          1.0 Perf.qml
+SetPageStation       1.0 SetPageStation.qml
+# TRK-3310 — the one Settings material: an OPAQUE Theme.elevated floor under
+# Start's panelMid paint + swellGround ramp. Not a window; a plain Item.
+SetSlab              1.0 SetSlab.qml
+# SetGlyph: THE system icon at any size; holds grammar 9d (<= 20 glyph alone, > 20 the disc). Lane 1.
+SetGlyph             1.0 SetGlyph.qml
+# SetAppIcon: THE app icon: the look’s icon file on the squircle plate (grammar 9c2 / 9c3). Lane 1.
+SetAppIcon           1.0 SetAppIcon.qml
+# TRK-3313 — the Settings utility hub: a DRAWER inside the Settings window
+# (profile, look stones, pinned/active apps, security posture, drives).
+# NOT a layer surface — see TRK-3260.
+# TRK-3314 — the Settings notifications drawer, inside the same window
+# (global switches, the live tracked entries, per-app allow/sound rules).
+SetNotifyFlyout      1.0 SetNotifyFlyout.qml
+
+# ── THE OTHER LANE'S COMPONENTS ──────────────────────────────────────
+# Written and used on the Alienware, not by this branch. Registered here
+# on 2026-09-06 rather than left out: this file is what makes a component
+# a TYPE (see the file header above), so a `shell/` deploy that carried
+# these .qml files without a qmldir line for each would leave them sitting
+# in the directory as non-types, failing "X is not a type" at whatever use
+# site referenced them — invisible until someone tried.
+#
+# They ARE part of this qmldir for that reason, but they are NOT wired
+# into `shell.qml` or any page from this branch, and Prefs.qml carries
+# only the keys the machine-only files themselves read (companionEnabled,
+# the layered-wall keys). Nothing changes for this build until the other
+# lane's own instantiation code (its shell.qml wiring) lands too.
+Companion     1.0 Companion.qml
+singleton HardwareCaps    1.0 HardwareCaps.qml
+SetPageHardware      1.0 SetPageHardware.qml
+SkyForeground 1.0 SkyForeground.qml
+
+# Next Cut — one FloatingWindow chrome for migrated GTK apps.
+AppWindow     1.0 AppWindow.qml
+AppSlot       1.0 AppSlot.qml
+singleton AppPolicy 1.0 AppPolicy.qml
+AppDoors      1.0 AppDoors.qml
+Notes         1.0 Notes.qml
+Calculator    1.0 Calculator.qml
+CalcDate      1.0 CalcDate.qml
+CalcGraph     1.0 CalcGraph.qml
+Media         1.0 Media.qml
+# app/media 2026-11-30 · the Media app's pages, table, grid, deck, sheets and mini player
+MediaTracks   1.0 MediaTracks.qml
+MediaGrid     1.0 MediaGrid.qml
+MediaShelf    1.0 MediaShelf.qml
+MediaHome     1.0 MediaHome.qml
+MediaDetail   1.0 MediaDetail.qml
+MediaNow      1.0 MediaNow.qml
+MediaTone     1.0 MediaTone.qml
+MediaSources  1.0 MediaSources.qml
+MediaSheets   1.0 MediaSheets.qml
+MediaDeck     1.0 MediaDeck.qml
+MediaMini     1.0 MediaMini.qml
+Files         1.0 Files.qml
+Store         1.0 Store.qml
+Reader        1.0 Reader.qml
+ReaderPdf     1.0 ReaderPdf.qml
+ReaderFlow    1.0 ReaderFlow.qml
+ReaderSide    1.0 ReaderSide.qml
+ReaderShelf   1.0 ReaderShelf.qml
+ReaderLook    1.0 ReaderLook.qml
+Editor        1.0 Editor.qml
+Mail          1.0 Mail.qml
+MailCompose   1.0 MailCompose.qml
+MailSetup     1.0 MailSetup.qml
+MailSheets    1.0 MailSheets.qml
+CalendarApp   1.0 CalendarApp.qml
+CalTimeGrid    1.0 CalTimeGrid.qml
+CalAgenda      1.0 CalAgenda.qml
+CalSheet       1.0 CalSheet.qml
+CalMiniMonth   1.0 CalMiniMonth.qml
+CalEditor      1.0 CalEditor.qml
+Viewer        1.0 Viewer.qml
+ViewerEditState 1.0 ViewerEditState.qml
+ViewerCrop     1.0 ViewerCrop.qml
+ViewerEdit     1.0 ViewerEdit.qml
+ViewerInfo     1.0 ViewerInfo.qml
+ViewerPane     1.0 ViewerPane.qml
+ViewerSaveSheet 1.0 ViewerSaveSheet.qml
+ViewerHelp     1.0 ViewerHelp.qml
+PhotosLib       1.0 PhotosLib.qml
+PhotosLibrary   1.0 PhotosLibrary.qml
+PhotosGrid      1.0 PhotosGrid.qml
+PhotosTile      1.0 PhotosTile.qml
+PhotosCards     1.0 PhotosCards.qml
+PhotosMap       1.0 PhotosMap.qml
+PhotosVideo     1.0 PhotosVideo.qml
+PhotosShow      1.0 PhotosShow.qml
+PhotosShowLayer 1.0 PhotosShowLayer.qml
+PhotosInfo      1.0 PhotosInfo.qml
+PhotosNav       1.0 PhotosNav.qml
+PhotosGlass     1.0 PhotosGlass.qml
+PhotosBtn       1.0 PhotosBtn.qml
+PhotosNotice    1.0 PhotosNotice.qml
+PhotosSliderRow 1.0 PhotosSliderRow.qml
+AppSheet       1.0 AppSheet.qml
+OcrSheet       1.0 OcrSheet.qml
+CalZoneSheet   1.0 CalZoneSheet.qml
+NoteTableSheet 1.0 NoteTableSheet.qml
+Archive       1.0 Archive.qml
+ArchiveCard    1.0 ArchiveCard.qml
+ArchivePreview 1.0 ArchivePreview.qml
+Weather       1.0 Weather.qml
+ClockApp      1.0 ClockApp.qml
+Screenshot    1.0 Screenshot.qml
+Help          1.0 Help.qml
+Welcome       1.0 Welcome.qml
+Tour          1.0 Tour.qml
+Hardware      1.0 Hardware.qml
+Sysmon        1.0 Sysmon.qml
+SetPageNotes       1.0 SetPageNotes.qml
+SetPageCalculator  1.0 SetPageCalculator.qml
+SetPageTerminal    1.0 SetPageTerminal.qml
+SetPageBrowser     1.0 SetPageBrowser.qml
+SetPageOnline  1.0 SetPageOnline.qml
+SetPageStore       1.0 SetPageStore.qml
+SetPageMedia       1.0 SetPageMedia.qml
+SetPageWeather     1.0 SetPageWeather.qml
+SetPageControl     1.0 SetPageControl.qml
+SetPageMonitor     1.0 SetPageMonitor.qml
+SetKeycap     1.0 SetKeycap.qml
+SetLink       1.0 SetLink.qml
+SetAvatar     1.0 SetAvatar.qml
+SetPageLanguage 1.0 SetPageLanguage.qml
+SetPageServices 1.0 SetPageServices.qml
+SetPageLogs   1.0 SetPageLogs.qml
+SetPageStartup 1.0 SetPageStartup.qml
+singleton HyprCompat 1.0 HyprCompat.qml
+# audit batch 3 (2026-12-02): window control by address, Alt+Tab, snapping
+singleton WinCtl 1.0 WinCtl.qml
+AltTab        1.0 AltTab.qml
+SnapPreview   1.0 SnapPreview.qml
+SnapLayouts   1.0 SnapLayouts.qml
+# 2026-12-04 (win-titlebar): Nyxus title bars for windows that have none
+singleton WinDeco 1.0 WinDeco.qml
+WinBars       1.0 WinBars.qml
+# P1-T9 (T-0031): the live mark under a bare title (sound hairline, attention dot)
+WinBarGlyph   1.0 WinBarGlyph.qml
+# to-do S2 — Settings extras
+SetPageDrives  1.0 SetPageDrives.qml
+SetPageStoreSearch 1.0 SetPageStoreSearch.qml
+
+# 2026-11-20 — WIDGET THEMES (widget-themes-20261120.html). FaceKit is the
+# palette + thresholds every themed face reads; the Face* parts are the
+# shared drawing pieces. Faces themselves live in faces/<style>/<slug>.qml
+# and are loaded by URL from Widgets.qml (they `import "../.."` for these).
+singleton FaceKit 1.0 FaceKit.qml
+FaceLabel   1.0 FaceLabel.qml
+FaceSlab    1.0 FaceSlab.qml
+FaceArc     1.0 FaceArc.qml
+FaceDisc    1.0 FaceDisc.qml
+FaceAmbient 1.0 FaceAmbient.qml
+FaceStars   1.0 FaceStars.qml
+FaceSeg7    1.0 FaceSeg7.qml
+FaceMoon    1.0 FaceMoon.qml
+FaceGlyph   1.0 FaceGlyph.qml
+FaceFluid   1.0 FaceFluid.qml
+
+# 2026-11-22 — SETTINGS REDESIGN (settings-redesign-20261122.html): instrument-first pages.
+SetPips         1.0 SetPips.qml
+SetReadout      1.0 SetReadout.qml
+SetInstWifi     1.0 SetInstWifi.qml
+SetInstLook     1.0 SetInstLook.qml
+
+# widgets-merge 2026-11-22: themed faces sit inside the layered glass
+WidgetGlass 1.0 WidgetGlass.qml
+SetEtch         1.0 SetEtch.qml
+SetRing         1.0 SetRing.qml
+SetSpark        1.0 SetSpark.qml
+SetInstGeneric  1.0 SetInstGeneric.qml
+AppInst         1.0 AppInst.qml
+# ── APP KIT (mock/app-kit, 2026-11-29) — the shared app CONTENT kit ─────────
+AppCap          1.0 AppCap.qml
+AppStat         1.0 AppStat.qml
+AppStats        1.0 AppStats.qml
+AppSummary      1.0 AppSummary.qml
+AppSeg          1.0 AppSeg.qml
+AppBar          1.0 AppBar.qml
+AppDiv          1.0 AppDiv.qml
+AppRail         1.0 AppRail.qml
+
+WidgetInst      1.0 WidgetInst.qml
+PxSnap          1.0 PxSnap.qml
+SetNum          1.0 SetNum.qml
+SetPill         1.0 SetPill.qml
+WidgetGalleryTile 1.0 WidgetGalleryTile.qml
+NyxIcon         1.0 NyxIcon.qml
+KitTip          1.0 KitTip.qml
+SetTooltip      1.0 SetTooltip.qml
+SetEmpty        1.0 SetEmpty.qml
+EmptyArt        1.0 EmptyArt.qml
+SetBatteryDay   1.0 SetBatteryDay.qml
+SetNetPath      1.0 SetNetPath.qml
+SetBanner       1.0 SetBanner.qml
+SetDisplayStage 1.0 SetDisplayStage.qml
+AppPlate        1.0 AppPlate.qml
+AppRow          1.0 AppRow.qml
+AppNav          1.0 AppNav.qml
+AppGhost        1.0 AppGhost.qml
+AppField        1.0 AppField.qml
+SurfaceFloor 1.0 SurfaceFloor.qml
+SurfaceKeeper 1.0 SurfaceKeeper.qml
+# icon tiers: AppPlate (app tier, also the old slab) + GlyphIcon (system tier)
+GlyphIcon       1.0 GlyphIcon.qml
+# SmoothRect: SDF rounded rect (needs SmoothBorder + shaders/smooth.frag.qsb); AppPlate/GlyphIcon draw with it
+SmoothBorder    1.0 SmoothBorder.qml
+SmoothRect      1.0 SmoothRect.qml
+# polish primitives (2026-11-28) — owner: polish-primitives agent
+HoverWash    1.0 HoverWash.qml
+Presence     1.0 Presence.qml
+FocusRing    1.0 FocusRing.qml
+GreetingGlow 1.0 GreetingGlow.qml
+# RESTORED 2026-11-28 by polish-primitives: be8bddb (token-floor) dropped these registrations
+WidgetColumn  1.0 WidgetColumn.qml
+WatchDial 1.0 WatchDial.qml
+WatchFace 1.0 WatchFace.qml
+# a sticky note peeled off the pad onto the desktop (Widgets.qml makes one window per note)
+StickyNote    1.0 StickyNote.qml
+PaneFine      1.0 PaneFine.qml
+CutRectFine   1.0 CutRectFine.qml
+GlassEdgeFine 1.0 GlassEdgeFine.qml
+MirrorEdgeFine 1.0 MirrorEdgeFine.qml
+SetDisc              1.0 SetDisc.qml
+SetChip              1.0 SetChip.qml
+SetHero              1.0 SetHero.qml
+SetHeroArt           1.0 SetHeroArt.qml
+SetRead              1.0 SetRead.qml
+SetLive              1.0 SetLive.qml
+SetPartBar           1.0 SetPartBar.qml
+SetPick         1.0 SetPick.qml
+SetGestureBoard 1.0 SetGestureBoard.qml
+SetStateTile         1.0 SetStateTile.qml
+SetMachinePortrait   1.0 SetMachinePortrait.qml
+SetSecuritySetup 1.0 SetSecuritySetup.qml
+SetTypeSpecimen 1.0 SetTypeSpecimen.qml
+SetFacePick 1.0 SetFacePick.qml
+SetSpeakerStage      1.0 SetSpeakerStage.qml
+SetBalance           1.0 SetBalance.qml
+SetClockFace         1.0 SetClockFace.qml
+SetIdleLine          1.0 SetIdleLine.qml
+SetStorageBar        1.0 SetStorageBar.qml
+SetMeter             1.0 SetMeter.qml
+SetDeviceTile        1.0 SetDeviceTile.qml
+SetNavTile           1.0 SetNavTile.qml
+SetRoomHero          1.0 SetRoomHero.qml
+SetRoomTile          1.0 SetRoomTile.qml
+SetTileField         1.0 SetTileField.qml
+SetTouchpadStage 1.0 SetTouchpadStage.qml
+SetIndexRow          1.0 SetIndexRow.qml
+StartSlab            1.0 StartSlab.qml
+StartCard            1.0 StartCard.qml
+FlyCard                   1.0 FlyCard.qml
+MenuCard                  1.0 MenuCard.qml
+ToastCard     1.0 ToastCard.qml
+ToastStack    1.0 ToastStack.qml
+OsdCard       1.0 OsdCard.qml
+OsdGlyph      1.0 OsdGlyph.qml
+singleton LookIcons 1.0 LookIcons.qml
+ShotHub 1.0 ShotHub.qml
+ShotEditor 1.0 ShotEditor.qml
+ShotPin 1.0 ShotPin.qml
+ShotCountdown 1.0 ShotCountdown.qml
+ShotScroll 1.0 ShotScroll.qml
+ShotPinCard 1.0 ShotPinCard.qml
+ShotCountdownCard 1.0 ShotCountdownCard.qml
+NoteRender      1.0 NoteRender.qml
+NotesTasks      1.0 NotesTasks.qml
+singleton BarGeo 1.0 BarGeo.qml
+# Q-002b — is anybody there (idle + audible music): ONE source for the samplers that rest while nobody is (the bar fog's away pause reads it too, once landed).
+singleton AwayWatch 1.0 AwayWatch.qml
+BarInlay 1.0 BarInlay.qml
+FlatInset 1.0 FlatInset.qml
+RimLight 1.0 RimLight.qml
+CrystalCap 1.0 CrystalCap.qml
+CrystalCover 1.0 CrystalCover.qml
+LitRim 1.0 LitRim.qml
+LitFill 1.0 LitFill.qml
+RoseGroove 1.0 RoseGroove.qml
+RosePearl 1.0 RosePearl.qml
+RoseWell 1.0 RoseWell.qml
+RoseFace 1.0 RoseFace.qml
+RoseRing 1.0 RoseRing.qml
+RoseAct 1.0 RoseAct.qml
+RoseEmpty 1.0 RoseEmpty.qml
+IconChip 1.0 IconChip.qml
+AppIconRule 1.0 AppIconRule.qml
+TileFall 1.0 TileFall.qml
+SigilMark 1.0 SigilMark.qml
+EdgeDissolve 1.0 EdgeDissolve.qml
+GlassBody 1.0 GlassBody.qml
+BarFiveLayer 1.0 BarFiveLayer.qml
+FogMusic 1.0 FogMusic.qml
+FogIsland 1.0 FogIsland.qml
+RecoveryBrowser 1.0 RecoveryBrowser.qml
+SeptPane       1.0 SeptPane.qml
+SeptGlassEdge  1.0 SeptGlassEdge.qml
+SeptMirrorEdge 1.0 SeptMirrorEdge.qml
+SeptCutRect    1.0 SeptCutRect.qml
+SeptSlab       1.0 SeptSlab.qml
+MatteTile 1.0 MatteTile.qml
+MatteWell 1.0 MatteWell.qml
+DeepShadow    1.0 DeepShadow.qml
+HueWash       1.0 HueWash.qml
+# theme-master-1211: the Mx kit (black on black on black, ONE light) + the two faces built on it
+MxShadow 1.0 MxShadow.qml
+MxTile 1.0 MxTile.qml
+MxWell 1.0 MxWell.qml
+MxRaised 1.0 MxRaised.qml
+MxGroove 1.0 MxGroove.qml
+MxLamp 1.0 MxLamp.qml
+MxGlow 1.0 MxGlow.qml
+MxDigits 1.0 MxDigits.qml
+MxCrystal 1.0 MxCrystal.qml
+MxT 1.0 MxT.qml
+MxLabel 1.0 MxLabel.qml
+MxLink 1.0 MxLink.qml
+MxClockFace 1.0 MxClockFace.qml
+MxVitalsFace 1.0 MxVitalsFace.qml
+MxEase 1.0 MxEase.qml
+MbPool 1.0 MbPool.qml
+SoftShadow 1.0 SoftShadow.qml
+FieldRim 1.0 FieldRim.qml
+MbGlass 1.0 MbGlass.qml
+MbT 1.0 MbT.qml
+MbDot 1.0 MbDot.qml
+MbMark 1.0 MbMark.qml
+IconWhiten 1.0 IconWhiten.qml
+OpenRise 1.0 OpenRise.qml
+AppWeek 1.0 AppWeek.qml
+LoginCurtain 1.0 LoginCurtain.qml
+StartMark 1.0 StartMark.qml
+MbHot 1.0 MbHot.qml
+MbBar 1.0 MbBar.qml
+MbLink 1.0 MbLink.qml
+MbClockFace 1.0 MbClockFace.qml
+ClockDial 1.0 ClockDial.qml
+ClockDayLine 1.0 ClockDayLine.qml
+ClockAlarmDay 1.0 ClockAlarmDay.qml
+MbVitalsFace 1.0 MbVitalsFace.qml
+MbWatchFace 1.0 MbWatchFace.qml
+MbButton 1.0 MbButton.qml
+MbSwitch 1.0 MbSwitch.qml
+SwaPool 1.0 SwaPool.qml
+SwaPlate 1.0 SwaPlate.qml
+SwaSlab 1.0 SwaSlab.qml
+SwaMark 1.0 SwaMark.qml
+SwaHero 1.0 SwaHero.qml
+ConditionRing 1.0 ConditionRing.qml

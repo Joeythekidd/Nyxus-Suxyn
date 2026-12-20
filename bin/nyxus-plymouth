@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# nyxus-plymouth — manage the Plymouth boot splash.
+#
+# Writes go through pkexec to ONE fixed-verb root helper,
+# /usr/local/libexec/nyxus-plymouth-helper (policy: com.nyxus.plymouth.policy,
+# one action per verb). Q-006 / audit S-2: never `pkexec env ...` or a bare
+# generic program here; this script runs as the user and only asks the helper.
+#
+# Usage:
+#   nyxus-plymouth status                Print current theme + initramfs hook state
+#   nyxus-plymouth list                  List installed themes
+#   nyxus-plymouth set-theme NAME        Switch active theme + regen initramfs
+#   nyxus-plymouth regen                 Regenerate initramfs (mkinitcpio -P)
+#   nyxus-plymouth ensure-hook           Add 'plymouth' to mkinitcpio HOOKS if missing
+#   nyxus-plymouth remove-hook           Remove 'plymouth' from HOOKS
+#   nyxus-plymouth test                  Render the splash in a window (plymouthd test mode)
+#   nyxus-plymouth reset                 Reset to nyxus + ensure hook + regen
+#
+# Exit: 0 ok, 2 bad args, 3 missing dep, 4 write denied.
+set -euo pipefail
+
+THEMES_DIR="/usr/share/plymouth/themes"
+ACTIVE_THEME="nyxus"
+MKINITCPIO_CONF="/etc/mkinitcpio.conf"
+HELPER="/usr/local/libexec/nyxus-plymouth-helper"
+PKEXEC="/usr/bin/pkexec"
+
+require() { command -v "$1" >/dev/null 2>&1 || { echo "missing: $1" >&2; exit 3; }; }
+
+current_theme() {
+  if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme 2>/dev/null || echo "(unset)"
+  else
+    awk -F= '/^Theme=/{print $2; exit}' /etc/plymouth/plymouthd.conf \
+      2>/dev/null || echo "(unset)"
+  fi
+}
+
+hook_present() {
+  grep -E '^HOOKS=.*\bplymouth\b' "${MKINITCPIO_CONF}" >/dev/null 2>&1
+}
+
+cmd="${1:-status}"
+shift || true
+
+case "${cmd}" in
+  status)
+    require python3
+    python3 - "${MKINITCPIO_CONF}" "$(current_theme)" "${THEMES_DIR}/${ACTIVE_THEME}" <<'PY'
+import json, os, sys, re
+mkconf, cur_theme, theme_dir = sys.argv[1], sys.argv[2], sys.argv[3]
+hook_in = False
+hooks_line = ""
+try:
+    for ln in open(mkconf):
+        if ln.startswith("HOOKS="):
+            hooks_line = ln.strip()
+            hook_in = bool(re.search(r"\bplymouth\b", ln))
+            break
+except FileNotFoundError:
+    pass
+out = {
+  "current_theme":  cur_theme,
+  "theme_dir":      theme_dir,
+  "theme_present":  os.path.isdir(theme_dir),
+  "mkinitcpio_conf": mkconf,
+  "hooks_line":     hooks_line,
+  "plymouth_hook_present": hook_in,
+}
+print(json.dumps(out, indent=2))
+PY
+    ;;
+  list)
+    find "${THEMES_DIR}" -maxdepth 2 -name '*.plymouth' \
+      -printf '%h\n' 2>/dev/null | sed "s,^${THEMES_DIR}/,," | sort -u
+    ;;
+  set-theme)
+    name="${1:?usage: set-theme NAME}"
+    # S-6: a theme name is a plain folder name; anything else is refused before it can reach root
+    [[ "${name}" =~ ^[A-Za-z0-9_-]+$ ]] \
+      || { echo "bad theme name: ${name}" >&2; exit 2; }
+    [[ -d "${THEMES_DIR}/${name}" ]] \
+      || { echo "no such theme: ${name}" >&2; exit 2; }
+    "${PKEXEC}" "${HELPER}" set-theme "${name}" || exit 4
+    ;;
+  regen)
+    "${PKEXEC}" "${HELPER}" regen || exit 4
+    ;;
+  ensure-hook)
+    "${PKEXEC}" "${HELPER}" hook ensure || exit 4
+    ;;
+  remove-hook)
+    "${PKEXEC}" "${HELPER}" hook remove || exit 4
+    ;;
+  test)
+    "${PKEXEC}" "${HELPER}" test || exit 4
+    ;;
+  reset)
+    "${PKEXEC}" "${HELPER}" reset || exit 4
+    ;;
+  -h|--help|help)
+    sed -n '2,/^set -euo/p' "$0" | sed 's/^# \{0,1\}//;/^set -euo/d'
+    ;;
+  *)
+    echo "unknown command: ${cmd}" >&2
+    echo "try: nyxus-plymouth --help" >&2
+    exit 2
+    ;;
+esac

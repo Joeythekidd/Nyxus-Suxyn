@@ -1,0 +1,815 @@
+#!/usr/bin/env bash
+# nyxus-lock-guard — refuse to lock a session that cannot be unlocked,
+#                    and choose which lock screen draws it.
+#
+# ── 1 · the refusal (WIP-114, unchanged and load-bearing) ────────────────
+# The owner skipped the password step in the welcome wizard, and then met the
+# lock screen with no way past it. A lock authenticates through PAM, and
+# pam_unix rejects an empty password unless it is configured `nullok` — so an
+# account with no password set can be locked and then never unlocked. The only
+# way out is a hard reset.
+#
+# He photographed it and described it as being locked out. He was right, and it
+# is not the same thing as the lore line fixed in WIP-105 — that one only READ
+# like a lockout. This one is a real one.
+#
+# A lock screen exists to keep other people out. Locking a passwordless account
+# keeps the OWNER out and nobody else, because anyone can simply reboot. It is
+# all of the cost and none of the benefit.
+#
+# So: check first, and if there is no password, say so instead of locking.
+# This check runs before ANY engine is chosen. Nothing below can skip it.
+#
+# ── 2 · the engine (2026-08-10) ─────────────────────────────────────────
+# There are now two lock screens, and this script is the only thing that picks
+# between them:
+#
+#   shell    — the Quickshell WlSessionLock surface (`shell/Lock.qml`): the
+#              animated sky, live weather, glass. Preferred.
+#   hyprlock — what this build has always shipped. Still installed, still
+#              configured, still correct. The fallback, and the floor.
+#
+# The choice is made by PRE-FLIGHT, not by hope: `qs ipc call lock ready` has to
+# answer with the literal word "ready". If the shell is not running, or
+# `Lock.qml` failed to load, or the IPC handler is not there, it does not, and
+# hyprlock runs instead. A broken redesign costs the eye candy, never the
+# session. (It has to be the OUTPUT, not the exit code — see the ⚠ below.)
+#
+# Override with NYXUS_LOCK_ENGINE=hyprlock (or =shell). `hyprlock` is honoured
+# absolutely; `shell` still falls back if the pre-flight fails, because the
+# alternative to falling back is not locking at all.
+#
+# ── 3 · getting back in when something is wrong ─────────────────────────
+# `--release` is the documented TTY recovery, and it matters more for the shell
+# engine than it did for hyprlock. Under ext-session-lock, a lock client that
+# DIES leaves the compositor locked with no surface at all — by protocol
+# design, so that killing the locker can never expose the desktop. So `pkill`
+# is the wrong instinct for the shell engine; ask it to unlock instead:
+#
+#     Ctrl+Alt+F2  →  log in  →  nyxus-lock-guard --release  →  Ctrl+Alt+F1
+#
+# ── 4 · the lock is its own process (proc-isolation, decision #82, 2026-12-05) ──
+# The shell engine no longer lives inside the main shell. It is a separate Quickshell instance,
+# `quickshell/lock-shell.qml` (→ the same Lock.qml), supervised by `nyxus-lock-shell`, so a crash
+# of the main shell cannot take the lock surface with it, and a crash of the lock process is
+# answered by its supervisor (restart + re-lock, hyprlock over it if that fails). This guard:
+#   · asks THAT instance (`qs -p …/lock-shell.qml ipc call lock …`), never the main shell;
+#   · starts `nyxus-lock-shell` if no lock instance answers, and waits up to
+#     NYXUS_LOCK_COLDSTART_SECS (6) for it before falling back to hyprlock;
+#   · on --release also clears the engaged marker FIRST, so a supervisor cannot re-lock a
+#     session that the person at the TTY is unlocking.
+#
+#   nyxus-lock-guard           -> lock if it is safe to, otherwise explain
+#   nyxus-lock-guard --check   -> exit 0 if lockable, 1 if not (no side effects)
+#   nyxus-lock-guard --engine  -> print which engine would be used, and stop
+#   nyxus-lock-guard --now     -> lock, through hypridle if it is alive, directly if not (Super+L, lid)
+#   nyxus-lock-guard --release -> the TTY escape hatch: asks for the password, then unlocks
+#   nyxus-lock-guard --takeover -> put hyprlock over a shell lock that cannot be used (stays locked)
+set -uo pipefail
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+# From a TTY the session's own environment is not inherited, but the IPC socket
+# lives under the user's runtime dir, which is the same across TTYs for the
+# same user. Without this, --release works in the session and silently fails
+# from the console — which is the one place it has to work.
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+
+# ── the shell engine, asked politely ────────────────────────────────────
+# Every call is time-boxed. A hung shell must not hang the lock: hypridle calls
+# this on a timer and before sleep, and a guard that blocks there would delay
+# suspend rather than protect anything.
+#
+# ⚠ The exit status of `qs ipc call` IS NOT A RESULT. Measured 2026-08-10: with
+# no shell running it prints "Target not found." on STDOUT and exits 0. A
+# pre-flight built on `if qs ipc call ...` would therefore have reported the
+# animated lock as ready on a machine where the shell was not running at all,
+# and the fallback to hyprlock — the whole safety story — would never have
+# fired. So every check below matches the OUTPUT of a handler that returns a
+# distinctive string, and never the exit code.
+#
+# ⚠ And the INSTANCE has to be named. `qs ipc call` with no selector picks an
+# arbitrary running instance: on 2026-08-10 this machine had two (the session's
+# shell and a probe), and the unselected call answered from the wrong one —
+# "Target not found." for a target that was registered and running. Selecting
+# the shell by its config path makes the answer deterministic. The unselected
+# call is still tried second, so a shell started from a non-standard path is
+# found rather than silently demoted to hyprlock.
+#
+# proc-isolation (2026-12-05): the lock's OWN instance, not the main shell. The user's tree
+# first, the packaged one second — the same order nyxus-lock-shell uses.
+if [[ -n "${NYXUS_LOCK_QS_CONFIG:-}" ]]; then
+  QS_CONFIG="${NYXUS_LOCK_QS_CONFIG}"
+elif [[ -f "${CONFIG_HOME}/quickshell/lock-shell.qml" ]]; then
+  QS_CONFIG="${CONFIG_HOME}/quickshell/lock-shell.qml"
+else
+  QS_CONFIG="/usr/share/nyxus/quickshell/lock-shell.qml"
+fi
+
+# TRK-3726 · A BUSY SHELL IS NOT AN ABSENT SHELL.
+#
+# The owner, 2026-09-02: "last time it went idle i came back and it was that
+# other login screen ... all of sudden for whatever reasson". Both lock screens
+# exist and are correct; the guard simply chose the wrong one.
+#
+# The choice is `shell_ready`, and it was a SINGLE probe with a 2s ceiling. Two
+# seconds is generous when the shell is idle and far too tight when it is not:
+# this happened while 142 GB was being pushed through that machine over rsync.
+# The shell was alive and would have answered — it just did not answer inside
+# the window — so the guard concluded there was no shell lock and fell back to
+# hyprlock. The screen the owner sees therefore depends on how loaded the box
+# was at the instant it went idle, which is why it looked random to him.
+#
+# Fixed by separating "no shell" from "slow shell": three attempts, 5s each,
+# with a pause between. An absent shell still fails all three in the time one
+# probe used to take at worst, so a genuinely missing shell lock still falls
+# back promptly and the screen still locks — the property TRK-3624 exists to
+# protect. What no longer happens is a lock screen changing identity because
+# the machine was busy for two seconds.
+#
+# proc-iso-1212 · AND THE WAIT HAS A CEILING. Three 5 s tries were 16 s of an UNLOCKED screen when the
+# process was truly hung, and on the sleep path logind only holds the suspend for 5 s: the machine went to
+# sleep unlocked. The lock is its own idle process now, so "busy" no longer means "somebody opened an app".
+# One question gets up to NYXUS_LOCK_IPC_BUDGET_MS (3500) in total, however the tries fall inside it. The
+# first question that runs out of time marks the process as not answering: later questions are not asked,
+# hyprlock is used, and the supervisor is told (USR2) to check the process and replace it if it is hung.
+# These helpers set IPC_OUT instead of printing, so that mark survives (a $(...) would lose it).
+NYX_IPC_BUDGET_MS="${NYXUS_LOCK_IPC_BUDGET_MS:-3500}"
+IPC_OUT=""
+IPC_SILENT=0
+now_ms() { printf '%s' "$(( $(date +%s%N) / 1000000 ))"; }
+lock_instance_pids() {   # every lock process of this user, on any display
+  qs list --all 2>/dev/null | awk '/Process ID:/{pid=$NF} /Config path:/{ if ($NF ~ /\/lock-shell\.qml$/) print pid }'
+}
+good_answer() { [[ -n "$1" && "$1" != *"not found"* && "$1" != *"No running"* ]]; }
+
+shell_ipc() {   # verb [budget_ms]
+  IPC_OUT=""
+  (( IPC_SILENT )) && return 1
+  command -v qs >/dev/null 2>&1 || return 1
+  local out="" rc=0 left p timed_out=0
+  local deadline=$(( $(now_ms) + ${2:-$NYX_IPC_BUDGET_MS} ))
+  while :; do
+    left=$(( deadline - $(now_ms) ))
+    (( left > 50 )) || break
+    # From a TTY there is no WAYLAND_DISPLAY, and `qs ipc -p` only looks at instances on the
+    # CURRENT display ("No running instances … present on the current display"; measured
+    # 2026-12-05) — so the documented TTY escape hatch could never reach the lock. Without a
+    # display, address the lock instance(s) by pid instead.
+    if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then
+      for p in $(lock_instance_pids); do
+        out="$(timeout "$(printf '%d.%03d' $((left/1000)) $((left%1000)))" qs ipc --pid "${p}" call lock "$1" 2>/dev/null)"; rc=$?
+        good_answer "${out}" && { IPC_OUT="${out}"; return 0; }
+        (( rc == 124 )) && timed_out=1
+      done
+      break
+    fi
+    # proc-isolation: ONLY the path-selected call. An unselected `qs ipc call` resolves the
+    # default config, which is the MAIN shell — and that instance holds no lock any more.
+    [[ -f "${QS_CONFIG}" ]] || return 1
+    out="$(timeout "$(printf '%d.%03d' $((left/1000)) $((left%1000)))" qs -p "${QS_CONFIG}" ipc call lock "$1" 2>/dev/null)"; rc=$?
+    good_answer "${out}" && { IPC_OUT="${out}"; return 0; }
+    (( rc == 124 )) && timed_out=1
+    # Nothing is running at that path: retrying cannot change that, and the cold start
+    # below is what brings one up.
+    [[ "${out}" == *"No running"* ]] && return 1
+    sleep 0.3
+  done
+  if (( timed_out )); then IPC_SILENT=1; nudge_supervisor USR2; fi
+  return 1
+}
+
+# The lock supervisor of this display (of any display from a TTY): its pid is in its lock file. Trusted
+# only if the file is really held AND that pid really is a nyxus-lock-shell: a stale file must not get a
+# signal sent to a stranger, and a held file alone proves nothing (a helper it started can outlive it).
+supervisor_pids() {
+  local f pid
+  for f in "${XDG_RUNTIME_DIR}"/nyxus-lock-shell-*.lock; do
+    [[ -f "${f}" ]] || continue
+    [[ -z "${WAYLAND_DISPLAY:-}" || "${f}" == *"/nyxus-lock-shell-${WAYLAND_DISPLAY}.lock" ]] || continue
+    flock -n "${f}" true 2>/dev/null && continue
+    pid="$(head -c 16 "${f}" 2>/dev/null | tr -dc '0-9')"
+    [[ -n "${pid}" ]] && grep -qzF 'nyxus-lock-shell' "/proc/${pid}/cmdline" 2>/dev/null && echo "${pid}"
+  done
+}
+supervisor_alive() { [[ -n "$(supervisor_pids)" ]]; }
+nudge_supervisor() { local p; for p in $(supervisor_pids); do kill -s "$1" "${p}" 2>/dev/null; done; }   # signal
+
+shell_ready()   { shell_ipc ready   && [[ "${IPC_OUT}" == "ready"    ]]; }
+
+# proc-isolation: bring the lock process up if nothing answers. `nyxus-lock-shell` holds a
+# per-display lock, so starting it when one is already running is a harmless no-op.
+NYX_COLDSTART_SECS="${NYXUS_LOCK_COLDSTART_SECS:-6}"
+lock_marker_path() { printf '%s/nyxus-lock-engaged-%s' "${XDG_RUNTIME_DIR}" "${WAYLAND_DISPLAY:-}"; }
+start_lock_shell() {
+  command -v nyxus-lock-shell >/dev/null 2>&1 || return 1
+  [[ -n "${WAYLAND_DISPLAY:-}" ]] || return 1
+  local wait_ms=$(( NYX_COLDSTART_SECS * 1000 ))
+  if supervisor_alive; then
+    # Gate 2 HF1: a supervisor that is alive with no lock process is backing off (1 s doubling to 60 s).
+    # Ask it to stop waiting (USR1); its lock process is up in about 1 s. Cap the wait at 2.5 s: on the
+    # sleep path logind only waits 5 s, and hyprlock needs its share.
+    nudge_supervisor USR1
+    [[ -n "$(lock_instance_pids)" ]] || wait_ms=2500
+  else
+    setsid -f nyxus-lock-shell </dev/null >/dev/null 2>&1 8>&- || return 1
+  fi
+  local deadline=$(( $(date +%s%3N) + wait_ms ))
+  while (( $(date +%s%3N) < deadline )); do
+    # A process that is still loading may time out here; that is not "hung", so clear the mark.
+    shell_ipc ready 2000 && [[ "${IPC_OUT}" == "ready" ]] && return 0
+    IPC_SILENT=0
+    sleep 0.25
+  done
+  return 1
+}
+shell_ready_or_start() {
+  shell_ready && return 0
+  if (( IPC_SILENT )); then
+    printf 'nyxus-lock-guard: the lock process is running but does not answer\n' >&2
+    return 1
+  fi
+  printf 'nyxus-lock-guard: the lock process is not running — starting nyxus-lock-shell\n' >&2
+  start_lock_shell
+}
+shell_locked()  { shell_ipc state   && [[ "${IPC_OUT}" == "locked"   ]]; }
+shell_engage()  { shell_ipc engage  && [[ "${IPC_OUT}" == "engaged"  ]]; }
+
+# ── the password proof (lock-ipc-release-1212) ──────────────────────────
+# `ipc call lock release` no longer unlocks: any program running as this user can make that call. The lock
+# itself now listens on a private socket while it is up and asks PAM about the password it is given there
+# (shell/Lock.qml, "the way back in from a console"). This script only carries it: typed on the terminal,
+# through a pipe, into the socket. Never an argument, a file or a log line.
+#   proof_talk probe   -> up | silent | none
+#   proof_talk prove   -> accepted | refused | busy | error | silent | none   (password on stdin)
+# silent = a lock is listening but its process does not answer (hung); none = nobody is listening.
+# 5 s: the lock is its own process and has nothing else to be busy with.
+NYX_PROOF_HELLO_SECS="${NYXUS_LOCK_PROOF_HELLO_SECS:-5}"
+proof_talk() {   # probe|prove
+  python3 -I -c '
+import glob, os, socket, sys
+run, wl, mode, hello = sys.argv[1], sys.argv[2].replace("/", "_"), sys.argv[3], float(sys.argv[4])
+secret = sys.stdin.buffer.readline().rstrip(b"\n") if mode == "prove" else b""
+best = "none"
+for path in sorted(glob.glob(run + "/nyxus-lock-release-" + (glob.escape(wl) if wl else "*") + ".sock")):
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(hello)
+    try:
+        s.connect(path)
+    except OSError:
+        continue                      # left behind by a lock process that died
+    try:
+        f = s.makefile("rb")
+        if f.readline().strip() != b"ready":
+            continue                  # it closed: the lock has just gone
+        if mode == "probe":
+            best = "up"; break
+        s.settimeout(25)
+        s.sendall(secret + b"\n")
+        for line in f:
+            if line.strip() != b"ready":
+                best = line.strip().decode("ascii", "replace"); break
+        break
+    except OSError:
+        best = "silent"
+print(best)
+' "${XDG_RUNTIME_DIR}" "${WAYLAND_DISPLAY:-}" "$1" "${NYX_PROOF_HELLO_SECS}"
+}
+PW=""
+ask_password() {   # from the terminal, or one line on stdin when there is none (ssh host '… --release' < file)
+  [[ -n "${PW}" ]] && return 0
+  if [[ -t 0 ]]; then
+    printf 'Password for %s (the one the lock screen asks for): ' "$(id -un)" >&2
+    IFS= read -rs PW; printf '\n' >&2
+  else
+    IFS= read -r -t 5 PW || true
+  fi
+  [[ -n "${PW}" ]]
+}
+# From a TTY there is no WAYLAND_DISPLAY, and both `qs ipc -p` and a new hyprlock need one. Take it from
+# the lock's socket or marker, else from the running shell.
+adopt_display() {
+  [[ -n "${WAYLAND_DISPLAY:-}" ]] && return 0
+  local f d=""
+  for f in "${XDG_RUNTIME_DIR}"/nyxus-lock-release-*.sock "${XDG_RUNTIME_DIR}"/nyxus-lock-engaged-*; do
+    f="${f##*/nyxus-lock-release-}"; f="${f##*/nyxus-lock-engaged-}"; f="${f%.sock}"
+    [[ -S "${XDG_RUNTIME_DIR}/${f}" ]] && { d="${f}"; break; }
+  done
+  [[ -n "${d}" ]] || d="$(qs list --all 2>/dev/null | awk '/Config path:/{c=$NF} /Display connection:/{ if (c ~ /\/quickshell(\/(lock-)?shell\.qml)?$/) { sub(/.*wayland\//, "", $NF); print $NF; exit } }')"
+  [[ -n "${d}" && -S "${XDG_RUNTIME_DIR}/${d}" ]] || return 1
+  export WAYLAND_DISPLAY="${d}"
+}
+shell_release_old() { shell_ipc release && [[ "${IPC_OUT}" == "released" ]]; }   # a lock process from before this change, not restarted yet
+
+marker_set() {   # 0|1 — atomic, this display only
+  local m; m="$(lock_marker_path)"
+  printf '%s\n' "$1" > "${m}.tmp.$$" 2>/dev/null && mv -f "${m}.tmp.$$" "${m}" 2>/dev/null
+}
+# hyprlock, started by the guard. Not `exec` any more: when it exits 0 the person has unlocked through
+# PAM, and an engaged marker left by a dead lock process must go to 0 with it. Left at 1, the next lock
+# process to start would lock the session again by itself, and the main shell would go on believing it
+# is locked.
+run_hyprlock() {
+  local rc
+  exec 8>&-
+  hyprlock; rc=$?
+  if (( rc == 0 )) && [[ "$(head -c 1 "$(lock_marker_path)" 2>/dev/null)" == "1" ]]; then marker_set 0; fi
+  exit "${rc}"
+}
+
+# ── the compositor, which is the only honest answer (lock057, 2026-11-20) ─
+# Every check above asks the SHELL. The shell can be wrong about itself: on
+# the MSI (Hyprland 0.57.2) a Quickshell reload while the shell lock was up
+# destroyed its WlSessionLock, after which that qs process answered "ready"
+# and "engaged" forever and never locked again. The guard did fall back, but
+# only because a second shell answer ("state") also stayed "open". So the
+# verdict now comes from Hyprland itself: `hyprctl locked`.
+#
+# From a TTY there is no HYPRLAND_INSTANCE_SIGNATURE, so name instance 0 —
+# the same form Hyprland 0.57's own crash screen prints.
+hypr_ctl() {
+  command -v hyprctl >/dev/null 2>&1 || return 1
+  if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    timeout 3 hyprctl "$@" 2>/dev/null
+  else
+    timeout 3 hyprctl --instance 0 "$@" 2>/dev/null
+  fi
+}
+# prints true / false / unknown
+hypr_locked() {
+  local out
+  out="$(hypr_ctl locked)" || { echo unknown; return; }
+  case "${out}" in true|false) echo "${out}" ;; *) echo unknown ;; esac
+}
+# A hyprlock of THIS session: one whose WAYLAND_DISPLAY is ours. A hyprlock in
+# another session (a nested test compositor, a second login) is not holding
+# this screen. Without WAYLAND_DISPLAY (a TTY) any hyprlock of this user counts.
+hyprlock_pids() {
+  local p e
+  for p in $(pgrep -x hyprlock 2>/dev/null); do
+    if [[ -z "${WAYLAND_DISPLAY:-}" ]]; then echo "${p}"; continue; fi
+    e="$(tr '\0' '\n' < "/proc/${p}/environ" 2>/dev/null | grep -m1 '^WAYLAND_DISPLAY=')"
+    [[ -z "${e}" || "${e}" == "WAYLAND_DISPLAY=${WAYLAND_DISPLAY}" ]] && echo "${p}"
+  done
+}
+hyprlock_alive() { [[ -n "$(hyprlock_pids)" ]]; }
+
+# End hyprlock for --release. SIGUSR1 is its own "unlock" (0.9.8: "Unlocking with a SIGUSR1"): it unlocks
+# the session and exits 0. A plain TERM kills it while it HOLDS the lock and strands the session. Only
+# when it does not go within 2 s (hung) is it stopped; the caller then takes the stranded lock over.
+hyprlock_release() {
+  local pids p sig any=1
+  for sig in USR1 TERM KILL; do
+    pids="$(hyprlock_pids)"; [[ -n "${pids}" ]] || return "${any}"
+    any=0
+    for p in ${pids}; do kill "-${sig}" "${p}" 2>/dev/null; done
+    for _ in 1 2 3 4 5 6 7 8 9 10; do hyprlock_alive || return 0; sleep 0.2; done
+  done
+  return 0
+}
+
+# A killed process holds the lock until the last of it is gone (a shell of 1.5 GB takes a moment), and a lock
+# client that asks before that is turned away for good. So: wait for the pids.
+wait_gone() { local p i; for p in "$@"; do for (( i = 0; i < 100; i++ )); do kill -0 "${p}" 2>/dev/null || break; sleep 0.1; done; done; }
+
+# The lock process runs but cannot check a password (its PAM is broken): put hyprlock over the session instead.
+# It is a separate program with its own PAM client. The session stays locked all the way: the compositor keeps a
+# lock whose client dies, and the next client takes it over. The lock's supervisor is stopped first, or it would
+# start a new lock process against hyprlock; it is started again, with its own environment, when hyprlock ends.
+LOCK_ENV=()
+stop_lock_side() {
+  local p sup=() pids=()
+  mapfile -t sup < <(supervisor_pids)
+  [[ -n "${sup[0]:-}" ]] && mapfile -d '' -t LOCK_ENV < "/proc/${sup[0]}/environ"
+  (( ${#LOCK_ENV[@]} )) || LOCK_ENV=("PATH=${PATH}" "HOME=${HOME}" "XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR}" "WAYLAND_DISPLAY=${WAYLAND_DISPLAY}")
+  for p in "${sup[@]}"; do kill "${p}" 2>/dev/null; done
+  wait_gone "${sup[@]}"
+  mapfile -t pids < <(lock_instance_pids)
+  for p in "${pids[@]}"; do
+    kill -KILL "${p}" 2>/dev/null && printf 'nyxus-lock-guard: stopped the lock process %s\n' "${p}" >&2
+  done
+  wait_gone "${pids[@]}"
+}
+hand_to_hyprlock() {
+  local i steady=0
+  command -v hyprlock >/dev/null 2>&1 || { printf 'nyxus-lock-guard: hyprlock is not installed\n' >&2; return 1; }
+  adopt_display || { printf 'nyxus-lock-guard: found no desktop session of this user to put hyprlock on\n' >&2; return 1; }
+  marker_set 1
+  stop_lock_side
+  # shellcheck disable=SC2016
+  hyprlock_alive || setsid -f env -i "${LOCK_ENV[@]}" bash -c '
+    for i in 1 2 3 4 5; do     # again if it was turned away at once, never after it has been on screen
+      t=$SECONDS; hyprlock && { printf "0\n" > "$1"; break; }
+      (( SECONDS - t > 4 )) && break; sleep 0.5
+    done
+    exec nyxus-lock-shell' hyprlock-then-lock-shell "$(lock_marker_path)" </dev/null >/dev/null 2>&1
+  for (( i = 0; i < 60; i++ )); do
+    if hyprlock_alive; then (( ++steady >= 6 )) && [[ "$(hypr_locked)" != "false" ]] && break; else steady=0; fi
+    sleep 0.2
+  done
+  hyprlock_alive || { printf 'nyxus-lock-guard: hyprlock did not stay up\n' >&2; return 1; }
+  printf 'nyxus-lock-guard: the simple lock screen (hyprlock) is up now, on display %s.\n' "${WAYLAND_DISPLAY}" >&2
+  printf '  Go back to the desktop (Ctrl+Alt+F1) and type your password there.\n' >&2
+  printf '  If it does not let you in: come back here and run  nyxus-lock-guard --release  again.\n' >&2
+}
+
+# The last resort of --release. hyprlock with a PAM stack that cannot even ask (broken or missing
+# /etc/pam.d/hyprlock) spins on failures and never sees its unlock signal; hyprlock_release then has to kill it,
+# and the session is left locked with nobody drawing it (fence, 12-12). So: a plain hyprlock on a stack that does
+# ask - the one line of pam_unix that vlock uses, else the system's own - takes the lock over and is released.
+hyprlock_rescue() {
+  local m i steady c="${XDG_RUNTIME_DIR}/nyxus-lock-rescue.conf"
+  adopt_display || return 1
+  marker_set 1
+  stop_lock_side             # or a fresh lock process takes the lock first, and cannot check a password either
+  for m in vlock system-auth vlock; do
+    printf 'auth {\n  pam {\n    enabled = true\n    module = %s\n  }\n}\ninput-field {\n  monitor =\n}\n' "${m}" > "${c}" || return 1
+    printf 'nyxus-lock-guard: nobody can end this lock - trying a plain hyprlock (password check: %s)\n' "${m}" >&2
+    setsid -f hyprlock -c "${c}" </dev/null >/dev/null 2>&1
+    steady=0
+    for (( i = 0; i < 40; i++ )); do
+      # 4 s up: a signal sent before it holds the lock can end it without unlocking
+      if hyprlock_alive; then (( ++steady >= 20 )) && break; else steady=0; fi
+      sleep 0.2
+    done
+    hyprlock_release; sleep 0.5
+    [[ "$(hypr_locked)" == "false" ]] && { marker_set 0; break; }
+  done
+  # the lock's supervisor again, with its own environment (marker 1 = its lock process locks by itself)
+  setsid -f env -i "${LOCK_ENV[@]}" nyxus-lock-shell </dev/null >/dev/null 2>&1
+  [[ "$(hypr_locked)" == "false" ]]
+}
+
+# Hyprland 0.57 dropped `misc:allow_session_lock_restore` and the hyprlang
+# `hyprctl dispatch/keyword` forms; its crash screen now says
+#     hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'
+# ⚠ That call UNLOCKS: it clears the dead lock, it does not redraw one. It is
+# therefore used ONLY by --release (the TTY escape hatch, whose whole job is to
+# unlock) and NEVER on the locking path, where a crashed lock is answered by
+# starting hyprlock over it instead — measured in a nested 0.57.2 on
+# 2026-11-20: a new lock client takes a crashed lock and draws it.
+hypr_is_057() {
+  local v
+  v="$(hypr_ctl version | grep -o -m1 'Tag: v[0-9.]*' | grep -o '[0-9.]*$')"
+  [[ -n "${v}" ]] || return 1
+  [[ "$(printf '%s\n0.57.0\n' "${v}" | sort -V | head -1)" == "0.57.0" ]]
+}
+
+# After engaging an engine, wait for the COMPOSITOR to say locked.
+# NYXUS_LOCK_VERIFY_SECS (default 2) bounds the wait.
+NYX_VERIFY_SECS="${NYXUS_LOCK_VERIFY_SECS:-2}"
+wait_compositor_locked() {
+  local deadline=$(( $(date +%s%N) + NYX_VERIFY_SECS * 1000000000 )) hl
+  while :; do
+    hl="$(hypr_locked)"
+    [[ "${hl}" == "true" ]] && return 0
+    # No hyprctl: fall back to the shell's own word, as before lock057.
+    [[ "${hl}" == "unknown" ]] && shell_locked && return 0
+    (( $(date +%s%N) >= deadline )) && return 1
+    sleep 0.1
+  done
+}
+
+# ── the session is locked and its lock client is dead or hung (--release only) ──
+# A lock can only be ended cleanly by a lock client that holds it. So: stop a lock process that does not
+# answer (its pid, checked by asking it), let a fresh one take the lock over (marker 1: that is what it
+# does on start), and give THAT one the password. Reached only from --release, whose whole job is to unlock.
+HL_STUCK=0       # 1 = a hyprlock had to be killed while it held the lock
+prove_and_unlock() {   # 0 = unlocked by the lock itself, 1 = it did not answer. A wrong password ends the script here
+  local verdict
+  verdict="$(printf '%s\n' "${PW}" | proof_talk prove)"
+  for _ in 1 2 3 4 5; do [[ "${verdict}" == "busy" ]] || break; sleep 3; verdict="$(printf '%s\n' "${PW}" | proof_talk prove)"; done
+  case "${verdict}" in
+    accepted)
+      printf 'nyxus-lock-guard: password accepted - the shell lock released\n' >&2
+      return 0 ;;
+    refused)
+      printf 'nyxus-lock-guard: that password was not accepted - the screen stays locked.\n' >&2
+      printf '  Try again:  nyxus-lock-guard --release\n' >&2
+      printf '  After 5 wrong ones every password is refused for 10 minutes. See and clear the count:\n' >&2
+      printf '    faillock --user %s          faillock --user %s --reset\n' "$(id -un)" "$(id -un)" >&2
+      exit 1 ;;
+    error)
+      if (( HL_STUCK )); then     # and hyprlock could not either, a moment ago: no password check works here
+        hyprlock_rescue && { printf 'nyxus-lock-guard: the session is unlocked\n' >&2; exit 0; }
+        exit 1
+      fi
+      printf 'nyxus-lock-guard: the lock could not check the password - changing to hyprlock\n' >&2
+      hand_to_hyprlock && exit 2
+      exit 1 ;;
+  esac
+  return 1
+}
+release_recover() {
+  local p deadline
+  adopt_display || return 1
+  printf 'nyxus-lock-guard: the lock client is dead or hung — taking the lock over to end it\n' >&2
+  marker_set 1
+  for p in $(lock_instance_pids); do
+    [[ -n "$(timeout 2 qs ipc --pid "${p}" call lock state 2>/dev/null)" ]] && continue
+    kill -KILL "${p}" 2>/dev/null && printf 'nyxus-lock-guard: stopped hung lock process %s\n' "${p}" >&2
+  done
+  IPC_SILENT=0
+  supervisor_alive || start_lock_shell
+  ask_password || printf 'nyxus-lock-guard: no password given - the lock is replaced, not opened\n' >&2
+  deadline=$(( $(now_ms) + 25000 ))
+  while (( $(now_ms) < deadline )); do
+    IPC_SILENT=0
+    # The second hang within five minutes: the lock's supervisor starts hyprlock instead of a third lock
+    # process, possibly only now (fence, 12-12). Then hyprlock is the one to ask.
+    if hyprlock_release; then
+      printf 'nyxus-lock-guard: hyprlock had taken the lock over - released it\n' >&2
+      sleep 0.5
+      if [[ "$(hypr_locked)" == "false" ]]; then
+        marker_set 0
+        printf 'nyxus-lock-guard: the session is unlocked\n' >&2
+        return 0
+      fi
+      HL_STUCK=1
+      marker_set 1          # it was killed holding the lock: the next lock process takes it over
+      continue
+    fi
+    if shell_ipc state 2000 && [[ "${IPC_OUT}" == "locked" ]]; then
+      [[ -n "${PW}" ]] || { printf '  Go back to the desktop (Ctrl+Alt+F1) and type your password there.\n' >&2; exit 1; }
+      prove_and_unlock || { sleep 0.5; continue; }     # it has just gone or hung again: look again
+      sleep 0.5
+      [[ "$(hypr_locked)" == "true" ]] && break
+      printf 'nyxus-lock-guard: the session is unlocked\n' >&2
+      return 0
+    fi
+    # A fresh lock process that started before the marker said 1 sits there unlocked while the
+    # compositor is still locked: have it take the lock, the next look releases it.
+    [[ "${IPC_OUT}" == "open" && "$(hypr_locked)" == "true" ]] && shell_ipc engage 2000
+    sleep 0.3
+  done
+  return 1             # still locked, so the marker stays 1: the next lock process must lock
+}
+
+# ── --release: the escape hatch, before the passwd -S check ─────────────
+# Deliberately the FIRST thing handled. Someone running this is already stuck,
+# and making the way out depend on the same `passwd -S` that might be
+# misbehaving would be a poor joke.
+#
+# What it does, by what holds the lock (exit 0 unlocked, 1 not, 2 = hyprlock now asks for the password):
+#   the lock process, answering  -> asks for the password; the lock checks it and unlocks
+#   the lock process, hung/dead  -> a fresh one takes the lock over and gets the password
+#   the lock process, PAM broken -> puts hyprlock over it (--takeover does that at once)
+#   hyprlock                     -> its own unlock signal
+if [[ "${1:-}" == "--takeover" ]]; then
+  [[ "$(hypr_locked)" == "false" ]] && { printf 'nyxus-lock-guard: the session is not locked\n' >&2; exit 1; }
+  hand_to_hyprlock && exit 2
+  exit 1
+fi
+if [[ "${1:-}" == "--release" ]]; then
+  rc=1
+  adopt_display || true
+  # The engaged marker is NOT cleared first any more: until the password is accepted the session is meant to be
+  # locked, and a lock process that restarts must lock again. Lock.qml writes the 0 when it unlocks.
+  case "$(proof_talk probe)" in
+    up)
+      ask_password || { printf 'nyxus-lock-guard: no password given - the screen stays locked\n' >&2; exit 1; }
+      prove_and_unlock && rc=0 ;;
+    silent) IPC_SILENT=1 ;;
+    *)
+      if ! hyprlock_alive && shell_release_old; then
+        printf 'nyxus-lock-guard: the shell lock released\n' >&2
+        rc=0
+      fi ;;
+  esac
+  if hyprlock_release; then
+    sleep 0.5
+    if [[ "$(hypr_locked)" == "true" ]]; then HL_STUCK=1; else printf 'nyxus-lock-guard: hyprlock released\n' >&2; fi
+    rc=0
+  fi
+
+  # Asking is not the same as being unlocked. Check the COMPOSITOR, and if it
+  # is still holding the session, say exactly what to do next instead of
+  # reporting a success the screen disagrees with.
+  #
+  # This state is reachable, and it was reached here on 2026-08-10: a lock
+  # client that dies while the session is locked strands it — ext-session-lock
+  # keeps the session locked precisely so that killing the locker can never
+  # expose the desktop. Recovery needs a lock client to bind and then unlock
+  # cleanly, and in the observed case a fresh client could not bind until
+  # hyprlock had come and gone first. Hence the order below.
+  sleep 0.5
+  if [[ "$(hypr_locked)" == "true" ]] || { [[ "$(hypr_locked)" == "unknown" ]] && (( IPC_SILENT )); }; then
+    release_recover && exit 0
+  fi
+  # unlocked, or nothing was locked: a marker left at 1 would lock the session again at the next start
+  [[ "$(hypr_locked)" == "false" && -n "${WAYLAND_DISPLAY:-}" && -f "$(lock_marker_path)" ]] && marker_set 0
+  if [[ "$(hypr_locked)" == "true" ]]; then
+    if hypr_is_057; then
+      # 0.57: the compositor's own recovery. Only when no lock client is left
+      # alive — clearing under a live one would yank its lock from under it.
+      if ! hyprlock_alive && ! shell_locked; then
+        hypr_ctl eval 'hl.clear_crashed_lockscreen()' >/dev/null
+        sleep 0.5
+        if [[ "$(hypr_locked)" == "false" ]]; then
+          printf 'nyxus-lock-guard: cleared the crashed lock (Hyprland 0.57)\n' >&2
+          exit 0
+        fi
+      fi
+      printf 'nyxus-lock-guard: the compositor is STILL locked.\n' >&2
+      printf '  Recover with:\n' >&2
+      printf "    hyprctl --instance 0 eval 'hl.clear_crashed_lockscreen()'\n" >&2
+      printf '  and if that does not help, stop the lock client, then run it again.\n' >&2
+      exit 1
+    fi
+    printf 'nyxus-lock-guard: the compositor is STILL locked (a lock client died holding it).\n' >&2
+    printf '  Recover with, in this order:\n' >&2
+    printf '    hyprctl keyword misc:allow_session_lock_restore 1\n' >&2
+    printf '    nyxus-lock-guard --takeover      (hyprlock takes the lock; type your password there)\n' >&2
+    printf '    nyxus-lock-guard --release\n' >&2
+    exit 1
+  fi
+
+  (( rc == 0 )) || printf 'nyxus-lock-guard: nothing was holding a lock\n' >&2
+  exit "${rc}"
+fi
+
+# ── which engine ────────────────────────────────────────────────────────
+if [[ "${1:-}" == "--engine" ]]; then
+  # A question, not a lock: never start the lock process from here.
+  case "${NYXUS_LOCK_ENGINE:-}" in
+    hyprlock) echo hyprlock ;;
+    *) if shell_ready; then echo shell; else echo hyprlock; fi ;;
+  esac
+  exit 0
+fi
+
+# `passwd -S` prints: <user> <status> <date> ... where status is
+#   P  = usable password set
+#   NP = no password at all
+#   L  = account locked (a `!` prefix on the hash)
+# Read via getent/passwd -S rather than by parsing /etc/shadow, which needs
+# root and is not readable in a normal session.
+lock_state() {
+  local out
+  out="$(passwd -S "$(id -un)" 2>/dev/null)" || { echo "UNKNOWN"; return; }
+  awk '{print $2}' <<<"${out}"
+}
+
+state="$(lock_state)"
+
+case "${state}" in
+  P)
+    # Normal case: a password exists, locking is safe.
+    ;;
+  NP|L)
+    msg="This account has no password, so the lock screen could not let you \
+back in. Set one in Settings → Account first."
+    # notify-send is best-effort: the point is not to lock, and a missing
+    # notifier must not turn a refusal-to-lock into a lock.
+    command -v notify-send >/dev/null 2>&1 \
+      && notify-send -u critical "Screen lock unavailable" "${msg}"
+    printf 'nyxus-lock-guard: refusing to lock — %s\n' "${msg}" >&2
+    [[ "${1:-}" == "--check" ]] && exit 1
+    exit 0
+    ;;
+  *)
+    # Could not determine the state. Locking a machine we cannot vouch for is
+    # the dangerous direction, so decline and say why -- an unlocked desktop is
+    # recoverable, an unopenable one is not.
+    printf 'nyxus-lock-guard: cannot determine password state (%s) — not locking\n' \
+      "${state}" >&2
+    [[ "${1:-}" == "--check" ]] && exit 1
+    exit 0
+    ;;
+esac
+
+[[ "${1:-}" == "--check" ]] && exit 0
+
+# ── --now: the keyboard and lid route (proc-iso-1212) ───────────────────
+# Super+L and the lid used to run only `loginctl lock-session`: a SIGNAL, which locks nothing unless
+# hypridle is alive to hear it. With hypridle dead, the key did nothing at all. --now still asks that way
+# first (hypridle's lock_cmd plays the chime and refreshes the weather), then makes sure: if the session
+# is not locked shortly after, this process locks it itself.
+if [[ "${1:-}" == "--now" ]]; then
+  heard=0
+  if pgrep -x hypridle >/dev/null 2>&1 && command -v loginctl >/dev/null 2>&1; then
+    loginctl lock-session >/dev/null 2>&1 && heard=1
+  fi
+  if (( heard )); then
+    deadline=$(( $(now_ms) + 1500 ))
+    while (( $(now_ms) < deadline )); do
+      case "$(hypr_locked)" in
+        true) exit 0 ;;
+        unknown) shell_locked && exit 0 ;;
+      esac
+      sleep 0.1
+    done
+  else
+    printf 'nyxus-lock-guard: hypridle is not running — locking directly\n' >&2
+    command -v nyxus-sound >/dev/null 2>&1 && { nyxus-sound lock >/dev/null 2>&1 & }
+  fi
+fi
+
+# ── one guard at a time ─────────────────────────────────────────────────
+# Several routes fire together (the lid: --now, hypridle's lock_cmd, before-sleep). The second waits for
+# the first, then finds the session locked and stops. Bounded: a stuck guard must never stop the next one
+# from locking. Dropped before hyprlock starts, or it would be held for as long as the screen is locked.
+exec 8>"${XDG_RUNTIME_DIR}/nyxus-lock-guard-${WAYLAND_DISPLAY:-tty}.flock" && flock -w 4 8
+
+# ── idempotence ─────────────────────────────────────────────────────────
+# Every route into this script can fire while a lock is already up: hypridle's
+# lock_cmd guards with `pidof hyprlock ||`, which cannot see the shell engine.
+# So the guard checks for itself, for both engines, rather than stacking a
+# second lock surface on top of the first.
+#
+# lock057: the compositor answers first. `pgrep hyprlock` alone also matched a
+# hyprlock that was still starting, or one in ANOTHER session of this user.
+hl_now="$(hypr_locked)"
+if [[ "${hl_now}" == "true" ]] && ! hyprlock_alive && ! shell_locked; then
+  sleep 0.4; hl_now="$(hypr_locked)"      # an unlock may be finishing this very moment
+fi
+case "${hl_now}" in
+  true)
+    # Locked and drawn: nothing to do.
+    if hyprlock_alive || shell_locked; then
+      exit 0
+    fi
+    # Locked with NOTHING drawing it: a lock client died holding it (the
+    # "lockscreen app died" screen). Never clear it here — that unlocks.
+    # Put a working lock over it instead; hyprlock is the floor.
+    #
+    # proc-iso-1212: the lock process's own supervisor brings ours back within a second or two; the
+    # session is locked meanwhile, so give it that chance first (and tell it, in case the process is
+    # hung rather than dead). With no supervisor left, start one: its lock process re-locks by itself.
+    if [[ "$(head -c 1 "$(lock_marker_path)" 2>/dev/null)" == "1" ]]; then
+      if supervisor_alive; then nudge_supervisor USR2; else IPC_SILENT=0; start_lock_shell; fi
+      deadline=$(( $(now_ms) + 9000 ))
+      while (( $(now_ms) < deadline )); do
+        IPC_SILENT=0
+        shell_ipc state 1500 && [[ "${IPC_OUT}" == "locked" ]] && exit 0
+        hyprlock_alive && exit 0
+        supervisor_alive || { IPC_SILENT=0; start_lock_shell; }
+        sleep 0.3
+      done
+    fi
+    printf 'nyxus-lock-guard: the session is locked but no lock client is alive — starting hyprlock over it\n' >&2
+    command -v hyprlock >/dev/null 2>&1 && run_hyprlock
+    ;;
+  false)
+    # A hyprlock that is alive but not locked YET is most likely starting up
+    # (hypridle's `pidof hyprlock ||` races us). Give it a moment.
+    if hyprlock_alive; then
+      for _ in 1 2 3 4 5 6 7 8 9 10; do
+        [[ "$(hypr_locked)" == "true" ]] && exit 0
+        sleep 0.1
+      done
+    fi
+    ;;
+  *)
+    if hyprlock_alive || shell_locked; then
+      exit 0
+    fi
+    ;;
+esac
+
+# Not $(pick_engine): a subshell would lose the "does not answer" mark and ask a hung process again.
+ENGINE=hyprlock
+case "${NYXUS_LOCK_ENGINE:-}" in
+  hyprlock) ;;
+  shell)    if shell_ready_or_start; then ENGINE=shell
+            else printf 'nyxus-lock-guard: NYXUS_LOCK_ENGINE=shell but the shell lock did not answer — falling back\n' >&2; fi ;;
+  *)        shell_ready_or_start && ENGINE=shell ;;
+esac
+case "${ENGINE}" in
+  shell)
+    # ⚠ engage() ACKNOWLEDGING IS NOT THE SCREEN BEING LOCKED.
+    #
+    # Measured 2026-08-10: `engage` returned "engaged" while the compositor
+    # refused the lock and the desktop stayed wide open. Trusting the reply
+    # would mean the guard reporting a locked screen over an unlocked one —
+    # which is not a cosmetic bug, it is the lock silently not happening.
+    #
+    # So: engage, then VERIFY — against the COMPOSITOR (`hyprctl locked`,
+    # lock057), not the shell's own report — and fall back to hyprlock the
+    # moment it has not locked within NYXUS_LOCK_VERIFY_SECS (2 s). The
+    # compositor confirms asynchronously, hence the short poll.
+    #
+    # If the shell's request lands late, after hyprlock started, the
+    # compositor grants ONE of them and sends the other `finished`; either
+    # way the session is locked, which is the only property that matters here.
+    if shell_engage; then
+      nudge_supervisor USR1   # start watching the heartbeat now, not at the next idle look
+      wait_compositor_locked && exit 0
+      # On a busy machine the first lock frame can take longer than that. The lock process says "locked" only
+      # after the compositor confirmed it, so give the two answers time to agree before a second locker is
+      # started on top of a healthy one.
+      if [[ "$(hypr_locked)" == "true" ]] || { shell_locked && NYX_VERIFY_SECS=3 && wait_compositor_locked; }; then exit 0; fi
+      printf 'nyxus-lock-guard: the shell lock acknowledged but the compositor did not lock within %ss — using hyprlock\n' "${NYX_VERIFY_SECS}" >&2
+      printf 'nyxus-lock-guard: (a shell that cannot lock usually had a reload while locked; once unlocked, `qs -p %s kill` and the shell supervisor restarts it)\n' "${QS_CONFIG}" >&2
+    else
+      printf 'nyxus-lock-guard: the shell lock stopped answering — using hyprlock\n' >&2
+    fi
+    ;;
+esac
+
+if command -v hyprlock >/dev/null 2>&1; then
+  run_hyprlock
+elif command -v loginctl >/dev/null 2>&1; then
+  exec loginctl lock-session
+fi
+printf 'nyxus-lock-guard: no locker available\n' >&2
+exit 1

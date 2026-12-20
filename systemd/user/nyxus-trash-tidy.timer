@@ -1,0 +1,26 @@
+[Unit]
+Description=Daily NYXUS trash tidy
+
+[Timer]
+# Daily, in the small hours, and NOT at login. The window is measured in
+# days, so running more often than daily would change nothing except how
+# often the disk is read; running at login would mean a person who opens
+# their laptop finds files gone before they have looked at the desktop.
+OnCalendar=*-*-* 04:30:00
+# A machine that was off at 04:30 still gets its tidy — otherwise a desktop
+# that is only on during the day would never run this at all, and the
+# retention window the person set would quietly not apply to them.
+Persistent=true
+# An hour of jitter, so this and nyxus-hemera-defs do not both wake the disk
+# at the same instant on every machine running this build.
+RandomizedDelaySec=1h
+AccuracySec=15min
+
+[Install]
+# ⚠ timers.target, NOT graphical-session.target — the trap nyxus-hemera-scan
+# and nyxus-update-check both document. The user manager reaches
+# timers.target on its own at login; graphical-session.target is only
+# reached if something pushes it, and this build launches Hyprland directly.
+# nyxus-crashd.service is the standing example of a unit that ships
+# WantedBy=graphical-session.target and is therefore never started at all.
+WantedBy=timers.target

@@ -1,0 +1,235 @@
+#!/usr/bin/python3 -I
+"""nyxus-mac-root -- sets NetworkManager's MAC address randomisation, or re-randomises one interface now.
+
+Install as root:  /usr/local/libexec/nyxus-mac-root   (owner root, mode 0755)
+Run by:           pkexec /usr/local/libexec/nyxus-mac-root mode off|perscan|always
+                  pkexec /usr/local/libexec/nyxus-mac-root once IFACE
+                  (bin/nyxus-mac-randomize --set MODE / --once IFACE)
+Authorised by:    /usr/share/polkit-1/actions/com.nyxus.mac.policy, one action per verb
+                  (exec.path = this file, exec.argv1 = the verb), each auth_admin: one password
+                  is good for ONE change, never kept for five minutes.
+
+Why it exists (PRP-0028, 2026-12-18): nyxus-mac-randomize piped the NetworkManager snippet
+it had built into `pkexec /usr/bin/sh -c '...'` (one password = a root shell over input the
+calling process chose), and --once ran `pkexec sh -c` too. Now the caller names a MODE and THIS
+file writes /etc/NetworkManager/conf.d/zz-nyxus-mac.conf from a fixed table (temp file beside
+it, O_EXCL, 0644 root:root, renamed over it; neither it nor the directory may be a symlink),
+then reloads NetworkManager (restart if reload fails). `once` takes an interface name of at
+most 15 characters from [A-Za-z0-9_.-] that exists under /sys/class/net, and runs ip link
+down / macchanger -r / ip link up on it (up even when macchanger failed).
+No option pass-through, no file body and no file path from the caller, no shell; absolute tool
+paths, a fixed minimal environment. -I = no user site, no PYTHON* variables.
+
+Exit: 0 done · 2 refused / bad arguments (nothing written) · 3 a tool is missing · 4 could not
+write (nothing replaced) · 5 written, but NetworkManager could not be reloaded or restarted ·
+6 macchanger or ip failed (the link was brought back up)
+
+TEST MODE (unit tests only): NYXUS_HELPER_TEST_ROOT=<dir> prefixes every path with <dir>
+(and the tools run from <dir>/usr/bin); REFUSED for real root (uid 0 in the initial user
+namespace). Under real root this file also refuses to run unless it is root-owned and not
+group/other-writable. The scaffold from _real_root to write_atomic is byte-identical to
+nyxus-usbguard-root's (tests/test_p1_8b_helpers.py checks it).
+"""
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+SYSTEMCTL = "/usr/bin/systemctl"
+IP = "/usr/bin/ip"
+MACCHANGER = "/usr/bin/macchanger"
+NM_DIR = "/etc/NetworkManager/conf.d"
+NM_OV = NM_DIR + "/zz-nyxus-mac.conf"
+LOG = "/var/log/nyxus/mac-root.log"
+IFACE_RE = re.compile(r"^[A-Za-z0-9_.-]{1,15}$")
+BODIES = {
+    "off": """# nyxus-mac-randomize \u00b7 off \u00b7 auto-managed (overrides 99-nyxus.conf)
+[connection]
+wifi.cloned-mac-address=permanent
+wifi.mac-address-randomization=1
+ethernet.cloned-mac-address=permanent
+
+[device]
+wifi.scan-rand-mac-address=no
+""",
+    "perscan": """# nyxus-mac-randomize \u00b7 perscan (stable per-SSID, scan randomized)
+[connection]
+wifi.cloned-mac-address=stable
+wifi.mac-address-randomization=0
+ethernet.cloned-mac-address=stable
+
+[device]
+wifi.scan-rand-mac-address=yes
+""",
+    "always": """# nyxus-mac-randomize \u00b7 always (new MAC per association)
+[connection]
+wifi.cloned-mac-address=random
+wifi.mac-address-randomization=2
+ethernet.cloned-mac-address=random
+
+[device]
+wifi.scan-rand-mac-address=yes
+""",
+}
+NAME = 'nyxus-mac-root'
+
+
+def _real_root():
+    if os.geteuid() != 0:
+        return False
+    try:
+        with open("/proc/self/uid_map") as f:
+            fields = f.read().split()
+    except OSError:
+        return True
+    return fields[:3] == ["0", "0", "4294967295"]
+
+
+def _test_root():
+    r = os.environ.get("NYXUS_HELPER_TEST_ROOT", "")
+    if not r:
+        return ""
+    if _real_root():
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT is refused for real root\n")
+        sys.exit(2)
+    if not os.path.isabs(r) or not os.path.isdir(r):
+        sys.stderr.write(NAME + ": NYXUS_HELPER_TEST_ROOT must be an existing absolute dir\n")
+        sys.exit(2)
+    return os.path.realpath(r)
+
+
+ROOT = _test_root()
+
+
+def P(path):
+    return ROOT + path
+
+
+def log(msg):
+    try:
+        os.makedirs(os.path.dirname(P(LOG)), mode=0o755, exist_ok=True)
+        with open(P(LOG), "a") as f:
+            f.write("%s %s\n" % (time.strftime("%Y-%m-%dT%H:%M:%S%z"), msg))
+    except OSError as e:
+        sys.stderr.write("%s: log not written: %s\n" % (NAME, e))
+
+
+def die(msg, code=2):
+    sys.stderr.write(NAME + ": " + msg + "\n")
+    log("REFUSED: " + msg.replace("\n", " "))
+    sys.exit(code)
+
+
+def self_check():
+    """Real root only: this file must be root's and writable by nobody else."""
+    if not _real_root():
+        return
+    try:
+        st = os.stat(os.path.realpath(__file__))
+    except OSError as e:
+        die("cannot stat myself: %s" % e)
+    if st.st_uid != 0 or st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+        die("refusing to run as root from a file that is not root-owned or is group/other-writable")
+
+
+def run(argv, capture=False):
+    log("RUN: " + " ".join(argv))
+    env = {"PATH": P("/usr/bin"), "LC_ALL": "C.UTF-8"}     # test mode: the stand-ins only
+    try:
+        p = subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, timeout=120,
+                           stdout=subprocess.PIPE if capture else None, text=True)
+        return p.returncode, (p.stdout if capture else "")
+    except subprocess.TimeoutExpired:
+        sys.stderr.write("%s did not answer within two minutes\n" % argv[0])
+        return 124, ""
+    except OSError as e:
+        sys.stderr.write("%s could not be started: %s\n" % (argv[0], e))
+        return 127, ""
+
+
+def plain_target(path):
+    """The file and its directory exist and are not symlinks; the file is a regular file (or absent)."""
+    d = os.path.dirname(path)
+    try:
+        if stat.S_ISLNK(os.lstat(d).st_mode) or not stat.S_ISDIR(os.stat(d).st_mode):
+            die("%s is a symlink or not a directory" % d[len(ROOT):])
+    except OSError:
+        die("%s is missing" % d[len(ROOT):])
+    try:
+        st = os.lstat(path)
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(st.st_mode):
+        die("%s is a symlink or not a regular file" % path[len(ROOT):])
+    return st
+
+
+def write_atomic(path, text, mode, like=None):
+    """Temp file beside PATH (O_EXCL, 0600), fsync, owner/mode, rename over PATH."""
+    d = os.path.dirname(path)
+    fd, tmp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", dir=d)
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if _real_root():
+            os.chown(tmp, like.st_uid if like else 0, like.st_gid if like else 0)
+        os.chmod(tmp, mode)
+        os.rename(tmp, path)
+    except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        die("could not write %s: %s (nothing replaced)" % (path[len(ROOT):], e), 4)
+
+
+def set_mode(mode):
+    plain_target(P(NM_OV))
+    log("MODE %s pkexec_uid=%s" % (mode, os.environ.get("PKEXEC_UID", "-")))
+    write_atomic(P(NM_OV), BODIES[mode], 0o644)
+    rc, _ = run([P(SYSTEMCTL), "reload", "NetworkManager"])
+    if rc != 0:
+        rc, _ = run([P(SYSTEMCTL), "restart", "NetworkManager"])
+        if rc != 0:
+            sys.stderr.write("written, but NetworkManager could not be reloaded or restarted (exit %d)\n" % rc)
+            return 5
+    print("mode -> %s (override: %s)" % (mode, NM_OV))
+    return 0
+
+
+def once(iface):
+    if not IFACE_RE.match(iface) or iface in (".", ".."):
+        die("refusing odd interface name: %r" % iface)
+    if not os.path.isdir(P("/sys/class/net/" + iface)):
+        die("no such interface: " + iface)
+    for tool in (IP, MACCHANGER):
+        if not os.access(P(tool), os.X_OK):
+            die("missing: " + tool, 3)
+    log("ONCE %s pkexec_uid=%s" % (iface, os.environ.get("PKEXEC_UID", "-")))
+    rc1, _ = run([P(IP), "link", "set", "dev", iface, "down"])
+    rc2, _ = run([P(MACCHANGER), "-r", iface])
+    rc3, _ = run([P(IP), "link", "set", "dev", iface, "up"])
+    if rc1 or rc2 or rc3:
+        sys.stderr.write("ip down %d, macchanger %d, ip up %d\n" % (rc1, rc2, rc3))
+        return 6
+    print("randomized: " + iface)
+    return 0
+
+
+def main(argv):
+    self_check()
+    os.umask(0o022)
+    if len(argv) == 2 and argv[0] == "mode" and argv[1] in BODIES:
+        return set_mode(argv[1])
+    if len(argv) == 2 and argv[0] == "once":
+        return once(argv[1])
+    die("usage: %s mode off|perscan|always | once IFACE" % NAME)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

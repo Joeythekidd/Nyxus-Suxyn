@@ -1,0 +1,11 @@
+[Unit]
+Description=Restart the sound system after an update replaces it (nyxus-sound-refresh)
+
+[Path]
+PathChanged=/usr/bin/pipewire
+PathChanged=/usr/bin/wireplumber
+PathChanged=/usr/bin/easyeffects
+Unit=nyxus-sound-refresh.service
+
+[Install]
+WantedBy=default.target

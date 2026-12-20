@@ -1,0 +1,243 @@
+#!/usr/bin/env bash
+# Offline tests for bin/nyxus-qt-guard. pacman is a stub that answers from
+# fixture files; nothing touches the real package databases.
+set -uo pipefail
+repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+guard="$repo_root/bin/nyxus-qt-guard"
+tmp=$(mktemp -d)
+trap 'rm -rf -- "$tmp"' EXIT
+
+# pacman stub. Fixtures: $FIX/S/<pkg> and $FIX/Q/<pkg> with lines
+#   V=<version>  B=<build date>  D=<depends>;  $FIX/preflight_rc
+cat >"$tmp/pacman" <<'EOF'
+#!/usr/bin/env bash
+op=$1; shift; pkgs=()
+while (( $# )); do case $1 in --dbpath|--ignore|--print-format) shift ;; --*) ;; *) pkgs+=("$1") ;; esac; shift; done
+block() { # dir pkg
+  local f=$FIX/$1/$2; [[ -f $f ]] || return 1
+  . "$f"; printf 'Name            : %s\nVersion         : %s\nDepends On      : %s\nBuild Date      : %s\n\n' "$2" "$V" "${D:-None}" "$B"
+}
+case $op in
+  -Si) rc=1; for p in "${pkgs[@]}"; do ( V= B= D=; block S "$p" ) && rc=0; done; exit $rc ;;
+  -Qi) ( V= B= D=; block Q "${pkgs[0]}" ) ;;
+  -Q)  [[ -f $FIX/Q/${pkgs[0]} ]] ;;
+  -Sup) exit "$(cat "$FIX/preflight_rc" 2>/dev/null || echo 0)" ;;
+  *) echo "stub: unexpected $op" >&2; exit 99 ;;
+esac
+EOF
+chmod +x "$tmp/pacman"
+export NYXUS_QT_GUARD_PACMAN="$tmp/pacman"
+
+pass=0; fail=0
+fx() { # new fixture dir
+  FIX="$tmp/fx$RANDOM$RANDOM"; mkdir -p "$FIX/S" "$FIX/Q"; export FIX; }
+pkg() { # S|Q name version "build date" [depends]
+  printf 'V=%q\nB=%q\nD=%q\n' "$3" "$4" "${5:-}" >"$FIX/$1/$2"; }
+expect() { # name want_rc pending [extra args] ; optional $WANT_RE in output
+  local name=$1 want=$2 pend=$3 l; shift 3
+  out=$(printf '%s\n' "$pend" | "$guard" --pending - "$@" 2>&1); rc=$?
+  if [[ $rc == "$want" ]] && { [[ -z ${WANT_RE:-} ]] || grep -qE "$WANT_RE" <<<"$out"; } \
+     && { [[ -z ${NOT_RE:-} ]] || ! grep -qE "$NOT_RE" <<<"$out"; }; then
+    echo "ok   $name (exit $rc)"; pass=$((pass+1))
+  else
+    echo "FAIL $name: exit $rc, wanted $want"; while IFS= read -r l; do printf '     %s\n' "$l"; done <<<"$out"; fail=$((fail+1))
+  fi
+  WANT_RE=""; NOT_RE=""
+}
+OLDQS="Thu 08 Oct 2026 10:52:35 AM EDT"; QT1="Mon 23 Nov 2026 11:46:07 AM EST"; LATER="Wed 25 Nov 2026 05:14:34 PM EST"
+EVEN_LATER="Thu 17 Dec 2026 05:16:00 AM EST"
+base_fixture() {
+  fx
+  pkg Q quickshell 0.3.2-1 "$OLDQS"; pkg Q qt6-base 6.12.0-5 "$OLDQS"
+  pkg S qt6-base 6.12.1-1 "$QT1"; pkg S qt6-declarative 6.12.1-1 "$QT1" qt6-base
+  pkg S qt6-wayland 6.12.1-1 "$QT1" "qt6-base qt6-declarative"
+  pkg S quickshell 0.3.2-1 "$OLDQS" "qt6-base qt6-declarative"
+  pkg S qt6ct 0.11-3 "$QT1" "qt6-base qt6-svg"          # same Qt rebuild
+  pkg S kitty 0.45-1 "$QT1" "python"                       # unrelated
+}
+P_PATCH="qt6-base 6.12.0-5 -> 6.12.1-1
+qt6-declarative 6.12.0-4 -> 6.12.1-1
+qt6-wayland 6.12.0-1 -> 6.12.1-1
+qt6ct 0.11-2 -> 0.11-3
+kitty 0.44-1 -> 0.45-1"
+
+base_fixture
+expect "nothing Qt pending" 0 "kitty 0.44-1 -> 0.45-1"
+expect "pkgrel-only Qt rebuild" 0 "qt6-base 6.12.1-1 -> 6.12.1-2"
+WANT_RE='^HOLD .*qt6-base.*qt6-declarative.*qt6-wayland.*qt6ct' NOT_RE='HOLD .*kitty'
+expect "patch bump, quickshell stale -> HOLD (incl. rebuild set, not kitty)" 4 "$P_PATCH"
+WANT_RE='preflight OK'
+expect "patch bump + preflight OK" 4 "$P_PATCH" --preflight
+echo 1 >"$FIX/preflight_rc"; WANT_RE='does not resolve'
+expect "patch bump + preflight fails -> BLOCK" 5 "$P_PATCH" --preflight
+rm -f "$FIX/preflight_rc"
+
+base_fixture; pkg Q quickshell 0.3.2-1.1 "$LATER"
+expect "installed quickshell is the local rebuild -> OK" 0 "$P_PATCH"
+
+base_fixture; pkg S quickshell 0.3.2-2 "$LATER" "qt6-base"
+expect "Arch ships a rebuilt quickshell in the same run -> OK" 0 "$P_PATCH
+quickshell 0.3.2-1 -> 0.3.2-2"
+
+base_fixture; WANT_RE='^HOLD .*quickshell'
+expect "pending quickshell NOT rebuilt -> held with Qt" 4 "$P_PATCH
+quickshell 0.3.1-1 -> 0.3.2-1"
+
+base_fixture; pkg S qt6-base 6.13.0-1 "$QT1"
+WANT_RE='MINOR'
+expect "minor bump, stale -> BLOCK" 5 "qt6-base 6.12.1-1 -> 6.13.0-1"
+
+base_fixture; pkg S qt6-base 6.12.0-5 "$OLDQS"
+WANT_RE='cannot be read'
+expect "sync db older than pending list -> BLOCK" 5 "qt6-base 6.12.0-5 -> 6.12.1-1"
+
+base_fixture; rm "$FIX/Q/quickshell"
+expect "quickshell not installed -> OK" 0 "$P_PATCH"
+
+base_fixture; pkg Q othershell 1.0-1 "$OLDQS"; pkg Q quickshell 0.3.2-1.1 "$LATER"; WANT_RE='othershell'
+expect "--consumers adds another stale consumer -> HOLD" 4 "$P_PATCH" --consumers "quickshell othershell"
+
+# --- Consumer-linked qt6-* filtering & fail-closed fallback tests ---
+real_deps_fixture() {
+  fx
+  pkg Q quickshell 0.3.2-1.1 "$OLDQS" "cpptrace libcpptrace.so=1-64 glibc hicolor-icon-theme jemalloc libjemalloc.so=2-64 libdrm libgcc libgcc_s.so=1-64 libglvnd libEGL.so=1-64 libOpenGL.so=0-64 libpipewire libpipewire-0.3.so=0-64 libstdc++ libstdc++.so=6-64 libxcb mesa pam libpam.so=0-64 polkit qt6-base qt6-declarative qt6-svg qt6-wayland wayland libwayland-client.so=0-64"
+  pkg Q qt6-base 6.12.1-2 "$OLDQS" "glibc wayland qt6-translations"
+  pkg Q qt6-translations 6.12.1-1 "$OLDQS"
+  pkg Q qt6-declarative 6.12.1-1 "$OLDQS" "glibc qt6-base"
+  pkg Q qt6-svg 6.12.1-1 "$OLDQS" "glibc qt6-base"
+  pkg Q qt6-wayland 6.12.1-1 "$OLDQS" "glibc qt6-base qt6-declarative qt6-svg"
+  pkg Q qt6-webengine 6.140.0-3 "$OLDQS" "qt6-base qt6-declarative qt6-positioning qt6-webchannel"
+  pkg S qt6-webengine 6.140.1-1 "$EVEN_LATER" "qt6-base qt6-declarative qt6-positioning qt6-webchannel"
+  pkg S qt6-imageformats 6.12.1-2 "$EVEN_LATER" "glibc qt6-base"
+  pkg S qt6-base 6.12.2-1 "$QT1" "glibc wayland qt6-translations"
+  pkg S qt6-declarative 6.12.2-1 "$QT1" "glibc qt6-base"
+  pkg S qt6ct 0.11-4 "$QT1" "qt6-base qt6-svg"
+  pkg S kitty 0.45-1 "$QT1" "python"
+}
+
+real_deps_fixture
+WANT_RE='^REASON no consumer-linked Qt version change pending \(ignored unrelated: qt6-webengine\)$' NOT_RE='^HOLD'
+expect "unrelated qt6-webengine update alone -> OK (not held)" 0 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+
+real_deps_fixture
+WANT_RE='^REASON no consumer-linked Qt version change pending \(ignored unrelated: qt6-webengine\)$' NOT_RE='^HOLD'
+expect "qt6-webengine + pkgrel-only qt6-imageformats -> OK (not held)" 0 "qt6-webengine 6.140.0-3 -> 6.140.1-1
+qt6-imageformats 6.12.1-1 -> 6.12.1-2
+kitty 0.44-1 -> 0.45-1"
+
+real_deps_fixture
+WANT_RE='^HOLD .*qt6-base.*qt6-webengine.*qt6ct' NOT_RE='HOLD .*kitty'
+expect "qt6-webengine + qt6-base patch bump together, stale -> HOLD Qt+rebuild, not kitty" 4 "qt6-webengine 6.140.0-3 -> 6.140.1-1
+qt6-base 6.12.1-2 -> 6.12.2-1
+qt6ct 0.11-3 -> 0.11-4
+kitty 0.44-1 -> 0.45-1"
+
+real_deps_fixture; pkg Q quickshell 0.3.2-1.2 "$LATER" "qt6-base qt6-declarative qt6-svg qt6-wayland"
+NOT_RE='^HOLD'
+expect "qt6-webengine newer date does not poison rebuilt quickshell -> OK" 0 "qt6-webengine 6.140.0-3 -> 6.140.1-1
+qt6-base 6.12.1-2 -> 6.12.2-1"
+
+real_deps_fixture
+WANT_RE='^HOLD .*qt6-declarative'
+expect "qt6-declarative (in quickshell Depends On) patch bump -> HOLD" 4 "qt6-declarative 6.12.1-1 -> 6.12.2-1"
+
+real_deps_fixture; pkg S qt6-base 6.13.0-1 "$QT1" "glibc wayland qt6-translations"
+WANT_RE='MINOR'
+expect "qt6-base minor bump (6.12.1 -> 6.13.0) with real deps -> BLOCK" 5 "qt6-base 6.12.1-2 -> 6.13.0-1"
+
+real_deps_fixture; pkg S qt6-base 6.13.0-1 "$QT1" "glibc wayland qt6-translations"
+WANT_RE='MINOR'
+expect "qt6-base minor bump + qt6-webengine -> BLOCK" 5 "qt6-webengine 6.140.0-3 -> 6.140.1-1
+qt6-base 6.12.1-2 -> 6.13.0-1"
+
+# Transitive qt6-* dependency: quickshell -> qt6-declarative -> qt6-shadertools + qt6-base
+fx
+pkg Q quickshell 0.3.2-1 "$OLDQS" "qt6-declarative>=6.12.0"
+pkg Q qt6-declarative 6.12.1-1 "$OLDQS" "qt6-base qt6-shadertools"
+pkg Q qt6-base 6.12.1-2 "$OLDQS"
+pkg S qt6-shadertools 6.12.2-1 "$QT1" "qt6-base"
+pkg S qt6-base 6.12.2-1 "$QT1"
+WANT_RE='^HOLD .*qt6-shadertools'
+expect "transitive qt6-* dep (quickshell -> qt6-declarative -> qt6-shadertools) -> HOLD" 4 "qt6-shadertools 6.12.1-1 -> 6.12.2-1"
+WANT_RE='^HOLD .*qt6-base'
+expect "transitive qt6-* dep (quickshell -> qt6-declarative -> qt6-base) -> HOLD" 4 "qt6-base 6.12.1-2 -> 6.12.2-1"
+
+# Wrapped multi-line Depends On output (80-col pacman -Qi)
+real_deps_fixture
+pkg Q quickshell 0.3.2-1.1 "$OLDQS" $'cpptrace  libcpptrace.so=1-64  glibc\n                  qt6-base  qt6-declarative\n                  qt6-svg  qt6-wayland'
+NOT_RE='^HOLD'
+expect "wrapped multi-line Depends On ignores qt6-webengine -> OK" 0 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+WANT_RE='^HOLD .*qt6-base'
+expect "wrapped multi-line Depends On still holds qt6-base -> HOLD" 4 "qt6-base 6.12.1-2 -> 6.12.2-1"
+
+# Fallback 1: Depends On is None / missing in Q/quickshell -> fail-closed
+real_deps_fixture; pkg Q quickshell 0.3.2-1 "$OLDQS"
+WANT_RE='falling back to all qt6-\*'
+expect "fallback when Depends On is None in pacman -Qi -> fail-closed HOLD" 4 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+
+# Optional Deps mentioning qt6-webengine must NOT bleed into Depends On
+cat >"$tmp/pacman-optdep" <<EOF
+#!/usr/bin/env bash
+if [[ \$1 == -Qi && \$2 == quickshell ]]; then
+  "$tmp/pacman" "\$@" | sed '/^Depends On/a Optional Deps   : qt6-webengine: optional web widget [installed]'
+else
+  "$tmp/pacman" "\$@"
+fi
+EOF
+chmod +x "$tmp/pacman-optdep"
+real_deps_fixture
+export NYXUS_QT_GUARD_PACMAN="$tmp/pacman-optdep"
+NOT_RE='^HOLD'
+expect "Optional Deps mentioning qt6-webengine does not trigger HOLD -> OK" 0 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+export NYXUS_QT_GUARD_PACMAN="$tmp/pacman"
+
+# Fallback 2: Depends On line literally omitted from pacman -Qi output -> fail-closed
+cat >"$tmp/pacman-nodep" <<EOF
+#!/usr/bin/env bash
+if [[ \$1 == -Qi ]]; then
+  "$tmp/pacman" "\$@" | grep -v '^Depends On'
+else
+  "$tmp/pacman" "\$@"
+fi
+EOF
+chmod +x "$tmp/pacman-nodep"
+real_deps_fixture
+export NYXUS_QT_GUARD_PACMAN="$tmp/pacman-nodep"
+WANT_RE='falling back to all qt6-\*'
+expect "fallback when Depends On line missing in pacman -Qi -> fail-closed HOLD" 4 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+export NYXUS_QT_GUARD_PACMAN="$tmp/pacman"
+
+# Fallback 3: transitive qt6-* dep cannot be read -> fail-closed
+real_deps_fixture; rm "$FIX/Q/qt6-svg"
+WANT_RE='falling back to all qt6-\*'
+expect "fallback when transitive qt6-* dep unreadable -> fail-closed HOLD" 4 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+
+# Fallback 4: Qt soname dep (libQt6*.so*) in consumer alongside qt6-base -> fail-closed
+real_deps_fixture
+pkg Q quickshell 0.3.2-1.1 "$OLDQS" "qt6-base libQt6WaylandClient.so=6-64"
+WANT_RE='falling back to all qt6-\*'
+expect "Qt soname dep libQt6WaylandClient.so=6-64 -> fail-closed HOLD" 4 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+
+# Non-qt6-* Qt wrapper package (*qt*): quickshell -> layer-shell-qt -> qt6-wayland
+real_deps_fixture
+pkg Q quickshell 0.3.2-1.1 "$OLDQS" "qt6-base layer-shell-qt"
+pkg Q layer-shell-qt 6.5.0-1 "$OLDQS" "glibc wayland qt6-wayland"
+pkg S qt6-wayland 6.12.2-1 "$QT1" "glibc qt6-base qt6-declarative qt6-svg"
+WANT_RE='^HOLD .*qt6-wayland'
+expect "non-qt6-* wrapper (layer-shell-qt -> qt6-wayland) patch bump -> HOLD" 4 "qt6-wayland 6.12.1-1 -> 6.12.2-1"
+WANT_RE='^REASON no consumer-linked Qt version change pending \(ignored unrelated: qt6-webengine\)$' NOT_RE='^HOLD'
+expect "non-qt6-* wrapper still ignores unrelated qt6-webengine -> OK" 0 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+rm "$FIX/Q/layer-shell-qt"
+WANT_RE='falling back to all qt6-\*'
+expect "unreadable non-qt6-* wrapper (layer-shell-qt missing) -> fail-closed HOLD" 4 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+
+# Version-pinned dependency (qt6-base=6.12.1)
+real_deps_fixture
+pkg Q quickshell 0.3.2-1.1 "$OLDQS" "qt6-base=6.12.1"
+WANT_RE='^HOLD .*qt6-base'
+expect "version-pinned dep qt6-base=6.12.1 patch bump -> HOLD" 4 "qt6-base 6.12.1-1 -> 6.12.2-1"
+WANT_RE='^REASON no consumer-linked Qt version change pending \(ignored unrelated: qt6-webengine\)$' NOT_RE='^HOLD'
+expect "version-pinned dep qt6-base=6.12.1 ignores unrelated qt6-webengine -> OK" 0 "qt6-webengine 6.140.0-3 -> 6.140.1-1"
+
+echo "nyxus-qt-guard: $pass passed, $fail failed"
+(( fail == 0 ))

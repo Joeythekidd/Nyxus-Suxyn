@@ -1,0 +1,241 @@
+#!/usr/bin/env bash
+# NYXUS Screen Recorder — wf-recorder + slurp wrapper.
+#
+# Modes:
+#   nyxus-record region     # pick region with slurp
+#   nyxus-record fullscreen # active output
+#   nyxus-record window     # focused window via hyprctl
+#   nyxus-record toggle     # if recording, stop; else default to region
+#
+# Flags:
+#   --audio                      capture default mic
+#   --audio=mic|desktop|NAME     explicit audio mode or PipeWire source name
+#   --desktop-audio              capture desktop audio (default sink .monitor)
+#   --audio-desktop              alias for --desktop-audio
+#   --audio-source mic|desktop|NAME
+#   --no-cursor                  omit cursor
+#   --output PATH                explicit destination
+#   --fps N                      frame rate (default 30)
+#   --codec h264|av1             encoder pick (default h264)
+#
+# State / IPC:
+#   PID file: $XDG_RUNTIME_DIR/nyxus-record.pid
+#   Stops gracefully via SIGINT (wf-recorder finalizes the file).
+#   Toast on start / stop via notify-send.
+#
+# Logs to ~/.cache/nyxus/record.log.
+set -u
+CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
+LOG_DIR="${CACHE_HOME}/nyxus"
+mkdir -p "$LOG_DIR"
+LOG="$LOG_DIR/record.log"
+: > /dev/null
+exec 3>>"$LOG"
+log() { printf '%s %s\n' "$(date -Is)" "$*" >&3; }
+
+VID_DIR="$(xdg-user-dir VIDEOS 2>/dev/null || echo "$HOME/Videos")"
+mkdir -p "$VID_DIR"
+# S-17: never a shared /tmp name; per-user runtime dir, else the 0700 state dir.
+PID_DIR="${XDG_RUNTIME_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/nyxus}"
+if mkdir -p "$PID_DIR" 2>/dev/null; then
+  chmod 700 "$PID_DIR" 2>/dev/null || true
+fi
+PID_FILE="$PID_DIR/nyxus-record.pid"
+mode="${1:-region}"; shift || true
+
+notify() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send --app-name=NYXUS "$@" || true
+  fi
+}
+
+audio_mode=""; audio_dev=""; cursor=1; fps=30; codec=h264; out=""
+set_audio_source() {
+  local val="$1"
+  case "$val" in
+    "")
+      log "empty audio source value"
+      notify "Invalid audio option" "Provide mic, desktop, or a PipeWire source name."
+      exit 2
+      ;;
+    mic)
+      audio_mode="mic"
+      audio_dev=""
+      ;;
+    desktop)
+      audio_mode="desktop"
+      audio_dev=""
+      ;;
+    *)
+      audio_mode="device"
+      audio_dev="$val"
+      ;;
+  esac
+}
+
+resolve_desktop_monitor() {
+  local sink candidate sources_out
+  if ! command -v pactl >/dev/null 2>&1; then
+    log "desktop audio requested, but pactl is not installed"
+    notify "Desktop audio unavailable" "pactl is missing; cannot resolve desktop audio monitor."
+    return 1
+  fi
+  sink="$(pactl get-default-sink 2>/dev/null | tr -d '\r\n')"
+  if [[ -z "$sink" ]]; then
+    log "desktop audio requested, but pactl get-default-sink returned empty"
+    notify "Desktop audio unavailable" "No default audio output found for desktop audio capture."
+    return 1
+  fi
+  candidate="${sink}.monitor"
+  sources_out="$(pactl list short sources 2>/dev/null)" || sources_out=""
+  if [[ -z "$sources_out" ]]; then
+    log "desktop audio requested, but pactl list short sources returned nothing"
+    notify "Desktop audio unavailable" "Could not list PipeWire audio sources."
+    return 1
+  fi
+  if awk -v target="$candidate" '$2 == target { found = 1; exit } END { exit !found }' <<< "$sources_out"; then
+    printf '%s\n' "$candidate"
+    return 0
+  fi
+  log "desktop audio monitor not found for default sink: $sink (expected $candidate)"
+  notify "Desktop audio unavailable" "Monitor source '${candidate}' was not found; refusing to fall back to microphone."
+  return 1
+}
+
+while (( $# )); do
+  case "$1" in
+    --audio)
+      audio_mode="mic"
+      audio_dev=""
+      ;;
+    --audio=*)
+      set_audio_source "${1#--audio=}"
+      ;;
+    --desktop-audio|--audio-desktop)
+      audio_mode="desktop"
+      audio_dev=""
+      ;;
+    --audio-source)
+      if (( $# < 2 )); then
+        set_audio_source ""
+      fi
+      set_audio_source "$2"
+      shift
+      ;;
+    --audio-source=*)
+      set_audio_source "${1#--audio-source=}"
+      ;;
+    --no-cursor) cursor=0 ;;
+    --output)
+      if (( $# >= 2 )); then out="$2"; shift; else log "missing value for --output"; fi
+      ;;
+    --fps)
+      if (( $# >= 2 )); then fps="$2"; shift; else log "missing value for --fps"; fi
+      ;;
+    --codec)
+      if (( $# >= 2 )); then codec="$2"; shift; else log "missing value for --codec"; fi
+      ;;
+    *) log "unknown flag: $1" ;;
+  esac
+  shift
+done
+
+stop_running() {
+  if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+    pid=$(cat "$PID_FILE")
+    log "stopping wf-recorder pid=$pid"
+    kill -INT "$pid" 2>/dev/null || true
+    # Wait up to 5s for clean shutdown
+    for _ in 1 2 3 4 5; do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 1
+    done
+    rm -f "$PID_FILE"
+    # No "saved" claim here: this process is not the one recording, so it
+    # does not know the filename or whether the file survived. The shell
+    # that owns wf-recorder reports the real path when it exits.
+    notify "Recording stopped"
+    nyxus-sound.sh screenshot 2>/dev/null || true
+    return 0
+  fi
+  return 1
+}
+
+if [[ "$mode" == "stop" ]]; then
+  stop_running || notify "Nothing to stop" "No active recording."
+  exit 0
+fi
+if [[ "$mode" == "toggle" ]]; then
+  if stop_running; then exit 0; fi
+  mode=region
+fi
+
+if ! command -v wf-recorder >/dev/null 2>&1; then
+  notify "Recorder unavailable" "Install wf-recorder: pacman -S wf-recorder"
+  exit 2
+fi
+
+# Refuse to start a second one
+if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
+  notify "Already recording" "Stop with Super+Alt+Print, Capture → REC STOP, or nyxus-record stop."
+  exit 0
+fi
+
+if [[ "$audio_mode" == "desktop" ]]; then
+  if ! audio_dev="$(resolve_desktop_monitor)"; then
+    exit 2
+  fi
+  log "resolved desktop audio monitor: $audio_dev"
+fi
+
+geom=""
+case "$mode" in
+  region)
+    command -v slurp >/dev/null 2>&1 || { notify "slurp missing" ""; exit 2; }
+    geom=$(slurp 2>/dev/null) || exit 0
+    [[ -z "$geom" ]] && exit 0
+    ;;
+  window)
+    if command -v hyprctl >/dev/null 2>&1; then
+      geom=$(hyprctl activewindow -j 2>/dev/null \
+        | python3 -c 'import json,sys;d=json.load(sys.stdin);x,y=d["at"];w,h=d["size"];print(f"{x},{y} {w}x{h}")') || true
+    fi
+    ;;
+  fullscreen) geom="" ;;
+  *) notify "Unknown mode" "$mode"; exit 2 ;;
+esac
+
+ts=$(date +%Y%m%d-%H%M%S)
+[[ -z "$out" ]] && out="$VID_DIR/nyxus-rec-$ts.mp4"
+
+cmd=(wf-recorder -f "$out" -F "fps=$fps" -r "$fps")
+case "$codec" in
+  av1)  cmd+=(-c libsvtav1 -p preset=8) ;;
+  h264) cmd+=(-c libx264   -p crf=20 -p preset=veryfast) ;;
+esac
+[[ -n "$geom" ]] && cmd+=(-g "$geom")
+case "$audio_mode" in
+  mic)            cmd+=(--audio) ;;
+  desktop|device) cmd+=("--audio=$audio_dev") ;;
+esac
+[[ "$cursor" -eq 0 ]] && cmd+=(--no-cursor)
+
+log "starting: ${cmd[*]}"
+nyxus-sound.sh screenshot 2>/dev/null || true
+notify "Recording started" "Stop with Super+Alt+Print, Capture → REC STOP, or the Record quick toggle."
+
+"${cmd[@]}" &
+echo $! > "$PID_FILE"
+wait $!
+rc=$?
+rm -f "$PID_FILE"
+log "exit rc=$rc out=$out"
+if [[ -s "$out" ]]; then
+  notify "Recording finished" "Saved: $out"
+else
+  # wf-recorder exited without leaving a usable file. Saying "saved" here
+  # and naming a path that is not there is worse than saying nothing.
+  log "no output file produced"
+  notify "Recording failed" "No video was written. See $LOG for details."
+fi
+exit "$rc"

@@ -1,0 +1,33 @@
+// /etc/polkit-1/rules.d/50-nyxus-udisks.rules  (added 2026-11-19)
+//
+// Nyxus OS — removable-media actions for the person at the keyboard.
+// UsbWatch.qml (the shell's one automounter) calls
+// `udisksctl mount|unmount|power-off --no-user-interaction`. Stock udisks2
+// policy allows an active local session to mount plain REMOVABLE media, but a
+// USB disk that udisks marks as "system" (HintSystem — many USB SSDs/HDDs, and
+// sticks without the removable bit) needs filesystem-mount-system, which is
+// auth_admin_keep. With --no-user-interaction that came back as
+// NotAuthorizedCanObtain and the stick just never appeared.
+//
+// Scope: only a LOCAL + ACTIVE session (the seat you are sitting at; not ssh,
+// not an inactive VT), and only users in `storage` or `wheel`. Every other
+// udisks action (formatting, loop setup, modifying fstab/crypttab, ...) keeps
+// the stock policy and still asks hyprpolkitagent for a password.
+polkit.addRule(function (action, subject) {
+    var allowed = [
+        "org.freedesktop.udisks2.filesystem-mount",
+        "org.freedesktop.udisks2.filesystem-mount-system",
+        "org.freedesktop.udisks2.encrypted-unlock",
+        "org.freedesktop.udisks2.eject-media",
+        "org.freedesktop.udisks2.eject-media-system",
+        "org.freedesktop.udisks2.power-off-drive",
+        "org.freedesktop.udisks2.power-off-drive-system"
+    ];
+    if (allowed.indexOf(action.id) < 0)
+        return polkit.Result.NOT_HANDLED;
+    if (!subject.local || !subject.active)
+        return polkit.Result.NOT_HANDLED;
+    if (subject.isInGroup("storage") || subject.isInGroup("wheel"))
+        return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});

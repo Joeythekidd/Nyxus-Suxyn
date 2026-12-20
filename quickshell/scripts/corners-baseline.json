@@ -1,0 +1,57 @@
+{
+ "_note": "check-corners.py ratchet: counts may only go down. Regenerate on purpose with --update-baseline.",
+ "_totals": {
+  "bloom": 7,
+  "clip": 7,
+  "radius": 0,
+  "raised": 0,
+  "shadow": 3
+ },
+ "files": {
+  "DropGlance.qml": {
+   "bloom": 1
+  },
+  "FlatInset.qml": {
+   "shadow": 1
+  },
+  "Headliner.qml": {
+   "bloom": 1
+  },
+  "MatteTile.qml": {
+   "shadow": 1
+  },
+  "MbPool.qml": {
+   "shadow": 1
+  },
+  "Pane.qml": {
+   "bloom": 1
+  },
+  "PaneFine.qml": {
+   "bloom": 1
+  },
+  "ReaderShelf.qml": {
+   "clip": 1
+  },
+  "SeptPane.qml": {
+   "bloom": 1
+  },
+  "SetPageLayerLab.qml": {
+   "clip": 1
+  },
+  "SetPageWallpaper.qml": {
+   "clip": 1
+  },
+  "ShotHub.qml": {
+   "clip": 2
+  },
+  "UsbDock.qml": {
+   "bloom": 1
+  },
+  "Viewer.qml": {
+   "clip": 2
+  },
+  "WidgetColumn.qml": {
+   "bloom": 1
+  }
+ }
+}

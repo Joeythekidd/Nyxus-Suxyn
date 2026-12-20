@@ -1,0 +1,56 @@
+# lint baseline for gate "py": existing findings tolerated; only NEW ones fail (scripts/lint_gates.py).
+# format: count<TAB>file<TAB>kind. Regenerate with: scripts/lint_gates.py --update-baseline --only py
+1	boot/render-earth-frames.py	'PIL.ImageFilter' imported but unused
+1	boot/render-earth-frames.py	'math' imported but unused
+1	ledger-src/build-ledger.py	'csv' imported but unused
+1	ledger-src/build-ledger.py	'sys' imported but unused
+1	opt/nyxus/nyxus_notepad.py	'datetime.datetime' imported but unused
+1	quickshell/tests/swirl_pressure_bits.py	'GL_ACTIVE_UNIFORMS' may be undefined, or defined from star imports: OpenGL.GL
+2	quickshell/tests/swirl_pressure_bits.py	'GL_CLAMP_TO_EDGE' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_COLOR_ATTACHMENT0' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_COMPILE_STATUS' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_FRAGMENT_SHADER' may be undefined, or defined from star imports: OpenGL.GL
+2	quickshell/tests/swirl_pressure_bits.py	'GL_FRAMEBUFFER' may be undefined, or defined from star imports: OpenGL.GL
+2	quickshell/tests/swirl_pressure_bits.py	'GL_HALF_FLOAT' may be undefined, or defined from star imports: OpenGL.GL
+2	quickshell/tests/swirl_pressure_bits.py	'GL_NEAREST' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_RENDERER' may be undefined, or defined from star imports: OpenGL.GL
+2	quickshell/tests/swirl_pressure_bits.py	'GL_RGBA' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_RGBA16F' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_TEXTURE0' may be undefined, or defined from star imports: OpenGL.GL
+5	quickshell/tests/swirl_pressure_bits.py	'GL_TEXTURE_2D' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_TEXTURE_MAG_FILTER' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_TEXTURE_MIN_FILTER' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_TEXTURE_WRAP_S' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_TEXTURE_WRAP_T' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_TRIANGLES' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'GL_VERTEX_SHADER' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'from OpenGL.GL import *' used; unable to detect undefined names
+1	quickshell/tests/swirl_pressure_bits.py	'glActiveTexture' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glAttachShader' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glBindFramebuffer' may be undefined, or defined from star imports: OpenGL.GL
+2	quickshell/tests/swirl_pressure_bits.py	'glBindTexture' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glBindVertexArray' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glCompileShader' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glCreateProgram' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glCreateShader' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glDeleteTextures' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glDrawArrays' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glFramebufferTexture2D' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glGenFramebuffers' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glGenTextures' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glGenVertexArrays' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glGetActiveUniform' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glGetProgramiv' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glGetShaderInfoLog' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glGetShaderiv' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glGetString' may be undefined, or defined from star imports: OpenGL.GL
+2	quickshell/tests/swirl_pressure_bits.py	'glGetUniformLocation' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glLinkProgram' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glReadPixels' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glShaderSource' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glTexImage2D' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glTexParameteri' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glUniform1i' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glUniform4f' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glUseProgram' may be undefined, or defined from star imports: OpenGL.GL
+1	quickshell/tests/swirl_pressure_bits.py	'glViewport' may be undefined, or defined from star imports: OpenGL.GL

@@ -1,0 +1,29 @@
+# check-ship-drift.py allow list: names the gate reads as a command / file that are NOT shipped programs.
+# FORMAT: <name> or <kind>:<name>   <reason>     (kind = command | file | type | qmldir)
+# Every line needs a reason. Never list a real program here to get a bake through: ship it instead.
+
+command:nyxus-cards          MatteTile.qml / SetAppIcon.qml bareNyxus: an ICON name list, nothing is launched
+command:nyxus-mail-msg       Mail.qml: a Drag.keys / DropArea keys string, nothing is launched
+command:nyxus-draft-base     Notes.qml / notes-io.py: a text marker at the start of a draft, nothing is launched
+command:nyxus-clip           help-io.py: a regex that LABELS a Hyprland bind in Help > Keys; the shell never runs it
+command:nyxus-lock           help-io.py: a regex that LABELS a Hyprland bind in Help > Keys; the shell never runs it
+
+# --- hardening pass 2026-12-11 (gate-harden-1211): bin/ scan, array/property literals ---
+command:nyxus-supervisor     Sysmon.qml: a process-NAME list the Sysmon page labels (pipewire, wireplumber, ...); never launched
+command:nyxus-probe          browser-io.py: the attribute key of a `secret-tool lookup`, not a program
+command:suxyn-magma-crucible bin/nyxus-gen-wall: a wallpaper SLUG (theme id), not a program
+command:suxyn-magma-forge    bin/nyxus-gen-wall: a wallpaper SLUG (theme id), not a program
+command:suxyn-plum-cryo      bin/nyxus-gen-wall: a wallpaper SLUG (theme id), not a program
+command:nyxus-galaxy         bin/nyxus-kde-look: a qt6ct colour-scheme file stem, not a program
+command:nyxus-tools          bin/nyxus-update: a pacman PACKAGE name, not a program
+command:nyxus-apps           libexec/nyxus-updater-helper ADOPTABLE: a pacman PACKAGE name, not a program (M-13)
+command:nyxus-vm             bin/nyxus-vm-keys: a runtime directory name ($XDG_RUNTIME_DIR/nyxus-vm/qmp.sock), not a program
+command:nyxus-brain          nyxus_sentry.py: guarded by brain_available(); Brain is in the owner's personal/ overlay, not v1.0 (T-0041)
+command:nyxus-usb-watch      nyxus_usb_watch.py: a logger label; the service runs /opt/nyxus/nyxus_usb_watch.py directly
+
+# --- B-1 resync 12-11 (live fa95a9b1 brought into quickshell/) ---
+command:nyxus-accesskeys     m-42 key filter: quickshell/scripts/nyxus_accesskeys.py names itself; the command only exists once quickshell/scripts/install-a11y-input.sh (owner step, not yet applied live or baked into the image) installs it AND writes its exec-once. Nothing in the shipped image runs it until then. Follow-up: bake the a11y service into the ISO.
+command:nyxus-ping           bin/nyxus-backup: guarded by have("nyxus-ping"); optional owner phone notifier, skipped when absent
+
+# --- T-0037 (P1-Clean2): bin/nyxus-tape was archived out; Bar.qml is [LOCK: FABLE] ---
+command:nyxus-tape           Bar.qml now-playing menu (Fable lock) until PRP-0042 A drops it; the program no longer ships (archive-clean2-20261218). tests/test_p1_clean2_archive.py removes the need for this row with Bar's entries

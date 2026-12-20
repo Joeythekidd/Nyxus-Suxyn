@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<defs><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.4"/></filter></defs>
+<path d="M14 14 L26 14 L14 26 Z M50 50 L38 50 L50 38 Z M22 22 L42 42" stroke="#edf1ff" fill="#edf1ff" stroke-width="2"/>
+</svg>
