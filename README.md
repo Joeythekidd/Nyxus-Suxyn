@@ -12,6 +12,16 @@ hold the content, and white as the light. More pictures are on the show page,
 **<https://joeythekidd.github.io/Nyxus-Suxyn/>** (the same page is in this repository as
 [`docs/index.html`](docs/index.html)).
 
+## Watch it
+
+- **Nyxus Suxyn v1.0 tour (1:07):** <https://youtu.be/qmyNnICf97c>
+- **Nyxus Control Hub v2 (0:44):** <https://youtu.be/duV3TDRZ49k>
+- **YouTube channel:** <https://www.youtube.com/@NyxusSuxyn>
+
+Explore the showcase pages: **[Nyxus Suxyn OS](https://joeythekidd.github.io/Nyxus-Suxyn/)** ·
+**[Nyxus Control Hub](https://joeythekidd.github.io/Nyxus-Suxyn/control-hub/)** ·
+**[Nyxus Pocket](https://joeythekidd.github.io/Nyxus-Suxyn/pocket/)**.
+
 | | |
 |---|---|
 | [![The sign-in screen: a card of black glass over a dark planet](docs/assets/shot-login.jpg)](docs/assets/shot-login.jpg) | [![The lock screen, with the Earth](docs/assets/shot-lock.jpg)](docs/assets/shot-lock.jpg) |

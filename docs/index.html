@@ -146,6 +146,11 @@
     nav .links::-webkit-scrollbar { display: none; }
     nav a { color: var(--dim); white-space: nowrap; padding: 4px 0; text-decoration: none; }
     nav a:hover { color: var(--accent); }
+    nav a.eco-link {
+      color: var(--label); padding: 3px 10px; border-radius: 999px;
+      border: 1px solid var(--rim); background: rgba(42, 13, 38, .48); font-weight: 600;
+    }
+    nav a.eco-link:hover { border-color: var(--accent); color: var(--light); }
     /* the accent switch: shown by the script, so it is not there when scripts are off */
     .accent {
       flex: none; display: flex; align-items: center; gap: 6px;
@@ -366,6 +371,18 @@
         Get it
         <small>the signed 1.0 image &middot; three steps</small>
       </a>
+      <a class="btn" href="https://youtu.be/qmyNnICf97c">
+        Watch v1.0 tour
+        <small>YouTube &middot; 1:07</small>
+      </a>
+      <a class="btn" href="control-hub/">
+        Control Hub
+        <small>the multi-AI board that built it</small>
+      </a>
+      <a class="btn" href="pocket/">
+        Nyxus Pocket
+        <small>phone companion over Tailscale</small>
+      </a>
     </div>
 
     <ul class="ids" aria-label="At a glance">
@@ -395,6 +412,8 @@
       <a href="#built">How it is built</a>
       <a href="#status">Status</a>
       <a href="#get">Get it</a>
+      <a class="eco-link" href="control-hub/">Control Hub</a>
+      <a class="eco-link" href="pocket/">Pocket</a>
     </div>
     <div class="accent" role="group" aria-label="Accent colour of this page" hidden>
       <span class="lbl" aria-hidden="true">Accent</span>
@@ -1175,6 +1194,14 @@ tools/apply-shell.sh                   # deploy; it makes a rollback snapshot fi
       Install, first run, updates and recovery are in the
       <a href="USER-GUIDE.md">user guide</a>.
     </p>
+    <p class="sub">
+      Watch the short video tours on YouTube (plain links, no embedded player on this page):
+      <a href="https://youtu.be/qmyNnICf97c">Nyxus Suxyn v1.0 tour (1:07)</a>,
+      <a href="https://youtu.be/duV3TDRZ49k">Control Hub v2 (0:44)</a>, and the
+      <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn channel</a>.
+      Explore the companion showcase pages:
+      <a href="control-hub/">Nyxus Control Hub</a> and <a href="pocket/">Nyxus Pocket</a>.
+    </p>
   </div>
 </section>
 
@@ -1188,6 +1215,14 @@ tools/apply-shell.sh                   # deploy; it makes a rollback snapshot fi
       The names and logos are not part of it; the
       <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/blob/main/LICENSE">LICENSE</a> file says how you may use them. Source:
       <a href="https://github.com/Joeythekidd/Nyxus-Suxyn">github.com/Joeythekidd/Nyxus-Suxyn</a>.
+    </p>
+    <p>
+      <strong>Ecosystem &amp; Watch.</strong>
+      <a href="control-hub/">Nyxus Control Hub</a> &middot;
+      <a href="pocket/">Nyxus Pocket</a> &middot;
+      <a href="https://youtu.be/qmyNnICf97c">Nyxus Suxyn v1.0 tour (1:07)</a> &middot;
+      <a href="https://youtu.be/duV3TDRZ49k">Control Hub v2 (0:44)</a> &middot;
+      <a href="https://www.youtube.com/@NyxusSuxyn">@NyxusSuxyn on YouTube</a>.
     </p>
     <p id="pictures">
       <strong>About the pictures.</strong> They were made on 19&nbsp;December&nbsp;2026

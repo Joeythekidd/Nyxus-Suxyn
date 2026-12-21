@@ -515,7 +515,8 @@ def main() -> int:
           and re.search(r"\n    \.accent \{[^}]*\bsticky\b", page) is None,
           "on a narrow screen the section links scroll in a box beside the accent switch, not under it, and fade at its edge (T-0063)")
     hosts = sorted(set(re.findall(r'href="https?://([^/"]+)', page)))
-    check(hosts == ["github.com", ISO_HOST], "its only outside links go to the project's GitHub page and to the place the image is kept", str(hosts))
+    check(hosts == ["github.com", ISO_HOST, "www.youtube.com", "youtu.be"],
+          "its only outside links go to the project's GitHub page, the place the image is kept, and plain YouTube video links", str(hosts))
 
     # ── 5. the facts, counted from the tree ────────────────────────────────────────────────────────────────────────
     shown_pages, dev_pages = catalog_pages()
