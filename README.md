@@ -59,6 +59,16 @@ stick. See [`docs/ISO.md`](docs/ISO.md) for the full requirements.
 
 Version 1.0 is the signed `2026.12.20` image: 6.0 GiB, built from commit `65741de1` with 381 packages on its list.
 
+> **Security note for 1.0:** the 1.0.0 image left the password file readable by every account on the computer. To
+> fix it, open a terminal and run:
+>
+> ```bash
+> sudo chmod 600 /etc/shadow /etc/gshadow /etc/shadow- /etc/gshadow-
+> ```
+>
+> Then change your password with `passwd`. If other people use the computer, they should change theirs too.
+> Version 2.0 fixes this.
+
 | File | |
 |---|---|
 | [`nyxus-suxyn-2026.12.20-x86_64.iso`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso) | the image |
