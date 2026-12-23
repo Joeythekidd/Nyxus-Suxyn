@@ -57,7 +57,10 @@ stick. See [`docs/ISO.md`](docs/ISO.md) for the full requirements.
 
 ### 1. Download the ISO and verify it
 
-Version 1.0 is the signed `2026.12.20` image: 6.0 GiB, built from commit `65741de1` with 381 packages on its list.
+> **Version 2.0 is coming soon.** The download of version 1.0 is closed until then, because of
+> the password file described below. The link and checksum of 2.0 will be here when it is out.
+
+If you already have the version 1.0 image (`2026.12.20`), please read this:
 
 > **Security note for 1.0:** the 1.0.0 image left the password file readable by every account on the computer. To
 > fix it, open a terminal and run:
@@ -69,16 +72,9 @@ Version 1.0 is the signed `2026.12.20` image: 6.0 GiB, built from commit `65741d
 > Then change your password with `passwd`. If other people use the computer, they should change theirs too.
 > Version 2.0 fixes this.
 
-| File | |
-|---|---|
-| [`nyxus-suxyn-2026.12.20-x86_64.iso`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso) | the image |
-| [`.sha256`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.sha256), [`.b2`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.b2) | checksums |
-| [`.sig`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.sig) | the signature |
-| [`.buildinfo`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.buildinfo) | how it was made |
+The 1.0 image has this checksum. SHA-256: `b7778ef33869cdf454941a6ebde44124a23150a2cf6c82042742325a248a0fa0`
 
-SHA-256: `b7778ef33869cdf454941a6ebde44124a23150a2cf6c82042742325a248a0fa0`
-
-Check it before you write it to a stick. From a checkout of this repository, with the files above in one folder:
+To check an image before you write it to a stick, from a checkout of this repository, with the image, its checksum and its signature in one folder:
 
 ```bash
 gpg --import packaging/keys/nyxus-signing.asc   # once

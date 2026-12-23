@@ -6,19 +6,16 @@ what this build can and cannot promise.
 
 ---
 
-## Status: version 1.0 is published
+## Status: version 2.0 is coming soon
 
-The published image is `nyxus-suxyn-2026.12.20-x86_64.iso`: 6.0 GiB
+The download of version 1.0 is closed until version 2.0 is out: the 1.0 image left
+the password file readable by every account on the computer. If you use 1.0, the
+fix is in the [README](../README.md#install-it-yourself).
+
+The 1.0 image was `nyxus-suxyn-2026.12.20-x86_64.iso`: 6.0 GiB
 (6,473,252,864 bytes), built from commit `65741de1` with 381 packages on its
 list, signed with the key whose fingerprint is
 `7537EEED1D9FCC210A36B3866E39E1D8D3AE8D40`.
-
-| File | What it is |
-|---|---|
-| [`nyxus-suxyn-2026.12.20-x86_64.iso`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso) | the image |
-| [`.sha256`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.sha256), [`.b2`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.b2) | checksums |
-| [`.sig`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.sig) | the detached GPG signature |
-| [`.buildinfo`](https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.buildinfo) | how it was made |
 
 SHA-256: `b7778ef33869cdf454941a6ebde44124a23150a2cf6c82042742325a248a0fa0`
 

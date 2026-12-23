@@ -1128,23 +1128,24 @@
     <h2>Install it yourself</h2>
 
     <div class="note">
-      <b>Version 1.0, image <code>2026.12.20</code>.</b>
-      <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso">nyxus-suxyn-2026.12.20-x86_64.iso</a>,
-      6.0&nbsp;GiB, for x86-64 PCs. It is signed, and built from commit
-      <code>65741de1</code> with 381 packages on its list. You need a PC with UEFI,
-      4&nbsp;GB of memory, 25&nbsp;GB of disk (40&nbsp;GB is comfortable) and an
+      <b>Version 2.0 is coming soon.</b> The download of version 1.0 is closed
+      until then, and the new link will be here. You will need an x86-64 PC with
+      UEFI, 4&nbsp;GB of memory, 25&nbsp;GB of disk (40&nbsp;GB is comfortable) and an
       8&nbsp;GB USB stick.
     </div>
 
-    <h3>1. Download it and check it</h3>
+    <div class="note">
+      <b>Already using version 1.0?</b> It left the password file readable by every
+      account on the computer. Open a terminal, run
+      <code>sudo chmod 600 /etc/shadow /etc/gshadow /etc/shadow- /etc/gshadow-</code>
+      and then change your password with <code>passwd</code>. Version 2.0 fixes this.
+    </div>
+
+    <h3>1. Check the image</h3>
     <p class="sub">
-      Put the image and the files beside it in one folder:
-      <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.sha256">.sha256</a>,
-      <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.sig">.sig</a> and the
+      If you have the 1.0 image already, put it in one folder with its checksum, its
+      signature and the
       <a href="https://github.com/Joeythekidd/Nyxus-Suxyn/raw/main/packaging/keys/nyxus-signing.asc">public key</a>.
-      There is a <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.b2">.b2</a> checksum too, and a
-      <a href="https://pub-b961991a9740490ebfaf231561724448.r2.dev/v1.0.0/nyxus-suxyn-2026.12.20-x86_64.iso.buildinfo">.buildinfo</a>
-      that records how the image was made.
     </p>
     <pre><code>sha256sum -c nyxus-suxyn-2026.12.20-x86_64.iso.sha256
 gpg --import nyxus-signing.asc
