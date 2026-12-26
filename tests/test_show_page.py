@@ -4,8 +4,7 @@
 What this holds, and why each part is here:
   1. The old two-theme branding is gone from both files (the Owner's order: zero hits), and the page claims nothing the
      product no longer ships (the assistant, the music-production tiles and the tape left the product in T-0041).
-  2. The September 2026 pictures were ARCHIVED, not deleted (Rule 5): every one of the 32 files is in
-     docs/history/show-page-2026-09/ with the SHA-256 the RESTORE note lists, and its restore script runs clean.
+  2. The September 2026 page showed a look the product no longer has. It is retired (T-0262) and not in the tree.
   3. Every picture the two files show exists, is a real JPEG or PNG, and has the size the page says it has. A missing
      <img> does not throw: it renders a broken icon. docs/check-assets.sh is run too, as the task's own proof.
   4. The page loads nothing from the network. Its one script is written into the page, reaches for nothing outside it and
@@ -272,34 +271,11 @@ def main() -> int:
                          "music-reactive", "104,985", "220 QML") if w in page]
     check(not stale, "docs/index.html: the September page's stale claims are gone (page count, old image, borders on the beat)", str(stale))
 
-    # ── 2. the archive: every old picture is still here, byte for byte ─────────────────────────────────────────────
-    note = ARCHIVE / "RESTORE.md"
-    listed = re.findall(r"^\| `(docs/[^`]+)` \| (\d+) \| `([0-9a-f]{64})` \|$", note.read_text(encoding="utf-8"), flags=re.M) if note.is_file() else []
-    check(len(listed) == 32, "the RESTORE note lists the 32 archived pictures and clips", f"{len(listed)} listed")
-    wrong = []
-    for was, size, sha in listed:
-        now = ARCHIVE / was[len("docs/"):]
-        if not now.is_file() or now.stat().st_size != int(size) or hashlib.sha256(now.read_bytes()).hexdigest() != sha:
-            wrong.append(was)
-    check(bool(listed) and not wrong, "every archived file is present with the size and SHA-256 the note gives", str(wrong[:5]))
-    still = [was for was, _s, _h in listed if (REPO / was).exists()]
-    check(not still, "none of them is still at its old place under docs/", str(still[:5]))
+    # ── 2. the September page is retired (T-0262) ──────────────────────────────────────────────────────────────────
+    check(not ARCHIVE.exists(), "the September show page and its pictures are not in the tree any more")
+    check("show-page-2026-09" not in page and "show-page-2026-09" not in readme, "neither file leads to the September page")
     old_named = sorted(p.name for p in (REPO / "docs" / "assets").glob("*") if re.match(r"(ice|magma)-|poster-", p.name) or p.suffix == ".webm")
     check(not old_named, "docs/assets/ holds no September picture or clip", str(old_named[:5]))
-    old_page = ARCHIVE / "index.html"
-    check(old_page.is_file() and 'data-look="ice"' in old_page.read_text(encoding="utf-8"),
-          "the September page itself is kept beside its pictures")
-    restore = ARCHIVE / "restore.sh"
-    if check(restore.is_file(), "the archive has a restore script"):
-        run = subprocess.run(["bash", str(restore), "--check"], capture_output=True, text=True, cwd=REPO)
-        check(run.returncode == 0 and "32 file(s) listed, 0 problem(s)" in run.stdout,
-              "restore.sh --check agrees: 32 files, 0 problems", (run.stdout[-300:] + run.stderr[-300:]))
-        dry = subprocess.run(["bash", str(restore)], capture_output=True, text=True, cwd=REPO)
-        check(dry.returncode == 0 and dry.stdout.count("would move") == 32 and not still,
-              "restore.sh with no argument only says what it would move (it changes nothing)", dry.stdout[-300:] + dry.stderr[-300:])
-        status = subprocess.run(["git", "status", "--porcelain", "--", "docs/assets", "docs/history"], capture_output=True, text=True, cwd=REPO)
-        after = [was for was, _s, _h in listed if (REPO / was).exists()]
-        check(not after, "after the dry run the old places are still empty", str(after[:3]) + status.stdout[:200])
 
     # ── 3. the pictures the page and the README show ───────────────────────────────────────────────────────────────
     imgs = re.findall(r"<img\b[^>]*>", page, flags=re.S)

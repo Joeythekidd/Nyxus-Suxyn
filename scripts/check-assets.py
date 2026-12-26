@@ -54,10 +54,6 @@ RULES: list[tuple[str, str, str, str]] = [
     # (quickshell/faces/*), shown in Settings ▸ Appearance. First-party.
     ("quickshell/thumbs/",           "quickshell/thumbs/*.png",             "authored",  "MIT"),
     ("docs/assets/",                 "docs/assets/*",                       "authored",  "MIT"),
-    # The September show page and its pictures, kept as history since T-0048
-    # (2026-12-19). The same captures that `docs/assets/` and `docs/*.png` held.
-    ("docs/history/show-page-2026-09/",
-                                     "docs/history/show-page-2026-09/**",   "authored",  "MIT"),
     ("tools/house/",                 "tools/house/*.svg",                   "authored",  "MIT"),
     ("docs/from-msi/",               "docs/from-msi/*",                     "authored",  "MIT"),
     ("installer/calamares/branding/nyxus/",

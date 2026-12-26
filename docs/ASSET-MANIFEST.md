@@ -45,7 +45,6 @@ of origin on its own, and it is not treated as proof below.
 | `quickshell/thumbs/` | 12 | Authored — preview renders of this build's own widget faces (classic, cryo, deck, monolith, orrery, reactor; ice and magma) | GPL-3.0-or-later |
 | `quickshell/textures/ocular-*`, `crystal-well` | 5 | Authored — generated/painted for this build | GPL-3.0-or-later |
 | `docs/assets/`, `docs/from-msi/` | 30 | Authored — screen captures and recordings of this build (the show page's 23 pictures and 4 clips, taken in a sealed demo session; 3 MAGMA captures from the author's other machine) | GPL-3.0-or-later |
-| `docs/history/show-page-2026-09/` | 32 | Authored, same origin — the September show page's captures, in `docs/assets/` and `docs/` until 2026-12-19 (T-0048); kept as history; `RESTORE.md` beside them | GPL-3.0-or-later |
 | `installer/calamares/branding/nyxus/*.png` | 2 | Authored — project artwork | GPL-3.0-or-later |
 | `quickshell/textures/earth-*`, `moon-*` | 4 | Third-party, public domain | NASA — see *Resolved* |
 | `fonts/nyxus/Orbitron.ttf` | 1 | Third-party — SIL Open Font License 1.1 | OFL-1.1 — see *Fonts* |
@@ -81,7 +80,6 @@ can be rebuilt byte-for-byte. Provenance is therefore not a matter of memory.
 | `icons/NYXUS-Magma/` (96 SVG) | TRK-4212 overlay, not a second full icon set: app-launcher SVGs are recoloured from NYXUS-Dark with existing MAGMA Theme tokens, while neutral actions/places/status inherit from NYXUS-Dark/Papirus/Adwaita. |
 | `icons/NYXUS-Aurora/` (29 SVG + 13 `meta.hl` + `manifest.hl` + `index.theme`) | The **cursor** theme, not an icon theme — hyprcursor shape sources with their size/hotspot descriptors, including the 12-frame `wait` and 6-frame `progress` animations. Recovered from this machine's installed tree during the 2026-09 audit: `hyprland.conf` names it via `XCURSOR_THEME`, `HYPRCURSOR_THEME` and `hyprctl setcursor`, and both `gtk settings.ini` files set `gtk-cursor-theme-name`, but it shipped in no install path. Because it declares `Inherits=Adwaita`, its absence never raised an error — every cursor silently became a stock Adwaita one. |
 | `docs/assets/*.jpg`, `*.mp4` (27) | The show page's pictures and clips: screenshots and screen recordings of this desktop, taken in a sealed demo session (T-0048, 2026-12-19). |
-| `docs/history/show-page-2026-09/` (26 `.jpg`, 4 `.webm`, 2 `.png`) | The September show page's screenshots and recordings of this desktop, with `ice-vs-magma.png` and `swirl-preview.png`. Moved there with `git mv` in T-0048; the files are the ones this table listed under `docs/assets/` and `docs/`. |
 | `docs/from-msi/*.png` (3) | MAGMA screenshots captured on the author's other machine. |
 | `quickshell/textures/ocular-*.png`, `crystal-well.png` | Made for this build; `ocular-sdf` is a signed-distance field generated for the mark. |
 | `quickshell/greeter/*.png` (5) | The greeter overlay's copies of the project marks — `nyxus-logo-mark`, `nyxus-mark-eyes`, `nyxus-mark-sdf`, `sigil-mark-alien` — plus `login-still.png`, a 1920×1080 capture of this build's own login scene. |
@@ -206,8 +204,8 @@ by sha256 and by exact path data). A row below says only what that trace proved.
 | `boot/fonts/Michroma-Regular.ttf`, `quickshell/fonts/Michroma-Regular.ttf` | **Third-party, SIL OFL 1.1.** The two files are identical (sha256 `b6230116…098f87`). Read from the font's own `name` table: ID 0 "Copyright 2011 The Michroma Project Authors (https://github.com/googlefonts/Michroma-font)", ID 13 "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL", ID 7 "Michroma is a trademark of Vernon Adams." The licence text is tracked beside each copy (`boot/fonts/OFL.txt`, `quickshell/fonts/OFL.txt`); it names no Reserved Font Name. The file is not modified. Not checked: that it is byte-identical to the upstream release (no download was made). |
 | `archive/icons-unused-1219/share-icons/nyxus-editor.svg` | A byte-for-byte copy (sha256 `1acbace0…`) of `icons/NYXUS-Dark/scalable/apps/accessories-text-editor.svg`, which *Authored assets* covers. |
 
-`archive/wallpapers-1219/` and `docs/history/show-page-2026-09/` needed no trace: they are files this
-page already covered, moved with `git mv` on 2026-12-19, and their rules now follow them.
+`archive/wallpapers-1219/` needed no trace: they are files this page already covered, moved with
+`git mv` on 2026-12-19, and their rule now follows them.
 
 ## Unresolved
 
